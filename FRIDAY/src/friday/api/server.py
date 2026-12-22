@@ -854,7 +854,10 @@ async def _dashboard_cache_headers(request: Request, call_next):
             latency_ms=(time.perf_counter() - started_at) * 1000.0,
             error=response.status_code >= 500,
         )
-    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export"} and request.method in {"GET", "HEAD"}:
+    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export",
+                "/api/autonomous/emergency-halt", "/api/autonomous/history",
+                "/api/tasks/timeline", "/api/memory/browser", "/api/owner/preferences",
+                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/")):
         # The global HTTP exception renderer intentionally reconstructs error
         # responses. Apply private cache policy to every outcome here, including
         # authentication failures and validation errors.
@@ -933,6 +936,39 @@ def _control_secret_is_usable(secret: str) -> bool:
         "change-me",
         "your_api_key",
     }
+
+
+_PRIVATE_HISTORY_HEADERS = {
+    "Cache-Control": "no-store, private, max-age=0",
+    "Pragma": "no-cache",
+    "Vary": "X-FRIDAY-API-Key, Authorization, Origin",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+async def _require_private_history_access(request: Request, response: Response) -> None:
+    """Require the explicit owner key for private owner surfaces.
+
+    Legacy control tokens may have been minted keylessly on loopback. They
+    cannot establish owner authentication for these endpoints, including
+    behind a reverse proxy. Existing chat/control behavior is unchanged.
+    """
+    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
+        raise HTTPException(status_code=403, detail="Origin not permitted.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    expected = _control_secret()
+    if not _control_secret_is_usable(expected):
+        raise HTTPException(status_code=503, detail="Private owner data is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Owner key required for private data.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    for name, value in _PRIVATE_HISTORY_HEADERS.items():
+        response.headers[name] = value
 
 
 def _mint_control_token(secret: str) -> tuple[str, int]:
@@ -1813,7 +1849,7 @@ async def get_system_telemetry() -> dict[str, Any]:
 from friday.core.task_manager import task_manager
 
 
-@app.get("/api/tasks/timeline")
+@app.get("/api/tasks/timeline", dependencies=[Depends(_require_private_history_access)])
 async def get_tasks_timeline(
     limit: int = 50,
     _: None = Depends(_require_origin_gate),
@@ -2257,7 +2293,7 @@ async def get_agents_supervision() -> dict[str, Any]:
     }
 
 
-@app.get("/api/memory/browser")
+@app.get("/api/memory/browser", dependencies=[Depends(_require_private_history_access)])
 async def get_memory_browser(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist B12: what-FRIDAY-knows browser — the owner's memory, visible.
 
@@ -2436,7 +2472,7 @@ async def get_agents_usage(_: None = Depends(_require_origin_gate)) -> dict[str,
     }
 
 
-@app.get("/api/owner/preferences")
+@app.get("/api/owner/preferences", dependencies=[Depends(_require_private_history_access)])
 async def get_owner_preferences(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist D17 (batch 8, ZAI Agent 2): owner preferences dashboard.
 
@@ -2450,7 +2486,7 @@ async def get_owner_preferences(_: None = Depends(_require_origin_gate)) -> dict
     return owner_preferences.get()
 
 
-@app.post("/api/owner/preferences")
+@app.post("/api/owner/preferences", dependencies=[Depends(_require_private_history_access)])
 async def update_owner_preferences(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2475,7 +2511,7 @@ async def update_owner_preferences(
 # so the control-token tier (fleet/system actions) does not apply.
 
 
-@app.post("/api/rsvp/start")
+@app.post("/api/rsvp/start", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_start(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2495,7 +2531,7 @@ async def rsvp_start(
     )
 
 
-@app.post("/api/rsvp/control")
+@app.post("/api/rsvp/control", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_control(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2516,7 +2552,7 @@ async def rsvp_control(
     )
 
 
-@app.get("/api/rsvp/status/{session_id}")
+@app.get("/api/rsvp/status/{session_id}", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_status(
     session_id: str, _: None = Depends(_require_origin_gate)
 ) -> dict[str, Any]:
@@ -2531,7 +2567,7 @@ async def rsvp_status(
     return progress
 
 
-@app.get("/api/rsvp/session/{session_id}")
+@app.get("/api/rsvp/session/{session_id}", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_session(
     session_id: str, _: None = Depends(_require_origin_gate)
 ) -> dict[str, Any]:
@@ -5701,21 +5737,80 @@ async def companion_status_endpoint(_: None = Depends(_require_control_access)) 
 # =========================================================================
 # Real-Time Activity Stream WebSocket
 # =========================================================================
+_ACTIVITY_PROTOCOL = "friday-private-activity"
+_ACTIVITY_TOKEN_PREFIX = "fas1"
+_ACTIVITY_TTL_SECONDS = 5 * 60
+
+
+def _activity_origin_allowed(origin: str, connection: Any) -> bool:
+    # Explicit browser origin; normalize websocket schemes for same-host comparison.
+    if not origin or origin == "null" or origin != origin.rstrip("/"):
+        return False
+    scheme = {"ws": "http", "wss": "https"}.get(connection.url.scheme, connection.url.scheme)
+    host = connection.headers.get("host", "")
+    allowed = set(_configured_origins())
+    if host:
+        allowed.add(f"{scheme}://{host}")
+    return origin in allowed
+
+
+def _activity_signature(secret: str, expires: int, origin: str) -> str:
+    payload = f"{_ACTIVITY_TOKEN_PREFIX}.{expires}|{origin}"
+    return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+@app.get("/api/private/activity-session", dependencies=[Depends(_require_private_history_access)])
+async def mint_private_activity_session(request: Request) -> dict[str, Any]:
+    origin = request.headers.get("x-friday-activity-origin", "").strip()
+    if not _activity_origin_allowed(origin, request):
+        raise HTTPException(403, "Activity origin required.")
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        raise HTTPException(503, "Private activity unavailable.")
+    expires = int(time.time()) + _ACTIVITY_TTL_SECONDS
+    signature = _activity_signature(secret, expires, origin)
+    return {"token": f"{_ACTIVITY_TOKEN_PREFIX}.{expires}.{signature}", "expires_at": expires}
+
+
+def _activity_token_expiry(websocket: WebSocket) -> int | None:
+    origin = websocket.headers.get("origin", "").strip()
+    if not _activity_origin_allowed(origin, websocket):
+        return None
+    protocols = websocket.scope.get("subprotocols", [])
+    if len(protocols) != 2 or protocols[0] != _ACTIVITY_PROTOCOL:
+        return None
+    token = protocols[1]
+    if not re.fullmatch(r"fas1\.[0-9]{1,12}\.[0-9a-f]{64}", token):
+        return None
+    _, expiry, signature = token.split(".")
+    expires = int(expiry)
+    now = time.time()
+    if not now < expires <= now + _ACTIVITY_TTL_SECONDS:
+        return None
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        return None
+    if not hmac.compare_digest(signature, _activity_signature(secret, expires, origin)):
+        return None
+    return expires
+
+
 @app.websocket("/api/ws/activity")
 async def activity_ws_endpoint(websocket: WebSocket) -> None:
     """Stream autonomous agent activity events to dashboard clients in real time."""
-    try:
-        await _require_origin_gate_ws(websocket)
-    except HTTPException:
-        await websocket.close(code=1008, reason="Origin not permitted")
+    expires = _activity_token_expiry(websocket)
+    if expires is None:
+        await websocket.close(code=1008, reason="Private activity authorization required")
         return
-    await websocket.accept()
-    register_activity_client(websocket)
+    await websocket.accept(subprotocol=_ACTIVITY_PROTOCOL)
+    register_activity_client(websocket, authorized=lambda: _activity_token_expiry(websocket) is not None)
     # Send a short backlog so a freshly connected dashboard reflects recent work.
     try:
         from friday.autonomous.controller import autonomous_controller
 
         for entry in list(autonomous_controller.action_history)[-20:]:
+            if _activity_token_expiry(websocket) is None:
+                break
             await websocket.send_json({
                 "type": "activity",
                 "agent": entry.target,
@@ -5736,13 +5831,19 @@ async def activity_ws_endpoint(websocket: WebSocket) -> None:
         logger.debug("Activity backlog send failed: %s", exc)
     try:
         while True:
-            msg = await websocket.receive_json()
+            remaining = expires - time.time()
+            if remaining <= 0 or _activity_token_expiry(websocket) is None:
+                await websocket.close(code=1008, reason="Activity authorization expired")
+                break
+            msg = await asyncio.wait_for(websocket.receive_json(), timeout=remaining)
             if isinstance(msg, dict) and msg.get("type") == "ping":
                 await websocket.send_json({"type": "pong", "timestamp": datetime.now(timezone.utc).isoformat()})
     except WebSocketDisconnect:
         pass
-    except Exception as exc:
-        logger.debug("Activity WS session error: %s", exc)
+    except asyncio.TimeoutError:
+        await websocket.close(code=1008, reason="Activity authorization expired")
+    except Exception:
+        logger.debug("Activity WS session closed")
     finally:
         unregister_activity_client(websocket)
 
@@ -6151,39 +6252,6 @@ class ConversationEntry(BaseModel):
     status: str = "success"   # "success", "failed", "pending", "running", "cancelled"
     agents_involved: list[str] = []
     metadata: dict[str, Any] = {}
-
-
-_PRIVATE_HISTORY_HEADERS = {
-    "Cache-Control": "no-store, private, max-age=0",
-    "Pragma": "no-cache",
-    "Vary": "X-FRIDAY-API-Key, Authorization, Origin",
-    "X-Content-Type-Options": "nosniff",
-}
-
-
-async def _require_private_history_access(request: Request, response: Response) -> None:
-    """Require the explicit owner key for private conversation reads.
-
-    Legacy control tokens may have been minted keylessly on loopback. They
-    cannot establish owner authentication for these endpoints, including
-    behind a reverse proxy. Existing chat/control behavior is unchanged.
-    """
-    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
-        raise HTTPException(status_code=403, detail="Origin not permitted.",
-                            headers=_PRIVATE_HISTORY_HEADERS)
-    expected = _control_secret()
-    if not _control_secret_is_usable(expected):
-        raise HTTPException(status_code=503, detail="Private history is unavailable.",
-                            headers=_PRIVATE_HISTORY_HEADERS)
-    supplied = request.headers.get("x-friday-api-key", "").strip()
-    authorization = request.headers.get("authorization", "")
-    if not supplied and authorization.lower().startswith("bearer "):
-        supplied = authorization[7:].strip()
-    if not supplied or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
-        raise HTTPException(status_code=401, detail="Owner key required for private history.",
-                            headers=_PRIVATE_HISTORY_HEADERS)
-    for name, value in _PRIVATE_HISTORY_HEADERS.items():
-        response.headers[name] = value
 
 
 @app.get("/api/v1/conversation/history", dependencies=[Depends(_require_private_history_access)])
@@ -7093,7 +7161,7 @@ async def execute_plan_autonomous(
         raise HTTPException(500, f"Plan execution failed: {exc}")
 
 
-@app.get("/api/autonomous/history")
+@app.get("/api/autonomous/history", dependencies=[Depends(_require_private_history_access)])
 async def get_execution_history():
     """Get recent autonomous execution history."""
     from friday.autonomous.enhanced_controller import enhanced_controller
@@ -7112,7 +7180,7 @@ async def get_fleet_status():
         raise HTTPException(500, f"Fleet status failed: {exc}")
 
 
-@app.post("/api/autonomous/emergency-halt")
+@app.post("/api/autonomous/emergency-halt", dependencies=[Depends(_require_private_history_access)])
 async def emergency_halt_agent(agent: str):
     """Emergency halt a specific agent."""
     from mesh.fleet_orchestrator import fleet_orchestrator
