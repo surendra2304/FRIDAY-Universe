@@ -461,6 +461,12 @@ def build_probability_score_report(
                 skill_verdict="withheld_malformed_forecast_join",
                 sample_note="No usable rows could be scored; the forecast/outcome join returned malformed records.",
             )
+        elif conflicts:
+            base.update(
+                status="incomplete_data",
+                skill_verdict="withheld_conflicting_outcomes",
+                sample_note="No usable forecasts could be scored; contradictory outcome records need reconciliation.",
+            )
         elif excluded["invalid_forecast_pair"]:
             base.update(
                 status="incomplete_data",
@@ -559,14 +565,8 @@ def build_probability_score_report(
             f"Scores describe {n} usable forecasts only. The forecast/outcome join "
             f"returned {excluded['malformed_forecast_join']} malformed row(s); no skill claim is made."
         )
-    elif not window_closed and not sample_too_small:
+    elif conflicts:
         status = "preliminary"
-        verdict = "withheld_open_window"
-        note = (
-            f"Resolved count is {n}. Scores are preliminary until "
-            f"{end.isoformat()}; no skill claim is made before the window closes."
-        )
-    elif window_closed and not sample_too_small and not single_class and conflicts:
         # Metrics describe the usable subset, not an intact closed sample.
         # A subset selected after discarding contradictory outcomes cannot
         # substantiate a skill claim about the full predeclared window.
@@ -575,6 +575,14 @@ def build_probability_score_report(
             f"Scores describe {n} usable forecasts only. "
             f"{len(conflicts)} forecast(s) have conflicting records; "
             "no skill claim is made until the evidence is reconciled."
+        )
+
+    elif not window_closed and not sample_too_small:
+        status = "preliminary"
+        verdict = "withheld_open_window"
+        note = (
+            f"Resolved count is {n}. Scores are preliminary until "
+            f"{end.isoformat()}; no skill claim is made before the window closes."
         )
 
     elif excluded["invalid_forecast_pair"]:

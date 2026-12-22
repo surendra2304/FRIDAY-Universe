@@ -418,3 +418,27 @@ def test_unknown_forecast_evidence_class_withholds_skill_but_known_nonlive_is_ex
         assert only_bad["status"] == "incomplete_data"
         assert only_bad["brier_score"] is None and not only_bad["skill_claim_allowed"]
     assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
+
+
+def test_conflicts_are_incomplete_evidence_even_when_no_usable_sample_remains():
+    scorer = forecasts.build_probability_score_report
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    original = _pair(at)
+    conflict = (original[0], SimpleNamespace(**vars(original[1])))
+    conflict[1].event_occurred = False
+    valid = _pair(at, False)
+    for now in (at + timedelta(days=1), STAGE5_SAMPLE_END_UTC):
+        blocked = scorer([original, conflict], now=now)
+        assert blocked["status"] == "incomplete_data"
+        assert blocked["resolved_count"] == 0 and blocked["brier_score"] is None
+        assert blocked["sample"]["excluded"]["conflicting_forecast_pair"] == 2
+        assert blocked["skill_verdict"] == "withheld_conflicting_outcomes"
+        assert not blocked["skill_claim_allowed"] and not blocked["decision_authority"]
+        partial = scorer([original, conflict, valid], now=now)
+        assert partial["status"] == "preliminary"
+        assert partial["resolved_count"] == 1 and partial["brier_score"] == 0.0625
+        assert partial["skill_verdict"] == "withheld_conflicting_outcomes"
+        assert not partial["skill_claim_allowed"]
+    repaired = scorer([original, valid], now=STAGE5_SAMPLE_END_UTC)
+    assert repaired["status"] == "insufficient_data" and repaired["resolved_count"] == 2
+    assert repaired["sample"]["excluded"]["conflicting_forecast_pair"] == 0
