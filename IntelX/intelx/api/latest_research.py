@@ -1,0 +1,232 @@
+"""Read-only latest completed canonical research report, with stored source evidence.
+
+This endpoint never executes research, fetches a URL, writes a research row,
+or substitutes an older run when the latest one has no usable evidence.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import logging
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from intelx.core.auth import get_friday_api_key
+from intelx.core.citation_integrity import check_claim
+from intelx.core.enums import EvidenceSupportType, RunStatus
+from intelx.db.models import ApiKey, Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+MAX_REPORTS = 10
+MAX_CLAIMS = 60
+MAX_EVIDENCE_ROWS = 120
+STALE_AFTER = timedelta(hours=24)
+READ_DEADLINE_SECONDS = 5.0
+
+
+def _enum_value(value):
+    return str(getattr(value, "value", value) or "").upper()
+
+
+def _public_reference(value) -> bool:
+    """Accept only a public-looking HTTP(S) citation; never contact it."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    try:
+        url = urlsplit(value)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
+            return False
+        hostname = url.hostname.rstrip(".").lower()
+        try:
+            return ipaddress.ip_address(hostname).is_global
+        except ValueError:
+            # Reject private-looking hostnames and local single-label service names.
+            return "." in hostname and not hostname.replace(".", "").isdigit() and not hostname.endswith((".local", ".localhost", ".internal", ".lan"))
+    except ValueError:
+        return False
+
+
+def _empty(reason: str, **extra) -> dict:
+    return {
+        "status": "no_evidence",
+        "fresh_research": False,
+        "run_id": None,
+        "objective": None,
+        "completed_at": None,
+        "findings": [],
+        "sources": [],
+        "reasons": [reason],
+        "truncated": False,
+        **extra,
+    }
+
+
+def _utc_stamp(value):
+    if not isinstance(value, datetime):
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+async def read_latest_report(session: AsyncSession, api_key: ApiKey, limit: int = 10, *, now=None) -> dict:
+    """Read the latest authorized completed run and only that run's evidence."""
+    query = select(ResearchRun).where(
+        ResearchRun.status == RunStatus.COMPLETED,
+        ResearchRun.completed_at.is_not(None),
+    )
+    if _enum_value(api_key.role) != "ADMIN":
+        if not isinstance(api_key.name, str) or not api_key.name.strip():
+            raise HTTPException(status_code=403, detail="Research identity unavailable")
+        query = query.where(ResearchRun.created_by == api_key.name)
+    query = query.order_by(ResearchRun.completed_at.desc(), ResearchRun.id.desc()).limit(1)
+    run = (await session.execute(query)).scalars().first()
+    if run is None:
+        return _empty("no_completed_report")
+
+    completed_at = _utc_stamp(run.completed_at)
+    current = _utc_stamp(now) if now is not None else datetime.now(timezone.utc)
+    if completed_at is None or current is None or completed_at > current:
+        return _empty("invalid_completion_timestamp", run_id=run.id)
+    stale = current - completed_at > STALE_AFTER
+    metadata = {
+        "run_id": run.id,
+        "objective": str(run.objective or "")[:4000],
+        "completed_at": completed_at.isoformat(),
+        "stale": stale,
+        "age_seconds": int((current - completed_at).total_seconds()),
+        "outcome": _enum_value(run.outcome),
+    }
+
+    reports = list((await session.execute(
+        select(Finding).where(Finding.run_id == run.id)
+        .order_by(Finding.created_at.desc(), Finding.id.desc()).limit(MAX_REPORTS + 1)
+    )).scalars().all())
+    truncated = len(reports) > MAX_REPORTS
+    claim_to_reports: dict[str, list[str]] = {}
+    for report in reports[:MAX_REPORTS]:
+        claim_ids = report.claim_ids_json
+        if not isinstance(claim_ids, list):
+            continue
+        # A malformed/long stored collection may not widen the read.
+        if len(claim_ids) > MAX_CLAIMS:
+            truncated = True
+        for claim_id in claim_ids[:MAX_CLAIMS]:
+            if not isinstance(claim_id, str) or not claim_id.strip() or len(claim_id) > 36:
+                continue
+            if claim_id not in claim_to_reports and len(claim_to_reports) >= MAX_CLAIMS:
+                truncated = True
+                continue
+            claim_to_reports.setdefault(claim_id, []).append(report.id)
+
+    if not claim_to_reports:
+        return _empty("latest_report_has_no_stored_claims", **metadata, truncated=truncated)
+
+    # The selected claim, source, document, chunk and supporting evidence
+    # must link to the SAME canonical run and to each other.
+    rows = list((await session.execute(
+        select(Claim, Source, Document, Chunk, Evidence).select_from(Claim)
+        .join(Source, Source.id == Claim.source_id)
+        .join(Document, Document.id == Claim.document_id)
+        .join(Chunk, Chunk.id == Claim.chunk_id)
+        .join(Evidence, Evidence.claim_id == Claim.id)
+        .where(
+            Claim.run_id == run.id,
+            Claim.id.in_(list(claim_to_reports)),
+            Evidence.created_by_run_id == run.id,
+            Evidence.support_type == EvidenceSupportType.SUPPORTS,
+            Evidence.source_id == Claim.source_id,
+            Evidence.document_id == Claim.document_id,
+            Evidence.chunk_id == Claim.chunk_id,
+            Evidence.span_start == Claim.span_start,
+            Evidence.span_end == Claim.span_end,
+        )
+        .order_by(Claim.created_at.desc(), Claim.id.desc(), Evidence.id.asc())
+        .limit(MAX_EVIDENCE_ROWS + 1)
+    )).all())
+    if len(rows) > MAX_EVIDENCE_ROWS:
+        truncated = True
+    findings = []
+    sources = {}
+    seen_claims = set()
+    for claim, source, document, chunk, evidence in rows[:MAX_EVIDENCE_ROWS]:
+        if claim.id in seen_claims:
+            continue
+        if not _public_reference(source.location) or source.injection_risk or _enum_value(source.trust_tier) == "BLOCKED":
+            continue
+        if evidence.quote != claim.quote:
+            continue
+        integrity = check_claim(claim, source, document, chunk)
+        # A sourced inference is permitted when its stored evidence is intact,
+        # but it is never relabelled as an independently verified fact.
+        if not (integrity.exists and integrity.retrieved and integrity.span_verified
+                and integrity.wording_supported and integrity.status_ok):
+            continue
+        if not (0 <= chunk.start_char < chunk.end_char <= len(document.text)
+                and chunk.text == document.text[chunk.start_char:chunk.end_char]):
+            continue
+        if _enum_value(claim.origin) not in {"EXTRACTED", "INFERRED"}:
+            continue
+        seen_claims.add(claim.id)
+        if len(findings) >= limit:
+            truncated = True
+            continue
+        ref = {"id": source.id, "title": str(source.title or "Source")[:300], "url": source.location,
+               "trust_tier": _enum_value(source.trust_tier)}
+        sources[source.id] = ref
+        findings.append({
+            "claim_id": claim.id,
+            "report_ids": claim_to_reports[claim.id],
+            "statement": claim.text[:1500],
+            "statement_truncated": len(claim.text) > 1500,
+            "status": ("stored_inference" if integrity.is_inference else
+                       "source_excerpt" if claim.text.strip() == claim.quote.strip() else "stored_extracted_claim"),
+            "citation_status": "stored_span_verified",
+            "citations": [{
+                "source_id": source.id,
+                "title": ref["title"],
+                "url": ref["url"],
+                "quote": evidence.quote[:1200],
+                "quote_truncated": len(evidence.quote) > 1200,
+            }],
+        })
+
+    if not findings:
+        return _empty("latest_report_has_no_verified_source_references", **metadata, truncated=truncated)
+    return {
+        "status": "stale" if stale else "ok",
+        "fresh_research": False,
+        **metadata,
+        "findings": findings,
+        "sources": list(sources.values()),
+        "reasons": (["stored_report_older_than_24h"] if stale else [])
+        + (["some_stored_claims_have_no_verified_source_references"]
+           if len(seen_claims) < len(claim_to_reports) else []),
+        "truncated": truncated,
+    }
+
+
+@router.get("/v1/research/latest", tags=["Live Research Archive"])
+async def latest_research_report(
+    limit: int = Query(default=10, ge=1, le=20),
+    api_key: ApiKey = Depends(get_friday_api_key),
+):
+    """Returns stored report evidence only; a failed store is not an empty report."""
+    from intelx.db.session import get_sessionmaker
+    try:
+        async with asyncio.timeout(READ_DEADLINE_SECONDS):
+            sessionmaker = get_sessionmaker()
+            async with sessionmaker() as session:
+                return await read_latest_report(session, api_key, limit)
+    except HTTPException:
+        raise
+    except Exception:
+        logger.warning("latest canonical research read unavailable")
+        raise HTTPException(status_code=503, detail={
+            "status": "unavailable",
+            "fresh_research": False,
+            "reason": "canonical_store_unavailable",
+        }) from None
