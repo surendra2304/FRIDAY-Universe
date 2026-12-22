@@ -189,15 +189,19 @@ export function VoiceCall({
   useEffect(() => {
     if (status !== "connected") return;
     const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - connectedAtRef.current) / 1000));
-      if (Date.now() - lastActivityRef.current > IDLE_TIMEOUT_MS) {
-        endCall("Three quiet minutes, so I closed the line — your voice minutes are worth more than an open room.");
-      } else if (Date.now() - connectedAtRef.current > HARD_CAP_MS) {
+      const now = Date.now();
+      const elapsed = now - connectedAtRef.current;
+      setSeconds(Math.floor(elapsed / 1000));
+      // The SDK reports speaker changes, not a heartbeat during speech.
+      const speakingNow = peerSpeaking || (micSpeaking && !mutedRef.current);
+      if (elapsed > HARD_CAP_MS) {
         endCall("Thirty minutes on one line is the cap. Start again whenever you like.");
+      } else if (!speakingNow && now - lastActivityRef.current > IDLE_TIMEOUT_MS) {
+        endCall("Three quiet minutes, so I closed the line — your voice minutes are worth more than an open room.");
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [status, endCall]);
+  }, [status, endCall, peerSpeaking, micSpeaking]);
 
   /* Teardown on unmount. */
   useEffect(() => {

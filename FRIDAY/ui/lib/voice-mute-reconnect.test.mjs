@@ -704,3 +704,32 @@ test("late playback from an old room or detached track does not clear a current 
   await Promise.resolve();
   assert.deepEqual(h.blocked, [true]);
 });
+
+test("sustained speech stays connected but never extends the hard cap", () => {
+  const effect = body(
+    "  /* Call clock and the two self-rest rules. */\n",
+    "\n  /* Teardown on unmount. */",
+  );
+  const runEffect = new Function(
+    "useEffect", "status", "window", "Date", "setSeconds", "connectedAtRef", "lastActivityRef",
+    "endCall", "IDLE_TIMEOUT_MS", "HARD_CAP_MS", "peerSpeaking", "micSpeaking", "mutedRef", effect,
+  );
+  const check = (now, peer, mic, muted, lastActivity, want) => {
+    const ended = [];
+    let seconds;
+    runEffect(
+      (cb) => cb(), "connected", { setInterval: fn => fn(), clearInterval: () => {} },
+      { now: () => now }, v => { seconds = v; }, { current: 0 }, { current: lastActivity },
+      note => ended.push(note), 180_000, 1_800_000, peer, mic, { current: muted },
+    );
+    assert.equal(seconds, Math.floor(now / 1000));
+    assert.equal(ended.length, want ? 1 : 0);
+    if (want) assert.match(ended[0], want);
+  };
+  check(181_000, true, false, true, 0);
+  check(181_000, false, true, false, 0);
+  check(181_000, false, true, true, 0, /quiet minutes/);
+  check(181_000, false, false, false, 181_000);
+  check(362_000, false, false, false, 181_000, /quiet minutes/);
+  check(1_801_000, true, true, false, 0, /is the cap/);
+});
