@@ -340,3 +340,40 @@ def test_forecast_needs_live_point_in_time_intel_and_cannot_manufacture_signal()
                     dict(timestamp="2026-12-22"), dict(confidence_status="uncalibrated")]:
         assert context(dict(data, **invalid), "ADAUSDT", decision, 1) == "unverified"
     assert context(data, "ADAUSDT", decision+pd.Timedelta(hours=1), 1) == "unverified"
+
+
+def test_watch_requests_4h_candles_and_blocks_missing_grid(monkeypatch):
+    import family_watch
+
+    def missing(path, symbol, **params):
+        assert params["interval"] == "4h" and params["limit"] == 200
+        return []
+
+    monkeypatch.setattr(family_watch, "get", missing)
+    with pytest.raises(ValueError, match="Missing candles"):
+        family_watch.snapshot("ADAUSDT", {})
+
+
+def test_forward_check_needs_full_future_day_and_all_receipts(monkeypatch):
+    import family_watch as w
+    start = pd.Timestamp("2026-01-01T00:02:17Z")
+    sample = dict(observed=start.isoformat(), bid=99, ask=100,
+                  signals={"momentum": 1, "reversion": -1, "flow": 0})
+    with pytest.raises(ValueError, match="pending"):
+        w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=23))
+    receipts = [dict(symbol="ADAUSDT", fundingTime=int(start.floor("D").timestamp()+h*3600)*1000,
+                     markPrice="100", fundingRate=".001") for h in [8,16,24]]
+
+    def get(path, symbol, **params):
+        if path == "fundingRate":
+            return receipts
+        return [[params["startTime"], 105]]
+
+    monkeypatch.setattr(w, "get", get)
+    result = w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=25))
+    assert result["momentum"] == pytest.approx(100*(5 - .6 - .002*205)/100)
+    assert result["reversion"] == pytest.approx(100*(-6 + .3 - .002*204)/99)
+    assert result["flow"] == 0
+    receipts.pop()
+    with pytest.raises(ValueError, match="funding"):
+        w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=25))
