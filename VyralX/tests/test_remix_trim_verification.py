@@ -232,6 +232,18 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
         worker.process_render_job(job.id)
         assert job.status == "failed" and "outside the selected trim" in job.error
         assert not calls and not job.output_path
+    # Durable queued jobs must not reinterpret malformed trim values as numbers.
+    for start, end in ((-1, 0), (False, 1), (0, True), ("0", "1"),
+                       (float("nan"), 1), (0, float("inf")), (1, 0)):
+        options["trim_start_seconds"], options["trim_end_seconds"] = start, end
+        options["subtitle_segments"] = [{"start_seconds": 0.1, "end_seconds": 0.8,
+                                         "text": "fixture caption"}]
+        job.options_json = json.dumps(options)
+        job.attempts += 1
+        worker.process_render_job(job.id)
+        assert job.status == "failed" and "valid trim" in job.error, job.error
+        assert not calls and not job.output_path
+    options["trim_start_seconds"], options["trim_end_seconds"] = 0, 1
     options["subtitle_segments"] = [{"start_seconds": 0.1, "end_seconds": 1,
                                      "text": "fixture caption"}]
     job.options_json = json.dumps(options)

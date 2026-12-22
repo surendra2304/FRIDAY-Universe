@@ -622,15 +622,24 @@ def process_render_job(job_id: int) -> None:
                 expected_source = options.get("remix_source_sha256")
                 if not isinstance(expected_source, str) or len(expected_source) != 64:
                     raise ValueError("The queued remix has no verified input; queue it again")
+                # A persisted job may bypass request validation. Do not
+                # coerce booleans or strings into valid source positions.
+                start = options.get("trim_start_seconds", 0)
+                end = options.get("trim_end_seconds")
+                try:
+                    valid = all(type(value) in (int, float) and math.isfinite(value)
+                                for value in (start, end))
+                    duration = end - start if valid else 0
+                except (OverflowError, TypeError, ValueError):
+                    valid, duration = False, 0
+                if not valid or start < 0 or not 0 < duration < 60:
+                    raise ValueError("A Shorts remix requires a valid trim")
                 # Captioning accepts only paths under the verified media
                 # root. Keep the hashed, attempt-private copy on that volume.
                 stage = tempfile.TemporaryDirectory(prefix=".remix-input-", dir=settings.media_dir)
                 staged_input = Path(stage.name) / f"source{input_path.suffix}"
                 _stage_remix_input(input_path, staged_input, expected_source, settings.max_upload_mb * 1024 * 1024)
                 input_path = staged_input
-                duration = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
-                if not 0 < duration < 60:
-                    raise ValueError("A Shorts remix requires a valid trim")
                 if not segments:
                     segments = transcribe_remix_trim(
                         str(input_path), float(options.get("trim_start_seconds", 0)), duration,
