@@ -206,6 +206,10 @@ def test_forward_protocol_entries_include_overlay():
 # ---------------------------------------------------------------------------
 
 class _FakeAdapter:
+    def demo_addition_fits(self, *args):
+        # Isolate manager routing from the real adapter's stop-budget tests.
+        return True
+
     def __init__(self):
         self.orders = []
 

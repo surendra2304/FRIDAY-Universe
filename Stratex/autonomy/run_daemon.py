@@ -2275,6 +2275,36 @@ class StratexTradingEngine:
                 f"{evaluated} config-symbols evaluated"
             )
 
+    def _demo_risk_inputs(self, venue):
+        expected = {}
+        for key, position in self.engine.positions.items():
+            if not key.startswith(venue + ":"):
+                continue
+            direction = {"LONG": 1, "SHORT": -1}[position.side]
+            quantity = _risk_number(position.quantity)
+            if quantity <= 0:
+                raise ValueError("Invalid demo risk input")
+            expected[key.split(":", 1)[1]] = direction * quantity
+        friction = getattr(self, "friction_rate_roundtrip", None)
+        friction = .0016 if friction is None else _risk_number(friction)
+        if not 0 < friction < 1:
+            raise ValueError("Invalid demo risk input")
+        friction = max(.0016, friction)
+        return expected, friction
+
+    def _secondary_fits(self, venue, adapter, symbol, side, qty, price, stop=None):
+        if venue != "binance_futures":
+            return True
+        try:
+            expected, friction = self._demo_risk_inputs(venue)
+            equity = _risk_number(self.engine.get_venue_equity(venue))
+            return adapter.demo_addition_fits(
+                expected, friction, equity, symbol, side, qty, price, stop
+            ) is True
+        except Exception as exc:
+            logger.warning("Cannot verify demo addition for %s (%s)", symbol, type(exc).__name__)
+            return False
+
     def _overlay_manage_one(self, *, overlay_service, key, strat_name, venue,
                             adapter, symbol, tf, bar_seconds, signal,
                             vol_target, brake, cost, book,
@@ -2395,6 +2425,8 @@ class StratexTradingEngine:
         qty = add_notional / price
         side = "BUY" if delta_notional > 0 else "SELL"
         if pos is not None:
+            if not self._secondary_fits(venue, adapter, symbol, side, qty, price):
+                return "held"
             result = adapter.place_order(symbol, side, "MARKET", qty)
             if result is None:
                 logger.warning(
@@ -2433,6 +2465,8 @@ class StratexTradingEngine:
                 f"[STRATEX] Overlay open skipped for {key} {venue}:{symbol}: "
                 "symbol reserved for the sleeve book"
             )
+            return "held"
+        if not self._secondary_fits(venue, adapter, symbol, side, qty, price, stop_loss):
             return "held"
         result = self.engine.place_order(
             venue, symbol, side, "MARKET", qty,
@@ -2830,6 +2864,11 @@ class StratexTradingEngine:
                 return "held"
         qty = add_notional / price
         side = "BUY" if delta_notional > 0 else "SELL"
+        # Close-only sleeve rules supply no intrabar stop. A fresh Binance
+        # target therefore cannot prove bounded downside. Reductions above
+        # stay available, and no synthetic stop is invented for this lane.
+        if not self._secondary_fits(venue, adapter, symbol, side, qty, price):
+            return "held"
         if pos is not None:
             result = adapter.place_order(symbol, side, "MARKET", qty)
             if result is None:
@@ -4146,20 +4185,7 @@ class StratexTradingEngine:
 
             if venue == "binance_futures":
                 adapter = self.engine.venues[venue]
-                expected = {}
-                for key, position in self.engine.positions.items():
-                    if not key.startswith(venue + ":"):
-                        continue
-                    direction = {"LONG": 1, "SHORT": -1}[position.side]
-                    quantity = _risk_number(position.quantity)
-                    if quantity <= 0:
-                        return False
-                    expected[key.split(":", 1)[1]] = direction * quantity
-                friction = getattr(self, "friction_rate_roundtrip", None)
-                friction = .0016 if friction is None else _risk_number(friction)
-                if not 0 < friction < 1:
-                    return False
-                friction = max(.0016, friction)
+                expected, friction = self._demo_risk_inputs(venue)
                 committed = adapter.demo_stop_risk(expected, friction)
                 shared = heat_capped_risk_amount(equity, .001, committed, .02)
                 if shared <= 0:
