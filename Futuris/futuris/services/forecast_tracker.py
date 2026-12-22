@@ -290,6 +290,7 @@ def build_probability_score_report(
         "not_yet_resolved_as_of": 0,
         "invalid_timestamps": 0,
         "not_live_evidence": 0,
+        "invalid_evidence_class": 0,
         "not_fresh": 0,
         "rule_target_mismatch": 0,
         "invalid_resolution_metadata": 0,
@@ -328,7 +329,15 @@ def build_probability_score_report(
         if resolved_at > evaluated_at:
             excluded["not_yet_resolved_as_of"] += 1
             continue
-        if forecast.evidence_class != EvidenceClass.LIVE:
+        # An unknown provenance is not equivalent to intentionally non-live
+        # evidence. Otherwise corrupted live rows could be silently dropped
+        # while the remaining sample still claims forecasting skill.
+        try:
+            evidence_class = EvidenceClass(forecast.evidence_class)
+        except (TypeError, ValueError):
+            excluded["invalid_evidence_class"] += 1
+            continue
+        if evidence_class != EvidenceClass.LIVE:
             excluded["not_live_evidence"] += 1
             continue
         if not isinstance(forecast.as_of, datetime) or not isinstance(forecast.expires_at, datetime):
@@ -391,7 +400,8 @@ def build_probability_score_report(
     excluded["conflicting_forecast_pair"] = sum(counts[fid] for fid in conflicts)
 
     invalid_values = sum(excluded[key] for key in (
-        "invalid_probability", "invalid_binary_outcome", "invalid_resolution_metadata", "invalid_timestamps"
+        "invalid_probability", "invalid_binary_outcome", "invalid_resolution_metadata",
+        "invalid_timestamps", "invalid_evidence_class",
     ))
     probs = [item[0] for item in contributions.values()]
     actuals = [item[1] for item in contributions.values()]

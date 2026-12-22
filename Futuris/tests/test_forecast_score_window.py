@@ -389,3 +389,32 @@ def test_corrupt_eligible_forecast_values_withhold_skill_and_retain_valid_metric
         assert only_bad["status"] == "incomplete_data"
         assert only_bad["brier_score"] is None and not only_bad["skill_claim_allowed"]
     assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
+
+
+def test_unknown_forecast_evidence_class_withholds_skill_but_known_nonlive_is_excluded():
+    scorer = forecasts.build_probability_score_report
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    good = [_pair(at, bool(i % 2)) for i in range(30)]
+    healthy = scorer(good, now=STAGE5_SAMPLE_END_UTC)
+    assert healthy["skill_claim_allowed"]
+
+    nonlive = [_pair(at) for _ in range(3)]
+    for pair, provenance in zip(nonlive, [EvidenceClass.DERIVED, EvidenceClass.SYNTHETIC, EvidenceClass.DEMO]):
+        pair[0].evidence_class = provenance
+    expected = scorer([*good, *nonlive], now=STAGE5_SAMPLE_END_UTC)
+    assert expected["sample"]["excluded"]["not_live_evidence"] == 3
+    assert expected["skill_claim_allowed"]
+
+    for malformed in (None, True, "unknown", "", []):
+        bad = _pair(at)
+        bad[0].evidence_class = malformed
+        affected = scorer([*good, bad], now=STAGE5_SAMPLE_END_UTC)
+        assert affected["resolved_count"] == 30
+        assert affected["brier_score"] == healthy["brier_score"]
+        assert affected["sample"]["excluded"]["invalid_evidence_class"] == 1
+        assert affected["skill_verdict"] == "withheld_invalid_forecast_values"
+        assert affected["skill_claim_allowed"] is False and affected["decision_authority"] is False
+        only_bad = scorer([bad], now=STAGE5_SAMPLE_END_UTC)
+        assert only_bad["status"] == "incomplete_data"
+        assert only_bad["brier_score"] is None and not only_bad["skill_claim_allowed"]
+    assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
