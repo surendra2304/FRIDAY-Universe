@@ -816,8 +816,19 @@ async def debate_v1(
             and 0.0 <= supplied_confidence <= 1.0
         )
         confidence = 0.0 if invalid_confidence else supplied_confidence
-        degraded = bool(collab_result.degraded) or insufficient_participation or invalid_confidence or invalid_roster
-        degradation_reasons = list(collab_result.degradation_reasons)
+        raw_reasons = collab_result.degradation_reasons
+        invalid_degradation_metadata = (
+            type(collab_result.degraded) is not bool
+            or not isinstance(raw_reasons, (list, tuple))
+            or any(not isinstance(reason, str) or not reason.strip() for reason in raw_reasons)
+        )
+        degradation_reasons = [] if invalid_degradation_metadata else list(raw_reasons)
+        if invalid_degradation_metadata:
+            degradation_reasons.append("invalid_panel_degradation_metadata")
+        degraded = (
+            bool(collab_result.degraded) or bool(degradation_reasons)
+            or insufficient_participation or invalid_confidence or invalid_roster
+        )
         if insufficient_participation:
             degradation_reasons.append("insufficient_participation")
         if invalid_roster:

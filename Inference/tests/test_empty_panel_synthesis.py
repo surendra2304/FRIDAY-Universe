@@ -258,3 +258,44 @@ def test_debate_requires_a_valid_distinct_participant_roster(monkeypatch):
         assert bool(data["proposed_actions"]) == (failure is None)
         assert data["authorization_required"] == (failure is None)
         assert outcomes[-1]["status_value"] == ("degraded" if failure else "completed")
+
+
+def test_debate_inconsistent_degradation_metadata_never_authorizes_consensus(monkeypatch):
+    from types import SimpleNamespace as Row
+
+    cases = [(None, []), (False, None), (False, "provider warning"),
+             (False, [17]), (False, ["provider_unavailable"]), (False, [])]
+    fixtures = iter(cases)
+    outcomes = []
+
+    async def collaborate(**_kwargs):
+        flag, reasons = next(fixtures)
+        return Row(final_answer="Usable advisory text.", mode_used="debate", confidence=0.7,
+                   debate_id="fixture-degradation", unresolved_disagreements=[], models_used=["fixture-model"],
+                   degraded=flag, degradation_reasons=reasons, agent_coverage={}, failed_agents=[],
+                   participating_agents=["first", "second"], key_evidence=[], total_tokens=5)
+
+    async def record(*_args, **kwargs):
+        outcomes.append(kwargs)
+
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+
+    for index, _ in enumerate(cases):
+        response = client.post("/debate", json={"topic": "Compare the supplied proposals"})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["answer"] == "Usable advisory text."
+        healthy = index == len(cases) - 1
+        assert body["status"] == ("SUCCESS" if healthy else "DEGRADED")
+        assert body["authorization_required"] == healthy
+        assert bool(body["proposed_actions"]) == healthy
+        assert outcomes[-1]["status_value"] == ("completed" if healthy else "degraded")
+        if not healthy:
+            assert outcomes[-1]["metadata"]["degradation_reasons"]
