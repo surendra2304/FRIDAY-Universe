@@ -314,3 +314,68 @@ def test_missing_demo_entry_never_uses_an_unrelated_order():
             return [dict(rows[0], orderId=999)]
 
     assert read_close(Adapter(), "XYZUSDT", "11", "SHORT", 3.) is None
+
+
+def _legacy_demo():
+    return dict(venue="binance_futures", symbol="XYZUSDT", strategy="test", qty=3,
+                entry_time=1.1, exit_time=3., entry_order_id="11", order_id="",
+                exit_reason="SL_TP_BROKER", side="SHORT", gross_pnl=0, fees=.3, net_pnl=-.3)
+
+
+def test_demo_reset_replay_separates_pre_reset_and_uses_both_commissions():
+    from measurement.demo_replay import replay
+    f = _legacy_demo()
+    old = dict(f, entry_time=.1, entry_order_id="")
+    result = replay([old, f], {"XYZUSDT": _demo_pair()}, 500)
+    assert result["cross_reset"] == 1 and result["recovered"] == 1
+    stats = result["strategies"]["test"]
+    assert stats["trades"] == 1 and stats["net_pnl"] == pytest.approx(-8.6)
+    assert f == _legacy_demo()
+
+
+@pytest.mark.parametrize("change", [dict(exit_time=65), dict(entry_order_id="999"),
+                                    dict(entry_order_id=""), dict(entry_time=9, exit_time=10)])
+def test_demo_replay_quarantines_unproven_exits(change):
+    from measurement.demo_replay import replay
+    result = replay([dict(_legacy_demo(), **change)], {"XYZUSDT": _demo_pair()}, 500)
+    assert result["unresolved"] == {"test": 1} and not result["strategies"]
+
+
+def test_entry_fee_is_not_a_closed_trade():
+    from measurement.demo_replay import replay
+    result = replay([_legacy_demo()], {"XYZUSDT": _demo_pair()[:1]}, 500)
+    assert result["unresolved"] == {"test": 1} and result["recovered"] == 0
+
+
+@pytest.mark.parametrize("other", [dict(), dict(order_id="12", entry_order_id="19")])
+def test_replay_cannot_double_count_order_pairs(other):
+    from measurement.demo_replay import replay
+    f = _legacy_demo()
+    with pytest.raises(ValueError):
+        replay([f, dict(f, **other)], {"XYZUSDT": _demo_pair()}, 500)
+
+
+def test_only_expired_legacy_records_can_lack_entry_time():
+    from measurement.demo_replay import replay
+    legacy = dict(_legacy_demo(), entry_time=0, exit_time=.4)
+    assert not replay([legacy], {}, 500)["strategies"]
+    with pytest.raises(ValueError):
+        replay([dict(legacy, exit_time=.6)], {}, 500)
+
+
+def test_replay_preserves_proven_close_and_other_symbol_order_namespace():
+    from measurement.demo_replay import replay
+    f = _legacy_demo()
+    other = dict(f, symbol="ABCUSDT", order_id="12", net_pnl=5., gross_pnl=5.3)
+    result = replay([f, other, dict(f, venue="other")], {"XYZUSDT": _demo_pair()}, 500)
+    stats = result["strategies"]["test"]
+    assert stats["trades"] == 2 and stats["net_pnl"] == pytest.approx(-3.6)
+    assert stats["profit_factor"] == pytest.approx(5 / 8.6)
+
+
+def test_no_loss_sample_does_not_emit_infinite_profit_factor():
+    import json
+    from measurement.demo_replay import replay
+    result = replay([dict(_legacy_demo(), order_id="12", net_pnl=1.)], {}, 500)
+    assert result["strategies"]["test"]["profit_factor"] is None
+    json.dumps(result, allow_nan=False)
