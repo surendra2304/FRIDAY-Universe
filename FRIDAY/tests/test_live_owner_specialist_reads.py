@@ -18,6 +18,7 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.fleet = SimpleNamespace(**{f"{p}_url": f"https://{p}.invalid" for p in QUERIES},
                                      **{f"{p}_key": "synthetic" for p in QUERIES})
+        self.fleet.intelx_owner_read_key = 'synthetic'
         self.calls = []
 
     async def invoke(self, peer, payload, status=200):
@@ -64,7 +65,8 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
         ])
         self.assertIn("35 views, 9 likes, 1 comments", ans["reply"])
         self.assertIn("not an authoritative live", ans["reply"])
-        self.assertEqual(self.calls, [("GET","vyralx.invalid","/api/analytics")])
+        self.assertEqual(set(self.calls), {("GET","vyralx.invalid","/api/analytics"),("GET","vyralx.invalid","/api/analytics/channel-current")})
+        self.assertTrue(ans["metadata"]["partial_evidence"])
 
     async def test_intelx_sources_are_actual_stored_references(self):
         ans = await self.invoke("intelx", {"status":"stale","fresh_research":False,"run_id":"r1","objective":"Fixture report","completed_at":"2026-12-20T10:00:00Z","findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"title":"Fixture source","url":"https://example.invalid/source","source_id":"src"}]}],"sources":[{"id":"src","title":"Fixture source","url":"https://example.invalid/source"}]})

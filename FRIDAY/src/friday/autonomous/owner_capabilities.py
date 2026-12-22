@@ -5,6 +5,9 @@ import asyncio
 import os
 import re
 import subprocess
+import threading
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -64,10 +67,73 @@ def _revision_status() -> str:
     return f"Local source checkout commit: {head}\nLocal branch: {branch}\nRunning process/deployed revision: unavailable (no verified build identity; checkout alone cannot prove the running code)."
 
 
+# Only the installed package path and the operator-defined release root are
+# consulted; neither is obtained from chat input or arbitrary environment.
+_RUNTIME_RELEASES = Path("/opt/friday-releases")
+_RUNTIME_PACKAGE = Path(__file__).absolute().parent.parent
+_IDENTITY_TTL_SECONDS = 30.0
+_identity_lock = threading.Lock()
+_identity_cache = None
+
+
+def _mounted_identity():
+    from friday.autonomous.runtime_source_identity import SourceIdentity, verify_runtime_source_identity
+    global _identity_cache
+    # A timed-out asyncio waiter cannot stop an already running thread.
+    # Never queue additional hashes or claim that an old verification is fresh.
+    if not _identity_lock.acquire(blocking=False):
+        return SourceIdentity(reason="verification_in_progress"), None, False
+    try:
+        now = time.monotonic()
+        if _identity_cache is not None and now - _identity_cache[0] < _IDENTITY_TTL_SECONDS:
+            return _identity_cache[1], _identity_cache[2], True
+        try:
+            result = verify_runtime_source_identity(
+                expected_mount=_RUNTIME_PACKAGE, releases_root=_RUNTIME_RELEASES,
+            )
+        except Exception:
+            result = SourceIdentity(reason="source_identity_unavailable")
+        checked = datetime.now(timezone.utc).isoformat()
+        _identity_cache = (time.monotonic(), result, checked)
+        return result, checked, False
+    finally:
+        _identity_lock.release()
+
+
+async def _mounted_identity_bounded():
+    from friday.autonomous.runtime_source_identity import SourceIdentity
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(_mounted_identity), timeout=10)
+    except Exception:
+        return SourceIdentity(reason="source_identity_unavailable"), None, False
+
+
 async def revision_reply() -> dict[str, Any]:
-    reply = await _safe_thread(_revision_status)
-    return {"reply": reply, "metadata": {"fast_path": True, "read_only": True,
-            "source_revision_check": True, "deployed_revision_verified": False}}
+    local_reply, (identity, checked, cached) = await asyncio.gather(
+        _safe_thread(_revision_status), _mounted_identity_bounded(),
+    )
+    # Report measured mount provenance separately from process startup and
+    # local Git. Only validated fixed-width revision identifiers are exposed.
+    meta = {"fast_path": True, "read_only": True, "source_revision_check": True,
+            "deployed_revision_verified": False, "process_revision_verified": False,
+            "mounted_source_verified": False, "mounted_source_checked_at": checked,
+            "mounted_source_cached": cached}
+    if (identity.mounted_source_verified and isinstance(identity.source_revision, str)
+            and re.fullmatch(r"[0-9a-f]{40}", identity.source_revision)
+            and isinstance(identity.source_tree_sha1, str)
+            and re.fullmatch(r"[0-9a-f]{40}", identity.source_tree_sha1)):
+        meta.update(mounted_source_verified=True,
+                    mounted_source_revision=identity.source_revision,
+                    mounted_source_tree_sha1=identity.source_tree_sha1,
+                    mounted_source_file_count=identity.file_count)
+        mount_reply = (f"Verified mounted runtime source (root-owned release manifest revision): "
+                       f"{identity.source_revision}\nVerified source Git tree: {identity.source_tree_sha1}"
+                       f"\nPackage files verified: {identity.file_count}"
+                       f"\nChecked at: {checked}" + (" (cached measurement)" if cached else "")
+                       + "\nIndependent commit-to-tree binding and process-start identity are not verified.")
+    else:
+        mount_reply = "Mounted runtime source revision: unavailable (no validated release manifest)."
+    return {"reply": local_reply + "\n" + mount_reply, "metadata": meta}
 
 
 def _tool_names(agent: Any) -> set[str] | None:

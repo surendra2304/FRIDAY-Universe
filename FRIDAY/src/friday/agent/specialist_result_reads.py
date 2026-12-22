@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+from contextvars import ContextVar
 import math
 import re
 import time
@@ -12,6 +14,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+_logger = logging.getLogger(__name__)
+_read_receipts = ContextVar("specialist_read_receipts", default=None)
 _PEERS = re.compile(r"\b(?:inference|vyralx|intelx|futuris|stratex|memora|cortex|forge|sentinel)\b", re.I)
 _TOPICS = {
     "inference": r"\b(?:models?|model catalogue|catalogue|catalog)\b",
@@ -26,10 +30,10 @@ _TOPICS = {
 }
 _PEER_ORDER = ("inference", "memora", "stratex", "vyralx", "intelx", "futuris", "forge", "sentinel", "cortex")
 _ENDPOINTS = {
-    "inference": "/v1/models", "memora": "/v1/memories/search",
-    "stratex": "/v1/friday/supervision/status", "vyralx": "/api/analytics",
+    "inference": "/v1/models", "memora": "/v1/memories/owner-search",
+    "stratex": "/v1/friday/supervision/demo-snapshot", "vyralx": "/api/analytics",
     "intelx": "/v1/research/latest", "futuris": "/v1/friday/forecasts/latest",
-    "forge": "/api/v1/tasks", "sentinel": "/api/v1/findings", "cortex": "/v1/friday/properties",
+    "forge": "/api/v1/tasks", "sentinel": "/api/v1/findings/summary", "cortex": "/v1/friday/properties",
 }
 _EXPLICIT_READ = re.compile(r"\b(?:read[- ]only|stored results?|recorded results?|existing results?)\b", re.I)
 _ALL_NINE = re.compile(r"\ball\s+(?:nine|9)\s+(?:specialists?|agents?|peers?)\b", re.I)
@@ -136,6 +140,11 @@ class ReadError(Exception):
     pass
 
 
+class PartialRead(ReadError):
+    """Validated partial evidence; not confirmation of every requested field."""
+    pass
+
+
 def _safe_text(value: Any, limit: int = 1000) -> str:
     if not isinstance(value, str):
         return ""
@@ -160,16 +169,30 @@ def _time(value: Any) -> datetime:
 
 
 async def _get_bytes(client: httpx.AsyncClient, base: str, endpoint: str, headers: dict, params: dict | None = None) -> bytes:
-    # Fixed endpoints only, no arbitrary URL or redirect or external source fetch.
-    async with client.stream("GET", base.rstrip("/") + endpoint, headers=headers, params=params) as response:
-        if response.status_code != 200:
-            raise ReadError(f"HTTP {response.status_code}")
-        data = bytearray()
-        async for chunk in response.aiter_bytes():
-            data.extend(chunk)
-            if len(data) > 2_000_000:
-                raise ReadError("response exceeds bounded read size")
-        return bytes(data)
+    # Record only fixed route, method, HTTP status and elapsed time, not query,
+    # URL, headers, response body, owner message or secrets.
+    started = time.perf_counter()
+    status = None
+    context = _read_receipts.get()
+    try:
+        async with client.stream("GET", base.rstrip("/") + endpoint, headers=headers, params=params) as response:
+            status = response.status_code
+            if status != 200:
+                raise ReadError(f"HTTP {status}")
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data.extend(chunk)
+                if len(data) > 2_000_000:
+                    raise ReadError("response exceeds bounded read size")
+            return bytes(data)
+    finally:
+        if context is not None:
+            peer, receipts = context
+            receipt = {"method":"GET","endpoint":endpoint,"http_status":status,
+                       "duration_ms":int((time.perf_counter()-started)*1000)}
+            receipts.append(receipt)
+            _logger.info("specialist_read_receipt peer=%s endpoint=%s method=GET status=%s duration_ms=%d",
+                         peer, endpoint, status, receipt["duration_ms"])
 
 
 async def _get_json(client, base, path, headers, params=None):
@@ -187,7 +210,7 @@ async def _inference(client, base, headers):
     return f"Configured model catalogue: {len(models)} distinct model(s) — {formatted or 'none listed'}. " + ("The auto alias is excluded. " if "auto" in ids else "") + "Catalogue membership is not live provider serving proof."
 
 
-async def _vyralx(client, base, headers, include_latest: bool = False):
+async def _vyralx_stored(client, base, headers):
     rows = await _get_json(client, base, "/api/analytics", headers)
     if not isinstance(rows, list) or not rows:
         raise ReadError("no stored performance snapshots available; not evidence of zero channel views")
@@ -209,35 +232,64 @@ async def _vyralx(client, base, headers, include_latest: bool = False):
     first, last = min(v[0] for v in latest.values()), max(v[0] for v in latest.values())
     answer = (f"Stored performance across {len(latest)} distinct tracked video(s): {totals[0]:,} views, "
             f"{totals[1]:,} likes, {totals[2]:,} comments. Latest snapshot per video; observed {first.isoformat()} to {last.isoformat()}. "
-            "The endpoint returns up to 500 stored rows; this is not an authoritative live channel-wide total. The total YouTube channel video count, live channel-wide views, and subscriber count are not reported.")
+            "The endpoint returns up to 500 stored rows; this is not an authoritative live channel-wide total.")
 
-    if include_latest:
-        # The publish ledger contains completed uploads, but does not expose
-        # a verified Shorts-format classification or channel-wide inventory.
-        try:
-            jobs = await _get_json(client, base, "/api/publish", headers)
-            if not isinstance(jobs, list):
-                raise ReadError("invalid publish ledger")
-            uploaded = []
-            for job in jobs:
-                if not isinstance(job, dict):
-                    raise ReadError("invalid publish job")
-                if job.get("status") != "uploaded" or job.get("privacy_status") != "public":
-                    continue
-                ident = _id(job.get("youtube_video_id"))
-                completed_at = _time(job.get("completed_at"))
-                title = _safe_text(job.get("title"), 150)
-                uploaded.append((completed_at, ident, title))
-            if uploaded:
-                stamp, ident, title = max(uploaded)
-                answer += f" Latest recorded public upload among returned publish jobs: {title or ident} ({ident}, {stamp.isoformat()})."
-            else:
-                answer += " No recorded public uploaded job was returned."
-        except Exception:
-            answer += " The stored publish ledger could not be read."
-        answer += " Most recent published Short specifically: unavailable; the stored publish ledger does not identify verified Shorts format or channel-wide ordering."
     return answer
 
+async def _vyralx_channel(client, base, headers):
+    obj = await _get_json(client, base, "/api/analytics/channel-current", headers)
+    if not isinstance(obj, dict) or obj.get("status") != "ok" or obj.get("source") != "youtube_data_api_v3":
+        raise ReadError("current YouTube channel statistics unavailable")
+    basis = obj.get("channel_basis")
+    if basis not in {"configured_channel", "tracked_video_channel"} or obj.get("owner_identity_verified") is not False:
+        raise ReadError("channel identity evidence invalid")
+    observed = _time(obj.get("checked_at"))
+    if not 0 <= (datetime.now(timezone.utc)-observed).total_seconds() <= 300:
+        raise ReadError("current channel observation stale or invalid")
+    count, views, subs, hidden = (obj.get(k) for k in ("public_video_count", "channel_view_count", "subscriber_count", "subscriber_count_hidden"))
+    if any(type(x) is not int or x < 0 for x in (count, views)) or type(hidden) is not bool:
+        raise ReadError("current channel counts invalid")
+    if not hidden and (type(subs) is not int or subs < 0):
+        raise ReadError("subscriber count invalid")
+    label = "configured channel" if basis == "configured_channel" else "channel inferred from bounded visible tracked video IDs"
+    return (f"YouTube public API ({label}, checked {observed.isoformat()}): {count:,} public videos, "
+            f"{views:,} channel views, " + ("subscriber count hidden" if hidden else f"{subs:,} subscribers")
+            + ". Owner identity not verified; public count is not a Shorts-specific count.")
+
+
+async def _vyralx_ledger(client, base, headers):
+    obj = await _get_json(client, base, "/api/analytics/publish-ledger", headers)
+    if not isinstance(obj, dict) or obj.get("source") != "stored_publish_jobs" or obj.get("current_channel_count_verified") is not False:
+        raise ReadError("publish ledger evidence invalid")
+    n, uploaded, distinct, public = (obj.get(k) for k in ("total_jobs", "uploaded_jobs", "distinct_uploaded_video_ids", "uploaded_public_jobs"))
+    if any(type(x) is not int or x < 0 for x in (n, uploaded, distinct, public)) or not public <= uploaded <= n or distinct > uploaded:
+        raise ReadError("publish ledger counts invalid")
+    checked = _time(obj.get("checked_at"))
+    latest = obj.get("latest_upload_completed_at")
+    if latest is not None:
+        latest = _time(latest).isoformat()
+    return (f"Historical publish ledger (checked {checked.isoformat()}): {n} jobs, {uploaded} uploaded jobs, "
+            f"{distinct} distinct uploaded video IDs, {public} public upload jobs; latest completion {latest or 'unavailable'}. "
+            "These are historical stored jobs, not proof of current channel uploads.")
+
+
+async def _vyralx(client, base, headers, include_latest: bool = False):
+    # Distinct read sources in parallel; failure of one never fabricates
+    # the other or labels historical analytics as current public statistics.
+    jobs = [_vyralx_stored(client, base, headers), _vyralx_channel(client, base, headers)]
+    if include_latest:
+        jobs.append(_vyralx_ledger(client, base, headers))
+    values = await asyncio.gather(*jobs, return_exceptions=True)
+    labels = ["Stored performance unavailable", "Current YouTube channel statistics unavailable", "Stored publish ledger unavailable"]
+    lines = [labels[i]+". No new task was dispatched." if isinstance(x, Exception) else x for i,x in enumerate(values)]
+    if include_latest:
+        lines.append("Most recent published Short specifically: unavailable; neither historical jobs nor public channel counts prove Shorts format or latest ordering.")
+    result = " ".join(lines)
+    if all(isinstance(x, Exception) for x in values):
+        raise ReadError("all VyralX result sources unavailable")
+    if any(isinstance(x, Exception) for x in values) or include_latest:
+        raise PartialRead(result)
+    return result
 
 async def _intelx(client, base, headers):
     # This dedicated stored-result contract is implemented by the IntelX lane.
@@ -336,9 +388,8 @@ async def _futuris(client, base, headers):
 async def _memora(client, base, headers, query: str):
     if not query or not _MEMORA_TERM.fullmatch(query) or _SECRET_INTENT.search(query) or _SECRET_LITERAL.search(query):
         raise ReadError("memory search term is missing or sensitive")
-    rows = await _get_json(client, base, "/v1/memories/search", headers,
-                           {"q": query, "limit": 5, "min_score": 0.2,
-                            "include_superseded": "false", "include_archived": "false"})
+    rows = await _get_json(client, base, "/v1/memories/owner-search", headers,
+                           {"q": query, "limit": 5, "min_score": 0.2})
     if not isinstance(rows, list) or len(rows) > 5:
         raise ReadError("invalid canonical memory search response")
     if not rows:
@@ -361,28 +412,63 @@ async def _memora(client, base, headers, query: str):
     return "Memora canonical shared-store matches, FRIDAY-owned active records only:\n" + "\n".join(lines)
 
 
-async def _stratex(client, base, headers):
-    obj = await _get_json(client, base, "/v1/friday/supervision/status", headers)
-    data = obj.get("data") if isinstance(obj, dict) and obj.get("status") == "SUCCESS" else None
-    if not isinstance(data, dict) or data.get("live_trading_enabled") is not False or data.get("live_money_permanently_blocked") is not True:
-        raise ReadError("read-only demo portfolio safety flags not confirmed")
-    mode = str(data.get("trading_mode", "")).upper()
-    if mode not in {"PAPER", "DEMO", "TESTNET", "FUTURES"}:
-        raise ReadError("demo portfolio mode not confirmed")
-    observed = _time(data.get("timestamp"))
-    age = (datetime.now(timezone.utc) - observed).total_seconds()
-    if not 0 <= age <= 60:
-        raise ReadError("demo portfolio snapshot is stale or timestamp invalid")
-    balance, count, positions = data.get("balance"), data.get("position_count"), data.get("current_positions")
-    if type(balance) not in {int, float} or not math.isfinite(balance) or type(count) is not int or count < 0 or not isinstance(positions, list) or len(positions) != count:
-        raise ReadError("demo portfolio balance/position evidence invalid")
-    result = f"Stratex peer demo snapshot ({mode}, observed {observed.isoformat()}, age {age:.1f}s): balance {balance:,.2f}, {count} open position(s). Live money blocked."
-    card = data.get("ledger_scorecard")
-    totals = card.get("totals") if isinstance(card, dict) else None
-    if isinstance(totals, dict) and type(totals.get("trades")) is int and totals["trades"] >= 0:
-        result += f" Recorded ledger trades: {totals['trades']}."
-    return result + " No order, strategy, or trade action requested."
+def _strict_observation_time(value: Any) -> datetime:
+    if not isinstance(value, str):
+        raise ReadError("missing observation timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ReadError("observation timezone unverified")
+    return parsed.astimezone(timezone.utc)
 
+
+async def _stratex(client, base, headers):
+    obj = await _get_json(client, base, "/v1/friday/supervision/demo-snapshot", headers)
+    data = obj.get("data") if isinstance(obj, dict) and obj.get("status") == "SUCCESS" else None
+    if (not isinstance(data, dict) or data.get("schema") != "stratex.demo_snapshot.v1"
+            or data.get("source") != "daemon_heartbeat" or data.get("demo_attested") is not True
+            or data.get("live_trading_enabled") is not False or data.get("live_money_permanently_blocked") is not True
+            or data.get("trading_mode") != "DEMO"):
+        raise ReadError("read-only demo portfolio safety and source evidence not confirmed")
+    observed, published = _strict_observation_time(data.get("observed_at")), _strict_observation_time(data.get("published_at"))
+    now = datetime.now(timezone.utc)
+    age = (now - observed).total_seconds()
+    if not (0 <= age <= 60 and 0 <= (now-published).total_seconds() <= 60 and observed <= published):
+        raise ReadError("demo risk observation stale or timestamp invalid")
+    balance, count = data.get("balance"), data.get("open_positions_count")
+    if type(balance) not in {int,float} or not math.isfinite(balance) or balance < 0 or type(count) is not int or count < 0:
+        raise ReadError("demo portfolio balance/count evidence invalid")
+    currency = data.get("currency_basis")
+    if currency != "USDT":
+        raise ReadError("demo wallet currency basis unverified")
+    result = f"Stratex peer demo risk snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): balance {balance:,.2f} USDT, {count} open position(s). Live money blocked."
+    legacy = data.get("legacy_headline_count")
+    if legacy is not None:
+        if type(legacy) is not int or legacy < 0:
+            raise ReadError("legacy headline count invalid")
+        if legacy != count:
+            result += f" Legacy headline count {legacy} differs; not a verified fresh risk observation."
+    card = data.get("scorecard")
+    if not isinstance(card,dict) or card.get("status") not in {"MATCHED","COUNT_MISMATCH","UNAVAILABLE","STALE"}:
+        raise ReadError("separate scorecard provenance invalid")
+    card_count = card.get("position_rows_count")
+    if card["status"] in {"MATCHED","COUNT_MISMATCH"}:
+        if type(card_count) is not int or card_count < 0 or (card_count == count) != (card["status"] == "MATCHED"):
+            raise ReadError("scorecard reconciliation invalid")
+        card_at = _strict_observation_time(card.get("observed_at"))
+        if not 0 <= (now-card_at).total_seconds() <= 1800:
+            raise ReadError("scorecard observation invalid or stale")
+        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; daemon risk count is authoritative."
+    else:
+        result += f" Separate scorecard {card['status'].lower()}; no position detail inferred."
+    ledger = data.get("ledger")
+    if isinstance(ledger,dict) and ledger.get("status") == "AVAILABLE" and type(ledger.get("fill_count")) is int and ledger["fill_count"] >= 0:
+        ledger_at = _strict_observation_time(ledger.get("as_of"))
+        if ledger_at > now:
+            raise ReadError("ledger timestamp invalid")
+        result += f" Recorded historical ledger fill count: {ledger['fill_count']} as of {ledger_at.isoformat()}."
+    else:
+        result += " Recorded ledger fill count unavailable."
+    return result + " No order, strategy, or trade action requested."
 
 async def _forge(client, base, headers):
     rows = await _get_json(client, base, "/api/v1/tasks", headers, {"limit": 5, "include_archived": "false"})
@@ -400,27 +486,26 @@ async def _forge(client, base, headers):
             raise ReadError("stored task state missing")
         # IDs/state/provenance are retained; raw code, workspace paths,
         # task prompts and artifacts are not echoed.
-        lines.append(f"- Task {ident}: {state}, updated {_display_value(row.get('updated_at'))}.")
+        observation = row.get("worker_observation")
+        if (observation in {"local_runner_active","local_runner_waiting","stored_active_unverified","no_local_runner_observed"}
+                and row.get("worker_observation_scope") == "this_process_only"):
+            seen = _time(row.get("worker_observed_at"))
+            scope = f"{observation.replace('_',' ')} in this process only at {seen.isoformat()}"
+        else:
+            scope = "live worker unverified (stored state is not execution evidence)"
+        lines.append(f"- Task {ident}: {state}, updated {_display_value(row.get('updated_at'))}; {scope}.")
     return "Forge stored task records (up to five, no new task):\n" + "\n".join(lines)
 
 
 async def _sentinel(client, base, headers):
-    rows = await _get_json(client, base, "/api/v1/findings", headers, {"status": "open"})
-    if not isinstance(rows, list):
-        raise ReadError("invalid findings list; no finding count is confirmed")
-    if not rows:
-        return "Sentinel's stored open-finding query returned an explicit empty list. No assessment was run; this is not proof there are no vulnerabilities."
-    lines = []
-    for row in rows[:5]:
-        if not isinstance(row, dict):
-            raise ReadError("invalid stored finding")
-        ident = _id(row.get("id"))
-        severity = str(row.get("severity", "")).lower()
-        if severity not in {"info", "low", "medium", "high", "critical"} or str(row.get("status", "")).lower() != "open" or not isinstance(row.get("evidence_refs"), list) or not row["evidence_refs"]:
-            raise ReadError("finding severity/status not verified")
-        lines.append(f"- Finding {ident}: {severity} (open; {len(row['evidence_refs'])} stored evidence reference(s)).")
-    return f"Sentinel returned {len(rows)} stored open finding(s), first five IDs/severities below. No assessment was run.\n" + "\n".join(lines)
-
+    obj = await _get_json(client, base, "/api/v1/findings/summary", headers, {"status":"open"})
+    if (not isinstance(obj,dict) or obj.get("status") != "open" or obj.get("source") not in {"oracle","memory"}
+            or obj.get("assessment_run") is not False or type(obj.get("count")) is not int or obj["count"] < 0
+            or obj.get("task_id") is not None or obj.get("severity") is not None):
+        raise ReadError("stored open-finding count evidence invalid")
+    at = _time(obj.get("observed_at"))
+    source = "Oracle stored records" if obj["source"] == "oracle" else "process-local memory (not durable)"
+    return f"Sentinel {source}: {obj['count']} stored open finding(s), observed {at.isoformat()}. No assessment was run; a zero count is not proof there are no vulnerabilities."
 
 async def _cortex(client, base, headers):
     obj = await _get_json(client, base, "/v1/friday/properties", headers)
@@ -438,18 +523,27 @@ async def _cortex(client, base, headers):
             raise ReadError("invalid governed property identifier")
         if not isinstance(row.get("name"), str) or not row["name"].strip():
             raise ReadError("governed property name missing")
-        lines.append(f"- {ident}: {_safe_text(row['name'], 100)} ({_display_value(row.get('target_environment'))}).")
-    return f"Cortex registry returned {len(rows)} governed properties (first five below). Registry membership is not live website health or decision execution.\n" + "\n".join(lines)
+        provenance = row.get("registry_source") if obj.get("evidence_scope") == "registry_only" else None
+        label = {"placeholder_seed":"placeholder seed, not owner registered",
+                 "configured_seed":"configured seed, not owner registered",
+                 "registered":"service registration, not ownership/live proof"}.get(provenance, "registry provenance unverified")
+        lines.append(f"- {ident}: {_safe_text(row['name'], 100)} ({_display_value(row.get('target_environment'))}; {label}).")
+    return f"Cortex registry returned {len(rows)} governed properties (first five below). Registry membership is not owner registration, website ownership, live website health or decision execution.\n" + "\n".join(lines)
 
 
 async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False) -> dict[str, Any]:
     started = time.perf_counter()
     attempted = False
+    partial = False
     if not allowed or peer not in _ENDPOINTS:
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.", "metadata": {"success": False, "fast_path": True, "read_only": True, "agent_id": peer, "specialist_result_confirmed": False}}
+    receipts = []
+    token = _read_receipts.set((peer, receipts))
     try:
         base = getattr(fleet, peer + "_url")
-        key = getattr(fleet, peer + "_key")
+        key = getattr(fleet, "intelx_owner_read_key", "") if peer == "intelx" else getattr(fleet, peer + "_key")
+        if peer == "intelx" and not key:
+            raise ReadError("dedicated FRIDAY IntelX owner-read credential not configured")
         if not isinstance(base, str) or not base or urlsplit(base).scheme not in {"http", "https"} or urlsplit(base).username or urlsplit(base).password:
             raise ReadError("peer URL not configured")
         # Configured peer URLs only; never accept a caller URL, credentials,
@@ -464,23 +558,27 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
             headers["X-Agent-Name"] = "friday"
         reader = {"inference": _inference, "vyralx": _vyralx, "intelx": _intelx, "futuris": _futuris,
                   "stratex": _stratex, "memora": _memora, "forge": _forge, "sentinel": _sentinel, "cortex": _cortex}[peer]
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=3.0), trust_env=False, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
             attempted = True
             operation = (reader(client, base, headers, query or "FRIDAY deployment runbook") if peer == "memora"
                          else reader(client, base, headers, include_latest=True) if peer == "vyralx" and include_latest
                          else reader(client, base, headers))
             answer = await asyncio.wait_for(operation, timeout=20)
         success = True
+    except PartialRead as exc:
+        answer, success, partial = str(exc), False, True
     except ReadError as exc:
         answer, success = f"Stored result unavailable: {exc}. No new task was dispatched.", False
     except Exception as exc:
         answer, success = f"Stored result unavailable ({type(exc).__name__}). No new task was dispatched.", False
-    if peer == "vyralx" and include_latest and not success:
+    finally:
+        _read_receipts.reset(token)
+    if peer == "vyralx" and include_latest and not success and not partial:
         answer += " Most recent published Short unavailable."
     return {"reply": answer, "metadata": {"success": success, "fast_path": True, "read_only": True, "agent_id": peer,
-            "specialist_result_confirmed": success, "read_endpoint": _ENDPOINTS[peer],
-            "read_endpoints": [_ENDPOINTS[peer], "/api/publish"] if peer == "vyralx" and include_latest else [_ENDPOINTS[peer]], "method": "GET",
-            "request_attempted": attempted, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
+            "specialist_result_confirmed": success, "partial_evidence": partial, "read_endpoint": _ENDPOINTS[peer],
+            "read_endpoints": ([_ENDPOINTS[peer], "/api/analytics/channel-current"] + (["/api/analytics/publish-ledger"] if include_latest else [])) if peer == "vyralx" else [_ENDPOINTS[peer]], "method": "GET",
+            "request_attempted": attempted, "http_receipts": receipts, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
 
 
 async def reply_read_plan(fleet: Any, plan: dict[str, Any]) -> dict[str, Any]:
@@ -514,7 +612,7 @@ async def reply_read_plan(fleet: Any, plan: dict[str, Any]) -> dict[str, Any]:
                 result = {"reply": "Read deadline exceeded. No new task was dispatched.", "metadata": {"success": False}}
             meta = result["metadata"]
             confirmed = meta.get("specialist_result_confirmed") is True
-            results[peer] = {"confirmed": confirmed, "read_endpoint": _ENDPOINTS[peer], "method": "GET", "duration_ms": meta.get("duration_ms"), "request_attempted": meta.get("request_attempted", False), "automatic_retry": False}
+            results[peer] = {"confirmed": confirmed, "partial_evidence": meta.get("partial_evidence", False), "read_endpoints": meta.get("read_endpoints", []), "http_receipts": meta.get("http_receipts", []), "read_endpoint": _ENDPOINTS[peer], "method": "GET", "duration_ms": meta.get("duration_ms"), "request_attempted": meta.get("request_attempted", False), "automatic_retry": False}
             lines.append(f"**{peer}**: " + result["reply"])
         count = sum(item["confirmed"] for item in results.values())
         return {"reply": "\n".join(lines), "metadata": {"success": count == len(peers), "partial_success": 0 < count < len(peers),
