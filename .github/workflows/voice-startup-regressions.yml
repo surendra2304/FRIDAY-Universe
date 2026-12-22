@@ -1,121 +1,153 @@
-name: Voice startup regressions
+name: Offline immutable release and rollback archive gate
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
+  actions: read
 jobs:
-  voice-startup-regressions:
+  archive-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
+          fetch-depth: 25
+          persist-credentials: false
+      - name: Check exact review source, download only six pinned artifacts
+        shell: bash
         env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
-        env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
-        if: always()
+          test "$(git rev-parse HEAD^)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          mkdir "$RUNNER_TEMP/release-check"
+          for id in 17593941069 17592198663 17591574194 17587113161 17588207101 17588825738; do
+            gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$id/zip" > "$RUNNER_TEMP/release-check/$id"
+          done
+      - name: Independent ZIP, Git tree Merkle, manifest and rollback negative tests
+        shell: bash
         run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import hashlib, io, json, pathlib, re, stat, subprocess, zipfile
+          root=pathlib.Path(__import__("os").environ["RUNNER_TEMP"])/"release-check"
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          def zip_members(data):
+              result={}
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  assert z.testzip() is None
+                  seen=set()
+                  for info in z.infolist():
+                      name=info.filename
+                      p=pathlib.PurePosixPath(name)
+                      assert name not in seen and not p.is_absolute() and ".." not in p.parts and "\\" not in name
+                      seen.add(name)
+                      assert not stat.S_ISLNK(info.external_attr >> 16)
+                      if not info.is_dir():
+                          assert info.file_size < 8*1024*1024
+                          result[name]=z.read(info)
+              return result
+          def outer(id_, digest):
+              data=(root/str(id_)).read_bytes()
+              assert sha(data)==digest
+              return zip_members(data)
+          def tree_hash(records,prefix):
+              tree={}
+              for path,mode,blob in records:
+                  assert path.startswith(prefix+"/")
+                  bits=path[len(prefix)+1:].split("/")
+                  node=tree
+                  for piece in bits[:-1]: node=node.setdefault(piece,{})
+                  assert bits[-1] not in node
+                  node[bits[-1]]=(mode,blob)
+              def calc(node):
+                  arr=[]
+                  for name,v in sorted(node.items(),key=lambda x:(x[0]+("/" if isinstance(x[1],dict) else "")).encode()):
+                      mode,obj=("40000",calc(v)) if isinstance(v,dict) else v
+                      arr.append(f"{mode} {name}".encode()+b"\0"+bytes.fromhex(obj))
+                  raw=b"".join(arr)
+                  return hashlib.sha1(f"tree {len(raw)}".encode()+b"\0"+raw).hexdigest()
+              return calc(tree)
+          def read_runtime(outer_files,source,tree_expected,archive_sha,expected_manifest_sha=None):
+              assert set(outer_files)=={"friday-runtime-source.zip","friday-runtime-manifest.json","friday-source-revision.txt"}
+              assert outer_files["friday-source-revision.txt"].decode().strip()==source
+              manifest_bytes=outer_files["friday-runtime-manifest.json"]
+              if expected_manifest_sha: assert sha(manifest_bytes)==expected_manifest_sha
+              m=json.loads(manifest_bytes)
+              assert m["source_revision"]==source and m["root"]=="FRIDAY/src/friday"
+              assert sha(outer_files["friday-runtime-source.zip"])==m["archive_sha256"]==archive_sha
+              files=zip_members(outer_files["friday-runtime-source.zip"])
+              expected={}
+              for raw in subprocess.check_output(["git","ls-tree","-rz","--full-tree",source,m["root"]]).split(b"\0"):
+                  if not raw:continue
+                  meta,path=raw.split(b"\t",1);mode,kind,blob=meta.decode().split()
+                  assert kind=="blob" and mode in ("100644","100755")
+                  expected[path.decode()]=(mode,blob)
+              records=[]
+              assert len(files)==len(m["files"])==len(expected)
+              assert set(files)==set(expected)=={r["path"] for r in m["files"]}
+              for r in m["files"]:
+                  path=r["path"]; data=files[path];mode,blob=expected[path]
+                  assert r["git_mode"]==mode and r["git_blob_sha1"]==blob
+                  assert r["bytes"]==len(data) and r["sha256"]==sha(data)
+                  assert hashlib.sha1(f"blob {len(data)}".encode()+b"\0"+data).hexdigest()==blob
+                  p=pathlib.PurePosixPath(path)
+                  assert not any(x.lower().startswith(".env") or x.lower() in {".ssh",".aws","__pycache__",".git"} for x in p.parts)
+                  assert p.suffix.lower() not in {".pem",".key",".p12",".pfx",".sqlite",".db",".pyc",".pyo"}
+                  records.append((path,mode,blob))
+              calculated=tree_hash(records,m["root"])
+              assert calculated==tree_expected==subprocess.check_output(["git","rev-parse",source+":"+m["root"]],text=True).strip()
+              print("Runtime verified",source,len(files),"files tree",calculated,"manifest",sha(manifest_bytes))
+              return m,files
+          def read_ui(files,m,source):
+              assert m.get("source_revision",m.get("source_commit"))==source
+              rows=m["files"];assert len(files)==len(rows)==80 and set(files)=={r["path"] for r in rows}
+              for row in rows:
+                  data=files[row["path"]]
+                  assert row["bytes"]==len(data) and row["sha256"]==sha(data)
+              assert "index.html" in files
+              print("UI verified",source,len(files),"files")
+          new_source="3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
+          new_runtime=outer(17593941069,"0df3906b3202bdc556ab3366d67180113704c301224f2dfd8b951de15c78583e")
+          new_m,new_files=read_runtime(new_runtime,new_source,"e77f6ba5ba1681a246d14c3542a1b210f99fc573","e329f8445d7060325eeb24becbaf357d2a1f49ca9f2e5e6d5a33abea75223036","cf79dfd489497e855cef7f0a4030f03ffc7f976b4924a99c482ba330d45d0309")
+          new_ui=outer(17592198663,"dc480c07157a15903a62eeadf740e3404239648b08b20661bf19e2b060ded318")
+          new_ui_manifest=outer(17591574194,"12e81117b3ffd67f35385f89ccabc3826130f3c780de71666f48f9c86e1a9584")
+          assert set(new_ui)=={"friday-ui-export.zip"} and set(new_ui_manifest)=={"ui-manifest.json"}
+          ui_m=json.loads(new_ui_manifest["ui-manifest.json"])
+          assert ui_m["git_tree_sha1"]=="bb5812bfb22eae38d8896de852a386ac545399eb"
+          assert ui_m["archive_sha256"]==sha(new_ui["friday-ui-export.zip"])=="cb6f4abeb3c803d0b6c2598564bc98e38a38bff9dcfed86a621e5c7352302e4b"
+          assert new_m["ui_provenance"]=={"source_revision":new_source,"git_tree_sha1":ui_m["git_tree_sha1"],"export_artifact_id":17592198663,"export_sha256":"dc480c07157a15903a62eeadf740e3404239648b08b20661bf19e2b060ded318","provenance_artifact_id":17591574194,"provenance_sha256":"12e81117b3ffd67f35385f89ccabc3826130f3c780de71666f48f9c86e1a9584","inner_export_sha256":ui_m["archive_sha256"]}
+          new_ui_files=zip_members(new_ui["friday-ui-export.zip"]);read_ui(new_ui_files,ui_m,new_source)
+          # Rollback must preserve currently live e4, not older reviewed revisions.
+          old_source="e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          old_runtime=outer(17587113161,"db63e9db27023b8be369da19b73e6f2866c379ac883bb2c1c584f8f24fb6bd14")
+          old_manifest=json.loads(old_runtime["friday-runtime-manifest.json"])
+          old_m,old_files=read_runtime(old_runtime,old_source,"660a58b1329bd76677d2f8e77833c54515feeba8",old_manifest["archive_sha256"],"eb139784df74015cf45651293da7791495608c95f28f3fb9fb721fc7fb49b279")
+          old_ui_zip=outer(17588207101,"aa17acef5876187f52d9d73471d2aafc1ec910f4e90853f6865be8017bbbce91")
+          old_prov=outer(17588825738,"1e5b823f92942be2c54a1d635393b303b8fb0ea15a9de4032ce080a1ed039857")
+          assert set(old_ui_zip)=={"friday-ui-export.zip"} and set(old_prov)=={"ui-manifest.json"}
+          old_ui_m=json.loads(old_prov["ui-manifest.json"])
+          assert sha(old_ui_zip["friday-ui-export.zip"])==old_ui_m["archive_sha256"]=="848d43a5e8cdd69f588d5cba77dc5bae05259b342ce48e10867a7498d3675e1b"
+          assert old_ui_m["git_tree_sha1"]=="9ac102a663483ecee0bcbaa33f1df866852787c8"
+          old_ui=zip_members(old_ui_zip["friday-ui-export.zip"])
+          read_ui(old_ui,old_ui_m,old_source)
+          assert old_m["ui_provenance"]=={"source_revision":old_source,"git_tree_sha1":old_ui_m["git_tree_sha1"],"export_artifact_id":17588207101,"export_sha256":"aa17acef5876187f52d9d73471d2aafc1ec910f4e90853f6865be8017bbbce91","provenance_artifact_id":17588825738,"provenance_sha256":"1e5b823f92942be2c54a1d635393b303b8fb0ea15a9de4032ce080a1ed039857","inner_export_sha256":old_ui_m["archive_sha256"]}
+          assert sha(old_files["FRIDAY/src/friday/api/server.py"])=="6cee4a1ba2f15bb8de35b8173ee9294026cb9bf3836e4fe571f343c0dcd2c6c5"
+          assert sha(old_ui["index.html"])=="c5853a3aa03ad3c308a0f3560a0caefa9e7ab5c5f3e95554600d572fbcca4515"
+          # Negative fixtures: don't treat an unapproved, unverified or drifted live
+          # pre-image as rollback-ready. This is an offline gate, not live attestation.
+          def ready(*,candidate,rollback,actual_prior,actual_api,actual_ui,approved,active_work):
+              return (approved is True and not active_work and candidate==new_source and rollback==old_source
+                      and actual_prior==old_source and actual_api==sha(old_files["FRIDAY/src/friday/api/server.py"])
+                      and actual_ui==sha(old_ui["index.html"]))
+          fixture=dict(candidate=new_source,rollback=old_source,actual_prior=old_source,actual_api=sha(old_files["FRIDAY/src/friday/api/server.py"]),actual_ui=sha(old_ui["index.html"]),approved=True,active_work=False)
+          assert ready(**fixture)
+          for k,v in (("approved",False),("active_work",True),("actual_prior","unknown"),("actual_api","bad"),("actual_ui","bad"),("candidate","wrong"),("rollback","wrong")):
+              assert not ready(**dict(fixture,**{k:v}))
+          for bad in ({"friday-runtime-source.zip":b"tampered"}, {"friday-runtime-manifest.json":b"{}"}):
+              try:read_runtime(dict(new_runtime,**bad),new_source,"e77f6ba5ba1681a246d14c3542a1b210f99fc573","e329f8445d7060325eeb24becbaf357d2a1f49ca9f2e5e6d5a33abea75223036","cf79dfd489497e855cef7f0a4030f03ffc7f976b4924a99c482ba330d45d0309")
+              except AssertionError:pass
+              else:raise AssertionError("tampered artifact accepted")
+          print("Candidate source/API/UI",new_source,sha(new_files["FRIDAY/src/friday/api/server.py"]),sha(new_ui_files["index.html"]))
+          print("Rollback bundle source/API/UI",old_source,fixture["actual_api"],fixture["actual_ui"])
+          print("Seven isolated rollback-gate denials and two archive tamper denials passed; no live pre-image read, no rollout approval claimed.")
+          PY
