@@ -854,7 +854,13 @@ async def _dashboard_cache_headers(request: Request, call_next):
             latency_ms=(time.perf_counter() - started_at) * 1000.0,
             error=response.status_code >= 500,
         )
-    if "/_next/static/" in path:
+    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export"} and request.method in {"GET", "HEAD"}:
+        # The global HTTP exception renderer intentionally reconstructs error
+        # responses. Apply private cache policy to every outcome here, including
+        # authentication failures and validation errors.
+        for name, value in _PRIVATE_HISTORY_HEADERS.items():
+            response.headers[name] = value
+    elif "/_next/static/" in path:
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path.endswith(".txt"):
         # Next.js RSC payload files (index.txt, __next.*.txt) pair with the
