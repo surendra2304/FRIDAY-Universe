@@ -669,3 +669,32 @@ def test_recall_withholds_excess_distinct_results_and_recovers(client, test_db, 
         body = recovered.json()
         assert [m["id"] for m in body["result"]["memories"]] == ["first"]
         assert body["result"]["count"] == body["receipt"]["verification_evidence"]["recalled_count"] == 1
+
+
+def test_invalid_recall_limits_do_not_broaden_search(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scope = "memora://forge/fixture"
+    calls = []
+    def search(**kwargs):
+        calls.append(kwargs["limit"])
+        return []
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    request = {"query": "synthetic", "target_namespace_path": scope}
+    for limit in (False, True, 0, -1, 101, 0.5, "1", "", {}, [], None):
+        response = client.post("/v1/task/execute", headers=headers,
+                               json={"action": "recall", "payload": {**request, "limit": limit}})
+        assert response.status_code == 422, response.text
+        assert response.json()["receipt"] is None and response.json()["result"] == {}
+        assert not calls
+    for payload, expected in ((request, 5), ({**request, "limit": 1}, 1), ({**request, "limit": 100}, 100)):
+        response = client.post("/v1/task/execute", headers=headers,
+                               json={"action": "recall", "payload": payload})
+        assert response.status_code == 200, response.text
+        assert calls[-1] == expected
+        assert response.json()["receipt"]["verification_evidence"]["recalled_count"] == 0

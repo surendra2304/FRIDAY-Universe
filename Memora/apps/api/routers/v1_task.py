@@ -415,11 +415,17 @@ def _execute_query(
         ),
         "",
     )
-    limit = payload.get("limit") or 5
-    try:
-        limit = max(1, min(int(limit), 100))
-    except (TypeError, ValueError):
-        limit = 5
+    # An explicit malformed limit is not permission to broaden the recall.
+    # Default only when absent, then preserve the exact caller bound.
+    limit = payload.get("limit", 5)
+    if type(limit) is not int or not 1 <= limit <= 100:
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="ERROR",
+            error="Memory recall limit must be an integer between 1 and 100.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
 
     if not query:
         return TaskResultModel(
