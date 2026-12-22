@@ -50,7 +50,7 @@ jobs:
             grep -q 'FAILED tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message' "$RUNNER_TEMP/history-candidate-chat.txt"
             grep -q 'ChatDeadline' "$RUNNER_TEMP/history-candidate-chat.txt"
             test "$(grep -c '^FAILED ' "$RUNNER_TEMP/history-candidate-chat.txt")" = 1
-            git worktree add --detach "$RUNNER_TEMP/history-v3-baseline" 38113668196394b709db22538ebb128fa0f29c6c
+            git worktree add --detach "$RUNNER_TEMP/history-v3-baseline" e4e20ca874f23afa7ecdf46cd3ec766af28e7738
             set +e
             (cd "$RUNNER_TEMP/history-v3-baseline/FRIDAY"; PYTHONPATH="$RUNNER_TEMP/history-v3-baseline:$RUNNER_TEMP/history-v3-baseline/FRIDAY/src" python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message) > "$RUNNER_TEMP/history-baseline-chat.txt" 2>&1
             baseline_status=$?
@@ -59,7 +59,7 @@ jobs:
             test "$baseline_status" -ne 0
             grep -q 'ChatDeadline' "$RUNNER_TEMP/history-baseline-chat.txt"
             grep -q 'FAILED tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message' "$RUNNER_TEMP/history-baseline-chat.txt"
-            echo "Known V3 baseline ChatDeadline regression reproduced; private-history tests passed."
+            echo "Known deployed e4 baseline ChatDeadline regression reproduced; private-history tests passed."
           fi
           set +e
           python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_friday_health_contract.py > "$RUNNER_TEMP/bounded-health-candidate.txt" 2>&1
@@ -70,7 +70,7 @@ jobs:
             grep -q "KeyError: 'FRIDAY'" "$RUNNER_TEMP/bounded-health-candidate.txt"
             grep -q "MESH_UNAVAILABLE.*CONFIG_UNVERIFIED" "$RUNNER_TEMP/bounded-health-candidate.txt"
             test "$(grep -c '^FAILED ' "$RUNNER_TEMP/bounded-health-candidate.txt")" = 2
-            git worktree add --detach "$RUNNER_TEMP/bounded-health-parent" 23ae4f68663fd40c89e3f60b3a9c0184ba7ba8f5
+            git worktree add --detach "$RUNNER_TEMP/bounded-health-parent" e4e20ca874f23afa7ecdf46cd3ec766af28e7738
             set +e
             (cd "$RUNNER_TEMP/bounded-health-parent/FRIDAY"; PYTHONPATH="$RUNNER_TEMP/bounded-health-parent:$RUNNER_TEMP/bounded-health-parent/FRIDAY/src" python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_friday_health_contract.py) > "$RUNNER_TEMP/bounded-health-parent.txt" 2>&1
             parent_status=$?
@@ -81,7 +81,7 @@ jobs:
             grep -q "MESH_UNAVAILABLE.*CONFIG_UNVERIFIED" "$RUNNER_TEMP/bounded-health-parent.txt"
             test "$(grep -c '^FAILED ' "$RUNNER_TEMP/bounded-health-parent.txt")" = 2
             diff <(grep '^FAILED ' "$RUNNER_TEMP/bounded-health-candidate.txt" | sort) <(grep '^FAILED ' "$RUNNER_TEMP/bounded-health-parent.txt" | sort)
-            echo "Two unchanged legacy health contract failures reproduced on exact 23ae parent."
+            echo "Two unchanged legacy health contract failures reproduced on exact deployed e4 parent."
           fi
 
   history-ui:
