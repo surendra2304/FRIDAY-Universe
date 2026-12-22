@@ -13,6 +13,10 @@ from pathlib import Path
 from app.services.captions import _ass_timestamp
 
 STYLE = "RemixDepth"
+# This style reserves a phone-readable block; these are conservative entry
+# criteria, not a measured reading-speed or human quality guarantee.
+MIN_CUE_CENTISECONDS = 30
+MAX_CAPTION_ROWS = 4
 CYAN = "&H00FFFF00&"
 GOLD = "&H0000E8FF&"
 WHITE = "&H00FFFFFF&"
@@ -34,8 +38,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def _clean(raw: str) -> str:
     if not isinstance(raw, str):
         raise ValueError("Each remix caption requires text")
-    text = " ".join(re.sub(r"<[^>]*>", "", raw.replace("\x00", "")
-                           .replace("{", "").replace("}", "").replace("\\", "")).split())
+    # Refuse unsafe markup rather than silently changing approved words.
+    if any(ch in raw for ch in ("\x00", "{", "}", "\\")) or re.search(r"<[^>]*>", raw):
+        raise ValueError("Remix caption contains unsafe markup; review the exact plain text")
+    text = " ".join(raw.split())
     if not text:
         raise ValueError("A remix caption cannot be blank")
     return text
@@ -82,10 +88,9 @@ def _phrase(tokens: list[str], active: int | None, accent: str, *, animate: bool
     return prefix + (POP if animate else "") + r"\N".join(result)
 
 
-def write_remix_ass(segments: list[dict], destination: str | Path) -> Path:
+def _build_events(segments: list[dict]) -> list[str]:
     if not isinstance(segments, list) or not segments:
         raise ValueError("At least one timed remix caption is required")
-    target = Path(destination).resolve()
     events: list[str] = []
     previous_end = 0
 
@@ -103,6 +108,10 @@ def write_remix_ass(segments: list[dict], destination: str | Path) -> Path:
             raise ValueError("Remix captions must use short readable phrases")
         if start < previous_end or end <= start:
             raise ValueError("Remix caption segments must be ordered and nonoverlapping")
+        if end - start < MIN_CUE_CENTISECONDS:
+            raise ValueError("Remix caption is too brief to remain visible; review its timing")
+        if len(_rows(text.split())) > MAX_CAPTION_ROWS:
+            raise ValueError("Remix caption exceeds the phone-readable row budget; review shorter phrases")
         previous_end = end
         accent = CYAN if cue_index % 2 == 0 else GOLD
         timings = cue.get("words")
@@ -112,7 +121,7 @@ def write_remix_ass(segments: list[dict], destination: str | Path) -> Path:
             keyword = max(range(len(tokens)), key=lambda i: len(tokens[i]))
             event(start, end, _phrase(tokens, keyword, accent, animate=True))
             continue
-        if not isinstance(timings, list) or not timings:
+        if not isinstance(timings, list) or not timings or len(timings) > 24:
             raise ValueError("Caption word timing metadata must be a nonempty list")
         words, ranges = [], []
         cursor = start
@@ -123,17 +132,32 @@ def write_remix_ass(segments: list[dict], destination: str | Path) -> Path:
             begin, finish = _cs(word.get("start_seconds")), _cs(word.get("end_seconds"))
             if begin < cursor or finish <= begin or finish > end:
                 raise ValueError("Caption word times must be ordered inside the caption cue")
+            if len(token) > 32:
+                raise ValueError("Caption word timing token is too long")
             words.append(token)
             ranges.append((begin, finish))
             cursor = finish
         if " ".join(words) != text:
             raise ValueError("Caption word timing text does not match the caption")
+        if len(_rows(words)) > MAX_CAPTION_ROWS:
+            raise ValueError("Remix caption word timing exceeds the phone-readable row budget")
         cursor = start
         for i, (begin, finish) in enumerate(ranges):
             event(cursor, begin, _phrase(words, None, accent, animate=False))
             event(begin, finish, _phrase(words, i, accent, animate=(i == 0 and begin == start)))
             cursor = finish
         event(cursor, end, _phrase(words, None, accent, animate=False))
+    return events
+
+
+def validate_remix_cues(segments: list[dict]) -> None:
+    """Reject unreadable or unsafe reviewed cues without writing or retiming."""
+    _build_events(segments)
+
+
+def write_remix_ass(segments: list[dict], destination: str | Path) -> Path:
+    events = _build_events(segments)
+    target = Path(destination).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(HEADER + "\n".join(events) + "\n", encoding="utf-8")
     return target

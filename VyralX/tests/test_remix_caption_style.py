@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.services.remix_caption_style import write_remix_ass
+from app.services.remix_caption_style import validate_remix_cues, write_remix_ass
 
 
 class TestRemixCaptionStyle(unittest.TestCase):
@@ -79,3 +79,35 @@ class TestRemixCaptionStyle(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     write_remix_ass(segments, path)
                 self.assertFalse(path.exists())
+
+
+    def test_rejects_invisible_dense_or_markup_cues_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.ass"
+            good = [{"text":"Clear readable phrase", "start_seconds":0.2, "end_seconds":1.2}]
+            validate_remix_cues(good)
+            self.assertFalse(path.exists())
+            write_remix_ass(good, path)
+            reviewed_bytes = path.read_bytes()
+            for cue, reason in (
+                ({"text":"Blink", "start_seconds":0, "end_seconds":0.01}, "too brief"),
+                ({"text":" ".join(["readable"] * 13), "start_seconds":0, "end_seconds":4}, "row budget"),
+                ({"text":"Review {\\i1} exact text", "start_seconds":0, "end_seconds":1}, "unsafe markup"),
+                ({"text":"literal <tag> words", "start_seconds":0, "end_seconds":1}, "unsafe markup"),
+            ):
+                with self.assertRaisesRegex(ValueError, reason):
+                    validate_remix_cues([cue])
+                with self.assertRaisesRegex(ValueError, reason):
+                    write_remix_ass([cue], path)
+                self.assertEqual(path.read_bytes(), reviewed_bytes)
+
+    def test_keeps_actual_reviewed_and_word_intervals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.ass"
+            write_remix_ass([{"text":"exact word", "start_seconds":.2, "end_seconds":.8,
+                              "words":[{"text":"exact","start_seconds":.21,"end_seconds":.4},
+                                       {"text":"word","start_seconds":.46,"end_seconds":.8}]}], path)
+            contents = path.read_text()
+            self.assertIn("0:00:00.21,0:00:00.40", contents)
+            self.assertIn("0:00:00.46,0:00:00.80", contents)
+            self.assertIn("0:00:00.40,0:00:00.46", contents)

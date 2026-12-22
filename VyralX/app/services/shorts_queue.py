@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import Asset, RenderJob, Source
 from app.schemas import CaptionSegment
 from app.services.media_digest import stream_sha256
+from app.services.remix_caption_style import validate_remix_cues
 from app.services.audio_mixer import RemixMusicMood
 from app.services.rights import source_is_publishable
 from app.services.viral_repurposer import youtube_video_id
@@ -50,6 +51,11 @@ def enqueue_existing_short_remix(payload: ExistingShortRemixRequest, db: Session
         if not cue.text.strip() or start < previous_end or end <= start or cue.end_seconds > length:
             raise HTTPException(422, "Captions must be nonblank, ordered, and fit the trimmed clip")
         previous_end = end
+    if payload.subtitle_segments:
+        try:
+            validate_remix_cues([cue.model_dump(mode="json") for cue in payload.subtitle_segments])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
     input_path = Path(asset.file_path)
     try:
         if not 0 < input_path.stat().st_size <= settings.max_upload_mb * 1024 * 1024:

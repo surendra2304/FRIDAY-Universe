@@ -305,3 +305,20 @@ def test_vetted_worker_holds_unusable_decoded_media(lab, monkeypatch, defect):
             assert "signal_measurement_unavailable" in job.error
         assert db.scalars(select(PublishJob)).all() == []
         assert not list(settings.render_dir.glob("*.mp4"))
+
+
+@pytest.mark.parametrize("cue,reason", [
+    (dict(start_seconds=.2,end_seconds=.21,text="Blink"), "too brief"),
+    (dict(start_seconds=.2,end_seconds=3,text=" ".join(["readable"]*13)), "row budget"),
+    (dict(start_seconds=.2,end_seconds=2,text="Review {unsafe} markup"), "unsafe markup"),
+])
+def test_unreadable_reviewed_caption_does_not_spend_render_slot(lab,cue,reason):
+    sessions, settings, manifest, review, _, _, api = lab
+    review["subtitle_segments"]=[cue]
+    manifest.write_text(json.dumps([review]))
+    with sessions() as db:
+        outcome=run_workflow_cycle(db, settings, service=api)
+        assert not outcome["queued"] and outcome["status"]=="blocked"
+        assert any(reason in decision["reason"] for decision in outcome["decisions"])
+        assert db.scalars(select(RenderJob)).all()==[]
+        assert db.scalars(select(PublishJob)).all()==[]
