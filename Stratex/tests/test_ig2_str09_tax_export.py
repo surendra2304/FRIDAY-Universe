@@ -1,7 +1,11 @@
 """TASK-IG2-STR-09 — tax-ready trade-ledger export tests."""
 
 import calendar
+import csv
 import json
+import subprocess
+import sys
+from pathlib import Path
 from datetime import datetime
 
 import pytest
@@ -33,7 +37,7 @@ RECORDS = [
     {"symbol": "BTCUSDT", "order_id": "333", "direction": "LONG", "quantity": 0.01,
      "entry_price": 90000.0, "exit_price": 91000.0, "gross_pnl": 10.0,
      "timestamp": "2025-12-31T00:00:00Z", "exit_timestamp": "2025-12-31T01:00:00Z",
-     "source": "BINANCE_SPOT"},  # no fees/net_pnl recorded -> derived
+     "source": "BINANCE_SPOT"},  # no fees/net_pnl recorded -> unknown
 ]
 
 
@@ -60,7 +64,8 @@ def test_build_tax_rows_normalizes_and_skips_non_trades():
     fx = next(r for r in rows if r["instrument"] == "USDJPY")
     assert fx["venue"] == "OANDA" and fx["currency"] == "JPY"
     btc = next(r for r in rows if r["instrument"] == "BTCUSDT")
-    assert btc["fees"] == 0.0 and btc["realized_pnl"] == 10.0  # derived gross - fees
+    assert btc["fees"] is None and btc["realized_pnl"] is None
+    assert "fees" in btc["missing_fields"] and "realized_pnl" in btc["missing_fields"]
     # Sorted by close time: BTC (2025) first.
     assert rows[0]["instrument"] == "BTCUSDT"
 
@@ -68,8 +73,12 @@ def test_build_tax_rows_normalizes_and_skips_non_trades():
 def test_summarize_buckets():
     summary = summarize(build_tax_rows(RECORDS))
     assert summary["trades"] == 3
-    assert summary["total_fees"] == pytest.approx(0.5759)
-    assert summary["total_realized_pnl"] == pytest.approx(29.9937)
+    assert summary["total_fees"] is None  # mixed labels and incomplete
+    assert summary["total_realized_pnl"] is None
+    assert summary["by_currency"]["USDT"]["known_fees"] == pytest.approx(0.0759)
+    assert summary["by_currency"]["USDT"]["missing_fees"] == 1
+    assert summary["by_currency"]["JPY"]["fees"] == 0.5
+    assert summary["by_currency"]["JPY"]["realized_pnl"] == 19.5
     assert summary["by_venue"]["Binance"]["trades"] == 2
     assert summary["by_year"]["2025"]["trades"] == 1
     assert "not tax advice" in summary["method_note"]
@@ -160,6 +169,66 @@ def test_daemon_and_testnet_shapes_mix():
     assert len(rows) == 5
     assert sum(1 for r in rows if r["venue"] == "Binance") == 4
     assert all(r["date_close"] for r in rows)
+
+
+@pytest.mark.parametrize("bad", [None, "bad", float("inf"), float("nan"), True])
+def test_invalid_numeric_fields_and_real_zero(bad):
+    normal = dict(RECORDS[0], trade_id="zero", fees=0, net_pnl=None, gross_pnl=0)
+    incomplete = dict(RECORDS[0], trade_id="missing", fees=bad, net_pnl=None, quantity=bad)
+    rows = {r["trade_id"]: r for r in build_tax_rows([normal, incomplete])}
+    assert rows["zero"]["fees"] == 0
+    assert rows["zero"]["realized_pnl"] == 0
+    assert rows["missing"]["fees"] is None
+    assert rows["missing"]["realized_pnl"] is None
+    assert rows["missing"]["quantity"] is None
+    assert rows["missing"]["proceeds"] is None
+    assert rows["missing"]["cost_basis"] is None
+    summary = summarize(list(rows.values()))
+    assert summary["total_fees"] is None
+    assert summary["known_fees"] == 0
+    assert summary["missing_fees"] == 1
+
+
+def test_cli_demo_export_zero_missing_and_order_identity(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    output, summary_file = tmp_path / "out.csv", tmp_path / "out.json"
+    # All synthetic demo rows, same quote label and explicit IDs.
+    fixture = [
+        dict(DAEMON_RECORDS[0], trade_id="observed", fees=0, net_pnl=0.5696,
+             entry_order_id="demo-entry-1", order_id="demo-close-1"),
+        dict(DAEMON_RECORDS[0], trade_id="unknown", fees=None, net_pnl=None,
+             entry_order_id="demo-entry-2", order_id="demo-close-2"),
+    ]
+    ledger.write_text("\n".join(json.dumps(r) for r in fixture) + "\n")
+    result = subprocess.run(
+        [sys.executable, "-m", "reporting.tax_ledger_export", "--ledger", str(ledger),
+         "--out", str(output), "--summary", str(summary_file)],
+        cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    with output.open() as stream:
+        rows = {r["trade_id"]: r for r in csv.DictReader(stream)}
+    assert rows["observed"]["fees"] == "0.0"
+    assert rows["observed"]["entry_order_id"] == "demo-entry-1"
+    assert rows["unknown"]["fees"] == ""
+    assert rows["unknown"]["realized_pnl"] == ""
+    assert "fees" in rows["unknown"]["missing_fields"]
+    summary = json.loads(summary_file.read_text())
+    assert summary["trades"] == 2
+    assert summary["total_fees"] is None
+    assert summary["missing_fees"] == 1
+    assert summary["known_fees"] == 0
+    assert summary["known_realized_pnl"] == 0.5696
+
+
+def test_complete_same_quote_totals_and_all_missing():
+    records = [dict(RECORDS[0], fees=0, net_pnl=None),
+               dict(RECORDS[0], fees=0.1, net_pnl=None)]
+    summary = summarize(build_tax_rows(records))
+    assert summary["total_fees"] == pytest.approx(0.1)
+    assert summary["total_realized_pnl"] == pytest.approx(1.0392)
+    unknown = summarize(build_tax_rows([dict(RECORDS[0], fees=None, net_pnl=None)]))
+    assert unknown["total_fees"] is None and unknown["known_fees"] is None
 
 
 if __name__ == "__main__":
