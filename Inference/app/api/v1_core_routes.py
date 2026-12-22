@@ -835,6 +835,15 @@ async def debate_v1(
             degradation_reasons.append("invalid_panel_roster")
         if invalid_confidence:
             degradation_reasons.append("invalid_panel_confidence")
+        failed_roster = getattr(collab_result, "failed_agents", None)
+        # An adapter can claim a healthy panel while separately reporting
+        # failed participants. Preserve useful text without consensus advice.
+        if not isinstance(failed_roster, (list, tuple)):
+            degraded = True
+            degradation_reasons.append("invalid_failed_agent_metadata")
+        elif failed_roster:
+            degraded = True
+            degradation_reasons.append("failed_specialists")
         debate_id = getattr(collab_result, "debate_id", None)
         invalid_identity = not isinstance(debate_id, str) or not debate_id.strip()
         if invalid_identity:

@@ -341,3 +341,37 @@ def test_debate_requires_traceable_identity_before_consensus_advice(monkeypatch)
             assert body["failure_state"] == "invalid_panel_identity"
             assert body["proposed_actions"] == []
             assert outcomes[-1]["metadata"]["debate_id"] is None
+
+
+def test_debate_failed_specialists_cannot_be_reported_as_healthy_consensus(monkeypatch):
+    from types import SimpleNamespace as Row
+
+    batches = iter([["third"], [{"agent_id": "third", "reason": "unavailable"}], None, []])
+    outcomes = []
+    async def collaborate(**_kwargs):
+        return Row(final_answer="Useful advisory synthesis.", mode_used="debate", confidence=0.8,
+                   debate_id="fixture-debate", unresolved_disagreements=[], models_used=["fixture-model"],
+                   degraded=False, degradation_reasons=[], agent_coverage={}, failed_agents=next(batches),
+                   participating_agents=["first", "second"], key_evidence=[], total_tokens=5)
+    async def record(*_args, **kwargs):
+        outcomes.append(kwargs)
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+    for index in range(4):
+        response = client.post("/debate", json={"topic": "Compare the supplied proposals"})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        healthy = index == 3
+        assert body["status"] == ("SUCCESS" if healthy else "DEGRADED")
+        assert body["authorization_required"] == healthy
+        assert bool(body["proposed_actions"]) == healthy
+        assert outcomes[-1]["status_value"] == ("completed" if healthy else "degraded")
+        if not healthy:
+            assert body["failure_state"] == "partial_debate"
+            assert outcomes[-1]["metadata"]["degradation_reasons"]
