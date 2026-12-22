@@ -45,8 +45,21 @@ def split_required(rule, previous, current, price):
     return bool(change) and not eligible(rule, change, price)
 
 
+def shrink(row, quantity):
+    """Reprice the same price path, using only the smaller retained size."""
+    if number(quantity) > number(row["units"]):
+        raise ValueError("Cannot exceed risk-sized target")
+    ratio = quantity / row["units"]
+    result = dict(row, units=quantity)
+    for key in ("net", "funding", "costs"):
+        result[key] *= ratio
+    for key in ("path", "lows"):
+        result[key] = [v * ratio for v in row[key]]
+    return result
+
+
 def collect(job):
-    root, symbol, rule = job
+    root, symbol, rule, retain = job
     manifest = HERE / "entry_panel.json" if symbol in FRESH else None
     d = load_data(root, symbol, manifest=manifest)
     bars = list(d.itertuples(index=False))
@@ -69,13 +82,17 @@ def collect(job):
             if (old["end"] == t and old["side"] == side and old["exit_bar"] == 18
                     and side*(px-old["stop"]) > 0):
                 split = split_required(rule, old["units"], trade["units"], px)
+                if split and retain and old["units"] < trade["units"]:
+                    trade = shrink(trade, old["units"])
+                    trade["retained"] = True
+                    split = False
         kept.append(dict(symbol=symbol, stress=True, side=side, start=t,
                          end=bars[i+18].timestamp, entry=px, force_split=split,
                          stop=px-side*2.5*sig[i].atr, **trade))
     return kept, skipped
 
 
-def study(root):
+def study(root, retain=False):
     snapshot = json.loads((HERE / "demo_filters.json").read_text())["symbols"]
     result = {}
     with ProcessPoolExecutor(max_workers=4) as pool:
@@ -83,7 +100,7 @@ def study(root):
             available = {s: rules(snapshot[s]) for s in panel if s in snapshot}
             if not available:
                 raise ValueError("No eligible markets")
-            batches = list(pool.map(collect, [(root, s, rule) for s, rule in available.items()]))
+            batches = list(pool.map(collect, [(root, s, rule, retain) for s, rule in available.items()]))
             original = [r for batch, _ in batches for r in batch]
             ideal = net_orders([dict(r, force_split=False) for r in original])
             realistic = net_orders(original)
@@ -98,10 +115,14 @@ def study(root):
                                  ideal=sum(r["net"] for r in ideal),
                                  check=check, summary=summary,
                                  extra_bp=check["net"]-.0001*check["turnover"])
+            if retain:
+                result[label]["skipped_additions"] = sum(r.get("retained", False) for r in original)
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
-    print(json.dumps(study(parser.parse_args().archive), indent=2, allow_nan=False))
+    parser.add_argument("--retain", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(study(args.archive, args.retain), indent=2, allow_nan=False))
