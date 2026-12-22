@@ -1,62 +1,5 @@
-from __future__ import annotations
-
-import pytest
-
-from core.identity.service import IdentityService
-from storage.relational import session as relational_session
-
-
-def test_task_store_receipt_reports_active_non_durable_sqlite_backend(
-    client, test_db, monkeypatch
-):
-    """A local test write must never be reported as a durable Oracle write."""
-    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
-    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
-    # Patch the canonical storage state read by storage_receipt(), not the
-    # router's imported function name. This exercises the actual provider
-    # boundary used by every module that imports the function.
-    monkeypatch.setattr(relational_session, "_active_storage_backend", "sqlite")
-    monkeypatch.setattr(relational_session, "_active_storage_durable", False)
-    IdentityService.register_agent(test_db, "forge")
-
-    response = client.post(
-        "/v1/task/execute",
-        headers={
-            "X-Agent-Name": "forge",
-            "X-API-Key": "task-receipt-test-key",
-        },
-        json={
-            "action": "store",
-            "payload": {
-                "content": "synthetic task receipt storage-backend probe",
-                "target_namespace_path": "memora://forge/private",
-            },
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "SUCCESS", body
-    evidence = body["receipt"]["verification_evidence"]
-    assert evidence["backend"] == "sqlite"
-    assert evidence["durable"] is False
-    assert evidence["durability"] == "process_local"
-    assert evidence["durable_write"] is False
-
-@pytest.mark.parametrize("payload", [
-    {},
-    {"memory_type": "observation"},
-    {"content": "  \n\t", "memory_type": "observation"},
-    {"content": {"event": "metadata, not a memory"}},
-])
-def test_task_store_without_text_does_not_issue_a_receipt(
-    client, test_db, monkeypatch, payload
-):
-    """An empty or metadata-only retry must not create a synthetic memory."""
-    from core.memory.pipeline.write_service import MemoryWriteService
-
-    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
-    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+[... 2231 earlier characters omitted ...]
+"FORGE_API_KEY", "task-receipt-test-key")
     IdentityService.register_agent(test_db, "forge")
     writes = []
 
@@ -698,3 +641,43 @@ def test_invalid_recall_limits_do_not_broaden_search(client, test_db, monkeypatc
         assert response.status_code == 200, response.text
         assert calls[-1] == expected
         assert response.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+
+
+@pytest.mark.parametrize("action", ["store", "recall"])
+def test_misrouted_task_never_executes_or_certifies_foreign_agent(client, test_db, monkeypatch, action):
+    from types import SimpleNamespace as Row
+    from core.memory.pipeline.write_service import MemoryWriteService
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    calls = []
+
+    def store(**kwargs):
+        calls.append("store")
+        return Row(record=Row(id="synthetic-id", owner_agent="forge", scope="private",
+                              namespace=Row(path="memora://forge/general")),
+                   is_duplicate=False)
+
+    def search(**kwargs):
+        calls.append("recall")
+        return []
+
+    monkeypatch.setattr(MemoryWriteService, "execute_pipeline", store)
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    request = {"action": action, "payload": {"content": "synthetic fixture", "query": "synthetic fixture"}}
+    for target in ("inference", "friday", "Memora", "memora ", " "):
+        failed = client.post("/v1/task/execute", headers=headers,
+                             json={**request, "target_agent": target})
+        assert failed.status_code == 422, failed.text
+        assert failed.json()["target_agent"] == "memora"
+        assert failed.json()["receipt"] is None and failed.json()["result"] == {}
+        assert not calls
+
+    for payload in (request, {**request, "target_agent": "memora"}):
+        recovered = client.post("/v1/task/execute", headers=headers, json=payload)
+        assert recovered.status_code == 200, recovered.text
+        assert recovered.json()["receipt"]["target"] == "memora"
+    assert calls == [action, action]

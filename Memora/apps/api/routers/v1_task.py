@@ -211,7 +211,17 @@ def execute_task(
     action = envelope.action.lower().strip()
 
     namespace = envelope.payload.get("target_namespace_path")
-    if action in (_STORE_ACTIONS | _QUERY_ACTIONS) and namespace is not None and (
+    if envelope.target_agent != "memora":
+        # A misrouted envelope must never return a receipt that certifies
+        # another agent's work, or write/recall data during reconnect.
+        result = TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent="memora",
+            status="ERROR",
+            error="Task target_agent must be memora.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
+    elif action in (_STORE_ACTIONS | _QUERY_ACTIONS) and namespace is not None and (
         not isinstance(namespace, str) or not namespace.strip() or namespace != namespace.strip()
     ):
         result = TaskResultModel(
