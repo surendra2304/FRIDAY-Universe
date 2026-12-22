@@ -888,3 +888,26 @@ def test_damaged_ledger_encoding_holds_appends_but_retains_valid_report(tmp_path
     assert record_paper_fill_once(pending, str(ledger)) is not None
     assert ledger.read_bytes() == recovered
     assert reconcile_paper_fills(path=str(ledger))["reconciled"] == 3
+
+
+def test_paper_report_rejects_boolean_ledger_timestamps(tmp_path):
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills, record_paper_fill_once
+
+    path = str(tmp_path / "paper.jsonl")
+    seed = {"fill_price": 100, "fill_time": 1, "reference_price": 100, "reference_time": 1}
+    for key, changes in (
+        ("valid", {}), ("bad_fill_time", {"fill_time": True}),
+        ("bad_reference_time", {"reference_time": True}),
+        ("both_bad", {"fill_time": False, "reference_time": False}),
+    ):
+        assert record_paper_fill_once({**seed, "fill_id": key, **changes}, path) is not None
+    outcome = reconcile_paper_fills(path=path)
+    assert outcome["reconciled"] == 1 and outcome["unreconciled"] == 3
+    reasons = {row["fill_id"]: row["reconciliation_reason"] for row in outcome["unreconciled_fills"]}
+    assert reasons == {
+        "bad_fill_time": "invalid_fill_time",
+        "bad_reference_time": "invalid_reference_time",
+        "both_bad": "invalid_fill_time",
+    }
+    corrected = reconcile_paper_fills(path=path, reference_prices={"bad_reference_time": (100, 1)})
+    assert corrected["reconciled"] == 2 and corrected["unreconciled"] == 2

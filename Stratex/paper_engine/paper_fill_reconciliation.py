@@ -225,8 +225,12 @@ def reconcile_fill(
         reason = "missing_fill_price"
     elif isinstance(fill_price, bool) or float(fill_price) <= 0:
         reason = "invalid_fill_price"
+    elif isinstance(fill_time, bool):
+        reason = "invalid_fill_time"
     elif not _finite(fill_time):
         reason = "missing_fill_time"
+    elif isinstance(reference_time, bool):
+        reason = "invalid_reference_time"
     elif not _finite(reference_price):
         reason = "no fresh reference price"
     elif isinstance(reference_price, bool) or float(reference_price) <= 0:
@@ -250,7 +254,7 @@ def reconcile_fill(
     result.update(
         {
             "reference_price": reference_price if _finite(reference_price) else None,
-            "reference_time": reference_time if _finite(reference_time) else None,
+            "reference_time": reference_time if not isinstance(reference_time, bool) and _finite(reference_time) else None,
             "price_difference": price_difference,
             "price_difference_bps": price_difference_bps,
             "reconciled": reconciled,
