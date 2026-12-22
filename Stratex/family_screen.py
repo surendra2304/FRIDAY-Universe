@@ -14,6 +14,8 @@ from funding_replay import load_archive
 
 DEV = STEPS | REPLICATION
 HOLD = dict(ADAUSDT="1", LINKUSDT=".01", DOTUSDT=".1", BNBUSDT=".01")
+REPLICA = dict(AVAXUSDT="1", ETCUSDT=".01", ATOMUSDT=".01", NEARUSDT="1",
+               DOGEUSDT="1", AAVEUSDT=".1", TRXUSDT="1", UNIUSDT="1")
 FAMILIES = ("momentum", "breakout", "reversion", "flow", "funding")
 MONTHS = pd.date_range("2025-01-01", "2026-11-01", freq="MS", tz="UTC")
 
@@ -100,7 +102,8 @@ def load_data(root, symbol):
         loader = load_window if symbol in STEPS else replication_history
         d = pd.concat([loader(root, symbol, y) for y in PERIODS], ignore_index=True)
     else:
-        manifest = Path(__file__).with_name("family_holdout.json")
+        name = "family_replica.json" if symbol in REPLICA else "family_holdout.json"
+        manifest = Path(__file__).with_name(name)
         d = load_archive(root, symbol, manifest).reset_index(drop=True)
         entries = json.loads(manifest.read_text())[symbol]["markPriceKlines"]
         d["mark_open"] = prices(root / "markPriceKlines", entries, grid).open
@@ -121,14 +124,14 @@ def candidates(job):
     sig = list(features(d).itertuples(index=False))
     result = []
     for i in range(198, len(d)-18, 18):
-        if symbol in HOLD and bars[i].timestamp < MONTHS[0]:
+        if symbol not in DEV and bars[i].timestamp < MONTHS[0]:
             continue
         for name in FAMILIES:
             side = int(getattr(sig[i], name))
             if not side:
                 continue
             for stress in ([True] if symbol in DEV else [False, True]):
-                x = episode(bars, i, side, sig[i].atr, (DEV | HOLD)[symbol], stress)
+                x = episode(bars, i, side, sig[i].atr, (DEV | HOLD | REPLICA)[symbol], stress)
                 if x is not None:
                     result.append(dict(symbol=symbol, family=name, regime=sig[i].regime,
                                        start=bars[i].timestamp, end=bars[i+18].timestamp,
@@ -136,12 +139,14 @@ def candidates(job):
     return result
 
 
-def score(rows):
+def score(rows, panel=HOLD):
     by_time = {}
-    by_symbol = dict.fromkeys(HOLD, 0.)
+    by_symbol = dict.fromkeys(panel, 0.)
     years = {2025: 0., 2026: 0.}
     monthly = dict.fromkeys(MONTHS.strftime("%Y-%m"), 0.)
     for r in rows:
+        if r["symbol"] not in panel:
+            raise ValueError("Foreign symbol in evaluation panel")
         by_time.setdefault(r["start"], []).append(r)
         by_symbol[r["symbol"]] += r["net"]
         years[r["start"].year] += r["net"]
@@ -170,7 +175,7 @@ def score(rows):
     idx = (rng.integers(len(monthly), size=(10000, 8, 1)) + np.arange(3)) % len(monthly)
     samples = np.array(list(monthly.values()))[idx.reshape(10000, -1)[:, :len(monthly)]]
     lower = float(np.quantile(samples.mean(axis=1), .025))
-    gates = dict(years=min(years.values()) > 0, breadth=sum(v > 0 for v in by_symbol.values()) >= 3,
+    gates = dict(years=min(years.values()) > 0, breadth=sum(v > 0 for v in by_symbol.values()) >= 3 * len(panel) / 4,
                  count=len(rows) >= 100, factor=pf is not None and pf >= 1.2,
                  drawdown=drawdown < 5, daily=day_loss < 3, lower_bound=lower > 0)
     if abs(cash-10000-sum(years.values())) > 1e-6:
@@ -181,23 +186,30 @@ def score(rows):
                 lower_monthly=lower, failed=[k for k, v in gates.items() if not v], monthly=monthly)
 
 
-def run(root):
+def run(root, replica=False):
+    panel = REPLICA if replica else HOLD
     with ProcessPoolExecutor(max_workers=4) as pool:
         dev = [r for group in pool.map(candidates, [(root, s) for s in DEV]) for r in group]
         picks = {m.strftime("%Y-%m"): {reg: select(dev, m, reg) for reg in ("trend", "range")}
                  for m in MONTHS}
-        held = [r for group in pool.map(candidates, [(root, s) for s in HOLD]) for r in group]
+        if replica:
+            original = json.loads(Path(__file__).with_name("family_results.json").read_text())
+            if original["picks"] != picks:
+                raise ValueError("Replication decisions changed")
+        held = [r for group in pool.map(candidates, [(root, s) for s in panel]) for r in group]
     reports = {}
     for label, stressed in (("base", False), ("stress", True)):
         rows = [r for r in held if r["stress"] == stressed]
-        reports[label] = {name: score([r for r in rows if r["family"] == name]) for name in FAMILIES}
+        reports[label] = {name: score([r for r in rows if r["family"] == name], panel) for name in FAMILIES}
         reports[label]["selector"] = score([
             r for r in rows if r["family"] == picks[r["start"].strftime("%Y-%m")][r["regime"]]
-        ])
+        ], panel)
     return dict(qualified=not reports["stress"]["selector"]["failed"], picks=picks, **reports)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
-    print(json.dumps(run(parser.parse_args().archive), allow_nan=False, indent=2))
+    parser.add_argument("--replica", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(run(args.archive, args.replica), allow_nan=False, indent=2))
