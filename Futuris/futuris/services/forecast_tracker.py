@@ -448,6 +448,12 @@ def build_probability_score_report(
                 skill_verdict="withheld_malformed_forecast_join",
                 sample_note="No usable rows could be scored; the forecast/outcome join returned malformed records.",
             )
+        elif excluded["invalid_forecast_pair"]:
+            base.update(
+                status="incomplete_data",
+                skill_verdict="withheld_invalid_forecast_pair",
+                sample_note="No usable rows could be scored; forecast and outcome identifiers did not match.",
+            )
         return base
 
     brier = sum((p - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, actuals)) / n
@@ -549,6 +555,15 @@ def build_probability_score_report(
         note = (
             f"Scores describe {n} usable forecasts only. "
             f"{len(conflicts)} forecast(s) have conflicting records; "
+            "no skill claim is made until the evidence is reconciled."
+        )
+
+    elif excluded["invalid_forecast_pair"]:
+        status = "preliminary"
+        verdict = "withheld_invalid_forecast_pair"
+        note = (
+            f"Scores describe {n} usable forecasts only. "
+            f"{excluded['invalid_forecast_pair']} row(s) have invalid forecast/outcome identities; "
             "no skill claim is made until the evidence is reconciled."
         )
 

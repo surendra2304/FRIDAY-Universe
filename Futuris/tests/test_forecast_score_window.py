@@ -339,3 +339,25 @@ def test_only_malformed_join_rows_are_not_reported_as_an_empty_sample():
     assert report["skill_verdict"] == "withheld_malformed_forecast_join"
     assert report["sample"]["excluded"]["malformed_forecast_join"] == 1
     assert report["brier_score"] is None and not report["skill_claim_allowed"]
+
+
+def test_mismatched_forecast_identifiers_block_skill_without_hiding_valid_scores():
+    scorer = forecasts.build_probability_score_report
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    good = [_pair(at, bool(i % 2)) for i in range(30)]
+    bad = _pair(at)
+    bad[1].forecast_id = uuid4()
+    healthy = scorer(good, now=STAGE5_SAMPLE_END_UTC)
+    assert healthy["skill_claim_allowed"]
+    affected = scorer([*good, bad], now=STAGE5_SAMPLE_END_UTC)
+    assert affected["resolved_count"] == 30
+    assert affected["brier_score"] == healthy["brier_score"]
+    assert affected["sample"]["excluded"]["invalid_forecast_pair"] == 1
+    assert affected["status"] == "preliminary"
+    assert affected["skill_verdict"] == "withheld_invalid_forecast_pair"
+    assert not affected["skill_claim_allowed"] and not affected["decision_authority"]
+    only_bad = scorer([bad], now=STAGE5_SAMPLE_END_UTC)
+    assert only_bad["status"] == "incomplete_data"
+    assert only_bad["brier_score"] is None
+    assert only_bad["skill_verdict"] == "withheld_invalid_forecast_pair"
+    assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
