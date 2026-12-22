@@ -158,3 +158,32 @@ def test_replication_report_serializes_real_ledger_numbers():
                  drawdown_pct=np.float64(1), return_pct=np.float64(-.01))
             for s in REPLICATION for y in PERIODS for p in ("filtered", "continuous")]
     assert json.loads(json.dumps(screen(rows), allow_nan=False))[0]["qualified"] is False
+
+
+def test_slippage_challenge_does_not_change_the_decision_threshold():
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .181
+    # Trailing forecast of 54.3 bp just clears the 54 bp threshold.
+    # Extra slippage charges 1 bp on both entries and both exits.
+    base = evaluate(d, "ETHUSDT", True, policy="filtered")
+    worse = evaluate(d, "ETHUSDT", True, policy="filtered", extra_bps=1)
+    assert base["entries"] == worse["entries"] == 1
+    assert base["first_entry"] == worse["first_entry"]
+    assert worse["net"] == pytest.approx(base["net"] - 1)
+    for bad in [-1, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            evaluate(d, "ETHUSDT", True, policy="filtered", extra_bps=bad)
+
+
+def test_december_cash_delta_is_mark_to_market_without_reopening():
+    from carry_extension import compare
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .2
+    d.loc[200, "funding_per_unit"] = .1
+    d.loc[310, "funding_per_unit"] = .2
+    result = compare(d.iloc[:300], d.iloc[300:], "BTCUSDT", "filtered", 0)
+    assert result["previous_net"] == pytest.approx(2.5 - 13.5)
+    assert result["incremental_net"] == pytest.approx(5)
+    assert result["extended"]["entries"] == 1
+    with pytest.raises(ValueError):
+        compare(d.iloc[:300], d.iloc[301:], "BTCUSDT", "filtered", 0)
