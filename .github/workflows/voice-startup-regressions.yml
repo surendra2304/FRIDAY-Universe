@@ -9,10 +9,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 4
       - name: Verify source identity (only workflow differs)
         run: |
           test "$(git diff --name-only 8d826a3c4323009c8c0c11769ae19ce13b8e43b1 HEAD)" = ".github/workflows/voice-startup-regressions.yml"
-          test "$(git rev-parse HEAD^)" = "8d826a3c4323009c8c0c11769ae19ce13b8e43b1"
+          git merge-base --is-ancestor 8d826a3c4323009c8c0c11769ae19ce13b8e43b1 HEAD
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
