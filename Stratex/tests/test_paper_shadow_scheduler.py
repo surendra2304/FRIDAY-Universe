@@ -739,3 +739,106 @@ def test_reconciliation_reports_unidentified_rows_without_losing_valid_fills(tmp
     assert reasons == ["invalid_fill_id"] * 5 + ["corrupt_fill_record"]
     assert abs(report["average_price_difference_bps"] - 10) < 1e-8
     assert ledger.read_text() == snapshot
+
+
+def test_paper_fills_replay_once_across_process_exit_with_feed_offline(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    import textwrap
+
+    import paper_shadow_scheduler as scheduler_module
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, reconcile_paper_fills
+
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    checkpoint = tmp_path / "checkpoint.json"
+    ledger = tmp_path / "fills.jsonl"
+    seed = ShadowPaperScheduler(store=FakeMemora(), streams=(stream,), enabled=True).processor
+    seed.paper_fill_outbox = [{
+        "decision": "PAPER_ENTRY_AND_EXIT", "signal_id": "fixture-trade",
+        "timestamp": "2026-01-01T00:00:00Z", "symbol": "BTCUSDT",
+        "strategy": "adx_ema", "timeframe": "4h", "side": "BUY",
+        "quantity": 1, "entry": 100, "entry_fill": 100.1,
+        "trade": {"side": "LONG", "quantity": 1, "exit_price": 101, "exit_fill": 100.9,
+                  "exit_timestamp": "2026-01-01T04:00:00Z", "symbol": "BTCUSDT",
+                  "strategy": "adx_ema", "timeframe": "4h"},
+    }]
+    checkpoint.write_text(json.dumps(_snapshot_processor(seed), allow_nan=False))
+
+    child_code = textwrap.dedent("""
+        import json
+        import os
+        import sys
+        from pathlib import Path
+
+        import paper_shadow_scheduler as scheduler
+        from paper_shadow_memora import _restore_processor, _snapshot_processor
+
+        checkpoint = Path(sys.argv[1])
+        crash = sys.argv[2] == "crash"
+
+        class FixtureCheckpoint:
+            def load_latest(self, processor):
+                _restore_processor(processor, json.loads(checkpoint.read_text()))
+                return True
+
+            def save(self, processor):
+                temporary = checkpoint.with_suffix(".pending")
+                temporary.write_text(json.dumps(_snapshot_processor(processor), allow_nan=False))
+                temporary.replace(checkpoint)
+                return {"storage_durable": True, "memory_id": "fixture"}
+
+        class OfflineFeed:
+            public_data_source = scheduler.PUBLIC_DATA_SOURCE
+            calls = 0
+
+            def get_public_futures_klines(self, **kwargs):
+                self.calls += 1
+                raise ConnectionError("synthetic market feed unavailable")
+
+        if crash:
+            real_record = scheduler.record_paper_fill_once
+
+            def stop_before_exit(fill):
+                if fill["fill_id"].endswith(":exit"):
+                    os._exit(71)
+                return real_record(fill)
+
+            scheduler.record_paper_fill_once = stop_before_exit
+
+        feed = OfflineFeed()
+        worker = scheduler.ShadowPaperScheduler(
+            store=FixtureCheckpoint(), market_data_client=feed,
+            streams=(("adx_ema", "BTCUSDT", "4h"),), enabled=True,
+        )
+        assert worker.process_once() is False
+        assert worker.get_status()["shadow_paper_state_restored"]
+        assert not worker.processor.paper_fill_outbox
+        assert feed.calls == 1
+    """)
+
+    def run(mode):
+        return subprocess.run(
+            [sys.executable, "-c", child_code, str(checkpoint), mode],
+            env={"PYTHONPATH": str(Path(scheduler_module.__file__).resolve().parent),
+                 "PAPER_FILL_LEDGER": str(ledger), "PATH": os.defpath},
+            cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        )
+
+    interrupted = run("crash")
+    assert interrupted.returncode == 71, interrupted.stderr
+    assert [row["fill_id"] for row in read_paper_fills(str(ledger))] == ["fixture-trade:entry"]
+    assert len(json.loads(checkpoint.read_text())["paper_fill_outbox"]) == 1
+
+    repaired = run("recover")
+    assert repaired.returncode == 0, repaired.stderr
+    assert json.loads(checkpoint.read_text())["paper_fill_outbox"] == []
+    reported = reconcile_paper_fills(path=str(ledger), tolerance_bps=20)
+    assert reported["reconciled"] == 2
+    assert {row["fill_id"] for row in reported["fills"]} == {"fixture-trade:entry", "fixture-trade:exit"}
+
+    snapshot = ledger.read_bytes()
+    restarted = run("recover")
+    assert restarted.returncode == 0, restarted.stderr
+    assert ledger.read_bytes() == snapshot
