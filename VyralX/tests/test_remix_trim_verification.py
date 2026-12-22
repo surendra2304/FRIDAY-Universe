@@ -189,6 +189,11 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
         shutil.copyfile(staged, output)
         return str(output)
 
+    def montage(staged, output, _preset, **kwargs):
+        calls.append("montage")
+        shutil.copyfile(staged[0], output)
+        return str(output)
+
     fixture_asr = ModuleType("app.services.source_analysis")
     fixture_asr._whisper = lambda _name: Row(transcribe=transcribe)
     for name, value in {
@@ -200,7 +205,7 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
         "_heartbeat": lambda *_: None, "resolve_remix_music_mood": lambda *_: ("calm", "fixture"),
         "select_cleared_remix_track": lambda *_: None,
         "synthesize_ambient_pad_bgm": lambda path, *_args, **_kwargs: path.write_bytes(b"fixture"),
-        "render_video": render, "record_media_file": lambda *_a, **_kw: None,
+        "render_video": render, "render_montage": montage, "record_media_file": lambda *_a, **_kw: None,
     }.items():
         monkeypatch.setattr(worker, name, value, raising=False)
     monkeypatch.setattr(remix_captions, "get_settings", lambda: settings)
@@ -212,6 +217,17 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
         job.output_path = str(renders / "stale.mp4")
         worker.process_render_job(job.id)
         assert job.status == "failed" and "render options" in job.error
+        assert not job.output_path and not calls
+    # Persisted montage fields must not divert a single-source remix into
+    # another renderer (which lacks the selected source hash/caption checks).
+    for montage in ([1], [1, 2], "invalid"):
+        job.options_json = json.dumps({
+            "remix_source_video_id": "fixture", "montage_asset_ids": montage,
+            "trim_start_seconds": 0, "trim_end_seconds": 1,
+        })
+        job.output_path = str(renders / "stale.mp4")
+        worker.process_render_job(job.id)
+        assert job.status == "failed" and "single-source remix" in job.error, job.error
         assert not job.output_path and not calls
     options = {"remix_source_video_id": "fixture", "remix_source_sha256": "0" * 64,
                "trim_start_seconds": 0, "trim_end_seconds": 1}

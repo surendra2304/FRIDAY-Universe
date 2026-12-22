@@ -528,6 +528,15 @@ def process_render_job(job_id: int) -> None:
             db.commit()
             return
         montage_asset_ids = options.get("montage_asset_ids")
+        if options.get("remix_source_video_id") and montage_asset_ids:
+            # Never divert a selected existing Short into the montage path:
+            # that path does not verify the selected source bytes or generate
+            # the mandatory styled captions and music.
+            job.status, job.error = "failed", "A single-source remix cannot contain montage assets; queue it again"
+            job.completed_at = utcnow()
+            job.updated_at = job.completed_at
+            db.commit()
+            return
 
         if montage_asset_ids and isinstance(montage_asset_ids, list):
             # Dedicated multi-scene montage render
