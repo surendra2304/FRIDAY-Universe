@@ -286,8 +286,13 @@ def diff_since_checkpoint(
 ) -> CheckpointDiff:
     _check_store_outside_project(project, store_root)
     manifest = _load_manifest(store_root, checkpoint_id)
+    return _diff_from_manifest(Path(project), manifest)
+
+
+def _diff_from_manifest(project: Path, manifest: dict) -> CheckpointDiff:
+    """Compare against the exact manifest snapshot already read by the caller."""
     then: Dict[str, str] = dict(manifest["files"])
-    now = project_snapshot(Path(project), allow_empty=True)["files"]
+    now = project_snapshot(project, allow_empty=True)["files"]
     added = sorted(set(now) - set(then))
     deleted = sorted(set(then) - set(now))
     shared = set(now) & set(then)
@@ -365,7 +370,10 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
     expected_bits = manifest.get("executable_bits", {})
-    undone = diff_since_checkpoint(project, store_root, checkpoint_id)
+    # Do not re-read the manifest during rollback: a concurrent replacement
+    # could otherwise supply a different deletion/restore plan than the
+    # manifest whose hashes and executable metadata we verify below.
+    undone = _diff_from_manifest(project, manifest)
     files_dir = _store_dir(store_root, checkpoint_id) / "files"
     # Validate every required copy before touching the working tree.
     # An incomplete or damaged backup must not remove newer local work.

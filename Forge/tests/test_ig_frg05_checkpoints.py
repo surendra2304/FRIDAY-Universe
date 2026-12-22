@@ -510,3 +510,30 @@ def test_checkpoint_identity_mismatch_is_not_a_valid_rollback(project):
     saved.rename(location)
     assert rollback(proj, store, first.id).modified == ["main.py"]
     assert diff_since_checkpoint(proj, store, first.id).is_clean
+
+
+def test_rollback_uses_one_pinned_manifest_snapshot(project, monkeypatch):
+    from app.execution import checkpoints
+
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    _write(proj, "main.py", "current edit")
+    _write(proj, "new.py", "local work")
+    loads = []
+    original = checkpoints._load_manifest
+
+    def load_once(root, checkpoint_id):
+        loads.append(checkpoint_id)
+        if len(loads) > 1:
+            # Simulate a concurrent disappearance/replacement after the first
+            # read. A coherent rollback should use its pinned manifest.
+            raise CheckpointError("checkpoint changed between manifest reads")
+        return original(root, checkpoint_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(checkpoints, "_load_manifest", load_once)
+        undone = rollback(proj, store, cp.id)
+    assert loads == [cp.id]
+    assert undone.modified == ["main.py"]
+    assert undone.added == ["new.py"]
+    assert diff_since_checkpoint(proj, store, cp.id).is_clean
