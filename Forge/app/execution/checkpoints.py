@@ -240,6 +240,11 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
             json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
         )
         pending_manifest.replace(dest / "manifest.json")
+    except OSError as exc:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise CheckpointError(
+            f"could not save checkpoint {checkpoint_id}; resolve the storage error and retry"
+        ) from exc
     except Exception:
         shutil.rmtree(dest, ignore_errors=True)
         raise

@@ -399,3 +399,38 @@ def test_checkpoint_declines_project_drift_before_publication(project, monkeypat
     recovered = create_checkpoint(proj, store)
     assert recovered.snapshot == project_snapshot(proj)["files"]
     assert diff_since_checkpoint(proj, store, recovered.id).is_clean
+
+
+@pytest.mark.parametrize("stage", ["copy", "publish"])
+def test_checkpoint_storage_error_keeps_previous_checkpoint_and_allows_retry(project, monkeypatch, stage):
+    import errno
+    import shutil
+
+    proj, store = project
+    previous = create_checkpoint(proj, store, "before edit")
+    _write(proj, "main.py", "print('v2')\n")
+    original_replace = Path.replace
+
+    def fail_copy(source, target):
+        raise OSError(errno.ENOSPC, "fixture checkpoint store is full")
+
+    def fail_publish(source, target):
+        if source.name == "manifest.pending":
+            raise OSError(errno.ENOSPC, "fixture checkpoint store is full")
+        return original_replace(source, target)
+
+    with monkeypatch.context() as patch:
+        if stage == "copy":
+            patch.setattr(shutil, "copyfile", fail_copy)
+        else:
+            patch.setattr(Path, "replace", fail_publish)
+        with pytest.raises(CheckpointError, match="could not save checkpoint") as error:
+            create_checkpoint(proj, store, "unsaved edit")
+    assert isinstance(error.value.__cause__, OSError)
+    assert error.value.__cause__.errno == errno.ENOSPC
+    assert [item.id for item in list_checkpoints(store)] == [previous.id]
+    assert (proj / "main.py").read_text() == "print('v2')\n"
+    assert not (store / "0002").exists()
+    latest = create_checkpoint(proj, store, "retry")
+    assert latest.id != previous.id
+    assert diff_since_checkpoint(proj, store, latest.id).is_clean
