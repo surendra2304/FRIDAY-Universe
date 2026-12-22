@@ -55,6 +55,10 @@ import overlay_service as ov
 # ---------------------------------------------------------------------------
 
 class _FakeAdapter:
+    def demo_addition_fits(self, *args):
+        # Isolate manager routing from the real adapter's stop-budget tests.
+        return True
+
     def __init__(self):
         self.orders = []
         self.protective_calls = []
@@ -413,3 +417,19 @@ def test_overlay_cannot_open_with_exhausted_shared_budget(monkeypatch):
     engine.venues["binance_futures"].demo_addition_fits = lambda *a: calls.append(a) or False
     _daemon(engine)._manage_overlay_positions(allow_entries=True)
     assert calls and not engine.opened
+
+
+def test_overlay_cannot_increase_when_protection_disappears(monkeypatch):
+    rng = np.random.default_rng(4)
+    base = list(100.0 * np.cumprod(
+        1.0 + np.array([0.07, -0.05] * 200) + rng.normal(0, 0.001, 400)))
+    engine, daemon = _open_bracketed(monkeypatch, base)
+    adapter = engine.venues["binance_futures"]
+    calls = []
+    adapter.demo_addition_fits = lambda *a: calls.append(a) or False
+    engine._closes = base + list(base[-1] * np.cumprod(1.0 + rng.normal(0.004, 0.001, 120)))
+    engine._price = engine._closes[-1]
+    daemon._last_overlay_entries = 0.0
+    daemon._manage_overlay_positions(allow_entries=True)
+    assert calls and calls[0][0]["BTCUSDT"] > 0
+    assert not adapter.orders

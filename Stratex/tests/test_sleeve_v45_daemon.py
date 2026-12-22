@@ -74,7 +74,10 @@ class _FakeTicker:
 
 
 class _FakeAdapter:
-    """Binance adapter stand-in: records orders, answers venue filters."""
+    def demo_addition_fits(self, *args):
+        # Isolate manager routing from the real adapter's stop-budget tests.
+        return True
+
 
     def __init__(self, closes):
         self.closes = closes  # {symbol: last close}
@@ -457,3 +460,13 @@ def test_sleeve_entries_respect_venue_budget(env):
     engine.venues[VENUE].demo_addition_fits = lambda *a: calls.append(a) or False
     daemon._manage_sleeve_v45_positions(allow_entries=True)
     assert calls and not engine.orders and not engine.venues[VENUE].orders
+
+
+def test_binance_sleeve_without_proposed_stop_stays_flat(env):
+    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+    daemon, engine = env
+    adapter = engine.venues[VENUE]
+    adapter._hedge_mode = False
+    adapter.demo_addition_fits = BinanceFuturesAdapter.demo_addition_fits.__get__(adapter)
+    daemon._manage_sleeve_v45_positions(allow_entries=True)
+    assert not engine.orders and not adapter.orders

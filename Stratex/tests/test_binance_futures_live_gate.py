@@ -332,7 +332,7 @@ def test_demo_book_risk_demands_all_protection(adapter_cls, monkeypatch, bad):
 def demo_exit_adapter(adapter_cls, monkeypatch):
     monkeypatch.setenv("BINANCE_ENV", "demo")
     a = adapter_cls("test", "fixture")
-    monkeypatch.setattr(a, "_symbol_filters", lambda symbol: {"stepSize": .01})
+    monkeypatch.setattr(a, "_symbol_filters", lambda symbol: {"stepSize": .01, "tickSize": .01})
     monkeypatch.setattr(a, "_ensure_leverage", lambda symbol: pytest.fail("exit changed leverage"))
     return a
 
