@@ -15,6 +15,7 @@ except ImportError:
 
 
 import asyncio
+import math
 import os
 import sys
 import time
@@ -35,6 +36,83 @@ health_router = APIRouter(tags=["Health & Monitoring"])
 _provider_readiness_lock = asyncio.Lock()
 _provider_readiness_cache: tuple[float, dict] | None = None
 _PROVIDER_READINESS_TTL_SECONDS = 60.0
+_PROVIDER_UNOBSERVED_TTL_SECONDS = 5.0
+_PROVIDER_METADATA_STATUSES = ("live", "dead", "exhausted", "transient", "unknown", "not_probed")
+
+
+def _cached_provider_observation(now: float) -> dict | None:
+    cached = _provider_readiness_cache
+    if cached:
+        ttl = (_PROVIDER_READINESS_TTL_SECONDS if cached[1]["probe_completed"]
+               else _PROVIDER_UNOBSERVED_TTL_SECONDS)
+        if now - cached[0] < ttl:
+            return {**cached[1], "cached": True}
+    return None
+
+
+def _metadata_report_payload(report, attempted_at: str) -> dict:
+    """Convert only consistent aggregate inventory/probe evidence; never expose keys."""
+    totals = report.totals()
+    names = ("total", *_PROVIDER_METADATA_STATUSES)
+    if not isinstance(totals, dict) or any(
+        type(totals.get(name)) is not int or totals[name] < 0 for name in names
+    ):
+        raise ValueError("invalid provider aggregate")
+    if sum(totals[name] for name in _PROVIDER_METADATA_STATUSES) != totals["total"]:
+        raise ValueError("inconsistent provider aggregate")
+    generated_at = report.generated_at
+    attempt_started = datetime.fromisoformat(attempted_at).timestamp()
+    if (type(generated_at) not in (int, float) or not math.isfinite(generated_at)
+            or not attempt_started - 1 <= generated_at <= time.time() + 5):
+        raise ValueError("invalid provider observation time")
+    observed_at = datetime.fromtimestamp(generated_at, UTC).isoformat()
+    probed = report.probed
+    if type(probed) is not bool:
+        raise ValueError("missing provider probe status")
+    configured = totals["total"]
+
+    if not probed or not configured:
+        if totals["not_probed"] != configured:
+            raise ValueError("inconsistent inventory-only report")
+        return {
+            "state": "unknown",
+            "evidence_class": "configured_key_inventory_only" if configured else "empty_key_inventory",
+            "observed_at": observed_at,
+            "attempted_at": attempted_at,
+            "configured_keys": configured,
+            **{f"{name}_keys": None for name in _PROVIDER_METADATA_STATUSES if name != "not_probed"},
+            "not_probed_keys": totals["not_probed"],
+            "probe_completed": False,
+            "model_completion_verified": False,
+            "evidence": "key inventory only; no authenticated metadata probe or model completion observed",
+            "state_scope": "provider_credential_metadata_only",
+            "model_servability": "not_probed",
+        }
+    if totals["not_probed"]:
+        raise ValueError("incomplete purported provider probe")
+
+    if totals["live"]:
+        state = "ok"  # at least one credential accepted a metadata request, not all models
+    elif configured and totals["dead"] + totals["exhausted"] == configured:
+        state = "unavailable"
+    else:
+        state = "unknown"
+    return {
+        "state": state,
+        "evidence_class": "authenticated_provider_metadata_probes",
+        "observed_at": observed_at,
+        "attempted_at": attempted_at,
+        "configured_keys": configured,
+        **{f"{name}_keys": totals[name] for name in _PROVIDER_METADATA_STATUSES},
+        "probe_completed": True,
+        "model_completion_verified": False,
+        "state_scope": "provider_credential_metadata_only",
+        "model_servability": "not_probed",
+        "evidence": (
+            "credential metadata outcomes only; ok means at least one live metadata key. "
+            "No model completion or individual model servability was verified."
+        ),
+    }
 
 
 @health_router.get(
@@ -42,62 +120,40 @@ _PROVIDER_READINESS_TTL_SECONDS = 60.0
     dependencies=[Depends(require_inference_api_key)],
 )
 async def provider_readiness():
-    """Probe configured provider keys through free metadata endpoints only.
+    """Return only aggregate provider evidence, distinguishing unknown from zero.
 
-    The returned payload contains aggregate counts, never key values,
-    fingerprints, source variable names, or provider response bodies. No model
-    completion is generated. A short process-local cache bounds upstream reads
-    when several agents check readiness at once.
+    The route never generates a model completion. A cached observation keeps its
+    original observed_at. Failed or inventory-only observations get only a short
+    coalescing interval rather than being mistaken for a fresh readiness result.
     """
     global _provider_readiness_cache
-    now = time.monotonic()
-    cached = _provider_readiness_cache
-    if cached and now - cached[0] < _PROVIDER_READINESS_TTL_SECONDS:
-        return {**cached[1], "cached": True}
+    cached = _cached_provider_observation(time.monotonic())
+    if cached is not None:
+        return cached
 
     async with _provider_readiness_lock:
-        now = time.monotonic()
-        cached = _provider_readiness_cache
-        if cached and now - cached[0] < _PROVIDER_READINESS_TTL_SECONDS:
-            return {**cached[1], "cached": True}
+        cached = _cached_provider_observation(time.monotonic())
+        if cached is not None:
+            return cached
+        attempted_at = datetime.now(UTC).isoformat()
         try:
             report = await run_health_check(timeout=2.0, concurrency=10)
-            totals = report.totals()
-            configured = totals.get("total", 0)
-            live = totals.get("live", 0)
-            unusable = totals.get("dead", 0) + totals.get("exhausted", 0)
-            if live:
-                state = "ok"
-            elif configured and unusable == configured:
-                state = "unavailable"
-            else:
-                state = "unknown"
-            result = {
-                "state": state,
-                "evidence_class": "authenticated_provider_metadata_probes",
-                "observed_at": datetime.now(UTC).isoformat(),
-                "configured_keys": configured,
-                "live_keys": live,
-                "dead_keys": totals.get("dead", 0),
-                "exhausted_keys": totals.get("exhausted", 0),
-                "transient_keys": totals.get("transient", 0),
-                "unknown_keys": totals.get("unknown", 0),
-                "evidence": (
-                    "authenticated read-only provider metadata probes; no model completion generated"
-                ),
-            }
+            result = _metadata_report_payload(report, attempted_at)
         except Exception:
+            # An unobserved sweep is NOT an observation of zero configured or
+            # live keys; do not leak transport strings, response bodies or keys.
             result = {
                 "state": "unknown",
-                "evidence_class": "authenticated_provider_metadata_probes",
-                "observed_at": datetime.now(UTC).isoformat(),
-                "configured_keys": 0,
-                "live_keys": 0,
-                "dead_keys": 0,
-                "exhausted_keys": 0,
-                "transient_keys": 0,
-                "unknown_keys": 0,
-                "evidence": "provider metadata probe could not complete",
+                "evidence_class": "provider_metadata_probe_unavailable",
+                "observed_at": None,
+                "attempted_at": attempted_at,
+                "configured_keys": None,
+                **{f"{name}_keys": None for name in _PROVIDER_METADATA_STATUSES},
+                "probe_completed": False,
+                "model_completion_verified": False,
+                "state_scope": "provider_credential_metadata_only",
+                "model_servability": "not_probed",
+                "evidence": "provider metadata probe could not complete; key counts unavailable",
             }
         _provider_readiness_cache = (time.monotonic(), result)
         return {**result, "cached": False}
@@ -494,7 +550,7 @@ async def provider_health():
 
 async def system_status():
 
-    """System capabilities, active agents, and operational modes."""
+    """Describe registered capabilities and historical routing, not live readiness."""
 
     agents = agent_registry.list_agents()
 
@@ -510,7 +566,17 @@ async def system_status():
 
         "version": VERSION,
 
-        "status": "operational",
+        "status": "unknown",
+
+        "evidence_class": "registered_catalogue_and_historical_routing",
+
+        "catalogue_status": "available",
+
+        "observed_at": datetime.now(UTC).isoformat(),
+
+        "readiness_checked": False,
+
+        "model_servability": "not_probed",
 
         "advisory_only": True,
 
@@ -526,7 +592,11 @@ async def system_status():
 
         ],
 
-        "active_specialists_count": len(agents),
+        "active_specialists_count": len(agents),  # legacy field, registry membership only
+
+        "registered_specialists_count": len(agents),
+
+        "specialist_count_scope": "registry_membership_only",
 
         "agents": [a.role for a in agents],
 
@@ -549,6 +619,8 @@ async def system_status():
                 ),
 
             },
+
+            "receipt_scope": "historical_process_local_observations_not_current_verification",
 
             "receipt_counts": routing_receipt_counts(),
 

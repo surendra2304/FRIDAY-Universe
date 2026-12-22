@@ -1,6 +1,7 @@
 """Regression tests for health counts and API-key configuration."""
 
 import asyncio
+import time
 
 import app.health as health_module
 from app.agents.registry import agent_registry
@@ -74,6 +75,9 @@ def test_security_manager_supports_explicit_test_key_injection():
 
 def test_provider_readiness_uses_live_aggregate_and_caches_without_exposing_key_rows(monkeypatch):
     class _Report:
+        probed = True
+        generated_at = time.time()
+
         def totals(self):
             return {
                 "total": 7,
@@ -82,6 +86,7 @@ def test_provider_readiness_uses_live_aggregate_and_caches_without_exposing_key_
                 "exhausted": 0,
                 "transient": 3,
                 "unknown": 1,
+                "not_probed": 0,
             }
 
     calls = []
@@ -115,7 +120,9 @@ def test_provider_readiness_reports_unknown_when_no_live_probe_can_run(monkeypat
     result = asyncio.run(provider_readiness())
 
     assert result["state"] == "unknown"
-    assert result["configured_keys"] == 0
+    assert result["configured_keys"] is None
+    assert result["observed_at"] is None
+    assert result["probe_completed"] is False
     assert "secret-bearing" not in str(result)
 
 
