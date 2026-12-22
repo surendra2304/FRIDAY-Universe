@@ -537,3 +537,38 @@ def test_rollback_uses_one_pinned_manifest_snapshot(project, monkeypatch):
     assert undone.modified == ["main.py"]
     assert undone.added == ["new.py"]
     assert diff_since_checkpoint(proj, store, cp.id).is_clean
+
+
+@pytest.mark.parametrize("duplicate", ["root", "inventory", "executable"])
+def test_rollback_rejects_duplicate_manifest_keys_without_touching_workspace(project, duplicate):
+    import json
+
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    manifest_path = store / cp.id / "manifest.json"
+    original = manifest_path.read_text()
+    raw = json.loads(original)
+    if duplicate == "root":
+        prefix = original.replace('"version": 1', '"version": 1, "version": 1', 1)
+    elif duplicate == "inventory":
+        entry = '"main.py": ' + json.dumps(raw["files"]["main.py"])
+        assert original.count(entry) == 1
+        prefix = original.replace(entry, entry + ", " + entry, 1)
+    else:
+        entry = '"main.py": ' + str(raw["executable_bits"]["main.py"])
+        assert original.count(entry) == 1
+        prefix = original.replace(entry, entry + ", " + entry, 1)
+    assert json.loads(prefix) == raw  # a last-key-wins parser hides corruption
+    manifest_path.write_text(prefix)
+    _write(proj, "main.py", "unsaved work")
+    _write(proj, "new.py", "keep until verified")
+    before = project_snapshot(proj)
+    assert list_checkpoints(store) == []
+    for operation in (diff_since_checkpoint, rollback):
+        with pytest.raises(CheckpointError, match="duplicate manifest key"):
+            operation(proj, store, cp.id)
+        assert project_snapshot(proj) == before
+    manifest_path.write_text(original)
+    undone = rollback(proj, store, cp.id)
+    assert undone.modified == ["main.py"] and undone.added == ["new.py"]
+    assert diff_since_checkpoint(proj, store, cp.id).is_clean

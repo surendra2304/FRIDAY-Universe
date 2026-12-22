@@ -125,6 +125,15 @@ def _next_checkpoint_id(store_root: Path) -> str:
     return f"{(max(existing) + 1) if existing else 1:04d}"
 
 
+def _unique_manifest_object(pairs: list[tuple]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate manifest key")
+        result[key] = value
+    return result
+
+
 def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
     if not isinstance(checkpoint_id, str) or re.fullmatch(r"[0-9]{4,}", checkpoint_id) is None:
         raise CheckpointError("invalid checkpoint identity")
@@ -132,7 +141,9 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
     if not manifest_path.is_file():
         raise CheckpointError(f"unknown checkpoint: {checkpoint_id}")
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = json.loads(
+            manifest_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_manifest_object,
+        )
     except (OSError, ValueError) as exc:
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest unreadable: {exc}")
     files = manifest.get("files") if isinstance(manifest, dict) else None
