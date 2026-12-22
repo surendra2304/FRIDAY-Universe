@@ -87,3 +87,8 @@
 - **[FU-X103](redesign/expansion.md#FU-X103)** · Stress both four-hour Heikin-Ashi signals and a frozen direction control.
 - **[FU-X104](redesign/expansion.md#FU-X104)** · Enforce shared demo stop exposure across ordinary Binance entries.
 - **[FU-X105](redesign/expansion.md#FU-X105)** · Require complete order-pair evidence for demo protective exits.
+- **[FU-X106](redesign/expansion.md#FU-X106)** · Stress matched carry with segregated futures collateral.
+- **[FU-X107](redesign/expansion.md#FU-X107)** · Compare lagged funding decisions against continuous carry.
+- **[FU-X108](redesign/expansion.md#FU-X108)** · Measure execution sensitivity through December 20.
+- **[FU-X109](redesign/expansion.md#FU-X109)** · Estimate round trips from paired public depth.
+- **[FU-X110](redesign/expansion.md#FU-X110)** · Observe fixed public hedge quantities prospectively.

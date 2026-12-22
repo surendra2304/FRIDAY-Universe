@@ -342,3 +342,22 @@ PR #4532. 12 failed checks reproduced before repair. 125 targeted tests passed. 
 A supplementary replay of the same frozen rules using earlier_history and the same cost scenarios covered 16 BTC and ETH combinations in 2022–23. SOL settlement intervals are unsupported in this period. The two-candle filtered ETH return under stress changed from +0.80% in the separate 2026 study to −0.65% in the earlier study. No strategy promoted.
 
 Review #4528 before refreshing #4525 against main. #4531 and #4532 build on the protection branch. #4530 is offline research stacked on #4515. For the running demo, require a reviewed build, broker and local exposure parity, confirmed exits, recovery from delayed fills and a fail-closed rehearsal with no new orders before reconsidering the pause. The shared cap covers ordinary Binance demo daemon signals only. Other entry paths need separate evidence. Do not deploy the combined test checkout as a fleet release.
+
+### FU-X106 — Stress matched carry with segregated futures collateral
+PR #4533. 18 cases. SOL failed in 2025 and 2026. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X107 — Compare lagged funding decisions against continuous carry
+PR #4538. 72 cases. The 2024 replication mean earned 2.38% against 2.63% for continuous holding. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X108 — Measure execution sensitivity through December 20
+PR #4539. 36 cases. Filtered simulated net per 10,000 fell from +2.88 to −0.69 at three extra bps. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X109 — Estimate round trips from paired public depth
+PR #4540. 17 of 18 quote pairs measurable. One BTC spot book lacked size. No fill evidence. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X110 — Observe fixed public hedge quantities prospectively
+PR #4541. First observation incomplete due to LTC receipt skew. Two complete subsequent observations had zero settlements. Observation only. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X106 through FU-X110 integration evidence · 2026-12-22
+
+[Combined run 50982907601](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50982907601) at `c90ef5e2d` completed with 13 successful jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50982907601/job/157395210959) passed 846 tests, reproduced locally. Review #4533, #4538, #4539, #4540 and #4541 in order. These experiments have no order path. No strategy passed all promotion requirements. The public forward control requires new observations over time. No scheduled collector or deployment is implied.

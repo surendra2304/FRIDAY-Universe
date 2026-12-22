@@ -3120,3 +3120,8 @@ expansion,redesign/expansion.md#FU-X102,FU-X102,"Distinguish process, configurat
 expansion,redesign/expansion.md#FU-X103,FU-X103,Stress both four-hour Heikin-Ashi signals and a frozen direction control,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X104,FU-X104,Enforce shared demo stop exposure across ordinary Binance entries,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X105,FU-X105,Require complete order-pair evidence for demo protective exits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X106,FU-X106,Stress matched carry with segregated futures collateral,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X107,FU-X107,Compare lagged funding decisions against continuous carry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X108,FU-X108,Measure execution sensitivity through December 20,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X109,FU-X109,Estimate round trips from paired public depth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X110,FU-X110,Observe fixed public hedge quantities prospectively,new scoped integration task,claimed,,,verify independently
