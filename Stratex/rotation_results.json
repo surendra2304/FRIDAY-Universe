@@ -1,0 +1,1271 @@
+{
+  "qualified": false,
+  "results": [
+    {
+      "year": 2024,
+      "stress": false,
+      "passed": false,
+      "normal": {
+        "net": 21.238218291251542,
+        "drawdown_pct": 2.4839843384250293,
+        "months": [
+          {
+            "month": "2024-02",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.16362757,
+            "funding": 0.20314747368167008,
+            "stops": 1,
+            "net": 62.19506990368973
+          },
+          {
+            "month": "2024-03",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.05730009,
+            "funding": 0.28565458180446923,
+            "stops": 1,
+            "net": -40.08907550819822
+          },
+          {
+            "month": "2024-04",
+            "long": "BCHUSDT",
+            "short": "ETHUSDT",
+            "costs": 1.910321635,
+            "funding": -0.2720929713985273,
+            "stops": 1,
+            "net": -13.635279606400218
+          },
+          {
+            "month": "2024-05",
+            "long": "BTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.00724769,
+            "funding": -0.010114440500005642,
+            "stops": 1,
+            "net": -63.29445213049803
+          },
+          {
+            "month": "2024-06",
+            "long": "SOLUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.907583159,
+            "funding": 0.1102475183472589,
+            "stops": 1,
+            "net": -11.740396640652762
+          },
+          {
+            "month": "2024-07",
+            "long": "XRPUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.8343033499999999,
+            "funding": -0.39418123532546756,
+            "stops": 1,
+            "net": 62.471045414673426
+          },
+          {
+            "month": "2024-08",
+            "long": "XRPUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.9353879800000002,
+            "funding": 0.08028357602027911,
+            "stops": 1,
+            "net": -38.11824440397868
+          },
+          {
+            "month": "2024-09",
+            "long": "LTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.0317336,
+            "funding": -0.1591611299986894,
+            "stops": 0,
+            "net": -5.772314730003927
+          },
+          {
+            "month": "2024-10",
+            "long": "SOLUSDT",
+            "short": "ETHUSDT",
+            "costs": 1.900916896,
+            "funding": 0.03568917262929344,
+            "stops": 1,
+            "net": -3.8750517233693245
+          },
+          {
+            "month": "2024-11",
+            "long": "SOLUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.10867935,
+            "funding": 0.30486964624436663,
+            "stops": 1,
+            "net": 9.042240296237651
+          },
+          {
+            "month": "2024-12",
+            "long": "XRPUSDT",
+            "short": "BTCUSDT",
+            "costs": 2.1283048,
+            "funding": -1.0098177802527124,
+            "stops": 1,
+            "net": 64.0546774197519
+          }
+        ],
+        "profit_factor": 1.1203129334658122
+      },
+      "control": {
+        "net": -116.0036887528695,
+        "drawdown_pct": 1.9095330579883196,
+        "months": [
+          {
+            "month": "2024-02",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.068039001,
+            "funding": -0.26833518759363556,
+            "stops": 1,
+            "net": -33.724155188592704
+          },
+          {
+            "month": "2024-03",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.102080664,
+            "funding": -1.6538333820240467,
+            "stops": 1,
+            "net": 3.022501953975734
+          },
+          {
+            "month": "2024-04",
+            "long": "ETHUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.88975944,
+            "funding": 0.3368203343475987,
+            "stops": 1,
+            "net": 7.479000894349156
+          },
+          {
+            "month": "2024-05",
+            "long": "SOLUSDT",
+            "short": "BTCUSDT",
+            "costs": 2.1500984,
+            "funding": -0.334596144891464,
+            "stops": 1,
+            "net": 81.87478545510567
+          },
+          {
+            "month": "2024-06",
+            "long": "XRPUSDT",
+            "short": "SOLUSDT",
+            "costs": 1.93617541,
+            "funding": -0.06754022352269891,
+            "stops": 1,
+            "net": -40.705605633515006
+          },
+          {
+            "month": "2024-07",
+            "long": "BCHUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.9314597359999999,
+            "funding": 0.29831847322316263,
+            "stops": 1,
+            "net": -34.06628526277382
+          },
+          {
+            "month": "2024-08",
+            "long": "LTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.88440148,
+            "funding": -0.1476484130039103,
+            "stops": 1,
+            "net": 12.613830106991372
+          },
+          {
+            "month": "2024-09",
+            "long": "ETHUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.935661171,
+            "funding": 0.06486077521646992,
+            "stops": 1,
+            "net": -37.84380939577568
+          },
+          {
+            "month": "2024-10",
+            "long": "ETHUSDT",
+            "short": "SOLUSDT",
+            "costs": 1.8976356319999996,
+            "funding": -0.03568917262929345,
+            "stops": 1,
+            "net": -0.5663328046302922
+          },
+          {
+            "month": "2024-11",
+            "long": "XRPUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.07426792,
+            "funding": -0.3642425084252866,
+            "stops": 1,
+            "net": -25.863030428421553
+          },
+          {
+            "month": "2024-12",
+            "long": "BTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.01846554,
+            "funding": -0.04638290958126841,
+            "stops": 1,
+            "net": -48.22458844958237
+          }
+        ],
+        "profit_factor": 0.47508172178257085
+      }
+    },
+    {
+      "year": 2024,
+      "stress": true,
+      "passed": false,
+      "normal": {
+        "net": -15.499414117823108,
+        "drawdown_pct": 2.521856899742088,
+        "months": [
+          {
+            "month": "2024-02",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.32725514,
+            "funding": -1.7506690250220251,
+            "stops": 1,
+            "net": 58.07762583497242
+          },
+          {
+            "month": "2024-03",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.11460018,
+            "funding": -1.0020710614700619,
+            "stops": 1,
+            "net": -43.43410124146976
+          },
+          {
+            "month": "2024-04",
+            "long": "BCHUSDT",
+            "short": "ETHUSDT",
+            "costs": 3.82064327,
+            "funding": -0.8818337807727059,
+            "stops": 1,
+            "net": -16.15534205077529
+          },
+          {
+            "month": "2024-05",
+            "long": "BTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.01449538,
+            "funding": -0.15569264035953373,
+            "stops": 1,
+            "net": -65.44727802035959
+          },
+          {
+            "month": "2024-06",
+            "long": "SOLUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.815166318,
+            "funding": -1.9823745482379072,
+            "stops": 1,
+            "net": -15.740601866238649
+          },
+          {
+            "month": "2024-07",
+            "long": "XRPUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.6686066999999998,
+            "funding": -1.052636881776361,
+            "stops": 1,
+            "net": 59.978286418221614
+          },
+          {
+            "month": "2024-08",
+            "long": "XRPUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.8707759600000005,
+            "funding": 0.04405843683242311,
+            "stops": 1,
+            "net": -40.08985752316585
+          },
+          {
+            "month": "2024-09",
+            "long": "LTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.0634672,
+            "funding": -2.54611947478964,
+            "stops": 0,
+            "net": -10.191006674793243
+          },
+          {
+            "month": "2024-10",
+            "long": "SOLUSDT",
+            "short": "ETHUSDT",
+            "costs": 3.801833792,
+            "funding": -0.17667197785725358,
+            "stops": 1,
+            "net": -5.988329769857955
+          },
+          {
+            "month": "2024-11",
+            "long": "SOLUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.2173587,
+            "funding": -0.28191065243926683,
+            "stops": 1,
+            "net": 6.346780647563719
+          },
+          {
+            "month": "2024-12",
+            "long": "XRPUSDT",
+            "short": "BTCUSDT",
+            "costs": 4.2566096,
+            "funding": -5.791780271925287,
+            "stops": 1,
+            "net": 57.14441012807947
+          }
+        ],
+        "profit_factor": 0.9213413444588467
+      },
+      "control": {
+        "net": -149.30000605256282,
+        "drawdown_pct": 2.0863882785433403,
+        "months": [
+          {
+            "month": "2024-02",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.136078002,
+            "funding": -1.5818222880296358,
+            "stops": 1,
+            "net": -37.1056812900315
+          },
+          {
+            "month": "2024-03",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.204161328,
+            "funding": -6.023201545464419,
+            "stops": 1,
+            "net": -3.4489468734645925
+          },
+          {
+            "month": "2024-04",
+            "long": "ETHUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.77951888,
+            "funding": -0.04692457862805255,
+            "stops": 1,
+            "net": 5.20549654136812
+          },
+          {
+            "month": "2024-05",
+            "long": "SOLUSDT",
+            "short": "BTCUSDT",
+            "costs": 4.3001968,
+            "funding": -1.9872151084042255,
+            "stops": 1,
+            "net": 78.07206809159652
+          },
+          {
+            "month": "2024-06",
+            "long": "XRPUSDT",
+            "short": "SOLUSDT",
+            "costs": 3.87235082,
+            "funding": -1.6981461135101243,
+            "stops": 1,
+            "net": -44.272386933504094
+          },
+          {
+            "month": "2024-07",
+            "long": "BCHUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.8629194719999997,
+            "funding": 0.09896252094913194,
+            "stops": 1,
+            "net": -36.19710095105074
+          },
+          {
+            "month": "2024-08",
+            "long": "LTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.76880296,
+            "funding": -0.4534156578887092,
+            "stops": 1,
+            "net": 10.423661382112186
+          },
+          {
+            "month": "2024-09",
+            "long": "ETHUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.871322342,
+            "funding": -0.31097690578391646,
+            "stops": 1,
+            "net": -40.1553082477767
+          },
+          {
+            "month": "2024-10",
+            "long": "ETHUSDT",
+            "short": "SOLUSDT",
+            "costs": 3.7952712639999993,
+            "funding": -0.28373949574513385,
+            "stops": 1,
+            "net": -2.712018759744751
+          },
+          {
+            "month": "2024-11",
+            "long": "XRPUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.14853584,
+            "funding": -1.1506383529122866,
+            "stops": 1,
+            "net": -28.723694192905896
+          },
+          {
+            "month": "2024-12",
+            "long": "BTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.03693108,
+            "funding": -0.18942373916253682,
+            "stops": 1,
+            "net": -50.38609481916137
+          }
+        ],
+        "profit_factor": 0.3855997980660238
+      }
+    },
+    {
+      "year": 2025,
+      "stress": false,
+      "passed": false,
+      "normal": {
+        "net": -127.59957627703989,
+        "drawdown_pct": 2.3306966182168294,
+        "months": [
+          {
+            "month": "2025-02",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 1.9088385,
+            "funding": 0.08616804531162074,
+            "stops": 1,
+            "net": -18.368730454687466
+          },
+          {
+            "month": "2025-03",
+            "long": "LTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.0221429200000003,
+            "funding": 0.03589792706253386,
+            "stops": 1,
+            "net": -77.7146049929379
+          },
+          {
+            "month": "2025-04",
+            "long": "XRPUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.87372885,
+            "funding": 0.7781690763971466,
+            "stops": 1,
+            "net": 23.65665022639223
+          },
+          {
+            "month": "2025-05",
+            "long": "BCHUSDT",
+            "short": "LTCUSDT",
+            "costs": 2.060991832,
+            "funding": 2.784151068630731,
+            "stops": 1,
+            "net": -37.51175276337017
+          },
+          {
+            "month": "2025-06",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.919959044,
+            "funding": -0.1931857347915679,
+            "stops": 1,
+            "net": -26.297620778808778
+          },
+          {
+            "month": "2025-07",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.04440685,
+            "funding": 3.298158926614264,
+            "stops": 1,
+            "net": -53.72171792338668
+          },
+          {
+            "month": "2025-08",
+            "long": "ETHUSDT",
+            "short": "BTCUSDT",
+            "costs": 1.98725305,
+            "funding": -0.31206967094691984,
+            "stops": 0,
+            "net": 121.21262727906287
+          },
+          {
+            "month": "2025-09",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.05365367,
+            "funding": 0.7701413397723781,
+            "stops": 1,
+            "net": -38.3373223302242
+          },
+          {
+            "month": "2025-10",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.98066804,
+            "funding": 0.04513538456627541,
+            "stops": 1,
+            "net": -33.098772655434004
+          },
+          {
+            "month": "2025-11",
+            "long": "BCHUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.880275745,
+            "funding": 0.7900173874641857,
+            "stops": 1,
+            "net": 16.511586642462134
+          },
+          {
+            "month": "2025-12",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.09504123,
+            "funding": 0.3617527038908079,
+            "stops": 1,
+            "net": -3.92991852610794
+          }
+        ],
+        "profit_factor": 0.5584490905702832
+      },
+      "control": {
+        "net": -2.5806836947303964,
+        "drawdown_pct": 1.791594720429359,
+        "months": [
+          {
+            "month": "2025-02",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.88173815,
+            "funding": -0.04008568531162075,
+            "stops": 1,
+            "net": 8.525726164687512
+          },
+          {
+            "month": "2025-03",
+            "long": "SOLUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.8548669000000002,
+            "funding": -0.12569622828295518,
+            "stops": 1,
+            "net": 41.38501687171629
+          },
+          {
+            "month": "2025-04",
+            "long": "LTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 1.925578935,
+            "funding": -0.8137177724933465,
+            "stops": 1,
+            "net": -29.980461707491486
+          },
+          {
+            "month": "2025-05",
+            "long": "LTCUSDT",
+            "short": "BCHUSDT",
+            "costs": 2.098309748,
+            "funding": -3.418191300230033,
+            "stops": 1,
+            "net": -6.372249048225058
+          },
+          {
+            "month": "2025-06",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.075093996,
+            "funding": -0.020851118722683908,
+            "stops": 1,
+            "net": -21.910421114715064
+          },
+          {
+            "month": "2025-07",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 2.134294674,
+            "funding": -3.822713899787612,
+            "stops": 1,
+            "net": 28.937397426218013
+          },
+          {
+            "month": "2025-08",
+            "long": "BTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 1.9772795950000004,
+            "funding": -0.0626064800850281,
+            "stops": 1,
+            "net": -48.21998107509171
+          },
+          {
+            "month": "2025-09",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 1.97569929,
+            "funding": -1.765683248029639,
+            "stops": 0,
+            "net": 36.912407461974
+          },
+          {
+            "month": "2025-10",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 2.02861668,
+            "funding": -0.1531808627717119,
+            "stops": 1,
+            "net": 23.40552245722938
+          },
+          {
+            "month": "2025-11",
+            "long": "XRPUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.90996987,
+            "funding": -0.6929104444488141,
+            "stops": 1,
+            "net": -14.564410314447741
+          },
+          {
+            "month": "2025-12",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 2.0791109750000003,
+            "funding": -0.2670448415875453,
+            "stops": 1,
+            "net": -20.69923081658453
+          }
+        ],
+        "profit_factor": 0.9817937016509274
+      }
+    },
+    {
+      "year": 2025,
+      "stress": true,
+      "passed": false,
+      "normal": {
+        "net": -157.1019313367051,
+        "drawdown_pct": 2.4852807051285875,
+        "months": [
+          {
+            "month": "2025-02",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 3.817677,
+            "funding": -0.024758068310385645,
+            "stops": 1,
+            "net": -20.388495068307748
+          },
+          {
+            "month": "2025-03",
+            "long": "LTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.044285840000001,
+            "funding": -0.11643817184508012,
+            "stops": 1,
+            "net": -79.88908401184563
+          },
+          {
+            "month": "2025-04",
+            "long": "XRPUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.7474577,
+            "funding": 0.42743004827223996,
+            "stops": 1,
+            "net": 21.432182348267816
+          },
+          {
+            "month": "2025-05",
+            "long": "BCHUSDT",
+            "short": "LTCUSDT",
+            "costs": 4.121983664,
+            "funding": 2.4340792501299626,
+            "stops": 1,
+            "net": -39.92281641387126
+          },
+          {
+            "month": "2025-06",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.839918088,
+            "funding": -2.1661986394236323,
+            "stops": 1,
+            "net": -30.19059272742561
+          },
+          {
+            "month": "2025-07",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.0888137,
+            "funding": 2.64879488730407,
+            "stops": 1,
+            "net": -56.41548881269409
+          },
+          {
+            "month": "2025-08",
+            "long": "ETHUSDT",
+            "short": "BTCUSDT",
+            "costs": 3.9745061,
+            "funding": -3.496672886239144,
+            "stops": 0,
+            "net": 116.04077101376424
+          },
+          {
+            "month": "2025-09",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.10730734,
+            "funding": 0.1300771849218894,
+            "stops": 1,
+            "net": -41.03104015507597
+          },
+          {
+            "month": "2025-10",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.96133608,
+            "funding": -0.05455579572600918,
+            "stops": 1,
+            "net": -35.179131875722305
+          },
+          {
+            "month": "2025-11",
+            "long": "BCHUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.76055149,
+            "funding": 0.7269535688229712,
+            "stops": 1,
+            "net": 14.568247078819695
+          },
+          {
+            "month": "2025-12",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.19008246,
+            "funding": 0.2602297473848293,
+            "stops": 1,
+            "net": -6.126482712614234
+          }
+        ],
+        "profit_factor": 0.49181490646944925
+      },
+      "control": {
+        "net": -42.414288628991926,
+        "drawdown_pct": 1.8454135983695452,
+        "months": [
+          {
+            "month": "2025-02",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.7634763,
+            "funding": -0.2371798442452479,
+            "stops": 1,
+            "net": 6.446893855756571
+          },
+          {
+            "month": "2025-03",
+            "long": "SOLUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.7097338000000004,
+            "funding": -0.5317045128482175,
+            "stops": 1,
+            "net": 39.12414168715259
+          },
+          {
+            "month": "2025-04",
+            "long": "LTCUSDT",
+            "short": "XRPUSDT",
+            "costs": 3.85115787,
+            "funding": -1.9426258770153992,
+            "stops": 1,
+            "net": -33.03494874701755
+          },
+          {
+            "month": "2025-05",
+            "long": "LTCUSDT",
+            "short": "BCHUSDT",
+            "costs": 4.196619496,
+            "funding": -7.186454418960834,
+            "stops": 1,
+            "net": -12.238821914959772
+          },
+          {
+            "month": "2025-06",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.150187992,
+            "funding": -0.9905990077904417,
+            "stops": 1,
+            "net": -24.955262999783372
+          },
+          {
+            "month": "2025-07",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 4.268589348,
+            "funding": -9.38458300823171,
+            "stops": 1,
+            "net": 21.241233643768282
+          },
+          {
+            "month": "2025-08",
+            "long": "BTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 3.954559190000001,
+            "funding": -0.6668232242949228,
+            "stops": 1,
+            "net": -50.80147741429573
+          },
+          {
+            "month": "2025-09",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 3.95139858,
+            "funding": -5.2570389749439475,
+            "stops": 0,
+            "net": 31.445352445054596
+          },
+          {
+            "month": "2025-10",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 4.05723336,
+            "funding": -0.8243500131569717,
+            "stops": 1,
+            "net": 20.705736626849102
+          },
+          {
+            "month": "2025-11",
+            "long": "XRPUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.81993974,
+            "funding": -1.4406341066448434,
+            "stops": 1,
+            "net": -17.22210384664686
+          },
+          {
+            "month": "2025-12",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 4.158221950000001,
+            "funding": -0.6137350148695823,
+            "stops": 1,
+            "net": -23.125031964869777
+          }
+        ],
+        "profit_factor": 0.7371737074680443
+      }
+    },
+    {
+      "year": 2026,
+      "stress": false,
+      "passed": false,
+      "normal": {
+        "net": -177.57314349401713,
+        "drawdown_pct": 1.9456917506654907,
+        "months": [
+          {
+            "month": "2026-02",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.88128074,
+            "funding": -0.027126146259778758,
+            "stops": 1,
+            "net": -33.24886688626066
+          },
+          {
+            "month": "2026-03",
+            "long": "LTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.0706124320000003,
+            "funding": -0.19170999572053737,
+            "stops": 1,
+            "net": -28.781954427720848
+          },
+          {
+            "month": "2026-04",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 2.12714535,
+            "funding": -0.14725656530345113,
+            "stops": 1,
+            "net": 27.415188084702095
+          },
+          {
+            "month": "2026-05",
+            "long": "BTCUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.995244338,
+            "funding": 0.5528117746856565,
+            "stops": 1,
+            "net": -21.246410563315294
+          },
+          {
+            "month": "2026-06",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.8920290800000001,
+            "funding": -1.195138699657349,
+            "stops": 1,
+            "net": 3.3611922203417635
+          },
+          {
+            "month": "2026-07",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 2.098354069,
+            "funding": -0.17000838679000901,
+            "stops": 1,
+            "net": -3.5086514557860937
+          },
+          {
+            "month": "2026-08",
+            "long": "ETHUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.1069394200000002,
+            "funding": -0.17300523626582476,
+            "stops": 1,
+            "net": 7.6486353437449
+          },
+          {
+            "month": "2026-09",
+            "long": "SOLUSDT",
+            "short": "LTCUSDT",
+            "costs": 2.04497456,
+            "funding": 0.33876652401875357,
+            "stops": 1,
+            "net": -55.73156803598067
+          },
+          {
+            "month": "2026-10",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 1.784309001,
+            "funding": -0.4506883728400215,
+            "stops": 1,
+            "net": -50.84657637384407
+          },
+          {
+            "month": "2026-11",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 1.91906767,
+            "funding": 0.44566627010304544,
+            "stops": 1,
+            "net": -22.63413139989825
+          }
+        ],
+        "profit_factor": 0.17789510707535378
+      },
+      "control": {
+        "net": 73.78255582703787,
+        "drawdown_pct": 1.515304946928855,
+        "months": [
+          {
+            "month": "2026-02",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 1.826864724,
+            "funding": 0.008327840845046182,
+            "stops": 1,
+            "net": 15.714267116843985
+          },
+          {
+            "month": "2026-03",
+            "long": "ETHUSDT",
+            "short": "LTCUSDT",
+            "costs": 2.0288801000000003,
+            "funding": 1.0878763559179823,
+            "stops": 0,
+            "net": 39.19417625591086
+          },
+          {
+            "month": "2026-04",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.058639996,
+            "funding": 0.1817566165773627,
+            "stops": 1,
+            "net": -40.451159379428645
+          },
+          {
+            "month": "2026-05",
+            "long": "BCHUSDT",
+            "short": "BTCUSDT",
+            "costs": 1.8687005820000002,
+            "funding": 0.7319394380220297,
+            "stops": 1,
+            "net": -54.67693914397387
+          },
+          {
+            "month": "2026-06",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 1.8985501280000001,
+            "funding": 1.0116273968585485,
+            "stops": 1,
+            "net": -1.0566347311432764
+          },
+          {
+            "month": "2026-07",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.0902136,
+            "funding": 0.147874599885009,
+            "stops": 1,
+            "net": -11.314079000118
+          },
+          {
+            "month": "2026-08",
+            "long": "SOLUSDT",
+            "short": "ETHUSDT",
+            "costs": 2.1085153040000004,
+            "funding": 0.09433361041715428,
+            "stops": 1,
+            "net": 9.626994306403503
+          },
+          {
+            "month": "2026-09",
+            "long": "LTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 2.13716115,
+            "funding": -1.0682091122238866,
+            "stops": 1,
+            "net": 35.05527973777134
+          },
+          {
+            "month": "2026-10",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 1.72021913,
+            "funding": -0.07260018990055314,
+            "stops": 0,
+            "net": 53.135630680095346
+          },
+          {
+            "month": "2026-11",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 1.8668015100000002,
+            "funding": -0.8094285053272205,
+            "stops": 1,
+            "net": 28.55501998467662
+          }
+        ],
+        "profit_factor": 1.6863569399469047
+      }
+    },
+    {
+      "year": 2026,
+      "stress": true,
+      "passed": false,
+      "normal": {
+        "net": -204.1069568343355,
+        "drawdown_pct": 2.20502734699694,
+        "months": [
+          {
+            "month": "2026-02",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.76256148,
+            "funding": -0.19686848078538446,
+            "stops": 1,
+            "net": -35.29988996078282
+          },
+          {
+            "month": "2026-03",
+            "long": "LTCUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.141224864000001,
+            "funding": -0.5415121090438431,
+            "stops": 1,
+            "net": -31.20236897304676
+          },
+          {
+            "month": "2026-04",
+            "long": "ETHUSDT",
+            "short": "XRPUSDT",
+            "costs": 4.2542907,
+            "funding": -1.5300928755420118,
+            "stops": 1,
+            "net": 23.90520642446245
+          },
+          {
+            "month": "2026-05",
+            "long": "BTCUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.990488676,
+            "funding": 0.510193808500531,
+            "stops": 1,
+            "net": -23.284272867500476
+          },
+          {
+            "month": "2026-06",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.7840581600000003,
+            "funding": -2.4230829894345787,
+            "stops": 1,
+            "net": 0.24121885056774772
+          },
+          {
+            "month": "2026-07",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 4.196708138,
+            "funding": -0.40024028402881795,
+            "stops": 1,
+            "net": -5.83723742202892
+          },
+          {
+            "month": "2026-08",
+            "long": "ETHUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.2138788400000005,
+            "funding": -1.747590299100546,
+            "stops": 1,
+            "net": 3.967110860901812
+          },
+          {
+            "month": "2026-09",
+            "long": "SOLUSDT",
+            "short": "LTCUSDT",
+            "costs": 4.08994912,
+            "funding": 0.17721052631539624,
+            "stops": 1,
+            "net": -57.938098593689574
+          },
+          {
+            "month": "2026-10",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 3.568618002,
+            "funding": -1.432608716541774,
+            "stops": 1,
+            "net": -53.61280571854695
+          },
+          {
+            "month": "2026-11",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 3.83813534,
+            "funding": -0.04695409467591673,
+            "stops": 1,
+            "net": -25.045819434672012
+          }
+        ],
+        "profit_factor": 0.1210639757772435
+      },
+      "control": {
+        "net": 43.68693929640904,
+        "drawdown_pct": 1.6204160509012908,
+        "months": [
+          {
+            "month": "2026-02",
+            "long": "LTCUSDT",
+            "short": "BTCUSDT",
+            "costs": 3.653729448,
+            "funding": -0.15435096093118328,
+            "stops": 1,
+            "net": 13.72472359107087
+          },
+          {
+            "month": "2026-03",
+            "long": "ETHUSDT",
+            "short": "LTCUSDT",
+            "costs": 4.057760200000001,
+            "funding": -0.5240097363247094,
+            "stops": 0,
+            "net": 35.55341006367598
+          },
+          {
+            "month": "2026-04",
+            "long": "XRPUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.117279992,
+            "funding": -0.6146441380425808,
+            "stops": 1,
+            "net": -43.30620013004409
+          },
+          {
+            "month": "2026-05",
+            "long": "BCHUSDT",
+            "short": "BTCUSDT",
+            "costs": 3.7374011640000004,
+            "funding": -0.2057582800545381,
+            "stops": 1,
+            "net": -57.483337444056815
+          },
+          {
+            "month": "2026-06",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 3.7971002560000002,
+            "funding": 0.8904200078026676,
+            "stops": 1,
+            "net": -3.0763922481964983
+          },
+          {
+            "month": "2026-07",
+            "long": "BCHUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.1804272,
+            "funding": 0.10142422398720899,
+            "stops": 1,
+            "net": -13.450742976014226
+          },
+          {
+            "month": "2026-08",
+            "long": "SOLUSDT",
+            "short": "ETHUSDT",
+            "costs": 4.217030608000001,
+            "funding": -1.3300259294764096,
+            "stops": 1,
+            "net": 6.09411946252294
+          },
+          {
+            "month": "2026-09",
+            "long": "LTCUSDT",
+            "short": "SOLUSDT",
+            "costs": 4.2743223,
+            "funding": -3.0008044325816448,
+            "stops": 1,
+            "net": 30.985523267412646
+          },
+          {
+            "month": "2026-10",
+            "long": "BTCUSDT",
+            "short": "LTCUSDT",
+            "costs": 3.44043826,
+            "funding": -2.2283456345201995,
+            "stops": 0,
+            "net": 49.25966610546675
+          },
+          {
+            "month": "2026-11",
+            "long": "SOLUSDT",
+            "short": "BCHUSDT",
+            "costs": 3.7336030200000003,
+            "funding": -2.1114773754334024,
+            "stops": 1,
+            "net": 25.386169604571478
+          }
+        ],
+        "profit_factor": 1.3723847451036624
+      }
+    }
+  ]
+}

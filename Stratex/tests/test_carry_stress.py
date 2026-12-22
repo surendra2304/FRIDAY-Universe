@@ -238,3 +238,19 @@ def test_rotation_rejects_bad_panels_and_counts_joint_losses():
     del p["BTCUSDT"]
     with pytest.raises(ValueError):
         simulate(p)
+
+
+def test_rotation_pays_boundary_only_on_the_outgoing_side():
+    from rotation import simulate
+    p = _rotation_frame()
+    for s, frame in p.items():
+        extra = pd.concat([frame.iloc[[-1]]] * 172, ignore_index=True)
+        extension = pd.concat([frame, extra], ignore_index=True)
+        extension["timestamp"] = pd.date_range("2024-01-01", periods=len(extension),
+                                                freq="4h", tz="UTC")
+        p[s] = extension
+    p["BTCUSDT"].loc[354, ["open", "high"]] = 105.
+    p["BTCUSDT"].loc[360, "funding_per_unit"] = 1.
+    result = simulate(p)
+    assert [m["funding"] for m in result["months"]] == [-5., 0.]
+    assert result["net"] == pytest.approx(-9)
