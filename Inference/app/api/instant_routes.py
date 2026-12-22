@@ -6,6 +6,7 @@ speculative LPU completions across Groq and Gemini Flash.
 
 import json
 import time
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -153,7 +154,7 @@ async def instant_stream(req: InstantRequest):
     # Check L0 / L1 first for 0ms token stream
     if not req.no_cache:
         grounded = perf_cache.get_grounded_answer(req.prompt)
-        if grounded:
+        if isinstance(grounded, str) and grounded.strip():
             async def _grounded_gen():
                 yield f"data: {json.dumps({'token': grounded, 'done': True, 'source': 'instant_grounding'})}\n\n"
 
@@ -168,18 +169,41 @@ async def instant_stream(req: InstantRequest):
     )
 
     async def _event_gen():
-        try:
-            async for chunk in model_gateway.stream("groq", prov_req, stage_name="instant_stream"):
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-        except Exception as exc:
-            logger.warning("Groq stream failed in instant_stream, falling back: %s", exc)
+        # A fallback is safe only before real text has been emitted. Mixing
+        # two independent generations into one answer is not a valid resume.
+        emitted = False
+        for provider, model, stage in (
+            ("groq", "openai/gpt-oss-120b", "instant_stream"),
+            ("gemini", "gemini-3.6-flash", "instant_stream_fb"),
+        ):
+            prov_req.model = model
+            pending_whitespace = ""
             try:
-                prov_req.model = "gemini-3.6-flash"
-                async for chunk in model_gateway.stream("gemini", prov_req, stage_name="instant_stream_fb"):
-                    yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-                yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
-            except Exception as fb_exc:
-                yield f"data: {json.dumps({'error': str(fb_exc), 'done': True})}\n\n"
+                async with aclosing(model_gateway.stream(provider, prov_req, stage_name=stage)) as stream:
+                    async for chunk in stream:
+                        if not isinstance(chunk, str):
+                            raise ValueError("non-text stream chunk")
+                        if not emitted and not chunk.strip():
+                            # Keep only a bounded prefix; blank streams are not answers.
+                            pending_whitespace = (pending_whitespace + chunk)[-1024:]
+                            continue
+                        token = pending_whitespace + chunk
+                        pending_whitespace = ""
+                        if chunk.strip():
+                            emitted = True
+                        if token:
+                            yield f"data: {json.dumps({'token': token, 'done': False})}\n\n"
+                if emitted:
+                    yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
+                    return
+            except Exception:
+                logger.warning("Instant stream provider failed (%s)", provider)
+                if emitted:
+                    yield f"data: {json.dumps({'error': 'Inference stream interrupted.', 'code': 'partial_stream', 'partial': True, 'done': True})}\n\n"
+                    return
+            # Empty/whitespace-only generation or a failure before text:
+            # attempt the alternate once, never concatenate provider answers.
+        yield f"data: {json.dumps({'error': 'No inference text available.', 'code': 'empty_or_unavailable_stream', 'partial': False, 'done': True})}\n\n"
 
     return StreamingResponse(
         _event_gen(),
