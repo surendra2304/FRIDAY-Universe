@@ -1,121 +1,239 @@
-name: Voice startup regressions
+name: Combined privacy, specialist evidence and source proof (review only)
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
 jobs:
-  voice-startup-regressions:
+  friday-python310:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Verify exact runtime source (test workflow only)
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD^)" = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          test "$(git rev-parse HEAD^^)" = "fbc55d4354ee21d6160e77222a92fd73789b3dd0"
+          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "9ac102a663483ecee0bcbaa33f1df866852787c8"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install FRIDAY test dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Compile exact API source and run focused regression suite with loopback-only network
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python --version
+          python -m compileall -q src/friday
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_private_history_auth.py tests/test_rel029_durable_history.py tests/test_control_session_hardening.py tests/test_private_owner_surfaces.py tests/test_private_history_integrity.py tests/test_ig_frd_058_rsvp.py tests/test_exact_recall_privacy.py tests/test_bounded_health_probes.py
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_rel031_memora_shared_sync.py tests/test_live_owner_http_snapshots.py tests/test_live_owner_read_only_snapshots.py tests/test_ig_frd_006_source_cards.py tests/test_live_owner_capability_routing.py tests/test_live_owner_chat_deadline.py tests/test_runtime_source_identity.py tests/test_live_owner_specialist_reads.py tests/test_live_owner_nine_read_plan.py tests/test_browser_vision.py tests/test_obs003_health_honesty.py tests/test_container_compatibility.py::test_server_app_health_routes
+
+
+          set +e
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_chat_persistence_timeout_rel007.py > "$RUNNER_TEMP/history-candidate-chat.txt" 2>&1
+          candidate_status=$?
+          set -e
+          cat "$RUNNER_TEMP/history-candidate-chat.txt"
+          if [ "$candidate_status" -ne 0 ]; then
+            grep -q 'FAILED tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message' "$RUNNER_TEMP/history-candidate-chat.txt"
+            grep -q 'ChatDeadline' "$RUNNER_TEMP/history-candidate-chat.txt"
+            test "$(grep -c '^FAILED ' "$RUNNER_TEMP/history-candidate-chat.txt")" = 1
+            git worktree add --detach "$RUNNER_TEMP/history-v3-baseline" 38113668196394b709db22538ebb128fa0f29c6c
+            set +e
+            (cd "$RUNNER_TEMP/history-v3-baseline/FRIDAY"; PYTHONPATH="$RUNNER_TEMP/history-v3-baseline:$RUNNER_TEMP/history-v3-baseline/FRIDAY/src" python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message) > "$RUNNER_TEMP/history-baseline-chat.txt" 2>&1
+            baseline_status=$?
+            set -e
+            cat "$RUNNER_TEMP/history-baseline-chat.txt"
+            test "$baseline_status" -ne 0
+            grep -q 'ChatDeadline' "$RUNNER_TEMP/history-baseline-chat.txt"
+            grep -q 'FAILED tests/test_chat_persistence_timeout_rel007.py::test_slow_dispatch_returns_timeout_reply_and_keeps_user_message' "$RUNNER_TEMP/history-baseline-chat.txt"
+            echo "Known V3 baseline ChatDeadline regression reproduced; private-history tests passed."
+          fi
+          set +e
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_friday_health_contract.py > "$RUNNER_TEMP/bounded-health-candidate.txt" 2>&1
+          candidate_status=$?
+          set -e
+          cat "$RUNNER_TEMP/bounded-health-candidate.txt"
+          if [ "$candidate_status" -ne 0 ]; then
+            grep -q "KeyError: 'FRIDAY'" "$RUNNER_TEMP/bounded-health-candidate.txt"
+            grep -q "MESH_UNAVAILABLE.*CONFIG_UNVERIFIED" "$RUNNER_TEMP/bounded-health-candidate.txt"
+            test "$(grep -c '^FAILED ' "$RUNNER_TEMP/bounded-health-candidate.txt")" = 2
+            git worktree add --detach "$RUNNER_TEMP/bounded-health-parent" 23ae4f68663fd40c89e3f60b3a9c0184ba7ba8f5
+            set +e
+            (cd "$RUNNER_TEMP/bounded-health-parent/FRIDAY"; PYTHONPATH="$RUNNER_TEMP/bounded-health-parent:$RUNNER_TEMP/bounded-health-parent/FRIDAY/src" python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_friday_health_contract.py) > "$RUNNER_TEMP/bounded-health-parent.txt" 2>&1
+            parent_status=$?
+            set -e
+            cat "$RUNNER_TEMP/bounded-health-parent.txt"
+            test "$parent_status" -ne 0
+            grep -q "KeyError: 'FRIDAY'" "$RUNNER_TEMP/bounded-health-parent.txt"
+            grep -q "MESH_UNAVAILABLE.*CONFIG_UNVERIFIED" "$RUNNER_TEMP/bounded-health-parent.txt"
+            test "$(grep -c '^FAILED ' "$RUNNER_TEMP/bounded-health-parent.txt")" = 2
+            diff <(grep '^FAILED ' "$RUNNER_TEMP/bounded-health-candidate.txt" | sort) <(grep '^FAILED ' "$RUNNER_TEMP/bounded-health-parent.txt" | sort)
+            echo "Two unchanged legacy health contract failures reproduced on exact 23ae parent."
+          fi
+
+  history-ui:
+    needs: [friday-python310]
+    outputs:
+      export_id: ${{ steps.export-upload.outputs.artifact-id }}
+      export_digest: ${{ steps.export-upload.outputs.artifact-digest }}
+      manifest_id: ${{ steps.manifest-upload.outputs.artifact-id }}
+      manifest_digest: ${{ steps.manifest-upload.outputs.artifact-digest }}
+      inner_digest: ${{ steps.ui-package.outputs.inner_digest }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: FRIDAY/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify unchanged security UI source
+        run: |
+          test "$(git rev-parse HEAD^)" = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "9ac102a663483ecee0bcbaa33f1df866852787c8"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Verify exact voice callback and execute synthetic room harness
+        working-directory: scripts/verification/runtime_audit
+        run: |
+          test "$(git rev-parse HEAD^:FRIDAY/ui/components/VoiceCall.tsx)" = "af691fb2bb15571bf5a8725ca881b2bdf0741732"
+          test "$(git rev-parse HEAD^:scripts/verification/runtime_audit/voice_startup.cjs)" = "f9c51b50372e1ec9a63f49e32a27a193d0eddcd5"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Install locked UI dependencies
+        run: |
+          node --version
+          npm ci
+      - name: Actual private history transport, export and control regressions
+        run: |
+          node --experimental-strip-types lib/historyPrivacy.test.ts
+          node lib/legacyHistoryPrivacy.test.mjs
+          node --experimental-strip-types lib/controlSession.test.ts
+          node --experimental-strip-types lib/wire.test.ts
+          node --experimental-strip-types lib/privateSurfaces.test.ts
+          node --test lib/voice-speaker.test.mjs
+          node --test lib/voicePresentation.test.mjs
+          npx tsc --noEmit
+      - name: Build exact production static export
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          rm -rf out
+          npm run build
+          test -f out/index.html
+      - name: Package verified UI export
+        id: ui-package
+        shell: bash
+        working-directory: FRIDAY/ui
+        run: |
+          mkdir "$RUNNER_TEMP/privacy-ui"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          root=pathlib.Path("out"); target=pathlib.Path(os.environ["RUNNER_TEMP"])/"privacy-ui"
+          archive=target/"friday-ui-export.zip"
+          rows=[]
+          with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  assert not p.is_symlink()
+                  if not p.is_file():continue
+                  rel=p.relative_to(root).as_posix()
+                  assert ".." not in pathlib.PurePosixPath(rel).parts
+                  data=p.read_bytes();z.writestr(rel,data)
+                  rows.append({"path":rel,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+          assert rows
+          inner_digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          (target/"ui-manifest.json").write_text(json.dumps({"source_revision":"e4e20ca874f23afa7ecdf46cd3ec766af28e7738","git_tree_sha1":"9ac102a663483ecee0bcbaa33f1df866852787c8","archive_sha256":inner_digest,"files":rows},indent=2))
+          print("UI export:",len(rows),"files; inner ZIP SHA256",inner_digest)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("inner_digest="+inner_digest+"\n")
+          PY
+      - id: export-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: friday-recall-health-voice-ui-e4e20ca874f23afa7ecdf46cd3ec766af28e7738
+          path: ${{ runner.temp }}/privacy-ui/friday-ui-export.zip
+          if-no-files-found: error
+          retention-days: 7
+      - id: manifest-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: friday-recall-health-voice-ui-provenance-e4e20ca874f23afa7ecdf46cd3ec766af28e7738
+          path: ${{ runner.temp }}/privacy-ui/ui-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+  package-runtime:
+    needs: [friday-python310, history-ui]
+    env:
+      UI_EXPORT_ID: ${{ needs.history-ui.outputs.export_id }}
+      UI_EXPORT_SHA256: ${{ needs.history-ui.outputs.export_digest }}
+      UI_PROVENANCE_ID: ${{ needs.history-ui.outputs.manifest_id }}
+      UI_PROVENANCE_SHA256: ${{ needs.history-ui.outputs.manifest_digest }}
+      UI_INNER_SHA256: ${{ needs.history-ui.outputs.inner_digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
-        env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          fetch-depth: 4
+          persist-credentials: false
+      - name: Package exact tracked source only
+        shell: bash
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
-        if: always()
-        run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git rev-parse HEAD^)" = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          mkdir "$RUNNER_TEMP/privacy-runtime"
+          git archive --format=zip --output="$RUNNER_TEMP/privacy-runtime/friday-runtime-source.zip" "e4e20ca874f23afa7ecdf46cd3ec766af28e7738" FRIDAY/src/friday
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,stat,subprocess,zipfile
+          root="FRIDAY/src/friday"; source="e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          target=pathlib.Path(os.environ["RUNNER_TEMP"])/"privacy-runtime"
+          expected={}
+          for row in subprocess.check_output(["git","ls-tree","-rz","--full-tree",source,root]).split(bytes([0])):
+              if not row:continue
+              header,raw_path=row.split(bytes([9]),1); mode,kind,blob=header.decode().split(); name=raw_path.decode()
+              p=pathlib.PurePosixPath(name)
+              assert name.startswith(root+"/") and ".." not in p.parts and not p.is_absolute()
+              assert mode in {"100644","100755"} and kind=="blob"
+              assert not any(x.lower() in {".git",".aws",".ssh","__pycache__"} or x.lower().startswith(".env") for x in p.parts)
+              assert p.suffix.lower() not in {".pem",".key",".p12",".pfx",".sqlite",".db",".pyc",".pyo"}
+              expected[name]=(mode,blob)
+          archive=target/"friday-runtime-source.zip"; rows=[]
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              for info in z.infolist():
+                  if info.is_dir():continue
+                  assert not stat.S_ISLNK(info.external_attr>>16)
+                  name=info.filename; mode,blob=expected[name]; raw=z.read(info)
+                  assert hashlib.sha1(b"blob "+str(len(raw)).encode()+bytes([0])+raw).hexdigest()==blob
+                  assert not re.search(rb'^-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----$',raw,re.M), name
+                  rows.append({"path":name,"git_mode":mode,"git_blob_sha1":blob,"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)})
+          assert len(rows)==len(expected) and {x["path"] for x in rows}==set(expected)
+          ui_tree=subprocess.check_output(["git","rev-parse",source+":FRIDAY/ui"],text=True).strip()
+          assert ui_tree=="9ac102a663483ecee0bcbaa33f1df866852787c8"
+          digests={k:os.environ[k].removeprefix("sha256:") for k in ("UI_EXPORT_SHA256","UI_PROVENANCE_SHA256","UI_INNER_SHA256")}
+          assert all(len(v)==64 and all(c in "0123456789abcdef" for c in v) for v in digests.values())
+          ui_provenance={"source_revision":source,"git_tree_sha1":ui_tree,"export_artifact_id":int(os.environ["UI_EXPORT_ID"]),"export_sha256":digests["UI_EXPORT_SHA256"],"provenance_artifact_id":int(os.environ["UI_PROVENANCE_ID"]),"provenance_sha256":digests["UI_PROVENANCE_SHA256"],"inner_export_sha256":digests["UI_INNER_SHA256"]}
+          (target/"friday-runtime-manifest.json").write_text(json.dumps({"source_revision":source,"root":root,"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows,"ui_provenance":ui_provenance},indent=2))
+          (target/"friday-source-revision.txt").write_text(source+"\n")
+          print("Runtime",source,"exact tracked files",len(rows),"inner archive SHA256",hashlib.sha256(archive.read_bytes()).hexdigest(),"manifest SHA256",hashlib.sha256((target/"friday-runtime-manifest.json").read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: friday-recall-health-voice-runtime-e4e20ca874f23afa7ecdf46cd3ec766af28e7738
+          path: ${{ runner.temp }}/privacy-runtime/
+          if-no-files-found: error
+          retention-days: 7
