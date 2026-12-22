@@ -75,8 +75,14 @@ def _stable_fill_id(fill: dict[str, Any]) -> str:
     symbol = str(fill.get("symbol") or "unknown")
     side = str(fill.get("side") or "unknown")
     fill_time = fill.get("fill_time")
-    time_part = str(int(float(fill_time) * 1000)) if _finite(fill_time) else str(int(time.time() * 1000))
-    return f"paper-fill-{symbol}-{side}-{time_part}"
+    # A clock-based fallback makes a retry of an incomplete record a new
+    # fill. An implicit identifier must be derived from its own timestamp.
+    if isinstance(fill_time, bool) or not _finite(fill_time) or float(fill_time) < 0:
+        raise ValueError("invalid implicit fill timestamp")
+    millis = float(fill_time) * 1000
+    if not math.isfinite(millis):
+        raise ValueError("invalid implicit fill timestamp")
+    return f"paper-fill-{symbol}-{side}-{int(millis)}"
 
 
 def _normalize_paper_fill(fill: dict[str, Any]) -> dict[str, Any]:
@@ -108,7 +114,11 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
         if not isinstance(supplied, str) or not supplied.strip() or supplied != supplied.strip():
             logger.error("PAPER FILL LEDGER REJECTED reason=invalid_fill_id")
             return None
-    record = _normalize_paper_fill(fill)
+    try:
+        record = _normalize_paper_fill(fill)
+    except (TypeError, ValueError, OverflowError):
+        logger.error("PAPER FILL LEDGER REJECTED reason=invalid_implicit_fill_id")
+        return None
     fill_id = record["fill_id"]
 
     try:

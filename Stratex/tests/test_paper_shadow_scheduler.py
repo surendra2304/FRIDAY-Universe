@@ -997,3 +997,19 @@ def test_paper_writer_rejects_non_text_identity_before_normalization(tmp_path):
     assert ledger.read_bytes() == before
     report = reconcile_paper_fills(path=str(ledger))
     assert report["reconciled"] == 1 and report["unreconciled"] == 0
+
+
+def test_paper_writer_needs_stable_timestamp_when_id_is_absent(tmp_path):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once, reconcile_paper_fills
+
+    ledger = tmp_path / "paper.jsonl"
+    seed = {"symbol": "BTCUSDT", "side": "SELL", "quantity": 1, "fill_price": 100,
+            "fill_time": 123.5, "reference_price": 100, "reference_time": 123.5}
+    first = record_paper_fill_once(seed, str(ledger))
+    assert first["fill_id"] == "paper-fill-BTCUSDT-SELL-123500"
+    saved = ledger.read_bytes()
+    assert record_paper_fill_once(seed, str(ledger))["fill_id"] == first["fill_id"]
+    for bad in (None, True, -1, "not a timestamp", float("nan"), float("inf"), 1e308):
+        assert record_paper_fill_once({**seed, "fill_time": bad}, str(ledger)) is None, bad
+        assert ledger.read_bytes() == saved
+    assert reconcile_paper_fills(path=str(ledger))["reconciled"] == 1
