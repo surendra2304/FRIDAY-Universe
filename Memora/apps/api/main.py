@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from apps.api.dependencies import authenticate_agent
 from apps.api.middleware import RequestBodyLimitMiddleware
+from apps.api.maintenance import MaintenanceActivityMiddleware, router as maintenance_router
+from core.maintenance_activity import maintenance_activity
 from core.config import settings, validate_startup_config
 from storage.relational.session import init_db, storage_ready, get_db, storage_receipt
 from storage.vector.qdrant_adapter import vector_adapter
@@ -126,6 +128,15 @@ def _run_memora_bg_pass() -> None:
         )
         return
     try:
+        with maintenance_activity.background("consolidation"):
+            _run_memora_bg_pass_inside_lock()
+    finally:
+        _MEMORA_BG_PASS_LOCK.release()
+
+
+def _run_memora_bg_pass_inside_lock() -> None:
+    """Run the tracked pass including skill evaluation and final cleanup."""
+    try:
         logger.info("Running Memora background consolidation and wiki compile pass...")
         from apps.api.routers.context_db import get_service
 
@@ -153,7 +164,6 @@ def _run_memora_bg_pass() -> None:
         # the 5-minute pass cannot leave a larger resident heap behind.
         if _trim_glibc_heap():
             logger.debug("glibc heap trimmed after background pass.")
-        _MEMORA_BG_PASS_LOCK.release()
 
 
 async def _memora_bg_worker():
@@ -184,7 +194,7 @@ def _compile_wiki_for_shutdown() -> None:
     pass compile; the wait is bounded by the pass duration and the
     unit's TimeoutStopSec (60s).
     """
-    with _MEMORA_BG_PASS_LOCK:
+    with maintenance_activity.background("shutdown_wiki"), _MEMORA_BG_PASS_LOCK:
         from apps.api.routers.context_db import get_service
 
         get_service().compile_wiki(persist=True)
@@ -192,6 +202,8 @@ def _compile_wiki_for_shutdown() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    maintenance_activity.set_lifecycle("starting")
+    maintenance_activity.configure_background("shutdown_wiki", True)
     # Validate required production environment variables
     validate_startup_config()
     # Initialize database tables, vector connection, and event bus
@@ -200,7 +212,10 @@ async def lifespan(app: FastAPI):
     event_emitter.connect()
     start_cloud_sync()
 
-    if storage_ready():
+    convergence_enabled = storage_ready()
+    maintenance_activity.configure_background("tombstone", convergence_enabled)
+    maintenance_activity.configure_background("horizon", convergence_enabled)
+    if convergence_enabled:
         from storage.convergence.tombstone_worker import tombstone_worker
         tombstone_worker.start_background_worker(interval_seconds=15.0)
         from storage.convergence.horizon_sweeper import horizon_sweeper
@@ -240,12 +255,15 @@ async def lifespan(app: FastAPI):
     # pass in a worker thread — see _memora_bg_worker above.)
     bg_enabled = os.getenv("FRIDAY_BACKGROUND_TASKS", "1").strip().lower() not in {"0", "false", "no"}
     bg_task = None
+    maintenance_activity.configure_background("consolidation", bg_enabled)
     if bg_enabled:
         bg_task = asyncio.create_task(_memora_bg_worker())
 
+    maintenance_activity.set_lifecycle("running")
     try:
         yield
     finally:
+        maintenance_activity.set_lifecycle("stopping")
         if bg_task is not None:
             bg_task.cancel()
             try:
@@ -285,6 +303,7 @@ async def lifespan(app: FastAPI):
             vector_adapter.disconnect()
         except Exception:
             pass
+        maintenance_activity.set_lifecycle("stopped")
         logger.info("Memora graceful shutdown sequence completed.")
 
 app = FastAPI(
@@ -368,7 +387,10 @@ logger.info(
     ", ".join(_cors_origins) if _cors_origins else "no cross-origin browser access",
 )
 
+app.add_middleware(MaintenanceActivityMiddleware)
+
 # Mount Routers
+app.include_router(maintenance_router)
 app.include_router(context_db_router)  # viking:// context database (/v1/context/*)
 app.include_router(health_router)
 app.include_router(agents_router)

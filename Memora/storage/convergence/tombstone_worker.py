@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from storage.relational.models import DeletionTombstone, MemoryRecord, MemoryRelationship
 from storage.relational.session import SessionLocal
+from core.maintenance_activity import maintenance_activity
 from storage.vector.qdrant_adapter import vector_adapter
 from core.cache.memory_cache import memory_cache
 
@@ -216,11 +217,12 @@ class TombstoneConvergenceWorker:
     def _worker_loop(self, interval_seconds: float) -> None:
         while not self._stop_event.is_set():
             try:
-                db = SessionLocal()
-                try:
-                    self.run_convergence_pass(db)
-                finally:
-                    db.close()
+                with maintenance_activity.background("tombstone"):
+                    db = SessionLocal()
+                    try:
+                        self.run_convergence_pass(db)
+                    finally:
+                        db.close()
             except Exception as exc:
                 logger.error("Error in TombstoneConvergenceWorker loop: %s", exc)
 
