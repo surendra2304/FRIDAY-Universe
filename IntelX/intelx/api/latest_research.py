@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -27,6 +28,15 @@ MAX_CLAIMS = 60
 MAX_EVIDENCE_ROWS = 120
 STALE_AFTER = timedelta(hours=24)
 READ_DEADLINE_SECONDS = 5.0
+# One outstanding read per process. A caller timeout never cancels Oracle
+# TNS checkout/pre-ping; the driver-owned task closes its own session.
+_pending_report_read: asyncio.Task | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ReadPrincipal:
+    name: str | None
+    role: str
 
 
 def _enum_value(value):
@@ -72,7 +82,7 @@ def _utc_stamp(value):
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-async def read_latest_report(session: AsyncSession, api_key: ApiKey, limit: int = 10, *, now=None) -> dict:
+async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limit: int = 10, *, now=None) -> dict:
     """Read the latest authorized completed run and only that run's evidence."""
     query = select(ResearchRun).where(
         ResearchRun.status == RunStatus.COMPLETED,
@@ -209,24 +219,58 @@ async def read_latest_report(session: AsyncSession, api_key: ApiKey, limit: int 
     }
 
 
+async def _read_report_in_own_session(api_key: ReadPrincipal, limit: int) -> dict:
+    from intelx.db.session import get_sessionmaker
+
+    sessionmaker = get_sessionmaker()
+    async with sessionmaker() as session:
+        return await read_latest_report(session, api_key, limit)
+
+
+def _report_read_finished(task: asyncio.Task) -> None:
+    global _pending_report_read
+    if _pending_report_read is task:
+        _pending_report_read = None
+    # Consume exceptions from a read whose caller already timed out. No
+    # raw error details are logged or returned to any subsequent identity.
+    if not task.cancelled():
+        task.exception()
+
+
+def _unavailable(reason: str) -> HTTPException:
+    return HTTPException(status_code=503, detail={
+        "status": "unavailable",
+        "fresh_research": False,
+        "reason": reason,
+    })
+
+
 @router.get("/v1/research/latest", tags=["Live Research Archive"])
 async def latest_research_report(
     limit: int = Query(default=10, ge=1, le=20),
     api_key: ApiKey = Depends(get_friday_api_key),
 ):
-    """Returns stored report evidence only; a failed store is not an empty report."""
-    from intelx.db.session import get_sessionmaker
+    """Bound the caller wait without cancelling a possibly unsafe Oracle checkout."""
+    global _pending_report_read
+    if _pending_report_read is not None and not _pending_report_read.done():
+        # Never queue more queries or hand a different caller the active
+        # caller's result. The outstanding read owns its session and closes
+        # it when the driver eventually finishes.
+        raise _unavailable("canonical_store_read_in_progress")
+    principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role))
+    task = asyncio.create_task(_read_report_in_own_session(principal, limit))
+    _pending_report_read = task
+    task.add_done_callback(_report_read_finished)
     try:
-        async with asyncio.timeout(READ_DEADLINE_SECONDS):
-            sessionmaker = get_sessionmaker()
-            async with sessionmaker() as session:
-                return await read_latest_report(session, api_key, limit)
+        done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
+        if not done:
+            # Unlike wait_for(task) / asyncio.timeout, asyncio.wait does not
+            # cancel an unfinished task. No SQL/checkout cancellation leaks
+            # into the shared AsyncEngine, and subsequent calls fail closed.
+            raise _unavailable("canonical_store_read_deadline")
+        return task.result()
     except HTTPException:
         raise
     except Exception:
         logger.warning("latest canonical research read unavailable")
-        raise HTTPException(status_code=503, detail={
-            "status": "unavailable",
-            "fresh_research": False,
-            "reason": "canonical_store_unavailable",
-        }) from None
+        raise _unavailable("canonical_store_unavailable") from None
