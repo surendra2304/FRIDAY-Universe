@@ -1404,7 +1404,9 @@ def _probe_memory_database() -> tuple[str, str, str | None]:
 
         from friday.core.oracle import get_engine
 
-        engine = get_engine(dsn)
+        # A health poll must not bootstrap tables or wait on its own DDL.
+        # SELECT DUAL proves connectivity only, not schema completeness.
+        engine = get_engine(dsn, create_schema=False)
         with engine.connect() as conn:
             conn.execute(text("SELECT 1 FROM DUAL"))
         return "connected", backend, None

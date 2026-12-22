@@ -44,7 +44,10 @@ def isolated_health(monkeypatch):
             if not release.wait(5):
                 raise TimeoutError("fixture checkout was not released")
             return Connection()
-    monkeypatch.setattr(oracle, "get_engine", lambda _: Engine())
+    def engine_for_health(_dsn, *, create_schema):
+        assert create_schema is False  # health is a read-only connection probe
+        return Engine()
+    monkeypatch.setattr(oracle, "get_engine", engine_for_health)
     try:
         yield entered, release, attempts, statements, closes
     finally:
