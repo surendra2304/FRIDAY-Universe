@@ -283,6 +283,48 @@ class ForecastRepository:
         result = await self.session.execute(stmt)
         return [self._to_domain(m) for m in result.scalars().all()]
 
+    async def list_filtered_page(
+        self,
+        *,
+        target: str | None = None,
+        status: ForecastStatus | None = None,
+        as_of_after: datetime | None = None,
+        as_of_before: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[Forecast], int]:
+        """Filtered page and its total count in one SQL round trip.
+
+        ``COUNT(*) OVER ()`` returns the number of rows matching the WHERE
+        clause before LIMIT/OFFSET, so a listing spends one checkout and one
+        query instead of the two sequential queries (``list_filtered`` then
+        ``count_filtered``) that doubled pool hold time under load.  The count
+        query only runs when the page is empty, where the window has no row to
+        carry it.
+        """
+        stmt = self._filtered_stmt(
+            target=target, status=status, as_of_after=as_of_after, as_of_before=as_of_before
+        )
+        stmt = (
+            stmt.add_columns(func.count().over().label("total_count"))
+            .order_by(ForecastModel.as_of.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        if rows:
+            return [self._to_domain(row[0]) for row in rows], int(rows[0].total_count)
+        if offset == 0:
+            # No row matched at all: there is no page to count past.
+            return [], 0
+        total = await self.count_filtered(
+            target=target,
+            status=status,
+            as_of_after=as_of_after,
+            as_of_before=as_of_before,
+        )
+        return [], total
+
     async def count_filtered(
         self,
         *,
