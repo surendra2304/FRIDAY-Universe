@@ -803,10 +803,19 @@ async def debate_v1(
             if isinstance(agent_id, str) and agent_id.strip()
         ))
         insufficient_participation = len(agents_used_ids) < 2
-        degraded = bool(collab_result.degraded) or insufficient_participation
+        supplied_confidence = collab_result.confidence
+        invalid_confidence = not (
+            isinstance(supplied_confidence, (int, float))
+            and not isinstance(supplied_confidence, bool)
+            and 0.0 <= supplied_confidence <= 1.0
+        )
+        confidence = 0.0 if invalid_confidence else supplied_confidence
+        degraded = bool(collab_result.degraded) or insufficient_participation or invalid_confidence
         degradation_reasons = list(collab_result.degradation_reasons)
         if insufficient_participation:
             degradation_reasons.append("insufficient_participation")
+        if invalid_confidence:
+            degradation_reasons.append("invalid_panel_confidence")
         advisory_actions: list[ProposedAction] = [] if degraded else [
             ProposedAction(
                 action="apply_debate_consensus",
@@ -825,7 +834,7 @@ async def debate_v1(
             collab_result.final_answer,
             mode="debate",
             status_value="degraded" if degraded else "completed",
-            confidence=collab_result.confidence,
+            confidence=confidence,
             metadata={
                 "trace_id": trace_id,
                 "debate_id": collab_result.debate_id,
@@ -848,8 +857,8 @@ async def debate_v1(
                 f"Deliberated across {len(agents_used_ids)} specialist roles. "
                 f"Deliberation mode: {collab_result.mode_used}. Unresolved disagreements: {len(collab_result.unresolved_disagreements)}."
             ),
-            confidence=collab_result.confidence,
-            uncertainty=round(1.0 - collab_result.confidence, 4),
+            confidence=confidence,
+            uncertainty=round(1.0 - confidence, 4),
             evidence=collab_result.key_evidence,
             agents_used=agents_used_ids,
             recommendations=(
@@ -868,7 +877,8 @@ async def debate_v1(
                 latency_ms=latency_ms,
             ),
             failure_state=(
-                "insufficient_participation" if insufficient_participation
+                "invalid_panel_confidence" if invalid_confidence
+                else "insufficient_participation" if insufficient_participation
                 else ("partial_debate" if degraded else None)
             ),
             status="DEGRADED" if degraded else "SUCCESS",

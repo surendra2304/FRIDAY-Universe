@@ -168,3 +168,48 @@ def test_single_specialist_answer_is_not_a_consensus(monkeypatch):
     assert recovered["agents_used"] == ["first", "second"]
     assert "2 participating specialists" in recovered["proposed_actions"][0]["rationale"]
     assert outcomes[-1]["status_value"] == "completed"
+
+
+def test_debate_withholds_consensus_for_invalid_confidence(monkeypatch):
+    scores = iter([True, "0.9", float("nan"), 1.1, 0.75])
+    outcomes = []
+
+    async def collaborate(**_):
+        return Row(final_answer="A usable synthesis.", mode_used="debate",
+                   confidence=next(scores), debate_id="fixture-confidence",
+                   unresolved_disagreements=[], models_used=["fixture-model"],
+                   degraded=False, degradation_reasons=[], agent_coverage={},
+                   failed_agents=[], participating_agents=["first", "second"],
+                   key_evidence=[], total_tokens=5)
+
+    async def record(*args, **kwargs):
+        outcomes.append(kwargs)
+
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+    payload = {"topic": "Compare the supplied proposals"}
+
+    for _ in range(4):
+        response = client.post("/debate", json=payload)
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["status"] == "DEGRADED"
+        assert data["failure_state"] == "invalid_panel_confidence"
+        assert data["answer"] == "A usable synthesis."
+        assert data["confidence"] == 0 and data["uncertainty"] == 1
+        assert data["proposed_actions"] == [] and not data["authorization_required"]
+        assert outcomes[-1]["status_value"] == "degraded"
+        assert outcomes[-1]["confidence"] == 0
+        assert "invalid_panel_confidence" in outcomes[-1]["metadata"]["degradation_reasons"]
+
+    response = client.post("/debate", json=payload)
+    assert response.status_code == 200
+    assert response.json()["status"] == "SUCCESS"
+    assert response.json()["confidence"] == 0.75
+    assert outcomes[-1]["status_value"] == "completed"
