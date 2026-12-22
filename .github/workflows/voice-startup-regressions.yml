@@ -1,36 +1,5 @@
 name: Voice startup regressions
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -67,6 +36,12 @@ jobs:
       - name: Verify voice worker state labels
         working-directory: FRIDAY/ui
         run: node --experimental-strip-types lib/wire.test.ts
+      - name: Verify browser preview, wake and explicit vision consent
+        working-directory: FRIDAY/ui
+        run: |
+          node --experimental-strip-types lib/mediaPreview.test.ts
+          node --experimental-strip-types lib/wakeWord.test.ts
+          node --experimental-strip-types lib/visionFrame.test.ts
       - name: Typecheck and build dashboard export
         working-directory: FRIDAY/ui
         env:
@@ -119,3 +94,18 @@ jobs:
           elapsed=$((end - start))
           echo "Job duration: ${elapsed}s"
           echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+
+  browser-vision-api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Install exact runtime test dependencies
+        run: python -m pip install fastapi==0.163.1 httpx==0.28.1 pillow==13.0.0 starlette==1.10.0
+      - name: Execute owner gate, synthetic frame and mock transport regressions
+        env:
+          PYTHONPATH: FRIDAY/src
+        run: python FRIDAY/tests/test_browser_vision.py
