@@ -321,7 +321,16 @@ export function VoiceCall({
         // from a replaced room must not detach another room's audio.
         const ownedAudio = new WeakMap<Track, HTMLAudioElement>();
         const attachAudio = (track: Track) => {
-          if (!ownsMedia() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
+          if (!ownsMedia() || track.kind !== Track.Kind.Audio) return;
+          const previous = ownedAudio.get(track);
+          // The SDK may retain detached DOM elements after a room is replaced.
+          // Only connected elements prove playback is already attached; never
+          // create a second element for a live subscription we already own.
+          if (previous?.isConnected || track.attachedElements.some((el) => el.isConnected)) return;
+          if (previous) {
+            ownedAudio.delete(track);
+            track.detach(previous);
+          }
           const element = track.attach() as HTMLAudioElement;
           ownedAudio.set(track, element);
           element.setAttribute("data-livekit", "true");

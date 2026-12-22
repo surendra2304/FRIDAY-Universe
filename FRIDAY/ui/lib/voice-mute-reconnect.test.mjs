@@ -866,3 +866,36 @@ test("an old room's delayed unsubscribe cannot detach the current room's audio",
   replacement.emit("TrackUnsubscribed", current);
   assert.equal(h.children[0].isConnected, false);
 });
+
+test("a replacement room can attach a track whose old DOM elements are disconnected", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const track = h.fixtureTrack();
+  track.attachedElements.push({ isConnected: false });
+  room.emit("TrackSubscribed", track);
+  assert.equal(h.children.length, 1);
+  assert.equal(h.children[0].isConnected, true);
+  room.emit("TrackUnsubscribed", track);
+  assert.equal(h.children[0].isConnected, false);
+});
+
+test("duplicate subscription does not attach twice while the room already owns live audio", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const track = h.fixtureTrack();
+  room.emit("TrackSubscribed", track);
+  room.emit("TrackSubscribed", track);
+  assert.equal(h.children.length, 1);
+});
+
+test("audio already attached to a connected external element is not duplicated", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const track = h.fixtureTrack();
+  track.attachedElements.push({ isConnected: true });
+  room.emit("TrackSubscribed", track);
+  assert.equal(h.children.length, 0);
+});
