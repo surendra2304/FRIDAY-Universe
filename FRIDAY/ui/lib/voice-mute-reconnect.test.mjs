@@ -13,7 +13,7 @@ function body(start, end) {
 
 function setup() {
   const state = { muted: false, micSpeaking: true, message: '' };
-  const refs = { roomRef: { current: null }, mutedRef: { current: false }, muteChangeRef: { current: 0 } };
+  const refs = { roomRef: { current: null }, mutedRef: { current: false }, muteChangeRef: { current: 0 }, mutePendingRoomRef: { current: null } };
   const actions = [];
   let reject, resolve;
   const stale = { localParticipant: { setMicrophoneEnabled: (on, options) => {
@@ -26,7 +26,7 @@ function setup() {
   refs.roomRef.current = stale;
   const capture = { noiseSuppression: true, echoCancellation: true, autoGainControl: true };
   const setter = (v) => { state.muted = v; };
-  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status", "setMicSpeaking", "setMessage",
+  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "mutePendingRoomRef", "muted", "setMuted", "status", "setMicSpeaking", "setMessage",
     source.match(/const toggleMute = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[/)[1]);
   const reconnectFragment = source.includes("let attemptRoom")
     ? "if (!mutedRef.current) {" + body("              if (!mutedRef.current) {", "\n              if (!ownsCall() || intentionalEndRef.current) return;")
@@ -34,8 +34,8 @@ function setup() {
   const reconnect = new Function("fresh", "mutedRef", "MIC_CAPTURE_OPTIONS", "return (async () => {" + reconnectFragment + "})();");
   return {
     actions, state, refs, capture,
-    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, state.muted, setter, "connected", (v) => { state.micSpeaking = v; }, (v) => { state.message = typeof v === 'function' ? v(state.message) : v; }); },
-    async reconnect() { await reconnect(fresh, refs.mutedRef, capture); refs.roomRef.current = fresh; },
+    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, refs.mutePendingRoomRef, state.muted, setter, "connected", (v) => { state.micSpeaking = v; }, (v) => { state.message = typeof v === 'function' ? v(state.message) : v; }); },
+    async reconnect() { await reconnect(fresh, refs.mutedRef, capture); refs.roomRef.current = fresh; state.message = ""; },
     reject() { reject(new Error("old room gone")); },
     resolve() { resolve(); },
   };
@@ -791,4 +791,27 @@ test("a successful mute retry replaces its earlier failure warning", async () =>
   await Promise.resolve();
   assert.equal(h.state.message, "Microphone muted.");
   assert.equal(h.state.muted, true);
+});
+
+test("rapid mute clicks cannot overlap SDK requests or falsely confirm privacy", async () => {
+  const h = setup();
+  h.toggle();
+  h.toggle();
+  assert.deepEqual(h.actions.map(([room,on]) => [room,on]), [["old",false]]);
+  assert.match(h.state.message, /muting microphone/i);
+  assert.equal(h.refs.mutePendingRoomRef.current, h.refs.roomRef.current);
+  assert.match(source, /disabled=\{mutePending\}/);
+  assert.match(source, /aria-pressed=\{confirmedMuted\}/);
+  h.reject();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.state.muted,false);
+  assert.match(h.state.message,/microphone may still be on/i);
+  h.toggle();
+  h.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.state.muted,true);
+  assert.equal(h.state.message,"Microphone muted.");
+  assert.equal(h.refs.mutePendingRoomRef.current, null);
 });

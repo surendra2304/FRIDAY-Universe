@@ -72,6 +72,7 @@ export function VoiceCall({
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const muteChangeRef = useRef(0);
+  const mutePendingRoomRef = useRef<Room | null>(null);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
@@ -87,6 +88,8 @@ export function VoiceCall({
   const intentionalEndRef = useRef(false);
   const lastVoiceRef = useRef<number>(0);
 
+  const mutePending = roomRef.current !== null && mutePendingRoomRef.current === roomRef.current;
+  const confirmedMuted = mutePending ? !muted : muted;
   const phase: VoicePhase =
     status === "connected"
       ? peerSpeaking
@@ -168,8 +171,13 @@ export function VoiceCall({
 
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
-    if (!room || status !== "connected") return;
+    if (!room || status !== "connected" || mutePendingRoomRef.current === room) return;
     const next = !mutedRef.current;
+    // Keep the desired state for reconnect, but do not claim the mic is
+    // muted until the SDK acknowledges the change. Serialize same-room
+    // changes so failures cannot restore an unconfirmed optimistic state.
+    mutePendingRoomRef.current = room;
+    setMessage(next ? "Muting microphone…" : "Turning microphone on…");
     const change = ++muteChangeRef.current;
     mutedRef.current = next;
     setMuted(next);
@@ -179,10 +187,11 @@ export function VoiceCall({
       echoCancellation: true,
       autoGainControl: true,
     }).then(() => {
+      if (mutePendingRoomRef.current === room) mutePendingRoomRef.current = null;
       if (roomRef.current !== room || muteChangeRef.current !== change) return;
-      setMessage(current => current.startsWith("Mute failed") || current.startsWith("Could not turn your microphone on")
-        ? (next ? "Microphone muted." : "Microphone on.") : current);
-    }).catch(() => {
+      setMessage(next ? "Microphone muted." : "Microphone on.");
+    }, () => {
+      if (mutePendingRoomRef.current === room) mutePendingRoomRef.current = null;
       if (roomRef.current !== room || muteChangeRef.current !== change) return;
       mutedRef.current = !next;
       setMuted(!next);
@@ -645,13 +654,14 @@ export function VoiceCall({
         {status === "connected" && (
           <button
             type="button"
-            className={`voice-mute ${muted ? "is-muted" : ""}`}
+            className={`voice-mute ${confirmedMuted ? "is-muted" : ""}`}
             onClick={toggleMute}
-            aria-label={muted ? "Unmute the microphone" : "Mute the microphone"}
-            aria-pressed={muted}
+            disabled={mutePending}
+            aria-label={mutePending ? "Changing microphone" : muted ? "Unmute the microphone" : "Mute the microphone"}
+            aria-pressed={confirmedMuted}
           >
-            {muted ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-            {muted ? "Muted" : "Mute"}
+            {confirmedMuted ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+            {mutePending ? (muted ? "Muting…" : "Unmuting…") : muted ? "Muted" : "Mute"}
           </button>
         )}
       </div>
