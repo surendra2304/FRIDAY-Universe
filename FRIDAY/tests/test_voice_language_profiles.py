@@ -180,7 +180,7 @@ def fake_plugin(monkeypatch):
     )
     monkeypatch.setattr(
         worker, "genai_types",
-        SimpleNamespace(HttpOptions=lambda **kw: object()),
+        SimpleNamespace(HttpOptions=lambda **kw: object(), AudioTranscriptionConfig=_RecordingTranscriptionConfig),
     )
     return worker
 
@@ -272,3 +272,45 @@ def test_build_failure_still_returns_none(fake_plugin, monkeypatch):
         SimpleNamespace(realtime=SimpleNamespace(RealtimeModel=_Boom)),
     )
     assert fake_plugin._build_realtime_model("key", "instructions") is None
+
+
+def test_owner_bilingual_review_overlay_uses_real_sdk_constructor(monkeypatch):
+    import socket
+    from google.genai import types as actual_types
+    from friday.voice import livekit_worker as worker
+
+    artifact = Path(__file__).resolve().parents[1] / "config" / "owner-voice.env.example"
+    owner_setting = next(line.split("=", 1)[1] for line in artifact.read_text().splitlines()
+                         if line.startswith("FRIDAY_VOICE_LANGUAGE="))
+    assert owner_setting == "bilingual"
+    monkeypatch.setenv("FRIDAY_VOICE_LANGUAGE", owner_setting)
+    monkeypatch.setenv("FRIDAY_VOICE_LIVE_MODEL", "gemini-3.8-live")
+    monkeypatch.setattr(worker, "genai_types", actual_types)
+    def deny_network(*args, **kwargs):
+        raise AssertionError("No provider/network connection allowed")
+    monkeypatch.setattr(socket.socket, "connect", deny_network)
+    monkeypatch.setattr(socket, "create_connection", deny_network)
+    cfg = worker._input_transcription_config()
+    assert isinstance(cfg, actual_types.AudioTranscriptionConfig)
+    assert list(cfg.language_codes) == ["en-IN", "te-IN"]
+    # Construct the deployed plugin's real model only; never call session(),
+    # connect or use a credential. Constructor retains the two anchors.
+    model = worker._build_realtime_model("SYNTHETIC-NOT-A-KEY", "synthetic bilingual fixture")
+    assert model is not None
+    assert list(model._opts.input_audio_transcription.language_codes) == ["en-IN", "te-IN"]
+    assert worker._voice_model() == "gemini-3.8-live"
+
+
+def test_explicit_bilingual_cannot_silently_drop_transcription_config(fake_plugin, monkeypatch):
+    worker = fake_plugin
+    monkeypatch.setenv("FRIDAY_VOICE_LANGUAGE", "bilingual")
+    class RejectConfig:
+        def __init__(self, **kwargs):
+            if "input_audio_transcription" in kwargs:
+                raise TypeError("synthetic unsupported config")
+    monkeypatch.setattr(worker, "_lk_google", SimpleNamespace(
+        realtime=SimpleNamespace(RealtimeModel=RejectConfig)))
+    assert worker._build_realtime_model("fake", "fixture") is None
+    # English-only defaults still take the existing older-SDK compatibility path.
+    monkeypatch.delenv("FRIDAY_VOICE_LANGUAGE", raising=False)
+    assert worker._build_realtime_model("fake", "fixture") is not None

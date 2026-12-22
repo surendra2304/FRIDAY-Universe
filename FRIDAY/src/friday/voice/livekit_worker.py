@@ -122,6 +122,7 @@ build task (the key and memory legs still start before the
 connect; only session construction moved).
 """
 import asyncio
+import inspect
 import json
 import logging
 import math
@@ -1698,6 +1699,13 @@ def _build_realtime_model(key: str, instructions: str):
         # Both builders degrade internally; a None means "pass nothing"
         # (the plugin/API defaults then apply, as before this task).
         transcription_cfg = _input_transcription_config()
+        requested_codes = _voice_transcription_codes()
+        bilingual_requested = len(requested_codes) > 1
+        # The owner explicitly selected both anchors. Do not silently fall
+        # back to English-only/auto-detect while reporting bilingual config.
+        if bilingual_requested and list(getattr(transcription_cfg, "language_codes", None) or []) != requested_codes:
+            logger.warning("Bilingual transcription unavailable: SDK did not accept both requested language codes")
+            return None
         if transcription_cfg is not None:
             kwargs["input_audio_transcription"] = transcription_cfg
         input_cfg = _realtime_input_config()
@@ -1718,6 +1726,9 @@ def _build_realtime_model(key: str, instructions: str):
                 dropped = next((k for k in _OPTIONAL_KWARGS if k in kwargs), None)
                 if dropped is None:
                     raise
+                if bilingual_requested and dropped == "input_audio_transcription":
+                    logger.warning("Bilingual transcription unavailable: plugin rejected both-language transcription config")
+                    return None
                 logger.warning(
                     "realtime plugin rejected the %s option; building without it",
                     dropped,
@@ -2844,6 +2855,8 @@ def _new_input_watch() -> dict:
         "last_transcript_ts": None,
         # Consecutive 1008-inactivity session errors counted.
         "inactivity_closes": 0,
+        # Duplicate SDK error events from one provider close can arrive together.
+        "last_inactivity_close_ts": None,
         # The session_error ts already counted (each record once).
         "counted_error_ts": None,
         # The session_started_ts the dead-input trigger fired for
@@ -2895,8 +2908,104 @@ def _note_inactivity_close(watch: dict, err) -> int:
         return int(watch.get("inactivity_closes") or 0)
     watch["counted_error_ts"] = ts
     if _is_inactivity_close(err.get("text")):
-        watch["inactivity_closes"] = int(watch.get("inactivity_closes") or 0) + 1
+        previous = watch.get("last_inactivity_close_ts")
+        # Duplicate SDK error events arrive together; a real provider retry
+        # and inactivity timer are separated by seconds.
+        if previous is None or float(ts) - float(previous) >= 2.0:
+            watch["inactivity_closes"] = int(watch.get("inactivity_closes") or 0) + 1
+            watch["last_inactivity_close_ts"] = ts
     return int(watch.get("inactivity_closes") or 0)
+
+
+def _current_voice_error(live, sess, ev, watch, publish_status, *, now: float) -> bool:
+    """Record the current session's error and surface safe status immediately.
+
+    Count here so two events between watchdog polls cannot be lost; the
+    watchdog's second read is idempotent. Never expose raw exception text
+    in the owner-facing diagnostic.
+    """
+    if live.get("session") is not sess or live.get("closing"):
+        return False
+    text, recoverable = _error_event_details(ev)
+    err = {"ts": now, "text": text, "recoverable": recoverable}
+    live["session_error"] = err
+    count = _note_inactivity_close(watch, err)
+    if _is_inactivity_close(text):
+        publish_status("recovering", f"Provider inactivity close ({count} distinct); voice input not verified")
+    elif recoverable is False or _classify_provider_failure(text):
+        publish_status("degraded", "Voice provider session failed; recovery pending")
+    return True
+
+
+def _current_voice_transcript(live, sess, watch, transcript, final, publish_status, *, now: float) -> bool:
+    """Only nonempty current-session transcription is evidence of working input.
+
+    A listening enum, stale callback or blank transcript cannot declare
+    recovery. Genuine retry transcription never claims output speech.
+    """
+    if live.get("session") is not sess or live.get("closing"):
+        return False
+    if not isinstance(transcript, str) or not transcript.strip():
+        return True
+    watch["last_transcript_ts"] = now
+    if final is True:
+        watch["inactivity_closes"] = 0
+        watch["last_inactivity_close_ts"] = None
+    err = live.get("session_error")
+    if (
+        err and _is_inactivity_close(err.get("text"))
+        and err.get("recoverable") is not False and not live.get("recovering")
+    ):
+        live["session_error"] = None
+        watch["inactivity_closes"] = 0
+        watch["last_inactivity_close_ts"] = None
+        publish_status("ready", "Input transcription resumed; spoken reply not yet verified")
+    return True
+
+
+def _voice_session_failure_requires_rebuild(live, watch) -> bool:
+    """Recoverable inactivity gets one plugin retry; distinct repeat rebuilds RoomIO."""
+    err = live.get("session_error")
+    if not err or live.get("session") is None:
+        return False
+    if err.get("recoverable") is False:
+        return True
+    if _is_inactivity_close(err.get("text")):
+        return int(watch.get("inactivity_closes") or 0) >= _INACTIVITY_CLOSE_LIMIT
+    return _classify_provider_failure(err.get("text"))
+
+
+async def _link_voice_room_io(sess, agent, room) -> None:
+    """Actual RoomIO start boundary using the installed Agent SDK types."""
+    await sess.start(
+        agent,
+        room=room,
+        record=False,
+        room_input_options=RoomInputOptions(
+            audio_sample_rate=24000, pre_connect_audio=True,
+            pre_connect_audio_timeout=3.0,
+        ),
+        room_output_options=RoomOutputOptions(
+            transcription_enabled=True, audio_sample_rate=24000,
+        ),
+    )
+
+
+async def _close_voice_room_session(sess, timeout_s: float = 15.0) -> bool:
+    """Do not build a second provider session until the old RoomIO closes."""
+    if sess is None:
+        return True
+    try:
+        closer = getattr(sess, "aclose", None) or getattr(sess, "close", None)
+        if closer is None:
+            return False
+        result = closer()
+        if inspect.isawaitable(result):
+            await asyncio.wait_for(result, timeout=timeout_s)
+        return True
+    except Exception as exc:
+        logger.warning("VOICE session close failed: %s", type(exc).__name__)
+        return False
 
 
 def _dead_input_verdict(watch: dict, now: float, *, owner_present: bool,
@@ -4183,7 +4292,8 @@ async def entrypoint(ctx: JobContext):
     if _build_stage == "ready":
         provider_name = f"gemini-realtime:{_voice_model()}"
         _write_status(
-            "ready", provider_name, model=_voice_model(), room=_room_name, job_id=_job_id
+            "job-received", provider_name, "Model built; linking RoomIO",
+            model=_voice_model(), room=_room_name, job_id=_job_id
         )
     elif _build_stage == "session":
         # The verified key could not build a session: Gemini cannot
@@ -4284,6 +4394,10 @@ async def entrypoint(ctx: JobContext):
         "input_watch": input_watch,
     }
 
+    def _session_status(state: str, detail: str) -> None:
+        _write_status(state, live["provider_name"], detail, model=_voice_model(),
+                      room=_room_name, job_id=_job_id)
+
     def _wire_session(sess) -> None:
         """Attach the evidence + turn-tracking handlers to a session.
 
@@ -4298,16 +4412,15 @@ async def entrypoint(ctx: JobContext):
         @sess.on("user_input_transcribed")
         def _on_user_transcribed(ev):
             nonlocal user_transcript_publish_tail
+            if not _current_voice_transcript(
+                live, sess, input_watch, getattr(ev, "transcript", ""),
+                getattr(ev, "is_final", None), _session_status, now=time.time(),
+            ):
+                return
             logger.info(
                 "VOICE user_input_transcribed final=%s text=%r",
                 getattr(ev, "is_final", None), getattr(ev, "transcript", None),
             )
-            # TASK-VOI-016: any transcript event is proof the input
-            # forward works (the dead-input trigger's negative
-            # evidence); a final also breaks the inactivity streak.
-            input_watch["last_transcript_ts"] = time.time()
-            if getattr(ev, "is_final", None):
-                input_watch["inactivity_closes"] = 0
             # TASK-P18-05: stream the owner's words to the page as
             # they land — partials dimmed, the final settling the
             # same utterance id. Best-effort: a publish failure must
@@ -4399,6 +4512,8 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("agent_state_changed")
         def _on_state(ev):
+            if live.get("session") is not sess or live.get("closing"):
+                return
             if getattr(ev, "new_state", None) == "speaking":
                 turn["spoke"] = True
             if getattr(ev, "new_state", None) == "listening":
@@ -4414,43 +4529,18 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("error")
         def _on_error(ev):
-            logger.error("VOICE session error: %s", getattr(ev, "error", ev))
-            # TASK-VOI-004: record the error against the CURRENT
-            # session only (a stale session's late error must not
-            # poison a rebuilt one). The watchdog's session-death
-            # trigger and the ladder's per-rung prove window both read
-            # this record.
-            if live.get("session") is sess:
-                text, recoverable = _error_event_details(ev)
-                live["session_error"] = {
-                    "ts": time.time(),
-                    "text": text,
-                    "recoverable": recoverable,
-                }
+            if _current_voice_error(live, sess, ev, input_watch, _session_status, now=time.time()):
+                record = live.get("session_error") or {}
+                classification = "inactivity_close" if _is_inactivity_close(record.get("text")) else (
+                    "provider_failure" if _classify_provider_failure(record.get("text")) else "sdk_error"
+                )
+                logger.warning("VOICE session error: %s (recoverable=%s)", classification, record.get("recoverable"))
 
     async def _start(sess, ag) -> None:
         _wire_session(sess)
         live["session"] = sess
         live["agent"] = ag
-        await sess.start(
-            ag,
-            room=ctx.room,
-            record=False,
-            room_input_options=RoomInputOptions(
-                audio_sample_rate=24000,
-                pre_connect_audio=True,
-                pre_connect_audio_timeout=3.0,
-            ),
-            room_output_options=RoomOutputOptions(
-                # TASK-P18-05: forward FRIDAY's speech transcription to
-                # the room so the page can render her side of the live
-                # transcript. The owner's side rides the data channel
-                # (see _publish_user_transcript) because the SDK
-                # forwards agent-side transcription only.
-                transcription_enabled=True,
-                audio_sample_rate=24000,
-            ),
-        )
+        await _link_voice_room_io(sess, ag, ctx.room)
         # TASK-VOI-016: sess.start() returning means RoomIO is
         # linked and this session's input stream exists — stamp the
         # dead-input watch's per-session baseline (every session,
@@ -4652,7 +4742,13 @@ async def entrypoint(ctx: JobContext):
         greeting_state["attempted"], greeting_state["played"],
     )
 
-    await _start(session, agent)
+    try:
+        await _start(session, agent)
+    except Exception:
+        _session_status("unavailable", "RoomIO setup failed; no verified voice session")
+        raise
+    if not live.get("session_error"):
+        _session_status("ready", "RoomIO started; microphone and spoken reply not yet verified")
     greet_timing["start_done"] = time.time()  # TASK-VOI-026
     logger.info(
         "VOICE job timing: connect-to-key %.2fs, key-to-session-started %.2fs "
@@ -4668,21 +4764,12 @@ async def entrypoint(ctx: JobContext):
     # above the build await; _greet_when_ready is defined above the
     # session start, as before.)
 
-    async def _close_quietly(sess, why: str) -> None:
-        """Best-effort session close (TASK-VOI-004: shared by every
-        ladder rung; VOI-003's watchdog inlined the same logic)."""
+    async def _close_quietly(sess, why: str) -> bool:
+        """Close prior RoomIO; a failed close must not stack another."""
         if sess is None:
-            return
-        # TASK-VOI-017 (F2): the session's final frame counts.
+            return True
         _journal_frame_counters(sess, f"session end ({why})", drop=True)
-        try:
-            closer = getattr(sess, "aclose", None) or getattr(sess, "close", None)
-            if closer is not None:
-                result = closer()
-                if asyncio.iscoroutine(result):
-                    await asyncio.wait_for(result, timeout=15.0)
-        except Exception as exc:
-            logger.warning("VOICE %s: session close failed: %s", why, exc)
+        return await _close_voice_room_session(sess)
 
     async def _attempt_rung(kind: str, pending_text: str, prove_s: float):
         """One recovery-ladder rung (TASK-VOI-004): close the current
@@ -4698,10 +4785,15 @@ async def entrypoint(ctx: JobContext):
         user transcript on the rebuilt session (TASK-VOI-017 (F1):
         survival alone no longer proves a rung; see _rung_proven).
         """
+        if live.get("closing"):
+            return False, f"{kind} caller has left; recovery canceled"
         old = live.get("session")
-        await _close_quietly(old, "recovery ladder")
+        if not await _close_quietly(old, "recovery ladder"):
+            return False, f"{kind} previous RoomIO did not close; no duplicate session built"
         if live.get("session") is old:
             live["session"] = None
+        if live.get("closing"):
+            return False, f"{kind} caller has left; recovery canceled"
         # TASK-VOI-009: every rung is a pinned Gemini rebuild with the
         # same instructions + context block — the pre-VOI-009
         # cross-provider instruction rebuild is removed history.
@@ -4710,12 +4802,17 @@ async def entrypoint(ctx: JobContext):
         sess, ag = await _make_session(instr)
         if sess is None:
             return False, f"{kind} session build failed (provider setup failure)"
+        if live.get("closing"):
+            await _close_voice_room_session(sess)
+            return False, f"{kind} caller has left; recovery canceled"
         try:
             await asyncio.wait_for(_start(sess, ag), timeout=min(60.0, prove_s))
         except Exception as exc:
             text = f"{type(exc).__name__}: {exc}"
             cls = "provider" if _classify_provider_failure(text) else "setup"
             return False, f"{kind} session start failed ({cls}): {text[:200]}"
+        if live.get("closing"):
+            return False, f"{kind} caller has left; recovery canceled"
         reask_ts = time.time()
         # TASK-VOI-017 (F1): this session's prove baseline — a
         # transcript counts only if it lands in THIS session's life
@@ -4856,13 +4953,15 @@ async def entrypoint(ctx: JobContext):
                         i, len(plan), kind, elapsed, reason,
                     )
             served = report["served"]
+            if live.get("closing"):
+                return
             if served:
                 # TASK-VOI-009: served is always the pinned Gemini —
                 # there is no lower rung for the pin to move to.
                 _write_status(
                     "ready", live["provider_name"],
-                    f"recovered via the ladder on {served}",
-                    room=_room_name, job_id=_job_id,
+                    f"recovered via the ladder on {served} with session evidence",
+                    model=_voice_model(), room=_room_name, job_id=_job_id,
                 )
                 logger.info(
                     "VOICE recovery ladder: turn recovered on %s after %.0fs; listening again",
@@ -4876,8 +4975,8 @@ async def entrypoint(ctx: JobContext):
                 )
                 _write_status(
                     "degraded", live["provider_name"],
-                    "recovery ladder exhausted; unconfirmed outcome spoken",
-                    room=_room_name, job_id=_job_id,
+                    "recovery ladder exhausted; outcome unconfirmed",
+                    model=_voice_model(), room=_room_name, job_id=_job_id,
                 )
                 await _speak_unconfirmed(pending_text)
         finally:
@@ -5289,14 +5388,7 @@ async def entrypoint(ctx: JobContext):
                     continue
                 wedged = _turn_wedged(turn, time.time())
                 err = live.get("session_error")
-                session_dead = bool(
-                    err
-                    and live.get("session") is not None
-                    and (
-                        err.get("recoverable") is False
-                        or _classify_provider_failure(err.get("text"))
-                    )
-                )
+                session_dead = _voice_session_failure_requires_rebuild(live, input_watch)
                 # TASK-VOI-016: count 1008 inactivity closes off the
                 # error record (each record once). The Kth
                 # consecutive one is treated as unrecoverable even
@@ -5336,6 +5428,16 @@ async def entrypoint(ctx: JobContext):
                 if not wedged and not session_dead and not dead_input:
                     continue
                 if not humans:
+                    # A dead provider with nobody authorized in this job must
+                    # not be rebuilt. Keep the status honest and close once.
+                    if session_dead:
+                        closed = await _close_session_when_empty()
+                        _session_status(
+                            "closed" if closed else "degraded",
+                            "Provider closed; no caller present" if closed else
+                            "Provider closed; RoomIO cleanup unconfirmed",
+                        )
+                        return
                     # TASK-P22-537: never silent — a recovery trigger
                     # with no caller present is journalled once per
                     # trigger (P22-498's ladder died on this gate
@@ -5383,7 +5485,7 @@ async def entrypoint(ctx: JobContext):
                         "VOICE session watchdog: the live session died on a provider "
                         "failure (%s); running the recovery ladder with conversation "
                         "context, no re-greeting",
-                        str((err or {}).get("text"))[:200],
+                        "inactivity close" if _is_inactivity_close((err or {}).get("text")) else "transport failure",
                     )
                 # Consume the trigger before the ladder runs: the old
                 # wedge must not re-fire while rungs are in flight, and
@@ -5398,6 +5500,7 @@ async def entrypoint(ctx: JobContext):
                     )
                 if inactivity_dead:
                     input_watch["inactivity_closes"] = 0
+                    input_watch["last_inactivity_close_ts"] = None
                 live["session_error"] = None
                 turn["pending_since"] = None
                 turn["state"] = "initializing"
@@ -5479,57 +5582,49 @@ async def entrypoint(ctx: JobContext):
     # track). The dashboard now opens a per-call room, and this worker ends
     # its session promptly when the last human leaves, instead of lingering
     # until the room timeout.
-    async def _close_session_when_empty() -> None:
+    async def _close_session_when_empty() -> bool:
+        """Stop this job and report success only when RoomIO actually closes."""
+        live["closing"] = True
         try:
-            # Mark closing FIRST so the watchdog stops even when there is
-            # no live session left to close (TASK-VOI-003).
-            live["closing"] = True
-            # Journal the watch's pending records + fragment suspects
-            # BEFORE the watchdog task is cancelled below — a record
-            # still pending at session end must not vanish silently.
             _flush_watch_on_stop()
             for task_key in (
                 "greeting_task", "early_greeting_task", "watchdog_task", "memory_task"
             ):
                 task = live.get(task_key)
-                if task is not None and not task.done():
+                if task is not None and task is not asyncio.current_task() and not task.done():
                     task.cancel()
-            # TASK-VOI-016: the input-energy monitors end with the job.
             for _etask in list(energy_tasks.values()):
                 if not _etask.done():
                     _etask.cancel()
             energy_tasks.clear()
             current = live.get("session")
             if current is None:
-                return
-            # TASK-VOI-017 (F2): the session's final frame counts.
-            _journal_frame_counters(
-                current, "session end (job close)", drop=True
-            )
-            closer = getattr(current, "aclose", None) or getattr(current, "close", None)
-            if closer is not None:
-                result = closer()
-                if asyncio.iscoroutine(result):
-                    await result
-            logger.info("VOICE session closed: last human left the room")
+                return True
+            _journal_frame_counters(current, "session end (job close)", drop=True)
+            closed = await _close_voice_room_session(current)
+            if closed and live.get("session") is current:
+                live["session"] = None
+            return closed
         except Exception as exc:
-            logger.warning("VOICE session close on empty room failed: %s", exc)
+            logger.warning("VOICE session close on empty room failed: %s", type(exc).__name__)
+            return False
+
+    async def _caller_left_cleanup() -> None:
+        closed = await _close_session_when_empty()
+        _session_status(
+            "closed" if closed else "degraded",
+            "Last caller left; RoomIO closed" if closed else
+            "Last caller left; RoomIO cleanup unconfirmed",
+        )
 
     @ctx.room.on("participant_disconnected")
     def _on_human_left(participant):
-        logger.info("VOICE participant_disconnected %s", participant.identity)
+        logger.info("VOICE participant_disconnected (%s)", "caller" if _is_caller_identity(getattr(participant, "identity", "")) else "peer")
         try:
-            # The only humans on this deployment are owner-* identities (the
-            # dashboard mints them); anything else is an agent/worker.
-            humans = _caller_participants(
-                ctx.room.remote_participants.values()
-            )
-            if not humans:
-                _write_status(
-                    "closed", provider_name, "owner left; session closed",
-                    room=_room_name, job_id=_job_id,
-                )
-                asyncio.create_task(_close_session_when_empty())
+            humans = _caller_participants(ctx.room.remote_participants.values())
+            if not humans and not live.get("closing"):
+                live["closing"] = True
+                asyncio.create_task(_caller_left_cleanup())
         except Exception:
             pass  # never let cleanup break the job
 

@@ -421,5 +421,103 @@ def test_owner_tracks_get_the_energy_monitor():
 
 def test_transcribed_handler_records_proof_of_life():
     src = _entry_src()
-    assert 'input_watch["last_transcript_ts"] = time.time()' in src
+    assert "_current_voice_transcript(" in src
     assert 'input_watch["inactivity_closes"] = 0' in src
+
+
+def _inactivity_event():
+    return SimpleNamespace(error=SimpleNamespace(
+        recoverable=True, error=RuntimeError(_INACTIVITY_TEXT),
+        type="realtime_model_error",
+    ))
+
+
+def test_two_distinct_sdk_inactivity_events_mark_status_and_rebuild_before_poll():
+    sess = object()
+    live = {"session": sess, "closing": False, "recovering": False}
+    watch = w._new_input_watch()
+    statuses = []
+    publish = lambda state, detail: statuses.append((state, detail))
+    assert w._current_voice_error(live, sess, _inactivity_event(), watch, publish, now=100.0)
+    assert statuses[-1][0] == "recovering"
+    assert watch["inactivity_closes"] == 1
+    assert not w._voice_session_failure_requires_rebuild(live, watch)
+    # SDK emits multiple events for the same close. They are not multiple
+    # provider reconnects and must not prematurely spend another session.
+    assert w._current_voice_error(live, sess, _inactivity_event(), watch, publish, now=100.01)
+    assert watch["inactivity_closes"] == 1
+    assert w._current_voice_error(live, sess, _inactivity_event(), watch, publish, now=222.0)
+    assert watch["inactivity_closes"] == 2
+    assert w._voice_session_failure_requires_rebuild(live, watch)
+    # A later watchdog poll sees the same record, without recounting it.
+    assert w._note_inactivity_close(watch, live["session_error"]) == 2
+    assert all("client inactivity" not in detail for _, detail in statuses)
+
+
+def test_stale_or_empty_transcript_cannot_restore_ready_but_current_real_input_can():
+    sess, old = object(), object()
+    live = {"session":sess, "closing":False, "recovering":False}
+    watch, statuses = w._new_input_watch(), []
+    publish = lambda state, detail: statuses.append((state, detail))
+    assert w._current_voice_error(live, sess, _inactivity_event(), watch, publish, now=100.0)
+    assert not w._current_voice_error(live, old, _inactivity_event(), watch, publish, now=101.0)
+    assert not w._current_voice_transcript(live, old, watch, "synthetic old", True, publish, now=102.0)
+    assert w._current_voice_transcript(live, sess, watch, " ", True, publish, now=103.0)
+    assert statuses[-1][0] == "recovering"
+    assert watch["last_transcript_ts"] is None and watch["inactivity_closes"] == 1
+    assert w._current_voice_transcript(live, sess, watch, "FRIDAY నమస్కారం", True, publish, now=104.0)
+    assert statuses[-1] == ("ready", "Input transcription resumed; spoken reply not yet verified")
+    assert live["session_error"] is None and watch["inactivity_closes"] == 0
+
+
+def test_unrecoverable_sdk_error_is_degraded_and_immediately_rebuildable():
+    sess = object()
+    live = {"session":sess,"closing":False}
+    watch, statuses = w._new_input_watch(), []
+    ev = SimpleNamespace(error=SimpleNamespace(
+        recoverable=False, error=RuntimeError("synthetic private token not for diagnostics"),
+        type="realtime_model_error",
+    ))
+    assert w._current_voice_error(live,sess,ev,watch,lambda a,b:statuses.append((a,b)),now=100.0)
+    assert statuses[-1] == ("degraded", "Voice provider session failed; recovery pending")
+    assert w._voice_session_failure_requires_rebuild(live,watch)
+
+
+def test_real_sdk_room_io_options_and_close_boundary_without_provider():
+    observed = []
+    room, agent = object(), object()
+    class Session:
+        async def start(self, model_agent, **options):
+            observed.append((model_agent, options))
+        async def aclose(self):
+            observed.append("closed")
+    sess = Session()
+    asyncio.run(w._link_voice_room_io(sess, agent, room))
+    actual_agent, options = observed[0]
+    assert actual_agent is agent and options["room"] is room and options["record"] is False
+    inp, out = options["room_input_options"], options["room_output_options"]
+    assert isinstance(inp, w.RoomInputOptions) and isinstance(out, w.RoomOutputOptions)
+    assert inp.audio_sample_rate == 24000 and inp.pre_connect_audio is True
+    assert inp.pre_connect_audio_timeout == 3.0
+    assert out.transcription_enabled is True and out.audio_sample_rate == 24000
+    assert asyncio.run(w._close_voice_room_session(sess))
+    assert observed[-1] == "closed"
+    class Broken:
+        async def aclose(self):
+            raise RuntimeError("synthetic failure")
+    assert not asyncio.run(w._close_voice_room_session(Broken()))
+    class Hung:
+        async def aclose(self):
+            await asyncio.sleep(5)
+    assert not asyncio.run(w._close_voice_room_session(Hung(), timeout_s=0.01))
+
+
+def test_initial_ready_is_after_room_io_and_rebuild_refuses_duplicate_session():
+    src = _entry_src()
+    start = src.index("await _start(session, agent)")
+    ready = src.index('_session_status("ready", "RoomIO started;')
+    assert start < ready
+    assert '"job-received", provider_name, "Model built; linking RoomIO"' in src
+    assert 'if not await _close_quietly(old, "recovery ladder"):' in src
+    assert "previous RoomIO did not close; no duplicate session built" in src
+    assert "closed = await _close_session_when_empty()" in src

@@ -1,0 +1,6 @@
+# Optional owner-specific drop-in; do not install automatically.
+# After explicit review, create the matching nonsecret owner-voice.env from
+# FRIDAY/config/owner-voice.env.example and install this drop-in on FRIDAY-Voice.service.
+# EnvironmentFile is appended after FRIDAY/.env; owner override wins.
+[Service]
+EnvironmentFile=/opt/friday_universe/FRIDAY/config/owner-voice.env
