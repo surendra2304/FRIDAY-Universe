@@ -32,7 +32,7 @@ def net_orders(rows):
         prev = last.get(key)
         if prev and prev["start"] == r["start"]:
             raise ValueError("Duplicate round")
-        if (prev and prev["end"] == r["start"] and prev["side"] == r["side"]
+        if (prev and not r.get("force_split") and prev["end"] == r["start"] and prev["side"] == r["side"]
                 and prev["exit_bar"] == 18 and prev["price"] == r["entry"]
                 and r["side"] * (r["entry"] - prev["stop"]) > 0):
             r["carried"] = min(prev["units"], r["units"])
@@ -63,7 +63,7 @@ def verify_orders(rows):
             # Keep the outgoing inventory only for uninterrupted, unbreached
             # positions. A reversal is booked as a separate exit and entry.
             if previous is not None:
-                held = (previous["stress"] == row["stress"] and direction*target > 0
+                held = (not row.get("force_split") and previous["stress"] == row["stress"] and direction*target > 0
                         and previous["end"] == row["start"] and previous["exit_bar"] == 18
                         and previous["price"] == row["entry"]
                         and direction*(previous["price"]-previous["stop"]) > 0)
