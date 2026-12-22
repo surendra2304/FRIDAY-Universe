@@ -1285,3 +1285,20 @@ def test_stale_pruner_preserves_operator_exclusions(quarantine_env, monkeypatch,
     daemon.strategy_denylist = {"strategy_pruned"}
     daemon._persist_denylist()
     assert daemon._load_denylist() == {"strategy_operator", "strategy_pruned"}
+
+
+@pytest.mark.parametrize("content", ['["strategy_adx_ema_bare"]', '{', '["unrelated"]'])
+def test_quarantine_keeps_exit_pass_and_unrelated_entries(
+        quarantine_env, monkeypatch, tmp_path, content):
+    daemon, engine, registry = quarantine_env
+    path = tmp_path / "deny.json"
+    monkeypatch.setenv("STRATEX_STRATEGY_DENYLIST_FILE", str(path))
+    path.write_text(content)
+    passes = []
+    monkeypatch.setattr(daemon, "_manage_overlay_positions",
+                        lambda allow_entries: passes.append(allow_entries))
+    daemon.scan_and_execute()
+    assert passes[0] is False
+    eligible = content == '["unrelated"]'
+    assert bool(registry.invoked) == eligible
+    assert bool(engine.orders) == eligible
