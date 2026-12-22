@@ -97,7 +97,7 @@ def _seed_experiment(fw: ABExperimentFramework, counts: dict[str, tuple[int, int
     conversion_rate is maintained exactly as record_participant maintains
     it (conversions / samples).
     """
-    exp = fw.create_experiment(name="rel030-probe")
+    exp = fw.create_experiment(name="rel030-probe", target_sample_size=2000)
     for variant in fw._variants.values():
         if variant.experiment_id != exp.experiment_id:
             continue

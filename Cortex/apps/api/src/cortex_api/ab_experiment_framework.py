@@ -59,10 +59,15 @@ class ExperimentResult:
     winning_variant: str = ""
     p_value: float = 0.0
     statistical_significance: bool = False
-    lift_pct: float = 0.0
+    lift_pct: float | None = None
     confidence_level: float = 0.0
     recommended_action: str = ""
     analysis_method: str = "frequentist"
+    analysis_status: str = "inconclusive"
+    reason: str = ""
+    observed_leading_variant: str | None = None
+    sample_target_met: bool = False
+    p_value_available: bool = False
 
 
 @dataclass
@@ -166,6 +171,10 @@ class ABExperimentFramework:
         significance_level: float = 0.05,
     ) -> Experiment:
         """Create an A/B experiment."""
+        if type(target_sample_size) is not int or target_sample_size < 20:
+            raise HTTPException(422, "Target sample size must be an integer of at least 20.")
+        if isinstance(significance_level, bool) or not isinstance(significance_level, (int, float)) or not 0 < significance_level < 1:
+            raise HTTPException(422, "Significance level must be between zero and one.")
         experiment = Experiment(
             experiment_id=hashlib.md5(
                 f"experiment:{name}:{time.time()}".encode()
@@ -229,6 +238,8 @@ class ABExperimentFramework:
         if not variant:
             raise HTTPException(404, f"Variant {variant_name} not found in experiment")
 
+        if type(converted) is not bool:
+            raise HTTPException(422, "Converted must be a boolean.")
         variant.sample_count += 1
         if converted:
             variant.conversion_count += 1
@@ -254,53 +265,77 @@ class ABExperimentFramework:
 
         variants = [v for v in self._variants.values() if v.experiment_id == experiment_id]
 
-        # Calculate results
+        if method not in {"frequentist", "bayesian"}:
+            raise HTTPException(422, "Unsupported analysis method.")
+        counts_valid = all(
+            type(v.sample_count) is int and type(v.conversion_count) is int
+            and 0 <= v.conversion_count <= v.sample_count
+            for v in variants
+        )
+        if not counts_valid:
+            raise HTTPException(422, "Invalid experiment observation counts.")
+        # Derive rates from observations, not a possibly stale cached field.
+        rates = {v.name: v.conversion_count / v.sample_count if v.sample_count else None for v in variants}
         total_participants = sum(v.sample_count for v in variants)
+        sample_target_met = total_participants >= experiment.target_sample_size
+        observed = sorted((v for v in variants if v.sample_count), key=lambda v: rates[v.name], reverse=True)
+        leading = (observed[0].name if len(observed) >= 2 and rates[observed[0].name] > rates[observed[1].name]
+                   else None)
+        winning_variant = ""
+        lift = None
+        p_value = 1.0
+        p_value_available = False
+        significant = False
+        status = "inconclusive"
+        reason = "requires_exactly_two_variants"
+        action = "Continue collecting data"
 
-        # Find winner
-        sorted_variants = sorted(variants, key=lambda v: v.conversion_rate, reverse=True)
-        winning_variant = sorted_variants[0].name if sorted_variants else ""
-
-        # Calculate lift and a real p-value (pooled two-proportion z-test
-        # between the control and the best-performing variant).
-        # TASK-REL-030: the previous body fabricated the p-value from the
-        # participant count alone — p = clamp(0.05 / (N / 1000)) — without
-        # ever looking at the conversion difference, so any experiment
-        # with N >= 50,000 and lift > 0 was declared significant.
-        if len(variants) >= 2:
+        # Fixed two-arm comparison; comparing the top rate with itself
+        # or picking the best from many comparisons would be misleading.
+        if len(variants) == 2 and len(rates) == 2:
             control = next((v for v in variants if v.name == "control"), variants[0])
-            treatment = sorted_variants[0]
-            lift = (treatment.conversion_rate - control.conversion_rate) / max(0.01, control.conversion_rate) * 100
-            p_value = _two_proportion_p_value(
-                control.conversion_count,
-                control.sample_count,
-                treatment.conversion_count,
-                treatment.sample_count,
-            )
-        else:
-            lift = 0.0
-            p_value = 1.0
-
-        significant = p_value < experiment.significance_level
-
-        # Determine recommended action
-        if significant and lift > 0:
-            action = f"Launch variant {winning_variant}"
-        elif significant and lift < 0:
-            action = "Revert to control, discard treatment"
-        else:
-            action = "Continue collecting data"
+            treatment = next(v for v in variants if v is not control)
+            c, t = rates[control.name], rates[treatment.name]
+            if c is not None and t is not None and c > 0:
+                lift = (t - c) / c * 100.0
+            if min(control.sample_count, treatment.sample_count) < 10:
+                reason = "insufficient_observations_per_variant"
+            else:
+                pool = (control.conversion_count + treatment.conversion_count) / total_participants
+                expected = (
+                    control.sample_count * pool, control.sample_count * (1 - pool),
+                    treatment.sample_count * pool, treatment.sample_count * (1 - pool),
+                )
+                # The normal approximation is not a credible test in sparse
+                # cells (including zero pooled variance).
+                if min(expected) < 5:
+                    reason = "sparse_or_degenerate_observations"
+                else:
+                    p_value = _two_proportion_p_value(
+                        control.conversion_count, control.sample_count,
+                        treatment.conversion_count, treatment.sample_count,
+                    )
+                    p_value_available = True
+                    if not sample_target_met:
+                        reason = "predeclared_sample_target_not_met"
+                    elif method == "bayesian":
+                        reason = "bayesian_approximation_not_a_promotion_rule"
+                    elif c != t and p_value < experiment.significance_level:
+                        significant = True
+                        status = "significant"
+                        reason = "predeclared_sample_target_and_test_satisfied"
+                        winning_variant = treatment.name if t > c else control.name
+                        action = f"Review variant {winning_variant}; no automatic promotion"
+                    else:
+                        status = "not_significant"
+                        reason = "no_significant_difference"
 
         result = ExperimentResult(
             experiment_id=experiment_id,
             total_participants=total_participants,
             variant_results=[
-                {
-                    "variant": v.name,
-                    "sample_count": v.sample_count,
-                    "conversion_rate": v.conversion_rate,
-                    "conversions": v.conversion_count,
-                }
+                {"variant": v.name, "sample_count": v.sample_count,
+                 "conversion_rate": rates[v.name], "conversions": v.conversion_count}
                 for v in variants
             ],
             winning_variant=winning_variant,
@@ -310,14 +345,19 @@ class ABExperimentFramework:
             confidence_level=1 - experiment.significance_level,
             recommended_action=action,
             analysis_method=method,
+            analysis_status=status,
+            reason=reason,
+            observed_leading_variant=leading,
+            sample_target_met=sample_target_met,
+            p_value_available=p_value_available,
         )
-
         self._results[experiment_id] = result
 
-        # Bayesian analysis if requested
-        if method == "bayesian":
-            bayesian = self._bayesian_analysis(experiment_id, variants)
-            self._bayesian[experiment_id] = bayesian
+        # The optional normal approximation remains descriptive only.
+        # Never fabricate a posterior for missing observations or multi-arm tests.
+        self._bayesian.pop(experiment_id, None)
+        if method == "bayesian" and len(variants) == 2 and all(v.sample_count for v in variants):
+            self._bayesian[experiment_id] = self._bayesian_analysis(experiment_id, variants)
 
         return result
 
@@ -327,7 +367,7 @@ class ABExperimentFramework:
         variants: list[ExperimentVariant],
     ) -> BayesianAnalysis:
         """Perform Bayesian analysis."""
-        sorted_variants = sorted(variants, key=lambda v: v.conversion_rate, reverse=True)
+        sorted_variants = sorted(variants, key=lambda v: v.conversion_count / v.sample_count, reverse=True)
 
         if len(sorted_variants) >= 2:
             variant_a = sorted_variants[0]
@@ -369,7 +409,7 @@ class ABExperimentFramework:
             expected_loss_b=expected_loss_b,
             posterior_a=[float(alpha_a), float(beta_a)],
             posterior_b=[float(alpha_b), float(beta_b)],
-            map_estimate=variant_a.name if prob_a_wins > 0.5 else variant_b.name,
+            map_estimate=(variant_a.name if prob_a_wins > 0.5 else variant_b.name if prob_a_wins < 0.5 else ""),
             confidence=abs(prob_a_wins - 0.5) * 2,
         )
 
@@ -392,6 +432,9 @@ class ABExperimentFramework:
             "winning_variant": result.winning_variant,
             "lift_pct": result.lift_pct,
             "significant": result.statistical_significance,
+            "analysis_status": result.analysis_status,
+            "reason": result.reason,
+            "sample_target_met": result.sample_target_met,
             "recommended_action": result.recommended_action,
         }
 
@@ -467,6 +510,12 @@ async def analyze_experiment(experiment_id: str, method: str = "frequentist"):
         "lift_pct": result.lift_pct,
         "significant": result.statistical_significance,
         "confidence_level": result.confidence_level,
+        "analysis_status": result.analysis_status,
+        "reason": result.reason,
+        "observed_leading_variant": result.observed_leading_variant,
+        "sample_target_met": result.sample_target_met,
+        "p_value_available": result.p_value_available,
+        "analysis_method": result.analysis_method,
         "recommended_action": result.recommended_action,
         "variant_results": result.variant_results,
     }
