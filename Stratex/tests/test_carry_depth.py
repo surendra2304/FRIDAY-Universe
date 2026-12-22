@@ -85,3 +85,20 @@ def test_forward_rejects_backwards_or_boundary_straddling_quotes():
         quote["book"]["T"] = INTERVAL+30
     with pytest.raises(ValueError):
         mark("BTCUSDT", pair, end, [])
+
+
+def test_no_aggregate_for_missing_market_or_delayed_quotes():
+    from carry_forward import report, STEPS, REPLICATION
+    baseline = {s: dict(spot=snapshot(), futures=snapshot()) for s in STEPS | REPLICATION}
+    later = copy.deepcopy(baseline)
+    for pair in later.values():
+        for quote in pair.values():
+            quote.update(started_ms=10500, received_ms=11000, server_ms=10000)
+            quote["book"]["T"] = 10900
+    receipt = dict(quotes=later, receipts={s: [] for s in later})
+    assert report(baseline, receipt)["mean_usdt_per_10000"] == pytest.approx(-187.5)
+    later["LTCUSDT"]["spot"]["received_ms"] += 2000
+    result = report(baseline, receipt)
+    assert result["status"] == "INCOMPLETE"
+    assert "skew" in result["results"]["LTCUSDT"]["unavailable"]
+    assert result["mean_usdt_per_10000"] is None
