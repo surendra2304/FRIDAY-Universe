@@ -3292,15 +3292,18 @@ def _journal_frame_counters(session, reason: str, *, drop: bool = False) -> None
     logger.info(
         "VOICE frame counters [%s]: activity_push_audio=%d "
         "plugin_push_audio=%d plugin_send_audio_events=%d "
-        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d "
-        "plugin_rejected_overflow_events=%d (%s)",
+        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d (%s)",
         counters.get("label"), counters["activity_push_audio"],
         counters["plugin_push_audio"],
         counters["plugin_send_audio_events"],
         counters["plugin_sent_audio_events"],
-        counters["plugin_shed_silence_events"],
-        counters.get("plugin_rejected_overflow_events", 0), reason,
+        counters["plugin_shed_silence_events"], reason,
     )
+    if counters.get("input_overflow"):
+        logger.warning(
+            "VOICE input queue overflow [%s]: rejected_audio_events=%d (%s)",
+            counters.get("label"), counters.get("plugin_rejected_overflow_events", 0), reason,
+        )
     if drop:
         _FRAME_COUNTERS.pop(id(session), None)
 
