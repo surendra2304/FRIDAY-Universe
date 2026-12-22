@@ -344,11 +344,12 @@ export function VoiceCall({
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
         targetRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
-          if (!ownsMedia()) return;
+          if (!ownsMedia() || !Array.isArray(segments)) return;
           const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
           for (const segment of segments) {
             if (typeof segment?.id !== "string" || !segment.id.trim()
-                || typeof segment.text !== "string" || !segment.text.trim()) continue;
+                || typeof segment.text !== "string" || !segment.text.trim()
+                || typeof segment.final !== "boolean") continue;
             onLiveTurn?.({
               // SDK segment IDs are scoped to the participant, not the display role.
               // Keep this key space separate from owner data-channel IDs.
@@ -369,7 +370,8 @@ export function VoiceCall({
               final?: unknown;
             };
             if (typeof turn?.id === "string" && turn.id.trim()
-                && typeof turn.text === "string" && turn.text.trim()) {
+                && typeof turn.text === "string" && turn.text.trim()
+                && typeof turn.final === "boolean") {
               onLiveTurn?.({
                 id: `owner:${turn.id}`,
                 role: "owner",

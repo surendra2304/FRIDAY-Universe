@@ -815,3 +815,22 @@ test("rapid mute clicks cannot overlap SDK requests or falsely confirm privacy",
   assert.equal(h.state.message,"Microphone muted.");
   assert.equal(h.refs.mutePendingRoomRef.current, null);
 });
+
+test("malformed transcription batches and final markers cannot create phantom turns", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const participant = {identity: "friday-agent"};
+  for (const payload of [null, undefined, {}, "not a batch"]) {
+    assert.doesNotThrow(() => room.emit("TranscriptionReceived", payload, participant));
+  }
+  for (const final of ["true", 1, null, undefined]) {
+    room.emit("TranscriptionReceived", [{id:"sdk", text:"not a verified turn", final}], participant);
+    room.emit("DataReceived", new TextEncoder().encode(JSON.stringify({id:"owner",text:"not a verified turn",final})), participant, null, "test-owner-transcript");
+  }
+  assert.equal(h.turns.length, 0);
+  room.emit("TranscriptionReceived", [{id:"sdk", text:"నమస్కారం", final:false}], participant);
+  room.emit("TranscriptionReceived", [{id:"sdk", text:"నమస్కారం", final:true}], participant);
+  room.emit("DataReceived", new TextEncoder().encode(JSON.stringify({id:"owner",text:"Hello",final:true})), participant, null, "test-owner-transcript");
+  assert.deepEqual(h.turns.map(turn => [turn.text, turn.final]), [["నమస్కారం",false],["నమస్కారం",true],["Hello",true]]);
+});
