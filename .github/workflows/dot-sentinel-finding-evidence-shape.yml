@@ -1,0 +1,23 @@
+name: Sentinel isolated finding evidence validation
+on:
+  push:
+    branches: [dot/test-sentinel-finding-evidence-shape]
+permissions:
+  contents: read
+jobs:
+  fixture-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5c7fe1d70ee43f5af9ef7be1740c29c10282c73f
+          persist-credentials: false
+      - name: Verify source and install test dependency
+        run: |
+          test "$(git rev-parse HEAD)" = 5c7fe1d70ee43f5af9ef7be1740c29c10282c73f
+          python3 -m pip install pytest
+      - name: Exercise actual local evidence gate, no external targets
+        run: |
+          python3 -m py_compile Sentinel/app/services/finding_validation_gate.py
+          PYTHONPATH=. python3 -m pytest --noconftest -q -o addopts="" Sentinel/tests/test_sen020_finding_validation_gate.py
