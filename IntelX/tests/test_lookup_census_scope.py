@@ -244,3 +244,17 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     outcome = recovered.json()["result"]
     assert outcome["citations_count"] == 1
     assert len(outcome["provenance_chain"]) == 1
+    # Stored finding text is not proof if the referenced claim contains
+    # no usable statement. Keep the finding as inference, not evidence.
+    for invalid in (None, "", "  ", 42, {"claim": "synthetic"}):
+        claim_rows[:] = [Row(**(vars(claim) | {"text": invalid}))]
+        response = client.post("/tasks", json=payload)
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert result["findings_count"] == 1
+        assert result["citations_count"] == 0
+        assert result["sources"] == [] and result["provenance_chain"] == []
+    claim_rows[:] = [claim]
+    recovered = client.post("/tasks", json=payload)
+    assert recovered.status_code == 200
+    assert recovered.json()["result"]["citations_count"] == 1

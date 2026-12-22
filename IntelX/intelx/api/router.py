@@ -171,6 +171,7 @@ def _lookup_citable_claims(claims):
     return {
         key: claim for key, claim in by_id.items()
         if key not in conflicts and fingerprints[key][0] == "ACTIVE"
+        and isinstance(claim.text, str) and bool(claim.text.strip())
     }
 
 
