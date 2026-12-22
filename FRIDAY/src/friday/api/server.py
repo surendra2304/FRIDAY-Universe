@@ -704,6 +704,12 @@ async def lifespan(_: FastAPI):
             logger.warning("Background tasks cancellation timed out after 5.0 seconds")
         except Exception as e:
             logger.debug(f"Exception during background task cancellation: {e}")
+        # The coalesced proposal/review pass may have been queued manually;
+        # cancelling the scheduled driver alone would leave its task running.
+        try:
+            await asyncio.wait_for(repair_loop.cancel_active_pass(), timeout=5.0)
+        except asyncio.TimeoutError:
+            logger.warning("Repair review pass cancellation timed out")
         telegram_gateway.stop()
         whatsapp_gateway.stop()
 
@@ -3581,6 +3587,18 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             "reply": _reply,
             "metadata": {"fast_path": True, "conversational": True, "boss_identity": True},
         }
+
+    # Infrastructure capability questions require bounded inventory, not the
+    # generic desktop answer or semantic memory. Explicit self-repair stages
+    # only the existing proposal/review pipeline; no approval or apply is done.
+    from friday.autonomous.owner_capabilities import (
+        inventory_reply, match_inventory, match_repair_request, repair_request_reply,
+    )
+    _inventory_scopes = match_inventory(raw_cmd)
+    if _inventory_scopes:
+        return await inventory_reply(agent, fleet_client, repair_loop, _inventory_scopes)
+    if match_repair_request(raw_cmd):
+        return repair_request_reply(repair_loop)
 
     # =========================================================================
     # A0.5 Memory Fast-path (owner directive 2026-11-11 IST: autonomous memory)
