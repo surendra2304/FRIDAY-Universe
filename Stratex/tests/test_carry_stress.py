@@ -320,3 +320,23 @@ def test_family_replication_preserves_panel_and_refuses_double_exposure():
         score([r, r], REPLICA)
     with pytest.raises(ValueError):
         score([dict(r, symbol="BTCUSDT")], REPLICA)
+
+
+def test_forecast_needs_live_point_in_time_intel_and_cannot_manufacture_signal():
+    from family_watch import context
+    now = pd.Timestamp("2026-12-22T15:00Z")
+    data = dict(status="OK", forecast_id="proof", symbol="ADAUSDT", evidence_class="live",
+                confidence_status="measured", intelx_context_included=True,
+                drawdown_risk=dict(horizon_hours=24, risk_level="LOW"),
+                regime_outlook=dict(current="TRENDING_BULL"),
+                timestamp=now.isoformat(), received_at=now.timestamp()+1)
+    decision = now + pd.Timedelta(seconds=5)
+    assert context(data, "ADAUSDT", decision, 1) == "aligned"
+    assert context(data, "ADAUSDT", decision, -1) == "opposed"
+    assert context(data, "ADAUSDT", decision, 0) == "flat"
+    for invalid in [dict(symbol="BTCUSDT"), dict(evidence_class="synthetic"),
+                    dict(timestamp=(now+pd.Timedelta(hours=2)).isoformat()),
+                    dict(received_at=now.timestamp()+20), dict(intelx_context_included=False),
+                    dict(timestamp="2026-12-22"), dict(confidence_status="uncalibrated")]:
+        assert context(dict(data, **invalid), "ADAUSDT", decision, 1) == "unverified"
+    assert context(data, "ADAUSDT", decision+pd.Timedelta(hours=1), 1) == "unverified"
