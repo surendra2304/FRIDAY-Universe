@@ -301,6 +301,8 @@ class GrepHit:
 class VikingFS:
     """An in-memory ``viking://`` tree with generated directory summaries."""
 
+    MAX_DIR_SUMMARIES = 512
+
     def __init__(self) -> None:
         self.root = VfsNode(VikingPath(), is_dir=True)
         self._cache: dict[str, DirSummary] = {}
@@ -548,6 +550,10 @@ class VikingFS:
             files=len(files), dirs=len(dirs),
             tokens=sum(child.tokens for child in children),
         )
+        if path.uri not in self._cache and len(self._cache) >= self.MAX_DIR_SUMMARIES:
+            # Bound the directory-summary cache; a bounded rebuild is cheaper
+            # than unbounded memory growth on a wide tree.
+            self._cache.clear()
         self._cache[path.uri] = summary
         return summary
 
@@ -921,6 +927,10 @@ class CommitResult:
 class ContextDatabase:
     """The ``ov`` facade: filesystem, scoped search, sessions and compilation."""
 
+    #: Bound in-memory session and commit history; older entries are dropped.
+    MAX_SESSIONS = 128
+    MAX_COMMITS = 200
+
     def __init__(self, fs: VikingFS | None = None, user: str = "default",
                  extractor: MemoryExtractor | None = None) -> None:
         if not SEGMENT_RE.match(user or ""):
@@ -996,6 +1006,9 @@ class ContextDatabase:
             if session_id not in self.sessions and not archived:
                 break
         session = Session(session_id=session_id, user_id=user)
+        while len(self.sessions) >= self.MAX_SESSIONS:
+            oldest = next(iter(self.sessions))
+            del self.sessions[oldest]
         self.sessions[session.session_id] = session
         return session
 
@@ -1035,8 +1048,14 @@ class ContextDatabase:
             else:
                 result.memories.append(uri)
             self.fs.write(uri, markdown, tags=tuple(memory.tags()))
-        self.commits.append(result)
+        self._record_commit(result)
         return result
+
+    def _record_commit(self, result: CommitResult) -> None:
+        """Keep only the most recent commits; commit history is not a cache."""
+        self.commits.append(result)
+        if len(self.commits) > self.MAX_COMMITS:
+            del self.commits[:-self.MAX_COMMITS]
 
     # -- direct memory write ---------------------------------------------
     def remember(self, kind: str, key: str, title: str, body: str,

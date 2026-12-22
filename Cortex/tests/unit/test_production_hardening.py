@@ -129,3 +129,22 @@ def test_readiness_probe_fails_when_required_redis_is_unavailable():
         assert data["dependencies"]["redis"].startswith("DOWN:")
     finally:
         app.dependency_overrides.clear()
+
+def test_liveness_returns_503_when_deadline_is_missed(monkeypatch):
+    import asyncio
+    import cortex_api.production_router as production_router
+
+    async def slow_payload():
+        await asyncio.sleep(0.2)
+        return {"status": "ok"}
+
+    monkeypatch.setattr(production_router, "_liveness_payload", slow_payload)
+    monkeypatch.setattr(production_router, "HEALTH_DEADLINE_SECONDS", 0.01)
+
+    res = TestClient(app).get("/health")
+    assert res.status_code == 503
+    body = res.json()
+    assert body["status"] == "degraded"
+    assert body["detail"] == "HEALTH_CHECK_TIMEOUT"
+    assert body["capabilities"]["process_liveness"]["state"] == "unavailable"
+

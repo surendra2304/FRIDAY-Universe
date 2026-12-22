@@ -1,18 +1,68 @@
 """
 Health Check Endpoints
 """
+import os
+import threading
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from core.resilience.circuit_breaker import circuit_registry
-from storage.relational.session import get_db, storage_receipt
+from storage.relational.session import storage_receipt
 from storage.vector.oracle_vector_adapter import oracle_vector_adapter
 from storage.vector.qdrant_adapter import vector_adapter
 
 router = APIRouter(prefix="/health", tags=["Health"])
+
+#: Hard ceiling for the health database probe. A stuck Oracle connect must not
+#: keep /health open until the client times out: answer 503 quickly and honestly.
+HEALTH_DB_DEADLINE_SECONDS = float(os.getenv("MEMORA_HEALTH_DB_DEADLINE_SECONDS", "2.0"))
+
+
+def _run_db_probe(db: Optional[Session] = None) -> tuple[bool, Optional[str]]:
+    """Run ``SELECT 1`` with a bounded wait when no caller-owned session is given.
+
+    FastAPI must not resolve the DB session before this handler starts: a
+    connection that hangs on a refused listener would hang /health itself. The
+    probe therefore runs on a daemon thread and is abandoned after the deadline.
+    Caller-owned sessions (unit tests) run directly on the calling thread.
+    """
+    if db is not None and hasattr(db, "execute"):
+        try:
+            db.execute(text("SELECT 1"))
+            return True, None
+        except Exception as exc:
+            return False, type(exc).__name__
+
+    outcome: dict = {}
+    done = threading.Event()
+
+    def _probe() -> None:
+        session = None
+        try:
+            from storage.relational.session import SessionLocal
+
+            session = SessionLocal()
+            session.execute(text("SELECT 1"))
+            outcome["ok"] = True
+        except Exception as exc:
+            outcome["ok"] = False
+            outcome["error"] = type(exc).__name__
+        finally:
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
+            done.set()
+
+    threading.Thread(target=_probe, name="memora-health-db-probe", daemon=True).start()
+    if not done.wait(HEALTH_DB_DEADLINE_SECONDS):
+        return False, "TimeoutError"
+    return bool(outcome.get("ok")), outcome.get("error")
 
 
 def _active_vector_readiness():
@@ -50,18 +100,18 @@ def _capability(state, evidence, detail=None):
     return entry
 
 
+def _no_session() -> None:
+    """Dependency placeholder: the real probe uses its own bounded session."""
+    return None
+
+
 @router.get("")
 @router.head("")
-def health_check(db: Session = Depends(get_db)):
+def health_check(db: Optional[Session] = Depends(_no_session)):
     observed_at = datetime.now(timezone.utc).isoformat()
     database = storage_receipt()
-    db_status = "healthy"
-    db_error = None
-    try:
-        db.execute(text("SELECT 1"))
-    except Exception as e:
-        db_status = f"degraded ({type(e).__name__})"
-        db_error = type(e).__name__
+    db_ok, db_error = _run_db_probe(db)
+    db_status = "healthy" if db_ok else f"degraded ({db_error})"
 
     # The durable event feed is the same Oracle schema as the rest of Memora.
     event_store = "oracle_database" if database.get("backend") == "oracle" else "unavailable"
@@ -81,7 +131,6 @@ def health_check(db: Session = Depends(get_db)):
         if isinstance(snap, dict) and snap.get("state") == "open"
     )
 
-    db_ok = db_status == "healthy"
     vector_detail = None
     if not vector_ok:
         vector_detail = (
@@ -159,20 +208,17 @@ def health_check(db: Session = Depends(get_db)):
 
 @router.get("/ready")
 @router.head("/ready")
-def readiness_check(db: Session = Depends(get_db)):
+def readiness_check(db: Optional[Session] = Depends(_no_session)):
     """Dedicated readiness probe verifying the Oracle database and vector availability."""
     database = storage_receipt()
-    db_status = "healthy"
-    try:
-        db.execute(text("SELECT 1"))
-    except Exception as e:
-        db_status = f"degraded ({type(e).__name__})"
+    db_ok, db_error = _run_db_probe(db)
+    db_status = "healthy" if db_ok else f"degraded ({db_error})"
 
     vector_store = _active_vector_readiness()
     from core.resilience.circuit_breaker import circuit_registry
     circuits_ok = circuit_registry.healthy()
 
-    ready = (db_status == "healthy") and vector_store.get("available", False)
+    ready = db_ok and vector_store.get("available", False)
     status_code = 200 if ready else 503
 
     return JSONResponse(
