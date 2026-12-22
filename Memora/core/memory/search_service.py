@@ -5,6 +5,7 @@ Combines Dense Semantic Vector Search, Keyword Full-Text Search, Graph Traversal
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone
 import time
+import math
 from sqlalchemy.orm import Session
 from sqlalchemy import case, or_
 
@@ -277,6 +278,28 @@ class SearchService:
         if memory_types:
             kw_query = kw_query.filter(MemoryRecord.memory_type.in_(memory_types))
 
+        def admissible_seed_ids(candidate_ids) -> set[str]:
+            # Vector indexes and previous session objects may lag a committed
+            # correction/revocation. The relational row is authoritative.
+            # Do not let rejected IDs influence rank or expand a graph.
+            ids = list(dict.fromkeys(candidate_ids))
+            if not ids:
+                return set()
+            current = (
+                kw_query.filter(MemoryRecord.id.in_(ids))
+                .populate_existing()
+                .all()
+            )
+            observed_at = datetime.now(timezone.utc)
+            return {
+                record.id for record in current
+                if _passes_retrieval_filters(
+                    record, db, actor=actor, trust_level=trust_level,
+                    include_expired=include_expired, purpose=purpose,
+                    now_utc=observed_at,
+                )
+            }
+
         # Query token matching. Push the coarse token predicate into SQL so we
         # never materialize every active row for a tenant just to reject most of
         # them in Python. Keep the historical substring/OR semantics, but cap
@@ -363,9 +386,14 @@ class SearchService:
         # the graph signal TASK-REL-024 pinned (TASK-MEM-002). Computed
         # here because the lexical fast lane below expands the graph from
         # the same seeds the fusion path uses.
-        keyword_seed_ids = [
+        proposed_keyword_seeds = [
             item[0]
             for item in sorted(lexical_matches, key=lambda item: (-item[1], item[0]))[:5]
+        ]
+        valid_keyword_seeds = admissible_seed_ids(proposed_keyword_seeds)
+        keyword_seed_ids = [
+            memory_id for memory_id in proposed_keyword_seeds
+            if memory_id in valid_keyword_seeds
         ]
 
         # -------------------------------------------------------------
@@ -452,7 +480,7 @@ class SearchService:
                         # after them) hold on the lane too.
                         fast_graph_boosts = GraphService.get_graph_neighbors(
                             db, keyword_seed_ids, tenant_id=resolved_tenant
-                        )
+                        ) if keyword_seed_ids else {}
                         fast_query_lower = query_text.lower()
 
                         def _fast_entity_boost(record, reasons):
@@ -636,7 +664,30 @@ class SearchService:
             logging.getLogger(__name__).warning("Vector search unavailable (%s); failing soft to relational search.", exc)
             vector_hits = []
 
-        vector_ranks = {hit.memory_id: (rank + 1, hit.score) for rank, hit in enumerate(vector_hits)}
+        # An index result is a candidate, never current-state authorization.
+        # Remove old revisions, deleted/expired/out-of-scope IDs and malformed
+        # scores before assigning rank or handing seeds to graph expansion.
+        # This also prevents stale top hits from depressing every valid RRF rank.
+        proposed_vector_hits = []
+        seen_vector_ids: set[str] = set()
+        for hit in vector_hits:
+            memory_id = getattr(hit, "memory_id", None)
+            score = getattr(hit, "score", None)
+            if (not isinstance(memory_id, str) or not 1 <= len(memory_id) <= 64
+                    or type(score) not in (int, float) or not 0 <= score <= 1
+                    or not math.isfinite(score) or memory_id in seen_vector_ids):
+                continue
+            proposed_vector_hits.append((memory_id, score))
+            seen_vector_ids.add(memory_id)
+        valid_vector_ids = admissible_seed_ids(
+            [memory_id for memory_id, _ in proposed_vector_hits]
+        )
+        vector_ranks = {
+            memory_id: (rank + 1, score)
+            for rank, (memory_id, score) in enumerate(
+                (hit for hit in proposed_vector_hits if hit[0] in valid_vector_ids)
+            )
+        }
 
         # BM25 ranking (TASK-IG2-MEM-01, agentmemory pattern): the
         # retrieval config has always NAMED this leg "bm25"
@@ -684,10 +735,10 @@ class SearchService:
         # keyword_seed_ids is computed with the keyword leg above (its
         # order is pinned there); the fusion seed set adds the vector
         # leg's top ranks.
-        candidate_seed_ids = list(set(list(vector_ranks.keys())[:5] + keyword_seed_ids))
+        candidate_seed_ids = list(dict.fromkeys(list(vector_ranks.keys())[:5] + keyword_seed_ids))
         graph_boosts = GraphService.get_graph_neighbors(
             db, candidate_seed_ids, tenant_id=resolved_tenant
-        )
+        ) if candidate_seed_ids else {}
 
         # -------------------------------------------------------------
         # 5. RECIPROCAL RANK FUSION (RRF) & SCORE MERGE
@@ -727,7 +778,7 @@ class SearchService:
         if memory_types:
             cand_q = cand_q.filter(MemoryRecord.memory_type.in_(memory_types))
 
-        records = cand_q.all()
+        records = cand_q.populate_existing().all()
         record_map = {r.id: r for r in records}
 
         now_utc = datetime.now(timezone.utc)
