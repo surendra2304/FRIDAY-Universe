@@ -73,7 +73,7 @@ export function createPreviewController(
         emit({ phase: "idle", source: null, stream: null, message: "Sharing stopped. No preview is active." });
       };
       for (const track of video) track.addEventListener("ended", ended, { once: true });
-      emit({ phase: "active", source, stream, message: "Local preview only. FRIDAY is not receiving these frames." });
+      emit({ phase: "active", source, stream, message: "Live preview stays local. Select one still if you want analysis." });
       ended();
     } catch (error) {
       if (current !== generation || disposed) return;

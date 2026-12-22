@@ -58,6 +58,7 @@ from friday.devices.app_launcher import launch_desktop_app
 from friday.ecosystem.fleet_client import fleet_client, CANONICAL_INTERNAL_MESH_URLS
 from friday.memory.event_consumer import MemoraEventConsumer
 from friday.memory.memora_client import memora_client
+from friday.api.browser_vision import create_browser_vision_router
 from friday.api.companion_ws import companion_multiplexer
 from friday.api.activity_stream import register as register_activity_client, unregister as unregister_activity_client
 from friday.remote.laptop_bridge import (
@@ -5409,6 +5410,21 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
         if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
             return JSONResponse(status_code=200, content=body)
     return result
+
+
+# Browser vision requires an explicit owner session even on loopback:
+# a proxy or keyless local request must not upload private frame contents.
+async def _require_browser_vision_owner(request: Request) -> None:
+    await _require_control_access(request)
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        raise HTTPException(503, "Owner authentication is unavailable for vision.")
+    token = request.headers.get("x-friday-control-token", "")
+    if not token or not _control_token_valid(token, secret):
+        raise HTTPException(401, "An authenticated browser owner session is required for vision.")
+
+
+app.include_router(create_browser_vision_router(_require_browser_vision_owner))
 
 
 @app.get("/api/screenshot")
