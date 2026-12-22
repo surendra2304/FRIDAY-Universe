@@ -102,3 +102,31 @@ def test_shorts_review_rejects_duration_drift_from_requested_trim(tmp_path, monk
     assert worker.probe_media(stretched)["width"] < worker.probe_media(stretched)["height"]
     with pytest.raises(ValueError, match="not portrait"):
         worker._verify_rendered_video(str(stretched), stretched, dict(options))
+
+
+def test_remix_requires_soundtrack_to_cover_footage(tmp_path):
+    from app import worker
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg and FFprobe required")
+    options = {
+        "remix_source_video_id": "fixture", "trim_start_seconds": 0,
+        "trim_end_seconds": 1, "remix_bgm_source": "cleared_library",
+    }
+    for name, audio_seconds in (("complete", 1), ("truncated", 0.25), ("absent", None)):
+        path = tmp_path / f"{name}.mp4"
+        audio = [] if audio_seconds is None else [
+            "-f", "lavfi", "-i", f"sine=frequency=440:duration={audio_seconds}", "-c:a", "aac",
+        ]
+        subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+             "-i", "color=c=black:s=90x160:r=25:d=1", *audio, "-c:v", "mpeg4", str(path)],
+            check=True,
+        )
+        assert 0.99 <= worker.probe_media(path)["duration_seconds"] <= 1.02
+        if name == "complete":
+            assert worker._verify_rendered_video(str(path), path, dict(options))["audio_stream_count"] == 1
+        else:
+            with pytest.raises(ValueError, match="audio stream does not cover the requested trim"):
+                worker._verify_rendered_video(str(path), path, dict(options))

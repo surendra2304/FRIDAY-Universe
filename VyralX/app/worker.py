@@ -457,6 +457,15 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
             or not 0 < video_duration < 60 or abs(video_duration - requested) > 0.25
         ):
             raise ValueError("Rendered Shorts video stream does not cover the requested trim")
+        if options.get("remix_bgm_source"):
+            # A present audio stream can still end early. Require the
+            # rendered soundtrack to cover the edit within encoder rounding.
+            audio_duration = meta.get("audio_duration_seconds")
+            if (
+                audio_duration is None or not math.isfinite(audio_duration)
+                or audio_duration <= 0 or audio_duration < requested - 0.25
+            ):
+                raise ValueError("Rendered Shorts audio stream does not cover the requested trim")
         # Container metadata can survive damaged frames. Decode the exact
         # review file, without producing a second file or contacting a service.
         try:
