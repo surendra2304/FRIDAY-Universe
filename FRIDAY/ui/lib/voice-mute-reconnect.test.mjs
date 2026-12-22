@@ -12,13 +12,13 @@ function body(start, end) {
 }
 
 function setup() {
-  const state = { muted: false, micSpeaking: true };
+  const state = { muted: false, micSpeaking: true, message: '' };
   const refs = { roomRef: { current: null }, mutedRef: { current: false }, muteChangeRef: { current: 0 } };
   const actions = [];
-  let reject;
+  let reject, resolve;
   const stale = { localParticipant: { setMicrophoneEnabled: (on, options) => {
     actions.push(["old", on, options]);
-    return new Promise((_, fail) => { reject = fail; });
+    return new Promise((ok, fail) => { resolve = ok; reject = fail; });
   } } };
   const fresh = { localParticipant: { setMicrophoneEnabled: async (on, options) => {
     actions.push(["new", on, options]);
@@ -26,7 +26,7 @@ function setup() {
   refs.roomRef.current = stale;
   const capture = { noiseSuppression: true, echoCancellation: true, autoGainControl: true };
   const setter = (v) => { state.muted = v; };
-  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status", "setMicSpeaking",
+  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status", "setMicSpeaking", "setMessage",
     source.match(/const toggleMute = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[/)[1]);
   const reconnectFragment = source.includes("let attemptRoom")
     ? "if (!mutedRef.current) {" + body("              if (!mutedRef.current) {", "\n              if (!ownsCall() || intentionalEndRef.current) return;")
@@ -34,9 +34,10 @@ function setup() {
   const reconnect = new Function("fresh", "mutedRef", "MIC_CAPTURE_OPTIONS", "return (async () => {" + reconnectFragment + "})();");
   return {
     actions, state, refs, capture,
-    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, state.muted, setter, "connected", (v) => { state.micSpeaking = v; }); },
+    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, state.muted, setter, "connected", (v) => { state.micSpeaking = v; }, (v) => { state.message = typeof v === 'function' ? v(state.message) : v; }); },
     async reconnect() { await reconnect(fresh, refs.mutedRef, capture); refs.roomRef.current = fresh; },
     reject() { reject(new Error("old room gone")); },
+    resolve() { resolve(); },
   };
 }
 
@@ -47,6 +48,7 @@ test("mute remains effective after audio room replacement", async () => {
   await h.reconnect();
   assert.deepEqual(h.actions.map(([room, on]) => [room, on]), [["old", false]]);
   h.reject();
+  await Promise.resolve();
   await Promise.resolve();
   assert.equal(h.state.muted, true);
   h.toggle();
@@ -647,6 +649,7 @@ test("pressing mute immediately clears the visible microphone activity", async (
   assert.equal(h.state.micSpeaking, false);
   h.reject();
   await Promise.resolve();
+  await Promise.resolve();
 });
 
 test("delayed owner activity while muted cannot light up the mic or refresh speech time", () => {
@@ -752,4 +755,40 @@ test("malformed transcript segments cannot overwrite a legitimate Telugu or Engl
   owner({id: "owner", text: "   ", final: true});
   owner({id: "owner", text: "Hello", final: true});
   assert.deepEqual(h.turns.map(turn => turn.text), ["నమస్కారం", "Hello"]);
+});
+
+test("a failed mute visibly warns that the microphone may still be open", async () => {
+  const h = setup();
+  h.toggle();
+  h.reject();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.state.muted, false);
+  assert.match(h.state.message, /microphone may still be on/i);
+});
+
+test("a rejected mute from an abandoned room cannot show a current privacy warning", async () => {
+  const h = setup();
+  h.toggle();
+  await h.reconnect();
+  h.reject();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.state.muted, true);
+  assert.equal(h.state.message, "");
+});
+
+test("a successful mute retry replaces its earlier failure warning", async () => {
+  const h = setup();
+  h.toggle();
+  h.reject();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.match(h.state.message, /microphone may still be on/i);
+  h.toggle();
+  h.resolve();
+  await Promise.resolve();
+  assert.equal(h.state.message, "Microphone muted.");
+  assert.equal(h.state.muted, true);
 });

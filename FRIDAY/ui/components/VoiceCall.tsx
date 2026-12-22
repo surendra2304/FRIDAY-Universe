@@ -178,10 +178,17 @@ export function VoiceCall({
       noiseSuppression: true,
       echoCancellation: true,
       autoGainControl: true,
+    }).then(() => {
+      if (roomRef.current !== room || muteChangeRef.current !== change) return;
+      setMessage(current => current.startsWith("Mute failed") || current.startsWith("Could not turn your microphone on")
+        ? (next ? "Microphone muted." : "Microphone on.") : current);
     }).catch(() => {
       if (roomRef.current !== room || muteChangeRef.current !== change) return;
       mutedRef.current = !next;
       setMuted(!next);
+      setMessage(next
+        ? "Mute failed — your microphone may still be on. Retry or end the call."
+        : "Could not turn your microphone on. Retry unmute.");
     });
   }, [status]);
 
