@@ -55,6 +55,13 @@ jobs:
               intake(FixturePath(b""),SimpleNamespace(max_upload_mb=1)); raise AssertionError("empty accepted")
           except ReviewBlocked: pass
           print("source intake exact digest and empty-file denial passed")
+          queue_tree=ast.parse(Path("app/services/shorts_queue.py").read_text())
+          queue_hits=[n for n in ast.walk(queue_tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="input_digest" for t in n.targets)]
+          assert len(queue_hits)==1
+          queue_hash=compile(ast.Expression(queue_hits[0].value),"queue-intake","eval")
+          assert eval(queue_hash,{"stream_sha256":stream_sha256,"stream":io.BytesIO(payload)})==digest
+          assert eval(queue_hash,{"stream_sha256":stream_sha256,"stream":io.BytesIO(payload+b"tamper")})!=digest
+          print("actual queue intake exact-byte digest passed")
           approval=actual("app/services/viral_repurposer.py","remix_file_matches_review",
              dict(Path=lambda _:fixture,stream_sha256=stream_sha256,re=re))
           opts={"remix_source_video_id":"abcdefghijk","remix_render_sha256":digest}
