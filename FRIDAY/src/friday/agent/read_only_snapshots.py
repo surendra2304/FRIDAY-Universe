@@ -37,8 +37,15 @@ def match_parallel_snapshot(text: str) -> list[str]:
     return names if all(re.search(_METRICS[n], clean, re.I) for n in names) else []
 
 
+def match_history_lookup(text: str) -> bool:
+    return bool(
+        _HISTORY.search(text) and _HISTORY_CONTEXT.search(text) and _READ.search(text)
+        and not _MUTATE.search(_read_request(text)) and not _EXTERNAL.search(text)
+    )
+
+
 def history_reply(text: str, messages: Any) -> tuple[str, bool] | None:
-    if not (_HISTORY.search(text) and _HISTORY_CONTEXT.search(text) and _READ.search(text)) or _MUTATE.search(_read_request(text)) or _EXTERNAL.search(text):
+    if not match_history_lookup(text):
         return None
     from friday.core.types import Role
     first = bool(re.search(r"\b(?:first|earliest)\b", text, re.I))
@@ -176,9 +183,8 @@ def run_parallel_snapshot(names: list[str], *, timeout: float = 48.0) -> dict[st
 def maybe_answer_read_only_turn(agent: Any, clean_input: str, start_time: float) -> Any:
     from friday.agent.state import TaskState
     from friday.core.types import AgentResponse, Message, Role
-    is_history = bool(_HISTORY.search(clean_input) and _HISTORY_CONTEXT.search(clean_input) and _READ.search(clean_input))
     history = None
-    if is_history and not _MUTATE.search(_read_request(clean_input)) and not _EXTERNAL.search(clean_input):
+    if match_history_lookup(clean_input):
         try:
             history = history_reply(clean_input, agent.memory.get_messages())
         except Exception:
