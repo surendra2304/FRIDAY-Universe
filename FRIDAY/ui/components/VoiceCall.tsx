@@ -331,7 +331,8 @@ export function VoiceCall({
           if (!ownsMedia()) return;
           const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
           for (const segment of segments) {
-            if (!segment.text) continue;
+            if (typeof segment?.id !== "string" || !segment.id.trim()
+                || typeof segment.text !== "string" || !segment.text.trim()) continue;
             onLiveTurn?.({
               // SDK segment IDs are scoped to the participant, not the display role.
               // Keep this key space separate from owner data-channel IDs.
@@ -351,7 +352,8 @@ export function VoiceCall({
               text?: unknown;
               final?: unknown;
             };
-            if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
+            if (typeof turn?.id === "string" && turn.id.trim()
+                && typeof turn.text === "string" && turn.text.trim()) {
               onLiveTurn?.({
                 id: `owner:${turn.id}`,
                 role: "owner",

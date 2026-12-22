@@ -733,3 +733,23 @@ test("sustained speech stays connected but never extends the hard cap", () => {
   check(362_000, false, false, false, 181_000, /quiet minutes/);
   check(1_801_000, true, true, false, 0, /is the cap/);
 });
+
+test("malformed transcript segments cannot overwrite a legitimate Telugu or English turn", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const participant = {identity: "friday-agent"};
+  const sdk = (...segments) => room.emit("TranscriptionReceived", segments, participant);
+  const owner = (turn) => room.emit("DataReceived", new TextEncoder().encode(JSON.stringify(turn)),
+    participant, null, "test-owner-transcript");
+  sdk({id: " ", text: "missing identifier", final: true},
+      {id: null, text: "missing identifier", final: true},
+      {id: "sdk", text: 42, final: true},
+      {id: "sdk", text: "   ", final: true},
+      {id: "sdk", text: "నమస్కారం", final: true});
+  owner({id: "", text: "missing identifier", final: true});
+  owner({id: " ", text: "missing identifier", final: true});
+  owner({id: "owner", text: "   ", final: true});
+  owner({id: "owner", text: "Hello", final: true});
+  assert.deepEqual(h.turns.map(turn => turn.text), ["నమస్కారం", "Hello"]);
+});
