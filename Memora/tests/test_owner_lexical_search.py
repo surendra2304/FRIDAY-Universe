@@ -40,7 +40,8 @@ def _record(db, ns, owner, content, **kwargs):
     return record.id
 
 
-def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch):
+def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch, caplog):
+    caplog.set_level('INFO', logger=lane.logger.name)
     from fastapi.testclient import TestClient
     app = _app(monkeypatch)
     f = IdentityService.register_agent(test_db, "friday")
@@ -74,6 +75,11 @@ def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch):
         assert r.status_code == 403
         r = c.get(URL, params={"q":"%"}, headers=HEADERS)
         assert r.status_code == 422
+    receipts = [x.getMessage() for x in caplog.records if "memora_owner_lexical_receipt" in x.getMessage()]
+    assert any("status=200 reason=matched count=1" in x for x in receipts)
+    assert any("status=200 reason=completed_empty count=0" in x for x in receipts)
+    assert any("status=422 reason=invalid_query count=0" in x for x in receipts)
+    assert all(private not in " ".join(receipts) for private in ("deployment", "runbook", "Synthetic", "friday", good))
 
 
 async def _pending_case(monkeypatch, disconnect):
@@ -126,7 +132,8 @@ def test_disconnect_does_not_release_worker_or_cross_owner(monkeypatch):
     asyncio.run(_pending_case(monkeypatch, True))
 
 
-def test_store_error_does_not_become_empty_or_leak(monkeypatch):
+def test_store_error_does_not_become_empty_or_leak(monkeypatch, caplog):
+    caplog.set_level('INFO', logger=lane.logger.name)
     from fastapi.testclient import TestClient
     app = _app(monkeypatch)
     def broken(*args):
@@ -137,3 +144,5 @@ def test_store_error_does_not_become_empty_or_leak(monkeypatch):
         assert r.status_code == 503
         assert r.json()["detail"]["reason"] == "owner_lexical_store_unavailable"
         assert "private fixture details" not in r.text
+    receipts = [x.getMessage() for x in caplog.records if "memora_owner_lexical_receipt" in x.getMessage()]
+    assert receipts == ["memora_owner_lexical_receipt status=503 reason=store_unavailable count=0"]

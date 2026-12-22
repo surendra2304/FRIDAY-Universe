@@ -26,6 +26,13 @@ def _unavailable(reason: str) -> HTTPException:
     return HTTPException(status_code=503, detail={"status": "unavailable", "reason": reason})
 
 
+def _receipt(status: str, reason: str, count: int = 0) -> None:
+    # Stable allowlisted labels only. Never log query, identity, row ID,
+    # credential, exception text, or returned memory content.
+    logger.info("memora_owner_lexical_receipt status=%s reason=%s count=%d", status, reason, count)
+
+
+
 def _terms(query: str) -> list[str]:
     tokens = list(dict.fromkeys(re.findall(r"[^\W_]+", query.lower())))
     if not tokens or len(tokens) > MAX_TERMS or any(len(term) > 64 for term in tokens):
@@ -90,19 +97,37 @@ async def owner_lexical_search(actor_name: str, query: str, limit: int, min_scor
     """Keep at most one read in flight; timeouts/disconnects never cancel checkout."""
     global _pending
     # Validate cheap input before reserving the worker or touching the database.
-    _terms(query)
+    try:
+        _terms(query)
+    except HTTPException:
+        _receipt("422", "invalid_query")
+        raise
     if _pending is not None and not _pending.done():
+        _receipt("503", "read_in_progress")
         raise _unavailable("owner_lexical_read_in_progress")
     task = asyncio.create_task(asyncio.to_thread(_read, actor_name, query, limit, min_score, purpose))
     _pending = task
     task.add_done_callback(_finished)
-    done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
+    try:
+        done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
+    except asyncio.CancelledError:
+        _receipt("cancelled", "caller_disconnected")
+        raise
     if not done:
+        _receipt("503", "read_deadline")
         raise _unavailable("owner_lexical_read_deadline")
     try:
-        return task.result()
-    except HTTPException:
+        results = task.result()
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            _receipt("403", "identity_unavailable")
+        elif exc.status_code == 503:
+            _receipt("503", "candidate_scan_unavailable")
+        else:
+            _receipt(str(exc.status_code), "request_unavailable")
         raise
     except Exception:
-        logger.warning("Owner lexical memory read unavailable")
+        _receipt("503", "store_unavailable")
         raise _unavailable("owner_lexical_store_unavailable") from None
+    _receipt("200", "matched" if results else "completed_empty", len(results))
+    return results
