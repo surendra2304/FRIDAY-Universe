@@ -900,6 +900,31 @@ def telegram_delivery_payload(event: dict[str, Any]) -> tuple[dict[str, Any] | N
     return {"chat_id": chat_id, "text": format_escalation_text(event)}, None
 
 
+def transport_delivery_receipt(response: Any, *, telegram: bool) -> tuple[bool, str]:
+    """A Telegram HTTP success is not a sendMessage acknowledgement.
+
+    Only a positive, typed Telegram message id in an ok response proves a
+    provider-acknowledged send. Never record response bodies or provider
+    descriptions (they may contain private message or recipient details).
+    A generic webhook's documented receipt remains successful HTTP acceptance,
+    not proof that a human has read a message.
+    """
+    status = response.status_code
+    if not 200 <= status < 300:
+        return False, f"channel returned {status}"
+    if not telegram:
+        return True, "delivered"
+    try:
+        body = response.json()
+    except (ValueError, TypeError):
+        return False, "telegram delivery acknowledgement unavailable"
+    result = body.get("result") if isinstance(body, dict) else None
+    message_id = result.get("message_id") if isinstance(result, dict) else None
+    if not isinstance(body, dict) or body.get("ok") is not True or type(message_id) is not int or message_id <= 0:
+        return False, "telegram delivery not acknowledged"
+    return True, "delivered"
+
+
 def channel_descriptor(webhook_url: str | None) -> str:
     """Redacted label for an escalation channel, safe for persisted records.
 
@@ -1027,6 +1052,7 @@ class EscalationNotifier:
         self.deliveries: list[dict[str, Any]] = []
         self.suppressed = 0
         self._last_sent: dict[tuple[str, str], float] = {}
+        self._inflight: set[tuple[str, str]] = set()
 
     @property
     def channel(self) -> str:
@@ -1050,14 +1076,16 @@ class EscalationNotifier:
             record.update({"delivered": False, "detail": "no escalation channel configured"})
             self.deliveries.append(record)
             return record
-        if self._recently_sent(key):
+        if key in self._inflight or self._recently_sent(key):
             self.suppressed += 1
-            record.update({"delivered": False, "detail": "duplicate suppressed within dedupe window"})
+            record.update({"delivered": False, "detail": ("duplicate suppressed while delivery pending" if key in self._inflight
+                          else "duplicate suppressed within dedupe window")})
             self.deliveries.append(record)
             return record
 
         payload: dict[str, Any] = escalation
-        if is_telegram_send_message_url(self.webhook_url):
+        telegram = is_telegram_send_message_url(self.webhook_url)
+        if telegram:
             payload, error = telegram_delivery_payload(escalation)
             if payload is None:
                 record.update({"delivered": False, "detail": error})
@@ -1066,6 +1094,9 @@ class EscalationNotifier:
 
         import httpx
 
+        # Reserve the key before the first await. An overlapping call must
+        # not send again before the first transport acknowledges.
+        self._inflight.add(key)
         try:
             # trust_env=False, mirroring WebhookBreachAlertSink: the
             # escalation webhook is a configured operator endpoint —
@@ -1073,12 +1104,12 @@ class EscalationNotifier:
             # alert delivery.
             async with httpx.AsyncClient(timeout=self.timeout_seconds, trust_env=False) as client:
                 response = await client.post(self.webhook_url, json=payload)
-            delivered = 200 <= response.status_code < 300
+            delivered, detail = transport_delivery_receipt(response, telegram=telegram)
             record.update(
                 {
                     "delivered": delivered,
                     "status_code": response.status_code,
-                    "detail": "delivered" if delivered else f"channel returned {response.status_code}",
+                    "detail": detail,
                 }
             )
             if delivered:
@@ -1089,6 +1120,8 @@ class EscalationNotifier:
                 # Transport errors can embed the URL; the record must not.
                 detail = detail.replace(self.webhook_url, self.channel)
             record.update({"delivered": False, "detail": detail})
+        finally:
+            self._inflight.discard(key)
         self.deliveries.append(record)
         self.deliveries = self.deliveries[-50:]
         return record
