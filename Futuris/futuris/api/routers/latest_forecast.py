@@ -1,0 +1,266 @@
+"""Read-only latest stored Futuris forecast, resolved outcome and exact evaluation.
+
+No forecasting pipeline, scoring sweep, resolution or write operation belongs
+on this read path. Select only the requested projection and at most one row.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from futuris.api.deps import get_db_session
+from futuris.core.enums import EvidenceClass, ForecastStatus
+from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeModel
+
+# The FRIDAY router mounts this subrouter with its existing verify_friday_auth
+# dependency. Do not expose it directly as an anonymous app router.
+latest_forecast_router = APIRouter()
+_READ_TIMEOUT_SECONDS = 5.0
+
+
+class StoredForecastRead(BaseModel):
+    forecast_id: UUID
+    target: str
+    as_of: datetime
+    expires_at: datetime
+    horizon_seconds: float | None
+    prediction: float | None
+    range_lower: float | None
+    range_upper: float | None
+    probability: float | None
+    confidence: str
+    model_version: str
+    status: Literal["active", "resolved", "expired"]
+    evidence_class: str
+    evidence_source: str | None
+    evidence_class_recorded: bool
+    data_status: Literal["recorded", "inconsistent"]
+
+
+class ResolutionRead(BaseModel):
+    status: Literal["recorded", "pending", "unresolved", "missing", "not_applicable", "inconsistent"]
+    outcome_id: UUID | None = None
+    forecast_id: UUID | None = None
+    resolved_at: datetime | None = None
+    observed_value: float | None = None
+    event_occurred: bool | None = None
+    resolution_method: str | None = None
+    resolution_rule_version: str | None = None
+    reason: str | None = None
+
+
+class EvaluationRead(BaseModel):
+    status: Literal["recorded", "not_evaluated", "not_applicable", "inconsistent"]
+    score_id: UUID | None = None
+    forecast_id: UUID | None = None
+    scored_at: datetime | None = None
+    abs_error: float | None = None
+    signed_error: float | None = None
+    pct_error: float | None = None
+    interval_hit: bool | None = None
+    interval_width: float | None = None
+    winkler: float | None = None
+    evidence_class: str | None = None
+    reason: str | None = None
+
+
+class LatestForecastReadResponse(BaseModel):
+    status: Literal["found", "no_completed_forecast"]
+    selection: Literal["latest_produced_by_as_of", "latest_resolved_by_as_of"]
+    forecast: StoredForecastRead | None
+    resolution: ResolutionRead
+    evaluation: EvaluationRead
+    prediction_is_not_authorization: Literal[True] = True
+    executable_commands: list[str] = Field(default_factory=list)
+
+
+def _number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _evidence_class(value: Any) -> tuple[str, bool]:
+    valid = {e.value for e in EvidenceClass}
+    if value in valid:
+        return value, True
+    # Match the existing conservative contract for unlabelled legacy rows.
+    return EvidenceClass.SYNTHETIC.value, False
+
+
+def _statement(resolved_only: bool):
+    statuses = [ForecastStatus.RESOLVED.value] if resolved_only else [
+        ForecastStatus.ACTIVE.value, ForecastStatus.RESOLVED.value, ForecastStatus.EXPIRED.value
+    ]
+    f, o, s = ForecastModel, OutcomeModel, ForecastScoreModel
+    # Column-only projection avoids loading relationship evidence blobs or
+    # private source paths; unique outcome/score FK joins pair the exact ID.
+    return (
+        select(
+            f.forecast_id, f.target, f.as_of, f.expires_at, f.horizon, f.prediction,
+            f.range_lower, f.range_upper, f.probability, f.confidence, f.model_version,
+            f.status, f.evidence_class, f.evidence_source,
+            o.outcome_id, o.forecast_id.label("outcome_forecast_id"), o.resolved_at,
+            o.observed_value, o.event_occurred, o.resolution_method, o.resolution_rule_version,
+            s.score_id, s.forecast_id.label("score_forecast_id"),
+            s.target.label("score_target"), s.model_version.label("score_model_version"),
+            s.as_of.label("score_as_of"), s.prediction.label("score_prediction"),
+            s.range_lower.label("score_range_lower"), s.range_upper.label("score_range_upper"),
+            s.horizon_seconds.label("score_horizon_seconds"), s.expires_at.label("score_expires_at"),
+            s.confidence.label("score_confidence"),
+            s.observed_value.label("score_observed_value"),
+            s.resolved_at.label("score_resolved_at"), s.scored_at,
+            s.abs_error, s.signed_error, s.pct_error, s.interval_hit, s.interval_width, s.winkler,
+            s.evidence_class.label("score_evidence_class"),
+        )
+        .select_from(f)
+        .outerjoin(o, o.forecast_id == f.forecast_id)
+        .outerjoin(s, s.forecast_id == f.forecast_id)
+        .where(f.status.in_(statuses))
+        .order_by(f.as_of.desc(), f.forecast_id.desc())
+        .limit(1)
+    )
+
+
+def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
+    selection = "latest_resolved_by_as_of" if resolved_only else "latest_produced_by_as_of"
+    if row is None:
+        return LatestForecastReadResponse(
+            status="no_completed_forecast", selection=selection, forecast=None,
+            resolution=ResolutionRead(status="not_applicable", reason="No matching stored forecast."),
+            evaluation=EvaluationRead(status="not_applicable", reason="No matching stored forecast."),
+        )
+
+    prediction, lower, upper = (_number(row[k]) for k in ("prediction", "range_lower", "range_upper"))
+    probability = _number(row["probability"])
+    horizon = row["horizon"]
+    seconds = _number(horizon.total_seconds()) if hasattr(horizon, "total_seconds") else None
+    valid = (
+        prediction is not None and lower is not None and upper is not None
+        and lower <= prediction <= upper and seconds is not None and seconds > 0
+        and (row["probability"] is None or (probability is not None and 0.0 <= probability <= 1.0))
+    )
+    if probability is not None and not 0.0 <= probability <= 1.0:
+        probability = None
+    evidence, evidence_recorded = _evidence_class(row["evidence_class"])
+    forecast = StoredForecastRead(
+        forecast_id=row["forecast_id"], target=row["target"], as_of=row["as_of"],
+        expires_at=row["expires_at"], horizon_seconds=seconds, prediction=prediction,
+        range_lower=lower, range_upper=upper, probability=probability,
+        confidence=row["confidence"], model_version=row["model_version"], status=row["status"],
+        evidence_class=evidence, evidence_source=row["evidence_source"],
+        evidence_class_recorded=evidence_recorded, data_status="recorded" if valid else "inconsistent",
+    )
+
+    outcome_exists = row["outcome_id"] is not None
+    score_exists = row["score_id"] is not None
+    observed = _number(row["observed_value"])
+    if forecast.status != ForecastStatus.RESOLVED.value:
+        if outcome_exists:
+            resolution = ResolutionRead(status="inconsistent",
+                                        reason="Outcome exists for a non-resolved forecast.")
+        else:
+            resolution = ResolutionRead(status="pending" if forecast.status == "active" else "unresolved",
+                                        reason="No resolved outcome is stored.")
+    elif not outcome_exists:
+        resolution = ResolutionRead(status="missing",
+                                    reason="Forecast is marked resolved but no outcome row exists.")
+    elif row["outcome_forecast_id"] != forecast.forecast_id or (
+        row["observed_value"] is not None and observed is None
+    ):
+        resolution = ResolutionRead(status="inconsistent",
+                                    reason="Outcome identity or observed value is inconsistent.")
+    else:
+        resolution = ResolutionRead(
+            status="recorded", outcome_id=row["outcome_id"], forecast_id=forecast.forecast_id,
+            resolved_at=row["resolved_at"], observed_value=observed,
+            event_occurred=row["event_occurred"], resolution_method=row["resolution_method"],
+            resolution_rule_version=row["resolution_rule_version"],
+            reason="No numeric actual is recorded." if observed is None else None,
+        )
+
+    if resolution.status != "recorded":
+        evaluation = EvaluationRead(
+            status="inconsistent" if score_exists else "not_evaluated",
+            reason="A consistent resolved outcome is required for evaluation.",
+        )
+    elif observed is None:
+        evaluation = EvaluationRead(
+            status="inconsistent" if score_exists else "not_applicable",
+            reason="The numeric forecast score tracker does not score event-only or ambiguous outcomes.",
+        )
+    elif not score_exists:
+        evaluation = EvaluationRead(status="not_evaluated", reason="No persisted score row for this forecast.")
+    else:
+        # An old or malformed score cannot be represented as the evaluation
+        # of a changed forecast/outcome just because a foreign key matches.
+        score_evidence, score_evidence_recorded = _evidence_class(row["score_evidence_class"])
+        required_metrics = [_number(row[key]) for key in ("abs_error", "signed_error", "interval_width", "winkler")]
+        pct_error = _number(row["pct_error"])
+        consistent = (
+            valid and score_evidence_recorded and row["score_forecast_id"] == forecast.forecast_id
+            and row["score_target"] == forecast.target and row["score_model_version"] == forecast.model_version
+            and row["score_as_of"] == forecast.as_of and row["score_resolved_at"] == resolution.resolved_at
+            and row["score_expires_at"] == forecast.expires_at
+            and row["score_confidence"] == forecast.confidence and score_evidence == evidence
+            and _number(row["score_horizon_seconds"]) == seconds
+            and _number(row["score_prediction"]) == prediction
+            and _number(row["score_range_lower"]) == lower and _number(row["score_range_upper"]) == upper
+            and _number(row["score_observed_value"]) == observed
+            and all(value is not None for value in required_metrics)
+            and required_metrics[0] >= 0 and required_metrics[2] >= 0 and required_metrics[3] >= 0
+            and math.isclose(required_metrics[1], observed - prediction, abs_tol=1e-8)
+            and math.isclose(required_metrics[0], abs(observed - prediction), abs_tol=1e-8)
+            and math.isclose(required_metrics[2], upper - lower, abs_tol=1e-8)
+            and row["interval_hit"] is not None and row["interval_hit"] == (lower <= observed <= upper)
+            and (
+                (observed == 0 and row["pct_error"] is None)
+                or (observed != 0 and pct_error is not None and math.isclose(
+                    pct_error, abs(observed - prediction) / abs(observed) * 100.0, abs_tol=1e-8
+                ))
+            )
+        )
+        if consistent:
+            evaluation = EvaluationRead(
+                status="recorded", score_id=row["score_id"], forecast_id=forecast.forecast_id,
+                scored_at=row["scored_at"], abs_error=required_metrics[0],
+                signed_error=required_metrics[1], pct_error=pct_error,
+                interval_hit=row["interval_hit"], interval_width=required_metrics[2],
+                winkler=required_metrics[3], evidence_class=score_evidence,
+            )
+        else:
+            evaluation = EvaluationRead(status="inconsistent",
+                                        reason="Persisted score does not match the exact forecast/outcome or has invalid evidence.")
+    return LatestForecastReadResponse(status="found", selection=selection, forecast=forecast,
+                                      resolution=resolution, evaluation=evaluation)
+
+
+@latest_forecast_router.get(
+    "/forecasts/latest", response_model=LatestForecastReadResponse,
+    summary="Read latest stored produced forecast and its exact outcome/evaluation",
+)
+async def read_latest_forecast(
+    resolved_only: bool = Query(False),
+    session: AsyncSession = Depends(get_db_session),
+) -> LatestForecastReadResponse:
+    """Read one stored forecast; never invoke production, resolution or scoring."""
+    try:
+        result = await asyncio.wait_for(session.execute(_statement(resolved_only)), timeout=_READ_TIMEOUT_SECONDS)
+        row = result.mappings().one_or_none()
+    except (TimeoutError, SQLAlchemyError) as exc:
+        raise HTTPException(status_code=503, detail={
+            "code": "storage_unavailable", "message": "Stored forecast results could not be read.",
+            "retryable": True, "forecast_created": False,
+        }) from exc
+    return _response(row, resolved_only)
