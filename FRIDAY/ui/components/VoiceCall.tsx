@@ -182,6 +182,22 @@ export function VoiceCall({
     }
   }, [status, endCall]);
 
+  // LiveKit needs a genuine click/tap to unlock remote playback. Recover
+  // the current call instead of reopening the room or republishing the mic.
+  const retryAudio = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room || status !== "connected") return;
+    const epoch = callEpochRef.current;
+    const ownsPlayback = () => callEpochRef.current === epoch &&
+      !intentionalEndRef.current && roomRef.current === room;
+    try {
+      await room.startAudio();
+      if (ownsPlayback()) setAudioBlocked(!room.canPlaybackAudio);
+    } catch {
+      if (ownsPlayback()) setAudioBlocked(true);
+    }
+  }, [status]);
+
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
     if (status !== "connected") return;
@@ -307,12 +323,14 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
-            if (!currentMediaRoom()) return;
+            if (!currentMediaRoom() || !element.paused) return;
             setAudioBlocked(true);
-            void targetRoom.startAudio().catch(() => {});
           });
         };
 
+        targetRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          if (currentMediaRoom()) setAudioBlocked(!targetRoom.canPlaybackAudio);
+        });
         targetRoom.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
@@ -463,6 +481,7 @@ export function VoiceCall({
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               replacementRoom = fresh;
               connectingRoomRef.current = fresh;
+              setAudioBlocked(false);
               void fresh.startAudio().catch(() => {});
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
@@ -489,6 +508,7 @@ export function VoiceCall({
               connectingRoomRef.current = null;
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
+              if (!fresh.canPlaybackAudio) setAudioBlocked(true);
               setStatus("connected");
               setMessage(mutedIntentRef.current
                 ? "Audio reconnected; microphone remains muted. Prior request outcome may be unknown."
@@ -532,6 +552,7 @@ export function VoiceCall({
       sessionIdentifier = sessionIdRef.current;
       sessionStartedAt = sessionStartRef.current;
       setSeconds(0);
+      if (!room.canPlaybackAudio) setAudioBlocked(true);
       setStatus("connected");
       setMessage("Audio connected. FRIDAY may still be joining; speak when ready.");
     } catch (error) {
@@ -633,8 +654,13 @@ export function VoiceCall({
         )}
       </div>
 
-      {audioBlocked && (
-        <p className="voice-note">Your browser is holding the sound back — tap once anywhere, then start again.</p>
+      {audioBlocked && status === "connected" && (
+        <div className="voice-note" role="status">
+          Your browser is blocking FRIDAY's sound.{" "}
+          <button type="button" className="voice-mute" onClick={retryAudio}>
+            Enable sound
+          </button>
+        </div>
       )}
       <p className="voice-note">Your microphone stays active until you mute it or end the call.</p>
     </div>
