@@ -306,3 +306,17 @@ def test_family_selector_ignores_unsettled_and_holdout_rows():
     for r in rows:
         r.update(symbol="ADAUSDT", end=month-pd.Timedelta(days=1))
     assert select(rows, month, "trend") == "cash"
+
+
+def test_family_replication_preserves_panel_and_refuses_double_exposure():
+    from family_screen import score, REPLICA
+    m = pd.Timestamp("2025-02-01", tz="UTC")
+    r = dict(symbol="AVAXUSDT", start=m, net=1., costs=.2, funding=0.,
+             path=[1.]*19, lows=[-1.]*19)
+    result = score([r], REPLICA)
+    assert len(result["markets"]) == 8 and "breadth" in result["failed"]
+    assert result["net"] == pytest.approx(1)
+    with pytest.raises(ValueError):
+        score([r, r], REPLICA)
+    with pytest.raises(ValueError):
+        score([dict(r, symbol="BTCUSDT")], REPLICA)
