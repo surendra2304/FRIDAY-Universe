@@ -47,6 +47,7 @@ the finding; applying the recommended status is the caller's job.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -127,7 +128,7 @@ def _is_duplicate(
     title = _norm_title(_text(finding, "title"))
     cves = {str(c).upper() for c in finding.get("related_cves") or []}
     for other in existing:
-        if other.get("id") == finding.get("id"):
+        if _text(finding, "id") and _text(other, "id") == _text(finding, "id"):
             continue  # never its own duplicate
         if _norm_key(str(other.get("status") or "open")) in _CLOSED_STATUSES:
             continue
@@ -161,16 +162,21 @@ def validate_finding(
 
     # 1 — evidence attached (only non-blank string refs count: a blank
     # ref anchors the finding to nothing)
-    evidence = [
-        ref
-        for ref in (finding.get("evidence_refs") or [])
-        if isinstance(ref, str) and ref.strip()
-    ]
+    refs = finding.get("evidence_refs")
+    # Contract requires an array, not a string (iterable characters) or
+    # mapping (iterable keys). Explicit simulated evidence cannot be upgraded.
+    refs_valid = isinstance(refs, list) and all(isinstance(ref, str) for ref in refs)
+    evidence = [ref for ref in refs if ref.strip()] if refs_valid else []
+    simulated = finding.get("simulated") is True or _text(finding, "evidence_class").lower() in {
+        "simulated", "synthetic", "fixture", "mock",
+    }
     checks.append(CheckResult(
         "evidence_attached",
-        bool(evidence),
-        f"{len(evidence)} evidence ref(s) attached"
-        if evidence else "no evidence_refs — a finding without raw evidence is a rumour",
+        bool(evidence) and not simulated,
+        "simulated evidence is not a verified finding" if simulated else
+        "evidence_refs must be an array of strings" if not refs_valid else
+        f"{len(evidence)} evidence ref(s) attached" if evidence else
+        "no nonblank evidence_refs attached",
     ))
 
     # 2 — target identified
@@ -216,22 +222,37 @@ def validate_finding(
         ))
 
     # 5 — confidence floor for the claimed severity
-    try:
-        confidence = float(finding.get("confidence", 1.0))
-    except (TypeError, ValueError):
-        confidence = 0.0
+    confidence = finding.get("confidence")
     floor = CONFIDENCE_FLOORS[severity]
+    # JSON numbers only; bools are ints in Python, and +inf exceeds any
+    # floor despite being invalid evidence. Missing values do not imply 1.0.
+    valid_confidence = type(confidence) in (int, float) and 0 <= confidence <= 1
     checks.append(CheckResult(
         "confidence_floor",
-        confidence >= floor,
-        f"confidence {confidence:.2f} vs floor {floor:.2f} for {severity}",
+        valid_confidence and math.isfinite(confidence) and confidence >= floor,
+        f"confidence {confidence:.2f} vs floor {floor:.2f} for {severity}"
+        if valid_confidence else "confidence missing or invalid; expected a number in [0, 1]",
     ))
 
     # 6 — not a duplicate of an open finding
-    twin = _is_duplicate(finding, existing)
+    def valid_cves(row):
+        cves = row.get("related_cves")
+        return cves is None or (isinstance(cves, list) and all(isinstance(ref, str) for ref in cves))
+
+    try:
+        if isinstance(existing, (str, bytes, dict)):
+            raise TypeError("invalid comparison set")
+        comparison = list(existing)
+        valid_comparison = valid_cves(finding) and all(
+            isinstance(row, dict) and valid_cves(row) for row in comparison
+        )
+    except (TypeError, ValueError):
+        valid_comparison = False
+    twin = _is_duplicate(finding, comparison) if valid_comparison else ""
     checks.append(CheckResult(
         "not_duplicate",
-        not twin,
+        valid_comparison and not twin,
+        "duplicate comparison unavailable or malformed" if not valid_comparison else
         f"duplicates open finding {twin}" if twin else "no open twin found",
     ))
 
