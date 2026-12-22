@@ -835,11 +835,17 @@ async def debate_v1(
             degradation_reasons.append("invalid_panel_roster")
         if invalid_confidence:
             degradation_reasons.append("invalid_panel_confidence")
+        debate_id = getattr(collab_result, "debate_id", None)
+        invalid_identity = not isinstance(debate_id, str) or not debate_id.strip()
+        if invalid_identity:
+            debate_id = None
+            degraded = True
+            degradation_reasons.append("invalid_panel_identity")
         advisory_actions: list[ProposedAction] = [] if degraded else [
             ProposedAction(
                 action="apply_debate_consensus",
                 target="system_architect",
-                parameters={"debate_id": collab_result.debate_id},
+                parameters={"debate_id": debate_id},
                 rationale=f"Advisory consensus from {len(agents_used_ids)} participating specialists.",
                 is_executable_command=False,
                 requires_authorization=True,
@@ -856,7 +862,7 @@ async def debate_v1(
             confidence=confidence,
             metadata={
                 "trace_id": trace_id,
-                "debate_id": collab_result.debate_id,
+                "debate_id": debate_id,
                 "deliberation_outcome": collab_result.mode_used,
                 "agents_used": agents_used_ids,
                 "models_used": collab_result.models_used,
@@ -899,6 +905,7 @@ async def debate_v1(
                 "invalid_panel_confidence" if invalid_confidence
                 else "invalid_panel_roster" if invalid_roster
                 else "insufficient_participation" if insufficient_participation
+                else "invalid_panel_identity" if invalid_identity
                 else ("partial_debate" if degraded else None)
             ),
             status="DEGRADED" if degraded else "SUCCESS",
