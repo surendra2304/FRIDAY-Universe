@@ -10,58 +10,64 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-# Instant pre-warmed verified knowledge base for zero-overhead (< 0.05ms) grounding
+# Static documentation references only. These entries do not observe the
+# runtime, the provider fleet, latency, or the owner's current environment.
+_UNOBSERVED_STATUS = (
+    "Current Inference health and readiness are not verified by this static reply. "
+    "GET /health reports local process liveness; GET /ready checks dependency "
+    "readiness. Neither observation has been performed for this answer."
+)
+_DOCUMENTED_UNIVERSE = (
+    "The documented FRIDAY Universe architecture has FRIDAY as the coordinator "
+    "and nine specialist agents: Inference, Memora, Stratex, Forge, Cortex, "
+    "Sentinel, IntelX, Futuris, and VyralX (docs/MASTER_PLAN.md). This is the "
+    "project design, not proof of current deployment or agent readiness."
+)
 INSTANT_GROUNDED_RESPONSES: dict[str, str] = {
     "what is inference": (
-        "Inference is the ultra-low latency, multi-model intelligence and reasoning engine for the FRIDAY Universe. "
-        "It provides real-time LLM inference, collaborative debate consensus, code synthesis for FORGE, security "
-        "analysis for SENTINEL, market intelligence for STRATEX, and strategic advisory for FRIDAY."
+        "Inference is the FRIDAY Universe's multi-model reasoning and advisory "
+        "service. This describes its documented purpose, not a live capability check."
     ),
     "who are you": (
-        "I am Inference, the central intelligence and reasoning engine of the FRIDAY Universe, operating locally "
-        "at http://localhost:8000 to deliver ultra-low latency intelligence across all peer agents."
+        "I am Inference, the reasoning and advisory component of the FRIDAY Universe. "
+        "This static identity reply does not verify which provider, host, or model is serving."
     ),
-    "what is friday universe": (
-        "The FRIDAY Universe is an autonomous multi-agent ecosystem comprising: FRIDAY (Desktop OS / Master Orchestrator), "
-        "Inference (Central Intelligence Engine), FORGE (Autonomous Software Engineering), STRATEX (24/7 Algorithmic Trading), "
-        "SENTINEL (Cybersecurity & Health Sentinel), NEXUS (Continuous Intelligence Hub), MEMORA (Distributed Memory Fabric), "
-        "INTELX (Deep Research Engine), and FUTURIS (Predictive Forecasting Engine)."
-    ),
-    "what is the friday universe": (
-        "The FRIDAY Universe is an autonomous multi-agent ecosystem comprising: FRIDAY (Desktop OS / Master Orchestrator), "
-        "Inference (Central Intelligence Engine), FORGE (Autonomous Software Engineering), STRATEX (24/7 Algorithmic Trading), "
-        "SENTINEL (Cybersecurity & Health Sentinel), NEXUS (Continuous Intelligence Hub), MEMORA (Distributed Memory Fabric), "
-        "INTELX (Deep Research Engine), and FUTURIS (Predictive Forecasting Engine)."
-    ),
+    "what is friday universe": _DOCUMENTED_UNIVERSE,
+    "what is the friday universe": _DOCUMENTED_UNIVERSE,
     "can friday control inference": (
-        "Yes, FRIDAY controls Inference via its authenticated REST API at http://localhost:8000. FRIDAY dispatches "
-        "consultations via POST /v1/friday/ask (single-specialist fast lane), POST /v1/friday/debate (adversarial panel), "
-        "POST /v1/friday/stream (SSE token streaming), and GET /health."
+        "FRIDAY is designed to request advice through authenticated Inference APIs. "
+        "Current access and service readiness have not been checked."
     ),
     "how does friday control inference": (
-        "FRIDAY controls Inference via HTTP/REST endpoints using X-FRIDAY-API-Key or Authorization Bearer tokens. "
-        "Key commands: POST /v1/friday/ask, POST /v1/friday/debate, POST /v1/friday/stream, POST /v1/agent/assist, and GET /health."
+        "The documented FRIDAY integration routes are POST /v1/friday/ask, "
+        "POST /v1/friday/debate, and POST /v1/friday/stream. Use a configured "
+        "service credential. Current access and readiness are unverified."
     ),
     "give commands": (
-        "Commands to control Inference:\n"
-        "1. Fast Consultation: curl -X POST http://localhost:8000/v1/friday/ask -H 'X-FRIDAY-API-Key: <KEY>' -d '{\"question\": \"...\", \"fast_lane\": true}'\n"
-        "2. Real-Time Stream: curl -N -X POST http://localhost:8000/v1/friday/stream -H 'X-FRIDAY-API-Key: <KEY>' -d '{\"question\": \"...\"}'\n"
-        "3. Multi-Agent Debate: curl -X POST http://localhost:8000/v1/friday/debate -H 'X-FRIDAY-API-Key: <KEY>' -d '{\"question\": \"...\"}'\n"
-        "4. Inter-Agent Assist: curl -X POST http://localhost:8000/v1/agent/assist -H 'X-FRIDAY-API-Key: <KEY>' -d '{\"caller_agent\": \"forge\", \"task_type\": \"code\", \"prompt\": \"...\"}'\n"
-        "5. System Health: curl http://localhost:8000/health"
+        "Use your configured Inference base URL: POST /v1/friday/ask for advice, "
+        "POST /v1/friday/debate for deliberation, POST /v1/friday/stream for streaming, "
+        "GET /health for process liveness and GET /ready for readiness. "
+        "This is endpoint documentation, not a live check."
     ),
     "is this a website": (
-        "No. Inference is an autonomous backend REST & streaming API service and multi-agent reasoning engine running "
-        "locally at http://localhost:8000. An interactive web UI dashboard is served at http://localhost:8000/ui."
+        "Inference is primarily an API service for model reasoning and advisory work. "
+        "A deployed UI or hostname cannot be established from this static reply."
     ),
     "what agents exist": (
-        "The active specialist agents in Inference include: Trading Analyst, System Architect, Code Generator, "
-        "Debugger, Code Reviewer, Security Analyst, Data Analyst, Fact Checker, Strategist, Critic, and Researcher."
+        "Inference exposes specialist roles through its registered catalogue; "
+        "GET /status lists the process's recorded roles. No active specialist or "
+        "provider has been checked for this static reply."
     ),
-    "status": "Inference is healthy, fully pre-warmed, and operating at ultra-lowest latency.",
-    "health": "Inference is healthy, operational, and pre-warmed on port 8000.",
-    "ping": "pong (Inference ultra-low latency response in < 0.05ms)",
+    "status": _UNOBSERVED_STATUS,
+    "health": _UNOBSERVED_STATUS,
+    "health check": _UNOBSERVED_STATUS,
+    "current health": _UNOBSERVED_STATUS,
+    "current status": _UNOBSERVED_STATUS,
+    "are you healthy": _UNOBSERVED_STATUS,
+    "are you operational": _UNOBSERVED_STATUS,
+    "ping": "pong — this local reply does not verify provider reachability or dependency readiness.",
 }
+
 
 
 class MultiLevelCache:
@@ -82,14 +88,12 @@ class MultiLevelCache:
         return " ".join(cleaned.split())
 
     def get_grounded_answer(self, question: str) -> str | None:
-        """Checks if a question matches any pre-warmed instant grounding knowledge entry."""
-        cq = self.clean_query(question)
-        if cq in INSTANT_GROUNDED_RESPONSES:
-            return INSTANT_GROUNDED_RESPONSES[cq]
-        for k, v in INSTANT_GROUNDED_RESPONSES.items():
-            if cq == k or (len(k) > 6 and k in cq):
-                return v
-        return None
+        """Match complete normalized reference queries only, never substrings.
+
+        A compound prompt might ask for a live check or include a negation;
+        answering it with a static identity/topology paragraph is not evidence.
+        """
+        return INSTANT_GROUNDED_RESPONSES.get(self.clean_query(question))
 
     @staticmethod
     def hash_query(

@@ -18,7 +18,7 @@ from app.providers.errors import TimeoutError as ProviderTimeoutError
 from app.providers.gateway import model_gateway
 from app.providers.unified_manager import UnifiedExecutionRequest, unified_provider_manager
 from app.security.prompt_isolation import scrub_credentials
-from app.utils.confidence import CURATED_ENTRY_CONFIDENCE, UNVERIFIED_MODEL_CONFIDENCE
+from app.utils.confidence import UNVERIFIED_MODEL_CONFIDENCE
 from app.utils.errors import correlation_id, internal_error
 from app.utils.ids import generate_task_id
 from app.utils.logger import logger
@@ -162,8 +162,9 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
     if not request.question.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
-    # 0. Check Instant Grounding Knowledge Base (< 0.05ms)
-    if not request.no_cache:
+    # Static documentation only; a request with context must not be shadowed.
+    started = time.perf_counter()
+    if not request.no_cache and not request.context_data:
         grounded_ans = perf_cache.get_grounded_answer(request.question)
         if grounded_ans:
             return FridayResponse(
@@ -171,13 +172,13 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
                 run_id="instant_grounding",
                 answer=grounded_ans,
                 mode_used="instant_grounding",
-                confidence=CURATED_ENTRY_CONFIDENCE,
+                confidence=0.0,  # no empirical confidence measurement was performed
                 unresolved_disagreements=[],
-                key_evidence=["Ecosystem core topology verification"],
-                agents_used=["system_architect"],
-                models_used=["instant-knowledge-core"],
-                latency_seconds=0.0001,
-                total_tokens=len(grounded_ans.split()),
+                key_evidence=[],
+                agents_used=[],
+                models_used=[],
+                latency_seconds=time.perf_counter() - started,
+                total_tokens=0,
                 provenance={
                     "caller_id": request.caller_id,
                     "platform": "Inference",
@@ -185,6 +186,10 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
                     "cached": True,
                     "cache_tier": "L0_INSTANT_GROUNDING",
                     "fast_lane": True,
+                    "evidence_class": "static_reference",
+                    "live_verified": False,
+                    "provider_called": False,
+                    "confidence_class": "not_measured",
                 },
             )
 
