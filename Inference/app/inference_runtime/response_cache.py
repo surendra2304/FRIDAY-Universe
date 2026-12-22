@@ -322,6 +322,7 @@ class SafeResponseCache:
         namespace: str,
         spec: TemplateSpec,
         slots: Mapping[str, Any],
+        payload: Mapping[str, Any],
         context_class: ContextClass,
         context_fingerprint: str,
     ) -> str | None:
@@ -332,6 +333,22 @@ class SafeResponseCache:
         semantic_slots = {
             k: v for k, v in dict(slots).items() if k not in spec.invariant_slots
         }
+        # Template slot invariance must not waive the generation contract.
+        contract = {
+            key: payload[key] for key in (
+                "model", "max_tokens", "max_completion_tokens",
+                "schema", "response_schema", "capabilities", "temperature",
+                "top_p", "stop",
+            ) if key in payload
+        }
+        extra = payload.get("extra")
+        if isinstance(extra, Mapping):
+            contract["extra_generation"] = {
+                key: extra[key] for key in (
+                    "max_tokens", "max_completion_tokens", "max_output_tokens",
+                    "top_p", "stop", "response_format", "tools", "tool_choice",
+                ) if key in extra
+            }
         ctx_part = "-" if context_class is ContextClass.PUBLIC else context_fingerprint
         return "|".join(
             (
@@ -343,6 +360,7 @@ class SafeResponseCache:
                 f"tpl={spec.template_id}@{spec.version}",
                 f"tgen={self._template_generations.get(spec.template_id, 0)}",
                 f"slots={_sha(semantic_slots)}",
+                f"contract={_sha(contract)}",
             )
         )
 
@@ -384,6 +402,7 @@ class SafeResponseCache:
                         namespace=namespace,
                         spec=spec,
                         slots=template_slots or {},
+                        payload=payload,
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
                     )
@@ -453,6 +472,7 @@ class SafeResponseCache:
                         namespace=namespace,
                         spec=spec,
                         slots=template_slots or {},
+                        payload=payload,
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
                     )

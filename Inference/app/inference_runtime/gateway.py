@@ -109,6 +109,30 @@ class HardenedGateway:
             "stochastic": stochastic,
         }
 
+    @staticmethod
+    def _cache_contract_matches(request: CompletionRequest, result: CompletionResult) -> bool:
+        # Keep the real provider/model receipt; never relabel a cached answer.
+        if not isinstance(result.model, str) or not result.model.strip():
+            return False
+        if request.model not in ("", "auto") and result.model != request.model:
+            return False
+        limits = [request.max_tokens] if request.max_tokens is not None else []
+        for name in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
+            value = request.extra.get(name)
+            if value is not None:
+                limits.append(value)
+        if limits:
+            tokens = result.completion_tokens
+            # Missing/default zero usage for nonempty text does not prove
+            # compliance with an explicit output budget.
+            if (
+                any(type(limit) is not int or limit < 1 for limit in limits)
+                or type(tokens) is not int or tokens < 0 or tokens > min(limits)
+                or (tokens == 0 and bool(result.text))
+            ):
+                return False
+        return True
+
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         # A structured modality is a routing requirement, even when a caller
         # forgot to declare it in ``request.capabilities``. Without this gate,
@@ -141,6 +165,8 @@ class HardenedGateway:
                     cached_fields = dict(lookup.value)
                     cached_fields["cached"] = True
                     cached_result = CompletionResult(**cached_fields)
+                    if not self._cache_contract_matches(request, cached_result):
+                        raise ValueError("cached response does not match the model/token contract")
                     if request.response_schema is not None:
                         validate_json(cached_result.text, dict(request.response_schema))
                 except (TypeError, ValueError, SchemaViolation):
@@ -207,7 +233,7 @@ class HardenedGateway:
 
         result = await self.dedupe.run(dedupe_key, execute_and_account)
 
-        if cache_plan:
+        if cache_plan and self._cache_contract_matches(request, result):
             self.response_cache.store(
                 namespace=cache_plan["namespace"],
                 payload=cache_plan["payload"],
