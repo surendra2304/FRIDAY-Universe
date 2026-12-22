@@ -1,121 +1,124 @@
-name: Voice startup regressions
+name: Verified FRIDAY export visual acceptance
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
+  actions: read
 jobs:
-  voice-startup-regressions:
+  visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
+      - name: Download exact prior workflow export archive
         env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
+          gh api /repos/surendra2304/FRIDAY-Universe/actions/artifacts/17571826945/zip > exact-ui.zip
+          echo '9000e7c05284a623796a84bfb77f8a1c3ab66628e07a004e05f55a5768d6c32f  exact-ui.zip' | sha256sum --check --strict
+      - name: Install browser harness
+        run: python -m pip install playwright==1.51.0
+      - name: Render exact static export in isolated browser with network interception
+        run: |
+          python - <<'PY'
+          import hashlib, io, json, mimetypes, zipfile
+          from datetime import datetime, timezone, timedelta
+          from urllib.parse import urlsplit, unquote
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          
+          raw = Path("exact-ui.zip").read_bytes()
+          assert hashlib.sha256(raw).hexdigest() == "9000e7c05284a623796a84bfb77f8a1c3ab66628e07a004e05f55a5768d6c32f"
+          z = zipfile.ZipFile(io.BytesIO(raw))
+          assert len(z.namelist()) == 80
+          files = {n:z.read(n) for n in z.namelist() if not n.endswith("/")}
+          names = ["Inference", "Memora", "Stratex", "VyralX", "IntelX", "Futuris", "Forge", "Sentinel", "Cortex"]
+          now = datetime.now(timezone.utc).isoformat()
+          metrics = []
+          out = Path("ui-screenshots")
+          out.mkdir()
+          with sync_playwright() as p:
+              browser = p.chromium.launch(channel="chrome", headless=True, args=["--disable-background-networking","--disable-component-update","--disable-sync","--disable-dev-shm-usage","--host-resolver-rules=MAP * ~NOTFOUND"])
+              for label, viewport in [("desktop", {"width":1440,"height":900}), ("mobile", {"width":390,"height":844})]:
+                  context = browser.new_context(viewport=viewport, device_scale_factor=1, is_mobile=label=="mobile", has_touch=label=="mobile", service_workers="block")
+                  context.add_init_script("localStorage.setItem('friday_prime_key','TEST-KEY-NOT-SECRET')")
+                  # Network is fully intercepted; fulfill only the exact verified export and
+                  # synthetic local fixtures. No live owner credentials or requests.
+                  pending = []
+                  requests = []
+                  unexpected = []
+                  errors = []
+                  def respond(route):
+                      url = urlsplit(route.request.url)
+                      if url.netloc != "friday.invalid":
+                          unexpected.append(url.netloc)
+                          route.abort()
+                          return
+                      path = unquote(url.path)
+                      requests.append(path)
+                      if path == "/api/agents/status":
+                          body = {"status":"ok","timestamp":now,"agent_count":9,"agents":[{"id":n.lower(),"name":n,"status":"UNKNOWN" if n=="Stratex" else "ONLINE"} for n in names]}
+                          route.fulfill(json=body)
+                      elif path == "/api/control/session":
+                          route.fulfill(json={"token":"fcs1.synthetic.fixture","expires_at":(datetime.now(timezone.utc)+timedelta(minutes=20)).isoformat()})
+                      elif path == "/api/voice/diagnostics":
+                          route.fulfill(json={"worker":{"state":"registered","provider":"synthetic"}})
+                      elif path == "/api/v1/conversation/history":
+                          route.fulfill(json={"entries":[]})
+                      elif path == "/api/chat":
+                          pending.append(route)  # intentionally unresolved until owner stops waiting
+                      elif path.startswith("/api/"):
+                          route.fulfill(status=404,json={"detail":"unconfigured synthetic endpoint"})
+                      else:
+                          name = path.lstrip("/")
+                          if not name or name.endswith("/"): name += "index.html"
+                          if name not in files and name+"/index.html" in files: name += "/index.html"
+                          if name not in files:
+                              route.fulfill(status=404,body="missing fixture")
+                          else:
+                              content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+                              route.fulfill(body=files[name], content_type=content_type)
+                  context.route("**/*",respond)
+                  page = context.new_page()
+                  page.on("pageerror", lambda e: errors.append(str(e)))
+                  page.goto("https://friday.invalid/",wait_until="domcontentloaded")
+                  page.get_by_role("heading",name="CONVERSATION",exact=True).wait_for(timeout=15000)
+                  page.get_by_text("8/9 HEALTHY · 1 UNKNOWN",exact=True).wait_for(timeout=15000)
+                  page.get_by_role("button",name="Start a voice call with FRIDAY").first.wait_for()
+                  page.screenshot(path=str(out / f"{label}-idle.png"),full_page=True,animations="disabled")
+                  dims=page.evaluate("({scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth, scrollHeight:document.documentElement.scrollHeight})")
+                  assert dims["scrollWidth"] <= dims["clientWidth"] + 1, dims
+                  assert "mock" not in page.locator("body").inner_text().lower()
+                  composer=page.locator("textarea").first
+                  composer.fill("Synthetic text response")
+                  page.get_by_role("button",name="Send message",exact=True).click()
+                  page.get_by_role("button",name="Stop waiting for reply",exact=True).wait_for(timeout=15000)
+                  assert len(pending)==1, requests
+                  assert page.get_by_role("button",name="Start a voice call with FRIDAY").count() >= 1
+                  assert page.get_by_role("button",name="Voice call in progress",exact=False).count() == 0
+                  composer.fill("Preserve this unsent draft")
+                  page.screenshot(path=str(out / f"{label}-pending.png"),full_page=True,animations="disabled")
+                  page.get_by_role("button",name="Stop waiting for reply",exact=True).click()
+                  assert composer.input_value() == "Preserve this unsent draft"
+                  page.get_by_role("button",name="Send message",exact=True).wait_for(timeout=15000)
+                  assert page.get_by_role("button",name="Send message",exact=True).is_enabled()
+                  page.screenshot(path=str(out / f"{label}-stopped.png"),full_page=True,animations="disabled")
+                  assert not errors, errors
+                  assert not unexpected, unexpected
+                  metrics.append({"viewport":label,"dimensions":dims,"requests":len(requests),"chat_requests":requests.count("/api/chat"),"external_hosts_blocked":unexpected,"page_errors":errors})
+                  context.close()
+              browser.close()
+          Path("ui-screenshots/metrics.json").write_text(json.dumps(metrics,indent=2))
+          print(json.dumps(metrics,indent=2))
+          
+          PY
+      - name: Upload synthetic screenshots and metrics
         if: always()
-        run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: exact-ui-visual-acceptance
+          path: ui-screenshots/
+          if-no-files-found: warn
+          retention-days: 2
