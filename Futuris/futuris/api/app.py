@@ -758,50 +758,42 @@ async def health_check() -> JSONResponse:
 @app.head("/ready", include_in_schema=False)
 @app.get("/ready", tags=["Health"])
 async def readiness_check() -> JSONResponse:
-    """Readiness probe: validates active database round-trip connectivity and schema readiness."""
-    from sqlalchemy import text
+    """Bounded readiness; one actual schema round-trip shared with /health.
 
-    from futuris.storage.db import engine, verify_schema
+    Never cancel an in-flight database checkout on timeout or duplicate it
+    with a dialect-specific SELECT. A pending probe is unknown, not evidence
+    that the datastore is disconnected or that its schema is incomplete.
+    """
+    from futuris.storage.db import engine, verify_schema_bounded
 
+    payload: dict[str, Any] = {
+        "status": "not_ready",
+        "service": "futuris",
+        "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
+        "version": __version__,
+        "observed_at": datetime.now(UTC).isoformat(),
+    }
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1;"))
-        storage = await verify_schema()
-        if storage.get("ready"):
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "status": "ready",
-                    "service": "futuris",
-                    "database": "connected",
-                    "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                    "version": __version__,
-                    "observed_at": datetime.now(UTC).isoformat(),
-                },
-            )
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "not_ready",
-                "service": "futuris",
-                "database": "schema_incomplete",
-                "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                "missing": storage.get("missing", []),
-                "observed_at": datetime.now(UTC).isoformat(),
-            },
-        )
+        storage = await verify_schema_bounded(timeout_seconds=2.0)
     except Exception as exc:
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "not_ready",
-                "service": "futuris",
-                "database": "disconnected",
-                "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                "error": type(exc).__name__,
-                "observed_at": datetime.now(UTC).isoformat(),
-            },
-        )
+        payload.update(database="unknown", detail="STORAGE_PROBE_FAILED", error=type(exc).__name__)
+        return JSONResponse(status_code=503, content=payload)
+
+    # The existing storage probe uses a real connection and the database
+    # dialect's schema inspector. It proves a round-trip without extra SQL.
+    if storage.get("pending"):
+        payload.update(database="unknown", detail="STORAGE_CHECK_PENDING")
+    elif storage.get("error"):
+        payload.update(database="unknown", detail="STORAGE_PROBE_FAILED")
+    elif storage.get("ready") is True and not storage.get("missing"):
+        payload.update(status="ready", database="connected", detail="SCHEMA_VERIFIED")
+        payload["observed_at"] = datetime.now(UTC).isoformat()
+        return JSONResponse(status_code=200, content=payload)
+    else:
+        payload.update(database="schema_incomplete", detail="SCHEMA_INCOMPLETE",
+                       missing=storage.get("missing", []))
+    payload["observed_at"] = datetime.now(UTC).isoformat()
+    return JSONResponse(status_code=503, content=payload)
 
 
 @app.get("/status", tags=["Observability"])
