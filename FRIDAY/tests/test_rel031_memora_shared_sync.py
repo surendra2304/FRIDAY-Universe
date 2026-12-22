@@ -76,6 +76,9 @@ class _StubMemoraHandler(BaseHTTPRequestHandler):
         if type(self).mode == "fail":
             self._send(500, b'{"detail": "stub write failure"}')
             return
+        if type(self).mode == "unconfirmed":
+            self._send(200, b'{"status":"success","storage_durable":false}')
+            return
         key = payload.get("idempotency_key")
         if key and key in type(self).stored:
             self._send(201, json.dumps(type(self).stored[key]).encode())
@@ -88,6 +91,8 @@ class _StubMemoraHandler(BaseHTTPRequestHandler):
             "idempotency_key": key,
             "storage_backend": "oracle",
             "storage_durable": True,
+            "owner_agent": "friday",
+            "owner_name": "friday",
         }
         if key:
             type(self).stored[key] = record
@@ -283,5 +288,53 @@ def test_write_timeout_budget_exceeds_generic_timeout(tmp_path):
         # The whole defect class exists because writes were given the
         # generic 3.5s budget; the write budget must stay larger.
         assert client.write_timeout > client.timeout
+    finally:
+        client._executor.shutdown(wait=True)
+
+
+def test_unconfirmed_shared_receipt_preserves_local_until_durable_retry(tmp_path, stub_memora):
+    _StubMemoraHandler.mode = "unconfirmed"
+    client = _client(tmp_path, stub_memora)
+    client.resync_delays = (0.25, 0.25, 0.25, 0.25, 0.25)
+    db_path = str(tmp_path / "rel030.db")
+    try:
+        result = client.record_fact("friday", "for me: my favourite colour is purple")
+        assert result["status"] == "local_only"
+        assert result["sync_error"] == "unconfirmed_durable_receipt"
+        assert _local_rows(db_path)[0][2] == "active"
+        deadline = time.time() + 5
+        while len(_StubMemoraHandler.posts) < 3 and time.time() < deadline:
+            time.sleep(0.05)
+        assert len(_StubMemoraHandler.posts) >= 3
+        assert _local_rows(db_path)[0][2] == "active"
+        _StubMemoraHandler.mode = "ok"
+        while _local_rows(db_path)[0][2] != "superseded" and time.time() < deadline:
+            time.sleep(0.05)
+        assert _local_rows(db_path)[0][2] == "superseded"
+        assert len({post["idempotency_key"] for post in _StubMemoraHandler.posts}) == 1
+        assert next(iter(_StubMemoraHandler.stored.values()))["content_text"] == "My favorite color is purple."
+    finally:
+        client._executor.shutdown(wait=True)
+
+
+def test_recall_deduplicates_complete_color_variants_without_merging_distinct_facts_or_owners(tmp_path, stub_memora):
+    client = _client(tmp_path, stub_memora)
+    try:
+        _StubMemoraHandler.stored = {
+            "one": {"id": "shared-one", "owner_name": "friday", "content_text": "My favorite color is purple."},
+            "two": {"id": "shared-two", "owner_name": "friday", "content_text": "User's favourite colour is purple."},
+            "three": {"id": "shared-three", "owner_name": "friday", "content_text": "My favorite color is green."},
+            "four": {"id": "shared-four", "owner_name": "other", "content_text": "My favorite color is purple."},
+        }
+        client._record_fact_locally("friday", "for me: my favourite colour is purple", "owner_fact", 0.95)
+        client._record_fact_locally("other", "my favorite color is orange", "owner_fact", 0.95)
+        rows = client.recall_memories("friday", "favorite color", limit=10)
+        assert [row["id"] for row in rows] == ["shared-one", "shared-three", "shared-four"]
+        assert len(client.recall_memories("friday", "favorite color", 10, for_mutation=True)) == 5
+        client.remote_enabled = False
+        rows = client.recall_memories("friday", "favorite color", 10)
+        assert len(rows) == 1
+        assert rows[0]["owner_name"] == "friday"
+        assert "purple" in rows[0]["content_text"]
     finally:
         client._executor.shutdown(wait=True)

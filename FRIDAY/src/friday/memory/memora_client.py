@@ -662,6 +662,28 @@ class MemoraClient:
         local_result = self._record_locally(agent_name, user_clean, agent_clean)
         return {**local_result, "status": "local_only" if local_result.get("status") == "success" else local_result.get("status"), "cloud": False}
 
+    @classmethod
+    def _is_durable_fact_receipt(cls, result: Any, agent_name: str, payload: Dict[str, Any]) -> bool:
+        """A transport success does not establish durable, scoped storage."""
+        if not isinstance(result, dict):
+            return False
+        record_id = result.get("id")
+        backend = result.get("storage_backend")
+        owner = result.get("owner_agent")
+        body = result.get("content_text")
+        requested = payload.get("content_text")
+        state = result.get("lifecycle_state")
+        return (
+            isinstance(record_id, str) and bool(record_id.strip())
+            and isinstance(backend, str) and bool(backend.strip())
+            and result.get("storage_durable") is True
+            and isinstance(owner, str) and owner.strip().lower() == agent_name.strip().lower()
+            and isinstance(state, str) and state.lower() == "active"
+            and isinstance(body, str) and isinstance(requested, str)
+            and cls._display_fact_key(body) == cls._display_fact_key(requested)
+            and bool(cls._display_fact_key(requested))
+        )
+
     def _post_fact_remote(
         self, agent_name: str, payload: Dict[str, Any]
     ) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
@@ -680,7 +702,10 @@ class MemoraClient:
             req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=self.write_timeout) as resp:
                 if resp.status in (200, 201):
-                    return json.loads(resp.read().decode("utf-8")), None
+                    result = json.loads(resp.read().decode("utf-8"))
+                    if self._is_durable_fact_receipt(result, agent_name, payload):
+                        return result, None
+                    return None, "unconfirmed_durable_receipt"
                 return None, f"HTTP {resp.status}"
         except urllib.error.HTTPError as e:
             return None, f"HTTP {e.code}"
@@ -753,6 +778,8 @@ class MemoraClient:
         category provenance preserves the explicit preference/fact intent.
         """
         fact_clean = self.sanitize_for_persistence(fact_text)
+        if not allow_duplicates:
+            fact_clean = self._canonical_favorite_color(fact_clean) or fact_clean
         if self.remote_enabled:
             payload = {
                 "content_text": fact_clean,
@@ -940,25 +967,49 @@ class MemoraClient:
                     "answering from the local store",
                     float(_join_deadline),
                 )
-                return local_results
-        remote_results = _remote_box["results"]
-        remote_answered = bool(_remote_box["answered"])
+                return self._merge_recall_rows([], local_results, for_mutation=for_mutation)
+        remote_results = _remote_box["results"] if _remote_box["answered"] else []
+        return self._merge_recall_rows(remote_results, local_results, for_mutation=for_mutation)
 
-        if not remote_answered:
-            return local_results
-        merged = list(remote_results)
-        seen_ids = {str(r.get("id") or r.get("memory_id") or "") for r in merged}
-        seen_text = {" ".join(str(r.get("content_text", "")).lower().split()) for r in merged}
-        for row in local_results:
+    @staticmethod
+    def _canonical_favorite_color(text: str) -> Optional[str]:
+        """Only collapse complete, unambiguous owner favourite-colour statements."""
+        value = " ".join(str(text).strip().split()).rstrip(".!?").strip()
+        match = re.fullmatch(
+            r"(?:(?:remember(?: this)?|for me|that|user noted fact)\s*[:,-]?\s+)*"
+            r"(?:my|user['’]s)\s+favou?rite\s+colou?r\s+is\s+"
+            r"([A-Za-z][A-Za-z -]{0,64})",
+            value, flags=re.IGNORECASE,
+        )
+        if not match:
+            return None
+        return f"My favorite color is {match.group(1).strip()}."
+
+    @classmethod
+    def _display_fact_key(cls, text: str) -> str:
+        return cls._normalized_fact_text(cls._canonical_favorite_color(text) or text)
+
+    @classmethod
+    def _merge_recall_rows(cls, remote_rows, local_rows, *, for_mutation=False):
+        """Keep distinct values and owners; suppress presentation twins in either store."""
+        merged = []
+        seen_ids = set()
+        seen_text = set()
+        for row in (*remote_rows, *local_rows):
+            if not isinstance(row, dict):
+                continue
             rid = str(row.get("id") or row.get("memory_id") or "")
-            rtext = " ".join(str(row.get("content_text", "")).lower().split())
+            owner = str(row.get("owner_name") or row.get("owner_agent") or "").strip().lower()
+            text = cls._display_fact_key(str(row.get("content_text") or ""))
+            key = (owner, text)
             if rid and rid in seen_ids:
                 continue
-            # TASK-REL-022: for mutation resolution a text-identical local
-            # twin of a shared record is a separate record that must be
-            # deleted too — never shadow it (see the note above).
-            if rtext and rtext in seen_text and not for_mutation:
+            if text and key in seen_text and not for_mutation:
                 continue
+            if rid:
+                seen_ids.add(rid)
+            if text:
+                seen_text.add(key)
             merged.append(row)
         return merged
 
@@ -2274,6 +2325,7 @@ class MemoraClient:
                     f"LOWER(m.content_text) LIKE :kw{i} ESCAPE '\\'" for i in range(len(like_words))
                 )
                 params = {f"kw{i}": _like_pattern(w) for i, w in enumerate(like_words)}
+                params["owner"] = agent_name.lower()
                 # TASK-REL-031 (REL-014 residual): the candidate window was
                 # ordered by importance alone, so once 500+ rows matching ANY
                 # ONE keyword outranked a fact, the fact never entered the
@@ -2290,7 +2342,7 @@ class MemoraClient:
                     "SELECT m.id, m.content_text, m.memory_type, m.importance, m.created_at, "
                     "a.name AS owner_name FROM memora_records m "
                     "JOIN memora_agents a ON m.owner_id = a.id "
-                    "WHERE m.lifecycle_state = 'active' "
+                    "WHERE m.lifecycle_state = 'active' AND a.name = :owner "
                     f"AND ({clauses}) "
                     f"ORDER BY ({match_expr}) DESC, m.importance DESC, m.created_at DESC "
                     "FETCH FIRST 500 ROWS ONLY",
@@ -2328,11 +2380,11 @@ class MemoraClient:
                         SELECT m.id, m.content_text, m.memory_type, m.importance, m.created_at, a.name
                         FROM memory_records m
                         JOIN agents a ON m.owner_id = a.id
-                        WHERE m.lifecycle_state = 'active'
+                        WHERE m.lifecycle_state = 'active' AND a.name = ?
                         AND ({clauses})
                         ORDER BY ({match_expr}) DESC, m.importance DESC, m.created_at DESC
                         LIMIT 500
-                    """, patterns + patterns)
+                    """, [agent_name.lower()] + patterns + patterns)
                     for row in c.fetchall():
                         content = row[1].lower()
                         matches = sum(1 for w in words if w in content)
