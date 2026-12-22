@@ -2943,7 +2943,7 @@ def _current_voice_transcript(live, sess, watch, transcript, final, publish_stat
     A listening enum, stale callback or blank transcript cannot declare
     recovery. Genuine retry transcription never claims output speech.
     """
-    if live.get("session") is not sess or live.get("closing"):
+    if live.get("session") is not sess or live.get("closing") or _voice_audio_overloaded(sess):
         return False
     if not isinstance(transcript, str) or not transcript.strip():
         return True
@@ -3228,6 +3228,8 @@ def _new_frame_counters(label: str) -> dict:
         # shed at enqueue by the send-path pacing guard below.
         "plugin_sent_audio_events": 0,
         "plugin_shed_silence_events": 0,
+        "plugin_rejected_overflow_events": 0,
+        "input_overflow": False,
     }
 
 
@@ -3290,12 +3292,14 @@ def _journal_frame_counters(session, reason: str, *, drop: bool = False) -> None
     logger.info(
         "VOICE frame counters [%s]: activity_push_audio=%d "
         "plugin_push_audio=%d plugin_send_audio_events=%d "
-        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d (%s)",
+        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d "
+        "plugin_rejected_overflow_events=%d (%s)",
         counters.get("label"), counters["activity_push_audio"],
         counters["plugin_push_audio"],
         counters["plugin_send_audio_events"],
         counters["plugin_sent_audio_events"],
-        counters["plugin_shed_silence_events"], reason,
+        counters["plugin_shed_silence_events"],
+        counters.get("plugin_rejected_overflow_events", 0), reason,
     )
     if drop:
         _FRAME_COUNTERS.pop(id(session), None)
@@ -3326,14 +3330,12 @@ def _is_audio_client_event(event) -> bool:
 #
 # (1) Pacing. The backlog is visible in the counters themselves
 # (queued minus sent). Once it reaches _SEND_BACKLOG_SHED_FRAMES,
-# an audio event whose PCM carries no energy (below the worker's own
-# _ENERGY_RMS_FLOOR — the floor the dead-input monitor already uses
-# to define "audio energy") is shed at enqueue: it never enters the
-# channel, so the silence backlog cannot grow past the threshold and
-# speech is never stuck behind more than the threshold's worth of
-# queued audio. Speech frames are never shed, and below the
-# threshold nothing changes at all — a healthy send path queues
-# every frame exactly as before. Sheds are counted, not silent.
+# an audio event whose PCM is proven all-zero is shed at enqueue.
+# The presence monitor's RMS floor cannot prove silence: quiet speech
+# can be below it. Nonzero and unknown frames queue until a separate
+# hard limit, at which the input stops explicitly rather than allowing
+# unlimited buffering or falsely claiming that a clipped turn succeeded.
+# Below the soft threshold a healthy path queues every frame.
 #
 # (2) The hop-3b counter. The genai session the plugin is currently
 # connected to (its _active_session) is wrapped lazily — the same
@@ -3353,6 +3355,40 @@ def _is_audio_client_event(event) -> bool:
 # and capping the silence share there bounds a speech frame's wait
 # behind non-speech to ~2 s of drain.
 _SEND_BACKLOG_SHED_FRAMES = 40
+# A full non-silent/unknown queue cannot be safely shortened. Six seconds
+# is already unusable for conversation; reject further input, never replay
+# a possibly clipped request, and report the unknown outcome to the caller.
+_SEND_BACKLOG_HARD_LIMIT = 120
+
+
+def _voice_audio_overloaded(session) -> bool:
+    counters = _frame_counters_for(session)
+    return bool(counters and counters.get("input_overflow"))
+
+
+async def _stop_overflowed_input(session, close, publish_status) -> bool:
+    """Terminate overloaded input before any automatic turn re-ask.
+
+    A preceding request may already have dispatched, so never imply that
+    it failed or can safely be repeated. Return whether this was the
+    overflow path; the caller must exit the watchdog on True.
+    """
+    if not _voice_audio_overloaded(session):
+        return False
+    publish_status("degraded", "Voice input queue overloaded; prior request outcome unknown. Check task history before repeating.")
+    try:
+        closed = await close()
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        closed = False
+    publish_status(
+        "degraded",
+        "Voice input stopped after overload; reconnect. Prior request outcome unknown; check task history before repeating."
+        if closed else
+        "Voice input overloaded; cleanup not confirmed. End the call and reconnect. Prior request outcome unknown; check task history before repeating.",
+    )
+    return True
 
 
 def _send_backlog(counters: dict) -> int:
@@ -3366,21 +3402,30 @@ def _send_backlog(counters: dict) -> int:
 
 
 def _is_silence_audio_event(event) -> bool:
-    """True when an audio client event's PCM carries no energy —
-    RMS below _ENERGY_RMS_FLOOR, the same floor the input monitor
-    uses to stamp "audio energy" (digital silence is ~0; speech at
-    any sane mic gain is far above it). The plugin's audio payload
-    is a genai Blob (``data`` = 16 kHz int16 PCM); a bare bytes
-    payload is read directly. Anything unrecognised is NOT silence
-    (the frame is queued — shedding must never eat a frame it
-    cannot classify)."""
+    """Only verified all-zero, complete int16 PCM is safe to shed.
+
+    RMS below a presence-monitor threshold does not prove silence: weak
+    syllables, consonants and low-gain Telugu/English speech may be nonzero.
+    Unknown encodings and malformed payloads are not silence. The deployed
+    Google plugin uses audio/pcm;rate=16000; bare bytes are retained for the
+    existing PCM-only shim contract.
+    """
     audio = getattr(event, "audio", None)
     data = getattr(audio, "data", None)
     if data is None and isinstance(audio, (bytes, bytearray, memoryview)):
         data = audio
-    if data is None:
+    if not isinstance(data, (bytes, bytearray, memoryview)):
         return False
-    return _frame_rms(data) < _ENERGY_RMS_FLOOR
+    mime = getattr(audio, "mime_type", None)
+    if mime is not None and (
+        not isinstance(mime, str) or mime.split(";", 1)[0].strip().lower() != "audio/pcm"
+    ):
+        return False
+    try:
+        raw = bytes(data)
+    except Exception:
+        return False
+    return bool(raw) and len(raw) % 2 == 0 and not any(raw)
 
 
 def _should_shed_audio_event(counters: dict, event) -> bool:
@@ -3455,6 +3500,9 @@ def _wrap_plugin_session(rt_session, counters: dict) -> bool:
 
         def _counting_send_client_event(event):
             if _is_audio_client_event(event):
+                if counters.get("input_overflow"):
+                    counters["plugin_rejected_overflow_events"] += 1
+                    return None
                 if _should_shed_audio_event(counters, event):
                     # TASK-VOI-024 pacing: the send path is behind
                     # and this frame carries no audio energy — it
@@ -3463,6 +3511,11 @@ def _wrap_plugin_session(rt_session, counters: dict) -> bool:
                     # plugin's _send_client_event returns None, so
                     # the shed is indistinguishable to its caller.
                     counters["plugin_shed_silence_events"] += 1
+                    return None
+                if _send_backlog(counters) >= _SEND_BACKLOG_HARD_LIMIT:
+                    counters["input_overflow"] = True
+                    counters["plugin_rejected_overflow_events"] += 1
+                    logger.error("VOICE input queue overflow: audio stopped; prior request outcome unknown")
                     return None
                 counters["plugin_send_audio_events"] += 1
             _wrap_genai_wire_session(rt_session, counters)
@@ -5348,6 +5401,11 @@ async def entrypoint(ctx: JobContext):
             try:
                 if live["closing"] or live.get("recovering"):
                     continue
+                # Never auto-reask a request after an audio queue overflow.
+                if await _stop_overflowed_input(
+                    live.get("session"), _close_session_when_empty, _session_status
+                ):
+                    return
                 # TASK-FRD-012: delivery watch — late brain results are
                 # delivered into the session and settled results the
                 # model never verbalized are nudged. Runs on healthy

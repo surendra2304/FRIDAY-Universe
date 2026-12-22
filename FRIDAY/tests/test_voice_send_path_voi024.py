@@ -16,11 +16,10 @@ This suite pins the two-part fix in livekit_worker.py:
 
 (1) PACING — once the queued-but-unsent backlog (queued minus
     sent, read off the counters) reaches _SEND_BACKLOG_SHED_FRAMES,
-    an audio event whose PCM carries no energy (below the worker's
-    own _ENERGY_RMS_FLOOR) is shed at enqueue: it never enters the
-    channel, so speech is never stuck behind a growing silence
-    backlog. Speech is never shed; below the threshold nothing
-    changes.
+    an audio event whose PCM is verified all-zero is shed at enqueue.
+    Nonzero weak speech and unknown payloads queue, with explicit
+    overflow instead of silently dropping a syllable indefinitely.
+    Below the threshold nothing changes.
 
 (2) HOP-3B COUNTER — the plugin session's current genai session
     (its _active_session — the same patch point the experiment's
@@ -348,3 +347,108 @@ def test_wire_counter_counts_only_successful_sends():
     _run(_attempt())
     assert genai.attempts == 2
     assert counters["plugin_sent_audio_events"] == 1
+
+
+# ---------- quiet input / explicit overload on the actual SDK event shape ----------
+
+def test_quiet_pcm_is_not_silence_even_below_presence_monitor_floor():
+    from google.genai import types
+    low = array("h", [1, -1, 30, -30, 120, -120, 199, -199] * 100)
+    if sys.byteorder == "big":
+        low.byteswap()
+    quiet = low.tobytes()
+    assert 0 < w._frame_rms(quiet) < w._ENERGY_RMS_FLOOR
+    actual = types.LiveClientRealtimeInput(audio=types.Blob(data=quiet, mime_type="audio/pcm;rate=16000"))
+    counters = w._new_frame_counters("low gain")
+    plugin = _FakePluginSession(_FakeGenaiSession())
+    assert w._wrap_plugin_session(plugin, counters)
+    for _ in range(w._SEND_BACKLOG_SHED_FRAMES):
+        plugin._send_client_event(_audio_event(_SILENCE_PCM))
+    plugin._send_client_event(actual)
+    assert plugin.queued[-1] is actual
+    assert plugin.queued[-1].audio.data == quiet
+    assert counters["plugin_shed_silence_events"] == 0
+
+
+def test_malformed_or_unknown_audio_is_never_identified_as_zero_pcm():
+    from google.genai import types
+    for raw in (b"", bytes(1), bytes(3)):
+        assert not w._is_silence_audio_event(types.LiveClientRealtimeInput(
+            audio=types.Blob(data=raw, mime_type="audio/pcm;rate=16000")
+        ))
+    assert not w._is_silence_audio_event(types.LiveClientRealtimeInput(
+        audio=types.Blob(data=_SILENCE_PCM, mime_type="audio/opus")
+    ))
+    assert w._is_silence_audio_event(types.LiveClientRealtimeInput(
+        audio=types.Blob(data=_SILENCE_PCM, mime_type="audio/pcm;rate=16000")
+    ))
+
+
+def test_nonzero_queue_hard_limit_stays_bounded_and_never_resumes_clipped_turn():
+    from google.genai import types
+    weak = types.LiveClientRealtimeInput(
+        audio=types.Blob(data=_speech_pcm(17), mime_type="audio/pcm;rate=16000")
+    )
+    counters = w._new_frame_counters("adverse transport")
+    genai = _FakeGenaiSession()
+    plugin = _FakePluginSession(genai)
+    assert w._wrap_plugin_session(plugin, counters)
+    for _ in range(w._SEND_BACKLOG_HARD_LIMIT + 5):
+        plugin.push_audio(weak)
+    assert len(plugin.queued) == w._SEND_BACKLOG_HARD_LIMIT
+    assert counters["input_overflow"] is True
+    assert counters["plugin_rejected_overflow_events"] == 5
+    assert counters["plugin_shed_silence_events"] == 0
+    # Even after the wire drains, this turn was clipped and cannot resume.
+    async def drain():
+        for event in plugin.queued:
+            await genai.send_realtime_input(audio=event.audio)
+    _run(drain())
+    plugin.queued.clear()
+    assert w._send_backlog(counters) == 0
+    plugin.push_audio(weak)
+    assert plugin.queued == []
+    assert counters["plugin_rejected_overflow_events"] == 6
+
+
+def test_overflow_stops_roomio_without_reask_and_rejects_partial_transcript():
+    sess = object()
+    counters = w._new_frame_counters("overload")
+    w._register_frame_counters(sess, counters)
+    events = []
+    async def close():
+        events.append("close")
+        return True
+    def publish(state, detail):
+        events.append((state, detail))
+    try:
+        assert _run(w._stop_overflowed_input(sess, close, publish)) is False
+        assert events == []
+        counters["input_overflow"] = True
+        watch = w._new_input_watch()
+        assert not w._current_voice_transcript(
+            {"session":sess}, sess, watch, "incomplete", True, publish, now=1.0
+        )
+        assert watch["last_transcript_ts"] is None
+        assert _run(w._stop_overflowed_input(sess, close, publish)) is True
+        assert events[0][0] == "degraded" and events[1] == "close"
+        assert "outcome unknown" in events[2][1] and "reconnect" in events[2][1]
+        assert "check task history" in events[2][1].lower()
+    finally:
+        w._FRAME_COUNTERS.pop(id(sess), None)
+
+
+def test_overflow_uncertain_cleanup_never_claims_connected_or_closed():
+    sess = object()
+    counters = w._new_frame_counters("overload failed close")
+    counters["input_overflow"] = True
+    w._register_frame_counters(sess, counters)
+    statuses = []
+    async def close():
+        return False
+    try:
+        assert _run(w._stop_overflowed_input(sess, close, lambda a,b:statuses.append((a,b))))
+        assert all(state == "degraded" for state, _ in statuses)
+        assert "cleanup not confirmed" in statuses[-1][1]
+    finally:
+        w._FRAME_COUNTERS.pop(id(sess), None)
