@@ -485,3 +485,28 @@ def test_existing_checkpoint_store_moved_inside_project_is_rejected(project, ope
     assert undone.modified == ["main.py"]
     assert diff_since_checkpoint(proj, store, cp.id).is_clean
     assert [item.id for item in list_checkpoints(store)] == [cp.id]
+
+
+def test_checkpoint_identity_mismatch_is_not_a_valid_rollback(project):
+    proj, store = project
+    first = create_checkpoint(proj, store, "first")
+    _write(proj, "main.py", "newer checkpoint")
+    second = create_checkpoint(proj, store, "second")
+    _write(proj, "main.py", "current unsaved edit")
+    _write(proj, "new.py", "uncommitted work")
+    before = project_snapshot(proj)
+    location = store / first.id
+    other = store / second.id
+    saved = store / "temporary-moved-checkpoint"
+    location.rename(saved)
+    other.rename(location)
+    # The files and manifest agree internally, but this is the other checkpoint.
+    assert not any(cp.id == first.id for cp in list_checkpoints(store))
+    for operation in (diff_since_checkpoint, rollback):
+        with pytest.raises(CheckpointError, match="identity mismatch"):
+            operation(proj, store, first.id)
+        assert project_snapshot(proj) == before
+    location.rename(other)
+    saved.rename(location)
+    assert rollback(proj, store, first.id).modified == ["main.py"]
+    assert diff_since_checkpoint(proj, store, first.id).is_clean

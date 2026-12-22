@@ -126,6 +126,8 @@ def _next_checkpoint_id(store_root: Path) -> str:
 
 
 def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
+    if not isinstance(checkpoint_id, str) or re.fullmatch(r"[0-9]{4,}", checkpoint_id) is None:
+        raise CheckpointError("invalid checkpoint identity")
     manifest_path = _store_dir(store_root, checkpoint_id) / "manifest.json"
     if not manifest_path.is_file():
         raise CheckpointError(f"unknown checkpoint: {checkpoint_id}")
@@ -136,11 +138,14 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
     files = manifest.get("files") if isinstance(manifest, dict) else None
     if (
         not isinstance(manifest, dict)
+        or type(manifest.get("version")) is not int
         or manifest.get("version") != 1
         or not isinstance(files, dict)
         or not files
     ):
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest is malformed")
+    if manifest.get("id") != checkpoint_id:
+        raise CheckpointError(f"checkpoint {checkpoint_id} identity mismatch")
     # A checkpoint must describe the same canonical relative file inventory
     # the snapshotter creates. Corruption must be detected before rollback
     # uses a manifest path, and invalid digests must not be listed as usable.
