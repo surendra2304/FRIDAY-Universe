@@ -539,6 +539,17 @@ def _execute_query(
                     execution_time_ms=_elapsed_ms(t0),
                 )
             continue
+        # The caller's result limit also bounds what the receipt can expose.
+        # Refuse inconsistent backend results instead of certifying or returning
+        # extra records; identical duplicates have already been accounted for.
+        if len(recalled) >= limit:
+            return TaskResultModel(
+                task_id=envelope.task_id,
+                target_agent=envelope.target_agent,
+                status="UNAVAILABLE",
+                error="Memory recall returned more distinct records than requested.",
+                execution_time_ms=_elapsed_ms(t0),
+            )
         seen[key] = fingerprint
         recalled.append({
             "id": record_id,

@@ -634,3 +634,38 @@ def test_store_requires_owner_and_scope_provenance(client, test_db, monkeypatch)
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["result"]["owner_agent"] == "forge"
     assert recovered.json()["result"]["scope"] == "private"
+
+
+def test_recall_withholds_excess_distinct_results_and_recovers(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    scope = "memora://forge/fixture"
+
+    def row(record_id):
+        return Row(record=Row(id=record_id, content_text="synthetic only",
+                              namespace=Row(path=scope), memory_type=Row(value="episodic")),
+                   final_score=0.75)
+
+    batches = iter([[row("first"), row("second")], [row("first"), row("first")], [row("first")]])
+    def search(**kwargs):
+        assert kwargs["limit"] == 1
+        return next(batches)
+
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    request = {"action": "recall", "payload": {"query": "synthetic", "limit": 1,
+                                                     "target_namespace_path": scope}}
+    failed = client.post("/v1/task/execute", json=request, headers=headers)
+    assert failed.status_code == 503
+    assert failed.json()["receipt"] is None
+    assert failed.json()["result"] == {}
+    for _ in range(2):
+        recovered = client.post("/v1/task/execute", json=request, headers=headers)
+        assert recovered.status_code == 200
+        body = recovered.json()
+        assert [m["id"] for m in body["result"]["memories"]] == ["first"]
+        assert body["result"]["count"] == body["receipt"]["verification_evidence"]["recalled_count"] == 1
