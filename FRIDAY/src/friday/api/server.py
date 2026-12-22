@@ -3325,7 +3325,8 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     _frd003_t1 = time.perf_counter()
     timeout_s = _chat_timeout_seconds()
     try:
-        result = await asyncio.wait_for(
+        from friday.api.chat_budget import run_bounded
+        result = await run_bounded(
             _dispatch_command(req.command, boss_verified=boss_verified),
             timeout=timeout_s,
         )
@@ -3335,18 +3336,27 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
         )
         result = {
             "reply": (
-                f"That request is still running after {int(timeout_s)} seconds, Boss — "
-                "I have saved your message and stopped waiting on it here. The work may "
-                "still finish in the background; ask me again shortly and I will report "
-                "what came back."
+                f"The request exceeded {int(timeout_s)} seconds. I stopped waiting and "
+                "requested cancellation. A remote action may already have been dispatched; "
+                "its outcome is unknown. I will not retry it automatically. Verify its status before repeating."
             ),
             "metadata": {
                 "success": False,
                 "timeout": True,
                 "error": "chat_timeout",
                 "timeout_seconds": timeout_s,
+                "outcome_unknown": True,
+                "automatic_retry": False,
             },
         }
+    except asyncio.CancelledError:
+        from friday.api.chat_budget import observe_background
+        observe_background(asyncio.create_task(_finalize_conversation_entry(
+            entry, friday_reply="Request interrupted; dispatch outcome unknown. No automatic retry.",
+            status="failed", agents_involved=[],
+            metadata={"outcome_unknown": True, "automatic_retry": False},
+        )))
+        raise
     except Exception:
         await _finalize_conversation_entry(
             entry, friday_reply="", status="failed", agents_involved=[], metadata={"dispatch_exception": True}
@@ -3593,7 +3603,10 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     # only the existing proposal/review pipeline; no approval or apply is done.
     from friday.autonomous.owner_capabilities import (
         inventory_reply, match_inventory, match_repair_request, repair_request_reply,
+        match_revision_request, revision_reply,
     )
+    if match_revision_request(raw_cmd):
+        return await revision_reply()
     _inventory_scopes = match_inventory(raw_cmd)
     if _inventory_scopes:
         return await inventory_reply(agent, fleet_client, repair_loop, _inventory_scopes)
@@ -5389,7 +5402,7 @@ def _memory_consolidation_intent(cmd: str) -> bool:
 
 
 @app.post("/api/chat")
-async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access), request: Request = None) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
 
     Owner decision (2026-11-10 IST) made the chat surface public and keyless —
@@ -5418,7 +5431,29 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     non-empty ``reply`` as 200. Security refusals (403) and hard crashes (500)
     keep their status codes, and /api/command's pinned contract is untouched.
     """
-    result = await execute_command(CommandRequest(command=req.message), boss_verified=False)
+    from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
+    # Cap the complete interactive HTTP turn, including history persistence.
+    # /api/command retains its longer execution budget for explicit jobs.
+    try:
+        result = await run_bounded(
+            execute_command(CommandRequest(command=req.message), boss_verified=False),
+            timeout=min(_chat_timeout_seconds(), 45.0),
+            disconnected=request.is_disconnected if request else None,
+        )
+    except ChatDisconnected:
+        return JSONResponse(status_code=499, content={"metadata": {
+            "success": False, "disconnected": True, "outcome_unknown": True,
+            "automatic_retry": False,
+        }})
+    except ChatDeadline:
+        return JSONResponse(status_code=200, content={
+            "reply": "This chat timed out. I stopped waiting and requested cancellation. "
+                     "A dispatched action may still have taken effect; its outcome is unknown. "
+                     "I will not retry automatically. You can send a new message now, but verify "
+                     "the previous action before repeating it.",
+            "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
+                         "outcome_unknown": True, "automatic_retry": False},
+        })
     if isinstance(result, Response) and result.status_code == 502:
         try:
             body = json.loads(result.body.decode("utf-8"))

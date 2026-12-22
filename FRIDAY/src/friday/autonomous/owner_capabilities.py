@@ -40,6 +40,36 @@ def match_repair_request(text: str) -> bool:
     return bool(_REPAIR.fullmatch(text.strip()))
 
 
+def match_revision_request(text: str) -> bool:
+    clean = re.sub(r"\b(?:do not|don't|never)\s+(?:change anything|make changes|deploy anything|restart anything)\b", "", text, flags=re.I)
+    return bool(
+        re.search(r"\b(?:git\s+(?:commit|branch|sha|revision)|commit\s+(?:hash|sha)|source revision|deployed revision|commit\b.*\bbranch)\b", clean, re.I)
+        and re.search(r"\b(?:what|which|show|tell|report|check|exact|current|running|deployed)\b", clean, re.I)
+        and not re.search(r"\b(?:create|delete|update|change|edit|deploy|restart|checkout|switch|push|reset|merge)\b", clean, re.I)
+    )
+
+
+def _revision_status() -> str:
+    root = os.getenv("FRIDAY_UNIVERSE_ROOT") or os.getenv("FRIDAY_SELF_REPAIR_REPO") or str(Path(__file__).resolve().parent)
+    try:
+        head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=4, check=True).stdout.strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", head):
+            return "Local Git commit could not be verified. Running process revision is unavailable."
+        branch = subprocess.run(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, timeout=4, check=True).stdout.strip()
+        branch = "detached HEAD" if branch == "HEAD" else branch
+        if not re.fullmatch(r"[A-Za-z0-9_./-]{1,160}|detached HEAD", branch):
+            branch = "unverified"
+    except (OSError, subprocess.SubprocessError):
+        return "Local Git commit/branch could not be verified. Running process revision is unavailable."
+    return f"Local source checkout commit: {head}\nLocal branch: {branch}\nRunning process/deployed revision: unavailable (no verified build identity; checkout alone cannot prove the running code)."
+
+
+async def revision_reply() -> dict[str, Any]:
+    reply = await _safe_thread(_revision_status)
+    return {"reply": reply, "metadata": {"fast_path": True, "read_only": True,
+            "source_revision_check": True, "deployed_revision_verified": False}}
+
+
 def _tool_names(agent: Any) -> set[str] | None:
     try:
         return {str(tool.name) for tool in agent.tools.list_tools() if getattr(tool, "name", None)}
