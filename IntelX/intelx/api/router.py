@@ -133,10 +133,21 @@ def _lookup_claim_ids(value) -> list[str]:
 
 
 def _lookup_citable_sources(sources):
-    return {
-        str(source.id): source for source in sources
-        if isinstance(source.location, str) and source.location.strip()
-    }
+    # A repeated source ID must identify the same location. Conflicting
+    # adapter rows cannot establish a verified citation even if both URLs
+    # look valid. Identical retries remain harmless.
+    by_id = {}
+    conflicts = set()
+    for source in sources:
+        if not isinstance(source.location, str) or not source.location.strip():
+            continue
+        key = str(source.id)
+        prior = by_id.get(key)
+        if prior is not None and prior.location != source.location:
+            conflicts.add(key)
+        else:
+            by_id[key] = source
+    return {key: source for key, source in by_id.items() if key not in conflicts}
 
 
 def _lookup_findings_with_citations(findings, claims, sources):

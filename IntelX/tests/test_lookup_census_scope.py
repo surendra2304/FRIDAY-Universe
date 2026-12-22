@@ -209,3 +209,18 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     assert result["sources"][0]["id"] == str(source.id)
     assert result["sources"][0]["url"] == source.location
     assert result["provenance_chain"][0]["source_url"] == source.location
+
+    # Conflicting records for one source ID cannot establish a citation.
+    conflicting = Row(**(vars(source) | {"location": "https://example.test/other"}))
+    for rows in ([source, conflicting], [conflicting, source]):
+        source_rows[:] = rows
+        response = client.post("/tasks", json=payload)
+        assert response.status_code == 200, response.text
+        outcome = response.json()["result"]
+        assert outcome["citations_count"] == 0
+        assert outcome["sources"] == [] and outcome["provenance_chain"] == []
+        assert outcome["findings_count"] == 1
+    source_rows[:] = [source]
+    recovered = client.post("/tasks", json=payload)
+    assert recovered.status_code == 200
+    assert recovered.json()["result"]["citations_count"] == 1
