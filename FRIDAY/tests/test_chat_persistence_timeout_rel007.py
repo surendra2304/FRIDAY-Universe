@@ -28,7 +28,8 @@ from friday.api.server import app
 
 
 @pytest.fixture()
-def client() -> TestClient:
+def client(monkeypatch) -> TestClient:
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-history-owner-key")
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -42,7 +43,7 @@ def _preserve_history():
 
 
 def _history(client: TestClient) -> list[dict]:
-    resp = client.get("/api/v1/conversation/history", params={"limit": 50})
+    resp = client.get("/api/v1/conversation/history", params={"limit": 50}, headers={"X-FRIDAY-API-Key": "synthetic-history-owner-key"})
     assert resp.status_code == 200
     body = resp.json()
     return body.get("entries") or body.get("history") or body.get("items") or []

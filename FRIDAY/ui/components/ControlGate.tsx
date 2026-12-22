@@ -7,7 +7,7 @@
    Shown when a chat call answers 401: either this browser holds no
    key yet, or the stored key was rejected. The owner pastes the
    control key once; it is stored in this browser's localStorage and
-   never leaves it except in the mint request's header. A successful
+   sent only to same-origin protected history requests and the mint request's header. A successful
    mint starts the background session refresh and hands the
    conversation back. A rejected key is cleared so a stale secret
    never sits in storage.
@@ -62,9 +62,9 @@ export function ControlGate({
     <div className="control-gate" role="group" aria-label="Connect to FRIDAY">
       <p className="control-gate-text">
         {reason === "rejected"
-          ? "FRIDAY refused the stored key, so this browser cannot answer yet."
-          : "FRIDAY needs the owner key in this browser before it can answer."}{" "}
-        Paste it once — it stays in this browser and is never sent anywhere except to mint a short-lived session.
+          ? "FRIDAY refused the stored owner key for this protected request."
+          : "FRIDAY needs the owner key for this protected request."}{" "}
+        Paste it once — it stays in this browser and is sent only to FRIDAY for session minting or private history.
       </p>
       <div className="control-gate-row">
         <input

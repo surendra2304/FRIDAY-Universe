@@ -21,9 +21,8 @@
      -> refresh 5 minutes before the TTL elapses, and retry once
         on a 401 with a freshly minted token.
 
-   The key never leaves the browser's storage except in the mint
-   request's header, and the token — not the key — rides on every
-   chat call. No key is ever logged, rendered, or committed.
+   The key leaves the browser only for same-origin mint and private
+   history/export requests; the token rides on ordinary chat calls. No key is ever logged, rendered, or committed.
 
    This module is window-independent except for storage: fetch,
    storage, base URL and clock are all injectable, so it runs under
@@ -67,7 +66,7 @@ export interface ControlSession {
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type FetchLike = (
   input: string,
-  init?: { headers?: Record<string, string>; cache?: string },
+  init?: { headers?: Record<string, string>; cache?: string; redirect?: "error"; mode?: "same-origin"; credentials?: "same-origin" },
 ) => Promise<{
   ok: boolean;
   status: number;
@@ -187,6 +186,9 @@ export async function mintControlSession(
   const res = await fetchImpl(`${base}${CONTROL_SESSION_MINT_PATH}`, {
     headers: { "x-friday-api-key": key.trim() },
     cache: "no-store",
+    redirect: "error",
+    mode: "same-origin",
+    credentials: "same-origin",
   });
   if (res.status === 401 || res.status === 403) {
     throw new ControlAuthError(

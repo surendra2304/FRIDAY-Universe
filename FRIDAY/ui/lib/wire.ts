@@ -31,6 +31,7 @@ import {
   controlAuthHeaders,
   hasStoredControlKey,
   refreshControlSession,
+  readStoredControlKey,
 } from "./controlSession.ts";
 
 export interface FleetAgent {
@@ -325,11 +326,26 @@ export async function sendChat(message: string, externalSignal?: AbortSignal): P
 }
 
 export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
-  const page = await requestJson<{ entries?: HistoryEntry[] }>(
-    `/api/v1/conversation/history?limit=${limit}`,
-    undefined,
-    { auth: true },
-  );
+  // Private history cannot accept keylessly minted legacy session tokens.
+  // Never use apiBase() here: its ?api= override is user-controlled and must
+  // not receive the browser's owner credential. Relative same-origin URL only;
+  // redirects are not followed, and no response is cached.
+  const key = readStoredControlKey();
+  if (!key) {
+    throw new ControlAuthError("control-auth-required", "The owner key is required to restore saved history.");
+  }
+  const res = await fetch(`/api/v1/conversation/history?limit=${encodeURIComponent(String(limit))}`, {
+    headers: { "X-FRIDAY-API-Key": key },
+    cache: "no-store",
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new ControlAuthError("control-key-rejected", "The owner key was rejected for private history.");
+  }
+  if (!res.ok) await throwForBadResponse(res);
+  const page = await res.json() as { entries?: HistoryEntry[] };
   return Array.isArray(page?.entries) ? page.entries : [];
 }
 

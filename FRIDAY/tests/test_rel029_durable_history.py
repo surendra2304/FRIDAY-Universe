@@ -39,7 +39,8 @@ MARKER_POST = "rel029-marker-after-restart"
 
 
 @pytest.fixture()
-def client() -> TestClient:
+def client(monkeypatch) -> TestClient:
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-history-owner-key")
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -94,7 +95,7 @@ def _simulate_restart() -> None:
 
 
 def _history(client: TestClient) -> list[dict]:
-    resp = client.get("/api/v1/conversation/history", params={"limit": 50})
+    resp = client.get("/api/v1/conversation/history", params={"limit": 50}, headers={"X-FRIDAY-API-Key": "synthetic-history-owner-key"})
     assert resp.status_code == 200
     return resp.json().get("entries") or []
 

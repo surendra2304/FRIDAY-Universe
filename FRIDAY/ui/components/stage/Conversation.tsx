@@ -50,6 +50,8 @@ export function Conversation({
 }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [restored, setRestored] = useState(false);
+  const [historyAccess, setHistoryAccess] = useState<"locked" | "rejected" | "unavailable" | "ready">("ready");
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [waitSeconds, setWaitSeconds] = useState(0);
@@ -70,13 +72,15 @@ export function Conversation({
     if (hasStoredControlKey()) void startControlSessionRefresh();
   }, []);
 
-  /* Restore the durable thread once, on mount. */
+  /* Restore private durable history only after explicit owner authentication. */
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const entries = await fetchHistory(RESTORE_LIMIT);
-        if (cancelled || entries.length === 0) return;
+        if (cancelled) return;
+        setHistoryAccess("ready");
+        if (entries.length === 0) return;
         const restoredBubbles: Bubble[] = [];
         for (const entry of [...entries].reverse()) {
           const at = new Date(entry.timestamp).getTime() || Date.now();
@@ -88,14 +92,19 @@ export function Conversation({
           setBubbles(restoredBubbles.slice(-MAX_BUBBLES));
           setRestored(true);
         }
-      } catch {
-        /* history unreachable → a fresh thread, not an error wall */
+      } catch (error) {
+        if (cancelled) return;
+        if (isControlAuthError(error)) {
+          setHistoryAccess(error.code === "control-key-rejected" ? "rejected" : "locked");
+        } else {
+          setHistoryAccess("unavailable");
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [restoreAttempt]);
 
   /* Unmount only cancels the local wait, never claims to cancel server work. */
   useEffect(() => () => attempts.stop(false), [attempts]);
@@ -212,7 +221,16 @@ export function Conversation({
         )}
       </div>
 
-      {gateReason && <ControlGate reason={gateReason} onConnected={() => setGateReason(null)} />}
+      {historyAccess !== "ready" && !gateReason && (
+        <div className="stream-divider" role="status">
+          {historyAccess === "unavailable" ? "Saved history is unavailable." : "Saved history is private."}{" "}
+          <button type="button" className="control-gate-button"
+            onClick={() => historyAccess === "unavailable" ? setRestoreAttempt((x) => x + 1) : setGateReason(historyAccess === "rejected" ? "rejected" : "required")}>
+            {historyAccess === "unavailable" ? "Retry history" : "Unlock history"}
+          </button>
+        </div>
+      )}
+      {gateReason && <ControlGate reason={gateReason} onConnected={() => { setGateReason(null); setRestoreAttempt((x) => x + 1); }} />}
 
       <form
         className="composer"

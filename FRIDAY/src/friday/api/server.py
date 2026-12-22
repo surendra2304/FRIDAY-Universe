@@ -6147,7 +6147,40 @@ class ConversationEntry(BaseModel):
     metadata: dict[str, Any] = {}
 
 
-@app.get("/api/v1/conversation/history")
+_PRIVATE_HISTORY_HEADERS = {
+    "Cache-Control": "no-store, private, max-age=0",
+    "Pragma": "no-cache",
+    "Vary": "X-FRIDAY-API-Key, Authorization, Origin",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+async def _require_private_history_access(request: Request, response: Response) -> None:
+    """Require the explicit owner key for private conversation reads.
+
+    Legacy control tokens may have been minted keylessly on loopback. They
+    cannot establish owner authentication for these endpoints, including
+    behind a reverse proxy. Existing chat/control behavior is unchanged.
+    """
+    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
+        raise HTTPException(status_code=403, detail="Origin not permitted.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    expected = _control_secret()
+    if not _control_secret_is_usable(expected):
+        raise HTTPException(status_code=503, detail="Private history is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Owner key required for private history.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    for name, value in _PRIVATE_HISTORY_HEADERS.items():
+        response.headers[name] = value
+
+
+@app.get("/api/v1/conversation/history", dependencies=[Depends(_require_private_history_access)])
 async def get_conversation_history(
     limit: int = 50,
     offset: int = 0,
@@ -6202,7 +6235,7 @@ async def get_conversation_history(
     }
 
 
-@app.get("/api/v1/conversation/export")
+@app.get("/api/v1/conversation/export", dependencies=[Depends(_require_private_history_access)])
 async def export_conversation_history(
     format: str = "json",
     date_from: str | None = None,
@@ -6266,24 +6299,24 @@ async def export_conversation_history(
                 "---",
                 ""
             ])
-        if entry.metadata:
-            lines.extend([
-                "**Metadata:**",
-                "```json",
-                json.dumps(entry.metadata, indent=2),
-                "```",
-                ""
-            ])
+            if entry.metadata:
+                lines.extend([
+                    "**Metadata:**",
+                    "```json",
+                    json.dumps(entry.metadata, indent=2),
+                    "```",
+                    ""
+                ])
         return Response(
             content="\n".join(lines),
             media_type="text/markdown",
-            headers={"Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.md"'}
+            headers={**_PRIVATE_HISTORY_HEADERS, "Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.md"'}
         )
 
     # Default to JSON
     return JSONResponse(
         content={"entries": [e.model_dump() for e in filtered]},
-        headers={"Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json"'}
+        headers={**_PRIVATE_HISTORY_HEADERS, "Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json"'}
     )
 
 

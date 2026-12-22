@@ -588,7 +588,8 @@
                 });
 
                 const response = await fetch(`/api/v1/conversation/history?${params}`, {
-                    headers: this._getAuthHeaders()
+                    headers: this._getAuthHeaders(),
+                    cache: 'no-store', credentials: 'same-origin', mode: 'same-origin', redirect: 'error'
                 });
 
                 if (!response.ok) {
@@ -611,7 +612,9 @@
 
             } catch (error) {
                 console.error('Failed to load conversation history:', error);
-                this._showError('Failed to load conversation history');
+                this.entries = [];
+                this.hasMore = false;
+                this._showError('Could not load private history. Connect with the owner key and refresh.');
             } finally {
                 this.isLoading = false;
                 this._updateLoadMoreButton();
@@ -653,7 +656,8 @@
                 });
 
                 const response = await fetch(`/api/v1/conversation/export?${params}`, {
-                    headers: this._getAuthHeaders()
+                    headers: this._getAuthHeaders(),
+                    cache: 'no-store', credentials: 'same-origin', mode: 'same-origin', redirect: 'error'
                 });
 
                 if (!response.ok) {
@@ -1179,9 +1183,12 @@
         }
 
         _getAuthHeaders() {
-            const token = localStorage.getItem('friday_control_token') || 
-                         document.cookie.split('; ').find(row => row.startsWith('friday_control_token='))?.split('=')[1];
-            return token ? { 'X-FRIDAY-Control-Token': token } : {};
+            // History/export require explicit owner authentication, not old
+            // keylessly minted control tokens. Calls use fixed relative URLs.
+            let key = '';
+            try { key = (localStorage.getItem('friday_prime_key') || '').trim(); } catch {}
+            if (!key) throw new Error('Owner key required to access saved history');
+            return { 'X-FRIDAY-API-Key': key };
         }
 
         _normalizeEntry(entry) {
