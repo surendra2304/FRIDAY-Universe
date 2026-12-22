@@ -309,3 +309,25 @@ def test_calibration_analyzer_marks_measured_results():
     assert metrics["calibration_status"] == "measured"
     assert metrics["n_resolved_outcomes"] == 2
     assert 0.0 <= metrics["ece"] <= 1.0
+
+
+def test_futuris_calibration_reports_zero_error_for_perfect_endpoint_probabilities():
+    from futuris.evaluation.calibration import update_calibration_metrics
+
+    result = update_calibration_metrics([0.0, 1.0], [False, True])
+    assert result["calibration_status"] == "measured"
+    assert result["n_resolved_outcomes"] == 2
+    assert result["ece"] == result["ece_score"] == result["brier_score"] == 0.0
+    assert result["reliability_curve"]["bin_counts"][::9] == [1, 1]
+
+
+def test_futuris_calibration_scores_overconfidence_using_issued_probabilities():
+    from futuris.evaluation.calibration import update_calibration_metrics
+
+    # Same occupied probability bin: ECE = abs((0.87 + 0.89) / 2 - 0) = 0.88.
+    result = update_calibration_metrics([0.87, 0.89], [False, False])
+    assert result["calibration_status"] == "measured"
+    assert result["n_resolved_outcomes"] == 2
+    assert result["ece"] == result["ece_score"] == 0.88
+    assert result["brier_score"] == 0.7745
+    assert result["is_calibrated"] is False
