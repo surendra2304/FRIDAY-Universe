@@ -317,9 +317,13 @@ export function VoiceCall({
         const ownsMedia = () => !intentionalEndRef.current
           && (roomRef.current ?? connectingRoomRef.current) === targetRoom;
         let wasSpeaking = false;
+        // Each room owns only the elements it attached. A late unsubscribe
+        // from a replaced room must not detach another room's audio.
+        const ownedAudio = new WeakMap<Track, HTMLAudioElement>();
         const attachAudio = (track: Track) => {
           if (!ownsMedia() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
+          ownedAudio.set(track, element);
           element.setAttribute("data-livekit", "true");
           element.autoplay = true;
           element.setAttribute("playsinline", "true");
@@ -385,7 +389,11 @@ export function VoiceCall({
           }
         });
         targetRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
-          track.detach().forEach((el) => el.remove());
+          const element = ownedAudio.get(track);
+          if (!element) return;
+          ownedAudio.delete(track);
+          track.detach(element);
+          element.remove();
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           // A malformed event is not evidence that speaking has stopped.

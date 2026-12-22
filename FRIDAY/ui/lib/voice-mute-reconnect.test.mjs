@@ -130,7 +130,7 @@ function mediaHarness() {
   const production = body(
     "      const bindRoomMediaHandlers = (targetRoom: Room) => {",
     "\n      };\n\n      let reconnectAttempts",
-  ).replace("(track: Track)", "(track)").replace(" as HTMLAudioElement", "")
+  ).replace("(track: Track)", "(track)").replace(" as HTMLAudioElement", "").replace("new WeakMap<Track, HTMLAudioElement>()", "new WeakMap()")
     .replace(/ as \{[\s\S]*?\n            \};/, ";")
     .replace("(_quality: unknown, participant: unknown)", "(_quality, participant)")
     .replace(/ as\n            \| \{ isLocal[\s\S]*?\| undefined;/, ";");
@@ -160,7 +160,7 @@ function mediaHarness() {
   const fixtureTrack = () => {
     let resolve, reject;
     const element = { isConnected: false, setAttribute() {}, remove() { this.isConnected = false; }, play: () => new Promise((ready, fail) => { resolve = ready; reject = fail; }) };
-    return { kind: "audio", attachedElements: [], attach: () => element, detach: () => [element],
+    return { kind: "audio", attachedElements: [], attach: () => element, detach: (owned) => owned ? owned : [element],
       startPlayback: () => resolve(), failPlay: () => reject(new Error("autoplay blocked")) };
   };
   return { turns, speaking, micSpeaking, mutedRef, blocked, children, roomRef, connectingRoomRef, intentionalEndRef,
@@ -849,4 +849,20 @@ test("malformed speaker batches cannot crash or reset the real activity state", 
   }
   room.emit("ActiveSpeakersChanged", []);
   assert.equal(h.speaking.at(-1), false);
+});
+
+test("an old room's delayed unsubscribe cannot detach the current room's audio", () => {
+  const h = mediaHarness();
+  const original = h.makeRoom(), replacement = h.makeRoom();
+  h.roomRef.current = original;
+  h.roomRef.current = replacement;
+  const current = h.fixtureTrack();
+  replacement.emit("TrackSubscribed", current);
+  assert.equal(h.children.length, 1);
+  assert.equal(h.children[0].isConnected, true);
+  original.emit("TrackUnsubscribed", current);
+  assert.equal(h.children[0].isConnected, true);
+  // The owning room still removes its own element when the track ends.
+  replacement.emit("TrackUnsubscribed", current);
+  assert.equal(h.children[0].isConnected, false);
 });
