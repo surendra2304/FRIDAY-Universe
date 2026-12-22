@@ -37,10 +37,21 @@ _pending_report_read: asyncio.Task | None = None
 class ReadPrincipal:
     name: str | None
     role: str
+    key_id: str | None
+    tenant_id: str | None
+
+
+FRIDAY_CREATOR = "friday-delegation"
 
 
 def _enum_value(value):
     return str(getattr(value, "value", value) or "").upper()
+
+
+def _is_friday_principal(principal: ReadPrincipal) -> bool:
+    return (principal.name == FRIDAY_CREATOR and principal.role == "MEMBER"
+            and principal.tenant_id == "default"
+            and isinstance(principal.key_id, str) and bool(principal.key_id.strip()))
 
 
 def _public_reference(value) -> bool:
@@ -83,15 +94,25 @@ def _utc_stamp(value):
 
 
 async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limit: int = 10, *, now=None) -> dict:
-    """Read the latest authorized completed run and only that run's evidence."""
+    """Read only canonical reports attributable to the dedicated FRIDAY key."""
     query = select(ResearchRun).where(
         ResearchRun.status == RunStatus.COMPLETED,
         ResearchRun.completed_at.is_not(None),
     )
-    if _enum_value(api_key.role) != "ADMIN":
-        if not isinstance(api_key.name, str) or not api_key.name.strip():
-            raise HTTPException(status_code=403, detail="Research identity unavailable")
-        query = query.where(ResearchRun.created_by == api_key.name)
+    if not _is_friday_principal(api_key):
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
+    # Historical rows carry only creator name, not an immutable key ID or tenant.
+    # If two credentials (including revoked historical keys) ever shared that
+    # name, ownership cannot be inferred safely. Never choose one arbitrarily.
+    creators = list((await session.execute(
+        select(ApiKey.id, ApiKey.role, ApiKey.tenant_id, ApiKey.is_active, ApiKey.revoked)
+        .where(ApiKey.name == FRIDAY_CREATOR).limit(2)
+    )).all())
+    if (len(creators) != 1 or creators[0][0] != api_key.key_id
+            or _enum_value(creators[0][1]) != "MEMBER" or creators[0][2] != "default"
+            or creators[0][3] is not True or creators[0][4] is not False):
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
+    query = query.where(ResearchRun.created_by == FRIDAY_CREATOR)
     query = query.order_by(ResearchRun.completed_at.desc(), ResearchRun.id.desc()).limit(1)
     run = (await session.execute(query)).scalars().first()
     if run is None:
@@ -252,12 +273,15 @@ async def latest_research_report(
 ):
     """Bound the caller wait without cancelling a possibly unsafe Oracle checkout."""
     global _pending_report_read
+    principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role),
+                              key_id=api_key.id, tenant_id=api_key.tenant_id)
+    if not _is_friday_principal(principal) or api_key.is_active is not True or api_key.revoked is not False:
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
     if _pending_report_read is not None and not _pending_report_read.done():
         # Never queue more queries or hand a different caller the active
         # caller's result. The outstanding read owns its session and closes
         # it when the driver eventually finishes.
         raise _unavailable("canonical_store_read_in_progress")
-    principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role))
     task = asyncio.create_task(_read_report_in_own_session(principal, limit))
     _pending_report_read = task
     task.add_done_callback(_report_read_finished)

@@ -6,8 +6,8 @@ from sqlalchemy.pool import StaticPool
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from types import SimpleNamespace as NS
-from intelx.db.models import Base, ResearchRun, Source, Document, Chunk, Claim, Evidence, Finding
-from intelx.core.enums import RunStatus, RunOutcome, SourceKind, TrustTier, ClaimType, ClaimOrigin, EvidenceSupportType
+from intelx.db.models import Base, ApiKey, ResearchRun, Source, Document, Chunk, Claim, Evidence, Finding
+from intelx.core.enums import ApiKeyRole, RunStatus, RunOutcome, SourceKind, TrustTier, ClaimType, ClaimOrigin, EvidenceSupportType
 from intelx.api import latest_research as m
 from intelx.core import auth
 from intelx.db import session as sessionmod
@@ -37,14 +37,21 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch):
       assert stmt.is_select, "write attempted"
       return self.db.execute(stmt)
     monkeypatch.setattr(sessionmod, 'get_sessionmaker', lambda: AsyncAdapter)
-    key=NS(role="member",name="friday")
-    app=FastAPI();app.include_router(m.router);app.dependency_overrides[auth.get_friday_api_key]=lambda:key
-    client=TestClient(app,raise_server_exceptions=False)
+    # Real authentication dependency, only synthetic keys in local SQLite.
+    raw="fixture-friday-key"
+    with Session(engine) as db:
+     db.add(ApiKey(id="fixture-key",name=m.FRIDAY_CREATOR,role=ApiKeyRole.MEMBER,
+                   tenant_id="default",key_hash=auth.hash_api_key(raw),is_active=True,revoked=False))
+     db.add(ApiKey(id="other-key",name="other",role=ApiKeyRole.ADMIN,
+                   tenant_id="other-tenant",key_hash=auth.hash_api_key("fixture-other-key"),is_active=True,revoked=False))
+     db.commit()
+    app=FastAPI();app.include_router(m.router)
+    client=TestClient(app,headers={"X-API-Key":raw},raise_server_exceptions=False)
     def read():
      r=client.get("/v1/research/latest");return r,r.json()
     r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and not d["findings"]
     with Session(engine) as db:
-     for id,owner,hours,status in [("old","archive",30,RunStatus.COMPLETED),("new","friday",1,RunStatus.COMPLETED),("other","other",.5,RunStatus.COMPLETED),("pending","friday",0,RunStatus.QUEUED)]:
+     for id,owner,hours,status in [("old","archive",30,RunStatus.COMPLETED),("new",m.FRIDAY_CREATOR,1,RunStatus.COMPLETED),("other","other",.5,RunStatus.COMPLETED),("pending",m.FRIDAY_CREATOR,0,RunStatus.QUEUED)]:
       seed_run(db,id,owner,hours,status)
      seed_claim(db,"old","oldclaim")
      report(db,"old",["oldclaim"])
@@ -64,16 +71,36 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch):
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
     r=client.get("/v1/research/latest?limit=1");assert r.status_code==200 and len(r.json()["findings"])==1 and r.json()["truncated"]
     r=client.get("/v1/research/latest?limit=21");assert r.status_code==422
-    key.role="admin";r,d=read();assert d["run_id"]=="other";key.role="member"
-    key.name="absent";r,d=read();assert d["status"]=="no_evidence";key.name="friday"
-    key.name="archive"
-    r,d=read();assert d["status"]=="stale" and d["run_id"]=="old",d
-    key.name="friday"
+    # Generic ADMIN cannot fetch a different creator's report.
+    foreign=client.get("/v1/research/latest",headers={"X-API-Key":"fixture-other-key"})
+    assert foreign.status_code==403 and "otherclaim" not in foreign.text
+    missing=client.get("/v1/research/latest",headers={"X-API-Key":"fixture-invalid-key"})
+    assert missing.status_code==401
+    for field,bad in [("role",ApiKeyRole.ADMIN),("tenant_id","foreign"),("is_active",False)]:
+     with Session(engine) as db:
+      key=db.get(ApiKey,"fixture-key"); before=getattr(key,field); setattr(key,field,bad);db.commit()
+     r,d=read();assert r.status_code==403 and d["detail"]=="Research identity unavailable"
+     with Session(engine) as db:
+      key=db.get(ApiKey,"fixture-key");setattr(key,field,before);db.commit()
+    # Even a revoked duplicate creator name makes the historical owner ambiguous.
     with Session(engine) as db:
-     seed_run(db,"empty","friday",.1)
+     db.add(ApiKey(id="duplicate-key",name=m.FRIDAY_CREATOR,role=ApiKeyRole.MEMBER,
+                   tenant_id="other-tenant",key_hash=auth.hash_api_key("fixture-duplicate-key"),is_active=False,revoked=True))
+     db.commit()
+    r,d=read();assert r.status_code==403 and d["detail"]=="Research identity unavailable"
+    with Session(engine) as db:
+     db.delete(db.get(ApiKey,"duplicate-key"))
+     db.get(ResearchRun,"new").completed_at=now-timedelta(hours=30);db.commit()
+    r,d=read();assert r.status_code==200 and d["status"]=="stale" and d["run_id"]=="new",d
+    with Session(engine) as db:
+     db.get(ResearchRun,"new").completed_at=now-timedelta(hours=1);db.commit()
+    with Session(engine) as db:
+     seed_run(db,"empty",m.FRIDAY_CREATOR,.1)
      report(db,"empty",["no-claim"]);db.commit()
     r,d=read();assert d["status"]=="no_evidence" and d["run_id"]=="empty" and not d["findings"],d
-    monkeypatch.setattr(sessionmod, 'get_sessionmaker', lambda: (_ for _ in ()).throw(RuntimeError("private details")))
+    # Auth remains functional; canonical read failure is isolated and sanitized.
+    async def broken(*a): raise RuntimeError("private details")
+    monkeypatch.setattr(m, "_read_report_in_own_session", broken)
     r,d=read();assert r.status_code==503 and d["detail"]["status"]=="unavailable" and "private details" not in r.text
     engine.dispose()
     
@@ -92,24 +119,24 @@ async def _exercise_pending_read(monkeypatch, *, cancel_caller):
     monkeypatch.setattr(m, "_pending_report_read", None)
 
     async def read_own_session(principal, limit):
-        calls.append(principal.name)
-        if principal.name == "first-owner":
+        calls.append(principal.key_id)
+        if len(calls)==1:
             started.set()
             try:
                 await release.wait()
             except asyncio.CancelledError:
-                cancelled.append(principal.name)
+                cancelled.append(principal.key_id)
                 raise
             finally:
                 finished.set()
-        return {"status": "ok", "owner_fixture": principal.name}
+        return {"status": "ok", "owner_fixture": principal.key_id}
 
     monkeypatch.setattr(m, "_read_report_in_own_session", read_own_session)
     app = FastAPI()
     app.include_router(m.router)
 
     def identity(request: Request):
-        return NS(role="member", name=request.headers["X-Owner"])
+        return NS(role="member",name=(m.FRIDAY_CREATOR if request.headers["X-Owner"]=="first-owner" else "foreign"),id="fixture-key",tenant_id="default",is_active=True,revoked=False)
     app.dependency_overrides[auth.get_friday_api_key] = identity
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -131,18 +158,20 @@ async def _exercise_pending_read(monkeypatch, *, cancel_caller):
         # A different authorized identity never joins or sees the earlier
         # owner's result, and cannot cause additional Oracle checkouts.
         busy = await client.get("/v1/research/latest", headers={"X-Owner": "second-owner"})
-        assert busy.status_code == 503
-        assert busy.json()["detail"]["reason"] == "canonical_store_read_in_progress"
-        assert "first-owner" not in busy.text and calls == ["first-owner"]
+        assert busy.status_code == 403
+        assert busy.json()["detail"] == "Research identity unavailable"
+        assert "fixture-key" not in busy.text and calls == ["fixture-key"]
+        same = await client.get("/v1/research/latest", headers={"X-Owner": "first-owner"})
+        assert same.status_code == 503 and same.json()["detail"]["reason"] == "canonical_store_read_in_progress"
 
         release.set()
         await asyncio.wait_for(finished.wait(), timeout=1)
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        recovered = await client.get("/v1/research/latest", headers={"X-Owner": "second-owner"})
+        recovered = await client.get("/v1/research/latest", headers={"X-Owner": "first-owner"})
         assert recovered.status_code == 200
-        assert recovered.json() == {"status": "ok", "owner_fixture": "second-owner"}
-        assert not cancelled and calls == ["first-owner", "second-owner"]
+        assert recovered.json() == {"status": "ok", "owner_fixture": "fixture-key"}
+        assert not cancelled and calls == ["fixture-key", "fixture-key"]
 
 
 def test_deadline_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
