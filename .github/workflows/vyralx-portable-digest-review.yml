@@ -102,6 +102,10 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check -r requirements.lock 'pytest==9.2.0'
           python -m pip check
+      - name: Install FFmpeg and fixture fonts on disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
       - name: Run owned synthetic fixture through actual intake and FFmpeg worker
         run: |
           command -v ffmpeg
