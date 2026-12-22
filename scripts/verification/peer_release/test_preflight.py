@@ -27,7 +27,7 @@ class ReleaseTests(unittest.TestCase):
                 "readiness_status": 200, "path_types_checked": True,
                 "writers_quiesced": True, "preserve": copy.deepcopy(c["preserve"]),
                 "packages": copy.deepcopy(c["packages"]), "files": old.copy()}
-        candidate = {"head": p.MANIFEST["integrated_revision"], "clean": True, "files": new}
+        candidate = {"head": c["revision"], "clean": True, "files": new}
         return live, candidate, old, new
 
     def test_both_two_files_exact(self):
@@ -48,13 +48,13 @@ class ReleaseTests(unittest.TestCase):
 
     def test_candidate_git_metadata_refuses_symlink(self):
         agent = "IntelX"
-        head = p.MANIFEST["integrated_revision"]
+        head = p.MANIFEST["agents"]["IntelX"]["revision"]
         with patch.object(p, "git_read", side_effect=[head.encode(), b"", b"120000 blob abc\tIntelX/intelx/api/router.py"]):
             with self.assertRaises(p.Blocked):
                 p.candidate_snapshot(agent, Path("/offline"))
 
     def test_candidate_git_metadata_refuses_dirty(self):
-        head = p.MANIFEST["integrated_revision"]
+        head = p.MANIFEST["agents"]["IntelX"]["revision"]
         with patch.object(p, "git_read", side_effect=[head.encode(), b"?? unexpected"]):
             with self.assertRaises(p.Blocked):
                 p.candidate_snapshot("IntelX", Path("/offline"))
@@ -62,6 +62,12 @@ class ReleaseTests(unittest.TestCase):
     def test_backup_root_must_be_absolute(self):
         with self.assertRaises(p.Blocked):
             p.backup_snapshot("Futuris", Path("relative"))
+
+    def test_prior_integrated_revision_not_valid_for_scoped_intelx(self):
+        live, candidate, _, _ = self.fixture("IntelX")
+        candidate["head"] = p.MANIFEST["agents"]["Futuris"]["integrated_revision"]
+        with self.assertRaises(p.Blocked):
+            p.build_plan("IntelX", candidate, live, now=NOW)
 
     def test_candidate_drift_and_dirty(self):
         for key, value in [("clean", False), ("head", "bogus"), ("files", {"unexpected": "a"})]:

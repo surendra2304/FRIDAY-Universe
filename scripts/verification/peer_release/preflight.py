@@ -31,7 +31,7 @@ def configure_policy(private):
         demand(set(cfg) == required, "private peer metadata missing or extra: " + name)
         demand(isinstance(cfg["preserve"], dict) and bool(cfg["preserve"]), "private preserve map required")
         demand(isinstance(cfg["packages"], dict) and bool(cfg["packages"]), "private package map required")
-    MANIFEST = {"integrated_revision": ALLOWLIST["integrated_revision"], "host": private["host"],
+    MANIFEST = {"host": private["host"],
                 "agents": {name: {**cfg, **ALLOWLIST["agents"][name]}
                            for name, cfg in private["agents"].items()}}
 
@@ -49,7 +49,7 @@ def git_read(root, *args):
 def candidate_snapshot(agent, root):
     cfg = MANIFEST["agents"][agent]
     head = git_read(root, "rev-parse", "HEAD").decode().strip()
-    demand(head in (MANIFEST["integrated_revision"], cfg["revision"]), "unreviewed candidate revision")
+    demand(head in {cfg["revision"], cfg.get("integrated_revision", cfg["revision"])}, "unreviewed candidate revision")
     demand(not git_read(root, "status", "--porcelain", "--untracked-files=all"), "dirty candidate checkout")
     files = {}
     for target in cfg["files"]:
@@ -91,7 +91,7 @@ def build_plan(agent, candidate, live, *, now=None):
     cfg = validate_live(agent, live, now=now)
     old = {p: row["before"] for p, row in cfg["files"].items()}
     new = {p: row["after"] for p, row in cfg["files"].items()}
-    demand(candidate.get("head") in (cfg["revision"], MANIFEST["integrated_revision"])
+    demand(candidate.get("head") in {cfg["revision"], cfg.get("integrated_revision", cfg["revision"])}
            and candidate.get("clean") is True, "candidate unreviewed or dirty")
     match_map(candidate.get("files"), new, "candidate source blobs")
     match_map(live.get("files"), old, "live preimages")

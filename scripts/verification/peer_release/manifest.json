@@ -1,9 +1,8 @@
 {
   "version": 1,
-  "integrated_revision": "d0c2bb4b952b00907188c180ed421877dfebe595",
   "agents": {
     "IntelX": {
-      "revision": "b74f0291b51ed5bdab4e93d197f77b2ba35afb38",
+      "revision": "b77d274cacc740b017c363eebdce15e41ff6794b",
       "files": {
         "intelx/api/router.py": {
           "before": "d69602b171e7c120bc2b90014bb6f939d5712fa7",
@@ -11,7 +10,7 @@
         },
         "intelx/api/latest_research.py": {
           "before": null,
-          "after": "58410223a94583090ed3e70097861cd0d0b4f8c1"
+          "after": "bd18e11acecefb8f03916019478fdcf262b50e77"
         }
       }
     },
@@ -26,7 +25,8 @@
           "before": null,
           "after": "e24f3195c776a866825113e3d40e4969c4eae50a"
         }
-      }
+      },
+      "integrated_revision": "d0c2bb4b952b00907188c180ed421877dfebe595"
     }
   }
 }

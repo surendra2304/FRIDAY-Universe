@@ -50,3 +50,7 @@ Roll out one peer at a time only after a verified healthy baseline; verify the
 new exact hashes, serving identity, health and read-only owner-scoped endpoint
 before considering another. No live data, unit configuration, venv or
 dependency changes are in scope. Never change an unrelated checkout or standby.
+
+IntelX now pins the dedicated creator-scope review revision only. Older V2
+integration must not be accepted for IntelX. Futuris retains its independent
+review pin; this does not authorize a Futuris deployment.
