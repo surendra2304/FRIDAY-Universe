@@ -213,3 +213,48 @@ def test_debate_withholds_consensus_for_invalid_confidence(monkeypatch):
     assert response.json()["status"] == "SUCCESS"
     assert response.json()["confidence"] == 0.75
     assert outcomes[-1]["status_value"] == "completed"
+
+
+def test_debate_requires_a_valid_distinct_participant_roster(monkeypatch):
+    from types import SimpleNamespace as Row
+
+    cases = [
+        ("agent-one", "invalid_panel_roster", []),
+        (None, "invalid_panel_roster", []),
+        (["first", 1, "second"], "invalid_panel_roster", ["first", "second"]),
+        (["first", " first "], "insufficient_participation", ["first"]),
+        ([" first ", "second"], None, ["first", "second"]),
+    ]
+    fixtures = iter(cases)
+    outcomes = []
+
+    async def collaborate(**_kwargs):
+        roster, _, _ = next(fixtures)
+        return Row(final_answer="Useful advisory synthesis.", mode_used="debate", confidence=0.7,
+                   debate_id="fixture-roster", unresolved_disagreements=[], models_used=["fixture-model"],
+                   degraded=False, degradation_reasons=[], agent_coverage={}, failed_agents=[],
+                   participating_agents=roster, key_evidence=[], total_tokens=5)
+
+    async def record(*_args, **kwargs):
+        outcomes.append(kwargs)
+
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+
+    for _, failure, expected_roster in cases:
+        response = client.post("/debate", json={"topic": "Compare the supplied proposals"})
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["failure_state"] == failure
+        assert data["answer"] == "Useful advisory synthesis."
+        assert data["agents_used"] == expected_roster
+        assert data["status"] == ("DEGRADED" if failure else "SUCCESS")
+        assert bool(data["proposed_actions"]) == (failure is None)
+        assert data["authorization_required"] == (failure is None)
+        assert outcomes[-1]["status_value"] == ("degraded" if failure else "completed")

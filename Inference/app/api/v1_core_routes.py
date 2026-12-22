@@ -798,8 +798,14 @@ async def debate_v1(
 
         # One participant may return a useful answer but cannot establish
         # consensus. Count distinct participants, not requested roles.
+        roster = collab_result.participating_agents
+        invalid_roster = not isinstance(roster, (list, tuple))
+        if invalid_roster:
+            roster = []
+        else:
+            invalid_roster = any(not isinstance(agent_id, str) for agent_id in roster)
         agents_used_ids = list(dict.fromkeys(
-            agent_id for agent_id in collab_result.participating_agents
+            agent_id.strip() for agent_id in roster
             if isinstance(agent_id, str) and agent_id.strip()
         ))
         insufficient_participation = len(agents_used_ids) < 2
@@ -810,10 +816,12 @@ async def debate_v1(
             and 0.0 <= supplied_confidence <= 1.0
         )
         confidence = 0.0 if invalid_confidence else supplied_confidence
-        degraded = bool(collab_result.degraded) or insufficient_participation or invalid_confidence
+        degraded = bool(collab_result.degraded) or insufficient_participation or invalid_confidence or invalid_roster
         degradation_reasons = list(collab_result.degradation_reasons)
         if insufficient_participation:
             degradation_reasons.append("insufficient_participation")
+        if invalid_roster:
+            degradation_reasons.append("invalid_panel_roster")
         if invalid_confidence:
             degradation_reasons.append("invalid_panel_confidence")
         advisory_actions: list[ProposedAction] = [] if degraded else [
@@ -878,6 +886,7 @@ async def debate_v1(
             ),
             failure_state=(
                 "invalid_panel_confidence" if invalid_confidence
+                else "invalid_panel_roster" if invalid_roster
                 else "insufficient_participation" if insufficient_participation
                 else ("partial_debate" if degraded else None)
             ),
