@@ -37,6 +37,7 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch):
       assert stmt.is_select, "write attempted"
       return self.db.execute(stmt)
     monkeypatch.setattr(sessionmod, 'get_sessionmaker', lambda: AsyncAdapter)
+    monkeypatch.setattr(auth, 'get_sessionmaker', lambda: AsyncAdapter)
     # Real authentication dependency, only synthetic keys in local SQLite.
     raw="fixture-friday-key"
     with Session(engine) as db:
