@@ -443,3 +443,18 @@ def test_netting_reversal_charges_two_sides_at_boundary():
     assert check["turnover"] == pytest.approx(996)
     assert check["campaigns"] == 2
     assert check["net"] == pytest.approx(2.008)
+
+
+def test_no_savings_for_a_synthetic_jump_at_roll():
+    from entry_quality import net_orders
+    a, b = _roll_pair()
+    b.update(entry=101.)
+    x, y = net_orders([a, b])
+    assert y["carried"] == 0 and x["costs"] == a["costs"]
+    with pytest.raises(ValueError):
+        net_orders([a, a])
+
+
+def test_flat_inventory_matches_zero_turnover():
+    from entry_quality import verify_orders
+    assert verify_orders([]) == dict(orders=0, campaigns=0, turnover=0, net=0, costs=0)
