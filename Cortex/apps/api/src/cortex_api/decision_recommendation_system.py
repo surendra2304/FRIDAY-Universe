@@ -519,6 +519,16 @@ class DecisionRecommendationSystem:
         except (TypeError, ValueError, OverflowError, RecursionError):
             return False
 
+        # A missing observation is not an outcome, even when a success
+        # flag is supplied. Zero and false can be real observations.
+        observed = snapshot["observed_result"]
+        if (
+            observed is None
+            or (isinstance(observed, str) and not observed.strip())
+            or (isinstance(observed, (dict, list)) and not observed)
+        ):
+            return False
+
         with self._outcome_lock:
             for rec in self._recommendations:
                 if rec.recommendation_id != recommendation_id:

@@ -316,3 +316,32 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(report["pending_outcomes"], 1)
                 self.assertEqual(report["recorded_outcomes"], 1)
                 self.assertEqual(report["rejected_requests"], 1)
+
+    async def test_blank_outcomes_do_not_close_pending_decisions(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("Quality")
+        option = state.add_alternative("Option")
+        state.score_alternative(option.alternative_id, criterion.criterion_id, 0.8)
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                first = await client.post(path + "/recommend", json={"problem_statement": "Observe count"})
+                self.assertEqual(first.status_code, 200)
+                rid = first.json()["recommendation_id"]
+                for missing in (None, "", " \t\n", [], {}, ()):
+                    with self.subTest(missing=missing):
+                        self.assertFalse(state.record_outcome(rid, missing, success=True))
+                pending = (await client.get(path + "/report")).json()
+                self.assertEqual((pending["pending_outcomes"], pending["recorded_outcomes"]), (1, 0))
+                self.assertTrue(state.record_outcome(rid, 0, success=False))
+                self.assertTrue(state.record_outcome(rid, 0, success=False))
+                self.assertFalse(state.record_outcome(rid, False, success=False))
+
+                second = await client.post(path + "/recommend", json={"problem_statement": "Observe condition"})
+                self.assertEqual(second.status_code, 200)
+                self.assertTrue(state.record_outcome(second.json()["recommendation_id"], False))
+                recorded = (await client.get(path + "/report")).json()
+                self.assertEqual((recorded["pending_outcomes"], recorded["recorded_outcomes"]), (0, 2))
