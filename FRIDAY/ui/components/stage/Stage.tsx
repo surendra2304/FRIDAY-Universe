@@ -14,6 +14,7 @@ import { Veil, type VeilCommand } from "./Veil";
 import { Sheet } from "./Sheet";
 import { fetchFleet, openActivitySocket, toneFor, type FleetSnapshot } from "@/lib/wire";
 import { getWakeArmedSnapshot, setWakeArmedPref, subscribeWakeArmed } from "@/lib/wakeWord";
+import { wakeBlockMessage } from "@/lib/wakeRecognition";
 
 /* The voice line (LiveKit) and the three sheets are lazy chunks:
    the stage paints and breathes on the small core bundle, and
@@ -386,11 +387,7 @@ export function Stage() {
           onWake={() => linkRef.current?.start()}
           onBlocked={(reason) => {
             setWakeArmedPref(false);
-            setWakeNote(
-              reason === "mic-denied"
-                ? "Wake word off — the browser refused microphone access."
-                : "Wake word off — this browser has no speech recognition.",
-            );
+            setWakeNote(wakeBlockMessage(reason));
           }}
         />
       )}
