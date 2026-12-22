@@ -202,6 +202,14 @@ class CognitiveMixin:
             if conversational_response is not None:
                 return conversational_response
 
+            # Resolve compound peer reads and local history before single-agent
+            # fast paths or model/web routing can consume the request.
+            from friday.agent.read_only_snapshots import maybe_answer_read_only_turn
+
+            read_only_response = maybe_answer_read_only_turn(self, clean_input, start_time)
+            if read_only_response is not None:
+                return read_only_response
+
             # Checklist C12 (batch 3): multi-agent pipelines — chained
             # dispatch ("research X, then draft the script about it") runs
             # BEFORE every single-intent fast path so a chained instruction

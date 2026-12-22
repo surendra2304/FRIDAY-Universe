@@ -245,6 +245,7 @@ export function VoiceCall({
     const roomName = `friday-${suffix}`;
 
     const room = new Room({ adaptiveStream: true, dynacast: true });
+    let accessingMic = false;
     let startupComplete = false;
     let startupFailed = false;
     let startupDisconnected = false;
@@ -457,7 +458,9 @@ export function VoiceCall({
       if (intentionalEndRef.current || startupDisconnected) {
         throw new Error("The line was closed while it was opening.");
       }
+      accessingMic = true;
       await room.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+      accessingMic = false;
       if (intentionalEndRef.current || startupDisconnected) {
         throw new Error("The line dropped while it was opening. Try again.");
       }
@@ -494,11 +497,17 @@ export function VoiceCall({
         return;
       }
       setStatus("error");
-      setMessage(
-        reason.includes("permission") || reason.toLowerCase().includes("denied")
-          ? "Mic permission denied — your browser blocked the microphone. Allow it for this site, then start again."
-          : reason,
-      );
+      const errorName = typeof error === "object" && error !== null && "name" in error ? String(error.name) : "";
+      const lowerReason = reason.toLowerCase();
+      if (accessingMic && (errorName === "NotFoundError" || errorName === "DevicesNotFoundError" || lowerReason.includes("no device") || lowerReason.includes("device not found"))) {
+        setMessage("No microphone detected. Connect or select one, then start again.");
+      } else if (accessingMic && (errorName === "NotReadableError" || errorName === "TrackStartError")) {
+        setMessage("Microphone unavailable. Close other apps using it or select another device, then start again.");
+      } else if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError" || lowerReason.includes("permission") || lowerReason.includes("denied")) {
+        setMessage("Mic permission denied — open the browser's site permissions, allow microphone access, then start again.");
+      } else {
+        setMessage(reason);
+      }
     }
   }
 
@@ -567,7 +576,7 @@ export function VoiceCall({
       {audioBlocked && (
         <p className="voice-note">Your browser is holding the sound back — tap once anywhere, then start again.</p>
       )}
-      <p className="voice-note">The mic stays open for the whole conversation. English and Telugu both work.</p>
+      <p className="voice-note">Your microphone stays active until you mute it or end the call.</p>
     </div>
   );
 }

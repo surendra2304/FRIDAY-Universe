@@ -3403,6 +3403,13 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     for _tool_key in ("forge", "intelx", "futuris", "stratex"):
         if isinstance(meta.get(_tool_key), dict) and _tool_key not in agents_involved:
             agents_involved.append(_tool_key)
+
+    # Deterministic multi-peer reads carry an explicit result per requested
+    # peer, including unavailable legs; retain all participants in history.
+    if meta.get("parallel_snapshot") and isinstance(meta.get("agent_results"), dict):
+        for _peer in ("inference", "stratex", "vyralx"):
+            if _peer in meta["agent_results"] and _peer not in agents_involved:
+                agents_involved.append(_peer)
     
     _frd003_t2 = time.perf_counter()
     # Complete the persist-first conversation entry in place (TASK-REL-007B).
@@ -3513,6 +3520,16 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     _boss_cat = _boss_gate.is_boss_only(raw_cmd)
     if _boss_cat and not boss_verified:
         return _boss_gate.refusal_reply(raw_cmd, _boss_cat)
+
+    # The HTTP/voice command router has several pre-agent fast paths (recall,
+    # direct specialist, and local commands). Route only the bounded read-only
+    # shapes to the brain now, AFTER destructive/injection/owner security gates,
+    # so these requests cannot be swallowed by a single specialist or memory.
+    from friday.agent.read_only_snapshots import match_history_lookup, match_parallel_snapshot
+
+    if match_history_lookup(raw_cmd) or match_parallel_snapshot(raw_cmd):
+        response = await asyncio.to_thread(agent.process_message, raw_cmd)
+        return {"reply": response.content, "metadata": response.metadata}
 
     # =========================================================================
     # A0. Boss Identity Fast-path (owner directive 2026-11-11 IST)
