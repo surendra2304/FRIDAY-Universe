@@ -205,6 +205,14 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
         monkeypatch.setattr(worker, name, value, raising=False)
     monkeypatch.setattr(remix_captions, "get_settings", lambda: settings)
 
+    # Invalid persisted job options must become a terminal render failure,
+    # and cannot retain an old reviewable output path.
+    for bad in ("{broken json", "[]", "null", "false", '"text"'):
+        job.options_json = bad
+        job.output_path = str(renders / "stale.mp4")
+        worker.process_render_job(job.id)
+        assert job.status == "failed" and "render options" in job.error
+        assert not job.output_path and not calls
     options = {"remix_source_video_id": "fixture", "remix_source_sha256": "0" * 64,
                "trim_start_seconds": 0, "trim_end_seconds": 1}
     job.options_json = json.dumps(options)

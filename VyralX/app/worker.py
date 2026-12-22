@@ -514,7 +514,19 @@ def process_render_job(job_id: int) -> None:
         if job is None:
             return
 
-        options = json.loads(job.options_json or "{}")
+        # A retry must never advertise an older review artifact. Malformed
+        # stored options are a failed attempt, not an uncaught worker error.
+        job.output_path = ""
+        try:
+            options = json.loads(job.options_json or "{}")
+            if not isinstance(options, dict):
+                raise ValueError("render options must be an object")
+        except (TypeError, ValueError, RecursionError):
+            job.status, job.error = "failed", "Invalid stored render options; queue a new render"
+            job.completed_at = utcnow()
+            job.updated_at = job.completed_at
+            db.commit()
+            return
         montage_asset_ids = options.get("montage_asset_ids")
 
         if montage_asset_ids and isinstance(montage_asset_ids, list):
