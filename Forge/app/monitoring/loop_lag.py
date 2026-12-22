@@ -21,6 +21,7 @@ the asyncio driver is a thin loop around it.
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import deque
 from typing import Callable
@@ -39,9 +40,14 @@ class LagStats:
         self.wedge_threshold_ms = wedge_threshold_ms
         self.wedge_events = 0
         self.total_samples = 0
+        self.invalid_samples = 0
 
     def record(self, lag_ms: float) -> None:
-        lag = max(0.0, float(lag_ms))
+        lag = float(lag_ms)
+        if not math.isfinite(lag):
+            self.invalid_samples += 1
+            return
+        lag = max(0.0, lag)
         self._samples.append(lag)
         self.total_samples += 1
         if lag > self.wedge_threshold_ms:
@@ -53,6 +59,8 @@ class LagStats:
             return {
                 "samples": 0,
                 "total_samples": self.total_samples,
+                "invalid_samples": self.invalid_samples,
+                "measurement_status": "unknown",
                 "last_ms": None,
                 "mean_ms": None,
                 "p95_ms": None,
@@ -64,8 +72,10 @@ class LagStats:
         return {
             "samples": len(samples),
             "total_samples": self.total_samples,
+            "invalid_samples": self.invalid_samples,
+            "measurement_status": "observed",
             "last_ms": round(self._samples[-1], 3),
-            "mean_ms": round(sum(samples) / len(samples), 3),
+            "mean_ms": round(math.fsum(sample / len(samples) for sample in samples), 3),
             "p95_ms": round(samples[p95_index], 3),
             "max_ms": round(samples[-1], 3),
             "wedge_events": self.wedge_events,
@@ -88,8 +98,11 @@ class LoopLagSampler:
         while True:
             start = self._clock()
             await asyncio.sleep(self.interval_s)
-            drift_ms = (self._clock() - start - self.interval_s) * 1000.0
-            self.stats.record(drift_ms)
+            elapsed = self._clock() - start
+            if not math.isfinite(elapsed) or elapsed < 0.0:
+                self.stats.invalid_samples += 1
+                continue
+            self.stats.record((elapsed - self.interval_s) * 1000.0)
 
     def ensure_started(self) -> bool:
         """Start the sampler on the running loop (idempotent).
