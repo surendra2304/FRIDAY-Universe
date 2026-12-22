@@ -54,13 +54,15 @@ def load_window(root, symbol, year):
                         mark_open=marks.open, mark_high=marks.high, mark_close=marks.close)
 
 
-def evaluate(frame, symbol, stress=False, *, policy=None):
+def evaluate(frame, symbol, stress=False, *, policy=None, extra_bps=0):
+    if not math.isfinite(extra_bps) or extra_bps < 0:
+        raise ValueError("Expected nonnegative execution stress")
     if policy is not None:
-        return _monthly(frame, symbol, stress, policy)
-    return _episode(frame, symbol, stress, CAPITAL, False, [])
+        return _monthly(frame, symbol, stress, policy, extra_bps)
+    return _episode(frame, symbol, stress, CAPITAL, False, [], extra_bps)
 
 
-def _episode(frame, symbol, stress, cash, exit_at_open, marks):
+def _episode(frame, symbol, stress, cash, exit_at_open, marks, extra_bps):
     fields = ["open", "close", "spot_open", "spot_close", "mark_open", "mark_close", "mark_high"]
     prices_array = frame[fields].to_numpy(dtype=float)
     if (frame.empty or not np.isfinite(prices_array).all() or (prices_array <= 0).any()
@@ -74,7 +76,7 @@ def _episode(frame, symbol, stress, cash, exit_at_open, marks):
     if quantity <= 0:
         raise ValueError("No executable lot")
     q = float(quantity)
-    slip = .0006 if stress else .0002
+    slip = (.0006 if stress else .0002) + extra_bps / 10000
     spot_cost, perp_cost = .001 + slip, .0005 + slip
     opening = q * (first.spot_open * spot_cost + first.open * perp_cost)
     collateral = cash - q * first.spot_open - opening
@@ -110,7 +112,7 @@ def _episode(frame, symbol, stress, cash, exit_at_open, marks):
         unwind = bar.mark_close >= 2.5 * first.open
 
 
-def _monthly(frame, symbol, stress, policy):
+def _monthly(frame, symbol, stress, policy, extra_bps):
     if policy not in ("continuous", "filtered") or len(frame) < 181:
         raise ValueError("Unknown rule or insufficient history")
     if (not frame.timestamp.diff().iloc[1:].eq(pd.Timedelta(hours=4)).all()
@@ -144,7 +146,7 @@ def _monthly(frame, symbol, stress, policy):
     minimum = None
     for start, end in windows:
         piece = frame.iloc[start:None if end is None else end + 1]
-        result = _episode(piece, symbol, stress, marks[-1], end is not None, marks)
+        result = _episode(piece, symbol, stress, marks[-1], end is not None, marks, extra_bps)
         entries += 1
         if result["net"] is None:
             return dict(result, entries=entries)
