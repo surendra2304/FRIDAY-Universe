@@ -95,7 +95,7 @@ def select(rows, month, regime):
     return min(scores)[1] if scores else "cash"
 
 
-def load_data(root, symbol):
+def load_data(root, symbol, *, manifest=None):
     from carry_stress import prices
     grid = pd.date_range("2024-01-01", "2026-12-01", freq="4h", tz="UTC", inclusive="left")
     if symbol in DEV:
@@ -103,7 +103,7 @@ def load_data(root, symbol):
         d = pd.concat([loader(root, symbol, y) for y in PERIODS], ignore_index=True)
     else:
         name = "family_replica.json" if symbol in REPLICA else "family_holdout.json"
-        manifest = Path(__file__).with_name(name)
+        manifest = manifest or Path(__file__).with_name(name)
         d = load_archive(root, symbol, manifest).reset_index(drop=True)
         entries = json.loads(manifest.read_text())[symbol]["markPriceKlines"]
         d["mark_open"] = prices(root / "markPriceKlines", entries, grid).open
@@ -139,7 +139,7 @@ def candidates(job):
     return result
 
 
-def score(rows, panel=HOLD):
+def score(rows, panel=HOLD, *, lower_quantile=.025):
     by_time = {}
     by_symbol = dict.fromkeys(panel, 0.)
     years = {2025: 0., 2026: 0.}
@@ -174,7 +174,7 @@ def score(rows, panel=HOLD):
     rng = np.random.default_rng(115)
     idx = (rng.integers(len(monthly), size=(10000, 8, 1)) + np.arange(3)) % len(monthly)
     samples = np.array(list(monthly.values()))[idx.reshape(10000, -1)[:, :len(monthly)]]
-    lower = float(np.quantile(samples.mean(axis=1), .025))
+    lower = float(np.quantile(samples.mean(axis=1), lower_quantile))
     gates = dict(years=min(years.values()) > 0, breadth=sum(v > 0 for v in by_symbol.values()) >= 3 * len(panel) / 4,
                  count=len(rows) >= 100, factor=pf is not None and pf >= 1.2,
                  drawdown=drawdown < 5, daily=day_loss < 3, lower_bound=lower > 0)
