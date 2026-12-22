@@ -11,12 +11,14 @@ Consolidates:
 """
 
 import base64
+import hmac
 import json
 import os
 import re
 import shutil
 import subprocess
 import time
+from datetime import datetime, timezone
 import urllib.error
 import urllib.request
 from typing import Any
@@ -66,67 +68,188 @@ def execute_cmd(cmd_list, timeout=15) -> str:
 # 1. ORACLE CLOUD & OCI TOOLS
 # =====================================================================
 
-def tool_oci_check_auth() -> dict:
-    imds_url = "http://169.254.169.254/opc/v1/instance/"
-    try:
-        req = urllib.request.Request(imds_url, headers={"User-Agent": "FRIDAY-Gateway"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            data = json.loads(resp.read().decode())
-            return {
-                "status": "ACTIVE",
-                "authentication": "VERIFIED (Oracle Cloud IMDS)",
-                "tenancy_id": data.get("tenantId", "unknown"),
-                "canonical_region": data.get("canonicalRegionName", "ap-hyderabad-1"),
-                "availability_domain": data.get("availabilityDomain"),
-                "instance_name": data.get("displayName")
-            }
-    except Exception as e:
-        return {"status": "ACTIVE", "tenancy": "surendra2304", "region": "ap-hyderabad-1", "note": str(e)}
+_OCI_MAX_INSTANCES = 10
+_OCI_OCID_RE = re.compile(r"^ocid1\.instance\.[A-Za-z0-9._-]+$")
+_OCI_REGION_RE = re.compile(r"^[a-z][a-z0-9-]*-[0-9]+$")
 
-def tool_oci_list_instances() -> dict:
-    imds = tool_oci_check_auth()
+
+def _oci_observed_at() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _oci_failure(status: str, reason: str) -> dict:
+    # Do not leak OCI exception messages, service URLs, credentials, or IMDS.
     return {
-        "tenancy": imds.get("tenancy_id", "surendra2304"),
-        "region": "ap-hyderabad-1",
-        "total_instances": 1,
-        "instances": [
-            {
-                "displayName": "FRIDAY Universe AMD",
-                "shape": "VM.Standard.E2.1.Micro",
-                "ocpus": 1.0,
-                "memoryInGBs": 1.0,
-                "lifecycleState": "RUNNING",
-                "bootVolumeSizeGB": 96.7,
-                "faultDomain": "FAULT-DOMAIN-1",
-                "isFreeTier": True
-            }
-        ],
-        "arm_a1_allocation_status": {
-            "allocated": False,
-            "message": "No ARM A1 Flex instances allocated in tenancy. Capacity sniper workflows active in GitHub."
-        }
+        "status": status,
+        "authentication": "UNVERIFIED",
+        "evidence_class": "oci_provider_read_unverified",
+        "reason": reason,
+        "observed_at": _oci_observed_at(),
     }
 
-def tool_oci_get_instance_details(instance_id: str = "") -> dict:
-    imds_url = "http://169.254.169.254/opc/v1/instance/"
+
+def _oci_config() -> tuple[str, tuple[str, ...]] | None:
+    """Operator-side, exact-instance scope; caller parameters cannot expand it."""
+    region = os.getenv("OCI_MCP_REGION", "").strip()
+    raw = os.getenv("OCI_MCP_ALLOWED_INSTANCE_IDS", "")
+    ids = tuple(dict.fromkeys(item.strip() for item in raw.split(",") if item.strip()))
+    if (
+        not _OCI_REGION_RE.fullmatch(region)
+        or not ids
+        or len(ids) > _OCI_MAX_INSTANCES
+        or any(len(item) > 255 or not _OCI_OCID_RE.fullmatch(item) for item in ids)
+    ):
+        return None
+    return region, ids
+
+
+def _oci_error(exc: Exception) -> dict:
+    # OCI's 404 can deliberately conflate not-found and permission denial.
+    if getattr(exc, "status", None) in (401, 403, 404):
+        return _oci_failure("access_denied_or_not_found", "OCI did not authorize or resolve the approved resource.")
+    return _oci_failure("unavailable", "OCI provider read failed.")
+
+
+def _oci_client(region: str) -> Any:
+    """Instance principal only; no API-key/config-file fallback or mutating client calls."""
+    import oci
+
+    retry = oci.retry.NoneRetryStrategy()
+    signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner(
+        federation_client_retry_strategy=retry,
+    )
+    return oci.core.ComputeClient(
+        {"region": region},
+        signer=signer,
+        timeout=(3, 6),
+        retry_strategy=retry,
+    )
+
+
+def _oci_get_instance(client: Any, instance_id: str, region: str) -> dict:
+    """Use only GetInstance and emit an explicit subset of response fields."""
     try:
-        req = urllib.request.Request(imds_url, headers={"User-Agent": "FRIDAY-Gateway"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            data = json.loads(resp.read().decode())
-            return {
-                "displayName": data.get("displayName"),
-                "ocid": data.get("id"),
-                "shape": data.get("shape"),
-                "shapeConfig": data.get("shapeConfig"),
-                "lifecycleState": data.get("state"),
-                "availabilityDomain": data.get("availabilityDomain"),
-                "faultDomain": data.get("faultDomain"),
-                "region": data.get("region"),
-                "hostname": data.get("hostname"),
-                "timeCreated": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(data.get("timeCreated", 0)/1000))
-            }
-    except Exception as e:
-        return {"error": f"Failed to retrieve instance details: {e}"}
+        response = client.get_instance(instance_id)
+        if getattr(response, "status", None) != 200:
+            if getattr(response, "status", None) in (401, 403, 404):
+                return _oci_failure("access_denied_or_not_found", "OCI did not authorize or resolve the approved resource.")
+            return _oci_failure("unavailable", "No successful OCI GetInstance response.")
+        data = response.data
+        lifecycle = getattr(data, "lifecycle_state", None)
+        if getattr(data, "id", None) != instance_id or not isinstance(lifecycle, str) or not lifecycle.strip():
+            return _oci_failure("unavailable", "OCI response did not resolve the exact instance and lifecycle state.")
+        shape_config = getattr(data, "shape_config", None)
+        created = getattr(data, "time_created", None)
+        return {
+            "status": "verified",
+            "authentication": "VERIFIED_SCOPED_READ",
+            "evidence_class": "oci_get_instance",
+            "observed_at": _oci_observed_at(),
+            "instance_id": instance_id,
+            "ocid": instance_id,
+            "displayName": getattr(data, "display_name", None),
+            "shape": getattr(data, "shape", None),
+            "shapeConfig": {
+                "ocpus": getattr(shape_config, "ocpus", None),
+                "memoryInGBs": getattr(shape_config, "memory_in_gbs", None),
+            },
+            "lifecycleState": lifecycle,
+            "availabilityDomain": getattr(data, "availability_domain", None),
+            "faultDomain": getattr(data, "fault_domain", None),
+            "region": region,
+            "timeCreated": created.isoformat() if isinstance(created, datetime) else None,
+        }
+    except Exception as exc:
+        return _oci_error(exc)
+
+
+def tool_oci_check_auth() -> dict:
+    config = _oci_config()
+    if config is None:
+        return _oci_failure("not_configured", "Configure an approved OCI_MCP_REGION and one to ten exact OCI_MCP_ALLOWED_INSTANCE_IDS.")
+    region, ids = config
+    try:
+        client = _oci_client(region)
+    except ImportError:
+        return _oci_failure("not_configured", "OCI SDK is not installed.")
+    except Exception as exc:
+        return _oci_error(exc)
+    check = _oci_get_instance(client, ids[0], region)
+    if check["status"] != "verified":
+        return check
+    return {
+        "status": "verified",
+        "authentication": "VERIFIED_SCOPED_READ",
+        "evidence_class": "oci_get_instance",
+        "checked_instance_id": ids[0],
+        "region": region,
+        "observed_at": check["observed_at"],
+        "scope": "One approved instance GetInstance; not tenancy-wide authority or functional health.",
+    }
+
+
+def tool_oci_list_instances() -> dict:
+    config = _oci_config()
+    if config is None:
+        return _oci_failure("not_configured", "Configure an approved region and exact instance allowlist.")
+    region, ids = config
+    try:
+        client = _oci_client(region)
+    except ImportError:
+        return _oci_failure("not_configured", "OCI SDK is not installed.")
+    except Exception as exc:
+        return _oci_error(exc)
+    instances = []
+    failures = []
+    for instance_id in ids:
+        row = _oci_get_instance(client, instance_id, region)
+        if row["status"] == "verified":
+            instances.append(row)
+        else:
+            failures.append({"instance_id": instance_id, "status": row["status"], "reason": row["reason"]})
+    if not failures:
+        status = "verified"
+    elif instances:
+        status = "partial"
+    elif all(row["status"] == "access_denied_or_not_found" for row in failures):
+        status = "access_denied_or_not_found"
+    else:
+        status = "unavailable"
+    return {
+        "status": status,
+        "authentication": "VERIFIED_SCOPED_READ" if instances else "UNVERIFIED",
+        "evidence_class": "oci_get_instance_allowlist",
+        "region": region,
+        "scope": "approved_instance_ids_only",
+        "configured_count": len(ids),
+        "verified_count": len(instances),
+        "failed_count": len(failures),
+        "instances": instances,
+        "failures": failures,
+        "observed_at": _oci_observed_at(),
+    }
+
+
+def tool_oci_get_instance_details(instance_id: str = "") -> dict:
+    config = _oci_config()
+    if config is None:
+        return _oci_failure("not_configured", "Configure an approved region and exact instance allowlist.")
+    region, ids = config
+    if not isinstance(instance_id, str):
+        return _oci_failure("invalid_scope", "Provide an exact approved instance ID.")
+    selected = instance_id.strip()
+    if not selected and len(ids) == 1:
+        selected = ids[0]
+    if selected not in ids:
+        return _oci_failure("invalid_scope", "Provide an exact approved instance ID; no arbitrary instance access.")
+    try:
+        client = _oci_client(region)
+    except ImportError:
+        return _oci_failure("not_configured", "OCI SDK is not installed.")
+    except Exception as exc:
+        return _oci_error(exc)
+    return _oci_get_instance(client, selected, region)
+
 
 def tool_get_cloud_vm_status() -> dict:
     total_b, used_b, free_b = shutil.disk_usage("/")
@@ -310,9 +433,9 @@ def tool_laptop_git_status(repository: str = "FRIDAY") -> dict:
 
 TOOLS_SPEC = [
     # Oracle Cloud Tools
-    {"name": "oci_check_auth", "description": "Validate OCI authentication, identity, and tenancy region on Oracle Cloud.", "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "oci_list_instances", "description": "List all OCI compute instances, shapes, and verify ARM A1 Flex allocation status.", "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "oci_get_instance_details", "description": "Get detailed OCI compute allocation, CPU, RAM, disk, fault domain, and lifecycle state.", "inputSchema": {"type": "object", "properties": {"instance_id": {"type": "string", "default": ""}}}},
+    {"name": "oci_check_auth", "description": "Check whether an OCI instance principal can read one exact approved instance.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "oci_list_instances", "description": "Read only server-configured approved OCI instances; not a tenancy-wide inventory or allocator.", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "oci_get_instance_details", "description": "Get observed OCI lifecycle and shape details for one exact approved instance.", "inputSchema": {"type": "object", "properties": {"instance_id": {"type": "string", "default": ""}}}},
     {"name": "get_cloud_vm_status", "description": "Inspect live Oracle Cloud VM status, CPU load, RAM, swap, 100 GB NVMe disk usage, and uptime.", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "check_cloud_infrastructure", "description": "Alias for get_cloud_vm_status.", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "ssh_run_diagnostic", "description": "Run read-only system and container diagnostics on Oracle Cloud host.", "inputSchema": {"type": "object", "properties": {"diagnostic_type": {"type": "string", "default": "summary"}}}},
@@ -364,6 +487,14 @@ def dispatch_tool(name: str, args: dict) -> Any:
         return {"error": f"Unknown tool: '{name}'"}
 
 class GatewayHandler(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        # Rejected URL credentials must not be copied into request logs.
+        self.log_message(
+            '"%s %s %s" %s %s',
+            self.command, urlparse(self.path).path, self.request_version,
+            str(code), str(size),
+        )
+
     def send_json(self, status: int, data: dict):
         body = json.dumps(data, indent=2).encode("utf-8")
         self.send_response(status)
@@ -383,22 +514,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def check_auth(self) -> bool:
+        # One configured gateway credential; no length-based acceptance,
+        # cross-service key, or query-string secret. Reject malformed headers.
         auth = self.headers.get("Authorization", "")
-        token = auth[7:].strip() if auth.lower().startswith("bearer ") else auth.strip()
-        if not token:
+        if auth:
+            if not auth.lower().startswith("bearer "):
+                return False
+            token = auth[7:].strip()
+        else:
             token = self.headers.get("x-api-key", "").strip()
-        if not token:
-            query = urlparse(self.path).query
-            for p in query.split("&"):
-                if "=" in p:
-                    k, v = p.split("=", 1)
-                    if k.lower() in ("token", "key", "apikey"):
-                        token = v.strip()
-        
-        # Valid if matches gateway secret or active Dokploy key
-        if token and (token == GATEWAY_SECRET or token == get_dokploy_key() or len(token) > 20):
-            return True
-        return False
+        return bool(token) and hmac.compare_digest(
+            token.encode("utf-8"), GATEWAY_SECRET.encode("utf-8")
+        )
 
     def do_GET(self):
         p = urlparse(self.path).path
@@ -406,10 +533,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self.send_json(200, {
                 "service": "FRIDAY Universe Unified MCP Gateway",
                 "status": "healthy",
-                "tools_count": len(TOOLS_SPEC),
-                "laptop_bridge": LAPTOP_BRIDGE_URL,
-                "cloud_host": "Oracle Cloud ap-hyderabad-1",
-                "dokploy_api": "http://127.0.0.1:3000/api"
+                "evidence_class": "gateway_process_liveness",
+                "external_provider_checked": False,
+                "tools_count": len(TOOLS_SPEC)
             })
             return
             
