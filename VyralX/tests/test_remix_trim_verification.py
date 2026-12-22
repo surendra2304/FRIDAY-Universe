@@ -270,3 +270,32 @@ def test_styled_caption_writer_rejects_metadata_and_renders_real_text(tmp_path):
     assert not any(result.stdout[:size])
     assert any(result.stdout[3 * size:4 * size])
     assert not any(result.stdout[-size:])
+
+
+def test_srt_caption_writer_rejects_non_speech_and_preserves_valid_render(tmp_path):
+    from app.services.captions import write_srt
+
+    path = tmp_path / "plain.srt"
+    for bad in (
+        {"start_seconds": 0, "end_seconds": 1, "text": None},
+        {"start_seconds": 0, "end_seconds": 1, "text": {"not": "speech"}},
+        {"start_seconds": 0, "end_seconds": 1, "text": 42},
+        {"start_seconds": False, "end_seconds": 1, "text": "Hello"},
+        {"start_seconds": 0, "end_seconds": True, "text": "Hello"},
+    ):
+        with pytest.raises(ValueError, match="caption"):
+            write_srt([bad], path)
+        assert not path.exists()
+    write_srt([{"start_seconds": 0.1, "end_seconds": 0.8, "text": "CLEAR SPEECH"}], path)
+    assert "00:00:00,100 --> 00:00:00,800" in path.read_text()
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg required")
+    args = [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=black:s=360x640:r=10:d=1",
+            "-vf", "subtitles=plain.srt", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
+    result = subprocess.run(args, cwd=tmp_path, check=True, capture_output=True, timeout=20)
+    size = 360 * 640 * 3
+    assert len(result.stdout) == 10 * size
+    assert not any(result.stdout[:size])
+    assert any(result.stdout[3 * size:4 * size])
+    assert not any(result.stdout[-size:])

@@ -118,6 +118,12 @@ def write_srt(segments: list[dict], destination: str | Path) -> Path:
     previous_start_ms = -1
     previous_end_ms = -1
     for index, cue in enumerate(segments, start=1):
+        if (
+            not isinstance(cue, dict) or not isinstance(cue.get("text"), str)
+            or isinstance(cue.get("start_seconds"), bool)
+            or isinstance(cue.get("end_seconds"), bool)
+        ):
+            raise ValueError("Each caption requires text and numeric start and end times")
         try:
             start = float(cue["start_seconds"])
             end = float(cue["end_seconds"])
