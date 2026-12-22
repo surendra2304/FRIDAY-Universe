@@ -566,3 +566,39 @@ def test_store_requires_verified_duplicate_marker_and_record_id(client, test_db,
         body = recovered.json()
         assert body["result"]["duplicate"] is marker
         assert body["receipt"]["verification_evidence"]["memory_created"] is (not marker)
+
+
+def test_broad_recall_requires_a_verifiable_namespace_for_each_match(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scope = "memora://forge/fixture"
+
+    def match(path, record_id="fixture"):
+        return Row(record=Row(id=record_id, content_text="synthetic only",
+                              namespace=Row(path=path), memory_type=Row(value="episodic")),
+                   final_score=0.75)
+
+    good = match(scope)
+    bad_paths = (None, "", "  ", [], " " + scope)
+    other = "memora://forge/another-fixture"
+    batches = iter([[good, match(path, "bad")] for path in bad_paths]
+                   + [[good, match(other, "second-fixture")], []])
+    monkeypatch.setattr(SearchService, "hybrid_search", lambda **_: next(batches))
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    request = {"action": "recall", "payload": {"query": "synthetic"}}
+    for _ in bad_paths:
+        failed = client.post("/v1/task/execute", json=request, headers=headers)
+        assert failed.status_code == 503
+        assert failed.json()["receipt"] is None and failed.json()["result"] == {}
+    recovered = client.post("/v1/task/execute", json=request, headers=headers)
+    assert recovered.status_code == 200
+    body = recovered.json()
+    assert body["receipt"]["verification_evidence"]["recalled_count"] == 2
+    assert [row["namespace_path"] for row in body["result"]["memories"]] == [scope, other]
+    empty = client.post("/v1/task/execute", json=request, headers=headers)
+    assert empty.status_code == 200
+    assert empty.json()["receipt"]["verification_evidence"]["recalled_count"] == 0

@@ -475,7 +475,14 @@ def _execute_query(
     for item in results:
         record = getattr(item, "record", None)
         namespace_path = getattr(getattr(record, "namespace", None), "path", None)
-        if namespace is not None and namespace_path != namespace:
+        # Even a broad policy-filtered search needs identifiable provenance
+        # for every returned memory. Do not disclose a scope-less record.
+        if (
+            not isinstance(namespace_path, str)
+            or not namespace_path.strip()
+            or namespace_path != namespace_path.strip()
+            or (namespace is not None and namespace_path != namespace)
+        ):
             return TaskResultModel(
                 task_id=envelope.task_id,
                 target_agent=envelope.target_agent,
