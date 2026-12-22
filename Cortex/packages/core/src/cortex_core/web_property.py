@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
-from typing import Any
+from typing import Any, Literal
 
 logger = logging.getLogger("cortex-web-property")
 
@@ -64,6 +64,7 @@ class WebProperty:
     state_snapshot: dict[str, Any] = field(default_factory=dict)
     registered_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
+    registry_source: Literal["registered", "placeholder_seed", "configured_seed"] = "registered"
 
     def is_operation_allowed(self, operation: str) -> bool:
         """Checks if operation is explicitly permitted on this property."""
@@ -95,6 +96,7 @@ class PropertyRegistry:
         self.register(
             WebProperty(
                 property_id="site_storefront",
+                registry_source="placeholder_seed",
                 name="E-Commerce Storefront",
                 allowed_domains=["https://storefront.example.com", "storefront.example.com", "localhost:3000"],
                 allowed_operations=[
@@ -133,6 +135,7 @@ class PropertyRegistry:
         self.register(
             WebProperty(
                 property_id="site_main",
+                registry_source="placeholder_seed",
                 name="Corporate Marketing Portal",
                 allowed_domains=["https://example.com", "example.com", "localhost:8000"],
                 allowed_operations=[
@@ -170,6 +173,7 @@ class PropertyRegistry:
         self.register(
             WebProperty(
                 property_id="app_dashboard",
+                registry_source="placeholder_seed",
                 name="SaaS Web Application Dashboard",
                 allowed_domains=["https://app.example.com", "app.example.com", "localhost:5173"],
                 allowed_operations=[
@@ -200,6 +204,7 @@ class PropertyRegistry:
         self.register(
             WebProperty(
                 property_id="site_friday_universe",
+                registry_source="configured_seed",
                 name="FRIDAY Universe Central Portal",
                 allowed_domains=[
                     "https://friday-universe.duckdns.org",
@@ -249,6 +254,7 @@ class PropertyRegistry:
         self.register(
             WebProperty(
                 property_id="site_staging",
+                registry_source="placeholder_seed",
                 name="Staging Testing Environment",
                 allowed_domains=["https://staging.example.com", "staging.example.com"],
                 allowed_operations=[
