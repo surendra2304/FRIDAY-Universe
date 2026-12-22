@@ -72,7 +72,7 @@ jobs:
                       elif path.startswith("/api/"):
                           route.fulfill(status=404,json={"detail":"unconfigured synthetic endpoint"})
                       else:
-                          name = path.lstrip("/")
+                          name = path.removeprefix("/friday/") if path.startswith("/friday/") else path.lstrip("/")
                           if not name or name.endswith("/"): name += "index.html"
                           if name not in files and name+"/index.html" in files: name += "/index.html"
                           if name not in files:
@@ -83,7 +83,7 @@ jobs:
                   context.route("**/*",respond)
                   page = context.new_page()
                   page.on("pageerror", lambda e: errors.append(str(e)))
-                  page.goto("https://friday.invalid/",wait_until="domcontentloaded")
+                  page.goto("https://friday.invalid/friday/",wait_until="domcontentloaded")
                   page.get_by_role("heading",name="CONVERSATION",exact=True).wait_for(timeout=15000)
                   page.wait_for_timeout(2500)
                   print("DIAGNOSTIC",label,"body",page.locator("body").inner_text()[:4000],"requests", requests,"errors",errors, "blocked",unexpected)
@@ -96,7 +96,7 @@ jobs:
                   try:
                       composer=page.locator("textarea").first
                       composer.fill("Synthetic text response")
-                      page.get_by_role("button",name="Send message",exact=True).click()
+                      page.get_by_role("button",name="Send message",exact=True).click(timeout=8000)
                       page.get_by_role("button",name="Stop waiting for reply",exact=True).wait_for(timeout=15000)
                       assert len(pending)==1, requests
                       assert page.get_by_role("button",name="Start a voice call with FRIDAY").count() >= 1
