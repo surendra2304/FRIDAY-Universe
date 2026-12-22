@@ -388,7 +388,9 @@ export function VoiceCall({
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-          if (!ownsMedia()) return;
+          // A malformed event is not evidence that speaking has stopped.
+          if (!ownsMedia() || !Array.isArray(speakers)
+              || speakers.some((s) => typeof s?.identity !== "string" || !s.identity.trim())) return;
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           // Buffered speaker updates must not make a muted mic look active.
           const self = !mutedRef.current && speakers.some((s) => s.identity?.startsWith("owner-"));

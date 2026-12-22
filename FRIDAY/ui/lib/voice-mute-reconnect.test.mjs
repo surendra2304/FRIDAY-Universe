@@ -834,3 +834,19 @@ test("malformed transcription batches and final markers cannot create phantom tu
   room.emit("DataReceived", new TextEncoder().encode(JSON.stringify({id:"owner",text:"Hello",final:true})), participant, null, "test-owner-transcript");
   assert.deepEqual(h.turns.map(turn => [turn.text, turn.final]), [["నమస్కారం",false],["నమస్కారం",true],["Hello",true]]);
 });
+
+test("malformed speaker batches cannot crash or reset the real activity state", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  room.emit("ActiveSpeakersChanged", [{identity: "friday-agent"}]);
+  const count = h.speaking.length;
+  assert.equal(h.speaking.at(-1), true);
+  for (const malformed of [null, {}, "speaking", [null], [{identity:42}], [{identity:""}], [{identity:"owner-123"}, null]]) {
+    assert.doesNotThrow(() => room.emit("ActiveSpeakersChanged", malformed));
+    assert.equal(h.speaking.length, count);
+    assert.equal(h.speaking.at(-1), true);
+  }
+  room.emit("ActiveSpeakersChanged", []);
+  assert.equal(h.speaking.at(-1), false);
+});
