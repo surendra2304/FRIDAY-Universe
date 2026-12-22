@@ -463,3 +463,25 @@ def test_malformed_checkpoint_inventory_rejected_before_restore(project, malform
     manifest_path.write_text(original)
     assert rollback(proj, store, checkpoint.id).modified == ["main.py"]
     assert diff_since_checkpoint(proj, store, checkpoint.id).is_clean
+
+
+@pytest.mark.parametrize("operation", ["diff", "rollback"])
+def test_existing_checkpoint_store_moved_inside_project_is_rejected(project, operation):
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    _write(proj, "main.py", "local edit")
+    _write(proj, "new.py", "uncommitted file")
+    moved = proj / "checkpoint_store"
+    store.rename(moved)
+    before = project_snapshot(proj)["files"]
+    func = diff_since_checkpoint if operation == "diff" else rollback
+    with pytest.raises(ValueError, match="checkpoint store must live outside"):
+        func(proj, moved, cp.id)
+    assert project_snapshot(proj)["files"] == before
+    assert [item.id for item in list_checkpoints(moved)] == [cp.id]
+    moved.rename(store)
+    undone = rollback(proj, store, cp.id)
+    assert undone.added == ["new.py"]
+    assert undone.modified == ["main.py"]
+    assert diff_since_checkpoint(proj, store, cp.id).is_clean
+    assert [item.id for item in list_checkpoints(store)] == [cp.id]

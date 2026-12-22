@@ -279,6 +279,7 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
 def diff_since_checkpoint(
     project: Path, store_root: Path, checkpoint_id: str
 ) -> CheckpointDiff:
+    _check_store_outside_project(project, store_root)
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
     now = project_snapshot(Path(project), allow_empty=True)["files"]
@@ -355,6 +356,7 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     cannot be verified is reported as failed, never as done.
     """
     project = Path(project)
+    _check_store_outside_project(project, store_root)
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
     expected_bits = manifest.get("executable_bits", {})
