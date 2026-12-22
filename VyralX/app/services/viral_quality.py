@@ -33,6 +33,7 @@ make a quota.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -1013,7 +1014,7 @@ def count_caption_tracks(detections: list[dict[str, Any]]) -> int:
     return worst
 
 
-def caption_track_gate(detections: list[dict[str, Any]]) -> tuple[bool, str]:
+def caption_track_gate(detections: list[dict[str, Any]], *, duration: float | None = None) -> tuple[bool, str]:
     """Machine QA gate for TASK-VYR-045: pass iff exactly one caption track.
 
     Returns ``(True, "single_caption_track")`` on pass, else
@@ -1021,6 +1022,27 @@ def caption_track_gate(detections: list[dict[str, Any]]) -> tuple[bool, str]:
     missing) or ``multiple_caption_tracks:<n>`` (doubled/stacked, the
     823/841/861 class — reject the render).
     """
+    def finite(value):
+        try:
+            return type(value) in (int, float) and math.isfinite(value)
+        except (OverflowError, TypeError, ValueError):
+            return False
+    if not isinstance(detections, list):
+        return False, "caption_measurement_invalid"
+    if duration is not None and (not finite(duration) or duration <= 0):
+        return False, "caption_measurement_invalid"
+    for item in detections:
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            return False, "caption_measurement_invalid"
+        if not item["text"].strip():
+            continue  # a genuine empty detection is not a caption
+        start, end, y = item.get("start"), item.get("end"), item.get("y")
+        if (
+            not all(finite(n) for n in (start, end, y))
+            or y < 0 or not 0 <= start < end
+            or (duration is not None and end > duration + 0.25)
+        ):
+            return False, "caption_measurement_invalid"
     n = count_caption_tracks(detections)
     if n == 1:
         return True, "single_caption_track"

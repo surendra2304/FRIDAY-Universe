@@ -1,3 +1,6 @@
+import hashlib
+import math
+from typing import Literal
 import json
 import logging
 import shutil
@@ -7,6 +10,7 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -24,6 +28,7 @@ from app.models import AgentTask, Asset, ContentPack, PublishJob, RenderJob, Sou
 from app.schemas import (
     AgentTaskCancelRequest,
     AgentTaskRequest,
+    CaptionSegment,
     ContentGenerationRequest,
     DiscoveryRequest,
     DistributionPackageRequest,
@@ -45,6 +50,12 @@ from app.schemas import (
 from app.security import require_api_key
 from app.services.probe import probe_media
 from app.services.discovery import discover_youtube_videos
+from app.services.viral_bgm import require_current_remix_music_clearance
+from app.services.shorts_queue import ExistingShortRemixRequest, enqueue_existing_short_remix
+from app.services.viral_repurposer import (
+    is_public_destination, remix_file_matches_review, require_public_excerpt_music,
+    search_top_viral_shorts, youtube_video_id,
+)
 from app.services.trends import rank_candidates
 from app.services.content import generate_content_pack
 from app.services.thumbnail import extract_thumbnail
@@ -229,7 +240,7 @@ label{display:block;color:#cbd7ef;font-size:.84rem;margin:10px 0 6px}input,selec
 <header><div><h1>VyralX <span style="color:var(--accent)">/ Control Room</span></h1><p>Discover, script, produce, review, publish and measure.</p></div><span class="pill" id="health">Checking service...</span></header>
 <section class="card" style="margin-top:16px"><h2>Service access</h2><div class="row2"><div><label for="apiKey">API key (kept only in this browser tab session)</label><input id="apiKey" type="password" autocomplete="off" placeholder="Required outside development mode"></div><div><label>&nbsp;</label><div class="actions"><button onclick="saveKey()">Use key</button><button class="secondary" onclick="refreshAll()">Refresh dashboard</button><button class="secondary" onclick="checkIntegrations(this)">Check integrations</button><button class="secondary" onclick="clearKey()">Clear key</button></div></div></div><p class="sub">The dashboard does not embed secrets in HTML. Do not use development mode on a public endpoint.</p><pre class="output" id="statusOut">Loading status...</pre><pre class="output" id="integrationOut">Integration configuration has not been checked.</pre></section>
 <div class="grid">
-<section class="card span" id="projectBuilder"><h2>Automatic topic-to-video project</h2><p>One request queues original script generation through Inference, licensed Pexels scene selection/import, subtitle generation, matched background music, FFmpeg montage, thumbnail, and a completed render ready for manual review.</p><div class="row2"><div><label for="projectTopic">Topic</label><input id="projectTopic" value="How wind turbines generate electricity" maxlength="500"></div><div><label for="projectFormat">Format</label><select id="projectFormat"><option value="shorts">Shorts (9:16)</option><option value="long">Long form (16:9)</option></select></div></div><div class="row2"><div><label for="projectDuration">Target duration (seconds)</label><input id="projectDuration" type="number" value="45" min="15" max="600"></div><div><label for="projectScenes">Stock scenes</label><select id="projectScenes"><option value="2">2 scenes</option><option value="3">3 scenes</option><option value="4" selected>4 scenes</option></select></div></div><div class="row2"><div><label for="projectAudience">Audience</label><input id="projectAudience" value="general audience" maxlength="200"></div><div><label for="projectTone">Tone</label><input id="projectTone" value="clear, energetic and factual" maxlength="200"></div></div><p class="notice">Every VyralX video uses subtitles only, with matched background music and no narration.</p><label><input id="projectLicense" type="checkbox"> I have reviewed the Pexels Content License and confirm the intended use is permitted.</label><label><input id="projectRepeatUse" type="checkbox"> I separately confirmed that the license permits using these clips in future VyralX videos, subject to its restrictions.</label><div class="actions"><button onclick="createVideoProject(this)">Create full video project</button><button class="secondary" onclick="loadProjects(this)">Refresh project jobs</button></div><p class="notice">This workflow searches and imports licensed stock clips; it does not download or reuse unrelated creators' YouTube/Instagram/TikTok videos.</p><div id="projectList"></div></section>
+<section class="card span" id="projectBuilder"><h2>Remix a popular Short</h2><p>Find popular Short-length leads, register the rights for the exact video, and import a cleared copy below. Discovery does not download YouTube videos.</p><div class="row2"><div><label for="remixQuery">Find popular Shorts</label><input id="remixQuery" maxlength="200"></div><div><label for="remixVideoId">YouTube video ID</label><input id="remixVideoId" maxlength="11"></div></div><button onclick="findRemixLeads(this)">Find popular Shorts</button><div class="row2"><div><label for="remixAsset">Imported asset ID</label><input id="remixAsset" type="number" min="1"></div><div><label for="remixMood">Background music</label><select id="remixMood"><option value="auto">Auto match to captions</option><option value="ambient_explainer">Calm</option><option value="high_energy">Energetic</option><option value="suspense_mystery">Suspense</option><option value="uplifting_cinematic">Uplifting</option><option value="cyber_futuristic">Futuristic</option></select></div></div><div class="row2"><div><label for="remixStart">Trim start (seconds)</label><input id="remixStart" type="number" value="0" min="0" step=".1"></div><div><label for="remixEnd">Trim end (seconds)</label><input id="remixEnd" type="number" min=".1" step=".1"></div></div><label for="remixCaptions">Timed caption cues (optional JSON override)</label><textarea id="remixCaptions" placeholder='[{"start_seconds":0,"end_seconds":2.5,"text":"Caption aligned to the edited clip"}]'></textarea><button onclick="queueShortRemix(this)">Render for review</button><p class="notice">Only existing footage. No upload until the finished edit and metadata are approved.</p><div id="projectList"></div></section>
 <section class="card"><h2>1. YouTube discovery</h2><label for="ytQuery">Topic or keyword</label><input id="ytQuery" value="AI productivity" maxlength="200"><div class="row2"><div><label>Sort</label><select id="ytOrder"><option value="viewCount">Views</option><option value="date">Newest</option><option value="relevance">Relevance</option><option value="rating">Rating</option></select></div><div><label>Results</label><select id="ytCount"><option>5</option><option selected>10</option><option>15</option><option>25</option></select></div></div><button onclick="discoverYouTube(this)">Find videos</button><p class="sub">Metadata only. Discovery does not grant permission to download or repost.</p></section>
 <section class="card"><h2>2. Pexels stock footage</h2><label for="pxQuery">Search stock clips</label><input id="pxQuery" value="technology workspace" maxlength="200"><div class="row2"><div><label>Orientation</label><select id="pxOrientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></div><div><label>Results</label><select id="pxCount"><option>5</option><option selected>10</option><option>20</option><option>25</option></select></div></div><button onclick="discoverPexels(this)">Search licensed stock</button><p class="sub">Review Pexels terms and the source details before import.</p></section>
 <section class="card"><h2>3. Create original script</h2><label for="topic">Video topic</label><input id="topic" value="How solar panels work" maxlength="500"><div class="row2"><div><label>Format</label><select id="format"><option value="shorts">Shorts (vertical)</option><option value="long">Long form (landscape)</option></select></div><div><label>Target seconds</label><input id="duration" type="number" value="45" min="15" max="1800"></div></div><label for="audience">Audience</label><input id="audience" value="general audience" maxlength="200"><label for="tone">Tone</label><input id="tone" value="clear, energetic and factual" maxlength="200"><button onclick="generateContent(this)">Generate content pack</button><p class="sub">Uses the real Inference task API. Output requires editor and fact-check review.</p></section>
@@ -362,6 +373,8 @@ async function loadProjects(button){
   return {count:data.count,projects:data.items.map(p=>({id:p.project_id,status:p.status,render_job_id:p.render_job_id}))};
  });
 }
+async function findRemixLeads(button){return run(button,async()=>api('/api/shorts/remix/candidates',{method:'POST',body:{query:$('remixQuery').value,order:'viewCount',max_results:10}}))}
+async function queueShortRemix(button){return run(button,async()=>api('/api/shorts/remix',{method:'POST',body:{video_id:$('remixVideoId').value.trim(),asset_id:asInt('remixAsset'),trim_start_seconds:Number($('remixStart').value),trim_end_seconds:Number($('remixEnd').value),subtitle_segments:JSON.parse($('remixCaptions').value.trim() || '[]'),bgm_mood:$('remixMood').value}}))}
 async function discoverYouTube(button){return run(button,async()=>api('/api/discover',{method:'POST',body:{query:$('ytQuery').value,max_results:Number($('ytCount').value),order:$('ytOrder').value}}))}
 async function discoverPexels(button){return run(button,async()=>api('/api/discover/pexels',{method:'POST',body:{query:$('pxQuery').value,max_results:Number($('pxCount').value),orientation:$('pxOrientation').value}}))}
 async function generateContent(button){return run(button,async()=>api('/api/content/generate',{method:'POST',body:{topic:$('topic').value,video_format:$('format').value,target_seconds:Number($('duration').value),audience:$('audience').value,tone:$('tone').value}}))}
@@ -915,22 +928,7 @@ def synthesize_ambient_route(payload: dict):
 
 @app.post("/api/projects", status_code=202, dependencies=[Depends(require_api_key)])
 def create_video_project(payload: VideoProjectCreateRequest, db: Session = Depends(get_db)):
-    if not payload.confirm_pexels_license:
-        raise HTTPException(403, "Review https://www.pexels.com/license/ and confirm the license")
-    if payload.auto_discover_trend and not settings.youtube_data_api_key:
-        raise HTTPException(422, "Automatic trend discovery requires YOUTUBE_DATA_API_KEY")
-    existing = db.scalar(select(VideoProject).where(VideoProject.project_key == payload.project_key))
-    if existing is not None:
-        same = (payload.auto_discover_trend and existing.auto_discover_trend and existing.trend_query == payload.trend_query.strip()) or (not payload.auto_discover_trend and not existing.auto_discover_trend and existing.topic == payload.topic.strip())
-        same = same and existing.trend_max_results == payload.trend_max_results and existing.video_format == payload.video_format and existing.target_seconds == payload.target_seconds and existing.scene_count == payload.scene_count and existing.audience == payload.audience and existing.tone == payload.tone and existing.confirm_pexels_license == payload.confirm_pexels_license and existing.confirm_pexels_repeat_use == payload.confirm_pexels_repeat_use and existing.use_voiceover == payload.use_voiceover and existing.review_required == payload.review_required
-        if not same:
-            raise HTTPException(409, "project_key already exists with different settings")
-        return {**_project_summary(existing, db), "idempotent_replay": True}
-    project = VideoProject(project_key=payload.project_key, topic=payload.topic.strip(), auto_discover_trend=payload.auto_discover_trend, trend_query=payload.trend_query.strip(), trend_max_results=payload.trend_max_results, video_format=payload.video_format, target_seconds=payload.target_seconds, audience=payload.audience, tone=payload.tone, scene_count=payload.scene_count, confirm_pexels_license=True, confirm_pexels_repeat_use=payload.confirm_pexels_repeat_use, use_voiceover=payload.use_voiceover, review_required=payload.review_required, status="queued")
-    db.add(project)
-    db.commit()
-    db.refresh(project)
-    return {**_project_summary(project, db), "idempotent_replay": False}
+    raise HTTPException(410, "Original-video generation is retired; use /api/shorts/remix")
 
 
 @app.get("/api/projects", dependencies=[Depends(require_api_key)])
@@ -949,23 +947,7 @@ def get_video_project(project_id: int, db: Session = Depends(get_db)):
 
 @app.post("/api/projects/{project_id}/retry", dependencies=[Depends(require_api_key)])
 def retry_video_project(project_id: int, payload: VideoProjectRetryRequest, db: Session = Depends(get_db)):
-    project = db.get(VideoProject, project_id)
-    if project is None:
-        raise HTTPException(404, "Video project not found")
-    if project.status != "failed":
-        raise HTTPException(409, "Only failed projects can be retried")
-    if project.attempts >= settings.worker_max_attempts:
-        raise HTTPException(409, "Configured project retry limit has been reached")
-    project.status = "queued"
-    project.error = ""
-    project.started_at = None
-    project.completed_at = None
-    project.render_job_id = None
-    project.thumbnail_path = ""
-    project.updated_at = utcnow()
-    db.commit()
-    db.refresh(project)
-    return _project_summary(project, db)
+    raise HTTPException(410, "Original-video retries are retired; use /api/shorts/remix")
 
 
 @app.post("/api/projects/{project_id}/sync-memory", dependencies=[Depends(require_api_key)])
@@ -1042,6 +1024,49 @@ def discover(payload: DiscoveryRequest):
     # Results are leads only: no media is downloaded and rights remain unverified.
     ranked = rank_candidates(items)
     return {"query": query, "count": len(ranked), "items": ranked, "score_note": "heuristic ranking; discovery is not permission"}
+
+
+
+@app.post("/api/shorts/remix/candidates", dependencies=[Depends(require_api_key)])
+def discover_short_remix_candidates(payload: DiscoveryRequest):
+    query = payload.query.strip()
+    if not query:
+        raise HTTPException(422, "query must not be blank")
+    try:
+        items = search_top_viral_shorts(payload.max_results, query=query)
+    except Exception as exc:
+        log.error("Shorts discovery failed (error_type=%s)", type(exc).__name__)
+        raise HTTPException(502, "YouTube discovery is unavailable") from None
+    return {"count": len(items), "items": items, "notice": "Verify format and reuse permission before editing."}
+
+
+@app.post("/api/shorts/remix", status_code=202, dependencies=[Depends(require_api_key)])
+def queue_existing_short_remix(payload: ExistingShortRemixRequest, db: Session = Depends(get_db)):
+    return enqueue_existing_short_remix(payload, db, settings)
+
+
+@app.post("/api/shorts/remix/reuse-leads", dependencies=[Depends(require_api_key)])
+def discover_official_remix_leads():
+    """Recent official CC-filtered metadata only; no reusable media or approval."""
+    from app.services.youtube import youtube_service
+    from app.services.youtube_api_discovery import discover_reuse_leads
+
+    try:
+        service = youtube_service()
+        items = discover_reuse_leads(service, max_candidates=40,
+                                     min_views=max(100_000, settings.viral_min_source_views))
+    except Exception:
+        raise HTTPException(502, "Official YouTube discovery unavailable") from None
+    return {"status": "leads_only", "items": items, "count": len(items),
+            "notice": "Independent source, audio, quality and track review required; search filter is not permission."}
+
+
+@app.post("/api/shorts/remix/workflow", dependencies=[Depends(require_api_key)])
+def run_approved_short_remix_workflow(db: Session = Depends(get_db)):
+    """Queue at most one current official lead already vetted by a trusted operator."""
+    from app.services.vetted_remix_workflow import run_workflow_cycle
+
+    return run_workflow_cycle(db, settings)
 
 
 @app.post("/api/sources", dependencies=[Depends(require_api_key)])
@@ -1204,6 +1229,19 @@ def create_render(payload: RenderRequest, db: Session = Depends(get_db)):
     }
 
 
+def _require_intact_review_render(render: RenderJob, path: str | Path) -> dict:
+    """Use the same verification for review downloads, queueing and approval."""
+    try:
+        options = json.loads(render.options_json or "{}")
+    except (TypeError, ValueError):
+        raise HTTPException(409, "Render verification record is unreadable; render it again") from None
+    if not isinstance(options, dict):
+        raise HTTPException(409, "Render verification record is unreadable; render it again")
+    if not remix_file_matches_review(path, options):
+        raise HTTPException(409, "Finished remix does not match the render record; render it again")
+    return options
+
+
 @app.get("/api/render/{job_id}/download", dependencies=[Depends(require_api_key)])
 def download_render(job_id: int, db: Session = Depends(get_db)):
     job = db.get(RenderJob, job_id)
@@ -1212,7 +1250,25 @@ def download_render(job_id: int, db: Session = Depends(get_db)):
     path = Path(job.output_path).resolve()
     if settings.render_dir.resolve() not in path.parents or not path.is_file():
         raise HTTPException(404, "Rendered video file is unavailable")
+    _require_intact_review_render(job, path)
     return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
+
+def _remix_music_review(options_json: str) -> dict | None:
+    try:
+        options = json.loads(options_json or "{}")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(options, dict) or not options.get("remix_source_video_id"):
+        return None
+    source = options.get("remix_bgm_source")
+    track = options.get("remix_bgm_track")
+    return {
+        "source": source,
+        "mood": options.get("remix_bgm_mood"),
+        "track_title": track.get("title") if source == "cleared_library" and isinstance(track, dict) else None,
+        "review_only": source == "cleared_library",
+    }
+
 
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
 def list_renders(db: Session = Depends(get_db)):
@@ -1220,7 +1276,22 @@ def list_renders(db: Session = Depends(get_db)):
     return [{"id": j.id, "asset_id": j.asset_id, "preset": j.preset, "status": j.status,
              "output_path": j.output_path, "attempts": j.attempts, "error": j.error,
              "created_at": j.created_at, "started_at": j.started_at,
-             "completed_at": j.completed_at} for j in rows]
+             "completed_at": j.completed_at,
+             "remix_music": _remix_music_review(j.options_json)} for j in rows]
+
+
+def _preflight_public_publish(options: dict, privacy_status: str, scheduled_at: object = None) -> None:
+    if options.get("remix_bgm_source") == "cleared_library":
+        try:
+            require_current_remix_music_clearance(options, settings)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        raise HTTPException(409, "Review-only music render; the upload QA gate is not enabled for this remix")
+    if is_public_destination(privacy_status, scheduled_at):
+        try:
+            require_public_excerpt_music(options)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
 
 
 @app.post("/api/publish", dependencies=[Depends(require_api_key)])
@@ -1245,6 +1316,8 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     source = db.get(Source, asset.source_id) if asset.source_id else None
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
+    options = _require_intact_review_render(render, render.output_path)
+    _preflight_public_publish(options, privacy_status, scheduled_at)
     try:
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
@@ -1296,6 +1369,8 @@ def execute_publish(
         raise HTTPException(409, "The selected completed render is missing")
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
+    options = _require_intact_review_render(render, render.output_path)
+    _preflight_public_publish(options, job.privacy_status, job.scheduled_at)
     try:
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)
@@ -1432,11 +1507,14 @@ def agent_manifest():
             {"id": "universe.task.status", "method": "GET", "path": "/v1/task/{task_id}"},
             {"id": "task.submit", "method": "POST", "path": "/api/v1/tasks"},
             {"id": "task.status", "method": "GET", "path": "/api/v1/tasks/{task_id}"},
+            {"id": "shorts.remix.discover", "method": "POST", "path": "/api/shorts/remix/candidates"},
+            {"id": "shorts.remix.queue", "method": "POST", "path": "/api/shorts/remix"},
+            {"id": "shorts.remix.workflow", "method": "POST", "path": "/api/shorts/remix/workflow"},
+            {"id": "shorts.remix.reuse_leads", "method": "POST", "path": "/api/shorts/remix/reuse-leads"},
             {"id": "discover.youtube", "method": "POST", "path": "/api/discover"},
             {"id": "discover.pexels", "method": "POST", "path": "/api/discover/pexels"},
             {"id": "asset.import.pexels", "method": "POST", "path": "/api/assets/import/pexels"},
             {"id": "content.generate", "method": "POST", "path": "/api/content/generate"},
-            {"id": "project.create", "method": "POST", "path": "/api/projects"},
             {"id": "project.status", "method": "GET", "path": "/api/projects/{project_id}"},
             {"id": "project.retry", "method": "POST", "path": "/api/projects/{project_id}/retry"},
             {"id": "project.memory.sync", "method": "POST", "path": "/api/projects/{project_id}/sync-memory"},
@@ -1504,12 +1582,23 @@ def retry_render_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(409, "Only failed render jobs can be retried")
     if job.attempts >= settings.worker_max_attempts:
         raise HTTPException(409, "Retry limit reached; inspect the stored error before resetting attempts")
-    db.execute(
-        update(RenderJob).where(RenderJob.id == job.id, RenderJob.status == "failed")
-        .values(status="queued", error="", output_path="", updated_at=utcnow(), completed_at=None)
+    result = db.execute(
+        update(RenderJob)
+        .where(
+            RenderJob.id == job_id,
+            RenderJob.status == "failed",
+            RenderJob.attempts == job.attempts,
+        )
+        .values(
+            status="queued", error="", output_path="", updated_at=utcnow(),
+            started_at=None, completed_at=None,
+        )
     )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "Render job changed; refresh before retrying")
     db.commit()
-    return {"job_id": job.id, "status": "queued"}
+    return {"job_id": job_id, "status": "queued"}
 
 
 @app.post("/api/jobs/publish/{job_id}/retry", status_code=202, dependencies=[Depends(require_api_key)])
@@ -2299,14 +2388,7 @@ async def create_weekly_plan():
 
 @app.post("/api/orchestrator/produce", dependencies=[Depends(require_api_key)])
 async def produce_video_autonomous(topic: str = "...", angle: str = "..."):
-    """Produce a video autonomously from a topic and angle."""
-    from app.services.autonomous_orchestrator import autonomous_orchestrator, ContentIdea
-    try:
-        idea = ContentIdea(topic=topic, angle=angle, confidence=0.7, source="manual")
-        result = await autonomous_orchestrator.produce_video(idea)
-        return result
-    except Exception as exc:
-        raise HTTPException(500, f"Video production failed: {exc}")
+    raise HTTPException(410, "Original-video generation is retired; use /api/shorts/remix")
 
 
 @app.get("/api/orchestrator/analytics", dependencies=[Depends(require_api_key)])

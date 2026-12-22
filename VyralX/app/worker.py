@@ -5,10 +5,14 @@ The API and worker share the database and media volumes. Jobs survive restarts.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import math
 import os
 import signal
+import subprocess
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,6 +20,7 @@ from pathlib import Path
 from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.services.media_digest import stream_sha256
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.media_store import (
@@ -27,11 +32,19 @@ from app.media_store import (
 from app.migrations import run_additive_migrations
 from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
 from app.services.captions import write_srt
-from app.services.media_quality import analyze_media_signals
+from app.services.remix_caption_style import write_remix_ass
+from app.services.audio_mixer import resolve_remix_music_mood, synthesize_ambient_pad_bgm
+from app.services.viral_repurposer import (
+    is_public_destination, remix_file_matches_review, require_public_excerpt_music, youtube_video_id,
+)
+from app.services.remix_captions import transcribe_remix_trim
+from app.services.viral_bgm import (
+    render_cleared_remix_bed, require_current_remix_music_clearance, select_cleared_remix_track,
+)
+from app.services.media_quality import analyze_media_signals, vetted_remix_signal_gate
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
-from app.services.project_pipeline import execute_project_pipeline
 from app.services.renderer import render_video
 from app.services.rights import (
     append_stock_attribution,
@@ -91,10 +104,10 @@ def _public_framed_render_qa(
     privacy_status: str,
 ) -> dict | None:
     """Only subtitle-only source excerpts may pass the public render gate."""
-    if str(privacy_status or "").lower() != "public":
+    if not is_public_destination(privacy_status):
         return None
     edit_mode = str(render_options.get("edit_mode") or "").lower()
-    is_source_excerpt = bool(render_options.get("source_video_id")) or edit_mode in {
+    is_source_excerpt = bool(render_options.get("source_video_id") or render_options.get("remix_source_video_id")) or edit_mode in {
         "framed", "commentary", "subtitle_only",
     }
     if not is_source_excerpt:
@@ -108,16 +121,7 @@ def _public_framed_render_qa(
         or bool(str(render_options.get("narration_path") or "").strip())
     ):
         raise ValueError("Public subtitle-only excerpts must not include voiceover or narration")
-    series = str(render_options.get("series") or "").strip().upper()
-    bgm_category = str(render_options.get("bgm_category") or "").strip().upper()
-    if (
-        render_options.get("bgm_real_track") is not True
-        or not series
-        or bgm_category != series
-    ):
-        raise ValueError(
-            "Public subtitle-only excerpts require a category-matched library music track"
-        )
+    require_public_excerpt_music(render_options)
     from app.services.held_render_qa import run_held_render_qa
 
     metadata = probe_media(render_path)
@@ -330,7 +334,7 @@ def process_video_project(project_id: int) -> None:
     with SessionLocal() as db:
         _heartbeat("busy", f"project:{project_id}")
         try:
-            execute_project_pipeline(project_id, db)
+            raise RuntimeError("Original-video projects are retired; use the Shorts remix workflow.")
         except Exception as exc:
             log.exception("Unexpected project worker failure project_id=%s", project_id)
             db.rollback()
@@ -432,6 +436,85 @@ def process_agent_task(task_id: int) -> None:
         _notify_friday_task_completion(**callback)
 
 
+def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) -> dict:
+    if Path(rendered_path).resolve() != expected.resolve():
+        raise ValueError("Renderer did not return this attempt's output")
+    meta = probe_media(expected)
+    duration = float(meta.get("duration_seconds") or 0.0)
+    if not math.isfinite(duration) or duration <= 0 or min(meta["width"], meta["height"]) <= 0:
+        raise ValueError("Rendered output has no verifiable video stream and duration")
+    if options.get("remix_source_video_id"):
+        if not meta.get("display_is_portrait"):
+            raise ValueError("Rendered Shorts output is not portrait")
+        requested = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
+        # Allow a little encoder/container rounding, but do not mark a
+        # truncated or overlong clip as the reviewable requested edit.
+        if not 0 < requested < 60 or duration >= 60 or abs(duration - requested) > 0.25:
+            raise ValueError("Rendered Shorts duration does not match the requested trim")
+        # An audio bed can outlast truncated footage. Validate the
+        # primary video stream independently of the MP4 duration.
+        video_duration = meta.get("video_duration_seconds")
+        if (
+            video_duration is None or not math.isfinite(video_duration)
+            or not 0 < video_duration < 60 or abs(video_duration - requested) > 0.25
+        ):
+            raise ValueError("Rendered Shorts video stream does not cover the requested trim")
+        if options.get("remix_bgm_source"):
+            # A present audio stream can still end early. Require the
+            # rendered soundtrack to cover the edit within encoder rounding.
+            audio_duration = meta.get("audio_duration_seconds")
+            if (
+                audio_duration is None or not math.isfinite(audio_duration)
+                or audio_duration <= 0 or audio_duration < requested - 0.25
+            ):
+                raise ValueError("Rendered Shorts audio stream does not cover the requested trim")
+        # Container metadata can survive damaged frames. Decode the exact
+        # review file, without producing a second file or contacting a service.
+        try:
+            decoded = subprocess.run(
+                [settings.ffmpeg_bin, "-nostdin", "-v", "error", "-xerror",
+                 "-abort_on", "empty_output_stream", "-threads", "1", "-i", str(expected),
+                 "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=90, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError("Rendered Shorts output unable to decode for review") from exc
+        if decoded.returncode:
+            raise ValueError("Rendered Shorts output unable to decode for review")
+    # A retry must not inherit an older attempt's measurements.
+    options.pop("signal_analysis", None)
+    options.pop("vetted_remix_signal_review", None)
+    try:
+        options["signal_analysis"] = analyze_media_signals(
+            str(expected), ffmpeg_bin=settings.ffmpeg_bin,
+            actual_duration=duration, audio_stream_count=int(meta.get("audio_stream_count") or 0),
+        )
+    except Exception as exc:
+        log.debug("Render signal scan unavailable: %s", type(exc).__name__)
+    if options.get("remix_vetted_review"):
+        passed, reason = vetted_remix_signal_gate(options.get("signal_analysis"), duration)
+        if not passed:
+            raise ValueError(f"Vetted Shorts render failed decoded signal QA: {reason}")
+        options["vetted_remix_signal_review"] = {"passed": True, "reason": reason}
+    return meta
+
+
+def _stage_remix_input(source: Path, staged: Path, expected: str, max_bytes: int) -> None:
+    """Freeze the queued input and verify the bytes actually passed to FFmpeg."""
+    digest = hashlib.sha256()
+    total = 0
+    with source.open("rb") as src, staged.open("xb") as dst:
+        while chunk := src.read(1024 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError("The imported remix source exceeds the upload limit")
+            digest.update(chunk)
+            dst.write(chunk)
+    if not total or digest.hexdigest() != expected:
+        raise ValueError("The imported remix source changed; re-import and queue it again")
+
+
 def process_render_job(job_id: int) -> None:
     """Process a render job with bounded CPU/RAM resources and quality signal measurement."""
     with SessionLocal() as db:
@@ -439,8 +522,29 @@ def process_render_job(job_id: int) -> None:
         if job is None:
             return
 
-        options = json.loads(job.options_json or "{}")
+        # A retry must never advertise an older review artifact. Malformed
+        # stored options are a failed attempt, not an uncaught worker error.
+        job.output_path = ""
+        try:
+            options = json.loads(job.options_json or "{}")
+            if not isinstance(options, dict):
+                raise ValueError("render options must be an object")
+        except (TypeError, ValueError, RecursionError):
+            job.status, job.error = "failed", "Invalid stored render options; queue a new render"
+            job.completed_at = utcnow()
+            job.updated_at = job.completed_at
+            db.commit()
+            return
         montage_asset_ids = options.get("montage_asset_ids")
+        if options.get("remix_source_video_id") and montage_asset_ids:
+            # Never divert a selected existing Short into the montage path:
+            # that path does not verify the selected source bytes or generate
+            # the mandatory styled captions and music.
+            job.status, job.error = "failed", "A single-source remix cannot contain montage assets; queue it again"
+            job.completed_at = utcnow()
+            job.updated_at = job.completed_at
+            db.commit()
+            return
 
         if montage_asset_ids and isinstance(montage_asset_ids, list):
             # Dedicated multi-scene montage render
@@ -460,16 +564,16 @@ def process_render_job(job_id: int) -> None:
                     db.commit()
                     return
 
-            output = settings.render_dir / f"montage-job-{job.id}-{job.preset}.mp4"
+            output = settings.render_dir / f"montage-job-{job.id}-attempt-{job.attempts}-{job.preset}.mp4"
             _heartbeat("busy", f"render:{job.id}")
             caption_path: Path | None = None
             try:
                 _enforce_source_excerpt_audio_policy(options)
                 segments = options.get("subtitle_segments") or []
                 if segments:
-                    caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
+                    caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
                 target_sec = int(options.get("target_seconds", 30))
-                job.output_path = render_montage(
+                rendered_path = render_montage(
                     [a.file_path for a in assets],
                     output,
                     job.preset,
@@ -483,25 +587,12 @@ def process_render_job(job_id: int) -> None:
                     normalize_loudness=True,
                     loudness_target_lufs=settings.render_audio_loudness_target_lufs,
                 )
-                try:
-                    meta = probe_media(job.output_path)
-                    sig = analyze_media_signals(
-                        job.output_path,
-                        ffmpeg_bin=settings.ffmpeg_bin,
-                        actual_duration=float(meta.get("duration_seconds") or 0.0),
-                        audio_stream_count=int(meta.get("audio_stream_count") or 0),
-                    )
-                    options["signal_analysis"] = sig
-                    job.options_json = json.dumps(options, ensure_ascii=False)
-                except Exception as probe_exc:
-                    log.debug("Render signal scan skipped on montage: %s", probe_exc)
+                final_meta = _verify_rendered_video(rendered_path, output, options)
+                job.output_path = str(output)
+                job.options_json = json.dumps(options, ensure_ascii=False)
                 job.status = "completed"
                 job.error = ""
                 log.info("Montage render completed job_id=%s scenes=%s preset=%s", job.id, len(assets), job.preset)
-                try:
-                    final_meta = probe_media(job.output_path)
-                except Exception:
-                    final_meta = {}
                 record_media_file(
                     EDIT,
                     job.output_path,
@@ -515,6 +606,7 @@ def process_render_job(job_id: int) -> None:
                 )
             except Exception as exc:
                 job.status = "failed"
+                job.output_path = ""
                 job.error = f"{type(exc).__name__}: {exc}"[:3000]
                 log.exception("Montage render failed job_id=%s", job.id)
                 Path(output).unlink(missing_ok=True)
@@ -543,16 +635,102 @@ def process_render_job(job_id: int) -> None:
             db.commit()
             return
 
-        output = settings.render_dir / f"asset-{asset.id}-job-{job.id}-{job.preset}.mp4"
+        output = settings.render_dir / f"asset-{asset.id}-job-{job.id}-attempt-{job.attempts}-{job.preset}.mp4"
         _heartbeat("busy", f"render:{job.id}")
         caption_path = None
+        bgm_path = None
+        stage = None
+        input_path = Path(asset.file_path)
         try:
             _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
-            if segments:
-                caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
-            job.output_path = render_video(
-                asset.file_path,
+            source_video_id = options.get("remix_source_video_id")
+            if "remix_vetted_review" in options:
+                from app.services.vetted_remix_workflow import require_current_workflow_review
+                require_current_workflow_review(options, source, asset, settings)
+            if source_video_id:
+                if youtube_video_id(source.source_url) != source_video_id:
+                    raise ValueError("The verified source changed since the remix was queued")
+                expected_source = options.get("remix_source_sha256")
+                if not isinstance(expected_source, str) or len(expected_source) != 64:
+                    raise ValueError("The queued remix has no verified input; queue it again")
+                # A persisted job may bypass request validation. Do not
+                # coerce booleans or strings into valid source positions.
+                start = options.get("trim_start_seconds", 0)
+                end = options.get("trim_end_seconds")
+                try:
+                    valid = all(type(value) in (int, float) and math.isfinite(value)
+                                for value in (start, end))
+                    duration = end - start if valid else 0
+                except (OverflowError, TypeError, ValueError):
+                    valid, duration = False, 0
+                if not valid or start < 0 or not 0 < duration < 60:
+                    raise ValueError("A Shorts remix requires a valid trim")
+                # Captioning accepts only paths under the verified media
+                # root. Keep the hashed, attempt-private copy on that volume.
+                stage = tempfile.TemporaryDirectory(prefix=".remix-input-", dir=settings.media_dir)
+                staged_input = Path(stage.name) / f"source{input_path.suffix}"
+                _stage_remix_input(input_path, staged_input, expected_source, settings.max_upload_mb * 1024 * 1024)
+                input_path = staged_input
+                if not segments:
+                    segments = transcribe_remix_trim(
+                        str(input_path), float(options.get("trim_start_seconds", 0)), duration,
+                    )
+                    options["subtitle_segments"] = segments
+                    options["caption_source"] = "source_speech"
+                else:
+                    options.setdefault("caption_source", "editor")
+                # Editor and automatic cues are relative to the selected trim.
+                # Do not mark a captioned remix complete when its captions will
+                # be cut off or never appear in the output.
+                if not isinstance(segments, list) or not segments:
+                    raise ValueError("The Shorts remix requires timed captions")
+                for cue in segments:
+                    try:
+                        end = float(cue["end_seconds"])
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        raise ValueError("Each remix caption needs a valid end time") from None
+                    if not math.isfinite(end) or end > duration + 1e-9:
+                        raise ValueError("A remix caption ends outside the selected trim")
+                caption_path = settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.ass"
+                write_remix_ass(segments, caption_path)
+                options["remix_caption_style"] = "animated_depth"
+                bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
+                bgm_path.parent.mkdir(parents=True, exist_ok=True)
+                mood, mood_source = resolve_remix_music_mood(options.get("bgm_mood", "auto"), segments)
+                options.update(remix_bgm_mood=mood, remix_bgm_mood_source=mood_source)
+                track = select_cleared_remix_track(mood, settings)
+                vetted = options.get("remix_vetted_review")
+                if vetted and (not track or (track["file"], track["sha256"], track["evidence_url"]) != (
+                    vetted["music_file"], vetted["music_sha256"], vetted["music_evidence_url"]
+                )):
+                    raise ValueError("Reviewed exact music clearance changed; no automatic substitution")
+                options.pop("remix_bgm_track", None)
+                options["remix_bgm_source"] = "synth_preview"
+                if track:
+                    staged_track = Path(stage.name) / f"music{track['path'].suffix}"
+                    try:
+                        _stage_remix_input(track["path"], staged_track, track["sha256"],
+                                           settings.max_upload_mb * 1024 * 1024)
+                        render_cleared_remix_bed(staged_track, bgm_path, duration + 1.0, settings)
+                        if not bgm_path.is_file() or not bgm_path.stat().st_size:
+                            raise RuntimeError("Prepared library bed is empty")
+                    except Exception as exc:
+                        if vetted:
+                            raise ValueError("Reviewed background music could not be staged; no substitute") from exc
+                        log.warning("Cleared remix bed unavailable (%s); using preview music", type(exc).__name__)
+                        bgm_path.unlink(missing_ok=True)
+                    else:
+                        options["remix_bgm_source"] = "cleared_library"
+                        options["remix_bgm_track"] = {k: v for k, v in track.items() if k != "path"}
+                if options["remix_bgm_source"] == "synth_preview":
+                    synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=mood)
+                if not bgm_path.is_file() or not bgm_path.stat().st_size:
+                    raise RuntimeError("The background music track is unavailable")
+            elif segments:
+                caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
+            rendered_path = render_video(
+                str(input_path),
                 output,
                 job.preset,
                 trim_start_seconds=float(options.get("trim_start_seconds", 0)),
@@ -560,31 +738,26 @@ def process_render_job(job_id: int) -> None:
                 fit_mode=str(options.get("fit_mode", "pad")),
                 subtitle_file=caption_path,
                 voiceover_path=None,
+                bgm_path=bgm_path,
+                bgm_volume=0.18 if bgm_path else None,
+                preserve_source_audio=bool(source_video_id and bgm_path),
                 cpu_threads=settings.render_max_cpu_threads,
                 max_memory_mb=settings.render_max_memory_mb,
                 normalize_loudness=True,
                 loudness_target_lufs=settings.render_audio_loudness_target_lufs,
             )
             # Probe result and scan signals before considering the job complete.
-            try:
-                meta = probe_media(job.output_path)
-                sig = analyze_media_signals(
-                    job.output_path,
-                    ffmpeg_bin=settings.ffmpeg_bin,
-                    actual_duration=float(meta.get("duration_seconds") or 0.0),
-                    audio_stream_count=int(meta.get("audio_stream_count") or 0),
-                )
-                options["signal_analysis"] = sig
-                job.options_json = json.dumps(options, ensure_ascii=False)
-            except Exception as probe_exc:
-                log.debug("Render signal scan skipped on asset render: %s", probe_exc)
+            final_meta = _verify_rendered_video(rendered_path, output, options)
+            if bgm_path:
+                if not final_meta.get("audio_stream_count"):
+                    raise ValueError("The Shorts remix output has no audio track")
+                with output.open("rb") as stream:
+                    options["remix_render_sha256"] = stream_sha256(stream)
+            job.output_path = str(output)
+            job.options_json = json.dumps(options, ensure_ascii=False)
             job.status = "completed"
             job.error = ""
             log.info("Render completed job_id=%s asset_id=%s preset=%s", job.id, asset.id, job.preset)
-            try:
-                final_meta = probe_media(job.output_path)
-            except Exception:
-                final_meta = {}
             record_media_file(
                 EDIT,
                 job.output_path,
@@ -598,12 +771,17 @@ def process_render_job(job_id: int) -> None:
             )
         except Exception as exc:
             job.status = "failed"
+            job.output_path = ""
             job.error = f"{type(exc).__name__}: {exc}"[:3000]
             log.exception("Render failed job_id=%s", job.id)
             Path(output).unlink(missing_ok=True)
         finally:
+            if stage is not None:
+                stage.cleanup()
             if caption_path is not None:
                 caption_path.unlink(missing_ok=True)
+            if bgm_path is not None:
+                bgm_path.unlink(missing_ok=True)
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -717,10 +895,17 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
+            if render_options.get("remix_preview_only"):
+                raise ValueError("This original-source preview is local review only and cannot be published")
+            if not remix_file_matches_review(render.output_path, render_options):
+                raise ValueError("The approved remix file changed; render and review it again")
+            if render_options.get("remix_bgm_source") == "cleared_library":
+                require_current_remix_music_clearance(render_options, settings)
+                raise ValueError("Review-only music render; the upload QA gate is not enabled for this remix")
             _enforce_source_excerpt_audio_policy(render_options)
-            if str(job.privacy_status or "").lower() == "public":
+            if is_public_destination(job.privacy_status, job.scheduled_at):
                 qa_report = _public_framed_render_qa(
-                    render.output_path, render_options, job.privacy_status
+                    render.output_path, render_options, "public"
                 )
                 if qa_report is not None:
                     render_options["public_publish_qa"] = qa_report
@@ -1011,6 +1196,12 @@ _queue_cursor = 0
 def run_once() -> bool:
     """Claim one item with rotating priority so no durable queue is starved."""
     global _queue_cursor
+    if getattr(settings, "vetted_remix_workflow_enabled", False):
+        try:
+            from app.services.vetted_remix_workflow import maybe_schedule_vetted_workflow
+            maybe_schedule_vetted_workflow(settings, SessionLocal)
+        except Exception:
+            log.exception("Vetted remix schedule failed; existing queues continue")
     queue_names = ("agent", "project", "render", "publish")
     for offset in range(len(queue_names)):
         index = (_queue_cursor + offset) % len(queue_names)

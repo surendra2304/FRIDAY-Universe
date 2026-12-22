@@ -209,3 +209,62 @@ def analyze_media_signals(
             "clipped_samples_max": 0,
         },
     }
+
+
+def is_finite_measurement(value: Any) -> bool:
+    """Measurement scalars must be real finite numbers, not bools or strings."""
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def vetted_remix_signal_gate(signals: dict[str, Any], duration: float) -> tuple[bool, str]:
+    """Validate final decoded signal evidence before a vetted remix is reviewable.
+
+    The scanner may not expose clipped sample counts on all FFmpeg versions.
+    Keep that optional measurement unknown; integrated loudness and true
+    peak are required, as are explicit black/silence interval lists.
+    """
+    if (
+        not is_finite_measurement(duration) or not 0 < duration < 60
+        or not isinstance(signals, dict) or signals.get("status") != "analyzed"
+        or signals.get("audio_analyzed") is not True
+    ):
+        return False, "signal_measurement_unavailable"
+    metrics = signals.get("audio_metrics")
+    if not isinstance(metrics, dict) or metrics.get("status") not in {"analyzed", "partial"}:
+        return False, "audio_measurement_unavailable"
+    loudness = metrics.get("integrated_loudness_lufs")
+    peak = metrics.get("true_peak_dbfs")
+    clipped = metrics.get("clipped_samples")
+    if not is_finite_measurement(loudness) or not is_finite_measurement(peak):
+        return False, "audio_measurement_invalid"
+    if clipped is not None and (type(clipped) is not int or clipped < 0):
+        return False, "audio_measurement_invalid"
+    if not -24.0 <= loudness <= -10.0:
+        return False, "loudness_out_of_range"
+    if peak > -1.0 or (clipped is not None and clipped > 0):
+        return False, "audio_peaks_or_clipping"
+    for name, failure, minimum in (
+        ("black_intervals", "black_frames_detected", 0.5),
+        ("silence_intervals", "silent_audio_detected", 1.0),
+    ):
+        intervals = signals.get(name)
+        if not isinstance(intervals, list):
+            return False, "signal_measurement_invalid"
+        for interval in intervals:
+            if not isinstance(interval, dict):
+                return False, "signal_measurement_invalid"
+            start, end, measured = (interval.get(k) for k in (
+                "start_seconds", "end_seconds", "duration_seconds"
+            ))
+            if (
+                not all(is_finite_measurement(x) for x in (start, end, measured))
+                or not 0 <= start < end <= duration + 0.25
+                or measured <= 0 or abs((end - start) - measured) > 0.05
+            ):
+                return False, "signal_measurement_invalid"
+            if measured >= minimum - 0.001:
+                return False, failure
+    return True, "decoded_signal_review_passed"

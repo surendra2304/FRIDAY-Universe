@@ -1,5 +1,7 @@
 # VyralX Remix Policy — sourcing, transformative edit spec, compliance checklist
 
+> **Historical spec.** The current owner-directed workflow is [Popular Shorts Remix](POPULAR_SHORTS_REMIX.md). Its active edit path uses existing footage, styled captions, and background music without generated footage or narration. The historical commentary-first procedure below is not the current production plan.
+
 TASK-VYR-004 · Owner direction 2026-11-15: build videos out of other people's
 videos (less editing, real footage), after generated-image videos were
 rejected. This document is the governing policy for that flow; the code is

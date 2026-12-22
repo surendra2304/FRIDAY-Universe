@@ -1893,7 +1893,7 @@ def check_render_caption_tracks(
     detections = sample(render_path, duration)
     if detections is None:
         return False, "caption_gate_unmeasured", None
-    ok, reason = viral_quality.caption_track_gate(detections)
+    ok, reason = viral_quality.caption_track_gate(detections, duration=duration)
     return ok, reason, detections
 
 

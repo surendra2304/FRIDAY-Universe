@@ -43,9 +43,13 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
+import subprocess
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
+from app.services.media_digest import stream_sha256
 from app.config import get_settings
 
 log = logging.getLogger("vyralx.viral_bgm")
@@ -109,6 +113,7 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
     if not folder.is_dir():
         return []
     by_file: dict[str, dict[str, Any]] = {}
+    duplicate_files: set[str] = set()
     path = catalog_path(settings)
     if path.is_file():
         try:
@@ -121,6 +126,8 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
                 continue
             name = str(entry.get("file") or "").strip()
             if name:
+                if name in by_file:
+                    duplicate_files.add(name)
                 by_file[name] = entry
     tracks: list[dict[str, Any]] = []
     for file_path in sorted(folder.iterdir()):
@@ -142,6 +149,10 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
             ],
             "styles": styles,
             "moods": [str(value).strip() for value in (entry.get("moods") or [])],
+            # A single authoritative entry is required for remix clearance.
+            # Keep ordinary music metadata, but don't let catalog order turn
+            # conflicting or repeated grants into permission.
+            "remix_permission": None if file_path.name in duplicate_files else entry.get("remix_permission"),
         })
     return tracks
 
@@ -266,3 +277,76 @@ def is_real_track_label(label: str) -> bool:
     so the produce paths never string-match the label themselves.
     """
     return str(label or "").split(":")[0] in ("growth", "monetisation")
+
+
+def _cleared_remix_tracks(mood: str, settings: Any = None):
+    """Yield explicitly cleared, exact-mood entries, not bare library files."""
+    settings = settings or get_settings()
+    folder = library_dir(settings).resolve()
+    for track in load_catalog(settings):
+        grant = track.get("remix_permission")
+        if not isinstance(grant, dict) or grant.get("edit_and_channel_upload") is not True:
+            continue
+        # Tracks requiring attribution stay out until the approval path can
+        # require their exact credit in the reviewed upload description.
+        if grant.get("credit_required") is not False or mood not in track["moods"]:
+            continue
+        digest = grant.get("sha256")
+        reference = grant.get("evidence_url")
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+            continue
+        if not isinstance(reference, str) or len(reference) > 1000:
+            continue
+        try:
+            url = urlsplit(reference)
+            resolved = track["path"].resolve(strict=True)
+            host = url.hostname
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if url.scheme != "https" or not host or url.username or url.password:
+            continue
+        if resolved.parent != folder:
+            continue
+        yield {
+            "path": resolved, "file": track["file"], "title": track["title"], "artist": track["artist"],
+            "sha256": digest, "evidence_url": reference,
+        }
+
+
+def select_cleared_remix_track(mood: str, settings: Any = None) -> dict[str, Any] | None:
+    """Choose an explicitly cleared, exact-mood track for a fresh render."""
+    return next(_cleared_remix_tracks(mood, settings), None)
+
+
+def require_current_remix_music_clearance(options: dict, settings: Any = None) -> None:
+    """Require the exact rendered track, catalog grant, and current library bytes."""
+    if options.get("remix_bgm_source") != "cleared_library":
+        return
+    recorded = options.get("remix_bgm_track")
+    mood = options.get("remix_bgm_mood")
+    if isinstance(recorded, dict) and isinstance(mood, str) and mood:
+        try:
+            for candidate in _cleared_remix_tracks(mood, settings):
+                if any(recorded.get(k) != candidate[k]
+                       for k in ("file", "title", "artist", "sha256", "evidence_url")):
+                    continue
+                with candidate["path"].open("rb") as music:
+                    if stream_sha256(music) == candidate["sha256"]:
+                        return
+        except (OSError, TypeError, ValueError, RuntimeError):
+            pass  # An unreadable or malformed catalog is not proof of current clearance.
+    raise ValueError("The reviewed remix music clearance or file changed; choose a currently cleared track and render again")
+
+
+def render_cleared_remix_bed(source: Path, destination: Path, seconds: float, settings: Any) -> None:
+    """Prepare a bed using the already verified snapshot, never the library path."""
+    total = max(1.0, float(seconds))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fade_out = max(0.0, total - 0.6)
+    subprocess.run(
+        [settings.ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+         "-stream_loop", "-1", "-i", str(source), "-vn", "-t", f"{total:.3f}",
+         "-af", f"afade=t=in:st=0:d=0.2,afade=t=out:st={fade_out:.3f}:d=0.6",
+         "-c:a", "aac", str(destination)],
+        capture_output=True, check=True, timeout=60,
+    )
