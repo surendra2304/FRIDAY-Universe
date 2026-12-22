@@ -1039,3 +1039,60 @@ def test_paper_diagnostics_reject_negative_timestamps_without_rewriting_ledger(t
     repaired = reconcile_paper_fills(path=str(path), reference_prices={"bad-reference": (100, 1)})
     assert repaired["reconciled"] == 3 and repaired["unreconciled"] == 1
     assert path.read_bytes() == saved
+
+
+def test_paper_replay_does_not_acknowledge_cancelled_ledger_fill(tmp_path, monkeypatch):
+    import json
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, reconcile_paper_fills, record_paper_fill_once
+
+    ledger = tmp_path / "fills.jsonl"
+    monkeypatch.setenv("PAPER_FILL_LEDGER", str(ledger))
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    decision = {
+        "decision": "PAPER_ENTRY", "signal_id": "fixture-trade",
+        "timestamp": "2026-01-01T00:00:00Z", "symbol": "BTCUSDT",
+        "strategy": "adx_ema", "timeframe": "4h", "side": "BUY",
+        "quantity": 1, "entry": 100, "entry_fill": 100.1,
+    }
+    seed = ShadowPaperScheduler(store=FakeMemora(), streams=(stream,), enabled=True)
+    seed.processor.paper_fill_outbox = [decision]
+    snapshot = _snapshot_processor(seed.processor)
+
+    class Checkpoint(FakeMemora):
+        def load_latest(self, processor):
+            _restore_processor(processor, snapshot)
+            return True
+
+    class OfflineFeed(ReadOnlyPublicClient):
+        def get_public_futures_klines(self, **kwargs):
+            self.calls.append(kwargs)
+            raise ConnectionError("fixture feed unavailable")
+
+    worker = ShadowPaperScheduler(store=Checkpoint(), market_data_client=OfflineFeed([]),
+                                   streams=(stream,), enabled=True)
+    assert seed._record_entry_fill(decision)
+    legitimate = ledger.read_bytes()
+    corrupted = json.loads(legitimate)
+    for invalid in ("CANCELLED", "PENDING", None, True, "filled"):
+        assert record_paper_fill_once({**corrupted, "status": invalid}, str(ledger)) is None
+        assert ledger.read_bytes() == legitimate
+    corrupted["status"] = "CANCELLED"
+    ledger.write_text(json.dumps(corrupted) + "\n")
+    bad = ledger.read_bytes()
+    report = reconcile_paper_fills(path=str(ledger))
+    assert report["reconciled"] == 0
+    assert report["unreconciled_fills"][0]["reconciliation_reason"] == "invalid_fill_status"
+    assert worker.process_once() is False
+    assert worker.processor.paper_fill_outbox == [decision]
+    assert worker.get_status()["shadow_paper_reason"] == "paper_fill_ledger_pending"
+    assert worker.market_data_client.calls == []
+    assert ledger.read_bytes() == bad
+
+    # Restore the exact durable FILLED row and retry the production entry point.
+    ledger.write_bytes(legitimate)
+    assert worker.process_once() is False
+    assert not worker.processor.paper_fill_outbox
+    assert len(worker.market_data_client.calls) == 1
+    assert len(read_paper_fills(str(ledger))) == 1
+    assert reconcile_paper_fills(path=str(ledger))["reconciled"] == 1
+    assert ledger.read_bytes() == legitimate

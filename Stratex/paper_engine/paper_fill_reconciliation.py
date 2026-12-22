@@ -109,6 +109,9 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
     if fill.get("paper_only", PAPER_ONLY) is not True:
         logger.error("PAPER FILL LEDGER REJECTED reason=invalid_paper_provenance")
         return None
+    if fill.get("status", "FILLED") != "FILLED":
+        logger.error("PAPER FILL LEDGER REJECTED reason=invalid_fill_status")
+        return None
     if "fill_id" in fill:
         supplied = fill["fill_id"]
         if not isinstance(supplied, str) or not supplied.strip() or supplied != supplied.strip():
@@ -142,6 +145,11 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
                 existing = matching[0]
                 if existing.get("paper_only", PAPER_ONLY) is not True:
                     logger.error("PAPER FILL LEDGER CONFLICT reason=invalid_paper_provenance fill_id=%s", fill_id)
+                    return None
+                # A cancelled or pending order row is not a fill receipt.
+                # Do not clear a durable outbox just because its ID matches.
+                if existing.get("status", "FILLED") != "FILLED":
+                    logger.error("PAPER FILL LEDGER CONFLICT reason=invalid_fill_status fill_id=%s", fill_id)
                     return None
                 comparable = json.loads(json.dumps(record, default=str))
                 # JSON booleans are not numeric fill values even though
@@ -257,6 +265,8 @@ def reconcile_fill(
 
     if result["paper_only"] is not True:
         reason = "invalid_paper_provenance"
+    elif fill.get("status", "FILLED") != "FILLED":
+        reason = "invalid_fill_status"
     elif not _finite(fill_price):
         reason = "missing_fill_price"
     elif isinstance(fill_price, bool) or float(fill_price) <= 0:
