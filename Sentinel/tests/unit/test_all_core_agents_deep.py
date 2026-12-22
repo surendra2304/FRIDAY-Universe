@@ -117,8 +117,10 @@ async def test_cloud_agent(agent_task):
     ]
 
     report = await agent.analyze(agent_task, agent_task.target_set, agent_task.scope, agent_task.policy, evidence, {})
-    assert len(report.observations) == 1
-    assert report.observations[0].title == "Open S3 Bucket"
+    # Existing adapters only provide unverified offline inventory, not live findings.
+    assert len(report.observations) == 0
+    assert report.evidence_refs == ["evi-cld-1", "evi-cld-corrupt"]
+    assert "no AWS, Azure, or GCP provider was contacted or verified" in report.reasoning
 
 
 @pytest.mark.asyncio
