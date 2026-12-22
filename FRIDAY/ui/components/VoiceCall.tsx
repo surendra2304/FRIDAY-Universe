@@ -73,6 +73,9 @@ export function VoiceCall({
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
+  const callEpochRef = useRef(0);
+  const mutedIntentRef = useRef(false);
+  const muteRequestRef = useRef<Room | null>(null);
   /* Both stamps are set the moment a call connects; nothing reads
      them before that. */
   const lastActivityRef = useRef<number>(0);
@@ -130,6 +133,9 @@ export function VoiceCall({
   const endCall = useCallback(
     (note: string = "Line closed. The room is yours again.") => {
       intentionalEndRef.current = true;
+      callEpochRef.current += 1;
+      mutedIntentRef.current = false;
+      muteRequestRef.current = null;
       const activeRoom = roomRef.current;
       const connectingRoom = connectingRoomRef.current;
       roomRef.current = null;
@@ -148,15 +154,33 @@ export function VoiceCall({
     [clearAudioElements],
   );
 
-  const toggleMute = useCallback(() => {
+  const toggleMute = useCallback(async () => {
     const room = roomRef.current;
-    if (!room || status !== "connected") return;
-    const next = !muted;
+    if (!room || status !== "connected" || muteRequestRef.current === room) return;
+    const epoch = callEpochRef.current;
+    const next = !mutedIntentRef.current;
+    mutedIntentRef.current = next;
+    muteRequestRef.current = room;
+    // Intent is persisted independently of React rendering; replacement
+    // rooms must never publish a microphone after the owner requested mute.
     setMuted(next);
-    void room.localParticipant.setMicrophoneEnabled(!next).catch(() => {
-      setMuted(!next);
-    });
-  }, [muted, status]);
+    try {
+      await room.localParticipant.setMicrophoneEnabled(!next, {
+        noiseSuppression: true, echoCancellation: true, autoGainControl: true,
+      });
+    } catch {
+      if (callEpochRef.current !== epoch || roomRef.current !== room) return;
+      if (next) {
+        endCall("Microphone mute failed, so I closed the line.");
+      } else {
+        mutedIntentRef.current = true;
+        setMuted(true);
+        setMessage("Microphone could not be unmuted. It remains muted.");
+      }
+    } finally {
+      if (muteRequestRef.current === room) muteRequestRef.current = null;
+    }
+  }, [status, endCall]);
 
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
@@ -176,6 +200,9 @@ export function VoiceCall({
   useEffect(() => {
     return () => {
       intentionalEndRef.current = true;
+      callEpochRef.current += 1;
+      mutedIntentRef.current = false;
+      muteRequestRef.current = null;
       const activeRoom = roomRef.current;
       const connectingRoom = connectingRoomRef.current;
       roomRef.current = null;
@@ -193,10 +220,7 @@ export function VoiceCall({
   useEffect(() => {
     if (!linkRef) return;
     linkRef.current = {
-      start: () => {
-        setMuted(false);
-        void startCall();
-      },
+      start: () => { void startCall(); },
       end: () => endCall(),
       toggleMute,
     };
@@ -226,7 +250,13 @@ export function VoiceCall({
       echoCancellation: true,
       autoGainControl: true,
     };
-    if (status === "connecting" || status === "connected") return;
+    if (status === "connecting" || status === "connected" || roomRef.current || connectingRoomRef.current) return;
+    const epoch = ++callEpochRef.current;
+    const sameCall = () => callEpochRef.current === epoch;
+    const ownsCall = () => sameCall() && !intentionalEndRef.current;
+    mutedIntentRef.current = false;
+    muteRequestRef.current = null;
+    setMuted(false);
     setStatus("connecting");
     setMessage("Reaching FRIDAY…");
     setPeerSpeaking(false);
@@ -245,6 +275,7 @@ export function VoiceCall({
     const roomName = `friday-${suffix}`;
 
     const room = new Room({ adaptiveStream: true, dynacast: true });
+    connectingRoomRef.current = room;
     let accessingMic = false;
     let startupComplete = false;
     let startupFailed = false;
@@ -260,13 +291,15 @@ export function VoiceCall({
       const body = await requestJson<{ server_url: string; token: string }>(
         `/api/livekit/token?room=${encodeURIComponent(roomName)}&identity=${encodeURIComponent(identity)}`,
       );
-      if (intentionalEndRef.current) return;
+      if (!ownsCall()) throw new Error("The line was closed while it was opening.");
 
       let lastRtt: number | null = null;
       let lastLoss: number | null = null;
       const bindRoomMediaHandlers = (targetRoom: Room) => {
+        const currentMediaRoom = () => ownsCall() &&
+          (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom);
         const attachAudio = (track: Track) => {
-          if (track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
+          if (!currentMediaRoom() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
           element.setAttribute("data-livekit", "true");
           element.autoplay = true;
@@ -274,6 +307,7 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
+            if (!currentMediaRoom()) return;
             setAudioBlocked(true);
             void targetRoom.startAudio().catch(() => {});
           });
@@ -283,6 +317,7 @@ export function VoiceCall({
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
         targetRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+          if (!currentMediaRoom()) return;
           const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
           for (const segment of segments) {
             if (!segment.text) continue;
@@ -296,7 +331,7 @@ export function VoiceCall({
           }
         });
         targetRoom.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-          if (topic !== USER_TRANSCRIPT_TOPIC) return;
+          if (!currentMediaRoom() || topic !== USER_TRANSCRIPT_TOPIC) return;
           try {
             const turn = JSON.parse(new TextDecoder().decode(payload)) as {
               id?: unknown;
@@ -320,6 +355,7 @@ export function VoiceCall({
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+          if (!currentMediaRoom()) return;
           lastActivityRef.current = Date.now();
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           const self = speakers.some((s) => s.identity?.startsWith("owner-"));
@@ -327,10 +363,11 @@ export function VoiceCall({
           setPeerSpeaking(peer);
           setMicSpeaking(self);
           if (peer) {
-            setMessage((current) => (current.startsWith("I'm listening") ? "We're talking — interrupt me any time." : current));
+            setMessage((current) => (current.startsWith("Audio connected") ? "We're talking." : current));
           }
         });
         targetRoom.on(RoomEvent.ConnectionQualityChanged, (_quality: unknown, participant: unknown) => {
+          if (!currentMediaRoom()) return;
           const p = participant as
             | { isLocal?: boolean; connectionQuality?: { rtt?: unknown; roundTripTime?: unknown; loss?: unknown; fractionLost?: unknown } }
             | undefined;
@@ -347,16 +384,21 @@ export function VoiceCall({
 
       let reconnectAttempts = 0;
       let reconnecting = false;
+      let diagnosticsReported = false;
+      let sessionIdentifier = "";
+      let sessionStartedAt = 0;
       const MAX_RECONNECT = 2;
 
       const postDiagnostics = async (finalStatus: string, durationSec: number) => {
+        if (diagnosticsReported || !sessionIdentifier || !sessionStartedAt) return;
+        diagnosticsReported = true;
         try {
           await fetch(`${apiBase()}/api/voice/diagnostics/report`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              session_id: sessionIdRef.current,
-              started_at: new Date(sessionStartRef.current).toISOString(),
+              session_id: sessionIdentifier,
+              started_at: new Date(sessionStartedAt).toISOString(),
               ended_at: new Date().toISOString(),
               duration_sec: Math.round(durationSec),
               rtt_ms: lastRtt,
@@ -370,32 +412,40 @@ export function VoiceCall({
         }
       };
 
-      const settleClosed = async (duration: number) => {
-        await postDiagnostics(duration > 0 ? (lastRtt != null && lastRtt < 250 ? "good" : "degraded") : "no-session-yet", duration);
+      const settleClosed = (duration: number, dropped = false) => {
+        void postDiagnostics(duration > 0 ? (lastRtt != null && lastRtt < 250 ? "good" : "degraded") : "no-session-yet", duration);
+        // Diagnostics may be slow; never let an older call clear a newer room.
+        if (!sameCall()) return;
         roomRef.current = null;
         clearAudioElements();
         setPeerSpeaking(false);
         setMicSpeaking(false);
         setSeconds(0);
         setStatus("idle");
-        setMessage("Line closed. The room is yours again.");
+        setMessage(dropped ? "Voice line disconnected. Previous request outcome may be unknown; check task history before repeating." : "Line closed. The room is yours again.");
       };
 
       const bindDisconnectHandler = (targetRoom: Room) => targetRoom.on(RoomEvent.Disconnected, async () => {
         /* A failed opening owns its own cleanup and its error —
            it was never a live session, so no reconnect, no overwrite. */
         if (startupFailed) return;
+        if (!sameCall()) {
+          if (startupComplete) settleClosed((Date.now() - sessionStartedAt) / 1000);
+          return;
+        }
         if (!startupComplete) {
           startupDisconnected = true;
           return;
         }
-        if (roomRef.current === targetRoom) roomRef.current = null;
+        const duration = (Date.now() - sessionStartedAt) / 1000;
         if (reconnecting) return;
-        const duration = (Date.now() - sessionStartRef.current) / 1000;
+        // An old disconnected room must not trigger another replacement.
+        if (roomRef.current !== targetRoom && !intentionalEndRef.current) return;
+        if (roomRef.current === targetRoom) roomRef.current = null;
         /* Intentional end: report the session and settle. A line
            the owner closed stays closed. */
         if (intentionalEndRef.current) {
-          await settleClosed(duration);
+          settleClosed(duration);
           return;
         }
         clearAudioElements();
@@ -406,22 +456,28 @@ export function VoiceCall({
           reconnectAttempts += 1;
           setStatus("connecting");
           setMessage(`The line stumbled — pulling it back (${reconnectAttempts}/${MAX_RECONNECT})…`);
+          let replacementRoom: Room | null = null;
           try {
             await new Promise((r) => window.setTimeout(r, 1000 * reconnectAttempts));
-            if (!intentionalEndRef.current && !roomRef.current) {
+            if (ownsCall() && !roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
+              replacementRoom = fresh;
               connectingRoomRef.current = fresh;
               void fresh.startAudio().catch(() => {});
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
               await fresh.connect(body.server_url, body.token);
-              if (intentionalEndRef.current) {
+              if (!ownsCall()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
               }
-              await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
-              if (intentionalEndRef.current) {
+              // A muted owner granted no permission to re-publish on a
+              // replacement room; keep it muted until explicitly unmuted.
+              if (!mutedIntentRef.current) {
+                await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              }
+              if (!ownsCall()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
@@ -434,34 +490,35 @@ export function VoiceCall({
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
               setStatus("connected");
-              setMessage("Back. Where were we?");
+              setMessage(mutedIntentRef.current
+                ? "Audio reconnected; microphone remains muted. Prior request outcome may be unknown."
+                : "Audio reconnected. FRIDAY may still be joining; check task history before repeating a request.");
               return;
             }
           } catch {
             /* fall through to the honest closed path */
           } finally {
             reconnecting = false;
-            if (connectingRoomRef.current && connectingRoomRef.current !== roomRef.current) {
-              const pendingRoom = connectingRoomRef.current;
+            if (replacementRoom && connectingRoomRef.current === replacementRoom && replacementRoom !== roomRef.current) {
               connectingRoomRef.current = null;
-              void pendingRoom.disconnect();
+              void replacementRoom.disconnect();
             }
           }
         }
-        await settleClosed(duration);
+        settleClosed(duration, !intentionalEndRef.current);
       });
 
       bindRoomMediaHandlers(room);
       bindDisconnectHandler(room);
       connectingRoomRef.current = room;
       await room.connect(body.server_url, body.token);
-      if (intentionalEndRef.current || startupDisconnected) {
+      if (!ownsCall() || startupDisconnected) {
         throw new Error("The line was closed while it was opening.");
       }
       accessingMic = true;
       await room.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
       accessingMic = false;
-      if (intentionalEndRef.current || startupDisconnected) {
+      if (!ownsCall() || startupDisconnected || room.state !== ConnectionState.Connected) {
         throw new Error("The line dropped while it was opening. Try again.");
       }
 
@@ -472,15 +529,17 @@ export function VoiceCall({
       lastActivityRef.current = Date.now();
       sessionIdRef.current = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       sessionStartRef.current = Date.now();
+      sessionIdentifier = sessionIdRef.current;
+      sessionStartedAt = sessionStartRef.current;
       setSeconds(0);
       setStatus("connected");
-      setMessage("I'm listening — give me a second to say hello first.");
+      setMessage("Audio connected. FRIDAY may still be joining; speak when ready.");
     } catch (error) {
       const reason = error instanceof Error ? error.message : "The voice line couldn't open.";
       const wasIntentionalEnd = intentionalEndRef.current;
       startupFailed = true;
       if (connectingRoomRef.current === room) connectingRoomRef.current = null;
-      intentionalEndRef.current = true;
+      if (sameCall()) intentionalEndRef.current = true;
       /* roomRef is only assigned once the mic publishes; the
          locally allocated room is cleaned up either way, and a
          cleanup failure never masks the original error. */
@@ -489,7 +548,8 @@ export function VoiceCall({
       } catch {
         /* keep the original error */
       }
-      roomRef.current = null;
+      if (!sameCall()) return;
+      if (roomRef.current === room) roomRef.current = null;
       clearAudioElements();
       if (wasIntentionalEnd) {
         setStatus("idle");
