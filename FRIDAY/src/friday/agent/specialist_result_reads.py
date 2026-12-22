@@ -412,6 +412,15 @@ async def _memora(client, base, headers, query: str):
     return "Memora canonical shared-store matches, FRIDAY-owned active records only:\n" + "\n".join(lines)
 
 
+def _strict_observation_time(value: Any) -> datetime:
+    if not isinstance(value, str):
+        raise ReadError("missing observation timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ReadError("observation timezone unverified")
+    return parsed.astimezone(timezone.utc)
+
+
 async def _stratex(client, base, headers):
     obj = await _get_json(client, base, "/v1/friday/supervision/demo-snapshot", headers)
     data = obj.get("data") if isinstance(obj, dict) and obj.get("status") == "SUCCESS" else None
@@ -420,9 +429,10 @@ async def _stratex(client, base, headers):
             or data.get("live_trading_enabled") is not False or data.get("live_money_permanently_blocked") is not True
             or data.get("trading_mode") != "DEMO"):
         raise ReadError("read-only demo portfolio safety and source evidence not confirmed")
-    observed, published = _time(data.get("observed_at")), _time(data.get("published_at"))
-    age = (datetime.now(timezone.utc) - observed).total_seconds()
-    if not 0 <= age <= 60 or not observed <= published <= datetime.now(timezone.utc):
+    observed, published = _strict_observation_time(data.get("observed_at")), _strict_observation_time(data.get("published_at"))
+    now = datetime.now(timezone.utc)
+    age = (now - observed).total_seconds()
+    if not (0 <= age <= 60 and 0 <= (now-published).total_seconds() <= 60 and observed <= published):
         raise ReadError("demo risk observation stale or timestamp invalid")
     balance, count = data.get("balance"), data.get("open_positions_count")
     if type(balance) not in {int,float} or not math.isfinite(balance) or balance < 0 or type(count) is not int or count < 0:
@@ -431,6 +441,12 @@ async def _stratex(client, base, headers):
     if currency != "USDT":
         raise ReadError("demo wallet currency basis unverified")
     result = f"Stratex peer demo risk snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): balance {balance:,.2f} USDT, {count} open position(s). Live money blocked."
+    legacy = data.get("legacy_headline_count")
+    if legacy is not None:
+        if type(legacy) is not int or legacy < 0:
+            raise ReadError("legacy headline count invalid")
+        if legacy != count:
+            result += f" Legacy headline count {legacy} differs; not a verified fresh risk observation."
     card = data.get("scorecard")
     if not isinstance(card,dict) or card.get("status") not in {"MATCHED","COUNT_MISMATCH","UNAVAILABLE","STALE"}:
         raise ReadError("separate scorecard provenance invalid")
@@ -438,12 +454,18 @@ async def _stratex(client, base, headers):
     if card["status"] in {"MATCHED","COUNT_MISMATCH"}:
         if type(card_count) is not int or card_count < 0 or (card_count == count) != (card["status"] == "MATCHED"):
             raise ReadError("scorecard reconciliation invalid")
-        result += f" Separate scorecard {card['status']}: {card_count} position row(s); daemon risk count is authoritative."
+        card_at = _strict_observation_time(card.get("observed_at"))
+        if not 0 <= (now-card_at).total_seconds() <= 1800:
+            raise ReadError("scorecard observation invalid or stale")
+        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; daemon risk count is authoritative."
     else:
         result += f" Separate scorecard {card['status'].lower()}; no position detail inferred."
     ledger = data.get("ledger")
     if isinstance(ledger,dict) and ledger.get("status") == "AVAILABLE" and type(ledger.get("fill_count")) is int and ledger["fill_count"] >= 0:
-        result += f" Recorded ledger fill count: {ledger['fill_count']}."
+        ledger_at = _strict_observation_time(ledger.get("as_of"))
+        if ledger_at > now:
+            raise ReadError("ledger timestamp invalid")
+        result += f" Recorded historical ledger fill count: {ledger['fill_count']} as of {ledger_at.isoformat()}."
     else:
         result += " Recorded ledger fill count unavailable."
     return result + " No order, strategy, or trade action requested."

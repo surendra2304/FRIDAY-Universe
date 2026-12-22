@@ -33,7 +33,7 @@ def payload(peer):
         "memora": [{"id":"m1","owner_name":"friday","lifecycle_state":"active","content_text":"deployment runbook fixture"},
                    {"id":"m2","owner_name":"forge","lifecycle_state":"active","content_text":"foreign record must not leak"},
                    {"id":"m3","owner_name":"friday","lifecycle_state":"active","content_text":"password: hidden"}],
-        "stratex": {"status":"SUCCESS","data":{"schema":"stratex.demo_snapshot.v1","source":"daemon_heartbeat","demo_attested":True,"trading_mode":"DEMO","observed_at":now,"published_at":now,"currency_basis":"USDT","balance":123.45,"open_positions_count":1,"live_trading_enabled":False,"live_money_permanently_blocked":True,"scorecard":{"status":"COUNT_MISMATCH","position_rows_count":3},"ledger":{"status":"AVAILABLE","fill_count":2}}},
+        "stratex": {"status":"SUCCESS","data":{"schema":"stratex.demo_snapshot.v1","source":"daemon_heartbeat","demo_attested":True,"trading_mode":"DEMO","observed_at":now,"published_at":now,"currency_basis":"USDT","balance":123.45,"open_positions_count":1,"live_trading_enabled":False,"live_money_permanently_blocked":True,"legacy_headline_count":2,"scorecard":{"status":"COUNT_MISMATCH","observed_at":now,"position_rows_count":3},"ledger":{"status":"AVAILABLE","as_of":now,"fill_count":2}}},
         "vyralx": [{"youtube_video_id":"one","view_count":5,"like_count":2,"comment_count":0,"fetched_at":now}],
         "intelx": {"status":"ok","fresh_research":False,"run_id":"r1","objective":"Fixture research","completed_at":now,"findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"source_id":"src","title":"Fixture","url":"https://example.invalid/source"}]}],"sources":[{"id":"src","title":"Fixture","url":"https://example.invalid/source"}]},
         "futuris": {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],"forecast":{"forecast_id":"f1","target":"fixture","as_of":now,"status":"active","evidence_class":"synthetic","data_status":"recorded","evidence_class_recorded":True,"prediction":3},"resolution":{"status":"pending"},"evaluation":{"status":"not_evaluated"}},
@@ -160,7 +160,7 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(reads.match_read_plan("Generate a new Futuris forecast"))
 
     async def test_stratex_stale_wrong_mode_or_missing_evidence_fail_closed(self):
-        for changes in [{"observed_at":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"live_trading_enabled":True},{"open_positions_count":3}]:
+        for changes in [{"observed_at":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"published_at":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"observed_at":datetime.now().isoformat()},{"published_at":(datetime.now(timezone.utc)+timedelta(minutes=1)).isoformat()},{"live_trading_enabled":True},{"open_positions_count":3}]:
             bad=payload("stratex")
             bad["data"].update(changes)
             with self.transport({"stratex":bad}):
@@ -183,6 +183,8 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["stratex"]))
             self.assertIn("COUNT_MISMATCH: 3",answer["reply"])
             self.assertIn("1 open position(s)",answer["reply"])
+            self.assertIn("Legacy headline count 2 differs",answer["reply"])
+            self.assertIn("historical ledger fill count: 2 as of",answer["reply"])
             self.assertEqual(answer["metadata"]["http_receipts"][0]["http_status"],200)
             answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["cortex"]))
             self.assertIn("placeholder seed",answer["reply"])
@@ -194,6 +196,17 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(answer["metadata"]["request_attempted"])
             self.assertEqual(len(self.calls),n)
             self.assertIn("dedicated FRIDAY IntelX",answer["reply"])
+
+    async def test_stratex_503_never_exposes_peer_reason_or_uses_legacy_route(self):
+        with self.transport({"stratex":503}):
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["stratex"]))
+        self.assertFalse(answer["metadata"]["specialist_result_confirmed"])
+        self.assertIn("HTTP 503",answer["reply"])
+        self.assertNotIn("receipt",answer["reply"])
+        self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.calls[0][2],"/v1/friday/supervision/demo-snapshot")
+        self.assertEqual(answer["metadata"]["http_receipts"][0]["http_status"],503)
+
 
     async def test_legacy_or_missing_channel_result_does_not_confirm_current(self):
         with self.transport({"vyralx":payload("vyralx")}):
