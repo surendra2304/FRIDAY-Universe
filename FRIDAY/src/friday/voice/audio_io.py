@@ -341,6 +341,7 @@ class SpeakerStream:
         device: int | str | None = None,
         max_buffer_chunks: int = 100,
         prebuffer_ms: float = 100.0,
+        max_buffer_seconds: float = 10.0,
     ):
         self.sample_rate = sample_rate
         self.channels = channels
@@ -353,7 +354,14 @@ class SpeakerStream:
         self._prebuffer = bytearray()
         self._stream: Any | None = None
         self._active = False
-        self._queue: queue.Queue[bytes] = queue.Queue(maxsize=max_buffer_chunks)
+        self._queue: queue.Queue[bytes] = queue.Queue(maxsize=max(1, max_buffer_chunks))
+        # Once packet slots fill, coalesce the ordered tail instead of deleting
+        # words from the middle of a response. Bound all pending PCM in bytes,
+        # including queue, jitter prebuffer, partially played frame and tail.
+        self.max_buffer_bytes = max(2 * channels, int(sample_rate * 2 * channels * max_buffer_seconds))
+        self._overflow_tail = bytearray()
+        self._pending_bytes = 0
+        self._overflowed = False
         self._remainder = bytearray()
         self._lock = threading.Lock()
         self._error: str | None = None
@@ -364,6 +372,7 @@ class SpeakerStream:
 
         self.underflow_count = 0
         self.overflow_count = 0
+        self.overflow_abort_count = 0
         self.played_chunks = 0
         self.played_bytes = 0
 
@@ -387,7 +396,7 @@ class SpeakerStream:
         """
         if self._mic_to_mute is None or not self._playing:
             return
-        if not self._queue.empty() or self._remainder or self._prebuffer:
+        if not self._queue.empty() or self._remainder or self._prebuffer or self._overflow_tail:
             self._drain_blocks = 0
             return
         self._drain_blocks += 1
@@ -440,6 +449,14 @@ class SpeakerStream:
                     except queue.Empty:
                         break
 
+                # The coalesced tail is always later than queued/remainder PCM.
+                # New arrivals join it until it drains; never overtake it.
+                if len(out_chunk) < bytes_needed and self._active and self._overflow_tail:
+                    needed = bytes_needed - len(out_chunk)
+                    out_chunk.extend(self._overflow_tail[:needed])
+                    del self._overflow_tail[:needed]
+                self._pending_bytes = max(0, self._pending_bytes - len(out_chunk))
+
                 # 2b. Echo suppression: unmute the mic once playback drains
                 self._maybe_unmute()
 
@@ -467,74 +484,105 @@ class SpeakerStream:
             self._active = False
             self._stream = None
 
+    def _enqueue_ordered(self, data: bytes) -> None:
+        """Enqueue or coalesce into the bounded FIFO tail (lock held)."""
+        if self._overflow_tail:
+            self._overflow_tail.extend(data)
+        else:
+            try:
+                self._queue.put_nowait(data)
+            except queue.Full:
+                self.overflow_count += 1
+                self._overflow_tail.extend(data)
+        self.played_chunks += 1
+
     def _flush_prebuffer(self) -> None:
-        """Move accumulated pre-buffered audio into the playback queue (lock held)."""
+        """Move jitter-buffer audio into the ordered playback queue (lock held)."""
         if not self._prebuffer:
             return
         data = bytes(self._prebuffer)
         self._prebuffer.clear()
-        try:
-            self._queue.put_nowait(data)
-            self.played_chunks += 1
-        except queue.Full:
-            self.overflow_count += 1
+        self._enqueue_ordered(data)
+
+    def _purge_locked(self) -> None:
+        """Clear every unplayed byte (lock held), then let the mic resume."""
+        self._remainder.clear()
+        self._prebuffer.clear()
+        self._overflow_tail.clear()
+        self._pending_bytes = 0
+        while not self._queue.empty():
             try:
                 self._queue.get_nowait()
             except queue.Empty:
+                break
+        self._playing = False
+        self._drain_blocks = 0
+        if self._mic_to_mute is not None:
+            try:
+                self._mic_to_mute.set_muted(False)
+            except Exception:
                 pass
-            self._queue.put_nowait(data)
-            self.played_chunks += 1
 
     def flush(self) -> None:
-        """Force any held jitter-buffer audio into the playback queue.
+        """Release any jitter-buffer audio at turn completion.
 
-        The Live API may finish a short response before enough audio arrives to
-        meet the normal prebuffer threshold. Flushing at turn completion prevents
-        those final words from staying buffered forever.
+        An aborted turn has no tail to play. The next turn may begin after its
+        boundary; no partial suffix of the abandoned turn is played.
         """
         if not self._active:
             return
         with self._lock:
+            if self._overflowed:
+                self._overflowed = False
+                return
             self._flush_prebuffer()
-            if not self._playing and (not self._queue.empty() or self._remainder):
+            if not self._playing and (not self._queue.empty() or self._remainder or self._overflow_tail):
                 self._playing = True
                 self._drain_blocks = 0
                 self._mute_mic()
 
-    def play_chunk(self, pcm_bytes: bytes) -> None:
-        """Enqueue a 24kHz 16-bit PCM chunk; pre-buffers until the jitter threshold."""
-        if not self._active or not pcm_bytes:
-            return
+    def play_chunk(self, pcm_bytes: bytes) -> bool:
+        """Accept a PCM frame without blocking; False marks failed playback.
+
+        Recoverable packet-slot pressure preserves every byte in order. When
+        the total hard byte budget is exceeded, abandon the remaining response
+        explicitly, rather than silently drop its opening/middle words.
+        """
+        if not self._active:
+            return False
+        if not pcm_bytes:
+            return True
         with self._lock:
+            if self._overflowed:
+                return False
+            if self._pending_bytes + len(pcm_bytes) > self.max_buffer_bytes:
+                self.overflow_abort_count += 1
+                self._overflowed = True
+                self._error = "Speaker playback exceeded bounded buffer; response interrupted."
+                self._purge_locked()
+                logger.warning("Speaker playback response interrupted: bounded PCM buffer exceeded")
+                return False
+            # A new accepted response clears the transient playback error;
+            # overflow_abort_count retains the diagnostic history.
+            if self._error == "Speaker playback exceeded bounded buffer; response interrupted.":
+                self._error = None
+            self._pending_bytes += len(pcm_bytes)
             if self.prebuffer_bytes > 0:
                 self._prebuffer.extend(pcm_bytes)
                 if len(self._prebuffer) < self.prebuffer_bytes:
-                    # Not enough accumulated audio yet: hold in the jitter
-                    # buffer so playback starts smoothly, not mid-glide.
                     if not self._playing:
                         self._playing = True
                         self._drain_blocks = 0
                         self._mute_mic()
-                    return
+                    return True
                 self._flush_prebuffer()
             else:
-                try:
-                    self._queue.put_nowait(pcm_bytes)
-                    self.played_chunks += 1
-                except queue.Full:
-                    self.overflow_count += 1
-                    # Drop oldest chunk if buffer is overwhelmed
-                    try:
-                        self._queue.get_nowait()
-                    except queue.Empty:
-                        pass
-                    self._queue.put_nowait(pcm_bytes)
-                    self.played_chunks += 1
-            # Echo suppression: mute the mic the moment playback begins
+                self._enqueue_ordered(pcm_bytes)
             if not self._playing:
                 self._playing = True
                 self._drain_blocks = 0
                 self._mute_mic()
+            return True
 
     def drain(self, timeout_seconds: float = 0.5) -> None:
         """Gracefully wait for pending queued playback blocks to finish playing."""
@@ -551,23 +599,10 @@ class SpeakerStream:
             await asyncio.sleep(0.02)
 
     def stop(self) -> None:
-        """Instantly purge all buffered playback chunks and remainder (barge-in interruption)."""
+        """Instantly purge all buffered playback (barge-in interruption)."""
         with self._lock:
-            self._remainder.clear()
-            self._prebuffer.clear()
-            while not self._queue.empty():
-                try:
-                    self._queue.get_nowait()
-                except queue.Empty:
-                    break
-        # Playback ceased (purged): the mic may resume immediately
-        self._playing = False
-        self._drain_blocks = 0
-        if self._mic_to_mute is not None:
-            try:
-                self._mic_to_mute.set_muted(False)
-            except Exception:
-                pass
+            self._purge_locked()
+            self._overflowed = False
         logger.debug("SpeakerStream playback queue purged (barge-in)")
 
     def close(self) -> None:
@@ -595,13 +630,13 @@ class SpeakerStream:
     @property
     def queue_size(self) -> int:
         with self._lock:
-            return self._queue.qsize() + (1 if len(self._remainder) > 0 else 0) + (1 if len(self._prebuffer) > 0 else 0)
+            return self._queue.qsize() + int(bool(self._remainder)) + int(bool(self._prebuffer)) + int(bool(self._overflow_tail))
 
     @property
     def is_playing(self) -> bool:
         with self._lock:
             return self._active and (
-                self._queue.qsize() > 0 or len(self._remainder) > 0 or len(self._prebuffer) > 0
+                self._queue.qsize() > 0 or bool(self._remainder) or bool(self._prebuffer) or bool(self._overflow_tail)
             )
 
     @property

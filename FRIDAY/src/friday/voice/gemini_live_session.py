@@ -1075,6 +1075,7 @@ class GeminiLiveVoiceSession:
         agent_text_parts = []
         agent_output_tx = []
         turn_interrupted = False
+        playback_failed = False
         suppress_model_until_result = False
         local_instant_action_pending = False
 
@@ -1158,7 +1159,17 @@ class GeminiLiveVoiceSession:
                             for part in model_turn.parts:
                                 inline_data = getattr(part, "inline_data", None)
                                 if inline_data and getattr(inline_data, "data", None):
-                                    spk.play_chunk(inline_data.data)
+                                    if spk.play_chunk(inline_data.data) is False:
+                                        # Do not splice a response or present the unplayed
+                                        # suffix as a successful spoken turn. Drain/purge
+                                        # has failed closed; later parts of this turn are
+                                        # discarded until its normal completion boundary.
+                                        playback_failed = True
+                                        turn_interrupted = True
+                                        self._set_state(LiveSessionState.INTERRUPTED)
+                                        spk.stop()
+                                        logger.warning("Voice playback interrupted: output buffer or device unavailable")
+                                        break
                             for part in model_turn.parts:
                                 if getattr(part, "text", None):
                                     agent_text_parts.append(part.text)
@@ -1169,7 +1180,7 @@ class GeminiLiveVoiceSession:
                     # delay playback (transcript extraction, diagnostics, etc.)
                     if on_server_content is not None:
                         try:
-                            if suppress_model_until_result:
+                            if suppress_model_until_result or playback_failed:
                                 from types import SimpleNamespace
                                 on_server_content(SimpleNamespace(
                                     input_transcription=getattr(server_content, "input_transcription", None),
@@ -1200,6 +1211,8 @@ class GeminiLiveVoiceSession:
                         user_text = "".join(user_transcript_accum).strip()
                         raw_agent_text = ("".join(agent_output_tx).strip() or "".join(agent_text_parts).strip())
                         agent_text = f"{raw_agent_text} [interrupted]" if (turn_interrupted and raw_agent_text) else raw_agent_text
+                        if playback_failed:
+                            agent_text = "[Voice playback interrupted; the full response was not delivered.]"
                         local_agent_handled = False
                         defer_turn_callback = False
 
@@ -1322,6 +1335,7 @@ class GeminiLiveVoiceSession:
                         agent_text_parts.clear()
                         agent_output_tx.clear()
                         turn_interrupted = False
+                        playback_failed = False
 
                 # 4. Server tool execution requests through the canonical agent
                 # path, which enforces authorization and records a single receipt.

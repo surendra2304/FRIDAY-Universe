@@ -756,3 +756,31 @@ async def test_send_text_realtime_and_fallback():
     kwargs = mock_ws2.send_client_content.await_args.kwargs
     assert kwargs["turn_complete"] is True
     assert "greet me again" in str(kwargs["turns"])
+
+
+@pytest.mark.anyio
+async def test_receiver_reports_buffer_abort_and_does_not_play_failed_suffix():
+    """Actual receiver loop with a real bounded SpeakerStream, no provider/device."""
+    session = GeminiLiveVoiceSession(api_key="TEST_GEMINI_API_KEY")
+    session._active = True
+    spk = SpeakerStream(sample_rate=1000, max_buffer_chunks=1,
+                        prebuffer_ms=0, max_buffer_seconds=0.005)
+    spk._active = True
+    content = [
+        MockGenAIServerContent(parts=[MockGenAIPart(data=b"\x01\x00"*3)], input_tx="first"),
+        MockGenAIServerContent(parts=[MockGenAIPart(data=b"\x02\x00"*3)], output_tx="not delivered"),
+        MockGenAIServerContent(parts=[MockGenAIPart(data=b"\x03\x00")], turn_complete=True),
+        MockGenAIServerContent(parts=[MockGenAIPart(data=b"\x04\x00")], input_tx="next",
+                              output_tx="next delivered", turn_complete=True),
+    ]
+    turns, observed = [], []
+    await session._audio_receiver_loop(
+        MockAsyncSession([MockGenAIServerMessage(server_content=c) for c in content]),
+        spk, lambda u,a: turns.append((u,a)), asyncio.Event(), lambda sc: observed.append(sc),
+    )
+    assert spk.overflow_abort_count == 1
+    assert turns == [("first", "[Voice playback interrupted; the full response was not delivered.]"),
+                     ("next", "next delivered")]
+    assert observed[1].model_turn is None and observed[2].model_turn is None
+    assert spk._pending_bytes == 2
+    assert spk._queue.get_nowait() == b"\x04\x00"

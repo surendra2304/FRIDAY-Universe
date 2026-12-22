@@ -111,19 +111,79 @@ def test_speaker_stream_flush_releases_short_prebuffered_response():
     assert spk.queue_size == 1
 
 
-def test_speaker_stream_overflow_protection():
-    """Verify speaker stream drops oldest chunk when max queue size is exceeded."""
-    spk = SpeakerStream(sample_rate=24000, max_buffer_chunks=2, prebuffer_ms=0)
-    spk._active = True
+def _fixture_speaker(monkeypatch, **kwargs):
+    """Start the actual SpeakerStream with a fake PortAudio callback sink."""
+    callbacks = []
+    def output_stream(**options):
+        callbacks.append(options["callback"])
+        return SimpleNamespace(start=lambda: None, stop=lambda: None, close=lambda: None)
+    monkeypatch.setattr(audio_io, "sd", SimpleNamespace(RawOutputStream=output_stream))
+    spk = SpeakerStream(**kwargs)
+    spk.start()
+    assert spk.is_active
+    def play(frames):
+        data = bytearray(frames * 2 * spk.channels)
+        callbacks[0](data, frames, None, None)
+        return bytes(data)
+    return spk, play
 
-    spk.play_chunk(b"chunk_1")
-    spk.play_chunk(b"chunk_2")
-    assert spk.queue_size == 2
 
-    # Push 3rd chunk, should trigger overflow protection
-    spk.play_chunk(b"chunk_3")
-    assert spk.queue_size == 2
+def test_speaker_stream_overflow_protection(monkeypatch):
+    """A backed-up packet queue must preserve opening, middle and tail PCM."""
+    spk, play = _fixture_speaker(monkeypatch, sample_rate=1000, max_buffer_chunks=2, prebuffer_ms=0)
+    a, b, c, d = (bytes([n, 0]) * 2 for n in range(1, 5))
+    for chunk in (a, b, c):
+        assert spk.play_chunk(chunk) is True
     assert spk.overflow_count == 1
+    assert play(3) == a + b[:2]  # partial remainder, queued tail follows
+    assert spk.play_chunk(d) is True  # never overtake the older coalesced tail
+    assert play(5) == b[2:] + c + d
+    assert spk.queue_size == 0
+    assert spk._pending_bytes == 0
+
+
+def test_speaker_jitter_flush_preserves_order_under_pressure(monkeypatch):
+    spk, play = _fixture_speaker(monkeypatch, sample_rate=1000, max_buffer_chunks=1, prebuffer_ms=2)
+    a, b, c = b"\x01\x00"*2, b"\x02\x00"*2, b"\x03\x00"
+    assert spk.play_chunk(a)
+    assert spk.play_chunk(b)  # full packet slots, combined tail
+    assert spk.play_chunk(c)  # short final PCM held in jitter prebuffer
+    spk.flush()
+    assert play(5) == a+b+c
+    assert spk.queue_size == 0
+
+
+def test_speaker_hard_cap_interrupts_without_splicing_and_recovers(monkeypatch):
+    spk, play = _fixture_speaker(monkeypatch, sample_rate=1000, max_buffer_chunks=1,
+                                 prebuffer_ms=0, max_buffer_seconds=0.005)
+    mic = MicrophoneStream()
+    spk.set_echo_mute_target(mic)
+    assert spk.play_chunk(b"\x01\x00"*3)
+    assert mic.is_muted
+    assert spk.play_chunk(b"\x02\x00"*2)
+    assert spk.play_chunk(b"\x03\x00") is False
+    assert spk.overflow_abort_count == 1
+    assert spk.queue_size == 0 and spk._pending_bytes == 0
+    assert not mic.is_muted
+    assert "interrupted" in spk.error
+    assert spk.play_chunk(b"\x04\x00") is False  # no suffix from failed turn
+    assert play(4) == bytes(8)
+    spk.flush()  # new turn boundary
+    assert spk.play_chunk(b"\x05\x00"*2)
+    assert play(2) == b"\x05\x00"*2
+    assert spk.error is None
+
+
+def test_barge_in_purges_coalesced_tail_and_partial_frame(monkeypatch):
+    spk, play = _fixture_speaker(monkeypatch, sample_rate=1000, max_buffer_chunks=1, prebuffer_ms=0)
+    for n in (1, 2, 3):
+        assert spk.play_chunk(bytes([n, 0])*3)
+    assert play(1) == b"\x01\x00"
+    spk.stop()
+    assert spk.queue_size == 0 and spk._pending_bytes == 0
+    assert play(4) == bytes(8)
+    assert spk.play_chunk(b"\x06\x00"*2)
+    assert play(2) == b"\x06\x00"*2
 
 
 @pytest.mark.anyio
