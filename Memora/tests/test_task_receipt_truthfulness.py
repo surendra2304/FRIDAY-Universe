@@ -502,3 +502,29 @@ def test_retry_counts_identical_recall_records_once_and_rejects_conflicts(client
     body = recovered.json()
     assert [memory["id"] for memory in body["result"]["memories"]] == ["fixture", "second-fixture"]
     assert body["result"]["count"] == body["receipt"]["verification_evidence"]["recalled_count"] == 2
+
+
+def test_absent_recall_batch_is_not_a_verified_empty_result(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    scope = "memora://forge/fixture"
+    valid = Row(record=Row(id="fixture", content_text="synthetic only", namespace=Row(path=scope),
+                           memory_type=Row(value="episodic")), final_score=0.75)
+    batches = iter([None, {}, "", 7, [], [valid]])
+    monkeypatch.setattr(SearchService, "hybrid_search", lambda **_: next(batches))
+    request = {"action": "recall", "payload": {"query": "synthetic", "target_namespace_path": scope}}
+    for _ in range(4):
+        failed = client.post("/v1/task/execute", json=request, headers=headers)
+        assert failed.status_code == 503
+        assert failed.json()["receipt"] is None and failed.json()["result"] == {}
+    empty = client.post("/v1/task/execute", json=request, headers=headers)
+    assert empty.status_code == 200
+    assert empty.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+    recovered = client.post("/v1/task/execute", json=request, headers=headers)
+    assert recovered.status_code == 200
+    assert recovered.json()["result"]["memories"][0]["id"] == "fixture"

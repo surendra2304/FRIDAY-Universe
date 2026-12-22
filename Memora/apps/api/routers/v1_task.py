@@ -453,6 +453,16 @@ def _execute_query(
             execution_time_ms=_elapsed_ms(t0),
         )
 
+    if not isinstance(results, (list, tuple)):
+        # An absent or malformed batch is not an authoritative empty search.
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="UNAVAILABLE",
+            error="Memory recall returned an invalid results batch.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
+
     recalled = []
     seen = {}
     for item in results:
