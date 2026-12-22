@@ -15,10 +15,10 @@ jobs:
       - name: Verify exact runtime source (test workflow only)
         shell: bash
         run: |
-          test "$(git rev-parse HEAD^)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
-          test "$(git rev-parse HEAD^^)" = "4532d7370ee8d73846b31e0fe3a91796c55ee73a"
-          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "bb5812bfb22eae38d8896de852a386ac545399eb"
+          test "$(git merge-base HEAD 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
+          test "$(git diff --name-only 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          test "$(git rev-parse 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc^)" = "4532d7370ee8d73846b31e0fe3a91796c55ee73a"
+          test "$(git rev-parse 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc:FRIDAY/ui)" = "bb5812bfb22eae38d8896de852a386ac545399eb"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
@@ -104,16 +104,16 @@ jobs:
           persist-credentials: false
       - name: Verify unchanged security UI source
         run: |
-          test "$(git rev-parse HEAD^)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
-          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "bb5812bfb22eae38d8896de852a386ac545399eb"
+          test "$(git merge-base HEAD 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
+          test "$(git rev-parse 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc:FRIDAY/ui)" = "bb5812bfb22eae38d8896de852a386ac545399eb"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Verify exact voice callback and execute synthetic room harness
         working-directory: scripts/verification/runtime_audit
         run: |
-          test "$(git rev-parse HEAD^:FRIDAY/ui/components/VoiceCall.tsx)" = "54e546756408064078f0cd255a16a51186562f14"
-          test "$(git rev-parse HEAD^:scripts/verification/runtime_audit/voice_startup.cjs)" = "4cd7351b1df486ce198d91d591f06229ebbfa5a7"
+          test "$(git rev-parse 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc:FRIDAY/ui/components/VoiceCall.tsx)" = "54e546756408064078f0cd255a16a51186562f14"
+          test "$(git rev-parse 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc:scripts/verification/runtime_audit/voice_startup.cjs)" = "4cd7351b1df486ce198d91d591f06229ebbfa5a7"
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
       - name: Install locked UI dependencies
@@ -195,7 +195,7 @@ jobs:
       - name: Package exact tracked source only
         shell: bash
         run: |
-          test "$(git rev-parse HEAD^)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
+          test "$(git merge-base HEAD 3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc)" = "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc"
           mkdir "$RUNNER_TEMP/privacy-runtime"
           git archive --format=zip --output="$RUNNER_TEMP/privacy-runtime/friday-runtime-source.zip" "3a5937649a5cf8a7214e3ebdc86b2ae02f374fbc" FRIDAY/src/friday
           python3 - <<'PY'
