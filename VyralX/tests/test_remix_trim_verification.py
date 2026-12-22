@@ -222,6 +222,24 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
     assert Path(job.output_path).is_file()
     assert not list(media.glob(".remix-input-*"))
     assert not list(data.glob("remix-asr-*"))
+    # Editor captions use trim-relative times, never the source's absolute clock.
+    calls.clear()
+    for start, end in ((1.2, 1.8), (0.5, 1.2)):
+        options["subtitle_segments"] = [{"start_seconds": start, "end_seconds": end,
+                                         "text": "fixture caption"}]
+        job.options_json = json.dumps(options)
+        job.attempts += 1
+        worker.process_render_job(job.id)
+        assert job.status == "failed" and "outside the selected trim" in job.error
+        assert not calls and not job.output_path
+    options["subtitle_segments"] = [{"start_seconds": 0.1, "end_seconds": 1,
+                                     "text": "fixture caption"}]
+    job.options_json = json.dumps(options)
+    job.attempts += 1
+    worker.process_render_job(job.id)
+    assert job.status == "completed", job.error
+    assert calls == ["render"]
+    assert json.loads(job.options_json)["caption_source"] == "editor"
 
 
 def test_remix_recognizer_metadata_never_becomes_caption_text():

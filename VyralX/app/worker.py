@@ -639,6 +639,18 @@ def process_render_job(job_id: int) -> None:
                     options["caption_source"] = "source_speech"
                 else:
                     options.setdefault("caption_source", "editor")
+                # Editor and automatic cues are relative to the selected trim.
+                # Do not mark a captioned remix complete when its captions will
+                # be cut off or never appear in the output.
+                if not isinstance(segments, list) or not segments:
+                    raise ValueError("The Shorts remix requires timed captions")
+                for cue in segments:
+                    try:
+                        end = float(cue["end_seconds"])
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        raise ValueError("Each remix caption needs a valid end time") from None
+                    if not math.isfinite(end) or end > duration + 1e-9:
+                        raise ValueError("A remix caption ends outside the selected trim")
                 caption_path = settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.ass"
                 write_ass(segments, caption_path, style="ViralWhite")
                 bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
