@@ -291,6 +291,100 @@ async def _vyralx(client, base, headers, include_latest: bool = False):
         raise PartialRead(result)
     return result
 
+async def _intelx(client, base, headers):
+    # This dedicated stored-result contract is implemented by the IntelX lane.
+    # A 404 on an older deployment must never fall back to research dispatch.
+    obj = await _get_json(client, base, "/v1/research/latest", headers)
+    if not isinstance(obj, dict) or obj.get("fresh_research") is not False:
+        raise ReadError("invalid stored research contract")
+    status = obj.get("status")
+    if status not in {"ok", "stale"}:
+        raise ReadError("no available source-grounded stored research report")
+    run_id = _id(obj.get("run_id"))
+    completed = _time(obj.get("completed_at"))
+    findings, sources = obj.get("findings"), obj.get("sources")
+    if not isinstance(findings, list) or not findings or not isinstance(sources, list):
+        raise ReadError("stored report has no findings or exact source list")
+    known_sources = {(s.get("id"), s.get("url")) for s in sources if isinstance(s, dict) and isinstance(s.get("id"), str) and isinstance(s.get("url"), str)}
+    lines = [f"Stored IntelX research: {_safe_text(obj.get('objective'))} (run {run_id}, completed {completed.isoformat()}; {'stale/historical' if status == 'stale' else 'historical stored result'}). No fresh research was run."]
+    actual_count = 0
+    for finding in findings[:10]:
+        if not isinstance(finding, dict):
+            raise ReadError("invalid stored finding")
+        statement = _safe_text(finding.get("statement"), 500)
+        category = finding.get("status")
+        if not statement or category not in {"source_excerpt", "stored_extracted_claim", "stored_inference"} or finding.get("citation_status") != "stored_span_verified":
+            raise ReadError("finding lacks recorded evidence category")
+        citations = finding.get("citations")
+        if not isinstance(citations, list) or not citations:
+            raise ReadError("finding lacks recorded citations")
+        lines.append(f"- {category.replace('_', ' ').capitalize()}: {statement}")
+        for citation in citations[:5]:
+            if not isinstance(citation, dict):
+                raise ReadError("invalid citation")
+            loc = citation.get("url")
+            if not isinstance(loc, str):
+                raise ReadError("citation lacks a URL")
+            if (citation.get("source_id"), loc) not in known_sources:
+                raise ReadError("citation does not match this report's source list")
+            parsed = urlsplit(loc)
+            if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+                raise ReadError("invalid source URL")
+            lines.append("  Source: " + _safe_text(citation.get("title"), 120) + " — " + _safe_text(loc, 500))
+            actual_count += 1
+    if not actual_count:
+        raise ReadError("no verifiable citation references returned")
+    if obj.get("truncated") or len(findings) > 10:
+        lines.append("Stored result preview truncated.")
+    lines.append("These are recorded source references, not independently revalidated links.")
+    return "\n".join(lines)
+
+
+def _display_value(value: Any) -> str:
+    if type(value) in {int, float, bool}:
+        if isinstance(value, float) and not math.isfinite(value):
+            return "not reported"
+        return str(value)
+    return _safe_text(value, 120) or "not reported"
+
+
+async def _futuris(client, base, headers):
+    obj = await _get_json(client, base, "/v1/friday/forecasts/latest", headers)
+    if not isinstance(obj, dict) or obj.get("prediction_is_not_authorization") is not True or obj.get("executable_commands") != []:
+        raise ReadError("invalid prediction-only stored forecast contract")
+    if obj.get("status") == "no_completed_forecast":
+        raise ReadError("no stored produced forecast available")
+    if obj.get("status") != "found" or obj.get("selection") != "latest_produced_by_as_of":
+        raise ReadError("stored forecast unavailable or selection unverified")
+    forecast, resolution, evaluation = (obj.get(k) for k in ("forecast", "resolution", "evaluation"))
+    if not all(isinstance(v, dict) for v in (forecast, resolution, evaluation)):
+        raise ReadError("forecast, resolution or evaluation evidence missing")
+    if forecast.get("data_status") != "recorded":
+        raise ReadError("stored forecast has inconsistent or unverified numerical data")
+    if forecast.get("status") not in {"active", "resolved", "expired"}:
+        raise ReadError("invalid stored forecast status")
+    ident = _id(forecast.get("forecast_id"))
+    as_of = _time(forecast.get("as_of"))
+    rst, est = resolution.get("status"), evaluation.get("status")
+    if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
+        raise ReadError("unrecognized resolution/evaluation status")
+    if rst == "recorded" and resolution.get("forecast_id") != ident:
+        raise ReadError("resolution belongs to a different forecast")
+    if est == "recorded" and evaluation.get("forecast_id") != ident:
+        raise ReadError("evaluation belongs to a different forecast")
+    lines = [f"Latest stored Futuris forecast {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
+             f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
+             f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",
+             f"Resolution: {rst}."]
+    if rst == "recorded":
+        lines.append(f"Recorded outcome: {_display_value(resolution.get('observed_value'))}; event occurred: {_display_value(resolution.get('event_occurred'))}; resolved at {_display_value(resolution.get('resolved_at'))}.")
+    lines.append(f"Evaluation: {est}.")
+    if est == "recorded":
+        lines.append(f"Absolute error: {_display_value(evaluation.get('abs_error'))}; interval hit: {_display_value(evaluation.get('interval_hit'))}; score evidence class: {_display_value(evaluation.get('evidence_class'))}.")
+    lines.append("Stored prediction only. No forecast was created and this is not authorization for an action.")
+    return "\n".join(lines)
+
+
 async def _memora(client, base, headers, query: str):
     if not query or not _MEMORA_TERM.fullmatch(query) or _SECRET_INTENT.search(query) or _SECRET_LITERAL.search(query):
         raise ReadError("memory search term is missing or sensitive")
