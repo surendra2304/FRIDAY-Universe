@@ -163,3 +163,251 @@ Only SOL in 2025 retained positive net at both costs. All 2024 and 2026 cases we
 
 ### FU-X55 — topic totals
 Read-only public YouTube lookup returned five of twelve distinct manifest IDs. Missing IDs have unknown visibility. Local regression reproduced a private test row inflating 1000 views to 99999. The revised learner aggregates latest per-video counters and reports coverage separately. Cached public observations may be stale. No historical retention or monetization inference. 23 local tests passed, no publishing or deployment.
+
+### FU-X56 — Bind review to downloaded video and preserve unknown audience counters
+PR #4437. 89 checks passed. No channel writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X57 — Correct contradictory voice confirmations
+PR #4435. 100 checks passed. Live speech and compound quantities need further verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X58 — Recover claimed reminders on disconnect
+PR #4434. Seven checks passed. Browser consent flow remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X59 — Reject stale baselines and ambiguous demo reset events
+PR #4436. 87 offline checks passed. Production engine differs from main. No orders placed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X60 — Verify approval provenance for thumbnail comparisons
+PR #4438. Five negative cases failed before repair. Combined VyralX suite passed 110 tests including prior checks. Depends on #4419 and #4437. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X61 — Reject over-budget strategies and replay compression breakouts
+PR #4440. 118 tests passed. Offline evidence below. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+For FU-X61, use January through November 2026 Binance USD-M 4h candles with matched mark opens and 8h funding. Evaluate only the final 540 bars via demo_validation._score with compression_break, risk fraction 0.005 and both _scenarios. Starting equity is 10,000 USDT per pair. Settlement uses mark opens as an approximation. These data were previously used for research and do not constitute an untouched forward sample.
+
+| Pair | Trades | Taker net USDT | Stress net USDT |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 3 | -149.36 | -149.34 |
+| ETHUSDT | 2 | -99.75 | -99.75 |
+| SOLUSDT | 1 | -50.48 | -50.44 |
+
+All six evaluations failed the sample, net result and risk budget checks. Stress changes position sizing. No promotion or demo orders.
+
+### FU-X62 — Recover abandoned reminder reservations after a worker crash
+PR #4441. 20 checks passed, including a subprocess crash. A crash after sending but before confirmation can duplicate delivery. Clients must deduplicate by ID. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X63 — Treat missing safety state as unavailable
+PR #4442. Four negative tests failed before repair. 31 targeted tests passed. Four live health probes before deployment took 3.84 to 4.69 seconds and readiness took 4.72 seconds. Latency remains unresolved. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X64 — Restore health contracts and veto conflicting execution flags
+PR #4443. Reproduced six legacy failures on base. Restored metadata CI coverage and added two deployment suites. All 65 local tests passed with no exchange calls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X65 — Preserve Telugu signs and number components
+PR #4444. 44 local tests passed. Compound quantities are compared as ordered components. Live audio remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X66 — Preserve the last complete learning state on write failure
+PR #4445. 111 local checks passed. Simultaneous writers are outside this test. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X67 — Distinguish unknown unrealized PnL from zero
+PR #4446. 120 local checks passed. Seven live engine methods unmatched in sampled Git history. No server edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X68 — Reconcile USDT sizing and snapshot inputs across the pending branches
+PR #4447. 302 local checks passed. Integration base 2dacd0a82 includes the #4408 strategy branch and #4446 stack. No peer branch writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X69 — Attribute opening and closing fees once in demo close accounting
+PR #4448. 93 offline checks passed. The 1000-fill page and 120-second tag matching window can miss evidence. Broker attribution is unverified on the fleet. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X70 — Rank returning YouTube sources by measured growth
+PR #4449. 51 local checks passed. The baseline cache is limited to 512 videos. No publishing or claims of audience growth. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X71 — Support English and mixed Telugu IntelX reminders
+PR #4450. 30 local checks passed. No live speaker or microphone verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X72 — Bound entry margin by usable USDT
+PR #4451. 15 failures reproduced before changes. 391 local checks passed. No orders or deployment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X73 — Schedule review-only discovery and expose stalled cycles
+PR #4456. 81 local tests passed. Verified units in user mode with a substituted interpreter. Timer not installed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X74 — Keep backup transport active during long encryption
+PR #4455. Local YAML, Bash and ssh -G checks passed. Incident #4454 remains open for verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X75 — Support explicit voice reminder consent after reconnect
+PR #4457. Six regression cases failed before implementation. 80 local tests passed. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X76 — Distinguish missing exit references from booking-time fallback
+PR #4458. Regression failed before repair. 392 tests passed. Read-only replay showed the additional reason alongside the timestamp warning. No exchange reconciliation claimed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X77 — Expire idle reminder consent after owner verification loss
+PR #4462. Regression failed before fix. 81 local tests passed. Live voice session pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X78 — Attribute demo wallet net differences
+PR #4463. Regression failed before fix. 142 local tests passed. Read-only probe confirmed the split. Gross mismatch remains under investigation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X79 — Verify aged entry orders without expanding recent close coverage
+PR #4464. Regression failed before fix. 143 tests passed. Read-only demo probe confirmed three selected entries. No exit mutation or automatic reconciliation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X80 — Rank regional topics without double-counting global views
+PR #4465. Regression failed before fix. 85 tests passed. Replay of 98 chart entries produced 81 recent unique topics. Read-only in-memory probe of the CLI and chart functions on VyralX-Server returned 81 unique topics with all rights flags set. Installed module invocation remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X81 — Preserve Telugu and mixed reminder times across reconnects
+PR #4466. Four reconnect tests failed before implementation. Conflict test caught a second issue. 91 tests and a separate 2760-case clock sweep passed after repair. No live audio proof. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X82 — Reject or retain a failed range reversal in historical research
+PR #4467. Five failing regression cases preceded 180 passing tests. All 18 runs lost money and breached 5% drawdown. Rejected offline. No trading or forward deployment requested. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X83 — Cut a silent motorcycle stunt for private review
+PR #4468. 432 frames decoded at 720x1280. No black or freeze events detected. Sampled at 2 Hz. Integrated loudness -16.2 LUFS and true peak -1.4 dBTP. SHA256 a3101678bce72cad0c491e7ead15b0065252babb04ba7fd2bbeb7fc416e7f5f4. Full human review and owner approval pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X84 — Preserve validated thumbnail bytes and image format
+PR #4469. Four regressions failed before repair. 93 tests passed. Mocked transport preserved the complete PNG and refused three unsigned video requests. No upload. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X85 — Bind custom cover bytes to owner review
+PR #4470. Initial regression failed before fix. 115 tests passed and Node parsed dashboard JS. Browser interaction and live installation unverified. Existing queued custom covers need renewed review. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X86 — Verify the review dashboard in isolated Chromium
+PR #4471. Eight cases passed on Chromium 156 with synthetic media, no external requests. This supplies the browser check pending in FU-X85. No live release. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X87 — Evaluate UTC daily breakouts against a 30-day channel
+PR #4472. Two initial regressions failed. 183 tests passed after implementation. Continuous ETH positive under stress with only 26 trades and 11 risk overruns. BTC and SOL negative under stress. FU-X82 unchanged on replay. No deployment. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X88 — Estimate the effect of a fixed funding reserve
+PR #4473. Five initial failures followed by 188 passing tests. ETH breaches fell from 11 to four with reserve, five on doubled adverse payments. No promotion. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X89 — Preserve reminder confirmation across reader cancellation
+PR #4474. Reproduced duplicate before fix. 92 tests passed after. A hard process crash still needs client deduplication. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X90 — Keep voice transcripts truthful through reconnection
+PR #4506. 8 JS checks, 72 Python tests, 12 isolated startup scenarios, TypeScript and targeted lint passed. Browser simulation preserved the mixed final. No voiceprint authentication or live speech evidence. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X91 — Prevent the microphone reactivating after a muted reconnect
+PR #4507. Reproduced unintended activation before repair. 5 Chromium cases, 13 startup scenarios, 24 Python tests, TypeScript and targeted lint passed against the main-based fix. No production microphone used. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X92 — Keep the daily briefing schedule discoverable
+PR #4509. Settings regression on main reproduced and 43 local checks passed. Documentation only. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X93 — Measure regional YouTube chart momentum across review runs
+PR #4511. 84 tests passed. Two private chart captures produced 38 measured rates. No downloads, upload or release. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X94 — Detect offsetting demo close differences
+PR #4512. 105 local reconciliation and ledger tests passed. Read-only demo probe found three divergent groups. No trade or ledger edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X95 — Compare protective stops adjusted for settled funding
+PR #4514. 48 tests passed. Historical over-budget counts fell from 62 to 2 across repeated cost scenarios. Residual overruns and thin samples preclude promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X96 — Challenge the frozen rule against separate earlier history
+PR #4515. 51 tests passed. 228 archive hashes verified. ETH lost money and BTC had fewer than 15 trades per scenario. SOL was unsupported. All 24 prior outcomes reproduced. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X97 — Prevent canceled voice sessions from interfering with redial
+PR #4517. Three Chromium regressions reproduced before repair. Eight isolated browser cases and 13 startup cases passed. Integrated with #4509 and #4506 all 73 selected Python voice tests passed. No real audio. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X98 — Reject incomplete exposure when sizing a demo entry
+PR #4525. 16 sizing failures reproduced before repair. The final three focused files passed 87 tests including the protective order cases below. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X99 — Count only the latest verifiable public reach
+PR #4527. 40 tests passed separately on the branch and integration checkout. Includes owner-only review and isolated upload history. Storage migration pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X100 — Protect filled demo entries after a rejected exit
+PR #4525. Repeated missed exits confirmed on demo. Manual restoration and broker readback are separate from patch verification. New demo entries paused. Truncated-price regression failed before repair and passed alongside three negative controls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X101 — End microphone capture after cancelled permission or failed reconnect
+PR #4526. 16 simulated Chromium cases, 13 startup cases, 8 UI and 90 Python tests passed in combination. No physical microphone used. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X102 — Distinguish process, configuration and dependency evidence
+PR #4528. Eight targeted local checks passed across five agents. The original failures were in run 50823268216. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X98 through FU-X102 integration evidence · 2026-12-21
+
+[Combined GitHub run 50884467204](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50884467204) passed on `ff00c99da` with 13 successful jobs and the Docker job skipped. The follow-up merge `38775e0aa` has the same Git tree (`e5c500927396ee8f727f2943230ae57eb8b51da1`). This run verifies a combined checkout. Check each PR and its base separately before merging.
+
+- **#4525** · The cost comparison fixture originally stopped at the risk check. It now supplies a measured empty position book and venue equity. The local combined selection passed 102 tests and GitHub's Stratex job passed 741. The standalone collection audit covered all four changed test files. Require deployment proof and a guarded demo-only recovery check before resuming new entries.
+- **#4526** · GitHub's FRIDAY job passed 657 tests with three deselected. Voice regressions passed 838 with one skipped. Verify permission cancellation, reconnect, redial, English and Telugu audio on an actual device before release.
+- **#4527** · The VyralX job passed. Local migration replay twice preserved an old SQLite observation while excluding it from public reach. Six migration safety tests passed. Oracle DDL compiled locally. Verify target storage before rollout and keep owner approval mandatory.
+- **#4528** · The initial five-agent selection missed older mesh contract assertions. After separating HTTP receipts, configuration and missing transport, 40 local FRIDAY contract tests passed. A completed synthetic transport cannot prove a peer connection.
+
+Independent review, merge, deployment and live verification remain open for these changes.
+
+### FU-X103 — Stress both four-hour Heikin-Ashi signals and a frozen direction control
+PR #4530. All 48 scenarios reconciled to net. None of the four variants qualified across all three markets. 46 paper lab tests passed. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X104 — Enforce shared demo stop exposure across ordinary Binance entries
+PR #4531. 19 failures reproduced. 162 focused tests passed on the branch and 169 on integration. A read-only exchange calculation returned a blocking verdict. This is a proposed control for regular entries in one daemon process. Existing pause remains separate. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X105 — Require complete order-pair evidence for demo protective exits
+PR #4532. 12 failed checks reproduced before repair. 125 targeted tests passed. Three previously missing demo order pairs were verified in read-only historical replay. No earlier ledger records changed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X103 through FU-X105 integration evidence · 2026-12-21
+
+[Run 50889586835](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50889586835) on `653aeeaa8` finished with 13 passing jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50889586835/job/157082367687) passed 813 tests, also reproduced locally. This checkout contains the test adapter updates in `2237e9dff` for the governance and trading equity suites. Preserve them when integrating their branches. The earlier run failed because these fixtures did not implement the new protection read.
+
+A supplementary replay of the same frozen rules using earlier_history and the same cost scenarios covered 16 BTC and ETH combinations in 2022–23. SOL settlement intervals are unsupported in this period. The two-candle filtered ETH return under stress changed from +0.80% in the separate 2026 study to −0.65% in the earlier study. No strategy promoted.
+
+Review #4528 before refreshing #4525 against main. #4531 and #4532 build on the protection branch. #4530 is offline research stacked on #4515. For the running demo, require a reviewed build, broker and local exposure parity, confirmed exits, recovery from delayed fills and a fail-closed rehearsal with no new orders before reconsidering the pause. The shared cap covers ordinary Binance demo daemon signals only. Other entry paths need separate evidence. Do not deploy the combined test checkout as a fleet release.
+
+### FU-X106 — Stress matched carry with segregated futures collateral
+PR #4533. 18 cases. SOL failed in 2025 and 2026. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X107 — Compare lagged funding decisions against continuous carry
+PR #4538. 72 cases. The 2024 replication mean earned 2.38% against 2.63% for continuous holding. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X108 — Measure execution sensitivity through December 20
+PR #4539. 36 cases. Filtered simulated net per 10,000 fell from +2.88 to −0.69 at three extra bps. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X109 — Estimate round trips from paired public depth
+PR #4540. 17 of 18 quote pairs measurable. One BTC spot book lacked size. No fill evidence. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X110 — Observe fixed public hedge quantities prospectively
+PR #4541. First observation incomplete due to LTC receipt skew. Two complete subsequent observations had zero settlements. Observation only. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X106 through FU-X110 integration evidence · 2026-12-22
+
+[Combined run 50982907601](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50982907601) at `c90ef5e2d` completed with 13 successful jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50982907601/job/157395210959) passed 846 tests, reproduced locally. Review #4533, #4538, #4539, #4540 and #4541 in order. These experiments have no order path. No strategy passed all promotion requirements. The public forward control requires new observations over time. No scheduled collector or deployment is implied.
+
+### FU-X111 — Separate demo reset carryovers from evidenced strategy closes
+PR #4542. Eight missing-feature tests failed first. All 31 focused tests and 857 combined Stratex checks passed locally. Read-only demo replay separated cross-reset records and opening-only fees from recovered order pairs. Treat retained identified closes as booked. Funding and open costs are separate. No trading changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+[Combined run 51020662182](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51020662182) at `5a3fc61c7` completed with 13 successful jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51020662182/job/157519964496) passed 857 tests. Replay branch `d2151b68f` depends on #4532. The original ledger and daemon remain unchanged. Separate public benchmark FU-X110 now has one settlement per market. Four captured observations reproduced offline, including the incomplete observation. This is insufficient forward evidence.
+
+### FU-X112 — Prevent stale daemon exits from reversing Binance demo positions
+PR #4543. 22 initial failures and four further price and lot failures reproduced. 176 focused tests passed. A no-network simulation using observed demo quantities and lot rules passed all 96 full, trim, stale and partial cases. No broker orders sent. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X113 — Stress relative strength against the reversed portfolio and cash
+PR #4544. Rules frozen in bb23c1347. Stressed net was negative in each period. The reverse lost in two of three periods. Rejected both. All 23 focused checks passed. A second accounting calculation reproduced 128 monthly results from 32 decisions. No new strategy enabled. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X112 and FU-X113 validation · 2026-12-22
+
+[Combined run 51060367175](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51060367175) at `7a07d49c9` includes FU-X112. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51060367175/job/157655242198) passed 896 checks, reproduced locally. Verify reduce-only execution and protection retention independently before deployment. The separate overlay and sleeve entry paths still require shared exposure checks.
+
+Adding FU-X113 at combined `b7a7cd5fc` raised the local suite to 900 passing checks. This later research is outside that CI run. Replay output was byte-identical from a clean extraction with the original pinned archives. Do not promote the strategy.
+
+### FU-X114 — Require shared stop coverage for secondary demo allocations
+PR #4545. Ten failures reproduced before changes. Twelve targeted checks passed. Read-only demo stop replay exceeded the shared budget. The close-only sleeve cannot open unprotected Binance exposure with this patch. No deployment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+[Combined run 51062166407](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51062166407) on `4272734fc` includes both the rotation tests and FU-X114. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51062166407/job/157661333112) passed 912 checks, also reproduced locally. Integration retained the existing symbol reservation and added the secondary budget gate after it. The sizing-only fixture needed a simulated budget approval. Preserve that adjustment when integrating. The production Binance adapter refuses an unbounded target. A normalized offline replay of the demo exposure blocked every attempted increase. A protected flat-book control was accepted and its unprotected counterpart rejected. The cap does not force liquidation or guarantee a loss limit. Independent review and deployment evidence remain pending.
+
+### FU-X115 — Compare five families with regime-specific monthly selection
+PR #4549. Frozen rules fbf161888. Selector earned +33.25 stressed simulated USDT per 10,000 across 68 trades. Failed sample, factor, breadth and monthly confidence requirements. No promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X116 — Replicate selected families and freeze prospective signal observations
+PR #4550. The unchanged selector earned +208.96 simulated USDT per 10,000 but lost 67.16 in 2026. Monthly confidence bound negative. No promotion. Live forecast observation included IntelX and remained uncalibrated. Captured all twelve public observations after correcting a missing interval. Outcomes pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X115 and FU-X116 research verification · 2026-12-22
+
+Frozen protocols `fbf161888` and `f93330bd0`. The second panel retained all 23 monthly choices from the first. Both outputs reproduced byte-for-byte after extraction. A separate calculation checked direction, regime, risk sizing constraints, stop ordering, fees, funding and net on every selected row. The 68 and 146 historical trades came from 39 and 67 entry dates respectively. Do not count simultaneous positions or overlapping panels as independent time samples.
+
+The original panel turns negative after removing the largest winning trade (−15.46 simulated USDT). The replication remains positive after removing its best month (+65.02), yet failed during 2026. Neither cleared the block bootstrap criterion. December selects cash in both regimes using completed rounds through November. Keep the selector offline. No orders, no daemon configuration changes and no retrospective agent features. The 24-hour quote study is a separate directional diagnostic. Early scoring refused to create an outcome file.
+
+[Combined run 51101474654](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51101474654) on `b0a92e896` includes #4549 and #4550. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51101474654/job/157798092059) passed 920 tests, reproduced locally. This covers implementation checks only. Independent review remains pending.
+
+### FU-X117 — Test delayed confirmation and reduce unnecessary turnover
+PR #4551. Rules 49020a2d8. After stressed costs, momentum gained 22.34 simulated USDT per 10,000 on the new panel. One extra basis point erased the gain. Both candidates failed promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X118 — Check cost savings against observed demo order constraints
+PR #4552. The public demo snapshot omitted ICP. The seven-market subset improved from −33.84 to +42.49 by skipping uneconomic additions. This exploratory replay still lost 26.89 in 2026. No promotion or account changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X117 and FU-X118 validation · 2026-12-22
+
+[Run 51110957784](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51110957784) on `546ba9d3f` covered FU-X117 code before the final archive manifest and report. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51110957784/job/157831238870) passed 933 checks. Combined `00497a756` includes the complete manifests and both studies. Local testing passed 941 checks. A fresh extraction reproduced all three study files and all 4,406 retained-size rounds, with 52 focused checks passing in isolation.
+
+Separate public benchmark FU-X110 now has two eight-hour receipts per market. The new observation replayed exactly. This is insufficient to infer forward returns. FU-X116 remains too early to score. No server configuration, positions, pause status or ledger entries were changed.
+
+[Run 51111889231](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231) on `00497a756` reproduced all [941 Stratex checks](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231/job/157834488792). The added experiments are offline and fail promotion. Independent review remains pending.

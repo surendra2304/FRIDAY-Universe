@@ -3070,3 +3070,66 @@ expansion,redesign/expansion.md#FU-X52,FU-X52,Protect numbers in bilingual memor
 expansion,redesign/expansion.md#FU-X53,FU-X53,Size paper entries for total stop costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X54,FU-X54,Replay quiet-day breakout after futures costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X55,FU-X55,Count public audience observations once per upload,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X56,FU-X56,Bind review to downloaded video and preserve unknown audience counters,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X57,FU-X57,Correct contradictory voice confirmations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X58,FU-X58,Recover claimed reminders on disconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguous demo reset events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X63,FU-X63,Treat missing safety state as unavailable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X64,FU-X64,Restore health contracts and veto conflicting execution flags,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X65,FU-X65,Preserve Telugu signs and number components,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X66,FU-X66,Preserve the last complete learning state on write failure,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X67,FU-X67,Distinguish unknown unrealized PnL from zero,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X68,FU-X68,Reconcile USDT sizing and snapshot inputs across the pending branches,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X69,FU-X69,Attribute opening and closing fees once in demo close accounting,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X70,FU-X70,Rank returning YouTube sources by measured growth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X71,FU-X71,Support English and mixed Telugu IntelX reminders,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X73,FU-X73,Schedule review-only discovery and expose stalled cycles,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X74,FU-X74,Keep backup transport active during long encryption,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X75,FU-X75,Support explicit voice reminder consent after reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X76,FU-X76,Distinguish missing exit references from booking-time fallback,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X77,FU-X77,Expire idle reminder consent after owner verification loss,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X78,FU-X78,Attribute demo wallet net differences,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X79,FU-X79,Verify aged entry orders without expanding recent close coverage,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X80,FU-X80,Rank regional topics without double-counting global views,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X81,FU-X81,Preserve Telugu and mixed reminder times across reconnects,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X82,FU-X82,Reject or retain a failed range reversal in historical research,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X83,FU-X83,Cut a silent motorcycle stunt for private review,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X84,FU-X84,Preserve validated thumbnail bytes and image format,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X85,FU-X85,Bind custom cover bytes to owner review,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X86,FU-X86,Verify the review dashboard in isolated Chromium,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X87,FU-X87,Evaluate UTC daily breakouts against a 30-day channel,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X88,FU-X88,Estimate the effect of a fixed funding reserve,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X89,FU-X89,Preserve reminder confirmation across reader cancellation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X90,FU-X90,Keep voice transcripts truthful through reconnection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X91,FU-X91,Prevent the microphone reactivating after a muted reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X92,FU-X92,Keep the daily briefing schedule discoverable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X93,FU-X93,Measure regional YouTube chart momentum across review runs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X94,FU-X94,Detect offsetting demo close differences,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X95,FU-X95,Compare protective stops adjusted for settled funding,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X96,FU-X96,Challenge the frozen rule against separate earlier history,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X97,FU-X97,Prevent canceled voice sessions from interfering with redial,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X98,FU-X98,Reject incomplete exposure when sizing a demo entry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X99,FU-X99,Count only the latest verifiable public reach,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X100,FU-X100,Protect filled demo entries after a rejected exit,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X101,FU-X101,End microphone capture after cancelled permission or failed reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X102,FU-X102,"Distinguish process, configuration and dependency evidence",new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X103,FU-X103,Stress both four-hour Heikin-Ashi signals and a frozen direction control,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X104,FU-X104,Enforce shared demo stop exposure across ordinary Binance entries,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X105,FU-X105,Require complete order-pair evidence for demo protective exits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X106,FU-X106,Stress matched carry with segregated futures collateral,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X107,FU-X107,Compare lagged funding decisions against continuous carry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X108,FU-X108,Measure execution sensitivity through December 20,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X109,FU-X109,Estimate round trips from paired public depth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X110,FU-X110,Observe fixed public hedge quantities prospectively,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X111,FU-X111,Separate demo reset carryovers from evidenced strategy closes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X112,FU-X112,Prevent stale daemon exits from reversing Binance demo positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X113,FU-X113,Stress relative strength against the reversed portfolio and cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X114,FU-X114,Require shared stop coverage for secondary demo allocations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X115,FU-X115,Compare five families with regime-specific monthly selection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X116,FU-X116,Replicate selected families and freeze prospective signal observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X117,FU-X117,Test delayed confirmation and reduce unnecessary turnover,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X118,FU-X118,Check cost savings against observed demo order constraints,new scoped integration task,claimed,,,verify independently
