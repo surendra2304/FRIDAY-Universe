@@ -40,6 +40,10 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 # ---------------------------------------------------------------------------
 
 class _FakeAdapter:
+    def demo_addition_fits(self, *args):
+        # Isolate manager routing from the real adapter's stop-budget tests.
+        return True
+
     def __init__(self):
         self.orders = []
 

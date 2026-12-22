@@ -332,7 +332,7 @@ def test_demo_book_risk_demands_all_protection(adapter_cls, monkeypatch, bad):
 def demo_exit_adapter(adapter_cls, monkeypatch):
     monkeypatch.setenv("BINANCE_ENV", "demo")
     a = adapter_cls("test", "fixture")
-    monkeypatch.setattr(a, "_symbol_filters", lambda symbol: {"stepSize": .01})
+    monkeypatch.setattr(a, "_symbol_filters", lambda symbol: {"stepSize": .01, "tickSize": .01})
     monkeypatch.setattr(a, "_ensure_leverage", lambda symbol: pytest.fail("exit changed leverage"))
     return a
 
@@ -413,3 +413,37 @@ def test_exit_does_not_substitute_a_quote_for_missing_fill(demo_exit_adapter, mo
                         lambda path, signed, params: dict(_exit_ack(params), avgPrice=price))
     with pytest.raises(RuntimeError):
         demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 1, reduce_only=True)
+
+
+@pytest.mark.parametrize("equity,qty,trigger,expected", [
+    (10000, .5, 90, True), (10000, 1, 90, False), (10000, .5, 102, False),
+    (10000, .5, None, False), (0, .5, 90, False), (float("nan"), .5, 90, False),
+    (10000, .995, 90.1, False),
+])
+def test_secondary_budget_uses_rounded_size_and_requires_stop(
+        demo_exit_adapter, monkeypatch, equity, qty, trigger, expected):
+    monkeypatch.setattr(demo_exit_adapter, "_get", lambda path, signed: [])
+    assert demo_exit_adapter.demo_addition_fits(
+        {}, .002, equity, "NEW", "BUY", qty, 100, trigger) is expected
+
+
+def test_secondary_increase_uses_actual_stop_and_portfolio(demo_exit_adapter, monkeypatch):
+    positions = [dict(symbol="ABC", positionAmt="-1", positionSide="BOTH", markPrice="100")]
+    stops = [dict(symbol="ABC", algoId=1, algoStatus="NEW", workingType="MARK_PRICE",
+                  positionSide="BOTH", closePosition=True, side="BUY", orderType="STOP_MARKET",
+                  triggerPrice="110")]
+    monkeypatch.setattr(demo_exit_adapter, "_get",
+                        lambda path, signed: positions if path.endswith("positionRisk") else stops)
+
+    def fits(side="SELL", qty=.5):
+        return demo_exit_adapter.demo_addition_fits(
+            {"ABC": -1}, .002, 10000, "ABC", side, qty, 100, None)
+
+    assert fits()
+    assert not fits("BUY") and not fits(qty=1)
+    stops[0]["triggerPrice"] = "250"
+    assert not fits()
+    stops[0]["triggerPrice"] = "299"
+    assert not fits(qty=.01)  # 199.598 committed plus 1.99598 exceeds 200
+    stops.clear()
+    assert not fits()

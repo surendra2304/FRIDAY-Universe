@@ -461,51 +461,104 @@ class BinanceFuturesAdapter(BaseExchange):
         Missing or mismatched evidence must never appear as spare capacity.
         Fees and slippage are an allowance. Gaps and funding can cost more.
         """
+        snapshot = self._demo_stop_snapshot(expected, friction)
+        return float(snapshot[0]) if snapshot is not None else float("inf")
+
+    def demo_addition_fits(self, expected, friction, equity, symbol, side, quantity, price, stop):
+        """Check a whole secondary target without changing its portfolio weight.
+
+        New exposure requires a proposed stop. Increases inherit the exchange
+        close-position stop and use the worse of signal price and current mark.
+        """
+        try:
+            basis, rate, px, size = map(lambda x: Decimal(str(x)),
+                                        (equity, friction, price, quantity))
+            if (side not in ("BUY", "SELL") or self._hedge_mode
+                    or not all(x.is_finite() and x > 0 for x in (basis, rate, px, size))
+                    or rate < Decimal(".0016") or rate >= 1):
+                return False
+            direction = 1 if side == "BUY" else -1
+            if symbol not in expected and stop is None:
+                return False
+            snapshot = self._demo_stop_snapshot(expected, rate)
+            if snapshot is None:
+                return False
+            committed, levels = snapshot
+            filters = self._symbol_filters(symbol)
+            if not filters.get("stepSize"):
+                return False
+            units = Decimal(self._format_quantity(symbol, quantity))
+            if not units.is_finite() or units <= 0:
+                return False
+            if symbol in levels:
+                if expected[symbol] * direction <= 0:
+                    return False
+                mark, trigger = levels[symbol]
+                if direction * (px - trigger) <= 0:
+                    return False
+                px = max(px, mark) if direction > 0 else min(px, mark)
+            else:
+                if not filters.get("tickSize"):
+                    return False
+                trigger = Decimal(self._format_price(symbol, stop))
+            if not trigger.is_finite() or trigger <= 0:
+                return False
+            distance = direction * (px - trigger)
+            extra = units * (distance + max(px, trigger) * rate)
+            return (distance > 0 and extra <= basis * Decimal(".001")
+                    and committed + extra <= basis * Decimal(".02"))
+        except Exception as exc:
+            logger.warning("Demo addition unavailable (%s)", type(exc).__name__)
+            return False
+
+    def _demo_stop_snapshot(self, expected, friction):
         if self.environment != "demo" or self.base_url != "https://demo-fapi.binance.com":
-            return float("inf")
+            return None
         try:
             rate = Decimal(str(friction))
             if not rate.is_finite() or not 0 < rate < 1:
-                return float("inf")
+                return None
             positions = self._get("/fapi/v2/positionRisk", signed=True)
             orders = self._get("/fapi/v1/openAlgoOrders", signed=True)
             if not isinstance(positions, list) or not isinstance(orders, list):
-                return float("inf")
+                return None
+            levels = {}
             total = Decimal(0)
             remaining = dict(expected)
             for position in positions:
                 qty = Decimal(str(position["positionAmt"]))
                 if not qty.is_finite():
-                    return float("inf")
+                    return None
                 if not qty:
                     continue
                 symbol = position["symbol"]
                 if (position["positionSide"] != "BOTH"
                         or qty != Decimal(str(remaining.pop(symbol)))):
-                    return float("inf")
+                    return None
                 stops = [o for o in orders if o["symbol"] == symbol
                          and o["orderType"] == "STOP_MARKET"]
                 if len(stops) != 1:
-                    return float("inf")
+                    return None
                 stop = stops[0]
                 if (not stop.get("algoId") or stop["algoStatus"] != "NEW"
                         or stop["workingType"] != "MARK_PRICE"
                         or stop["positionSide"] != "BOTH"
                         or str(stop["closePosition"]).lower() != "true"
                         or stop["side"] != ("SELL" if qty > 0 else "BUY")):
-                    return float("inf")
+                    return None
                 mark = Decimal(str(position["markPrice"]))
                 trigger = Decimal(str(stop["triggerPrice"]))
                 if not all(v.is_finite() and v > 0 for v in (mark, trigger)):
-                    return float("inf")
+                    return None
                 loss = qty * (mark - trigger)
                 if loss <= 0:
-                    return float("inf")
+                    return None
+                levels[symbol] = (mark, trigger)
                 total += loss + abs(qty) * max(mark, trigger) * rate
-            return float("inf") if remaining else float(total)
+            return None if remaining else (total, levels)
         except Exception as exc:
             logger.warning("Demo risk snapshot unavailable (%s)", type(exc).__name__)
-            return float("inf")
+            return None
 
     def get_positions(self) -> List[UnifiedPosition]:
         """Get open futures positions with unrealized PnL."""
