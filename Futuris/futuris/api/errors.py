@@ -269,7 +269,23 @@ def register_error_handlers(app: FastAPI) -> None:
         response must say so rather than surfacing as an opaque 500.
         """
         _ = request
-        logger.error("pool_timeout", error=str(exc)[:300])
+        pool_status = ""
+        rebuilt = False
+        try:
+            from futuris.storage.db import _pool_status_text, engine, recover_starved_pool
+
+            pool_status = _pool_status_text(engine)
+            # A timeout with slots missing (not merely busy) means cancelled
+            # checkouts leaked them; rebuild the pool so the next request works.
+            rebuilt = await recover_starved_pool("request_pool_timeout")
+        except Exception:  # noqa: BLE001 - handler must still answer honestly
+            pass
+        logger.error(
+            "pool_timeout",
+            error=str(exc)[:300],
+            pool_status=pool_status,
+            pool_rebuilt=rebuilt,
+        )
         msg = "The server is at its database concurrency limit. Retry shortly."
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
