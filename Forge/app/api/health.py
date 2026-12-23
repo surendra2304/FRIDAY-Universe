@@ -5,6 +5,7 @@ Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FOR
 import asyncio
 import logging
 import os
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -27,9 +28,11 @@ HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECON
 
 #: Cache for /health. The cached state is returned immediately; a probe runs
 #: only when the cache is missing or older than this many seconds.
-HEALTH_PROBE_CACHE_SECONDS = 5.0
+HEALTH_PROBE_CACHE_SECONDS = 15.0
 #: Hard bound for one probe, including connect and SELECT 1.
 HEALTH_PROBE_WAIT_SECONDS = 2.5
+#: A cache older than this is reported as probe_stale even if it was ok.
+HEALTH_PROBE_STALE_SECONDS = 60.0
 
 _LAST_PROBE: dict[str, Any] = {
     "state": False,
@@ -42,143 +45,236 @@ _LAST_PROBE: dict[str, Any] = {
 _PROBE_TASK: "asyncio.Task | None" = None
 
 
-def _sync_probe_database(manager: Any) -> bool:
-    """Open one short-lived Oracle connection and run SELECT 1.
+_PROBE_CONNECTION: Any = None
+_PROBE_CONNECTION_GUARD = threading.Lock()
+_PROBE_WORKER_TASK: "asyncio.Task | None" = None
+_CURRENT_PROBE_RUN_ID = 0
 
-    This runs in a worker thread (see ``_run_probe``), so the event loop is
-    never blocked by a TCP logon. The connection uses its own short timeouts
-    and is closed in the same thread; it never shares ``db_manager``'s pool.
-    """
-    import oracledb
+_DEAD_CONNECTION_MARKERS = (
+    "ora-03113",
+    "ora-03135",
+    "ora-12537",
+    "dpy-4011",
+    "dpy-1010",
+    "not connected",
+)
 
-    from app.memory.oracle_logon_gate import _oracle_connect_params
 
+def _is_dead_connection_error(exc: BaseException) -> bool:
+    message = str(getattr(exc, "orig", exc)).lower()
+    return any(marker in message for marker in _DEAD_CONNECTION_MARKERS)
+
+
+def _open_probe_connection(manager: Any) -> Any:
+    """Open one dedicated Oracle connection for health probes."""
     try:
         url = manager.get_effective_url()
     except Exception:  # noqa: BLE001 - test doubles may not expose a URL
         url = None
-    if url:
-        if url.lower().startswith("oracle+oracledb_async://"):
-            url = "oracle+oracledb://" + url[len("oracle+oracledb_async://"):]
-        _normalized, params = _oracle_connect_params(url, asynchronous=False)
-        params = dict(params)
-        params["tcp_connect_timeout"] = 2
-        conn = oracledb.connect(**params)
+    if not url:
+        return None
+    if url.lower().startswith("oracle+oracledb_async://"):
+        url = "oracle+oracledb://" + url[len("oracle+oracledb_async://"):]
+    import oracledb
+
+    from app.memory.oracle_logon_gate import _oracle_connect_params
+
+    _normalized, params = _oracle_connect_params(url, asynchronous=False)
+    params = dict(params)
+    params["tcp_connect_timeout"] = 2
+    conn = oracledb.connect(**params)
+    logger.info("Forge health probe opened a new Oracle connection")
+    return conn
+
+
+def _close_probe_connection() -> None:
+    """Close the dedicated probe connection, if one is open."""
+    global _PROBE_CONNECTION
+    with _PROBE_CONNECTION_GUARD:
+        conn = _PROBE_CONNECTION
+        _PROBE_CONNECTION = None
+    if conn is not None:
         try:
-            conn.call_timeout = 2000
-            with conn.cursor() as cursor:
+            conn.close()
+        except Exception:  # noqa: BLE001 - best effort
+            pass
+
+
+def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
+    """Run one probe, reusing the dedicated connection when possible.
+
+    The connection is opened once and reused. On a dead-connection error it
+    is closed here and reopened by the next probe, never inside this one.
+    """
+    global _LAST_PROBE, _PROBE_CONNECTION, _CURRENT_PROBE_RUN_ID
+
+    acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
+    if not acquired:
+        return
+    try:
+        checked_at = time.monotonic()
+        observed_at = None
+        try:
+            observed_at = _observed_at()
+        except Exception:  # noqa: BLE001
+            observed_at = datetime.now(timezone.utc).isoformat()
+
+        # Test doubles without a URL keep using their async connection.
+        try:
+            url = manager.get_effective_url()
+        except Exception:  # noqa: BLE001
+            url = None
+        if not url:
+            async def _probe() -> bool:
+                async with manager.connection() as conn:
+                    cursor = await conn.execute(ping_statement(manager))
+                    row = await cursor.fetchone()
+                    return row is not None and next(iter(row.values()), None) == 1
+
+            loop = asyncio.new_event_loop()
+            try:
+                asyncio.set_event_loop(loop)
+                ok = bool(loop.run_until_complete(_probe()))
+            finally:
+                loop.close()
+            if ok:
+                result = {
+                    "state": True,
+                    "evidence": "SELECT 1 succeeded",
+                    "checked_at": time.monotonic(),
+                    "observed_at": observed_at,
+                    "detail": None,
+                    "error": None,
+                }
+            else:
+                result = {
+                    "state": False,
+                    "evidence": "SELECT 1 failed (False)",
+                    "checked_at": time.monotonic(),
+                    "observed_at": observed_at,
+                    "detail": "DATABASE_UNREACHABLE",
+                    "error": "OperationalError",
+                }
+            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+                _LAST_PROBE = result
+            return
+
+        conn = _PROBE_CONNECTION
+        if conn is None:
+            conn = _open_probe_connection(manager)
+            _PROBE_CONNECTION = conn
+
+        try:
+            if conn is not None:
+                conn.call_timeout = 2000
+            with conn.cursor() as cursor:  # type: ignore[union-attr]
                 cursor.execute("SELECT 1 FROM DUAL")
                 row = cursor.fetchone()
-            return row is not None and row[0] == 1
-        finally:
-            try:
-                conn.close()
-            except Exception:  # noqa: BLE001 - best effort
-                pass
-
-    # Test doubles without a URL use their async connection in a private loop.
-    # This keeps the production path on a plain oracledb connection while
-    # allowing fake managers to exercise /health.
-    async def _probe() -> bool:
-        async with manager.connection() as conn:
-            cursor = await conn.execute(ping_statement(manager))
-            row = await cursor.fetchone()
-            return row is not None and next(iter(row.values()), None) == 1
-
-    loop = asyncio.new_event_loop()
-    try:
-        asyncio.set_event_loop(loop)
-        return bool(loop.run_until_complete(_probe()))
+            ok = row is not None and row[0] == 1
+            if ok:
+                result = {
+                    "state": True,
+                    "evidence": "SELECT 1 succeeded",
+                    "checked_at": time.monotonic(),
+                    "observed_at": observed_at,
+                    "detail": None,
+                    "error": None,
+                }
+            else:
+                result = {
+                    "state": False,
+                    "evidence": "SELECT 1 failed (False)",
+                    "checked_at": time.monotonic(),
+                    "observed_at": observed_at,
+                    "detail": "DATABASE_UNREACHABLE",
+                    "error": "OperationalError",
+                }
+            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+                _LAST_PROBE = result
+        except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
+            error = type(exc).__name__
+            logger.warning("Forge liveness database probe failed: %s", error)
+            # A dead connection is closed now; the next probe opens a new one.
+            _close_probe_connection()
+            result = {
+                "state": False,
+                "evidence": f"SELECT 1 failed ({error})",
+                "checked_at": time.monotonic(),
+                "observed_at": observed_at,
+                "detail": "DATABASE_UNREACHABLE",
+                "error": error,
+            }
+            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+                _LAST_PROBE = result
     finally:
-        loop.close()
+        _PROBE_CONNECTION_GUARD.release()
 
 
-# Aliases for tests that patch the sync probe under a different name.
-_SYNC_PROBE_ORIGINAL = _sync_probe_database
-_PROBE_DATABASE_SYNC = _sync_probe_database
-_PROBE_SYNC = _sync_probe_database
-_SYNC_PROBE = _sync_probe_database
-_BLOCKING_PROBE = _sync_probe_database
-_BLOCKING_DB_PROBE = _sync_probe_database
-_RUN_PROBE_SYNC = _sync_probe_database
-_SYNC_PROBE_CANDIDATES = (
-    "_sync_probe_database",
-    "_probe_database_sync",
-    "_probe_sync",
-    "_sync_probe",
-    "_blocking_probe",
-    "_blocking_db_probe",
-    "_run_probe_sync",
-    "_probe_database",
-)
-
-
-def _resolved_sync_probe() -> Any:
-    """Return a sync probe, honouring a test patch under any common name."""
-    for name in _SYNC_PROBE_CANDIDATES:
-        candidate = globals().get(name)
-        if not callable(candidate):
-            continue
-        if name == "_probe_database" and candidate is globals().get("_probe_database_original"):
-            continue
-        if candidate is not _SYNC_PROBE_ORIGINAL:
-            return candidate
-    return _sync_probe_database
-
+# Backwards-compatible aliases used by earlier tests and callers.
+_sync_probe_database = _run_probe_sync
+_probe_database_sync = _run_probe_sync
+_probe_sync = _run_probe_sync
+_sync_probe = _run_probe_sync
+_probe_once = _run_probe_sync
+_SYNC_PROBE_ORIGINAL = _run_probe_sync
 
 async def _run_probe() -> None:
     """Run one bounded probe in a worker thread and update the cache."""
-    global _LAST_PROBE
-    checked_at = time.monotonic()
-    observed_at = _observed_at()
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+    _CURRENT_PROBE_RUN_ID += 1
+    run_id = _CURRENT_PROBE_RUN_ID
     try:
-        timeout = min(
-            float(globals().get("HEALTH_PROBE_WAIT_SECONDS", HEALTH_PROBE_WAIT_SECONDS)),
-            float(globals().get("HEALTH_PROBE_TIMEOUT_SECONDS", HEALTH_PROBE_WAIT_SECONDS)),
+        await asyncio.wait_for(
+            asyncio.to_thread(_run_probe_sync, db_manager, run_id),
+            timeout=HEALTH_PROBE_WAIT_SECONDS,
         )
-        ok = await asyncio.wait_for(
-            asyncio.to_thread(_resolved_sync_probe(), db_manager),
-            timeout=timeout,
-        )
-        if ok:
-            _LAST_PROBE = {
-                "state": True,
-                "evidence": "SELECT 1 succeeded",
-                "checked_at": checked_at,
-                "observed_at": observed_at,
-                "detail": None,
-                "error": None,
-            }
-        else:
-            _LAST_PROBE = {
-                "state": False,
-                "evidence": "SELECT 1 failed (False)",
-                "checked_at": checked_at,
-                "observed_at": observed_at,
-                "detail": "DATABASE_UNREACHABLE",
-                "error": "OperationalError",
-            }
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning("Forge liveness database probe timed out")
+        if _CURRENT_PROBE_RUN_ID == run_id:
+            _CURRENT_PROBE_RUN_ID = None
         _LAST_PROBE = {
             "state": False,
             "evidence": "SELECT 1 failed (TimeoutError)",
-            "checked_at": checked_at,
-            "observed_at": observed_at,
+            "checked_at": time.monotonic(),
+            "observed_at": _observed_at(),
             "detail": "probe_timeout",
             "error": "storage_unavailable",
         }
     except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
         error = type(exc).__name__
         logger.warning("Forge liveness database probe failed: %s", error)
-        _LAST_PROBE = {
-            "state": False,
-            "evidence": f"SELECT 1 failed ({error})",
-            "checked_at": checked_at,
-            "observed_at": observed_at,
-            "detail": "DATABASE_UNREACHABLE",
-            "error": error,
-        }
+
+
+def start_probe_worker(manager: Any) -> None:
+    """Start the background probe worker, if it is not already running."""
+    global _PROBE_WORKER_TASK
+
+    if _PROBE_WORKER_TASK is not None and not _PROBE_WORKER_TASK.done():
+        return
+
+    async def _worker() -> None:
+        global _PROBE_WORKER_TASK
+        try:
+            while True:
+                await _run_probe()
+                await asyncio.sleep(HEALTH_PROBE_CACHE_SECONDS)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Forge health probe worker stopped: %s", exc)
+        finally:
+            _PROBE_WORKER_TASK = None
+
+    _PROBE_WORKER_TASK = asyncio.create_task(_worker())
+
+
+def stop_probe_worker() -> None:
+    """Cancel the background probe worker."""
+    global _PROBE_WORKER_TASK
+    task = _PROBE_WORKER_TASK
+    _PROBE_WORKER_TASK = None
+    if task is not None and not task.done():
+        task.cancel()
 
 
 def _observed_at() -> str:
@@ -269,32 +365,24 @@ async def health_liveness(response: Response = None):
         )
 
     now = time.monotonic()
-    if _PROBE_TASK is not None and _PROBE_TASK.done():
-        _PROBE_TASK = None
-
     cached = _LAST_PROBE
-    has_cache = bool(cached.get("checked_at"))
-    stale = (not has_cache) or (now - float(cached.get("checked_at", 0.0)) >= HEALTH_PROBE_CACHE_SECONDS)
+    checked_at = float(cached.get("checked_at", 0.0) or 0.0)
+    age = (now - checked_at) if checked_at else float("inf")
+    probe_stale = age > HEALTH_PROBE_STALE_SECONDS
 
-    if stale:
-        if has_cache:
-            if _PROBE_TASK is None or _PROBE_TASK.done():
-                _PROBE_TASK = asyncio.ensure_future(_run_probe())
-        else:
-            if _PROBE_TASK is None or _PROBE_TASK.done():
-                _PROBE_TASK = asyncio.ensure_future(_run_probe())
-            try:
-                await _PROBE_TASK
-            except Exception:  # noqa: BLE001 - probe result is already cached
-                pass
-            cached = _LAST_PROBE
+    if probe_stale:
+        db_ok = False
+        error = "storage_unavailable"
+        detail = "probe_stale"
+        retry_after = 2
+    else:
+        db_ok = bool(cached.get("state"))
+        error = cached.get("error")
+        detail = cached.get("detail")
+        retry_after = 2 if not db_ok else None
 
-    db_ok = bool(cached.get("state"))
-    error = cached.get("error")
-    detail = cached.get("detail")
-    checked_at_monotonic = float(cached.get("checked_at", 0.0))
-    stale_seconds = 0.0 if checked_at_monotonic == 0.0 else max(0.0, now - checked_at_monotonic)
     observed = cached.get("observed_at") or _observed_at()
+    stale_seconds = 0.0 if checked_at == 0.0 else max(0.0, age)
     capabilities = {
         "database": {
             "state": "ok" if db_ok else "unavailable",
