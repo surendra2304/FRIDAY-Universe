@@ -314,6 +314,7 @@ jobs:
         run: |
           python3 -m venv .venv-friday-ci
           .venv-friday-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-friday-ci/bin/python -m pytest -q tests/test_fleet_probe_labelling.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-FRD-006-FIX-01: test_reliability.py is collected here so
