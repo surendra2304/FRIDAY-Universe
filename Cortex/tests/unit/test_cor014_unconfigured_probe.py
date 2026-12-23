@@ -481,9 +481,9 @@ def test_unconfigured_recovers_to_healthy_without_a_repair():
 @pytest.mark.parametrize(
     "env,http_kwargs,expect",
     [
-        # TASK-CTX-002: with no env the probe checks the fleet default and,
-        # when Inference answers healthy, the supervisor sees a plain pass.
-        ({}, {"status": 200, "json_body": {"status": "healthy"}}, "healthy"),
+        # A legacy liveness-only response cannot establish readiness.
+        # The supervisor must observe failure and escalate after its repair budget.
+        ({}, {"status": 200, "json_body": {"status": "healthy"}}, "escalated"),
         # TASK-CTX-003 (G1): the /ready verdict — status "ready" is a pass.
         ({}, {"status": 200, "json_body": {"status": "ready", "ready": True}}, "healthy"),
         # Same setup, gateway down: the failure path still escalates once

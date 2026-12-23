@@ -711,6 +711,11 @@ jobs:
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f8_post_plan_valid_payload
 
+      - name: Run Cortex readiness-probe regression contracts
+        working-directory: Cortex
+        run: |
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_cor014_unconfigured_probe.py
+
       # TASK-REL-088: FRIDAY tier-1 tests. Own venv from
       # TASK-INF-032: tests/test_llm_escalation.py rides in this
       # invocation so the REL-068 test-collection guard sees it
@@ -1307,6 +1312,14 @@ jobs:
             --job "test-sentinel" \
             -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
             tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py
+
+      - name: Run Sentinel compliance and chaos regression contracts
+        working-directory: Sentinel
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          INTELX_URL: ''
+        run: |
+          .venv-sentinel-ci/bin/python -m pytest -q tests/unit/test_scale_chaos_and_compliance.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
