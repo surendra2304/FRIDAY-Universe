@@ -173,6 +173,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
         if conn is not None and hasattr(conn, "ping"):
             try:
                 conn.call_timeout = 2000
+                conn.callTimeout = 2000
                 conn.ping()
             except Exception:  # noqa: BLE001 - treat any ping failure as dead
                 logger.info("Forge health probe detected a dead connection; reopening")
@@ -194,6 +195,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
         try:
             if conn is not None:
                 conn.call_timeout = 2000
+                conn.callTimeout = 2000
             select_start = time.monotonic()
             with conn.cursor() as cursor:  # type: ignore[union-attr]
                 cursor.execute("SELECT 1 FROM DUAL")
