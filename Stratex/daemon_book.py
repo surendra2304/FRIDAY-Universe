@@ -100,7 +100,7 @@ def read_daemon_heartbeat(
             continue
         try:
             age = time.time() - os.path.getmtime(path)
-            if age > max_age_seconds:
+            if not 0 <= age <= max_age_seconds:
                 continue
             with open(path, "r", encoding="utf-8") as fh:
                 hb = json.load(fh)
@@ -137,8 +137,9 @@ def read_forward_scorecard(
     Returns ``{"card", "generated_at", "age_seconds", "fresh"}``. The
     card is returned even when stale (``fresh`` False) so callers can
     withhold the position list while still marking its as-of time;
-    freshness is judged by ``generated_at`` when parseable, else by
-    file mtime.
+    freshness is judged by ``generated_at`` when present; only a legacy
+    absent timestamp may use file mtime. Malformed or future timestamps
+    are not evidence of fresh data.
     """
     for path in _state_candidates("forward_scorecard.json", "STRATEX_FORWARD_SCORECARD_FILE"):
         if not os.path.exists(path):
@@ -153,17 +154,19 @@ def read_forward_scorecard(
         generated_at = card.get("generated_at")
         epoch = _parse_iso_epoch(generated_at)
         if epoch is not None:
-            age = max(0.0, time.time() - epoch)
+            age = time.time() - epoch
+            timestamp_valid = True
         else:
             try:
-                age = max(0.0, time.time() - os.path.getmtime(path))
+                age = time.time() - os.path.getmtime(path)
+                timestamp_valid = "generated_at" not in card
             except OSError:
                 continue
         return {
             "card": card,
             "generated_at": generated_at,
             "age_seconds": age,
-            "fresh": age <= max_age_seconds,
+            "fresh": timestamp_valid and 0 <= age <= max_age_seconds,
         }
     return None
 

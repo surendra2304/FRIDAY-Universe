@@ -340,3 +340,47 @@ def test_notable_trade_uses_same_valid_close_alias_as_report(tmp_path):
     result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "none", mode="PAPER")
     assert result["closed_trade_count"] == 2
     assert result["largest_win"]["closed_at"] == "2026-12-01T12:00:00Z"
+
+
+def test_demo_book_rejects_future_heartbeat_mtime(tmp_path, monkeypatch):
+    import os
+    import daemon_book
+
+    hb = tmp_path / "daemon_heartbeat.json"
+    hb.write_text(json.dumps({"status": "RUNNING", "total_balance": 100.0}), encoding="utf-8")
+    monkeypatch.setattr(daemon_book, "_state_candidates", lambda filename, _: [str(tmp_path / filename)])
+    future = datetime.now(timezone.utc).timestamp() + 60
+    os.utime(hb, (future, future))
+    assert daemon_book.read_daemon_heartbeat() is None
+
+
+def test_demo_book_scorecard_timestamp_must_be_valid_and_not_future(tmp_path, monkeypatch):
+    import os
+    import daemon_book
+
+    card = tmp_path / "forward_scorecard.json"
+    monkeypatch.setattr(daemon_book, "_state_candidates", lambda filename, _: [str(tmp_path / filename)])
+    now = datetime.now(timezone.utc)
+    rows = {"entrants": [{"open_positions": [{"venue": "fixture", "symbol": "DEMO", "qty": 1}]}]}
+    for extras, expected in (
+        ({"generated_at": (now - timedelta(seconds=60)).isoformat()}, True),
+        ({"generated_at": (now + timedelta(seconds=60)).isoformat()}, False),
+        ({"generated_at": (now - timedelta(hours=1)).isoformat()}, False),
+        ({"generated_at": "malformed"}, False),
+        ({"generated_at": ""}, False),
+        ({"generated_at": None}, False),
+        ({}, True),
+    ):
+        card.write_text(json.dumps({**rows, **extras}), encoding="utf-8")
+        result = daemon_book.live_book()
+        assert result["scorecard"]["fresh"] is expected
+        assert result["rows_withheld"] is not expected
+        assert len(result["rows"]) == (1 if expected else 0)
+    card.write_text(json.dumps(rows), encoding="utf-8")
+    future = now.timestamp() + 60
+    os.utime(card, (future, future))
+    result = daemon_book.live_book()
+    assert result["scorecard"]["fresh"] is False
+    assert result["scorecard"]["age_seconds"] < 0
+    assert result["rows_withheld"]
+    assert not result["rows"]
