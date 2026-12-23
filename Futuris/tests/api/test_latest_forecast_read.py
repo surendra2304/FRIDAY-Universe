@@ -335,3 +335,45 @@ def test_ordinary_friday_auth_retains_existing_admin_fallback(monkeypatch):
         assert asyncio.run(verify_friday_auth(x_api_key=ADMIN_KEY, authorization=None)).principal_id == "principal_friday"
         monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", None)
         assert asyncio.run(verify_friday_auth(x_api_key=ADMIN_KEY, authorization=None)).principal_id == "principal_friday"
+
+
+def test_latest_read_rejects_impossible_chronology_and_winkler(monkeypatch):
+    cases = ("valid", "early_score", "future_score", "early_resolution",
+             "future_resolution", "wrong_winkler", "invalid_nominal", "out_of_range")
+    for case in cases:
+        def seed(session):
+            f = forecast(session, state="resolved")
+            o = outcome(session, f, actual=5.0 if case == "out_of_range" else 0.0)
+            s = score(session, f, o)
+            if case == "early_score":
+                s.scored_at = o.resolved_at - timedelta(seconds=1)
+            elif case == "future_score":
+                s.scored_at = datetime.now(timezone.utc) + timedelta(days=1)
+            elif case == "early_resolution":
+                o.resolved_at = f.as_of - timedelta(seconds=1)
+                s.resolved_at = o.resolved_at
+            elif case == "future_resolution":
+                o.resolved_at = datetime.now(timezone.utc) + timedelta(days=1)
+                s.resolved_at = o.resolved_at
+                s.scored_at = o.resolved_at
+            elif case == "wrong_winkler":
+                s.winkler = 99.0
+            elif case == "invalid_nominal":
+                s.nominal_level = 1.0
+            elif case == "out_of_range":
+                s.interval_hit = False
+                s.winkler = 24.0
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, _):
+            response = _call(fetch, suffix="?resolved_only=true")
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert db.calls == len(sql) == 1
+            if case in {"valid", "out_of_range"}:
+                assert body["evaluation"]["status"] == "recorded", case
+                assert body["evaluation"]["nominal_level"] == 0.9
+                assert body["evaluation"]["nominal_level_source"] == "fixture"
+            else:
+                assert body["evaluation"]["status"] == "inconsistent", case
+                assert body["evaluation"]["winkler"] is None
+                if case in {"early_resolution", "future_resolution"}:
+                    assert body["resolution"]["status"] == "inconsistent"

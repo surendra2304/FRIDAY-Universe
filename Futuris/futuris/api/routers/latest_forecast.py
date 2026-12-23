@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
 
@@ -70,6 +70,8 @@ class EvaluationRead(BaseModel):
     interval_hit: bool | None = None
     interval_width: float | None = None
     winkler: float | None = None
+    nominal_level: float | None = None
+    nominal_level_source: str | None = None
     evidence_class: str | None = None
     reason: str | None = None
 
@@ -123,6 +125,7 @@ def _statement(resolved_only: bool):
             s.observed_value.label("score_observed_value"),
             s.resolved_at.label("score_resolved_at"), s.scored_at,
             s.abs_error, s.signed_error, s.pct_error, s.interval_hit, s.interval_width, s.winkler,
+            s.nominal_level, s.nominal_level_source,
             s.evidence_class.label("score_evidence_class"),
         )
         .select_from(f)
@@ -134,7 +137,13 @@ def _statement(resolved_only: bool):
     )
 
 
-def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
+def _utc(value: Any) -> datetime | None:
+    if not isinstance(value, datetime):
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> LatestForecastReadResponse:
     selection = "latest_resolved_by_as_of" if resolved_only else "latest_produced_by_as_of"
     if row is None:
         return LatestForecastReadResponse(
@@ -143,12 +152,19 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
             evaluation=EvaluationRead(status="not_applicable", reason="No matching stored forecast."),
         )
 
+    current = _utc(now) if now is not None else datetime.now(timezone.utc)
+    issued = _utc(row["as_of"])
+    expiry = _utc(row["expires_at"])
+    resolved_stamp = _utc(row["resolved_at"])
+    scored_stamp = _utc(row["scored_at"])
     prediction, lower, upper = (_number(row[k]) for k in ("prediction", "range_lower", "range_upper"))
     probability = _number(row["probability"])
     horizon = row["horizon"]
     seconds = _number(horizon.total_seconds()) if hasattr(horizon, "total_seconds") else None
     valid = (
-        prediction is not None and lower is not None and upper is not None
+        issued is not None and expiry is not None and current is not None
+        and issued <= current and issued < expiry
+        and prediction is not None and lower is not None and upper is not None
         and lower <= prediction <= upper and seconds is not None and seconds > 0
         and (row["probability"] is None or (probability is not None and 0.0 <= probability <= 1.0))
     )
@@ -179,9 +195,9 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
                                     reason="Forecast is marked resolved but no outcome row exists.")
     elif row["outcome_forecast_id"] != forecast.forecast_id or (
         row["observed_value"] is not None and observed is None
-    ):
+    ) or resolved_stamp is None or issued is None or current is None or not issued <= resolved_stamp <= current:
         resolution = ResolutionRead(status="inconsistent",
-                                    reason="Outcome identity or observed value is inconsistent.")
+                                    reason="Outcome identity, chronology or observed value is inconsistent.")
     else:
         resolution = ResolutionRead(
             status="recorded", outcome_id=row["outcome_id"], forecast_id=forecast.forecast_id,
@@ -209,8 +225,18 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
         score_evidence, score_evidence_recorded = _evidence_class(row["score_evidence_class"])
         required_metrics = [_number(row[key]) for key in ("abs_error", "signed_error", "interval_width", "winkler")]
         pct_error = _number(row["pct_error"])
+        nominal_level = _number(row["nominal_level"])
+        nominal_source = row["nominal_level_source"]
+        expected_winkler = None
+        if valid and nominal_level is not None and 0.0 < nominal_level < 1.0:
+            overshoot = max(lower - observed, observed - upper, 0.0)
+            expected_winkler = _number((upper - lower) + 2.0 * overshoot / (1.0 - nominal_level))
         consistent = (
             valid and score_evidence_recorded and row["score_forecast_id"] == forecast.forecast_id
+            and scored_stamp is not None and resolved_stamp is not None and current is not None
+            and resolved_stamp <= scored_stamp <= current
+            and isinstance(nominal_source, str) and bool(nominal_source.strip()) and len(nominal_source) <= 64
+            and expected_winkler is not None
             and row["score_target"] == forecast.target and row["score_model_version"] == forecast.model_version
             and row["score_as_of"] == forecast.as_of and row["score_resolved_at"] == resolution.resolved_at
             and row["score_expires_at"] == forecast.expires_at
@@ -224,6 +250,7 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
             and math.isclose(required_metrics[1], observed - prediction, abs_tol=1e-8)
             and math.isclose(required_metrics[0], abs(observed - prediction), abs_tol=1e-8)
             and math.isclose(required_metrics[2], upper - lower, abs_tol=1e-8)
+            and math.isclose(required_metrics[3], expected_winkler, abs_tol=1e-8)
             and row["interval_hit"] is not None and row["interval_hit"] == (lower <= observed <= upper)
             and (
                 (observed == 0 and row["pct_error"] is None)
@@ -238,7 +265,8 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
                 scored_at=row["scored_at"], abs_error=required_metrics[0],
                 signed_error=required_metrics[1], pct_error=pct_error,
                 interval_hit=row["interval_hit"], interval_width=required_metrics[2],
-                winkler=required_metrics[3], evidence_class=score_evidence,
+                winkler=required_metrics[3], nominal_level=nominal_level,
+                nominal_level_source=nominal_source, evidence_class=score_evidence,
             )
         else:
             evaluation = EvaluationRead(status="inconsistent",
