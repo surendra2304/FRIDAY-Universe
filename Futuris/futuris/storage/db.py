@@ -6,6 +6,7 @@ file database and no PostgreSQL path: ``DATABASE_URL`` must name an
 """
 
 import asyncio
+import os
 import re
 import time
 from collections.abc import AsyncGenerator
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import (
 
 from futuris import oracle_dialect_compat as _oracle_dialect_compat  # noqa: F401  (TASK-REL-007: installs the Oracle JSON dialect shim before any engine exists; without it every generic JSON() column read raises AttributeError '_json_deserializer' and /v1/friday/forecast 500s)
 from futuris.infra.config import settings
+from futuris.storage.oracle_logon_gate import connect_oracle_async
 from futuris.infra.logging import get_logger
 
 logger = get_logger("futuris.storage.db")
@@ -52,7 +54,7 @@ DB_TCP_CONNECT_TIMEOUT_SECONDS = 2
 DB_CONNECT_ATTEMPTS = 3
 DB_CONNECT_BACKOFF_SECONDS = 0.2
 DB_CONNECT_TOTAL_BUDGET_SECONDS = 5.0
-POOL_PREWARM_CONNECTIONS = 10
+POOL_PREWARM_CONNECTIONS = max(1, int(os.getenv("FUTURIS_POOL_PREWARM_CONNECTIONS", "2")))
 POOL_PREWARM_BUDGET_SECONDS = 4.0
 STARTUP_DB_BUDGET_SECONDS = 4.0
 
@@ -130,42 +132,14 @@ async def connect_with_bounded_retry(
         if total_budget_seconds is None
         else total_budget_seconds
     )
-    started = time.monotonic()
-    last_exc: BaseException | None = None
-    for attempt in range(1, max(1, max_attempts) + 1):
-        t0 = time.monotonic()
-        try:
-            conn = await connect_fn(**params)
-            if attempt > 1:
-                logger.info(
-                    "db_connect_retry_succeeded",
-                    attempt=attempt,
-                    elapsed_s=round(time.monotonic() - t0, 2),
-                )
-            return conn
-        except Exception as exc:  # noqa: BLE001 - re-raised with a stable classification
-            last_exc = exc
-            text = str(exc)
-            first_line = text.splitlines()[0][:160] if text else ""
-            transient = is_transient_connect_error(exc)
-            logger.warning(
-                "db_connect_attempt_failed",
-                attempt=attempt,
-                max_attempts=max_attempts,
-                transient=transient,
-                elapsed_s=round(time.monotonic() - t0, 2),
-                error=type(exc).__name__,
-                detail=first_line,
-            )
-            if not transient or attempt >= max_attempts:
-                break
-            backoff = base_backoff * (2 ** (attempt - 1))
-            if (time.monotonic() - started) + backoff >= budget:
-                break
-            await asyncio.sleep(backoff)
-    if last_exc is None:
-        raise RuntimeError("database connection attempt failed without an exception")
-    raise last_exc
+    return await connect_oracle_async(
+        connect_fn,
+        params,
+        agent="futuris",
+        attempts=max_attempts,
+        backoff_seconds=base_backoff,
+        total_budget_seconds=budget,
+    )
 
 
 def _make_retrying_async_creator(cparams: dict[str, Any]) -> Any:

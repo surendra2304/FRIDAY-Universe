@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import os
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 
 UTC = timezone.utc  # noqa: UP017 - keep compatibility with Python 3.10
@@ -25,6 +27,29 @@ logger = logging.getLogger(__name__)
 _RESEARCH_FRESHNESS = timedelta(hours=24)
 _RESEARCH_PROBE_TIMEOUT_SECONDS = 10.0
 _PROVIDER_PROBE_TIMEOUT_SECONDS = 10.0
+# Health must not wait on a heavy research query or an upstream metadata probe
+# for seconds. Each probe is bounded and run together; good results are cached
+# for a short window. Failures are never cached, so a real failure still shows.
+_HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("INTELX_HEALTH_PROBE_TIMEOUT_SECONDS", "3.0"))
+_HEALTH_RESEARCH_CACHE_SECONDS = float(os.getenv("INTELX_HEALTH_RESEARCH_CACHE_SECONDS", "15.0"))
+_HEALTH_PROVIDER_CACHE_SECONDS = float(os.getenv("INTELX_HEALTH_PROVIDER_CACHE_SECONDS", "30.0"))
+_HEALTH_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, str]]] = {}
+
+
+def _cache_get(key: tuple[Any, ...], ttl: float) -> dict[str, str] | None:
+    hit = _HEALTH_CACHE.get(key)
+    if hit is None:
+        return None
+    stamped, value = hit
+    if ttl <= 0 or (time.monotonic() - stamped) >= ttl:
+        _HEALTH_CACHE.pop(key, None)
+        return None
+    return dict(value)
+
+
+def _cache_put(key: tuple[Any, ...], value: dict[str, str]) -> None:
+    if value.get("state") == "ok":
+        _HEALTH_CACHE[key] = (time.monotonic(), dict(value))
 
 
 async def _probe_database() -> bool:
@@ -75,10 +100,7 @@ async def _probe_research() -> dict[str, str]:
         return {
             "state": "unavailable",
             "detail": "RESEARCH_PROBE_UNAVAILABLE",
-            "evidence": (
-                f"bounded read-only source-backed research probe failed: "
-                f"{type(exc).__name__}: {exc} (UTC {observed_at.isoformat()})"
-            ),
+            "evidence": "bounded read-only source-backed research probe failed",
         }
 
     if retrieved_at is None:
@@ -388,6 +410,35 @@ async def healthz() -> dict[str, Any]:
     }
 
 
+async def _bounded_db_probe() -> bool:
+    try:
+        return await asyncio.wait_for(
+            _probe_database(), timeout=_HEALTH_PROBE_TIMEOUT_SECONDS
+        )
+    except asyncio.TimeoutError:
+        logger.warning("database health probe did not finish within %.1fs", _HEALTH_PROBE_TIMEOUT_SECONDS)
+        return False
+    except Exception as exc:
+        logger.warning("database health probe failed: %s", type(exc).__name__)
+        return False
+
+
+def _provider_timeout_fallback() -> dict[str, str]:
+    return {
+        "state": "unknown",
+        "detail": "PROVIDER_PROBE_UNAVAILABLE",
+        "evidence": "bounded authenticated provider metadata probe did not complete: timeout",
+    }
+
+
+def _research_timeout_fallback() -> dict[str, str]:
+    return {
+        "state": "unavailable",
+        "detail": "RESEARCH_PROBE_UNAVAILABLE",
+        "evidence": "bounded read-only source-backed research probe failed",
+    }
+
+
 @router.get("/health", summary="Health Capability Report")
 @router.head("/health", summary="Health Capability Report")
 async def health() -> JSONResponse:
@@ -407,26 +458,61 @@ async def health() -> JSONResponse:
     additionally verifies provider metadata and persisted research.
     """
     settings = get_settings()
-    db_healthy = await _probe_database()
-    storage_healthy = await _probe_storage(settings)
-    provider_probe = (
-        {
+    if settings.MOCK_MODE:
+        provider_probe = {
             "state": "unknown",
             "detail": "MOCK_MODE",
             "evidence": "provider is a local mock in MOCK_MODE; no live provider to report",
         }
-        if settings.MOCK_MODE
-        else await _probe_model_provider(settings)
-    )
-    research_probe = (
-        {
+        research_probe = {
             "state": "degraded",
             "detail": "MOCK_MODE",
             "evidence": "mock mode: findings are synthetic; research cannot report ok",
         }
-        if settings.MOCK_MODE
-        else await _probe_research()
-    )
+        db_healthy, storage_healthy = await asyncio.gather(
+            _bounded_db_probe(), _probe_storage(settings)
+        )
+    else:
+        provider_key = (
+            "provider", id(settings), id(_probe_model_provider),
+            getattr(settings, "LLM_PROVIDER", None), getattr(settings, "INFERENCE_URL", None),
+        )
+        research_key = (
+            "research", id(settings), id(_probe_research), id(get_sessionmaker),
+        )
+
+        async def _get_provider() -> dict[str, str]:
+            cached = _cache_get(provider_key, _HEALTH_PROVIDER_CACHE_SECONDS)
+            if cached is not None:
+                return cached
+            try:
+                result = await asyncio.wait_for(
+                    _probe_model_provider(settings), timeout=_HEALTH_PROBE_TIMEOUT_SECONDS
+                )
+            except asyncio.TimeoutError:
+                result = _provider_timeout_fallback()
+            _cache_put(provider_key, result)
+            return result
+
+        async def _get_research() -> dict[str, str]:
+            cached = _cache_get(research_key, _HEALTH_RESEARCH_CACHE_SECONDS)
+            if cached is not None:
+                return cached
+            try:
+                result = await asyncio.wait_for(
+                    _probe_research(), timeout=_HEALTH_PROBE_TIMEOUT_SECONDS
+                )
+            except asyncio.TimeoutError:
+                result = _research_timeout_fallback()
+            _cache_put(research_key, result)
+            return result
+
+        db_healthy, storage_healthy, provider_probe, research_probe = await asyncio.gather(
+            _bounded_db_probe(),
+            _probe_storage(settings),
+            _get_provider(),
+            _get_research(),
+        )
     payload = _capability_report(
         settings,
         db_healthy=db_healthy,

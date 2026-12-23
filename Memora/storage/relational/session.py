@@ -23,6 +23,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from fastapi import HTTPException
 from core.config import settings
 from storage.relational.base import Base
+from storage.relational.oracle_logon_gate import create_oracle_sync_creator
 
 # Oracle 23ai JSON Dialect Compatibility Hook
 try:
@@ -148,6 +149,8 @@ def create_db_engine():
                 pool_size=pool_size,
                 max_overflow=max_overflow,
                 pool_timeout=15,
+                pool_recycle=1800,
+                creator=create_oracle_sync_creator(db_url, agent="memora"),
                 echo=settings.DB_ECHO,
             )
             with engine.connect() as conn:

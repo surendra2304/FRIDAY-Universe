@@ -173,6 +173,46 @@ class EmbeddingGenerator:
         return [round(float(v), 6) for v in values]
 
     @classmethod
+    def warm_gemini(cls) -> Dict[str, Any]:
+        """Build the Gemini client and do one tiny embed call off the request path."""
+        import time
+
+        result: Dict[str, Any] = {"state": "skipped", "client_build_s": 0.0, "first_embed_s": 0.0}
+        if not _GENAI_AVAILABLE:
+            result["state"] = "unavailable"
+            return result
+        if not cls._get_gemini_api_key():
+            result["state"] = "no_api_key"
+            return result
+        started = time.monotonic()
+        try:
+            client = cls._get_gemini_client()
+            result["client_build_s"] = round(time.monotonic() - started, 3)
+            if client is None:
+                result["state"] = "client_unavailable"
+                return result
+            model = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2")
+            try:
+                from core.config import settings
+                model = getattr(settings, "GEMINI_EMBEDDING_MODEL", model)
+            except Exception:
+                pass
+            t0 = time.monotonic()
+            client.models.embed_content(
+                model=model,
+                contents="warmup",
+                config=types.EmbedContentConfig(output_dimensionality=cls.DEFAULT_DIMENSION),
+            )
+            result["first_embed_s"] = round(time.monotonic() - t0, 3)
+            result["state"] = "ok"
+        except Exception as exc:
+            result["state"] = "failed"
+            result["error"] = type(exc).__name__
+            logger.warning("Gemini embedding warmup failed (%s); requests keep the fail-soft path.", exc)
+        result["total_s"] = round(time.monotonic() - started, 3)
+        return result
+
+    @classmethod
     def generate_embedding(
         cls,
         text: str,
