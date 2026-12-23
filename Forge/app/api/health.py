@@ -86,7 +86,7 @@ def _open_probe_connection(manager: Any) -> Any:
     params = dict(params)
     params["tcp_connect_timeout"] = 2
     conn = connect_oracle_sync(
-        oracledb.connect, params, agent="forge", attempts=2, total_budget_seconds=2.0
+        oracledb.connect, params, agent="forge", attempts=1, total_budget_seconds=1.5
     )
     logger.info("Forge health probe opened a new Oracle connection")
     return conn
@@ -166,17 +166,43 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
 
         probe_started = time.monotonic()
         open_elapsed = 0.0
+        watchdog_timer = None
+
+        def _watchdog_close(target):
+            try:
+                target.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+        def _start_watchdog(target, seconds=1.8):
+            nonlocal watchdog_timer
+            if watchdog_timer is not None:
+                try:
+                    watchdog_timer.cancel()
+                except Exception:  # noqa: BLE001
+                    pass
+            t = threading.Timer(seconds, _watchdog_close, args=(target,))
+            t.daemon = True
+            watchdog_timer = t
+            t.start()
+            return t
         # Dead-connection check before reuse: if the pooled handle is dead,
         # close it now and let this probe open a fresh one. call_timeout keeps
         # a hung ping from blocking the thread beyond ~2 s.
         conn = _PROBE_CONNECTION
         if conn is not None and hasattr(conn, "ping"):
+            _start_watchdog(conn, 1.8)
             try:
                 conn.call_timeout = 2000
                 conn.callTimeout = 2000
                 conn.ping()
             except Exception:  # noqa: BLE001 - treat any ping failure as dead
                 logger.info("Forge health probe detected a dead connection; reopening")
+                if watchdog_timer is not None:
+                    try:
+                        watchdog_timer.cancel()
+                    except Exception:  # noqa: BLE001
+                        pass
                 to_close = _PROBE_CONNECTION
                 _PROBE_CONNECTION = None
                 if to_close is not None:
@@ -186,10 +212,17 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                         pass
                 conn = None
         if conn is None:
+            if watchdog_timer is not None:
+                try:
+                    watchdog_timer.cancel()
+                except Exception:  # noqa: BLE001
+                    pass
             open_start = time.monotonic()
             conn = _open_probe_connection(manager)
             open_elapsed = time.monotonic() - open_start
             _PROBE_CONNECTION = conn
+            if conn is not None:
+                _start_watchdog(conn, 1.8)
 
         select_elapsed = 0.0
         try:
@@ -259,6 +292,11 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 total_elapsed,
             )
     finally:
+        if watchdog_timer is not None:
+            try:
+                watchdog_timer.cancel()
+            except Exception:  # noqa: BLE001
+                pass
         _PROBE_CONNECTION_GUARD.release()
 
 
