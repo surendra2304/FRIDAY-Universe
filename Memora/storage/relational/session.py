@@ -19,10 +19,12 @@ from pathlib import Path
 from typing import Any, Generator
 from uuid import UUID
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import DatabaseError, OperationalError
 from sqlalchemy.orm import sessionmaker, Session
 from fastapi import HTTPException
 from core.config import settings
 from storage.relational.base import Base
+from storage.relational.oracle_logon_gate import create_oracle_sync_creator
 
 # Oracle 23ai JSON Dialect Compatibility Hook
 try:
@@ -148,6 +150,8 @@ def create_db_engine():
                 pool_size=pool_size,
                 max_overflow=max_overflow,
                 pool_timeout=15,
+                pool_recycle=1800,
+                creator=create_oracle_sync_creator(db_url, agent="memora"),
                 echo=settings.DB_ECHO,
             )
             with engine.connect() as conn:
@@ -268,9 +272,93 @@ def get_session_factory():
     global _session_factory
     if _session_factory is None:
         _session_factory = sessionmaker(
-            autocommit=False, autoflush=False, bind=get_engine()
+            class_=ResilientSession,
+            autocommit=False,
+            autoflush=False,
+            bind=get_engine(),
         )
     return _session_factory
+
+
+# Connection-level failures that mean the checked-out session's underlying
+# Oracle connection is dead. They are NOT request errors: the pool slot must
+# be discarded and the statement retried once on a fresh connection taken
+# through the same logon gate. Anything not in this list propagates as-is.
+_DEAD_CONNECTION_MARKERS = (
+    "dpy-4011",
+    "dpy-1010",
+    "ora-03113",
+    "ora-03135",
+    "ora-12537",
+    "ora-12523",
+    "ora-12170",
+)
+
+
+def is_dead_connection(exc: BaseException) -> bool:
+    """True when *exc* reports a dead pooled Oracle connection."""
+    try:
+        message = str(getattr(exc, "orig", exc)).lower()
+    except Exception:  # pragma: no cover - defensive
+        message = str(exc).lower()
+    return any(marker in message for marker in _DEAD_CONNECTION_MARKERS)
+
+
+class ResilientSession(Session):
+    """A Session that retries one dead-connection failure on a fresh slot.
+
+    When Oracle closes a pooled connection mid-query (DPY-4011 and friends),
+    SQLAlchemy raises ``OperationalError``/``DatabaseError``. Without handling,
+    that surfaces as a 500. Here the dead slot is invalidated (so the pool
+    discards it and the gate opens a fresh one), and the statement is retried
+    exactly once. A second failure, or a non-dead error, propagates so the
+    caller can answer honestly (503 storage_unavailable).
+
+    Reads and idempotent writes (those carrying an idempotency key) are safe
+    to repeat; the retry re-runs the same statement. Writes that may have
+    committed are NOT retried here - they surface as 503 and the client
+    retries the whole request, relying on the idempotency key to avoid a
+    double insert.
+    """
+
+    def execute(self, statement, *args, **kwargs):
+        for attempt in (0, 1):
+            try:
+                return super().execute(statement, *args, **kwargs)
+            except (OperationalError, DatabaseError) as exc:
+                if attempt == 1 or not is_dead_connection(exc):
+                    raise
+                # Discard the dead slot so the pool (and the logon gate) opens
+                # a fresh connection on the next checkout.
+                try:
+                    self.connection().invalidate()
+                except Exception:  # pragma: no cover - best effort
+                    pass
+                try:
+                    self.rollback()
+                except Exception:  # pragma: no cover - best effort
+                    pass
+        # Unreachable: the loop either returns or raises.
+        raise RuntimeError("unreachable")
+
+    def commit(self):
+        try:
+            return super().commit()
+        except (OperationalError, DatabaseError) as exc:
+            if not is_dead_connection(exc):
+                raise
+            # The connection died during commit: we cannot know whether the
+            # write committed, so never fake success. Invalidate the slot and
+            # surface the failure so the handler maps it to 503.
+            try:
+                self.connection().invalidate()
+            except Exception:  # pragma: no cover - best effort
+                pass
+            try:
+                self.rollback()
+            except Exception:  # pragma: no cover - best effort
+                pass
+            raise
 
 
 class _EngineProxy:
