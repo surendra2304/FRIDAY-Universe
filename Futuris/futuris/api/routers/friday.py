@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from futuris.api.deps import get_db_session, get_event_repo, get_outcome_repo
+from futuris.api.routers.latest_forecast import router as latest_forecast_router
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.enums import (
     EvidenceClass,
@@ -133,6 +134,10 @@ async def verify_friday_auth(
         principal_id="principal_friday",
         tenant_id="tenant_friday",
     )
+
+
+# Stored reads reuse the existing authenticated delegation boundary.
+router.include_router(latest_forecast_router, dependencies=[Depends(verify_friday_auth)])
 
 
 class DriverItem(BaseModel):
