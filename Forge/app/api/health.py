@@ -3,8 +3,11 @@ Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FOR
 """
 
 import asyncio
+import json
 import logging
 import os
+import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -103,6 +106,7 @@ def _close_probe_connection() -> None:
             conn.close()
         except Exception:  # noqa: BLE001 - best effort
             pass
+    _stop_probe_daemon()
 
 
 def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
@@ -124,6 +128,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
         except Exception:  # noqa: BLE001
             observed_at = datetime.now(timezone.utc).isoformat()
 
+        watchdog_timer = None
         # Test doubles without a URL keep using their async connection.
         try:
             url = manager.get_effective_url()
@@ -300,6 +305,47 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
         _PROBE_CONNECTION_GUARD.release()
 
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "probe-daemon":
+    # Load the Forge .env so the database URL is available.
+    _env_path = os.path.join(os.getcwd(), ".env")
+    if os.path.exists(_env_path):
+        for _line in open(_env_path):
+            _line = _line.strip()
+            if not _line or _line.startswith("#") or "=" not in _line:
+                continue
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k, _v)
+    os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    sys.path.insert(0, os.getcwd())
+    from app.memory.db import db_manager as _db_manager
+
+    while True:
+        try:
+            _cmd = sys.stdin.readline()
+        except Exception:  # noqa: BLE001
+            break
+        if not _cmd:
+            break
+        _cmd = _cmd.strip()
+        if _cmd == "probe":
+            try:
+                _run_probe_sync(_db_manager)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                sys.stdout.write(json.dumps(_LAST_PROBE) + "\n")
+                sys.stdout.flush()
+            except Exception:  # noqa: BLE001
+                pass
+        elif _cmd == "close":
+            try:
+                _close_probe_connection()
+            except Exception:  # noqa: BLE001
+                pass
+            break
+    sys.exit(0)
+
+
 # Backwards-compatible aliases used by earlier tests and callers.
 _sync_probe_database = _run_probe_sync
 _probe_database_sync = _run_probe_sync
@@ -307,6 +353,92 @@ _probe_sync = _run_probe_sync
 _sync_probe = _run_probe_sync
 _probe_once = _run_probe_sync
 _SYNC_PROBE_ORIGINAL = _run_probe_sync
+
+_ORIGINAL_OPEN_PROBE_CONNECTION = _open_probe_connection
+_PROBE_DAEMON_PROCESS = None
+_PROBE_DAEMON_LOCK = threading.Lock()
+
+
+def _ensure_probe_daemon() -> "subprocess.Popen":
+    global _PROBE_DAEMON_PROCESS
+    with _PROBE_DAEMON_LOCK:
+        proc = _PROBE_DAEMON_PROCESS
+        if proc is not None and proc.poll() is None:
+            return proc
+        forge_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        env = dict(os.environ)
+        env["PYTHONPATH"] = forge_dir + (
+            (":" + env.get("PYTHONPATH", "")) if env.get("PYTHONPATH") else ""
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "app.api.health", "probe-daemon"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            cwd=forge_dir,
+            env=env,
+        )
+        _PROBE_DAEMON_PROCESS = proc
+        return proc
+
+
+def _stop_probe_daemon() -> None:
+    global _PROBE_DAEMON_PROCESS
+    with _PROBE_DAEMON_LOCK:
+        proc = _PROBE_DAEMON_PROCESS
+        _PROBE_DAEMON_PROCESS = None
+    if proc is None:
+        return
+    try:
+        if proc.stdin is not None:
+            proc.stdin.write("close\n")
+            proc.stdin.flush()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        proc.wait(timeout=3)
+    except Exception:  # noqa: BLE001
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _run_probe_daemon_sync(run_id: int | None = None) -> None:
+    """Run one probe in the dedicated child process and update the cache."""
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+
+    proc = _ensure_probe_daemon()
+    try:
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+    except Exception:  # noqa: BLE001
+        _stop_probe_daemon()
+        proc = _ensure_probe_daemon()
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+
+    import select
+
+    ready, _, _ = select.select([proc.stdout], [], [], 1.8)
+    if not ready:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon did not answer within 1.8s")
+    line = proc.stdout.readline()
+    if not line:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon closed its stdout")
+    try:
+        result = json.loads(line)
+    except Exception as exc:  # noqa: BLE001
+        _stop_probe_daemon()
+        raise TimeoutError(f"bad probe daemon reply: {exc}") from exc
+    result["checked_at"] = time.monotonic()
+    if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+        _LAST_PROBE = result
+
 
 async def _run_probe() -> None:
     """Run one bounded probe in a worker thread and update the cache."""
@@ -316,10 +448,23 @@ async def _run_probe() -> None:
     _CURRENT_PROBE_RUN_ID += 1
     run_id = _CURRENT_PROBE_RUN_ID
     try:
-        await asyncio.wait_for(
-            asyncio.to_thread(_run_probe_sync, db_manager, run_id),
-            timeout=HEALTH_PROBE_WAIT_SECONDS,
-        )
+        _probe_url = db_manager.get_effective_url()
+    except Exception:  # noqa: BLE001
+        _probe_url = None
+    use_daemon = (
+        _open_probe_connection is _ORIGINAL_OPEN_PROBE_CONNECTION and bool(_probe_url)
+    )
+    try:
+        if use_daemon:
+            await asyncio.wait_for(
+                asyncio.to_thread(_run_probe_daemon_sync, run_id),
+                timeout=HEALTH_PROBE_WAIT_SECONDS,
+            )
+        else:
+            await asyncio.wait_for(
+                asyncio.to_thread(_run_probe_sync, db_manager, run_id),
+                timeout=HEALTH_PROBE_WAIT_SECONDS,
+            )
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning(
             "Forge liveness database probe timed out after %.1fs (bound %.1fs)",
