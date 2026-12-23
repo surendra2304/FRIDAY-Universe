@@ -77,7 +77,17 @@ def _database_init_loop_sync(manager: Any) -> None:
     attempt = 0
     while (not getattr(manager, "db_available", False)) and not _DB_INIT_STOP:
         try:
-            asyncio.run(manager.init_db())
+            # Run init_db on the application event loop when it is running, so
+            # the SQLAlchemy engine and its pool are owned by that loop. The old
+            # throwaway asyncio.run() loop left the engine bound to a closed loop
+            # and caused "Future attached to a different loop" / "Event loop is
+            # closed" when the reaper and health tasks touched the database.
+            loop = _EVENT_LOOP
+            if loop is not None and loop.is_running():
+                future = asyncio.run_coroutine_threadsafe(manager.init_db(), loop)
+                future.result(timeout=120)
+            else:
+                asyncio.run(manager.init_db())
             try:
                 manager.db_available = True
             except Exception:  # noqa: BLE001
