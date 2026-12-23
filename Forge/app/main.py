@@ -50,73 +50,11 @@ logger = get_logger("main")
 # at startup. Forge must keep serving /health (as 503 storage_unavailable)
 # instead of crashing when the database refuses a logon, and retry in the
 # background until it comes back.
-_DB_RETRY_TASK: "asyncio.Task | None" = None
-
-
-async def _try_init_database(manager: Any) -> bool:
-    """Attempt schema init once; record success/failure on the manager."""
-    try:
-        await manager.init_db()
-        try:
-            manager.db_available = True
-        except Exception:  # noqa: BLE001 - attribute set is best effort
-            pass
-        try:
-            manager.db_startup_error = None
-        except Exception:  # noqa: BLE001
-            pass
-        return True
-    except Exception as exc:  # noqa: BLE001 - any startup DB failure is recoverable
-        try:
-            manager.db_available = False
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            manager.db_startup_error = type(exc).__name__
-        except Exception:  # noqa: BLE001
-            pass
-        logger.warning("Forge database unavailable at startup: %s", exc)
-        return False
-
-
-async def _database_retry_loop(manager: Any) -> None:
-    """Retry init_db in the background through the existing logon gate."""
-    while not getattr(manager, "db_available", False):
-        await asyncio.sleep(5.0)
-        try:
-            await manager.init_db()
-            try:
-                manager.db_available = True
-            except Exception:  # noqa: BLE001
-                pass
-            try:
-                manager.db_startup_error = None
-            except Exception:  # noqa: BLE001
-                pass
-            logger.info("Forge database recovered; /health will report 200.")
-            return
-        except Exception as exc:  # noqa: BLE001
-            try:
-                manager.db_available = False
-            except Exception:  # noqa: BLE001
-                pass
-            try:
-                manager.db_startup_error = type(exc).__name__
-            except Exception:  # noqa: BLE001
-                pass
-            logger.warning("Forge database retry failed: %s", exc)
-
-
-async def _start_database_with_retry(manager: Any) -> bool:
-    """Try once; on failure schedule a background retry and return False."""
-    global _DB_RETRY_TASK
-    ok = await _try_init_database(manager)
-    if not ok:
-        async def _loop() -> None:
-            await _database_retry_loop(manager)
-
-        _DB_RETRY_TASK = asyncio.create_task(_loop())
-    return ok
+_DB_INIT_STOP = False
+_APP_SHUTTING_DOWN = False
+_EVENT_LOOP = None
+_REAPER_TASK = None
+_IDLE_LOOP_TASK = None
 
 
 def _database_init_loop_sync(manager: Any) -> None:
@@ -125,9 +63,19 @@ def _database_init_loop_sync(manager: Any) -> None:
     Runs entirely off the event loop: a connect stalled in D state on a
     starved host can no longer prevent the port from binding or /health from
     answering. Sets ``manager.db_available`` once the database accepts a
-    logon; retries every 5 seconds otherwise.
+    logon; retries with backoff (5, 10, 20, 30, then 30 seconds) otherwise.
+    Once the database is up, schedules the stale-task reaper and the idle
+    experiment loop on the application event loop.
     """
-    while not getattr(manager, "db_available", False):
+    global _DB_INIT_STOP
+    try:
+        manager.db_available = False
+        manager.db_startup_error = None
+    except Exception:  # noqa: BLE001 - best effort
+        pass
+    delays = (5.0, 10.0, 20.0, 30.0)
+    attempt = 0
+    while (not getattr(manager, "db_available", False)) and not _DB_INIT_STOP:
         try:
             asyncio.run(manager.init_db())
             try:
@@ -139,8 +87,9 @@ def _database_init_loop_sync(manager: Any) -> None:
             except Exception:  # noqa: BLE001
                 pass
             logger.info("Forge database recovered; /health will report 200.")
+            _schedule_post_recovery_tasks()
             return
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - any startup DB failure is recoverable
             try:
                 manager.db_available = False
             except Exception:  # noqa: BLE001
@@ -150,7 +99,66 @@ def _database_init_loop_sync(manager: Any) -> None:
             except Exception:  # noqa: BLE001
                 pass
             logger.warning("Forge database init/retry failed: %s", exc)
-            time.sleep(5.0)
+            if _DB_INIT_STOP:
+                break
+            delay = delays[min(attempt, len(delays) - 1)]
+            attempt += 1
+            time.sleep(delay)
+
+
+def _schedule_post_recovery_tasks() -> None:
+    """Start the reaper and idle loop once the database is available."""
+    global _REAPER_TASK, _IDLE_LOOP_TASK
+    if _APP_SHUTTING_DOWN:
+        return
+    loop = _EVENT_LOOP
+    if loop is None:
+        return
+
+    async def _runner() -> None:
+        global _REAPER_TASK, _IDLE_LOOP_TASK
+        if _APP_SHUTTING_DOWN:
+            return
+        try:
+            from app.api.tasks import reconcile_stale_tasks
+
+            await reconcile_stale_tasks()
+        except Exception as exc:  # noqa: BLE001 - startup work must not crash
+            logger.warning("Stale-task reconciliation not started: %s", exc)
+
+        async def _reaper_loop() -> None:
+            while True:
+                await asyncio.sleep(1800)
+                await reconcile_stale_tasks()
+
+        _REAPER_TASK = asyncio.create_task(_reaper_loop())
+
+        try:
+            from app.memory.state_store import StateStore
+            from app.improvement.idle_loop import IdleExperimentLoop
+
+            idle_loop = IdleExperimentLoop.start_if_enabled(StateStore(db_manager))
+            if idle_loop is not None:
+                _IDLE_LOOP_TASK = asyncio.create_task(idle_loop.run_forever())
+                logger.info(
+                    "Forge idle experiment loop started "
+                    "(FORGE_IDLE_EXPERIMENTS=on; host-load, idle and "
+                    "daily-cap gates active)"
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Idle experiment loop not started: %s", exc)
+
+    if loop.is_running():
+        future = asyncio.run_coroutine_threadsafe(_runner(), loop)
+        try:
+            future.result(timeout=30)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Post-recovery task scheduling failed: %s", exc)
+    else:
+        try:
+            loop.run_until_complete(_runner())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Post-recovery task scheduling failed: %s", exc)
 
 
 @asynccontextmanager
@@ -213,65 +221,32 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         db_manager.db_startup_error = None
     except Exception:  # noqa: BLE001
         pass
-    loop = asyncio.get_event_loop()
+    global _EVENT_LOOP
+    _EVENT_LOOP = asyncio.get_event_loop()
+    loop = _EVENT_LOOP
     loop.run_in_executor(None, _database_init_loop_sync, db_manager)
-    db_ok = False
     logger.info(
         "Forge starting; database init running in background."
     )
 
-    # TASK-REL-011: expire tasks parked in PENDING/READY with no runner.
-    # Skip when the database is down at startup; the retry loop will not
-    # restart it, but requests will surface storage_unavailable honestly.
-    reaper_task: asyncio.Task | None = None
-    if db_ok:
-        try:
-            from app.api.tasks import reconcile_stale_tasks
-
-            await reconcile_stale_tasks()
-
-            async def _reaper_loop() -> None:
-                while True:
-                    await asyncio.sleep(1800)
-                    await reconcile_stale_tasks()
-
-            reaper_task = asyncio.create_task(_reaper_loop())
-        except Exception as exc:
-            logger.warning(f"Stale-task reconciliation not started: {exc}")
-
-    # TASK-FRG-017 slice 2: wire the idle experiment loop into the
-    # lifespan — behind its enable flag, default OFF. start_if_enabled
-    # returns a loop only when FORGE_IDLE_EXPERIMENTS is explicitly
-    # "on"; unset/off leaves the loop unstarted, and setting the flag
-    # is a coordinator activation step, not part of this wiring. The
-    # loop's own gates (kill switch, C2 host-load gate, idle gate,
-    # daily cap) still govern every cycle it runs.
-    idle_loop_task: asyncio.Task | None = None
-    if db_ok:
-        try:
-            from app.improvement.idle_loop import IdleExperimentLoop
-            from app.memory.state_store import StateStore
-
-            idle_loop = IdleExperimentLoop.start_if_enabled(StateStore(db_manager))
-            if idle_loop is not None:
-                idle_loop_task = asyncio.create_task(idle_loop.run_forever())
-                logger.info(
-                    "Forge idle experiment loop started "
-                    "(FORGE_IDLE_EXPERIMENTS=on; host-load, idle and "
-                    "daily-cap gates active)"
-                )
-        except Exception as exc:
-            logger.warning(f"Idle experiment loop not started: {exc}")
+    # The stale-task reaper (TASK-REL-011) and the idle experiment loop
+    # (TASK-FRG-017) are started by the background init worker once the
+    # database accepts a logon, so they are never skipped just because the
+    # database was down at startup. _schedule_post_recovery_tasks records
+    # them in _REAPER_TASK / _IDLE_LOOP_TASK for shutdown cancellation.
 
     yield
 
-    if reaper_task is not None:
-        reaper_task.cancel()
-    if idle_loop_task is not None:
-        idle_loop_task.cancel()
-    global _DB_RETRY_TASK
-    if _DB_RETRY_TASK is not None and not _DB_RETRY_TASK.done():
-        _DB_RETRY_TASK.cancel()
+    global _APP_SHUTTING_DOWN, _DB_INIT_STOP
+    _APP_SHUTTING_DOWN = True
+    _DB_INIT_STOP = True
+    for task in (_REAPER_TASK, _IDLE_LOOP_TASK):
+        if task is not None and not task.done():
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
 
     logger.info(f"Shutting down {settings.app_name}...")
     # Safe cleanup of in-flight execution sandboxes within 5 seconds
