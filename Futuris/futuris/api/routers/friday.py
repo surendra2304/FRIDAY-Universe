@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from futuris.api.deps import get_db_session, get_event_repo, get_outcome_repo
-from futuris.api.routers.latest_forecast import router as latest_forecast_router
+from futuris.api.routers.latest_forecast import latest_forecast_router
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.enums import (
     EvidenceClass,
