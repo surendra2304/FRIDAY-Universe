@@ -102,11 +102,15 @@ class DecisionSupport:
         capacity_threshold: float = 4000.0,
     ) -> DecisionImplication:
         """Derive decision urgency, impact estimation, and driver watch lists."""
-        prob = forecast.probability or 0.0
+        prob = forecast.probability
+        checkout_capacity = forecast.target == "service:checkout:capacity_exceedance_24h"
         time_to_expiry = forecast.expires_at - forecast.as_of
 
-        # 1. Determine Urgency Bucket
-        if prob >= 0.75 and time_to_expiry <= timedelta(hours=6):
+        # Urgency rules are specific to the checkout-capacity forecast.
+        # A missing probability is unknown, not evidence of zero risk.
+        if not checkout_capacity or prob is None:
+            urgency = "monitor"
+        elif prob >= 0.75 and time_to_expiry <= timedelta(hours=6):
             urgency = "now"
         elif prob >= 0.50 and time_to_expiry <= timedelta(hours=24):
             urgency = "today"
@@ -115,25 +119,40 @@ class DecisionSupport:
         else:
             urgency = "monitor"
 
-        # 2. Expected Impact Translation
-        expected_shortfall = max(0.0, forecast.prediction - capacity_threshold)
-        if prob >= 0.50:
+        # Translate only the metric for which this rule has a defined unit
+        # and threshold. Other targets have different meanings and scales.
+        if prob is None:
             impact_desc = (
-                f"High risk ({prob * 100:.0f}% chance) of capacity breach. Projected demand "
+                "Event probability unavailable; risk cannot be assessed from this forecast. "
+                f"Stored point estimate {forecast.prediction:g}, interval "
+                f"{forecast.range_lower:g} to {forecast.range_upper:g}."
+            )
+        elif not checkout_capacity:
+            impact_desc = (
+                f"Forecast event probability {prob * 100:.0f}%. "
+                f"Stored point estimate {forecast.prediction:g}, interval "
+                f"{forecast.range_lower:g} to {forecast.range_upper:g}. "
+                "Operational impact requires target-specific evidence."
+            )
+        elif prob >= 0.50:
+            expected_shortfall = max(0.0, forecast.prediction - capacity_threshold)
+            impact_desc = (
+                f"High risk ({prob * 100:.0f}% forecast chance) of capacity breach. Modelled demand "
                 f"reaches {forecast.prediction:.0f} vs threshold {capacity_threshold:.0f} "
                 f"(shortfall ~{expected_shortfall:.0f} rpm)."
             )
         else:
             impact_desc = (
-                f"Moderate/Low risk ({prob * 100:.0f}% chance). Baseline projection remains "
-                f"bounded within {forecast.range_lower:.0f} - {forecast.range_upper:.0f} rpm."
+                f"Moderate/Low forecast risk ({prob * 100:.0f}% chance). Modelled demand interval "
+                f"{forecast.range_lower:.0f} - {forecast.range_upper:.0f} rpm; "
+                "this is a projection, not a verified safe operating envelope."
             )
 
         # 3. Watch List from top drivers
         if forecast.drivers:
             watch_list = [d.name for d in forecast.drivers[:2]]
         else:
-            watch_list = ["traffic_volume"]
+            watch_list = ["traffic_volume"] if checkout_capacity else []
 
         # 4. Key Uncertainties
         uncertainties = list(forecast.assumptions)
@@ -156,16 +175,31 @@ class DecisionSupport:
     ) -> list[ActionSuggestion]:
         """Generate advisory action suggestions. All high-impact items require approval."""
         _ = policy_config
-        prob = forecast.probability or 0.0
+        prob = forecast.probability
         suggestions: list[ActionSuggestion] = []
+
+        if prob is None or forecast.target != "service:checkout:capacity_exceedance_24h":
+            return [
+                ActionSuggestion(
+                    action_type="review_forecast_evidence",
+                    target=forecast.target,
+                    rationale=(
+                        "Event probability is unavailable; do not infer zero risk."
+                        if prob is None else
+                        "No target-specific operational recommendation rule is available."
+                    ),
+                    estimated_mitigation_effect="Not estimated from this forecast.",
+                    requires_approval=False,
+                )
+            ]
 
         if prob >= 0.60:
             suggestions.append(
                 ActionSuggestion(
                     action_type="scale_capacity",
                     target=forecast.target,
-                    rationale=f"Forecast exceedance is {prob * 100:.1f}%. Scaling absorbs peak.",
-                    estimated_mitigation_effect="Reduces exceedance risk to < 5%",
+                    rationale=f"Forecast exceedance is {prob * 100:.1f}%. Evaluate whether additional capacity could absorb the projected peak.",
+                    estimated_mitigation_effect="Not estimated from this forecast; requires validation.",
                     requires_approval=True,
                 )
             )
@@ -173,8 +207,8 @@ class DecisionSupport:
                 ActionSuggestion(
                     action_type="enable_traffic_shedding_policy",
                     target=forecast.target,
-                    rationale="Arm degraded non-critical rate-limiting if demand surges past 95%.",
-                    estimated_mitigation_effect="Prevents cascading service degradation",
+                    rationale="Review a non-critical rate-limiting policy against measured load before approval.",
+                    estimated_mitigation_effect="Not estimated from this forecast; requires validation.",
                     requires_approval=True,
                 )
             )
@@ -183,8 +217,8 @@ class DecisionSupport:
                 ActionSuggestion(
                     action_type="prepare_warm_standby",
                     target=forecast.target,
-                    rationale="Moderate spike risk. Pre-warming reduces spin-up latency.",
-                    estimated_mitigation_effect="Enables instant scaling within 60s",
+                    rationale="Moderate forecast spike risk. Evaluate whether pre-warming would reduce spin-up latency.",
+                    estimated_mitigation_effect="Not estimated from this forecast; requires validation.",
                     requires_approval=True,
                 )
             )
@@ -193,7 +227,7 @@ class DecisionSupport:
                 ActionSuggestion(
                     action_type="continue_monitoring",
                     target=forecast.target,
-                    rationale="Projected demand within safe operational envelope.",
+                    rationale="Forecast probability is below the advisory threshold; continue monitoring.",
                     estimated_mitigation_effect="N/A",
                     requires_approval=False,
                 )
