@@ -81,19 +81,21 @@ def test_compliance_reporting_frameworks():
 @pytest.mark.asyncio
 async def test_health_readiness_and_prometheus_metrics(monkeypatch):
     monkeypatch.setattr(api_main.settings, "environment", EnvironmentType.PRODUCTION)
+    monkeypatch.setattr(api_main.settings, "storage_backend", "memory")
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # 1. Liveness
+        # 1. Liveness responds, but in-memory audit storage is not durable.
         res_health = await client.get("/health")
         assert res_health.status_code == 200
         health_data = res_health.json()
-        assert health_data["status"] == "ok"
-        assert health_data["evidence_class"] == "process_liveness"
+        assert health_data["status"] == "degraded"
+        assert health_data["evidence_class"] == "capability_report"
+        assert health_data["audit_durable"] is False
         assert health_data["observed_at"]
 
         # 2. Local readiness must not claim an unperformed peer connectivity check.
         res_ready = await client.get("/ready")
-        assert res_ready.status_code == 200
+        assert res_ready.status_code == 503
         ready_data = res_ready.json()
         # Readiness must agree with its own reported checks. This test explicitly
         # exercises production posture with the in-memory backend, so the durable-
@@ -103,6 +105,7 @@ async def test_health_readiness_and_prometheus_metrics(monkeypatch):
         assert ready_data["status"] == ("READY" if all(_checks.values()) else "DEGRADED")
         assert ready_data["ready"] is all(_checks.values())
         assert _checks["audit_durable"] is False
+        assert ready_data["status"] == "DEGRADED"
         assert ready_data["evidence_class"] == "local_readiness_checks"
         assert ready_data["peer_connectivity"] == "not_checked"
         assert ready_data["observed_at"]
