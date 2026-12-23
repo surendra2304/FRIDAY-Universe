@@ -329,7 +329,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "probe-daemon
         _cmd = _cmd.strip()
         if _cmd == "probe":
             try:
-                _run_probe_sync(_db_manager)
+                asyncio.run(_run_probe_async_direct())
             except Exception:  # noqa: BLE001
                 pass
             try:
@@ -406,42 +406,8 @@ def _stop_probe_daemon() -> None:
             pass
 
 
-def _run_probe_daemon_sync(run_id: int | None = None) -> None:
-    """Run one probe in the dedicated child process and update the cache."""
-    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
-
-    proc = _ensure_probe_daemon()
-    try:
-        proc.stdin.write("probe\n")
-        proc.stdin.flush()
-    except Exception:  # noqa: BLE001
-        _stop_probe_daemon()
-        proc = _ensure_probe_daemon()
-        proc.stdin.write("probe\n")
-        proc.stdin.flush()
-
-    import select
-
-    ready, _, _ = select.select([proc.stdout], [], [], 1.8)
-    if not ready:
-        _stop_probe_daemon()
-        raise TimeoutError("probe daemon did not answer within 1.8s")
-    line = proc.stdout.readline()
-    if not line:
-        _stop_probe_daemon()
-        raise TimeoutError("probe daemon closed its stdout")
-    try:
-        result = json.loads(line)
-    except Exception as exc:  # noqa: BLE001
-        _stop_probe_daemon()
-        raise TimeoutError(f"bad probe daemon reply: {exc}") from exc
-    result["checked_at"] = time.monotonic()
-    if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-        _LAST_PROBE = result
-
-
-async def _run_probe() -> None:
-    """Run one bounded async probe on the application loop and update the cache."""
+async def _run_probe_async_direct() -> None:
+    """Async probe implementation executed inside the daemon child process."""
     global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
     if _CURRENT_PROBE_RUN_ID is None:
         _CURRENT_PROBE_RUN_ID = 0
@@ -452,7 +418,6 @@ async def _run_probe() -> None:
         observed_at = _observed_at()
     except Exception:  # noqa: BLE001
         observed_at = datetime.now(timezone.utc).isoformat()
-
     probe_started = time.monotonic()
     connect_elapsed = 0.0
     select_elapsed = 0.0
@@ -534,6 +499,174 @@ async def _run_probe() -> None:
             "detail": "DATABASE_UNREACHABLE",
             "error": error,
         }
+
+
+def _run_probe_daemon_sync(run_id: int | None = None) -> None:
+    """Run one probe in the dedicated child process and update the cache."""
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+
+    proc = _ensure_probe_daemon()
+    try:
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+    except Exception:  # noqa: BLE001
+        _stop_probe_daemon()
+        proc = _ensure_probe_daemon()
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+
+    import select
+
+    ready, _, _ = select.select([proc.stdout], [], [], HEALTH_PROBE_WAIT_SECONDS)
+    if not ready:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon did not answer within 1.8s")
+    line = proc.stdout.readline()
+    if not line:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon closed its stdout")
+    try:
+        result = json.loads(line)
+    except Exception as exc:  # noqa: BLE001
+        _stop_probe_daemon()
+        raise TimeoutError(f"bad probe daemon reply: {exc}") from exc
+    result["checked_at"] = time.monotonic()
+    if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+        _LAST_PROBE = result
+
+
+async def _run_probe() -> None:
+    """Run one bounded async probe on the application event loop and update cache."""
+    await _run_probe_async_direct()
+
+
+async def _run_probe_async_direct() -> None:
+    """Async probe implementation executed inside the daemon child process."""
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+    if _CURRENT_PROBE_RUN_ID is None:
+        _CURRENT_PROBE_RUN_ID = 0
+    _CURRENT_PROBE_RUN_ID += 1
+    run_id = _CURRENT_PROBE_RUN_ID
+    observed_at = None
+    try:
+        observed_at = _observed_at()
+    except Exception:  # noqa: BLE001
+        observed_at = datetime.now(timezone.utc).isoformat()
+    probe_started = time.monotonic()
+    connect_elapsed = 0.0
+    select_elapsed = 0.0
+
+    async def _probe() -> bool:
+        nonlocal connect_elapsed, select_elapsed
+        connect_start = time.monotonic()
+        async with db_manager.connection() as conn:
+            connect_elapsed = time.monotonic() - connect_start
+            select_start = time.monotonic()
+            cursor = await conn.execute(ping_statement(db_manager))
+            row = await cursor.fetchone()
+            select_elapsed = time.monotonic() - select_start
+            if row is None:
+                return False
+            if isinstance(row, (tuple, list)):
+                val = row[0] if len(row) else None
+            elif hasattr(row, "values"):
+                vals = list(row.values())
+                val = vals[0] if vals else None
+            else:
+                val = getattr(row, "0", None)
+            return val == 1
+
+    try:
+        ok = await asyncio.wait_for(_probe(), timeout=HEALTH_PROBE_WAIT_SECONDS)
+        total_elapsed = time.monotonic() - probe_started
+        logger.info(
+            "Forge health probe timings: open=%.3fs select=%.3fs total=%.3fs",
+            connect_elapsed,
+            select_elapsed,
+            total_elapsed,
+        )
+        checked_at = time.monotonic()
+        if ok:
+            result = {
+                "state": True,
+                "evidence": "SELECT 1 succeeded",
+                "checked_at": checked_at,
+                "observed_at": observed_at,
+                "detail": None,
+                "error": None,
+            }
+        else:
+            result = {
+                "state": False,
+                "evidence": "SELECT 1 failed (False)",
+                "checked_at": checked_at,
+                "observed_at": observed_at,
+                "detail": "DATABASE_UNREACHABLE",
+                "error": "OperationalError",
+            }
+        if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+            _LAST_PROBE = result
+    except (asyncio.TimeoutError, TimeoutError):
+        logger.warning(
+            "Forge liveness database probe timed out after %.1fs (bound %.1fs)",
+            HEALTH_PROBE_WAIT_SECONDS,
+            HEALTH_PROBE_WAIT_SECONDS,
+        )
+        if _CURRENT_PROBE_RUN_ID == run_id:
+            _CURRENT_PROBE_RUN_ID = None
+        _LAST_PROBE = {
+            "state": False,
+            "evidence": "SELECT 1 failed (TimeoutError)",
+            "checked_at": time.monotonic(),
+            "observed_at": observed_at,
+            "detail": "probe_timeout",
+            "error": "storage_unavailable",
+        }
+    except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
+        error = type(exc).__name__
+        logger.warning("Forge liveness database probe failed: %s", error)
+        _LAST_PROBE = {
+            "state": False,
+            "evidence": f"SELECT 1 failed ({error})",
+            "checked_at": time.monotonic(),
+            "observed_at": observed_at,
+            "detail": "DATABASE_UNREACHABLE",
+            "error": error,
+        }
+
+
+def _run_probe_daemon_sync(run_id: int | None = None) -> None:
+    """Run one probe in the dedicated child process and update the cache."""
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+
+    proc = _ensure_probe_daemon()
+    try:
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+    except Exception:  # noqa: BLE001
+        _stop_probe_daemon()
+        proc = _ensure_probe_daemon()
+        proc.stdin.write("probe\n")
+        proc.stdin.flush()
+
+    import select
+
+    ready, _, _ = select.select([proc.stdout], [], [], HEALTH_PROBE_WAIT_SECONDS)
+    if not ready:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon did not answer within 1.8s")
+    line = proc.stdout.readline()
+    if not line:
+        _stop_probe_daemon()
+        raise TimeoutError("probe daemon closed its stdout")
+    try:
+        result = json.loads(line)
+    except Exception as exc:  # noqa: BLE001
+        _stop_probe_daemon()
+        raise TimeoutError(f"bad probe daemon reply: {exc}") from exc
+    result["checked_at"] = time.monotonic()
+    if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+        _LAST_PROBE = result
 
 
 def start_probe_worker(manager: Any) -> None:
