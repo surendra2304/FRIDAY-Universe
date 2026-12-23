@@ -1,0 +1,180 @@
+"""Typed, owner-authorized specialist reads for a capability-selecting planner.
+
+This module is deliberately independent of prompt matching and provider selection.
+A planner can discover these contracts and propose a structured plan; neither a
+planner nor a service response can grant owner permission or request arbitrary
+network targets. Existing specialist readers remain the source of validation.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from typing import Any
+
+from friday.agent import specialist_result_reads as readers
+
+
+@dataclass(frozen=True)
+class ReadCapability:
+    capability_id: str
+    peer: str
+    description: str
+    query_required: bool = False
+    include_latest: bool = False
+
+
+_CAPABILITIES = (
+    ReadCapability("inference.catalogue", "inference", "Configured model catalogue; not live serving proof."),
+    ReadCapability("memora.owner_search", "memora", "Search existing owner-visible memory using an explicit short non-sensitive term.", query_required=True),
+    ReadCapability("stratex.demo_snapshot", "stratex", "Read verified demo-only balance, open positions and reconciliation evidence; no trading."),
+    ReadCapability("vyralx.performance", "vyralx", "Read stored video performance and current public channel statistics separately."),
+    ReadCapability("vyralx.publish_evidence", "vyralx", "Read stored publish ledger and channel evidence; latest Short may remain unavailable.", include_latest=True),
+    ReadCapability("intelx.latest_report", "intelx", "Retrieve latest completed stored research with findings and source evidence."),
+    ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting."),
+    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task records and worker observation evidence."),
+    ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment."),
+    ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof."),
+)
+_BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
+
+
+def discover_read_capabilities() -> list[dict[str, Any]]:
+    """Stable model-facing contracts: no URLs, secrets, or authority grants."""
+    return [
+        {
+            "capability_id": entry.capability_id,
+            "description": entry.description,
+            "effect": "read_existing",
+            "arguments": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 120}}
+                if entry.query_required else {},
+                "required": ["query"] if entry.query_required else [],
+                "additionalProperties": False,
+            },
+        }
+        for entry in _CAPABILITIES
+    ]
+
+
+@dataclass(frozen=True)
+class ReadOperation:
+    capability: ReadCapability
+    query: str | None = None
+
+
+class InvalidReadPlan(ValueError):
+    pass
+
+
+def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
+    """Validate an entire untrusted proposal before executing even one read."""
+    if not isinstance(plan, dict) or set(plan) != {"operations"}:
+        raise InvalidReadPlan("invalid plan shape")
+    operations = plan["operations"]
+    if not isinstance(operations, list) or not 1 <= len(operations) <= 9:
+        raise InvalidReadPlan("invalid operation count")
+    seen_peers = set()
+    validated = []
+    for raw in operations:
+        if not isinstance(raw, dict) or set(raw) != {"capability_id", "arguments"}:
+            raise InvalidReadPlan("invalid operation shape")
+        ident = raw["capability_id"]
+        cap = _BY_ID.get(ident) if isinstance(ident, str) else None
+        if cap is None or cap.peer in seen_peers:
+            raise InvalidReadPlan("unsupported or duplicate specialist operation")
+        args = raw["arguments"]
+        if not isinstance(args, dict):
+            raise InvalidReadPlan("arguments must be an object")
+        term = None
+        if cap.query_required:
+            if set(args) != {"query"} or not isinstance(args["query"], str):
+                raise InvalidReadPlan("explicit memory search term required")
+            term = args["query"].strip()
+            if (not term or not readers._MEMORA_TERM.fullmatch(term)
+                    or readers._SECRET_INTENT.search(term)
+                    or readers._SECRET_LITERAL.search(term)
+                    or readers._WRITE_TERMS.search(term)):
+                raise InvalidReadPlan("invalid or sensitive memory search term")
+        elif args:
+            raise InvalidReadPlan("unexpected specialist arguments")
+        seen_peers.add(cap.peer)
+        validated.append(ReadOperation(cap, term))
+    return tuple(validated)
+
+
+def _rejected() -> dict[str, Any]:
+    return {
+        "reply": "The proposed read plan is not authorized or invalid. No specialist task was dispatched.",
+        "metadata": {"success": False, "read_only": True, "plan_validated": False,
+                     "agent_results": {}, "automatic_retry": False},
+    }
+
+
+async def execute_discovered_read_plan(
+    fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool,
+) -> dict[str, Any]:
+    """Execute typed existing-result reads, not a model-selected action.
+
+    The caller supplies authorization from its trusted owner-session policy;
+    this value is never taken from the model proposal. Any invalid operation
+    rejects the entire plan. No generic task dispatch or provider is invoked.
+    """
+    if owner_read_authorized is not True:
+        return _rejected()
+    try:
+        operations = validate_read_plan(proposed_plan)
+    except InvalidReadPlan:
+        return _rejected()
+
+    async def run(op: ReadOperation):
+        cap = op.capability
+        try:
+            return await readers.reply_single_read(
+                fleet, cap.peer, True, query=op.query, include_latest=cap.include_latest,
+            )
+        except Exception:
+            # One unavailable specialist must not fabricate or erase another.
+            return {"reply": "Stored result unavailable. No new task was dispatched.",
+                    "metadata": {"success": False, "specialist_result_confirmed": False}}
+
+    tasks = {op.capability.capability_id: asyncio.create_task(run(op)) for op in operations}
+    try:
+        done, _ = await asyncio.wait(tasks.values(), timeout=25)
+        results = {}
+        lines = []
+        for ident, task in tasks.items():
+            if task in done and not task.cancelled():
+                result = task.result()
+            else:
+                result = {"reply": "Read deadline exceeded. No new task was dispatched.", "metadata": {}}
+            meta = result["metadata"]
+            confirmed = meta.get("success") is True and meta.get("specialist_result_confirmed") is True
+            results[ident] = {
+                "confirmed": confirmed,
+                "partial_evidence": meta.get("partial_evidence") is True,
+                "http_receipts": meta.get("http_receipts", []),
+                "read_endpoints": meta.get("read_endpoints", []),
+                "request_attempted": meta.get("request_attempted") is True,
+                "automatic_retry": False,
+            }
+            lines.append(f"**{ident}**: {result['reply']}")
+        count = sum(item["confirmed"] for item in results.values())
+        return {
+            "reply": "\n".join(lines),
+            "metadata": {"success": count == len(operations), "read_only": True,
+                         "plan_validated": True, "agent_results": results,
+                         "confirmed_read_count": count,
+                         "partial_success": 0 < count < len(operations),
+                         "automatic_retry": False},
+        }
+    finally:
+        pending = [task for task in tasks.values() if not task.done()]
+        for task in pending:
+            task.cancel()
+        # Existing HTTP read operations are cancellation-cooperative; consume
+        # task exceptions without allowing an unfinished read to become a new task.
+        if pending:
+            from friday.api.chat_budget import observe_background
+            for task in pending:
+                observe_background(task)
