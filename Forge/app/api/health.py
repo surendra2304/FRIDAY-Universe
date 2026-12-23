@@ -5,6 +5,7 @@ Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FOR
 import asyncio
 import logging
 import os
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -33,16 +34,53 @@ class _DatabasePingError(Exception):
 
 
 async def _bounded_database_ping(timeout: float) -> bool:
-    async def _ping() -> bool:
-        async with db_manager.connection() as conn:
-            cursor = await conn.execute(ping_statement(db_manager))
-            row = await cursor.fetchone()
-            return row is not None and next(iter(row.values()), None) == 1
+    """Run the Oracle probe in a daemon thread with its own event loop.
 
-    try:
-        return await asyncio.wait_for(_ping(), timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        raise _DatabasePingError("DATABASE_TIMEOUT") from exc
+    A direct ``asyncio.wait_for`` cannot interrupt a logon-slot wait that
+    does not cooperate with cancellation (the gate's slot acquisition can
+    run for its full 5 s budget). Running the probe in a separate thread
+    and abandoning it after ``timeout`` guarantees /health answers within
+    the bound even under slot starvation, while the abandoned thread finishes
+    (and releases its slot) on its own.
+    """
+    result: dict[str, Any] = {"ok": False, "error": None}
+    done = threading.Event()
+
+    def _worker() -> None:
+        loop = None
+        try:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+
+            async def _ping() -> bool:
+                async with db_manager.connection() as conn:
+                    cursor = await conn.execute(ping_statement(db_manager))
+                    row = await cursor.fetchone()
+                    return row is not None and next(iter(row.values()), None) == 1
+
+            result["ok"] = bool(loop.run_until_complete(_ping()))
+        except BaseException as exc:  # noqa: BLE001 - probe must not raise into the worker
+            if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+                result["error"] = "TimeoutError"
+            else:
+                result["error"] = type(exc).__name__
+        finally:
+            if loop is not None:
+                try:
+                    loop.close()
+                except Exception:  # noqa: BLE001 - best effort
+                    pass
+            done.set()
+
+    threading.Thread(target=_worker, name="forge-health-db-probe", daemon=True).start()
+    if not done.wait(timeout):
+        # Abandoned: the handler returns now; the worker finishes on its own.
+        raise _DatabasePingError("DATABASE_TIMEOUT")
+    if result["error"] is not None:
+        if result["error"] == "TimeoutError":
+            raise _DatabasePingError("DATABASE_TIMEOUT")
+        raise RuntimeError(result["error"])
+    return bool(result["ok"])
 
 
 def _observed_at() -> str:
@@ -60,6 +98,7 @@ class LivenessResponse(BaseModel):
     observed_at: str = Field(default_factory=_observed_at)
     capabilities: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
+    retry_after: int | None = None
 
 
 class ReadinessResponse(BaseModel):
@@ -101,6 +140,32 @@ async def health_liveness(response: Response = None):
     """
     settings = get_settings()
     sys_m = production_monitor.get_system_metrics()
+    # If the database never accepted a logon at startup, report honestly and
+    # fast: storage_unavailable with retry_after 2, never a fake ok. The
+    # background retry loop (started in lifespan) will flip db_available
+    # once the database accepts a logon.
+    if not getattr(db_manager, "db_available", True):
+        if response is not None:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return LivenessResponse(
+            status="degraded",
+            service="forge",
+            version=settings.app_version,
+            uptime_seconds=sys_m["uptime_seconds"],
+            database_connected=False,
+            evidence_class="capability_report",
+            observed_at=_observed_at(),
+            capabilities={
+                "database": {
+                    "state": "unavailable",
+                    "evidence": "database unavailable at startup; retrying in background",
+                    "checked_at": _observed_at(),
+                    "detail": "storage_unavailable",
+                },
+            },
+            error="storage_unavailable",
+            retry_after=2,
+        )
     db_ok = False
     error = None
     try:
@@ -137,6 +202,7 @@ async def health_liveness(response: Response = None):
         observed_at=_observed_at(),
         capabilities=capabilities,
         error=error,
+        retry_after=2 if not db_ok else None,
     )
 
 
