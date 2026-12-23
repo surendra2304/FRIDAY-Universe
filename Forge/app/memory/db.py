@@ -21,6 +21,7 @@ Oracle differences handled here:
 from __future__ import annotations
 
 import asyncio
+import threading
 import re
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -436,6 +437,7 @@ class DatabaseManager:
         self._custom_url = database_url
         self._schema_ready = False
         self._schema_lock = asyncio.Lock()
+        self._schema_lock_guard = threading.Lock()
         self._async_engine: AsyncEngine | None = None
         # Tracks whether the database accepted a logon at startup. Defaults to
         # True (optimistic) so /health probes normally until startup runs.
@@ -535,7 +537,16 @@ class DatabaseManager:
         """Create missing tables/indexes idempotently using ``user_tables``."""
         if self._schema_ready:
             return
-        async with self._schema_lock:
+        with self._schema_lock_guard:
+            try:
+                current_loop = asyncio.get_event_loop()
+            except RuntimeError:
+                current_loop = None
+            lock_loop = getattr(self._schema_lock, "_loop", None)
+            if current_loop is not None and lock_loop is not None and lock_loop is not current_loop:
+                self._schema_lock = asyncio.Lock()
+            lock = self._schema_lock
+        async with lock:
             if self._schema_ready:
                 return
 
