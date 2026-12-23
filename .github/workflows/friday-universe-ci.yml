@@ -1939,6 +1939,9 @@ jobs:
       - name: Run composed session capture ownership regression
         run: python -m pytest -q tests/test_voice_capture_session_integration.py
 
+      - name: Run SDK turn and bounded reconnect regressions
+        run: python -m pytest -q tests/test_voice_sdk_turn_lifecycle.py
+
       - name: Run full voice session device ownership regressions
         run: python -m pytest -q tests/test_voice_session_device_cleanup.py
 
