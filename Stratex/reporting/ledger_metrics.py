@@ -115,7 +115,9 @@ def _is_closed_trade(row: dict[str, Any]) -> bool:
 
 
 def _trade_timestamp(row: dict[str, Any]) -> datetime | None:
-    for key in _TIME_FIELDS:
+    # A generic timestamp is a legacy fallback only when no explicit close time was recorded.
+    close_fields = [key for key in _TIME_FIELDS[:-1] if row.get(key) is not None]
+    for key in close_fields or ["timestamp"]:
         parsed = parse_timestamp(row.get(key))
         if parsed is not None:
             return parsed
@@ -361,12 +363,13 @@ def compute_period_metrics(
 
 def _notable_trade(item: tuple[float, dict[str, Any]]) -> dict[str, Any]:
     pnl, row = item
+    closed_at = _trade_timestamp(row)
     return {
         "symbol": row.get("symbol") if isinstance(row.get("symbol"), str) else None,
         "strategy": row.get("strategy") or row.get("strategy_name") or row.get("strategy_id"),
         "net_pnl_dollars": round(pnl, 8),
         "trade_id": row.get("trade_id") or row.get("order_id"),
-        "closed_at": next((row.get(key) for key in _TIME_FIELDS if row.get(key) is not None), None),
+        "closed_at": utc_iso(closed_at) if closed_at is not None else None,
     }
 
 

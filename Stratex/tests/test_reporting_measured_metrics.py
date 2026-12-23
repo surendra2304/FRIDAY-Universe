@@ -315,3 +315,28 @@ def test_duplicate_status_propagates_to_all_report_periods(tmp_path, monkeypatch
     assert daily["financial_metrics"]["net_pnl_dollars"] is None
     assert weekly["metrics"]["total_trades"] is None
     assert monthly["metrics"]["net_pnl_dollars"] is None
+
+def test_malformed_explicit_close_time_does_not_use_generic_timestamp(tmp_path):
+    ledger = tmp_path / "paper_fixture.jsonl"
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    for generic in ("2026-12-01T12:00:00Z", "2026-12-02T01:00:00Z"):
+        _write_jsonl(ledger, [{"status": "CLOSED", "net_pnl": 3.0, "closed_at": "broken", "timestamp": generic}])
+        result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "none", mode="PAPER")
+        assert result["ledger_status"] == "INCOMPLETE_CLOSED_TRADES"
+        assert result["closed_trade_count"] is None
+        assert result["net_pnl_dollars"] is None
+
+
+def test_notable_trade_uses_same_valid_close_alias_as_report(tmp_path):
+    ledger = tmp_path / "paper_fixture.jsonl"
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    _write_jsonl(ledger, [
+        {"status": "CLOSED", "net_pnl": 3.0, "closed_at": "broken",
+         "exit_timestamp": "2026-12-01T13:00:00+01:00", "timestamp": "2026-12-02T01:00:00Z"},
+        {"status": "CLOSED", "net_pnl": 1.0, "timestamp": "2026-12-01T17:00:00Z"},
+    ])
+    result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "none", mode="PAPER")
+    assert result["closed_trade_count"] == 2
+    assert result["largest_win"]["closed_at"] == "2026-12-01T12:00:00Z"
