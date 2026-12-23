@@ -540,7 +540,7 @@ class OutcomeRepository:
         return await self.get_for_forecast(forecast_id)
 
     async def list_resolved_with_forecasts(
-        self, target_prefix: str | None = None, limit: int = 5000
+        self, target_prefix: str | None = None, limit: int = 5000, *, target: str | None = None
     ) -> list[tuple[Forecast, Outcome]]:
         """Pair resolved outcomes with the forecasts they resolved, oldest first."""
         stmt = (
@@ -549,6 +549,8 @@ class OutcomeRepository:
             .order_by(OutcomeModel.resolved_at.asc())
             .limit(limit)
         )
+        if target is not None:
+            stmt = stmt.where(ForecastModel.target == target)
         if target_prefix:
             stmt = stmt.where(ForecastModel.target.like(f"{target_prefix}%"))
         rows = (await self.session.execute(stmt)).all()

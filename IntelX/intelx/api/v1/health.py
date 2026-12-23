@@ -96,7 +96,7 @@ async def _probe_research() -> dict[str, str]:
             latest_source_time(), timeout=_RESEARCH_PROBE_TIMEOUT_SECONDS
         )
     except Exception as exc:
-        logger.warning("research probe failed: %s: %s", type(exc).__name__, exc)
+        logger.warning("research probe failed: %s (UTC %s)", type(exc).__name__, observed_at.isoformat())
         return {
             "state": "unavailable",
             "detail": "RESEARCH_PROBE_UNAVAILABLE",
