@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from sqlalchemy.exc import DatabaseError, OperationalError
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import authenticate_agent
@@ -45,7 +46,9 @@ from apps.api.routers import (
 )
 
 import asyncio
+import ctypes
 import os
+import sys
 import threading
 import logging
 from datetime import datetime, timezone
@@ -56,6 +59,47 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger("memora")
+
+
+def _limit_glibc_arenas(max_arenas: int = 2) -> bool:
+    """Cap glibc malloc arenas on Linux.
+
+    FastAPI runs the blocking ORM endpoints in AnyIO worker threads. Those
+    threads are created and retired as traffic comes and goes, and glibc gives
+    each new thread its own 64 MB malloc arena. With 2 CPUs the default cap is
+    8-16 arenas; each arena keeps freed pages resident, so RSS creeps up by
+    several MB per hour even though no Python container grows. Capping the
+    arenas keeps the allocator working set flat. Returns True when the cap was
+    applied.
+    """
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        # glibc: M_ARENA_MAX == -8, mallopt returns 1 on success.
+        libc = ctypes.CDLL("libc.so.6")
+        return libc.mallopt(-8, int(max_arenas)) == 1
+    except Exception as exc:  # pragma: no cover - non-glibc platform
+        logger.debug("glibc arena cap unavailable: %s", exc)
+        return False
+
+
+def _trim_glibc_heap() -> bool:
+    """Return freed heap pages to the OS after a memory-heavy background pass."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        malloc_trim = getattr(libc, "malloc_trim", None)
+        if malloc_trim is None:
+            return False
+        return bool(malloc_trim(0))
+    except Exception as exc:  # pragma: no cover - non-glibc platform
+        logger.debug("glibc malloc_trim unavailable: %s", exc)
+        return False
+
+
+if _limit_glibc_arenas():
+    logger.info("glibc malloc arenas capped at 2 for Memora worker threads.")
 
 # TASK-MEM-012: the background consolidation / wiki-compile / skill
 # passes are synchronous, seconds-long, whole-database sweeps. They
@@ -106,6 +150,10 @@ def _run_memora_bg_pass() -> None:
             finally:
                 skill_db.close()
     finally:
+        # Release pages the pass built (wiki report, snapshot JSON, queries) so
+        # the 5-minute pass cannot leave a larger resident heap behind.
+        if _trim_glibc_heap():
+            logger.debug("glibc heap trimmed after background pass.")
         _MEMORA_BG_PASS_LOCK.release()
 
 
@@ -147,6 +195,23 @@ def _compile_wiki_for_shutdown() -> None:
 async def lifespan(app: FastAPI):
     # Validate required production environment variables
     validate_startup_config()
+    # Warm the Gemini client and TLS/DNS path off the request path. The first
+    # embedding call after a restart otherwise pays client build plus cold TLS.
+    if os.getenv("MEMORA_GEMINI_WARMUP", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        def _warm_gemini_embedding() -> None:
+            try:
+                from storage.vector.embedding import EmbeddingGenerator
+                result = EmbeddingGenerator.warm_gemini()
+                logger.info("gemini_embedding_warmup %s", result)
+            except Exception as exc:
+                logger.warning("gemini_embedding_warmup skipped (%s)", exc)
+
+        import threading
+        threading.Thread(
+            target=_warm_gemini_embedding,
+            name="memora-gemini-warmup",
+            daemon=True,
+        ).start()
     # Initialize database tables, vector connection, and event bus
     init_db()
     vector_adapter.connect()
@@ -292,6 +357,42 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "success": False,
         },
     )
+
+@app.exception_handler(OperationalError)
+async def operational_exception_handler(request: Request, exc: OperationalError):
+    from storage.relational.session import is_dead_connection
+
+    retryable = is_dead_connection(exc)
+    logger.error("memora_storage_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "storage_unavailable",
+            "message": "The database cannot be reached right now. Retry shortly.",
+            "retry_after": 2,
+            "retryable": True,
+            "success": False,
+        },
+    )
+
+
+@app.exception_handler(DatabaseError)
+async def database_exception_handler(request: Request, exc: DatabaseError):
+    from storage.relational.session import is_dead_connection
+
+    retryable = is_dead_connection(exc)
+    logger.error("memora_database_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "storage_unavailable",
+            "message": "The database cannot be reached right now. Retry shortly.",
+            "retry_after": 2,
+            "retryable": True,
+            "success": False,
+        },
+    )
+
 
 # CORS.
 #
