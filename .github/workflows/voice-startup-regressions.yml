@@ -1,93 +1,92 @@
-name: Combined FRIDAY voice UX and current-call control (offline)
+name: Immutable reviewed voice subtree and UI artifact gate
 on:
   workflow_dispatch: {}
 permissions:
   contents: read
+  actions: read
 jobs:
-  worker-contracts:
+  voice-release-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 4
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.10.22'
-      - name: Install FRIDAY and pinned installed worker SDK
-        working-directory: FRIDAY
-        run: python -m pip install -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
-      - name: Actual worker greeting, profile, and call control tests
-        working-directory: FRIDAY
+      - name: Verify exact source and successful combined CI
         env:
-          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
-          FRIDAY_MEMORY_BACKEND: sqlite
-          FRIDAY_INTENT_CLASSIFIER: "off"
-          FRIDAY_REFLEX_ENABLED: "false"
-          FRIDAY_SELF_REPAIR_ENABLED: "false"
-          FRIDAY_PROACTIVE_ENABLED: "false"
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m compileall -q src/friday/voice
-          python -m pytest -q --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_voice_casual_greeting_language.py tests/test_voice_language_profiles.py tests/test_voice_current_call_end.py
-  reviewed-ui:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '24'
-      - name: Actual room and transcript callback regression
-        working-directory: scripts/verification/runtime_audit
+          test "$(git rev-parse HEAD^)" = "a1c796497bc36caf1c7b0af9c5db7d5c96780b17"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          test "$(git rev-parse HEAD^:FRIDAY/src/friday/voice)" = "44807527bd2bd923ebcc2dd8d6239f116007c33e"
+          test "$(git rev-parse HEAD^^:FRIDAY/src/friday/voice)" = "e340d51972dcb278a3295d51cf3233d6cb2232cf"
+          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "519cb861e5d4a252eeb88e002997f3a7a449f20d"
+          test "$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/51376825556" --jq '.head_sha')" = "a1c796497bc36caf1c7b0af9c5db7d5c96780b17"
+          test "$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/51376825556" --jq '.conclusion')" = "success"
+          mkdir "$RUNNER_TEMP/voice-archive-gate"
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/17679144899/zip" > "$RUNNER_TEMP/voice-archive-gate/ui-upload.zip"
+      - name: Verify UI and package exact worker subtree plus rollback provenance
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm test
-          node voice_transcript_reconcile.cjs ../../../FRIDAY/ui/components/VoiceCall.tsx
-      - name: Existing UI privacy and voice contracts
-        working-directory: FRIDAY/ui
-        run: |
-          npm ci
-          node --experimental-strip-types lib/historyPrivacy.test.ts
-          node lib/legacyHistoryPrivacy.test.mjs
-          node --experimental-strip-types lib/controlSession.test.ts
-          node --experimental-strip-types lib/wire.test.ts
-          node --experimental-strip-types lib/privateSurfaces.test.ts
-          node --test lib/voice-speaker.test.mjs
-          node --test lib/voicePresentation.test.mjs
-          npx tsc --noEmit
-      - name: Build exact static export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: |
-          npm run build
-          test -f out/index.html
-      - name: Package reviewed UI and manifest
-        working-directory: FRIDAY/ui
-        run: |
-          mkdir "$RUNNER_TEMP/voice-review"
           python3 - <<'PY'
-          import hashlib,json,os,pathlib,subprocess,zipfile
-          root=pathlib.Path("out"); target=pathlib.Path(os.environ["RUNNER_TEMP"])/"voice-review"
-          archive=target/"friday-ui-export.zip"; rows=[]
-          with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
-              for p in sorted(root.rglob("*")):
-                  assert not p.is_symlink()
-                  if not p.is_file():continue
-                  rel=p.relative_to(root).as_posix();data=p.read_bytes();z.writestr(rel,data)
-                  rows.append({"path":rel,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
-          def git(*args):return subprocess.check_output(["git",*args],text=True).strip()
-          (target/"ui-manifest.json").write_text(json.dumps({"source_revision":git("rev-parse","HEAD"),"git_tree_sha1":git("rev-parse","HEAD:FRIDAY/ui"),"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows},indent=2))
-          with zipfile.ZipFile(archive) as z:
-              assert z.testzip() is None and len(z.namelist())==len(rows)==len(set(z.namelist()))
-              for row in rows:assert hashlib.sha256(z.read(row["path"])).hexdigest()==row["sha256"]
-          print("Verified UI files",len(rows))
+          import hashlib,io,json,os,pathlib,stat,subprocess,zipfile
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"voice-archive-gate"
+          def sha(data):return hashlib.sha256(data).hexdigest()
+          def members(data):
+              result={}
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  assert z.testzip() is None
+                  for info in z.infolist():
+                      n=info.filename;q=pathlib.PurePosixPath(n)
+                      assert not q.is_absolute() and ".." not in q.parts and "\\" not in n
+                      assert not stat.S_ISLNK(info.external_attr>>16)
+                      if info.is_dir():continue
+                      assert n not in result and info.file_size<8*1024*1024
+                      result[n]=z.read(info)
+              return result
+          uploaded=(p/"ui-upload.zip").read_bytes()
+          assert sha(uploaded)=="84ff35feb4f515837680fce8d8dfabca1861c9c73510ad54e58b971c4093a5a8"
+          ui_outer=members(uploaded); assert set(ui_outer)=={"friday-ui-export.zip","ui-manifest.json"}
+          ui_m=json.loads(ui_outer["ui-manifest.json"])
+          assert ui_m["source_revision"]=="a1c796497bc36caf1c7b0af9c5db7d5c96780b17"
+          assert ui_m["git_tree_sha1"]=="519cb861e5d4a252eeb88e002997f3a7a449f20d"
+          assert sha(ui_outer["friday-ui-export.zip"])==ui_m["archive_sha256"]
+          ui_files=members(ui_outer["friday-ui-export.zip"])
+          assert len(ui_files)==len(ui_m["files"])==len(set(ui_files))
+          assert set(ui_files)=={r["path"] for r in ui_m["files"]}
+          for row in ui_m["files"]:
+              data=ui_files[row["path"]];assert len(data)==row["bytes"] and sha(data)==row["sha256"]
+          assert "index.html" in ui_files
+          # Package only voice subtree. Base worker checkout remains untouched.
+          ready=p/"ready";ready.mkdir()
+          root="FRIDAY/src/friday/voice";candidate="a1c796497bc36caf1c7b0af9c5db7d5c96780b17";prior="e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
+          def package(ref,name,expected_tree):
+              archive=ready/name;subprocess.run(["git","archive","--format=zip","--output="+str(archive),ref,root],check=True)
+              files=members(archive.read_bytes());expected={}
+              for entry in subprocess.check_output(["git","ls-tree","-rz","--full-tree",ref,root]).split(b"\0"):
+                  if not entry:continue
+                  meta,n=entry.split(b"\t",1);mode,kind,blob=meta.decode().split();n=n.decode()
+                  assert kind=="blob" and mode in {"100644","100755"}
+                  q=pathlib.PurePosixPath(n);assert n.startswith(root+"/") and not any(x.startswith(".env") or x in {".git",".ssh",".aws","__pycache__"} for x in q.parts)
+                  assert q.suffix not in {".pem",".key",".p12",".pfx",".sqlite",".db",".pyc",".pyo"}
+                  expected[n]=(mode,blob)
+              assert set(expected)==set(files)
+              rows=[]
+              for n,data in files.items():
+                  mode,blob=expected[n];assert hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()==blob
+                  rows.append({"path":n,"git_mode":mode,"git_blob_sha1":blob,"sha256":sha(data),"bytes":len(data)})
+              assert subprocess.check_output(["git","rev-parse",ref+":"+root],text=True).strip()==expected_tree
+              return {"source_revision":ref,"root":root,"git_tree_sha1":expected_tree,"archive_sha256":sha(archive.read_bytes()),"files":rows}
+          new=package(candidate,"voice-worker-source.zip","44807527bd2bd923ebcc2dd8d6239f116007c33e")
+          old=package(prior,"voice-worker-rollback.zip","e340d51972dcb278a3295d51cf3233d6cb2232cf")
+          (ready/"voice-release-manifest.json").write_text(json.dumps({"candidate":new,"rollback":old,"ui_provenance":{"artifact_id":17679144899,"outer_sha256":"84ff35feb4f515837680fce8d8dfabca1861c9c73510ad54e58b971c4093a5a8","inner_sha256":ui_m["archive_sha256"],"git_tree_sha1":ui_m["git_tree_sha1"],"file_count":len(ui_files),"index_sha256":sha(ui_files["index.html"])},"ui_rollback_revision":prior},indent=2))
+          print("Candidate voice tree",new["git_tree_sha1"],len(new["files"]),"archive",new["archive_sha256"])
+          print("Rollback voice tree",old["git_tree_sha1"],len(old["files"]),"archive",old["archive_sha256"])
+          print("UI verified",len(ui_files),ui_m["archive_sha256"],"index",sha(ui_files["index.html"]))
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: reviewed-voice-ui-export
-          path: ${{ runner.temp }}/voice-review/
+          name: reviewed-voice-worker-subtree-and-rollback
+          path: ${{ runner.temp }}/voice-archive-gate/ready/
           if-no-files-found: error
           retention-days: 7
