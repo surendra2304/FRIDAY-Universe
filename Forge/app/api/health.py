@@ -24,25 +24,21 @@ logger = logging.getLogger(__name__)
 HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECONDS", "2.0"))
 
 
-class _DatabasePingError(Exception):
-    """Raised with a stable code when the bounded database probe fails."""
+async def _probe_database() -> bool:
+    """Run the Oracle liveness probe on the application event loop.
 
-    def __init__(self, code: str) -> None:
-        self.code = code
-        super().__init__(code)
-
-
-async def _bounded_database_ping(timeout: float) -> bool:
-    async def _ping() -> bool:
-        async with db_manager.connection() as conn:
-            cursor = await conn.execute(ping_statement(db_manager))
-            row = await cursor.fetchone()
-            return row is not None and next(iter(row.values()), None) == 1
-
-    try:
-        return await asyncio.wait_for(_ping(), timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        raise _DatabasePingError("DATABASE_TIMEOUT") from exc
+    The probe stays on the same loop that owns ``db_manager``'s async engine
+    and connection pool. A separate worker thread (and its own event loop)
+    cannot touch that pool: oracledb/SQLAlchemy futures are bound to the
+    loop that created them, which surfaced as "attached to a different loop"
+    in production. ``asyncio.wait_for`` below cancels this coroutine on the
+    deadline; the logon gate lets that cancellation propagate instead of
+    swallowing it.
+    """
+    async with db_manager.connection() as conn:
+        cursor = await conn.execute(ping_statement(db_manager))
+        row = await cursor.fetchone()
+        return row is not None and next(iter(row.values()), None) == 1
 
 
 def _observed_at() -> str:
@@ -60,6 +56,7 @@ class LivenessResponse(BaseModel):
     observed_at: str = Field(default_factory=_observed_at)
     capabilities: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
+    retry_after: int | None = None
 
 
 class ReadinessResponse(BaseModel):
@@ -101,26 +98,56 @@ async def health_liveness(response: Response = None):
     """
     settings = get_settings()
     sys_m = production_monitor.get_system_metrics()
+    # If the database never accepted a logon at startup, report honestly and
+    # fast: storage_unavailable with retry_after 2, never a fake ok. The
+    # background retry loop (started in lifespan) will flip db_available
+    # once the database accepts a logon.
+    if not getattr(db_manager, "db_available", True):
+        if response is not None:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return LivenessResponse(
+            status="degraded",
+            service="forge",
+            version=settings.app_version,
+            uptime_seconds=sys_m["uptime_seconds"],
+            database_connected=False,
+            evidence_class="capability_report",
+            observed_at=_observed_at(),
+            capabilities={
+                "database": {
+                    "state": "unavailable",
+                    "evidence": "database unavailable at startup; retrying in background",
+                    "checked_at": _observed_at(),
+                    "detail": "storage_unavailable",
+                },
+            },
+            error="storage_unavailable",
+            retry_after=2,
+        )
     db_ok = False
     error = None
+    detail = None
     try:
-        db_ok = await _bounded_database_ping(HEALTH_PROBE_TIMEOUT_SECONDS)
-    except _DatabasePingError as exc:
-        error = "TimeoutError"
-        logger.warning("Forge liveness database probe timed out: %s", exc.code)
+        db_ok = await asyncio.wait_for(
+            _probe_database(), timeout=HEALTH_PROBE_TIMEOUT_SECONDS
+        )
+    except (asyncio.TimeoutError, TimeoutError):
+        # A probe that could not get a pool connection in time is an
+        # honest storage_unavailable, never a bare TimeoutError.
+        error = "storage_unavailable"
+        detail = "probe_timeout"
+        logger.warning("Forge liveness database probe timed out")
     except Exception as exc:
         error = type(exc).__name__
+        detail = "DATABASE_UNREACHABLE"
         # Keep liveness independent from database health: callers still receive
         # the process status, while readiness reports whether it can serve work.
         logger.warning("Forge liveness database probe failed: %s", error)
         db_ok = False
-    detail = None
-    if not db_ok:
-        detail = "DATABASE_TIMEOUT" if error == "TimeoutError" else "DATABASE_UNREACHABLE"
     capabilities = {
         "database": {
             "state": "ok" if db_ok else "unavailable",
-            "evidence": "SELECT 1 succeeded" if db_ok else f"SELECT 1 failed ({error or 'UnknownError'})",
+            "evidence": "SELECT 1 succeeded" if db_ok else f"SELECT 1 failed ({'TimeoutError' if detail == 'probe_timeout' else (error or 'UnknownError')})",
             "checked_at": _observed_at(),
             **({"detail": detail} if detail else {}),
         },
@@ -137,6 +164,7 @@ async def health_liveness(response: Response = None):
         observed_at=_observed_at(),
         capabilities=capabilities,
         error=error,
+        retry_after=2 if not db_ok else None,
     )
 
 

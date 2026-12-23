@@ -187,6 +187,9 @@ def _acquire_sync(prefix: str, slots: int, deadline: float) -> int:
 
 async def _acquire_async(prefix: str, slots: int, deadline: float) -> int:
     while True:
+        task = asyncio.current_task()
+        if task is not None and task.cancelling():
+            raise asyncio.CancelledError
         for index in range(slots):
             fd = _try_lock(_lock_path(prefix, index))
             if fd is not None:
@@ -194,7 +197,10 @@ async def _acquire_async(prefix: str, slots: int, deadline: float) -> int:
         now = _clock()
         if now >= deadline:
             raise LogonGateBudgetExceeded(f"Oracle logon slot wait exceeded for {prefix}")
-        await _sleep_async(min(_random_uniform(0.02, 0.06), max(0.0, deadline - now)))
+        try:
+            await _sleep_async(min(_random_uniform(0.02, 0.06), max(0.0, deadline - now)))
+        except asyncio.CancelledError:
+            raise
 
 
 @contextlib.contextmanager
