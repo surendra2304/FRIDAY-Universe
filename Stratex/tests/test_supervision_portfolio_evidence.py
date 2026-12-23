@@ -66,6 +66,7 @@ def test_real_status_route_and_cache(monkeypatch, observation, scenario):
     monkeypatch.setattr(supervision, "_safe_engine", lambda: None)
     monkeypatch.setattr(supervision, "_ensure_market_analysis", lambda _: None)
     monkeypatch.setattr(supervision, "_is_panic_active", lambda: False)
+    monkeypatch.setattr(supervision, "_ledger_scorecard_block", lambda: {"totals": {"net_pnl": -185.0}})
     monkeypatch.setattr(supervision, "_is_kill_switch_locked", lambda: False)
     monkeypatch.setattr(supervision, "_real_trading_data", lambda _: {
         "portfolio_evidence": evidence, "market_conditions": {"venue": "fictional",
@@ -87,6 +88,8 @@ def test_real_status_route_and_cache(monkeypatch, observation, scenario):
     assert data["portfolio_evidence"]["raw_observation"]["total_equity"] != heartbeat["total_balance"] + heartbeat["unrealized_pnl"]
     assert "venue" not in data["market_conditions"]
     assert data["ledger_scorecard"] is None
+    assert data["historical_ledger_diagnostic"]["totals"]["net_pnl"] == -185.0
+    assert data["ledger_evidence_status"] == "UNVERIFIED_SCOPE_OR_RECONCILIATION"
     if scenario == "attested":
         assert data["unrealized_pnl"] == heartbeat["unrealized_pnl"]
         assert data["portfolio_evidence"]["currency_basis"] == "USDT"
