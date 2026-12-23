@@ -420,7 +420,7 @@ def test_friday_command_missing_required_fields_returns_422():
 
 
 def test_friday_health_summary_empty_db():
-    """Health summary returns valid shape and 'healthy' indicator with empty DB."""
+    """An empty database has no uptime telemetry; do not claim healthy."""
     mock_db = _mock_db_empty()
     try:
         client = _client_with_auth_and_db(mock_db)
@@ -428,8 +428,8 @@ def test_friday_health_summary_empty_db():
 
         assert res.status_code == 200, res.text
         body = res.json()
-        assert body["status"] == "ok"
-        assert body["uptime_indicator"] == "healthy"
+        assert body["status"] == "degraded"
+        assert body["uptime_indicator"] == "unknown"
         assert body["active_incidents"] == 0
         assert len(body["active_agents"]) == 4
         assert all(a["status"] == "unverified" for a in body["active_agents"])
@@ -455,11 +455,29 @@ def test_friday_health_summary_database_failure_is_unknown_not_healthy():
         assert response.status_code == 200
         body = response.json()
         assert body["uptime_indicator"] == "unknown"
+        assert body["status"] == "degraded"
         assert body["active_incidents"] is None
         assert body["recent_errors_24h"] is None
         assert body["total_events_24h"] is None
         assert body["cognitive_loops_today"] is None
         assert all(agent["status"] == "unverified" for agent in body["active_agents"])
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friday_health_summary_zero_errors_without_total_count_is_unknown():
+    mock_db = _mock_db_empty()
+    empty_result = mock_db.execute.return_value
+    mock_db.execute.side_effect = [empty_result, RuntimeError("total unavailable"), empty_result]
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        res = client.get("/v1/friday/health_summary")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "degraded"
+        assert body["uptime_indicator"] == "unknown"
+        assert body["recent_errors_24h"] == 0
+        assert body["total_events_24h"] is None
     finally:
         app.dependency_overrides.clear()
 
@@ -622,7 +640,7 @@ def test_friday_priority_leads_with_real_leads(monkeypatch):
 
 def test_friday_incidents_empty_returns_empty_list(monkeypatch):
     monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
-    """No incidents in DB → endpoint returns [] (all clear signal to FRIDAY)."""
+    """A successful empty query returns no observed incident records."""
     mock_db = _mock_db_empty()
     try:
         client = _client_with_auth_and_db(mock_db)
@@ -630,6 +648,19 @@ def test_friday_incidents_empty_returns_empty_list(monkeypatch):
 
         assert res.status_code == 200, res.text
         assert res.json() == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friday_incidents_database_failure_is_not_all_clear(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    mock_db = _mock_db_empty()
+    mock_db.execute.side_effect = RuntimeError("fixture database unavailable")
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        res = client.get("/v1/friday/incidents")
+        assert res.status_code == 503
+        assert res.json()["detail"] == "Incident history is temporarily unavailable."
     finally:
         app.dependency_overrides.clear()
 

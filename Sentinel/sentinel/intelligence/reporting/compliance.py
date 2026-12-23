@@ -13,7 +13,7 @@ class ComplianceControl(BaseModel):
     title: str
     description: str
     sentinel_capability: str
-    status: str  # COMPLIANT | GAP_DETECTED
+    status: str  # COMPLIANT | GAP_DETECTED | NOT_ASSESSED
     evidence_references: list[str] = Field(default_factory=list)
 
 
@@ -23,7 +23,9 @@ class ComplianceReport(BaseModel):
     tenant_id: str
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     controls: list[ComplianceControl] = Field(default_factory=list)
-    compliance_score: float = 100.0
+    compliance_score: float | None = None
+    assessment_status: str = "not_assessed"
+    unmapped_findings_count: int = 0
 
 
 class ComplianceReportingService:
@@ -42,8 +44,7 @@ class ComplianceReportingService:
                     title="Logical Access & Perimeter Protection",
                     description="The entity implements logical access security measures over infrastructure.",
                     sentinel_capability="network.perimeter_scan & web.header_audit",
-                    status="COMPLIANT" if not any("critical" in str(f.get("severity", "")).lower() for f in findings) else "GAP_DETECTED",
-                    evidence_references=["evi-soc2-audit-chain-01"],
+                    status="NOT_ASSESSED",
                 ),
                 ComplianceControl(
                     control_id="CC7.1",
@@ -51,8 +52,7 @@ class ComplianceReportingService:
                     title="Vulnerability Detection & Management",
                     description="Vulnerability assessments are performed on infrastructure.",
                     sentinel_capability="cve.sync & finding_engine",
-                    status="COMPLIANT",
-                    evidence_references=["evi-soc2-audit-chain-02"],
+                    status="NOT_ASSESSED",
                 ),
             ]
         elif fw_upper == "ISO27001":
@@ -63,8 +63,7 @@ class ComplianceReportingService:
                     title="Management of Technical Vulnerabilities",
                     description="Information about technical vulnerabilities of information systems being used is obtained in a timely fashion.",
                     sentinel_capability="intelx.threat_research & cve.sync",
-                    status="COMPLIANT",
-                    evidence_references=["evi-iso-audit-01"],
+                    status="NOT_ASSESSED",
                 )
             ]
         elif fw_upper == "PCI-DSS":
@@ -75,19 +74,23 @@ class ComplianceReportingService:
                     title="Regular Vulnerability Scans of Cardholder Data Environment",
                     description="Perform internal and external network vulnerability scans at least quarterly.",
                     sentinel_capability="continuous.monitoring & network.port_scan",
-                    status="COMPLIANT",
-                    evidence_references=["evi-pci-audit-01"],
+                    status="NOT_ASSESSED",
                 )
             ]
 
-        score = 100.0 if not any(c.status == "GAP_DETECTED" for c in controls) else 75.0
+        else:
+            raise ValueError(f"Unsupported compliance framework: {framework}")
+
+        # A list of unmapped findings is not a completed control assessment.
+        # No control-specific evidence, test result, or attestation was supplied.
+        # Do not fabricate passes, gaps, evidence IDs, or compliance percentages.
 
         return ComplianceReport(
             report_id=f"comp-{fw_upper.lower()}-{int(datetime.now(UTC).timestamp())}",
             framework=fw_upper,
             tenant_id=tenant_id,
             controls=controls,
-            compliance_score=score,
+            unmapped_findings_count=len(findings),
         )
 
 

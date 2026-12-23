@@ -39,6 +39,7 @@ class ContextBundleResponse(BaseModel):
     token_budget_limit: int
     summary: str
     compaction_strategy: str = "none"
+    is_degraded: bool = Field(..., description="True when context retrieval used a degraded fallback.")
     memories_count: int
     memories: List[Dict[str, Any]]
     graph_edges_count: int

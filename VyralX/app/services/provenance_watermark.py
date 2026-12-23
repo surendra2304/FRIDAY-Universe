@@ -173,25 +173,53 @@ def verify_image(image: Image.Image,
     except (ValueError, UnicodeDecodeError):
         return {"verified": False, "header_present": True,
                 "reason": "payload is not valid watermark JSON"}
+    # The CRC detects accidental changes, not authenticity. Validate the
+    # payload's shape/version before treating its fields as registry evidence.
+    if not isinstance(data, dict):
+        return {"verified": False, "header_present": True,
+                "reason": "payload is not a watermark object"}
     record_id = data.get("record_id")
-    for record in load_provenance(registry_path):
-        if record.record_id == record_id:
-            expected = hashlib.sha256(json.dumps(
-                record.to_dict(), sort_keys=True,
-                ensure_ascii=False).encode("utf-8")).hexdigest()
-            if expected == data.get("registry_sha256"):
-                return {"verified": True, "record_id": record_id,
-                        "title": record.title,
-                        "license_class": record.license_class,
-                        "reason": "watermark matches the registry "
-                                  "record exactly"}
-            return {"verified": False, "record_id": record_id,
-                    "reason": "record id found but registry hash "
-                              "differs — registry record changed "
-                              "after marking"}
+    digest = data.get("registry_sha256")
+    if (
+        type(data.get("v")) is not int or data["v"] != 1
+        or data.get("wm") != WATERMARK_VERSION
+        or not isinstance(record_id, str)
+        or len(record_id) != 12
+        or any(c not in "0123456789abcdef" for c in record_id)
+        or not isinstance(digest, str)
+        or len(digest) != 64
+        or any(c not in "0123456789abcdef" for c in digest)
+    ):
+        return {"verified": False, "header_present": True,
+                "reason": "watermark schema or version is invalid"}
+
+    # The registry is append-only and the id identifies the source URL,
+    # not a specific snapshot. A later retrieval can reuse the same id
+    # with a different canonical hash. Search all snapshots for the
+    # exact hash rather than stopping at the first matching id.
+    try:
+        records = load_provenance(registry_path)
+    except (OSError, TypeError, ValueError, AttributeError):
+        return {"verified": False, "record_id": record_id,
+                "reason": "provenance registry unavailable"}
+    same_id = False
+    for record in records:
+        if record.record_id != record_id:
+            continue
+        same_id = True
+        expected = hashlib.sha256(json.dumps(
+            record.to_dict(), sort_keys=True,
+            ensure_ascii=False).encode("utf-8")).hexdigest()
+        if expected == digest:
+            return {"verified": True, "record_id": record_id,
+                    "title": record.title,
+                    "license_class": record.license_class,
+                    "reason": "watermark matches the registry "
+                              "record exactly"}
     return {"verified": False, "record_id": record_id,
-            "reason": "watermark is genuine but its record is not "
-                      "in this registry"}
+            "reason": ("record id found but no registry snapshot hash "
+                       "matches the watermark" if same_id else
+                       "watermark record id is not in this registry")}
 
 
 def watermark_video_frame(video_path: str, record: ProvenanceRecord,

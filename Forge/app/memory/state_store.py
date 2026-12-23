@@ -8,6 +8,7 @@ records. Every statement targets Oracle Autonomous Database and uses named
 """
 
 import json
+import math
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
@@ -64,6 +65,37 @@ def _loads(value: Any, default: Any) -> Any:
         return json.loads(text_value)
     except (TypeError, ValueError):
         return default
+
+
+def _loads_checkpoint_state(value: Any, checkpoint_id: str) -> dict[str, Any]:
+    """Reject corrupt snapshots instead of treating them as empty state."""
+    def finite_float(raw: str) -> float:
+        number = float(raw)
+        if not math.isfinite(number):
+            raise ValueError("non-finite number")
+        return number
+
+    def reject_constant(raw: str) -> None:
+        raise ValueError("non-finite constant")
+
+    def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result = {}
+        for key, val in pairs:
+            if key in result:
+                raise ValueError("duplicate key")
+            result[key] = val
+        return result
+
+    try:
+        parsed = json.loads(
+            _as_text(value), parse_float=finite_float,
+            parse_constant=reject_constant, object_pairs_hook=unique_object,
+        )
+        if not isinstance(parsed, dict):
+            raise ValueError("checkpoint state must be an object")
+        return parsed
+    except (TypeError, ValueError, RecursionError, OverflowError) as exc:
+        raise ValueError(f"Stored checkpoint '{checkpoint_id}' has invalid state data and cannot be restored.") from exc
 
 
 def _loads_graph_payload(value: Any, default: Any, *, field: str, graph_id: str) -> Any:
@@ -687,7 +719,7 @@ class StateStore:
                     "project_id": _required_text(checkpoint.project_id, "unspecified"),
                     "task_id": _text(checkpoint.task_id),
                     "step_number": checkpoint.step_number,
-                    "state_data": json.dumps(checkpoint.state_data),
+                    "state_data": json.dumps(checkpoint.state_data, allow_nan=False),
                     "checksum": _text(checkpoint.checksum),
                     "timestamp": checkpoint.timestamp.isoformat(),
                     "description": _text(checkpoint.description),
@@ -706,7 +738,7 @@ class StateStore:
             project_id=row["project_id"],
             task_id=row["task_id"],
             step_number=row["step_number"],
-            state_data=_loads(row["state_data"], {}),
+            state_data=_loads_checkpoint_state(row["state_data"], row["id"]),
             checksum=row["checksum"],
             timestamp=datetime.fromisoformat(row["timestamp"]),
             description=_as_text(row["description"]),
