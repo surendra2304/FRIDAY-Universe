@@ -1692,7 +1692,7 @@ jobs:
       - name: Run VyralX provenance watermark regressions
         working-directory: VyralX
         run: |
-          .venv-vyralx-ci/bin/python -m pytest -q tests/test_ig_vyr08_provenance_watermark.py
+          .venv-vyralx-ci/bin/python -m pytest -q tests/test_ig_vyr08_provenance_watermark.py tests/test_viral_bgm.py
 
       - name: Report job duration
         if: always()
