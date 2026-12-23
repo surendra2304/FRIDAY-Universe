@@ -360,3 +360,20 @@ async def test_http_status_skip_reason_includes_code():
     (failure,) = result["source_failures"]
     assert failure["reason"] == "http_403"
     assert failure["status_code"] == 403
+
+
+@pytest.mark.parametrize("run_id,conflicting_id", [("lr_fixture_collision", "lr_fixture_collision"), ("x" * 48 + "first", "x" * 48 + "second")])
+async def test_live_research_existing_run_id_is_immutable(run_id, conflicting_id):
+    first = _envelope()
+    first["result"]["run_id"] = run_id
+    assert await store.persist_live_research("task_original", "original query", first) is not None
+    before = await store.fetch_live_research(run_id[:48])
+    assert before is not None
+    conflict = _envelope(status="DEGRADED", synthesis_status="failed")
+    conflict["result"]["run_id"] = conflicting_id
+    conflict["result"]["findings"][0]["statement"] = "Conflicting fixture finding"
+    assert await store.persist_live_research("task_conflict", "different query", conflict) is None
+    assert await store.fetch_live_research(run_id[:48]) == before
+    assert conflict["result"]["durable_run"] is False
+    assert len(await store.list_live_research()) == 1
+    assert await store.persist_live_research("task_fresh", "fresh query", _envelope()) is not None

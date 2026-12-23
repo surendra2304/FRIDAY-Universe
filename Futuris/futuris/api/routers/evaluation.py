@@ -42,7 +42,7 @@ async def get_calibration(
     illustrative points.
     """
     _ = user
-    pairs = await outcome_repo.list_resolved_with_forecasts(target_prefix=target, limit=5000)
+    pairs = await outcome_repo.list_resolved_with_forecasts(target=target, limit=5000)
     probs: list[float] = []
     actuals: list[bool] = []
     for forecast, outcome in pairs:
