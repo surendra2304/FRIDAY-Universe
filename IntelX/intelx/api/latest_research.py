@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from intelx.core.auth import get_friday_api_key
 from intelx.core.citation_integrity import check_claim
-from intelx.core.enums import EvidenceSupportType, RunStatus
+from intelx.core.enums import EvidenceSupportType, RunOutcome, RunStatus
 from intelx.db.models import ApiKey, Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
 
 router = APIRouter()
@@ -167,6 +167,14 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         "age_seconds": int((current - completed_at).total_seconds()),
         "outcome": _enum_value(run.outcome),
     }
+
+    # COMPLETED records execution state, not a substantiated answer. A run
+    # that ended with contradiction/insufficient evidence (or no outcome)
+    # must not become an "ok" report merely because some claims have spans.
+    # Preserve the newest run's identity and outcome, never borrow an older
+    # answer or start new research.
+    if metadata["outcome"] != RunOutcome.ANSWERED.value:
+        return _empty("latest_completed_run_did_not_answer", **metadata)
 
     reports = list((await session.execute(
         select(Finding).where(Finding.run_id == run.id)

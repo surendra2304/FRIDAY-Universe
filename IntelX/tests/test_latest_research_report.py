@@ -31,11 +31,13 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture"))
     def report(db,run,ids):
      db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids))
+    read_queries=[]
     class AsyncAdapter:
      async def __aenter__(self):self.db=Session(engine);return self
      async def __aexit__(self,*a):self.db.close()
      async def execute(self,stmt):
       assert stmt.is_select, "write attempted"
+      read_queries.append(str(stmt))
       return self.db.execute(stmt)
     monkeypatch.setattr(sessionmod, 'get_sessionmaker', lambda: AsyncAdapter)
     monkeypatch.setattr(auth, 'get_sessionmaker', lambda: AsyncAdapter)
@@ -53,10 +55,12 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      r=client.get("/v1/research/latest");return r,r.json()
     r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and not d["findings"]
     with Session(engine) as db:
-     for id,owner,hours,status in [("old","archive",30,RunStatus.COMPLETED),("new",m.FRIDAY_CREATOR,1,RunStatus.COMPLETED),("other","other",.5,RunStatus.COMPLETED),("pending",m.FRIDAY_CREATOR,0,RunStatus.QUEUED)]:
+     for id,owner,hours,status in [("old","archive",30,RunStatus.COMPLETED),("prior",m.FRIDAY_CREATOR,48,RunStatus.COMPLETED),("new",m.FRIDAY_CREATOR,1,RunStatus.COMPLETED),("other","other",.5,RunStatus.COMPLETED),("pending",m.FRIDAY_CREATOR,0,RunStatus.QUEUED)]:
       seed_run(db,id,owner,hours,status)
      seed_claim(db,"old","oldclaim")
      report(db,"old",["oldclaim"])
+     seed_claim(db,"prior","priorclaim")
+     report(db,"prior",["priorclaim"])
      seed_claim(db,"other","otherclaim")
      report(db,"other",["otherclaim"])
      seed_claim(db,"new","good")
@@ -73,6 +77,29 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     assert {x["status"] for x in d["findings"]}=={"source_excerpt","stored_inference"}
     assert "some_stored_claims_have_no_verified_source_references" in d["reasons"]
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
+    # A terminal run may have intact supporting spans without being an
+    # answered report. Never label these outcomes usable or borrow prior.
+    for outcome in (
+        RunOutcome.INSUFFICIENT_EVIDENCE, RunOutcome.NO_EVIDENCE_FOUND,
+        RunOutcome.CONTRADICTION_DETECTED, RunOutcome.CANCELLED,
+        RunOutcome.FAILED, None,
+    ):
+     with Session(engine) as db:
+      db.get(ResearchRun,"new").outcome=outcome
+      db.commit()
+     read_queries.clear()
+     r,d=read()
+     assert r.status_code==200 and d["status"]=="no_evidence",d
+     assert d["run_id"]=="new" and d["fresh_research"] is False
+     assert d["outcome"]==(outcome.value if outcome is not None else "")
+     assert d["reasons"]==["latest_completed_run_did_not_answer"]
+     assert d["findings"]==d["sources"]==[]
+     assert len(read_queries)==3,read_queries  # authentication, creator, latest run only
+     assert "priorclaim" not in r.text
+    with Session(engine) as db:
+     db.get(ResearchRun,"new").outcome=RunOutcome.ANSWERED
+     db.commit()
+    r,d=read();assert d["status"]=="ok" and d["run_id"]=="new" and len(d["findings"])==2
     r=client.get("/v1/research/latest?limit=1");assert r.status_code==200 and len(r.json()["findings"])==1 and r.json()["truncated"]
     r=client.get("/v1/research/latest?limit=21");assert r.status_code==422
     # Generic ADMIN cannot fetch a different creator's report.
