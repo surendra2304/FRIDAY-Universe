@@ -595,12 +595,21 @@ async def list_api_keys(
 async def health_check():
     """Versioned health check for probes, load balancers and orchestrators."""
     observed_at = datetime.now(UTC).isoformat()
+    capabilities = {
+        "process_liveness": {
+            "state": "ok",
+            "evidence": "process responding",
+            "checked_at": observed_at,
+        },
+    }
     return {
         "status": "healthy",
         "service": "cortex",
-        "evidence_class": "process_liveness",
+        "version": "2.1.0",
+        "evidence_class": "capability_report",
         "observed_at": observed_at,
         "environment": settings.app_env,
+        "capabilities": capabilities,
     }
 
 
