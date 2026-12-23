@@ -437,6 +437,10 @@ class DatabaseManager:
         self._schema_ready = False
         self._schema_lock = asyncio.Lock()
         self._async_engine: AsyncEngine | None = None
+        # Tracks whether the database accepted a logon at startup. Defaults to
+        # True (optimistic) so /health probes normally until startup runs.
+        self.db_available: bool = True
+        self.db_startup_error: str | None = None
 
     # --- Dialect introspection ------------------------------------------------
 
