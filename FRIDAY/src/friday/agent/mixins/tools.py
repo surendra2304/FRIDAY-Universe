@@ -98,6 +98,7 @@ from friday.tools.builtin import (
     LaptopDictateTool,
     LaptopHotkeyTool,
     LaptopListDevicesTool,
+    LaptopFreefallStatusTool,
     LaptopLockTool,
     LaptopMediaKeyTool,
     LaptopMediaStatusTool,
@@ -275,6 +276,7 @@ class ToolExecutionMixin:
             registry.register(LaunchApplicationTool())
             # TASK-LAP-001: the owner's own laptop, via the reverse tunnel.
             registry.register(LaptopListDevicesTool())
+            registry.register(LaptopFreefallStatusTool())
             registry.register(LaptopOpenAppTool())
             registry.register(LaptopOpenUrlTool())
             registry.register(LaptopSearchWebTool())

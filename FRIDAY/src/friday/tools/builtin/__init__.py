@@ -127,6 +127,7 @@ from friday.tools.builtin.errand_tools import (
 from friday.tools.builtin.health_monitor import HealthCheckTool
 from friday.tools.builtin.laptop_control import (
     LaptopClickTool,
+    LaptopFreefallStatusTool,
     LaptopListDevicesTool,
     LaptopLockTool,
     LaptopMediaKeyTool,
@@ -293,6 +294,7 @@ __all__ = [
     "KillProcessTool",
     "LaunchApplicationTool",
     "LaptopClickTool",
+    "LaptopFreefallStatusTool",
     "LaptopListDevicesTool",
     "LaptopOpenAppTool",
     "LaptopOpenUrlTool",

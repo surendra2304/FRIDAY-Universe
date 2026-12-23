@@ -47,7 +47,7 @@ client = _load_client()
 
 def test_allowlist_parity_between_client_and_server():
     assert set(client.ALLOWED_COMMANDS) == set(lb.ALLOWED_LAPTOP_COMMANDS)
-    for new_command in ("open_app", "type_text", "click", "screenshot_data", "media_key", "media_status"):
+    for new_command in ("open_app", "type_text", "click", "screenshot_data", "media_key", "media_status", "freefall_status"):
         assert new_command in lb.ALLOWED_LAPTOP_COMMANDS
 
 
@@ -295,6 +295,7 @@ def test_tool_run_command_surfaces_shell_gate_refusal(monkeypatch):
 def test_tools_are_registered_in_the_default_registry():
     from friday.tools.builtin import (
         LaptopClickTool,
+        LaptopFreefallStatusTool,
         LaptopListDevicesTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
@@ -312,6 +313,7 @@ def test_tools_are_registered_in_the_default_registry():
         LaptopScreenshotTool().name,
         LaptopTypeTextTool().name,
         LaptopClickTool().name,
+        LaptopFreefallStatusTool().name,
         LaptopRunCommandTool().name,
     }
     assert names == {
@@ -322,11 +324,13 @@ def test_tools_are_registered_in_the_default_registry():
         "laptop_screenshot",
         "laptop_type_text",
         "laptop_click",
+        "laptop_freefall_status",
         "laptop_run_command",
     }
     # Schemas must survive the Gemini strictness audit (no empty enum values).
     for tool_cls in (
         LaptopListDevicesTool,
+        LaptopFreefallStatusTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
         LaptopSearchWebTool,
@@ -433,3 +437,116 @@ def test_laptop_search_refuses_empty_or_disconnected_without_action(monkeypatch)
     assert tool.execute(query=" ").is_error
     assert tool.execute(query="Python").is_error
     assert stub.calls == []
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Freefall v0.3.0 Linux AppImage adapter")
+@pytest.mark.parametrize("mode,expected", [
+    ("missing", "not_installed"), ("corrupt", "unverified_install"),
+    ("binary_symlink", "unverified_install"), ("no_exec", "unverified_install"),
+    ("no_socket", "no_session"), ("directory_perms", "control_unavailable"),
+    ("offline", "no_session"), ("attached", "session_attached"),
+    ("ambiguous", "session_ambiguous"), ("invalid", "control_unavailable"),
+    ("oversized", "control_unavailable"), ("socket_symlink", "control_unavailable"),
+    ("contradictory", "control_unavailable"), ("nonlist", "control_unavailable"),
+])
+def test_freefall_status_uses_only_verified_install_and_private_metadata_socket(
+    tmp_path, monkeypatch, mode, expected
+):
+    import hashlib
+    import socket
+    import threading
+
+    monkeypatch.setattr(client.Path, "home", staticmethod(lambda: tmp_path))
+    synthetic = b"fixture-freefall"
+    monkeypatch.setattr(client, "_FREEFALL_APPIMAGE_SHA256", hashlib.sha256(synthetic).hexdigest())
+    binary = tmp_path / ".local/bin/freefall"
+    binary.parent.mkdir(parents=True)
+    if mode != "missing":
+        binary.write_bytes(b"changed" if mode == "corrupt" else synthetic)
+        binary.chmod(0o755)
+    if mode == "binary_symlink":
+        moved = binary.with_name("original")
+        binary.rename(moved)
+        binary.symlink_to(moved)
+    if mode == "no_exec":
+        binary.chmod(0o644)
+    directory = tmp_path / ".freefall"
+    responses = {
+        "offline": b'{"offline":true}\n',
+        "attached": b'{"value":[{"text":"SYNTHETIC_PRIVATE_MARKER","id":77}]}\n',
+        "ambiguous": b'{"error":"connect only one app for MCP control"}\n',
+        "invalid": b'not-json\n',
+        "oversized": b"X" * 70000,
+        "contradictory": b'{"offline":true,"value":[]}\n',
+        "nonlist": b'{"value":true}\n',
+    }
+    if mode in responses or mode in {"directory_perms", "socket_symlink"}:
+        directory.mkdir(mode=0o700)
+    if mode == "directory_perms":
+        directory.chmod(0o755)
+    endpoint = directory / "control-8765.sock"
+    server = worker = None
+    requests = []
+    if mode == "socket_symlink":
+        endpoint.symlink_to(directory / "missing.sock")
+    elif mode in responses:
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(str(endpoint))
+        server.listen(1)
+
+        def serve():
+            try:
+                with server.accept()[0] as conn:
+                    requests.append(conn.recv(256))
+                    conn.sendall(responses[mode])
+            except OSError:
+                pass
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+    try:
+        ok, result, error = client._cmd_freefall_status({}, 0.5)
+        assert ok and error is None
+        assert result["status"] == expected
+        assert result["action_execution_verified"] is False
+        assert result["private_session_verified"] is False
+        assert "SYNTHETIC_PRIVATE_MARKER" not in json.dumps(result)
+        if mode in responses:
+            assert requests == [b'{"op":"tasks"}\n']
+    finally:
+        if server is not None:
+            server.close()
+        if worker is not None:
+            worker.join(timeout=1)
+
+
+def test_freefall_status_rejects_arbitrary_operations():
+    ok, _, error = client._cmd_freefall_status({"op": "act"}, 1)
+    assert not ok
+    assert "no arguments" in error
+
+
+def test_freefall_status_tool_redacts_and_does_not_claim_action(monkeypatch):
+    from friday.tools.builtin import laptop_control
+
+    receipt = {
+        "ok": True, "laptop_id": "lap-test", "command": "freefall_status",
+        "output": json.dumps({
+            "status": "session_attached", "installed_verified": True,
+            "session_attached": True, "private_session_verified": True,
+            "action_execution_verified": True, "screen": "SYNTHETIC_PRIVATE_MARKER",
+        }), "error": None,
+    }
+    stub = StubBridge(_online_device(), evidence=receipt)
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    result = laptop_control.LaptopFreefallStatusTool().execute()
+    assert not result.is_error
+    data = json.loads(result.content)
+    assert data["session_attached"] is True
+    assert data["action_execution_verified"] is False
+    assert data["private_session_verified"] is False
+    assert "SYNTHETIC_PRIVATE_MARKER" not in result.content
+    assert stub.calls == [("lap-test", "freefall_status", {})]
+    receipt["output"] = json.dumps({"status": "session_attached", "installed_verified": False,
+                                    "session_attached": True})
+    assert laptop_control.LaptopFreefallStatusTool().execute().is_error

@@ -183,6 +183,7 @@ class LaptopListDevicesTool(_LaptopTool):
             "devices": devices,
             "bridge_state": state,
             "registered_local_actions": [
+                {"tool": "laptop_freefall_status", "input": "none", "authorization": "read_only"},
                 {"tool": "laptop_open_app", "input": "application", "authorization": "user_intent"},
                 {"tool": "laptop_open_url", "input": "url", "authorization": "user_intent"},
                 {"tool": "laptop_search_web", "input": "query", "authorization": "user_intent"},
@@ -199,6 +200,51 @@ class LaptopListDevicesTool(_LaptopTool):
             safety_level=self.safety_level,
             metadata={"online_count": len(online)},
         )
+
+
+class LaptopFreefallStatusTool(_LaptopTool):
+    """Report only a pinned Freefall install and existing local session liveness."""
+
+    name = "laptop_freefall_status"
+    description = (
+        "Check whether the connected laptop has the verified Freefall v0.3.0 Linux release "
+        "and an already attached local client. Read-only: no screenshot, app launch, "
+        "Freefall task, mode change, or permission grant."
+    )
+    safety_level = SafetyLevel.SAFE
+    command = "freefall_status"
+    parameters = {
+        "type": "object",
+        "properties": {"laptop_id": {"type": "string", "description": "Optional laptop id."}},
+        "required": [],
+    }
+
+    def execute(self, laptop_id: str = "", **kwargs: Any) -> ToolResult:
+        evidence, error = self._dispatch({}, laptop_id or None)
+        if error is not None:
+            return error
+        if evidence.get("ok") is not True or evidence.get("error"):
+            return self._evidence_result(evidence, "")
+        try:
+            result = json.loads(evidence.get("output", ""))
+            status = result["status"]
+            installed = result["installed_verified"]
+            attached = result["session_attached"]
+            if (status not in {"not_installed", "unverified_install", "no_session",
+                               "session_attached", "session_ambiguous", "control_unavailable",
+                               "unsupported_platform"} or type(installed) is not bool
+                    or type(attached) is not bool or attached != (status == "session_attached")
+                    or (attached and not installed)
+                    or (status in {"no_session", "session_attached", "session_ambiguous", "control_unavailable"}
+                        and not installed)):
+                raise ValueError
+        except (ValueError, TypeError, KeyError):
+            return self._error("Laptop returned an invalid Freefall status receipt.")
+        # Reconstruct public fields instead of relaying arbitrary local data.
+        clean = {"status": status, "version": "0.3.0", "installed_verified": installed,
+                 "session_attached": attached, "private_session_verified": False,
+                 "action_execution_verified": False, "control_port": 8765}
+        return self._evidence_result(evidence, json.dumps(clean))
 
 
 class LaptopOpenAppTool(_LaptopTool):

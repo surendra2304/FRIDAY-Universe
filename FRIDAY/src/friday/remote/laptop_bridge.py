@@ -63,6 +63,7 @@ ALLOWED_LAPTOP_COMMANDS = frozenset(
         "read_file",
         SHELL_COMMAND,
         "system_info",
+        "freefall_status",
         "notify",
         # TASK-IG-FRD-010: lock only. There is no unlock command, by
         # design — an agent never handles the owner's OS credentials.
