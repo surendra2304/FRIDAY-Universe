@@ -17,6 +17,7 @@ from futuris.infra.config import settings
 from futuris.storage.models import Base, ForecastModel, ForecastScoreModel, OutcomeModel
 
 KEY = "futuris_synthetic_latest_read_test_key_123456"
+ADMIN_KEY = "futuris_synthetic_admin_fixture_key_654321"
 NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 
@@ -105,7 +106,10 @@ def fixture(monkeypatch, seed=lambda session: None, *, fail=False, delay=False):
 
     async def approved_rate(*args, **kwargs):
         return SimpleNamespace(allowed=True)
-    monkeypatch.setattr(settings, "FUTURIS_API_KEY", KEY)
+    monkeypatch.setattr(settings, "FUTURIS_API_KEY", ADMIN_KEY)
+    monkeypatch.setattr(settings, "FUTURIS_FRIDAY_SINGLE_OWNER_READS_ATTESTED", True)
+    for field in ("INFERENCE_API_KEY", "MEMORA_API_KEY", "STRATEX_API_KEY", "INTELX_API_KEY", "VYRALX_API_KEY", "NEXUS_API_KEY", "INTELX_WEBHOOK_API_KEY", "LLM_API_KEY"):
+        monkeypatch.setattr(settings, field, None)
     monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", KEY)
     monkeypatch.setattr("futuris.api.routers.friday.friday_limiter.consume", approved_rate)
     app = FastAPI()
@@ -297,3 +301,37 @@ def test_cancelled_http_waiter_does_not_cancel_or_close_own_session(monkeypatch)
 
 from contextlib import contextmanager
 _fixture = contextmanager(fixture)
+
+
+def test_private_read_requires_attested_deployment_and_distinct_key(monkeypatch):
+    with _fixture(monkeypatch) as (fetch, db, sql, _):
+        def denied(expected, headers=None):
+            assert _call(fetch, headers=headers).status_code == expected
+            assert db.calls == len(sql) == 0
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_SINGLE_OWNER_READS_ATTESTED", False)
+        denied(503)
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_SINGLE_OWNER_READS_ATTESTED", True)
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", None)
+        denied(503, {"X-API-Key": ADMIN_KEY})
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", "short")
+        denied(503, {"X-API-Key": "short"})
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", ADMIN_KEY)
+        denied(503, {"X-API-Key": ADMIN_KEY})
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", KEY)
+        monkeypatch.setattr(settings, "INTELX_API_KEY", KEY)
+        denied(503)
+        monkeypatch.setattr(settings, "INTELX_API_KEY", None)
+        denied(401, {"X-API-Key": ADMIN_KEY})
+        denied(401, {})
+        denied(401, {"Authorization": "Basic " + KEY})
+        assert _call(fetch, suffix="?resolved_only=true").json()["selection"] == "latest_resolved_by_as_of"
+        assert _call(fetch, headers={"Authorization": "Bearer " + KEY}).status_code == 200
+        assert db.calls == len(sql) == 2
+
+
+def test_ordinary_friday_auth_retains_existing_admin_fallback(monkeypatch):
+    from futuris.api.routers.friday import verify_friday_auth
+    with _fixture(monkeypatch):
+        assert asyncio.run(verify_friday_auth(x_api_key=ADMIN_KEY, authorization=None)).principal_id == "principal_friday"
+        monkeypatch.setattr(settings, "FUTURIS_FRIDAY_API_KEY", None)
+        assert asyncio.run(verify_friday_auth(x_api_key=ADMIN_KEY, authorization=None)).principal_id == "principal_friday"

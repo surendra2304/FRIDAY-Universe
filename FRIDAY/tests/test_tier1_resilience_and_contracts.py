@@ -478,7 +478,7 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
 
     owner = ["fixture-owner"]
     calls = []
-    statuses = {"intelx": 200, "futuris": 200}
+    statuses = {"intelx": 200, "futuris": 200, "inference": 200}
     rotate = [False]
     timestamp = "2026-12-23T05:00:00Z"
     intel = {
@@ -497,7 +497,8 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
         "resolution": {"status": "pending"}, "evaluation": {"status": "not_evaluated"},
     }
     fleet = SimpleNamespace(intelx_url="https://intelx.test", futuris_url="https://futuris.test",
-        intelx_owner_read_key="fixture-intelx", futuris_key="fixture-futuris")
+        intelx_owner_read_key="fixture-intelx", futuris_key="fixture-futuris",
+        inference_url="https://inference.test", inference_key="fixture-inference")
     def handle(request):
         peer = request.url.host.split(".")[0]
         calls.append((peer, request.method, request.url.path))
@@ -506,6 +507,10 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
             owner[0] = "rotated-owner"
         if statuses[peer] != 200:
             return httpx.Response(statuses[peer])
+        if peer == "inference":
+            assert request.headers.get("X-INFERENCE-API-KEY") == "fixture-inference"
+            return httpx.Response(200, json={"object": "list", "data": [
+                {"id": model, "object": "model"} for model in ("auto", "model-a", "model-b", "model-a") ]})
         return httpx.Response(200, json=intel if peer == "intelx" else fut)
     def client_factory(*args, **kwargs):
         return httpx.AsyncClient(*args, **kwargs, transport=httpx.MockTransport(handle))
@@ -534,6 +539,18 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
     check(query, {"X-Friday-Control-Token": "legacy"}, 401, 0, False)
     result = check(query, header, 200, 2, True)
     assert "fixture-report" in result.text and "fixture-fc" in result.text
+    result = check("Read-only: list Inference model catalogue.", header, 200, 1, True)
+    assert "2 distinct" in result.text and "not live provider serving proof" in result.text
+    result = check("Read-only: show results for all nine specialists.", header, 200, 3, False)
+    assert len(result.json()["metadata"]["agent_results"]) == 9
+    assert result.json()["metadata"]["confirmed_read_count"] == 3
+    assert result.json()["metadata"]["partial_success"] is True
+    assert "dedicated result reader not yet integrated" in result.text
+    assert {x[0] for x in calls} == {"inference", "intelx", "futuris"}
+    statuses["inference"] = 404
+    result = check("Read-only: list Inference model catalogue.", header, 200, 1, False)
+    assert "HTTP 404" in result.text
+    statuses["inference"] = 200
     check("Read-only. Show Forge stored results.", header, 200, 0, False)
     check("Read-only. Show IntelX research report without calling IntelX.", header, 200, 0, False)
     check("Read-only. Show IntelX research report and create a new report.", header, 200, 0, False)

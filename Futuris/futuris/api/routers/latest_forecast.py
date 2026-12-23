@@ -19,7 +19,7 @@ from futuris.storage import db as storage_db
 from futuris.core.enums import EvidenceClass, ForecastStatus
 from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeModel
 
-# The FRIDAY router mounts this subrouter with its existing verify_friday_auth
+# The FRIDAY router mounts this subrouter with its strict verify_private_friday_read_auth
 # dependency. Do not expose it directly as an anonymous app router.
 latest_forecast_router = APIRouter()
 _READ_TIMEOUT_SECONDS = 5.0

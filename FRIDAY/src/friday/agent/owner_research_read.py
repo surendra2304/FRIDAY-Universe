@@ -1,4 +1,4 @@
-"""Owner-authenticated, fixed GET retrieval of stored IntelX and Futuris results."""
+"""Owner-authenticated, fixed GET retrieval of stored specialist results."""
 from __future__ import annotations
 
 import asyncio
@@ -102,17 +102,17 @@ def _read_only_clauses(text: str) -> str:
 
 
 def match_owner_research_plan(text: str) -> dict[str, Any] | None:
-    """Handle explicit specialist reads; only IntelX/Futuris are implemented."""
+    """Handle explicit specialist reads with honest per-peer availability."""
     names = {m.group().lower() for m in _PEERS.finditer(text)}
     all_nine = bool(_ALL_NINE.search(text))
     if (not names and not all_nine) or not (_EXPLICIT_READ.search(text) or _NO_CALL.search(text)):
         return None
-    peers = [name for name in ("intelx", "futuris") if name in names]
+    peers = list(_PEER_ORDER) if all_nine else [name for name in _PEER_ORDER if name in names]
     denied = {"peers": peers, "allowed": False, "futuris_resolved_only": False}
-    if names.difference(peers) or all_nine or _NO_CALL.search(text):
+    if _NO_CALL.search(text):
         return denied
     clean = _read_only_clauses(text)
-    if not _READ.search(clean) or not all(re.search(_TOPICS[name], clean, re.I) for name in peers):
+    if not _READ.search(clean) or (not all_nine and not all(re.search(_TOPICS[name], clean, re.I) for name in peers)):
         return denied
     write_check = re.sub(r"\bwith\s+(?:its|the|their)\s+run\s+ids?\b", "with record identifier", clean, flags=re.I)
     if _WRITE_TERMS.search(write_check) or _SECRET_INTENT.search(text) or _SECRET_LITERAL.search(text):
@@ -177,6 +177,18 @@ async def _get_bytes(client: httpx.AsyncClient, base: str, endpoint: str, header
 
 async def _get_json(client, base, path, headers, params=None):
     return json.loads(await _get_bytes(client, base, path, headers, params))
+
+async def _inference(client, base, headers):
+    obj = await _get_json(client, base, "/v1/models", headers)
+    rows = obj.get("data") if isinstance(obj, dict) and obj.get("object") == "list" else None
+    if not isinstance(rows, list) or len(rows) > 256 or any(not isinstance(r, dict) or r.get("object") != "model"
+            or not isinstance(r.get("id"), str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,160}", r["id"]) for r in rows):
+        raise ReadError("invalid configured model catalogue")
+    ids = sorted({r["id"] for r in rows})
+    models = [x for x in ids if x != "auto"]
+    formatted = ", ".join(_safe_text(x, 160) for x in models)
+    return f"Configured model catalogue: {len(models)} distinct model(s) — {formatted or 'none listed'}. " + ("The auto alias is excluded. " if "auto" in ids else "") + "Catalogue membership is not live provider serving proof. No provider was invoked."
+
 
 async def _intelx(client, base, headers):
     # This dedicated stored-result contract is implemented by the IntelX lane.
@@ -294,7 +306,7 @@ async def _futuris(client, base, headers, *, resolved_only: bool = False):
 async def reply_owner_research_plan(fleet: Any, plan: dict[str, Any]) -> dict[str, Any]:
     """Fixed GETs only; response is never a task receipt or new research."""
     peers = plan["peers"]
-    if not plan["allowed"] or not peers or any(peer not in {"intelx", "futuris"} for peer in peers):
+    if not plan["allowed"] or not peers or any(peer not in _PEER_ORDER for peer in peers):
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.",
                 "metadata": {"success": False, "read_only": True, "fast_path": True, "agent_results": {}}}
     async def read(peer: str):
@@ -302,8 +314,10 @@ async def reply_owner_research_plan(fleet: Any, plan: dict[str, Any]) -> dict[st
         token = _read_receipts.set((peer, receipts))
         partial = False
         try:
+            if peer not in {"inference", "intelx", "futuris"}:
+                raise ReadError("dedicated result reader not yet integrated")
             base = getattr(fleet, peer + "_url", "")
-            key = getattr(fleet, "intelx_owner_read_key", "") if peer == "intelx" else getattr(fleet, "futuris_key", "")
+            key = getattr(fleet, "intelx_owner_read_key", "") if peer == "intelx" else getattr(fleet, peer + "_key", "")
             if hasattr(key, "get_secret_value"):
                 key = key.get_secret_value()
             if not key:
@@ -311,9 +325,9 @@ async def reply_owner_research_plan(fleet: Any, plan: dict[str, Any]) -> dict[st
             parsed = urlsplit(base) if isinstance(base, str) else None
             if not parsed or parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
                 raise ReadError("peer URL not configured")
-            headers = {"Authorization": "Bearer " + key} if peer == "intelx" else {"X-API-Key": key}
+            headers = {"Authorization": "Bearer " + key} if peer == "intelx" else ({"X-INFERENCE-API-KEY": key} if peer == "inference" else {"X-API-Key": key})
             async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
-                operation = _intelx(client, base, headers) if peer == "intelx" else _futuris(
+                operation = _inference(client, base, headers) if peer == "inference" else _intelx(client, base, headers) if peer == "intelx" else _futuris(
                     client, base, headers, resolved_only=plan.get("futuris_resolved_only") is True)
                 answer = await asyncio.wait_for(operation, timeout=20)
             ok = True
