@@ -77,12 +77,15 @@ def _open_probe_connection(manager: Any) -> Any:
         url = "oracle+oracledb://" + url[len("oracle+oracledb_async://"):]
     import oracledb
 
-    from app.memory.oracle_logon_gate import _oracle_connect_params
+    from app.memory.oracle_logon_gate import (
+        _oracle_connect_params,
+        connect_oracle_sync,
+    )
 
     _normalized, params = _oracle_connect_params(url, asynchronous=False)
     params = dict(params)
     params["tcp_connect_timeout"] = 2
-    conn = oracledb.connect(**params)
+    conn = connect_oracle_sync(oracledb.connect, params, agent="forge")
     logger.info("Forge health probe opened a new Oracle connection")
     return conn
 
