@@ -375,6 +375,17 @@ async def _futuris(client, base, headers, *, resolved_only: bool = False):
         raise ReadError("stored forecast status does not match requested selection")
     ident = _id(forecast.get("forecast_id"))
     as_of = _time(forecast.get("as_of"))
+    now = datetime.now(timezone.utc)
+    expires = _time(forecast.get("expires_at"))
+    def finite_number(value):
+        return type(value) in {int, float} and math.isfinite(value)
+    prediction, lower, upper = (forecast.get(k) for k in ("prediction", "range_lower", "range_upper"))
+    probability = forecast.get("probability")
+    if (not as_of <= now or not as_of < expires
+            or not all(finite_number(v) for v in (prediction, lower, upper))
+            or not lower <= prediction <= upper
+            or (probability is not None and (not finite_number(probability) or not 0 <= probability <= 1))):
+        raise ReadError("stored forecast numeric data or chronology contradicts the recorded status")
     rst, est = resolution.get("status"), evaluation.get("status")
     if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
         raise ReadError("unrecognized resolution/evaluation status")
@@ -390,6 +401,20 @@ async def _futuris(client, base, headers, *, resolved_only: bool = False):
         raise ReadError("resolution belongs to a different forecast")
     if est == "recorded" and evaluation.get("forecast_id") != ident:
         raise ReadError("evaluation belongs to a different forecast")
+    if rst == "recorded":
+        resolved_at = _time(resolution.get("resolved_at"))
+        observed = resolution.get("observed_value")
+        if not as_of <= resolved_at <= now or (observed is not None and not finite_number(observed)):
+            raise ReadError("recorded outcome data or chronology contradicts the forecast")
+    if est == "recorded":
+        scored_at = _time(evaluation.get("scored_at"))
+        error = evaluation.get("abs_error")
+        interval_hit = evaluation.get("interval_hit")
+        if (not resolved_at <= scored_at <= now or not finite_number(observed)
+                or not finite_number(error) or error < 0
+                or not math.isclose(error, abs(observed - prediction), abs_tol=1e-8)
+                or type(interval_hit) is not bool or interval_hit != (lower <= observed <= upper)):
+            raise ReadError("recorded evaluation contradicts the stored forecast and outcome")
     label = "Latest stored resolved Futuris forecast" if resolved_only else "Latest stored Futuris forecast"
     lines = [f"{label} {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
              f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
