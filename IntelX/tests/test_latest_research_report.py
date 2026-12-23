@@ -1,0 +1,256 @@
+"""Exercise the real read-only latest-report HTTP route using in-memory SQLite."""
+from datetime import datetime,timedelta,timezone
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from types import SimpleNamespace as NS
+from intelx.db.models import Base, ApiKey, ResearchRun, Source, Document, Chunk, Claim, Evidence, Finding
+from intelx.core.enums import ApiKeyRole, RunStatus, RunOutcome, SourceKind, TrustTier, ClaimType, ClaimOrigin, EvidenceSupportType
+from intelx.api import latest_research as m
+from intelx.core import auth
+from intelx.db import session as sessionmod
+
+
+def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
+    caplog.set_level('INFO', logger=m.logger.name)
+    engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    now=datetime.now(timezone.utc)
+    def seed_run(db,id,owner,hours,status=RunStatus.COMPLETED):
+     db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
+    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None):
+     text="The synthetic benchmark achieved 42 points."
+     source="src-"+id;doc="doc-"+id;chunk="chunk-"+id
+     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source"))
+     db.add(Document(id=doc,source_id=source,text=text))
+     db.add(Chunk(id=chunk,document_id=doc,idx=0,start_char=0,end_char=len(text),text=text))
+     quote=("forged" if bad_quote else text)
+     db.add(Claim(id=id,run_id=run,source_id=source,document_id=doc,chunk_id=chunk,text=text,quote=quote,span_start=0,span_end=len(text),claim_type=ClaimType.FACT,origin=origin,created_by_agent="fixture"))
+     db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture"))
+    def report(db,run,ids):
+     db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids))
+    read_queries=[]
+    class AsyncAdapter:
+     async def __aenter__(self):self.db=Session(engine);return self
+     async def __aexit__(self,*a):self.db.close()
+     async def execute(self,stmt):
+      assert stmt.is_select, "write attempted"
+      read_queries.append(str(stmt))
+      return self.db.execute(stmt)
+    monkeypatch.setattr(sessionmod, 'get_sessionmaker', lambda: AsyncAdapter)
+    monkeypatch.setattr(auth, 'get_sessionmaker', lambda: AsyncAdapter)
+    # Real authentication dependency, only synthetic keys in local SQLite.
+    raw="fixture-friday-key"
+    with Session(engine) as db:
+     db.add(ApiKey(id="fixture-key",name=m.FRIDAY_CREATOR,role=ApiKeyRole.MEMBER,
+                   tenant_id="default",key_hash=auth.hash_api_key(raw),is_active=True,revoked=False))
+     db.add(ApiKey(id="other-key",name="other",role=ApiKeyRole.ADMIN,
+                   tenant_id="other-tenant",key_hash=auth.hash_api_key("fixture-other-key"),is_active=True,revoked=False))
+     db.commit()
+    # Mount the same root router used by the deployed API, rather than
+    # testing only the leaf router in isolation. Keep actual authentication
+    # and the complete synthetic evidence/foreign/revoked assertions below.
+    from intelx.api.router import root_api_router
+    app=FastAPI();app.include_router(root_api_router)
+    client=TestClient(app,headers={"X-API-Key":raw},raise_server_exceptions=False)
+    def read():
+     r=client.get("/v1/research/latest");return r,r.json()
+    r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and not d["findings"]
+    with Session(engine) as db:
+     for id,owner,hours,status in [("old","archive",30,RunStatus.COMPLETED),("prior",m.FRIDAY_CREATOR,48,RunStatus.COMPLETED),("new",m.FRIDAY_CREATOR,1,RunStatus.COMPLETED),("other","other",.5,RunStatus.COMPLETED),("pending",m.FRIDAY_CREATOR,0,RunStatus.QUEUED)]:
+      seed_run(db,id,owner,hours,status)
+     seed_claim(db,"old","oldclaim")
+     report(db,"old",["oldclaim"])
+     seed_claim(db,"prior","priorclaim")
+     report(db,"prior",["priorclaim"])
+     seed_claim(db,"other","otherclaim")
+     report(db,"other",["otherclaim"])
+     seed_claim(db,"new","good")
+     seed_claim(db,"new","badquote",bad_quote=True)
+     seed_claim(db,"new","badref",private=True)
+     seed_claim(db,"new","credentialref",location="https://example.org/report?X-Amz-Signature=synthetic-private-value")
+     seed_claim(db,"new","badev",bad_evidence=True)
+     seed_claim(db,"new","inference",origin=ClaimOrigin.INFERRED)
+     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim"])
+     db.commit()
+    r,d=read();assert r.status_code==200 and d["status"]=="ok" and d["run_id"]=="new",d
+    assert {x["claim_id"] for x in d["findings"]}=={"good","inference"},d
+    assert "synthetic-private-value" not in r.text and "synthetic-private-value" not in caplog.text
+    assert {x["status"] for x in d["findings"]}=={"source_excerpt","stored_inference"}
+    assert "some_stored_claims_have_no_verified_source_references" in d["reasons"]
+    assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
+    # A terminal run may have intact supporting spans without being an
+    # answered report. Never label these outcomes usable or borrow prior.
+    for outcome in (
+        RunOutcome.INSUFFICIENT_EVIDENCE, RunOutcome.NO_EVIDENCE_FOUND,
+        RunOutcome.CONTRADICTION_DETECTED, RunOutcome.CANCELLED,
+        RunOutcome.FAILED, None,
+    ):
+     with Session(engine) as db:
+      db.get(ResearchRun,"new").outcome=outcome
+      db.commit()
+     read_queries.clear()
+     r,d=read()
+     assert r.status_code==200 and d["status"]=="no_evidence",d
+     assert d["run_id"]=="new" and d["fresh_research"] is False
+     assert d["outcome"]==(outcome.value if outcome is not None else "")
+     assert d["reasons"]==["latest_completed_run_did_not_answer"]
+     assert d["findings"]==d["sources"]==[]
+     assert len(read_queries)==3,read_queries  # authentication, creator, latest run only
+     assert "priorclaim" not in r.text
+    with Session(engine) as db:
+     db.get(ResearchRun,"new").outcome=RunOutcome.ANSWERED
+     db.commit()
+    r,d=read();assert d["status"]=="ok" and d["run_id"]=="new" and len(d["findings"])==2
+    r=client.get("/v1/research/latest?limit=1");assert r.status_code==200 and len(r.json()["findings"])==1 and r.json()["truncated"]
+    r=client.get("/v1/research/latest?limit=21");assert r.status_code==422
+    # Generic ADMIN cannot fetch a different creator's report.
+    foreign=client.get("/v1/research/latest",headers={"X-API-Key":"fixture-other-key"})
+    assert foreign.status_code==403 and "otherclaim" not in foreign.text
+    missing=client.get("/v1/research/latest",headers={"X-API-Key":"fixture-invalid-key"})
+    assert missing.status_code==401
+    for field,bad in [("role",ApiKeyRole.ADMIN),("tenant_id","foreign"),("is_active",False)]:
+     with Session(engine) as db:
+      key=db.get(ApiKey,"fixture-key"); before=getattr(key,field); setattr(key,field,bad);db.commit()
+     r,d=read();assert r.status_code==403 and d["detail"]=="Research identity unavailable"
+     with Session(engine) as db:
+      key=db.get(ApiKey,"fixture-key");setattr(key,field,before);db.commit()
+    # Even a revoked duplicate creator name makes the historical owner ambiguous.
+    with Session(engine) as db:
+     db.add(ApiKey(id="duplicate-key",name=m.FRIDAY_CREATOR,role=ApiKeyRole.MEMBER,
+                   tenant_id="other-tenant",key_hash=auth.hash_api_key("fixture-duplicate-key"),is_active=False,revoked=True))
+     db.commit()
+    r,d=read();assert r.status_code==403 and d["detail"]=="Research identity unavailable"
+    with Session(engine) as db:
+     db.delete(db.get(ApiKey,"duplicate-key"))
+     db.get(ResearchRun,"new").completed_at=now-timedelta(hours=30);db.commit()
+    r,d=read();assert r.status_code==200 and d["status"]=="stale" and d["run_id"]=="new",d
+    with Session(engine) as db:
+     db.get(ResearchRun,"new").completed_at=now-timedelta(hours=1);db.commit()
+    with Session(engine) as db:
+     seed_run(db,"empty",m.FRIDAY_CREATOR,.1)
+     report(db,"empty",["no-claim"]);db.commit()
+    r,d=read();assert d["status"]=="no_evidence" and d["run_id"]=="empty" and not d["findings"],d
+    # Auth remains functional; canonical read failure is isolated and sanitized.
+    async def broken(*a): raise RuntimeError("private details")
+    monkeypatch.setattr(m, "_read_report_in_own_session", broken)
+    r,d=read();assert r.status_code==503 and d["detail"]["status"]=="unavailable" and "private details" not in r.text
+    receipts = [x.getMessage() for x in caplog.records if "intelx_owner_read_receipt" in x.getMessage()]
+    for category in ("principal_name_mismatch", "principal_role_not_member", "principal_tenant_mismatch", "principal_inactive_or_revoked", "creator_mapping_unconfirmed"):
+     assert any("status=403 reason="+category in line for line in receipts), category
+    assert any("status=200 outcome=ok findings=2 sources=2" in line for line in receipts)
+    assert all(nope not in "\n".join(receipts) for nope in ("fixture-friday-key", "fixture-key", "other-tenant", "Synthetic", "otherclaim"))
+    engine.dispose()
+    
+
+async def _exercise_pending_read(monkeypatch, *, cancel_caller):
+    import asyncio
+    import httpx
+    from fastapi import Request
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+    calls = []
+    cancelled = []
+    monkeypatch.setattr(m, "READ_DEADLINE_SECONDS", 0.03)
+    monkeypatch.setattr(m, "_pending_report_read", None)
+
+    async def read_own_session(principal, limit):
+        calls.append(principal.key_id)
+        if len(calls)==1:
+            started.set()
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                cancelled.append(principal.key_id)
+                raise
+            finally:
+                finished.set()
+        return {"status": "ok", "owner_fixture": principal.key_id}
+
+    monkeypatch.setattr(m, "_read_report_in_own_session", read_own_session)
+    app = FastAPI()
+    app.include_router(m.router)
+
+    def identity(request: Request):
+        return NS(role="member",name=(m.FRIDAY_CREATOR if request.headers["X-Owner"]=="first-owner" else "foreign"),id="fixture-key",tenant_id="default",is_active=True,revoked=False)
+    app.dependency_overrides[auth.get_friday_api_key] = identity
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        first = asyncio.create_task(client.get("/v1/research/latest", headers={"X-Owner": "first-owner"}))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        if cancel_caller:
+            first.cancel()
+            try:
+                await first
+            except asyncio.CancelledError:
+                pass
+        else:
+            failed = await first
+            assert failed.status_code == 503
+            assert failed.json()["detail"]["reason"] == "canonical_store_read_deadline"
+        assert not cancelled
+        assert m._pending_report_read is not None and not m._pending_report_read.done()
+
+        # A different authorized identity never joins or sees the earlier
+        # owner's result, and cannot cause additional Oracle checkouts.
+        busy = await client.get("/v1/research/latest", headers={"X-Owner": "second-owner"})
+        assert busy.status_code == 403
+        assert busy.json()["detail"] == "Research identity unavailable"
+        assert "fixture-key" not in busy.text and calls == ["fixture-key"]
+        same = await client.get("/v1/research/latest", headers={"X-Owner": "first-owner"})
+        assert same.status_code == 503 and same.json()["detail"]["reason"] == "canonical_store_read_in_progress"
+
+        release.set()
+        await asyncio.wait_for(finished.wait(), timeout=1)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        recovered = await client.get("/v1/research/latest", headers={"X-Owner": "first-owner"})
+        assert recovered.status_code == 200
+        assert recovered.json() == {"status": "ok", "owner_fixture": "fixture-key"}
+        assert not cancelled and calls == ["fixture-key", "fixture-key"]
+
+
+def test_deadline_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
+    import asyncio
+    asyncio.run(_exercise_pending_read(monkeypatch, cancel_caller=False))
+
+
+def test_caller_disconnect_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
+    import asyncio
+    asyncio.run(_exercise_pending_read(monkeypatch, cancel_caller=True))
+
+
+def test_public_reference_rejects_credential_parameters():
+    for url in (
+        "https://example.org/report?access_token=synthetic",
+        "https://example.org/report?%61pi_key=synthetic",
+        "https://example.org/report?X-Amz-Signature=synthetic",
+        "https://example.org/report#id_token=synthetic",
+        "https://example.org/report?X-Goog-Credential=synthetic",
+        "http://127.0.0.1/report",
+    ):
+        assert not m._public_reference(url), url
+    for url in ("https://example.org/report", "https://example.org/search?q=weather#section",
+                "https://example.org/article?id=123"):
+        assert m._public_reference(url), url
+
+
+def test_root_router_mounts_authenticated_get_only(monkeypatch):
+    # Exercise the actual root registration, not a standalone reader router.
+    # No credential or live database is needed for a missing-key rejection.
+    from intelx.api.router import root_api_router
+
+    def unexpected_database():
+        raise AssertionError("unauthenticated request reached database")
+
+    monkeypatch.setattr(auth, "get_sessionmaker", unexpected_database)
+    monkeypatch.setattr(sessionmod, "get_sessionmaker", unexpected_database)
+    app = FastAPI()
+    app.include_router(root_api_router)
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/v1/research/latest").status_code == 401
+    assert client.post("/v1/research/latest").status_code == 405
