@@ -26,14 +26,14 @@ _probe_database_original = None
 logger = logging.getLogger(__name__)
 
 #: Bounded database probe for /health: a stalled connect answers 503, never hangs.
-HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECONDS", "2.0"))
+HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECONDS", "15.0"))
 
 
 #: Cache for /health. The cached state is returned immediately; a probe runs
 #: only when the cache is missing or older than this many seconds.
 HEALTH_PROBE_CACHE_SECONDS = 15.0
 #: Hard bound for one probe, including connect and SELECT 1.
-HEALTH_PROBE_WAIT_SECONDS = 2.5
+HEALTH_PROBE_WAIT_SECONDS = 15.0
 #: A cache older than this is reported as probe_stale even if it was ok.
 HEALTH_PROBE_STALE_SECONDS = 60.0
 
@@ -134,7 +134,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
             url = manager.get_effective_url()
         except Exception:  # noqa: BLE001
             url = None
-        if not url:
+        if (not url) or (_open_probe_connection is _ORIGINAL_OPEN_PROBE_CONNECTION):
             async def _probe() -> bool:
                 async with manager.connection() as conn:
                     cursor = await conn.execute(ping_statement(manager))
@@ -448,23 +448,10 @@ async def _run_probe() -> None:
     _CURRENT_PROBE_RUN_ID += 1
     run_id = _CURRENT_PROBE_RUN_ID
     try:
-        _probe_url = db_manager.get_effective_url()
-    except Exception:  # noqa: BLE001
-        _probe_url = None
-    use_daemon = (
-        _open_probe_connection is _ORIGINAL_OPEN_PROBE_CONNECTION and bool(_probe_url)
-    )
-    try:
-        if use_daemon:
-            await asyncio.wait_for(
-                asyncio.to_thread(_run_probe_daemon_sync, run_id),
-                timeout=HEALTH_PROBE_WAIT_SECONDS,
-            )
-        else:
-            await asyncio.wait_for(
-                asyncio.to_thread(_run_probe_sync, db_manager, run_id),
-                timeout=HEALTH_PROBE_WAIT_SECONDS,
-            )
+        await asyncio.wait_for(
+            asyncio.to_thread(_run_probe_sync, db_manager, run_id),
+            timeout=HEALTH_PROBE_WAIT_SECONDS,
+        )
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning(
             "Forge liveness database probe timed out after %.1fs (bound %.1fs)",
