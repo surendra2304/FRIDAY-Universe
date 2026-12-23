@@ -126,6 +126,14 @@ def _schedule_post_recovery_tasks() -> None:
         except Exception as exc:  # noqa: BLE001 - startup work must not crash
             logger.warning("Stale-task reconciliation not started: %s", exc)
 
+        try:
+            from app.api import health as health_module
+
+            await asyncio.to_thread(health_module._run_probe_sync, db_manager)
+            health_module.start_probe_worker(db_manager)
+        except Exception as exc:  # noqa: BLE001 - startup work must not crash
+            logger.warning("Health probe worker not started: %s", exc)
+
         async def _reaper_loop() -> None:
             while True:
                 await asyncio.sleep(1800)
@@ -247,6 +255,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 await task
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
+
+    try:
+        from app.api import health as health_module
+
+        health_module.stop_probe_worker()
+        health_module.close_probe_connection()
+    except Exception:  # noqa: BLE001
+        pass
 
     logger.info(f"Shutting down {settings.app_name}...")
     # Safe cleanup of in-flight execution sandboxes within 5 seconds
