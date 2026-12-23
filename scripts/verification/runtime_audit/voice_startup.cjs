@@ -111,7 +111,7 @@ async function scenario(name) {
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
     roomRef, connectingRoomRef, intentionalEndRef, callEpochRef, mutedIntentRef, muteRequestRef,
     setMuted: value => { muted = value; },
-    lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 },
+    lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 }, lastVoiceRef: { current: Date.now() },
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
     setStatus: value => { status = value; }, setMessage: value => { message = typeof value === 'function' ? value(message) : value; },
     setTransportReconnecting: value => { transportReconnecting = value; }, setPeerSpeaking: value => { peerSpeaking = value; }, setMicSpeaking: noop, setAudioBlocked: value => { audioBlocked = value; }, setSeconds: noop,
