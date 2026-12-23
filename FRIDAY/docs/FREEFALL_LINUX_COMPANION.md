@@ -26,3 +26,20 @@ First test the release's isolated fake demo with an empty profile, a loopback-on
 Where supported, the tagged ChatGPT-plan provider uses an installed trusted Codex CLI with `FREEFALL_CODEX_BIN` and `FREEFALL_PROVIDER=chatgpt:`; verify `codex login status` only, without reading or copying credentials. Real model requests can consume the user's ChatGPT plan; disclosure must name that recipient. A valid CLI login does not establish that the provider or portal works until the user's test succeeds.
 
 Before any durable FRIDAY/Freefall action integration: design an explicit single-device narrow owner challenge with short expiry and replay protection, local allowlist of action kinds and target app, one-session capture/stop/consent proof, and exact per-action ack/readback. Keep Freefall local; no exposed port, broad control key, remote shell, or automatic screenshot transfer. The read-only capability is a prerequisite, not a completed action adapter. Existing FRIDAY laptop pairing must separately be established with owner review.
+
+
+## Scoped laptop client review (not yet a live pairing)
+
+The client defaults to one locally approved scoped session. Start it manually with a stable device ID and the owner-issued single-session `fdt1.` token at the hidden prompt (or a deliberately supplied `FRIDAY_DEVICE_TOKEN` environment variable), for example:
+
+```sh
+python3 scripts/laptop_bridge_client.py --laptop-id my-laptop
+# Optional local scope, selected deliberately:
+python3 scripts/laptop_bridge_client.py --laptop-id my-laptop --allow-browser --allow-app kcalc
+```
+
+Without flags, the only local capability is `freefall_status`. Browser scope checks strict public HTTP(S) targets and all local DNS addresses before navigation; web redirects and DNS changes after validation still need truthful effect evidence. App scope accepts only exact user-selected IDs in a fixed native GUI catalog, resolves trusted executable locations locally and adds no launch arguments. No files, screenshots, pointer/keyboard, shell, system control, or arbitrary remote paths. The initial catalog contains `kcalc`, `firefox`, `chrome`, `dolphin`, `kate`, `libreoffice`; absence is reported rather than guessing.
+
+Scoped transport is pinned to the existing FRIDAY HTTPS/WSS origin and the separate /friday/api/laptop/scoped/connect/{device_id} path. The one-use token is sent only in the dedicated X-Friday-Device-Token header. No shared control key, query token, fallback, auto-reconnect or persistent service. Hello and server welcome negotiate the intersection of local and server capabilities/app IDs; the client refuses mismatched device/protocol, unknown scope, expired session, malformed/duplicate request ID and extra args. A server welcome is not a local approval; the local selection and server action authorization are independent. Session lifespan is at most 30 minutes, disconnect requires fresh pairing. Results are correlated acknowledgements, not independent proof of page rendering/app window effect.
+
+The scoped server route and device pairing authority are separate work and **must be reviewed and integrated before this client is paired**. Do not try the scoped URL against production until the server route is installed and owner authorization can be verified. Legacy broad client behavior is retained only behind the explicit `--legacy-broad-control` flag for existing integrations; never use this option as a workaround for a failed scoped pairing. Do not store a broad key or enable shell/capture to make initial pairing work. Existing legacy installations need deliberate migration before a new client is shipped.

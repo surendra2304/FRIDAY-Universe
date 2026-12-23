@@ -550,3 +550,153 @@ def test_freefall_status_tool_redacts_and_does_not_claim_action(monkeypatch):
     receipt["output"] = json.dumps({"status": "session_attached", "installed_verified": False,
                                     "session_attached": True})
     assert laptop_control.LaptopFreefallStatusTool().execute().is_error
+
+
+def _scoped_welcome(policy, capabilities=None, app_ids=None, expiry=None):
+    import time
+    return {"type": "welcome", "protocol": "friday-device-v1", "device_id": policy.laptop_id,
+            "capabilities": sorted(policy.capabilities) if capabilities is None else capabilities,
+            "app_ids": sorted(policy.app_ids) if app_ids is None else app_ids,
+            "session_expires_at": time.time() + 120 if expiry is None else expiry}
+
+
+def _scoped_command(command, args, request_id="request-1", device_id="lap"):
+    return {"type": "command", "protocol": "friday-device-v1", "device_id": device_id,
+            "request_id": request_id, "command": command, "args": args}
+
+
+@pytest.mark.parametrize("command", [
+    "read_file", "list_files", "run_shell", "screenshot", "screenshot_data",
+    "click", "type_text", "storage_repair", "pc_cleanup", "hotkey",
+])
+def test_scoped_local_policy_never_allows_sensitive_legacy_commands(command):
+    policy = client.ScopedLaptopPolicy("lap", allow_browser=True, app_ids=("kcalc",))
+    assert policy.accept_welcome(_scoped_welcome(policy))
+    clean, error = policy.authorize(_scoped_command(command, {}))
+    assert clean is None and error
+
+
+def test_scoped_local_policy_default_and_replay_expiry():
+    import time
+    policy = client.ScopedLaptopPolicy("lap")
+    assert policy.hello()["capabilities"] == ["freefall_status"]
+    assert policy.hello()["app_ids"] == []
+    assert policy.authorize(_scoped_command("freefall_status", {}))[0] is None
+    assert not policy.accept_welcome(_scoped_welcome(policy, capabilities=["freefall_status", "run_shell"]))
+    assert not policy.accept_welcome(_scoped_welcome(policy, expiry=time.time() - 1))
+    assert policy.accept_welcome(_scoped_welcome(policy))
+    assert policy.authorize(_scoped_command("freefall_status", {}, "allowed")) == ({}, None)
+    assert policy.authorize(_scoped_command("freefall_status", {}, "allowed"))[0] is None
+    assert policy.authorize(_scoped_command("freefall_status", {}, "wrong", "wrong-laptop"))[0] is None
+    assert policy.authorize(_scoped_command("open_url", {"url": "https://example.com/"}, "web"))[0] is None
+    policy.expires = time.monotonic() - 1
+    assert policy.authorize(_scoped_command("freefall_status", {}, "expired"))[0] is None
+
+
+@pytest.mark.parametrize("url", [
+    "http://localhost/", "http://192.168.0.1/", "http://[::1]/", "http://224.0.0.1/",
+    "file:///tmp/x", "https://a:b@example.com/", "https://example.com\\evil",
+    "http://router.local/", "https://example.com/\nabc",
+])
+def test_scoped_public_browser_refuses_unsafe_target_before_dns(monkeypatch, url):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Invalid target must not reach DNS")
+    monkeypatch.setattr(client.socket, "getaddrinfo", forbidden)
+    policy = client.ScopedLaptopPolicy("lap", allow_browser=True)
+    assert policy.accept_welcome(_scoped_welcome(policy))
+    assert policy.authorize(_scoped_command("open_url", {"url": url}))[0] is None
+
+
+@pytest.mark.parametrize("ips,allowed", [
+    (["8.8.8.8"], True),
+    (["8.8.8.8", "127.0.0.1"], False),
+    (["192.168.0.1"], False),
+    ([], False),
+])
+def test_scoped_browser_requires_all_local_dns_addresses_public(monkeypatch, ips, allowed):
+    def lookup(*args, **kwargs):
+        return [(client.socket.AF_INET, client.socket.SOCK_STREAM, 6, "", (ip, 443)) for ip in ips]
+    monkeypatch.setattr(client.socket, "getaddrinfo", lookup)
+    policy = client.ScopedLaptopPolicy("lap", allow_browser=True)
+    assert policy.accept_welcome(_scoped_welcome(policy))
+    clean, error = policy.authorize(_scoped_command("open_url", {"url": "https://www.example.com/"}))
+    assert (clean is not None) is allowed
+    assert bool(error) is not allowed
+
+
+def test_scoped_owner_app_requires_both_local_and_server_approval(monkeypatch):
+    monkeypatch.setattr(client, "_scoped_app_path", lambda app: "/usr/bin/" + app)
+    policy = client.ScopedLaptopPolicy("lap", app_ids=("kcalc", "firefox"))
+    assert policy.accept_welcome(_scoped_welcome(policy, app_ids=["kcalc"]))
+    assert policy.authorize(_scoped_command("open_app", {"app_id": "kcalc"}, "ok")) == (
+        {"app": "/usr/bin/kcalc"}, None,
+    )
+    for request_id, args in [("not-granted", {"app_id": "firefox"}),
+                             ("path", {"app_id": "/bin/bash"}),
+                             ("extra", {"app_id": "kcalc", "args": ["arbitrary"]})]:
+        assert policy.authorize(_scoped_command("open_app", args, request_id))[0] is None
+
+
+def test_scoped_token_is_header_only_and_default_never_uses_legacy(monkeypatch):
+    synthetic_token = "fdt1." + "A" * 43
+    auth = []
+    def connect(uri, additional_headers=None, **kwargs):
+        auth.append((uri, additional_headers))
+    monkeypatch.setattr(client.websockets, "connect", connect)
+    uri = client._scoped_bridge_url("lap", None)
+    client._connect(uri, "", None, device_token=synthetic_token)
+    assert auth == [(uri, {"X-Friday-Device-Token": synthetic_token})]
+    assert "?" not in uri
+    with pytest.raises(ValueError):
+        client._connect(uri, "synthetic-broad", None, device_token=synthetic_token)
+    with pytest.raises(ValueError):
+        client._scoped_bridge_url("lap", "wss://wrong.invalid/")
+    monkeypatch.delenv("FRIDAY_DEVICE_TOKEN", raising=False)
+    monkeypatch.delenv("FRIDAY_BRIDGE_URL", raising=False)
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-broad-key")
+    monkeypatch.setattr(client.sys, "stdin", SimpleNamespace(isatty=lambda: False))
+    calls = []
+    async def scoped_session(uri, api_key, laptop_id, control_token=None, **kwargs):
+        calls.append((uri, api_key, control_token, kwargs["device_token"]))
+    async def legacy(*args, **kwargs):
+        pytest.fail("Must not fall back to legacy credentials")
+    monkeypatch.setattr(client, "_run_session", scoped_session)
+    monkeypatch.setattr(client, "_run_forever", legacy)
+    assert client.main(["--laptop-id", "lap"]) == 2
+    monkeypatch.setenv("FRIDAY_DEVICE_TOKEN", synthetic_token)
+    assert client.main(["--laptop-id", "lap"]) == 0
+    assert calls == [(uri, "", None, synthetic_token)]
+    assert client.main(["--legacy-broad-control", "--laptop-id", "lap"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_scoped_websocket_sends_hello_and_correlated_receipt(monkeypatch):
+    policy = client.ScopedLaptopPolicy("lap")
+    sent = []
+    class FakeWS:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def send(self, raw):
+            sent.append(json.loads(raw))
+        async def recv(self):
+            return json.dumps(_scoped_welcome(policy))
+        async def __aiter__(self):
+            yield json.dumps(_scoped_command("freefall_status", {}, "receipt"))
+
+    def connect(uri, api_key, control_token, *, device_token):
+        assert not api_key and control_token is None and device_token == "fdt1." + "A" * 43
+        return FakeWS()
+    monkeypatch.setattr(client, "_connect", connect)
+    def execute(laptop_id, request_id, command, args, timeout):
+        assert command == "freefall_status" and args == {}
+        return client._evidence_record(laptop_id, request_id, command, ok=True, output="fixture", error=None)
+    monkeypatch.setattr(client, "_execute_command", execute)
+    await client._run_session(client._scoped_bridge_url("lap", None), "", "lap",
+                              scoped_policy=policy, device_token="fdt1." + "A" * 43)
+    assert sent[0] == policy.hello()
+    assert sent[1]["type"] == "result" and sent[1]["protocol"] == "friday-device-v1"
+    assert sent[1]["device_id"] == "lap" and sent[1]["command"] == "freefall_status"
+    assert sent[1]["request_id"] == "receipt" and sent[1]["ok"] is True
+    assert "attachment" not in sent[1]

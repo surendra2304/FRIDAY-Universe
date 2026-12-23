@@ -1,5 +1,7 @@
 # FRIDAY Laptop Control — bridge protocol, pairing, and owner setup
 
+> The newly reviewed default client is scoped and requires a dedicated one-session device token; see [Freefall Linux companion](FREEFALL_LINUX_COMPANION.md). The instructions below describe the old **legacy broad-control** mode only. That mode now requires the explicit `--legacy-broad-control` flag and must never be used as a fallback for scoped pairing. The scoped route is not yet live.
+
 TASK-LAP-001. This document describes the laptop reverse tunnel as it
 actually works today: what was already built, what LAP-001 added, how
 pairing/auth works, and the exact steps to connect a real computer.
@@ -104,7 +106,7 @@ differ only in step 1's installer):
    `setx FRIDAY_LAPTOP_ALLOW_SHELL "true"` (only if you want FRIDAY to run
    shell commands on this machine — it also requires the same flag on the
    server; leave unset otherwise).
-5. **Run it**: `python C:\friday\laptop_bridge_client.py`
+5. **Run it**: `python C:\friday\laptop_bridge_client.py --legacy-broad-control`
    You should see `Tunnel open to wss://friday-universe.duckdns.org/friday/api/laptop/connect/<id>`.
    It reconnects automatically if the network drops; leave the window open
    (autostart can be arranged later once the manual run is proven).
