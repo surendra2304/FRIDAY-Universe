@@ -363,7 +363,7 @@ async def operational_exception_handler(request: Request, exc: OperationalError)
     from storage.relational.session import is_dead_connection
 
     retryable = is_dead_connection(exc)
-    logger.error("memora_storage_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    logger.error("memora_storage_error error=%s retryable=%s", str(getattr(exc, "orig", exc))[:400], retryable)
     return JSONResponse(
         status_code=503,
         content={
@@ -381,7 +381,7 @@ async def database_exception_handler(request: Request, exc: DatabaseError):
     from storage.relational.session import is_dead_connection
 
     retryable = is_dead_connection(exc)
-    logger.error("memora_database_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    logger.error("memora_database_error error=%s retryable=%s", str(getattr(exc, "orig", exc))[:400], retryable)
     return JSONResponse(
         status_code=503,
         content={
