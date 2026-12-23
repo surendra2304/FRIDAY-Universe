@@ -137,3 +137,20 @@ def test_demo_snapshot_ledger_count_requires_strict_recorded_timestamp(tmp_path,
         assert demo_snapshot._ledger(now) == {"status": "UNAVAILABLE"}
     path.write_text("{broken\n", encoding="utf-8")
     assert demo_snapshot._ledger(now) == {"status": "UNAVAILABLE"}
+
+
+@pytest.mark.parametrize("rows, expected", [
+    ([{"venue": "fixture", "symbol": "DEMO"}], "MATCHED"),
+    ([{"venue": "other", "symbol": "DEMO"}], "UNAVAILABLE"),
+    ([{"venue": "fixture", "symbol": "DEMO"}, {"venue": "other", "symbol": "OTHER"}], "UNAVAILABLE"),
+    ([{"venue": "fixture ", "symbol": "DEMO"}], "UNAVAILABLE"),
+    ([{"venue": "fixture", "symbol": "DEMO"}, {"venue": "fixture", "symbol": "OTHER"}], "COUNT_MISMATCH"),
+])
+def test_demo_snapshot_scorecard_must_share_attested_venue_scope(snapshot_client, rows, expected):
+    client, state, _, _ = snapshot_client
+    state["card"]["card"]["entrants"][0]["open_positions"] = rows
+    response = client.get(PATH, headers={"X-API-Key": "fixture"})
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["scorecard"]["status"] == expected
+    assert data["open_positions_count"] == 1
