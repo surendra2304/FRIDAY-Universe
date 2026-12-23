@@ -17,6 +17,7 @@ Provides:
 
 import datetime
 import json
+import math
 import os
 import re
 import threading
@@ -264,6 +265,7 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
             "panic_active": panic_active,
             "engine_source": "multi_venue_daemon",
             "engine_data_status": "daemon_unavailable",
+            "portfolio_evidence": None,
             "positions_source": "unavailable",
             "positions_as_of": positions_as_of,
         }
@@ -271,19 +273,67 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
     def _as_int(value: Any) -> int:
         try:
             return int(value or 0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return 0
 
     def _as_float(value: Any) -> float:
         try:
-            return float(value or 0.0)
-        except (TypeError, ValueError):
+            number = float(value or 0.0)
+            return number if math.isfinite(number) else 0.0
+        except (TypeError, ValueError, OverflowError):
             return 0.0
 
     position_count = _as_int(heartbeat.get("open_positions"))
     balance = _as_float(heartbeat.get("total_balance"))
     unrealized_pnl = _as_float(heartbeat.get("unrealized_pnl"))
     market_conditions["active_positions"] = position_count
+    # Preserve independently reported amounts; never infer account equity
+    # from a possibly different aggregate balance basis or missing data.
+    def _finite_reported(value: Any) -> float | None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        try:
+            number = float(value)
+            return number if math.isfinite(number) else None
+        except (OverflowError, ValueError):
+            return None
+
+    raw_balance = _finite_reported(heartbeat.get("total_balance"))
+    raw_equity = _finite_reported(heartbeat.get("total_equity"))
+    raw_pnl = _finite_reported(heartbeat.get("unrealized_pnl"))
+    raw_count = heartbeat.get("open_positions")
+    if isinstance(raw_count, bool) or not isinstance(raw_count, int) or raw_count < 0:
+        raw_count = None
+    alerts = heartbeat.get("measurement_alerts")
+    ledger_discrepancy = isinstance(alerts, list) and any(
+        alert in ("fill_ledger_reconciliation_discrepancy", "fill_ledger_reconciliation_reset")
+        for alert in alerts if isinstance(alert, str)
+    )
+    arithmetic_discrepancy = (
+        raw_balance is not None and raw_equity is not None and raw_pnl is not None
+        and not math.isclose(raw_balance + raw_pnl, raw_equity, rel_tol=0.0, abs_tol=0.02)
+    )
+    observed_at = None
+    age_seconds = None
+    stamp = heartbeat.get("timestamp")
+    if isinstance(stamp, str):
+        try:
+            parsed = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                observed_at = parsed.isoformat()
+                age_seconds = time.time() - parsed.timestamp()
+        except (ValueError, OverflowError, OSError):
+            pass
+    portfolio_evidence = {
+        "balance": raw_balance,
+        "equity": raw_equity,
+        "unrealized_pnl": raw_pnl,
+        "open_positions_count": raw_count,
+        "observed_at": observed_at,
+        "age_seconds": age_seconds,
+        "source": "daemon_heartbeat",
+        "reconciliation_status": "DISCREPANCY" if ledger_discrepancy or arithmetic_discrepancy else "UNVERIFIED",
+    }
 
     return {
         "positions": book["rows"],
@@ -302,6 +352,7 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
         "panic_active": panic_active,
         "engine_source": "multi_venue_daemon",
         "engine_data_status": "ok",
+        "portfolio_evidence": portfolio_evidence,
         "positions_source": "unavailable" if book["rows_withheld"] else "forward_scorecard",
         "positions_as_of": positions_as_of,
     }
@@ -777,14 +828,15 @@ def _compute_engine_status_summary() -> dict[str, Any]:
 
     trading = _real_trading_data(engine)
 
-    # Preserve legacy portfolio fields but sourced from real engine data.
-    equity = trading.get("balance", 0.0)
-    try:
-        equity = float(equity) + float(trading.get("unrealized_pnl", 0.0))
-    except (TypeError, ValueError):
-        equity = trading.get("balance", 0.0)
-    cash = trading.get("balance", 0.0)
-    open_positions = trading.get("position_count", 0)
+    evidence = trading.get("portfolio_evidence")
+    available = isinstance(evidence, dict)
+    evidence = evidence if available else {}
+    age = evidence.get("age_seconds")
+    complete = available and all(evidence.get(k) is not None for k in ("balance", "equity", "unrealized_pnl", "open_positions_count"))
+    freshness = "UNAVAILABLE" if not available else (
+        "FRESH" if complete and age is not None and 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS
+        else "UNVERIFIED"
+    )
 
     return {
         "engine": "Stratex",
@@ -797,15 +849,18 @@ def _compute_engine_status_summary() -> dict[str, Any]:
         "kill_switch_active": _is_kill_switch_locked(),
         "exchange_connected": mode in ["TESTNET", "FUTURES"] and getattr(config, "TESTNET_ENABLED", False),
         "telemetry_freshness": {
-            "status": "FRESH",
+            "status": freshness,
+            "age_seconds": age,
+            "observed_at": evidence.get("observed_at"),
+            "source": evidence.get("source"),
             "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS
         },
         "portfolio": {
-            "equity": round(float(equity), 2),
-            "cash": round(float(cash), 2),
-            "open_positions_count": open_positions,
-            "drawdown_pct": 0.0,
-            "reconciliation_status": "RECONCILED"
+            "equity": evidence.get("equity"),
+            "cash": evidence.get("balance"),
+            "open_positions_count": evidence.get("open_positions_count"),
+            "drawdown_pct": None,
+            "reconciliation_status": evidence.get("reconciliation_status", "UNAVAILABLE")
         },
         # Real trading data (cTrader demo)
         "positions": trading.get("positions", []),
