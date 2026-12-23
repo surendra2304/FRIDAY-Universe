@@ -153,3 +153,28 @@ def test_policy_is_evaluated_against_the_right_tenant_actor(two_tenants):
     )
     assert hits[0].record.tenant_id == "globex"
     assert sentinel.id != globex.id
+
+
+@pytest.mark.parametrize("query, expected", [("deploy?", True), (" deploy", True), ("the?", False), ("?!", False), ("deploy", True)])
+def test_predictive_prefetch_ignores_empty_boundary_token(test_db, monkeypatch, query, expected):
+    actor = IdentityService.register_agent(test_db, "forge", tenant_id="acme")
+
+    def add(text, importance):
+        result = MemoryWriteService.execute_pipeline(
+            test_db, caller_name="forge", tenant_id="acme", content_text=text,
+            memory_type=MemoryType.EXPERIENCE, importance=importance,
+        )
+        return result.record
+
+    unrelated = add("buy apples.", 0.4)
+    relevant = add("deploy safely.", 0.4)
+    critical = add("inspect safeguards.", 0.95)
+    monkeypatch.setattr(builder_module.SearchService, "hybrid_search", lambda **kwargs: [])
+    bundle = ContextBuilderService.build_context_bundle(
+        test_db, agent_id_or_name=actor.id, task_query=query,
+        tenant_id="acme", token_budget=4000,
+    )
+    ids = {m["id"] for m in bundle.memories}
+    assert unrelated.id not in ids
+    assert (relevant.id in ids) is expected
+    assert critical.id in ids

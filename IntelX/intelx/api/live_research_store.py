@@ -85,7 +85,10 @@ async def persist_live_research(
         sessionmaker = get_sessionmaker()
         async with get_write_lock():
             async with sessionmaker() as session:
-                await session.merge(row)
+                # The primary key is an immutable evidence identity. An
+                # existing id (including a truncated-id collision) is not an
+                # update target; flush must reject it and roll back this attempt.
+                session.add(row)
                 await session.flush()  # the count below must include this row
                 # Bounded retention: keep only the newest MAX_STORED_RUNS.
                 total = (
