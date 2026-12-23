@@ -130,3 +130,25 @@ def test_failed_rights_gate_never_downloads(monkeypatch, tmp_path):
         flow.download_media(replace(source(), allowed=False), tmp_path)
     assert calls == []
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("revoked", [
+    {"license_url": "https://creativecommons.org/licenses/by-nc/4.0/"},
+    {"license_name": "CC BY-ND"},
+    {"license_url": "https://creativecommons.org/licenses/by-nd/4.0/"},
+])
+def test_changed_restrictive_rights_never_reuse_cached_bytes(monkeypatch, tmp_path, revoked):
+    reusable = source()
+    calls = transport(monkeypatch, [([b"synthetic-complete"], False, False)])
+    cached = flow.download_media(reusable, tmp_path)
+    conflicting = replace(reusable, **revoked)
+    assert conflicting.allowed is True  # Persisted decision predates the metadata change.
+    assert conflicting.media_url == reusable.media_url
+    assert conflicting.record_id == reusable.record_id
+    with pytest.raises(ValueError, match="source licence metadata is not reusable"):
+        flow.download_media(conflicting, tmp_path)
+    assert calls == [reusable.media_url]
+    assert cached.read_bytes() == b"synthetic-complete"
+    assert list(tmp_path.iterdir()) == [cached]
+    assert flow.download_media(reusable, tmp_path) == cached
+    assert calls == [reusable.media_url]
