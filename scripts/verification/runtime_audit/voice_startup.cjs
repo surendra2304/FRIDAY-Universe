@@ -20,7 +20,7 @@ const js = esbuild.transformSync(source.slice(muteStart, muteEnd) + source.slice
 
 async function scenario(name) {
   const rooms = [];
-  let status = 'idle', message = '', diagnosticPosts = 0, muted = false, peerSpeaking = false, audioBlocked = false;
+  let status = 'idle', message = '', diagnosticPosts = 0, muted = false, peerSpeaking = false, audioBlocked = false, transportReconnecting = false;
   let releaseAudio;
   const delayedAudio = new Promise(resolve => { releaseAudio = resolve; });
   const diagnosticBodies = [];
@@ -114,7 +114,7 @@ async function scenario(name) {
     lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 },
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
     setStatus: value => { status = value; }, setMessage: value => { message = typeof value === 'function' ? value(message) : value; },
-    setPeerSpeaking: value => { peerSpeaking = value; }, setMicSpeaking: noop, setAudioBlocked: value => { audioBlocked = value; }, setSeconds: noop,
+    setTransportReconnecting: value => { transportReconnecting = value; }, setPeerSpeaking: value => { peerSpeaking = value; }, setMicSpeaking: noop, setAudioBlocked: value => { audioBlocked = value; }, setSeconds: noop,
     requestJson: async () => {
       if (++tokenCalls === 1 && name === 'stale_token') await delayedToken;
       if (name === 'token_failure') throw Error('Token endpoint unavailable');
@@ -195,6 +195,32 @@ async function scenario(name) {
       assert.equal(tokenCalls, 1, 'sound recovery never fetches another token');
       assert.equal(original.microphoneEnables, 1, 'sound recovery never republishes the mic');
     }
+  }
+  if (name === 'sdk_reconnect') {
+    const room = rooms[0];
+    await room.events.get('ActiveSpeakersChanged')?.([{identity:'agent-fixture'}]);
+    assert.equal(peerSpeaking, true);
+    room.state = 'reconnecting';
+    await room.events.get('Reconnecting')?.();
+    assert.equal(transportReconnecting, true);
+    assert.equal(peerSpeaking, false);
+    assert.match(message, /interrupted/);
+    assert.equal(status, 'connected');
+    await room.events.get('ActiveSpeakersChanged')?.([{identity:'agent-fixture'}]);
+    assert.equal(peerSpeaking, false);
+    await room.events.get('Reconnected')?.();
+    assert.equal(transportReconnecting, true, 'contradictory SDK state cannot restore');
+    room.state = ConnectionState.Connected;
+    room.canPlaybackAudio = false;
+    await room.events.get('Reconnected')?.();
+    assert.equal(transportReconnecting, false);
+    assert.equal(audioBlocked, true);
+    assert.match(message, /restored.*task history/);
+    assert.equal(rooms.length, 1);
+    assert.equal(tokenCalls, 1);
+    assert.equal(room.microphoneEnables, 1);
+    await room.events.get('ActiveSpeakersChanged')?.([{identity:'agent-fixture'}]);
+    assert.equal(peerSpeaking, true);
   }
   if (name === 'stale_diagnostic') {
     const first = rooms[0];
@@ -278,7 +304,7 @@ async function scenario(name) {
 
 (async () => {
   const tests = [];
-  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect', 'muted_reconnect', 'mute_failure', 'stale_diagnostic', 'stale_room_event', 'stale_token', 'playback_recovers', 'playback_cannot_unlock', 'playback_still_blocked', 'stale_playback']) {
+  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect', 'muted_reconnect', 'mute_failure', 'stale_diagnostic', 'stale_room_event', 'stale_token', 'playback_recovers', 'playback_cannot_unlock', 'playback_still_blocked', 'stale_playback', 'sdk_reconnect']) {
     const result = await scenario(name);
     tests.push(result);
   }

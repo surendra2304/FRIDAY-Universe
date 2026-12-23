@@ -66,6 +66,7 @@ export function VoiceCall({
   const [status, setStatus] = useState<LineStatus>("idle");
   const [message, setMessage] = useState("Quiet for now. Start the line and speak whenever you're ready.");
   const [peerSpeaking, setPeerSpeaking] = useState(false);
+  const [transportReconnecting, setTransportReconnecting] = useState(false);
   const [micSpeaking, setMicSpeaking] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -88,7 +89,9 @@ export function VoiceCall({
   const lastVoiceRef = useRef<number>(0);
 
   const phase: VoicePhase =
-    status === "connected"
+    status === "connected" && transportReconnecting
+      ? "opening"
+      : status === "connected"
       ? peerSpeaking
         ? "speaking"
         : micSpeaking
@@ -143,6 +146,7 @@ export function VoiceCall({
       activeRoom?.disconnect();
       if (connectingRoom !== activeRoom) connectingRoom?.disconnect();
       clearAudioElements();
+      setTransportReconnecting(false);
       setPeerSpeaking(false);
       setMicSpeaking(false);
       setAudioBlocked(false);
@@ -275,6 +279,7 @@ export function VoiceCall({
     setMuted(false);
     setStatus("connecting");
     setMessage("Reaching FRIDAY…");
+    setTransportReconnecting(false);
     setPeerSpeaking(false);
     setMicSpeaking(false);
     setAudioBlocked(false);
@@ -328,6 +333,22 @@ export function VoiceCall({
           });
         };
 
+        targetRoom.on(RoomEvent.Reconnecting, () => {
+          if (!currentMediaRoom() || roomRef.current !== targetRoom) return;
+          setTransportReconnecting(true);
+          setPeerSpeaking(false);
+          setMicSpeaking(false);
+          setMessage("Voice connection interrupted. Reconnecting; previous request outcome may be unknown.");
+        });
+        targetRoom.on(RoomEvent.Reconnected, () => {
+          if (!currentMediaRoom() || roomRef.current !== targetRoom ||
+              targetRoom.state !== ConnectionState.Connected) return;
+          setTransportReconnecting(false);
+          setPeerSpeaking(false);
+          setMicSpeaking(false);
+          setAudioBlocked(!targetRoom.canPlaybackAudio);
+          setMessage("Voice connection restored. Check task history before repeating a request.");
+        });
         targetRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
           if (currentMediaRoom()) setAudioBlocked(!targetRoom.canPlaybackAudio);
         });
@@ -373,7 +394,7 @@ export function VoiceCall({
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-          if (!currentMediaRoom()) return;
+          if (!currentMediaRoom() || targetRoom.state !== ConnectionState.Connected) return;
           lastActivityRef.current = Date.now();
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           const self = speakers.some((s) => s.identity?.startsWith("owner-"));
@@ -436,6 +457,7 @@ export function VoiceCall({
         if (!sameCall()) return;
         roomRef.current = null;
         clearAudioElements();
+        setTransportReconnecting(false);
         setPeerSpeaking(false);
         setMicSpeaking(false);
         setSeconds(0);
@@ -467,6 +489,7 @@ export function VoiceCall({
           return;
         }
         clearAudioElements();
+        setTransportReconnecting(false);
         setPeerSpeaking(false);
         setMicSpeaking(false);
         if (reconnectAttempts < MAX_RECONNECT && Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS) {
@@ -654,7 +677,7 @@ export function VoiceCall({
         )}
       </div>
 
-      {audioBlocked && status === "connected" && (
+      {audioBlocked && status === "connected" && !transportReconnecting && (
         <div className="voice-note" role="status">
           Your browser is blocking FRIDAY's sound.{" "}
           <button type="button" className="voice-mute" onClick={retryAudio}>
@@ -662,7 +685,7 @@ export function VoiceCall({
           </button>
         </div>
       )}
-      <p className="voice-note">Your microphone stays active until you mute it or end the call.</p>
+      <p className="voice-note">{transportReconnecting ? "Connection interrupted. The microphone may still be active locally; mute or end the call to stop it." : "Your microphone stays active until you mute it or end the call."}</p>
     </div>
   );
 }
