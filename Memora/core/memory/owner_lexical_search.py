@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
 from sqlalchemy.orm import joinedload
 
 from core.identity.service import IdentityService
+from core.memory.bm25 import tokenize
 from core.memory.search_service import SearchResultItem, _passes_retrieval_filters
 from storage.relational.access_scope import visible_memory_predicate
 from storage.relational.models import LifecycleState, MemoryRecord, Namespace
@@ -34,7 +34,7 @@ def _receipt(status: str, reason: str, count: int = 0) -> None:
 
 
 def _terms(query: str) -> list[str]:
-    tokens = list(dict.fromkeys(re.findall(r"[^\W_]+", query.lower())))
+    tokens = list(dict.fromkeys(tokenize(query, normalize_unicode=False)))
     if not tokens or len(tokens) > MAX_TERMS or any(len(term) > 64 for term in tokens):
         raise HTTPException(status_code=422, detail="Provide one to eight lexical query terms")
     return tokens
@@ -61,7 +61,7 @@ def _read(actor_name: str, query: str, limit: int, min_score: float, purpose: st
         for record in candidates[:MAX_CANDIDATES]:
             # SQL wildcard prefilter is deliberately narrowed again to complete
             # lexical tokens. No substring-only, graph or semantic expansion.
-            record_terms = set(re.findall(r"[^\W_]+", (record.content_text or "").lower()))
+            record_terms = set(tokenize(record.content_text or "", normalize_unicode=False))
             if not all(term in record_terms for term in terms):
                 continue
             if not _passes_retrieval_filters(
