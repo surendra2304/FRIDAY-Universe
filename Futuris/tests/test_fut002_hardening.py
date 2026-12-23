@@ -624,3 +624,98 @@ async def test_calibration_uses_exact_target_not_sql_like(fut002_db):
     assert len(exact) == 1 and exact[0][0].target == target
     legacy = await outcomes.list_resolved_with_forecasts(target_prefix="service:", limit=2)
     assert [f.target for f, _ in legacy] == [target + ":other", "service:alphazx"]
+
+
+@pytest.mark.parametrize("case, method, value, event", [
+    ("complete", "automatic", 4200.0, True),
+    ("identical_full_replay", "automatic", 4200.0, True),
+    ("one_replayed", "ambiguous", 2000.0, None),
+    ("one_bucket", "ambiguous", 2000.0, None),
+    ("partial_nan", "ambiguous", 2000.0, None),
+    ("all_nan", "defer", None, None),
+    ("all_bool", "defer", None, None),
+    ("partial_inf", "ambiguous", 2000.0, None),
+    ("conflicting_replay", "defer", None, None),
+    ("enough_partial", "automatic", 4200.0, True),
+])
+def test_capacity_resolution_counts_real_cadence_not_repeated_rows(case, method, value, event):
+    from futuris.core.resolution import OutcomeResolver, ResolutionNotReadyError
+    forecast = _forecast(evidence=[])
+    stamps = [forecast.as_of + timedelta(minutes=5 * i) for i in range(1, 289)]
+    def rows(times, values):
+        return pd.DataFrame({"timestamp": times, "value": values, "series_id": forecast.target})
+    full = rows(stamps, [4200.0] + [2000.0] * 287)
+    observations = {
+        "complete": full,
+        "identical_full_replay": pd.concat([full, full]),
+        "one_replayed": rows([stamps[0]] * 288, [2000.0] * 288),
+        "one_bucket": rows([forecast.as_of + timedelta(seconds=i + 1) for i in range(288)], [2000.0] * 288),
+        "partial_nan": rows(stamps, [2000.0] * 50 + [float("nan")] * 238),
+        "all_nan": rows(stamps, [float("nan")] * 288),
+        "all_bool": rows(stamps, [True] * 288),
+        "partial_inf": rows(stamps, [2000.0] * 50 + [float("inf")] * 238),
+        "conflicting_replay": pd.concat([full, rows([stamps[0]], [1000.0])]),
+        "enough_partial": full.iloc[:240],
+    }[case]
+    resolver = OutcomeResolver()
+    if method == "defer":
+        with pytest.raises(ResolutionNotReadyError):
+            resolver.resolve_forecast(forecast, observations)
+    else:
+        outcome = resolver.resolve_forecast(forecast, observations)
+        assert outcome.resolution_method.value == method
+        assert outcome.observed_value == value
+        assert outcome.event_occurred is event
+
+
+@pytest.mark.parametrize("limits, method, event", [
+    (None, "automatic", True),
+    ([4500.0], "automatic", False),
+    ([4500.0, 4500.0], "automatic", False),
+    ([float("nan")], "defer", None),
+    ([float("inf")], "defer", None),
+    ([True], "defer", None),
+    ([-1.0], "defer", None),
+    ([0.0], "defer", None),
+    (["bad"], "defer", None),
+    ([], "defer", None),
+    ([4000.0, 4500.0], "defer", None),
+    ([float("nan"), 4500.0], "defer", None),
+])
+def test_capacity_resolution_validates_explicit_snapshot_threshold(limits, method, event):
+    from futuris.core.resolution import CapacityExceedanceResolutionRuleV1, ResolutionNotReadyError
+    forecast = _forecast(evidence=[])
+    stamps = [forecast.as_of + timedelta(minutes=5 * i) for i in range(1, 289)]
+    observations = pd.DataFrame({"timestamp": stamps, "value": [4200.0] * 288})
+    snapshot = None if limits is None else pd.DataFrame({"capacity_limit": limits})
+    rule = CapacityExceedanceResolutionRuleV1()
+    if method == "defer":
+        with pytest.raises(ResolutionNotReadyError):
+            rule.resolve(forecast, observations, snapshot)
+    else:
+        result = rule.resolve(forecast, observations, snapshot)
+        assert result.resolution_method.value == method
+        assert result.event_occurred is event
+        assert result.resolution_rule_version == "rule:capacity_exceedance:v1.1"
+
+
+@pytest.mark.parametrize("include_middle, expected", [(False, "ambiguous"), (True, "automatic")])
+def test_capacity_resolution_counts_partial_final_cadence_bucket(include_middle, expected):
+    from futuris.core.resolution import OutcomeResolver
+    duration = timedelta(minutes=10, seconds=1)
+    forecast = _forecast(evidence=[], horizon=duration, expires_at=AS_OF + duration)
+    stamps = [forecast.as_of + timedelta(minutes=5), forecast.expires_at]
+    if include_middle:
+        stamps.insert(1, forecast.as_of + timedelta(minutes=10))
+    observations = pd.DataFrame({"timestamp": stamps, "value": [2000.0] * len(stamps)})
+    outcome = OutcomeResolver().resolve_forecast(forecast, observations)
+    assert outcome.resolution_method.value == expected
+    assert outcome.event_occurred is (False if include_middle else None)
+
+
+def test_capacity_resolution_defers_nonpositive_deserialized_window():
+    from futuris.core.resolution import OutcomeResolver, ResolutionNotReadyError
+    forecast = _forecast(evidence=[]).model_copy(update={"expires_at": AS_OF})
+    observations = pd.DataFrame({"timestamp": [AS_OF], "value": [2000.0]})
+    with pytest.raises(ResolutionNotReadyError, match="invalid forecast window"):
+        OutcomeResolver().resolve_forecast(forecast, observations)

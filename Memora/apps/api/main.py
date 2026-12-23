@@ -194,6 +194,23 @@ def _compile_wiki_for_shutdown() -> None:
 async def lifespan(app: FastAPI):
     # Validate required production environment variables
     validate_startup_config()
+    # Warm the Gemini client and TLS/DNS path off the request path. The first
+    # embedding call after a restart otherwise pays client build plus cold TLS.
+    if os.getenv("MEMORA_GEMINI_WARMUP", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        def _warm_gemini_embedding() -> None:
+            try:
+                from storage.vector.embedding import EmbeddingGenerator
+                result = EmbeddingGenerator.warm_gemini()
+                logger.info("gemini_embedding_warmup %s", result)
+            except Exception as exc:
+                logger.warning("gemini_embedding_warmup skipped (%s)", exc)
+
+        import threading
+        threading.Thread(
+            target=_warm_gemini_embedding,
+            name="memora-gemini-warmup",
+            daemon=True,
+        ).start()
     # Initialize database tables, vector connection, and event bus
     init_db()
     vector_adapter.connect()
