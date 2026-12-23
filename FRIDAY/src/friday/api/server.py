@@ -3483,6 +3483,7 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     # attached to the response metadata below (persist-begin / dispatch /
     # persist-finalize / total). Pure measurement — no behaviour change.
     from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized
     private_recall = history_intent(req.command)
     if private_recall and not private_recall_authorized.get():
         return JSONResponse(status_code=401, content={"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True}}, headers=_PRIVATE_HISTORY_HEADERS)
@@ -3553,7 +3554,7 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     try:
         from friday.api.activity_stream import emit
 
-        if not private_recall:
+        if not private_recall and owner_specialist_read_authorized.get() is not True:
             emit({
                 "type": "chat_command",
                 "command": (req.command or "")[:140],
@@ -3731,6 +3732,23 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         return bilingual_greeting_reply()
     if match_static_interfaces(raw_cmd):
         return static_interfaces_reply()
+    # Owner-authenticated specialist conversations use the discovered semantic
+    # catalogue before legacy generic dispatch. The model may propose a read,
+    # but cannot grant authority or turn an uncertain read into a task.
+    from friday.routing.specialist_semantic_planner import (
+        SpecialistSemanticPlanner, names_discovered_specialist,
+        owner_specialist_read_authorized,
+    )
+    if owner_specialist_read_authorized.get() is True and names_discovered_specialist(raw_cmd):
+        semantic = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
+            fleet_client, raw_cmd, owner_read_authorized=True,
+        )
+        # The semantic read path cannot authorize a new action. A separate
+        # trusted action workflow must validate any action proposal; do not
+        # let a model label alone fall back to generic dispatch.
+        semantic["metadata"]["fast_path"] = True
+        return semantic
+
     _read_plan = match_read_plan(raw_cmd)
     if _read_plan:
         return await reply_read_plan(fleet_client, _read_plan)
@@ -5649,8 +5667,22 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
         if request is None:
             return JSONResponse(status_code=401, content={"detail":"Owner key required for private history."}, headers=_PRIVATE_HISTORY_HEADERS)
         await _require_private_history_access(request, Response())
+    # A legacy token or keyless loopback cannot grant private owner evidence
+    # rights. Use the same explicit-owner check as private retained history.
+    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized, names_discovered_specialist
+    specialist_owner = False
+    if request is not None and names_discovered_specialist(req.message):
+        if private_recall:
+            specialist_owner = True
+        else:
+            try:
+                await _require_private_history_access(request, Response())
+                specialist_owner = True
+            except HTTPException:
+                pass
+    specialist_token = owner_specialist_read_authorized.set(specialist_owner)
     token = private_recall_authorized.set(private_recall)
-    headers = _PRIVATE_HISTORY_HEADERS if private_recall else None
+    headers = _PRIVATE_HISTORY_HEADERS if private_recall or specialist_owner else None
     try:
         try:
             result = await run_bounded(
@@ -5679,7 +5711,7 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
                 body = None
             if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
                 return JSONResponse(status_code=200, content=body, headers=headers)
-        if private_recall:
+        if private_recall or specialist_owner:
             if isinstance(result, Response):
                 for name, value in _PRIVATE_HISTORY_HEADERS.items():
                     result.headers[name] = value
@@ -5688,6 +5720,7 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
         return result
     finally:
         private_recall_authorized.reset(token)
+        owner_specialist_read_authorized.reset(specialist_token)
 
 
 # Browser vision requires an explicit owner session even on loopback:

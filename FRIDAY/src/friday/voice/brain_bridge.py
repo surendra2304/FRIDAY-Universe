@@ -816,14 +816,20 @@ class VoiceBrainBridge:
         else:
             # An answer is not a claim that an external action completed.
             state = "answered"
-        spoken = meta.get("spoken_summary") if state == "answered" else None
+        # A verified specialist read has evidence scope in the canonical reply.
+        # Do not replace it with a summary that can turn configured into active
+        # or stored into current. Keep the same words for the voice model.
+        specialist_evidence = (meta.get("read_only") is True and
+                               (bool(meta.get("read_endpoint")) or bool(meta.get("agent_results"))))
+        spoken = (meta.get("spoken_summary") if state == "answered" and not specialist_evidence else None)
         if not isinstance(spoken, str) or not spoken.strip():
             spoken = body["reply"]
         # TASK-FRD-014: a recall's spoken form must carry the fact.
         spoken = _recall_fact_guard(meta, state, spoken)
         return {"state": state, "spoken_reply": spoken[:6000],
                 "full_reply": body["reply"], "task_state": task_state,
-                "task_id": meta.get("task_id"), "completion_verified": False}
+                "task_id": meta.get("task_id"), "completion_verified": False,
+                "specialist_evidence": bool(specialist_evidence)}
 
 
 def build_voice_tools(bridge: VoiceBrainBridge | None = None,
@@ -847,7 +853,9 @@ def build_voice_tools(bridge: VoiceBrainBridge | None = None,
     @function_tool(name="execute_friday_task", description=(
         "Send the user's complete request to FRIDAY's canonical brain. REQUIRED for "
         "remembering/recalling preferences, sourced research, code build/test, video "
-        "draft/render/status/approval, and fleet status. Read spoken_reply faithfully; "
+        "draft/render/status/approval, fleet status, and factual existing-result reads of any specialist. "
+        "Read spoken_reply faithfully; configured is not observed serving, stored is not current, "
+        "and a request receipt is not completion. Never supply live numbers from memory; "
         "never turn pending/refused/failed/unconfirmed into success. Never upload or "
         "publish automatically; approval remains a separate owner action. "
         "If the result state is confirmation_required, nothing was submitted: ask "

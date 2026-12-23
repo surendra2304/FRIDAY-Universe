@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +19,20 @@ from friday.agent.specialist_read_contracts import (
     validate_read_plan,
     InvalidReadPlan,
 )
+
+# Set only by the authenticated HTTP ingress, reset at the end of its turn.
+owner_specialist_read_authorized = ContextVar("owner_specialist_read_authorized", default=False)
+
+
+def names_discovered_specialist(request: str) -> bool:
+    """Identity-only selector from the actual registered contracts.
+
+    No question or intent patterns; the model decides read/action/conversation.
+    Existing non-specialist conversational and local fast paths stay unchanged.
+    """
+    names = {x["capability_id"].split(".", 1)[0] for x in discover_read_capabilities()}
+    return any(re.search(r"(?<![\\w])" + re.escape(name) + r"(?![\\w])", request, re.I) for name in names)
+
 
 _SYSTEM = """You are the intent planner for FRIDAY's existing-result reads.
 Use the user's meaning, not a fixed vocabulary or exact question wording.

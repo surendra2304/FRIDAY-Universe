@@ -39,6 +39,8 @@ class TestSemanticSpecialistPlanner(unittest.IsolatedAsyncioTestCase):
             ("what is the current stratex balance", "stratex.demo_snapshot"),
             ("how much is in our paper wallet?", "stratex.demo_snapshot"),
             ("portfolio overview please", "stratex.demo_snapshot"),
+            ("Stratexలో balance ఎంత?", "stratex.demo_snapshot"),
+            ("ఇప్పుడు నా పేపర్ వాలెట్ విలువ ఎంత?", "stratex.demo_snapshot"),
             ("how's the channel been doing lately?", "vyralx.performance"),
             ("which models are available to you?", "inference.catalogue"),
             ("what did the research team conclude?", "intelx.latest_report"),
