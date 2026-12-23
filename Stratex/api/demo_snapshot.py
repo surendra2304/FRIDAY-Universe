@@ -41,7 +41,7 @@ def _balance(value: Any) -> bool:
         return False
 
 
-def _scorecard(now: datetime, count: int) -> dict[str, Any]:
+def _scorecard(now: datetime, count: int, venues: set[str]) -> dict[str, Any]:
     try:
         result = daemon_book.read_forward_scorecard()
         if result is None:
@@ -63,6 +63,8 @@ def _scorecard(now: datetime, count: int) -> dict[str, Any]:
                     return {"status": "UNAVAILABLE"}
                 venue, symbol = row.get("venue"), row.get("symbol")
                 if not isinstance(venue, str) or not venue.strip() or not isinstance(symbol, str) or not symbol.strip():
+                    return {"status": "UNAVAILABLE"}
+                if venue not in venues:
                     return {"status": "UNAVAILABLE"}
                 key = (venue, symbol)
                 if key in identities:
@@ -150,5 +152,5 @@ def read_demo_snapshot() -> dict[str, Any]:
         "observed_at": observed.isoformat(), "published_at": published.isoformat(),
         "balance": balance, "open_positions_count": count, "currency_basis": "USDT",
         "legacy_headline_count": legacy_count if _count(legacy_count) else None,
-        "scorecard": _scorecard(now, count), "ledger": _ledger(now),
+        "scorecard": _scorecard(now, count, set(venues)), "ledger": _ledger(now),
     }
