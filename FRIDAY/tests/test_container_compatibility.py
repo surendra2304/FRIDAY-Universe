@@ -72,11 +72,16 @@ def test_server_app_health_routes() -> None:
     # liveness report itself is unchanged and keeps process_liveness.
     assert data.get("evidence_class") == "capability_report"
     assert "observed_at" in data
-    # TASK-OBS-003: peers_mesh is now derived from observed mesh outcomes,
-    # not a hardcoded "connected" — a fresh process has none, so the honest
-    # value here is one of the non-claiming states (or "connected" only if
-    # this process has actually completed a peer call).
-    assert data.get("peers_mesh") in {"connected", "configured_unverified", "unavailable"}
+    # A readable local mesh configuration does not establish remote peer health.
+    assert data.get("peers_mesh") in {"config_verified", "unavailable"}
+    mesh = data["capabilities"]["peer_mesh"]
+    assert "remote peers not probed" in mesh["evidence"]
+    if data["peers_mesh"] == "config_verified":
+        assert mesh["state"] == "ok"
+        assert "detail" not in mesh
+    else:
+        assert mesh["state"] == "unknown"
+        assert mesh["detail"] == "MESH_UNAVAILABLE"
 
 
 def test_windows_friday_non_windows_safety() -> None:

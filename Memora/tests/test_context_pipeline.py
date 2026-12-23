@@ -4,6 +4,7 @@ Tests ContextBuilderService, ContextReranker, Token Budgeting, Policy Filtering,
 """
 from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
+import pytest
 
 from storage.relational.models import (
     NamespaceType,
@@ -18,7 +19,7 @@ from core.memory.graph_service import GraphService
 from core.memory.search_service import SearchResultItem
 from core.memory.context.reranker import ContextReranker
 from core.memory.context.budgeter import ContextBudgeter
-from core.memory.context.builder import ContextBuilderService
+from core.memory.context.builder import ContextBuilderService, ContextBundle
 
 def test_reranker_multi_factor_scoring(test_db):
     """
@@ -180,7 +181,30 @@ def test_api_v1_context_post_endpoint(client: TestClient, test_db):
     data = resp.json()
 
     assert data["target_agent"] == "nexus"
+    assert data["is_degraded"] is False
     assert data["memories_count"] >= 2
     assert "summary" in data
     assert data["graph_edges_count"] >= 1
     assert data["graph_edges"][0]["relationship_type"] == "depends_on"
+
+
+@pytest.mark.parametrize("degraded", [False, True])
+def test_api_context_preserves_builder_degradation(client, test_db, monkeypatch, degraded):
+    IdentityService.register_agent(test_db, "nexus")
+
+    def fixture_bundle(cls, **kwargs):
+        return ContextBundle(
+            bundle_id="fixture", query="fixture", target_agent="nexus",
+            total_tokens_estimated=0, token_budget_limit=1000,
+            summary="synthetic fallback" if degraded else "synthetic",
+            memories=[], graph_edges=[],
+            created_at=datetime.now(timezone.utc).isoformat(),
+            is_degraded=degraded,
+        )
+
+    monkeypatch.setattr(ContextBuilderService, "build_context_bundle", classmethod(fixture_bundle))
+    resp = client.post("/v1/context", json={"task_query": "fixture", "token_budget": 1000},
+                       headers={"X-Agent-Name": "nexus"})
+    assert resp.status_code == 200
+    assert resp.json()["is_degraded"] is degraded
+    assert resp.json()["memories_count"] == 0

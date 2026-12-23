@@ -7,6 +7,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from intelx.api.v1 import v1_router
+from intelx.api.latest_research import router as latest_research_router
 from routers.universal_crawler import router as universal_crawler_router
 from routers.predictive_threat_analyzer import router as predictive_threat_router
 from routers.dynamic_osint_collector import router as osint_collector_router
@@ -94,6 +95,7 @@ root_api_router.include_router(health_root_router)
 
 # Versioned API routes (/api/v1/...)
 root_api_router.include_router(v1_router)
+root_api_router.include_router(latest_research_router)
 
 # StrateX Direct Route (/v1/intelligence/research)
 root_api_router.include_router(stratex_root_router, prefix="/v1")
@@ -137,8 +139,15 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
 
     t0 = time.time()
     task_id = body.get("task_id", f"intelx_{int(time.time())}")
-    action = str(body.get("action", "research")).lower().strip()
+    action_value = body.get("action", "research")
+    action = action_value.lower().strip() if isinstance(action_value, str) else ""
     payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+
+    # Never let an unsupported instruction masquerade as a successful
+    # canonical lookup. The legacy research/query aliases are reads only;
+    # fresh research, recall and cancellation have their own explicit paths.
+    if action not in {"research", "query", "research_live", "research_recall", "cancel"}:
+        raise HTTPException(status_code=422, detail="Unsupported IntelX task action")
 
     sessionmaker = get_sessionmaker()
 
@@ -242,7 +251,14 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
 
     # 1. Action = Cancel
     if action == "cancel":
-        run_id = payload.get("run_id") or payload.get("task_id") or task_id
+        # The envelope's task_id identifies the cancellation request, not
+        # necessarily the research run that is to be cancelled.
+        raw_run_id = payload.get("run_id") if "run_id" in payload else (
+            payload.get("task_id") if payload is not body else None
+        )
+        if not isinstance(raw_run_id, str) or not raw_run_id.strip():
+            raise HTTPException(status_code=422, detail="cancel requires payload.run_id or payload.task_id")
+        run_id = raw_run_id.strip()
         async with sessionmaker() as session:
             stmt = select(ResearchRun).where(
                 (ResearchRun.id == run_id) | (ResearchRun.idempotency_key == run_id)
@@ -279,6 +295,10 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                         },
                     ),
                 }
+
+            # A missing run is not a research request. Match the existing
+            # cross-owner concealment response and never issue a success receipt.
+            raise HTTPException(status_code=404, detail="Research task not found")
 
     # 2. Action = Research / Query
     query = (

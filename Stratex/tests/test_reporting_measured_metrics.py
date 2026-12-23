@@ -260,3 +260,83 @@ def test_voice_summary_does_not_turn_no_trades_into_zero_pnl_performance():
     assert "unavailable" in voice.lower()
     assert "net profit of $0.00" not in voice.lower()
     assert "No single strategy could be confirmed" in voice
+
+
+def test_duplicate_terminal_ids_invalidate_report_metrics(tmp_path):
+    ledger = tmp_path / "trades.jsonl"
+    _write_jsonl(ledger, [
+        {"status": "CLOSED", "trade_id": "dup", "timestamp": "2026-09-10T00:00:00Z", "net_pnl": 5.0},
+        {"status": "CLOSED", "trade_id": "dup", "timestamp": "2026-09-10T00:00:00Z", "net_pnl": -1.0},
+    ])
+    start = datetime(2026, 9, 7, tzinfo=timezone.utc)
+    end = start + timedelta(days=7)
+    result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "missing.jsonl", mode="PAPER")
+    assert result["evidence_status"] == "INCOMPLETE"
+    assert result["ledger_status"] == "DUPLICATE_CLOSED_TRADES"
+    assert result["duplicate_closed_trade_rows"] == 1
+    assert result["closed_trade_count"] is None
+    assert result["net_pnl_dollars"] is None
+    assert result["strategy_breakdown"] == {}
+
+
+def test_cross_period_duplicate_only_poison_intersecting_trade_id(tmp_path):
+    ledger = tmp_path / "trades.jsonl"
+    _write_jsonl(ledger, [
+        {"status": "CLOSED", "trade_id": "dup", "timestamp": "2026-09-01T00:00:00Z", "net_pnl": 5.0},
+        {"status": "CLOSED", "trade_id": "dup", "timestamp": "2026-09-10T00:00:00Z", "net_pnl": 5.0},
+        {"status": "CLOSED", "trade_id": "unique", "timestamp": "2026-09-20T00:00:00Z", "net_pnl": 2.0},
+    ])
+    for day in (1, 10):
+        start = datetime(2026, 9, day, tzinfo=timezone.utc)
+        result = compute_period_metrics(start, start + timedelta(days=1), ledger_path=ledger, equity_path=tmp_path / "missing.jsonl", mode="PAPER")
+        assert result["ledger_status"] == "DUPLICATE_CLOSED_TRADES"
+        assert result["net_pnl_dollars"] is None
+    start = datetime(2026, 9, 20, tzinfo=timezone.utc)
+    result = compute_period_metrics(start, start + timedelta(days=1), ledger_path=ledger, equity_path=tmp_path / "missing.jsonl", mode="PAPER")
+    assert result["evidence_status"] == "MEASURED"
+    assert result["net_pnl_dollars"] == 2.0
+
+
+def test_duplicate_status_propagates_to_all_report_periods(tmp_path, monkeypatch):
+    ledger = tmp_path / "trades.jsonl"
+    row = {"status": "CLOSED", "trade_id": "dup", "timestamp": "2026-09-10T00:00:00Z", "net_pnl": 5.0}
+    _write_jsonl(ledger, [row, row])
+    monkeypatch.setenv("TRADING_MODE", "PAPER")
+    monkeypatch.setenv("PAPER_TRADE_LEDGER_FILE", str(ledger))
+    monkeypatch.setenv("PAPER_EQUITY_CURVE_FILE", str(tmp_path / "missing.jsonl"))
+    daily = DailyReportGenerator(reports_dir=str(tmp_path / "daily")).generate_daily_report("2026-09-10")
+    generator = PeriodicReportGenerator(base_reports_dir=str(tmp_path / "reports"))
+    weekly = generator.generate_weekly_report("2026-W37")
+    monthly = generator.generate_monthly_report("2026-09")
+    for result in (daily, weekly, monthly):
+        assert result["evidence_status"] == "INCOMPLETE"
+        assert result["data_quality"]["ledger_status"] == "DUPLICATE_CLOSED_TRADES"
+        assert "unavailable" in result["voice_summary"].lower()
+    assert daily["financial_metrics"]["net_pnl_dollars"] is None
+    assert weekly["metrics"]["total_trades"] is None
+    assert monthly["metrics"]["net_pnl_dollars"] is None
+
+def test_malformed_explicit_close_time_does_not_use_generic_timestamp(tmp_path):
+    ledger = tmp_path / "paper_fixture.jsonl"
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    for generic in ("2026-12-01T12:00:00Z", "2026-12-02T01:00:00Z"):
+        _write_jsonl(ledger, [{"status": "CLOSED", "net_pnl": 3.0, "closed_at": "broken", "timestamp": generic}])
+        result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "none", mode="PAPER")
+        assert result["ledger_status"] == "INCOMPLETE_CLOSED_TRADES"
+        assert result["closed_trade_count"] is None
+        assert result["net_pnl_dollars"] is None
+
+
+def test_notable_trade_uses_same_valid_close_alias_as_report(tmp_path):
+    ledger = tmp_path / "paper_fixture.jsonl"
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    _write_jsonl(ledger, [
+        {"status": "CLOSED", "net_pnl": 3.0, "closed_at": "broken",
+         "exit_timestamp": "2026-12-01T13:00:00+01:00", "timestamp": "2026-12-02T01:00:00Z"},
+        {"status": "CLOSED", "net_pnl": 1.0, "timestamp": "2026-12-01T17:00:00Z"},
+    ])
+    result = compute_period_metrics(start, end, ledger_path=ledger, equity_path=tmp_path / "none", mode="PAPER")
+    assert result["closed_trade_count"] == 2
+    assert result["largest_win"]["closed_at"] == "2026-12-01T12:00:00Z"

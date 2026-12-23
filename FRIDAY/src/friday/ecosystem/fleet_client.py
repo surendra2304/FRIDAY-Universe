@@ -419,6 +419,7 @@ class FleetClient:
         self.stratex_key = configured_key("stratex_api_key")
         self.intelx_url = configured_url("intelx_url", "")
         self.intelx_key = configured_key("intelx_api_key")
+        self.intelx_owner_read_key = os.getenv("FRIDAY_INTELX_API_KEY", "").strip()
         self.futuris_url = configured_url("futuris_url", "")
         self.futuris_local_url = os.getenv("FRIDAY_FUTURIS_LOCAL_URL", "").rstrip("/")
         self.futuris_key = configured_key("futuris_api_key")

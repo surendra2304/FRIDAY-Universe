@@ -7,6 +7,7 @@ import asyncio
 import json
 import mimetypes
 import os
+import re
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
@@ -50,6 +51,23 @@ def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
+
+
+_LOG_TIMESTAMP_RE = re.compile(
+    r"^(?P<bracket>\[)?(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"
+    r"(?:[.,]\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})?)(?(bracket)\]|(?=\s|$))"
+)
+
+
+def _parse_log_timestamp(line: str) -> datetime | None:
+    """Parse a complete leading ISO/native Forge timestamp, never a date alone."""
+    match = _LOG_TIMESTAMP_RE.match(line)
+    if match is None:
+        return None
+    try:
+        return datetime.fromisoformat(match.group("timestamp").replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 logger = get_logger("api.tasks")
@@ -108,6 +126,7 @@ _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
 _running_tasks_guard = asyncio.Lock()
+_active_execution_tasks: set[asyncio.Task] = set()
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
 # Excess submissions wait on this semaphore instead of an unbounded worker pool.
@@ -125,7 +144,14 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        runner = asyncio.current_task()
+        if runner is not None:
+            _active_execution_tasks.add(runner)
+        try:
+            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        finally:
+            if runner is not None:
+                _active_execution_tasks.discard(runner)
 
 
 async def _run_task_body(
@@ -258,12 +284,9 @@ async def execution_queue_status() -> dict[str, Any]:
     for tid, task_obj in list(_running_tasks.items()):
         if task_obj.done():
             continue
-        # A task holding a slot is "running"; one blocked on the semaphore has
-        # not started its body yet. asyncio cannot tell us which directly, so we
-        # ask the coroutine for its current frame name.
-        coro = task_obj.get_coro()
-        frames = getattr(coro, "cr_frame", None)
-        if frames is not None and frames.f_code.co_name == "_run_task_body":
+        # The supervisor owns the semaphore slot. Its outer coroutine
+        # frame never becomes the awaited body's frame.
+        if task_obj in _active_execution_tasks:
             running.append(tid)
         else:
             waiting.append(tid)
@@ -629,10 +652,6 @@ async def get_task_logs(
     store: StateStore = Depends(get_state_store),
 ) -> TaskLogsResponse:
     """Retrieve structured execution and build logs from task sandbox."""
-    paths = workspace_manager.get_workspace_paths(task_id)
-    if not paths or not paths.logs.exists():
-        return TaskLogsResponse(task_id=task_id, total_lines=0, logs=[])
-
     # `since_timestamp` used to be accepted and then ignored entirely.
     parsed_since = None
     if since_timestamp:
@@ -644,7 +663,11 @@ async def get_task_logs(
                 detail=f"Invalid since_timestamp '{since_timestamp}'; expected ISO-8601.",
             )
 
-    log_files = list(paths.logs.glob("*.log"))
+    paths = workspace_manager.get_workspace_paths(task_id)
+    if not paths or not paths.logs.exists():
+        return TaskLogsResponse(task_id=task_id, total_lines=0, logs=[])
+
+    log_files = sorted(paths.logs.glob("*.log"), key=lambda path: path.name)
     entries: list[LogEntry] = []
 
     for lf in log_files:
@@ -671,20 +694,7 @@ async def get_task_logs(
                 # Only apply the timestamp filter when the line actually carries a
                 # parseable timestamp; lines without one are kept (they cannot be
                 # proven stale) but reported as timestamp=None.
-                entry_ts = None
-                head = line[:64]
-                for fmt in ("%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z",
-                            "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
-                    try:
-                        entry_ts = datetime.strptime(head[: len(fmt) + 12], fmt)
-                        break
-                    except ValueError:
-                        continue
-                if entry_ts is None:
-                    try:
-                        entry_ts = datetime.fromisoformat(head.split(" ")[0].rstrip(","))
-                    except ValueError:
-                        entry_ts = None
+                entry_ts = _parse_log_timestamp(line)
 
                 if (
                     parsed_since is not None
@@ -703,12 +713,34 @@ async def get_task_logs(
         except Exception:
             pass
 
+    # Undated lines remain explicitly unknown and never outrank recent dated evidence.
+    # The file/line order is preserved for equal timestamps.
+    entries.sort(
+        key=lambda entry: (
+            entry.timestamp is not None,
+            _as_utc(datetime.fromisoformat(entry.timestamp))
+            if entry.timestamp is not None else datetime.min.replace(tzinfo=UTC),
+        )
+    )
     selected = entries[-tail_lines:] if len(entries) > tail_lines else entries
     return TaskLogsResponse(
         task_id=task_id,
         total_lines=len(entries),
         logs=selected,
     )
+
+
+def _contained_regular_file(root, candidate):
+    """Resolve an existing regular file without escaping its task directory."""
+    try:
+        root = canonical_path(root)
+        target = canonical_path(candidate)
+        target.relative_to(root)
+        if target == root or not target.is_file():
+            return None
+        return target
+    except (OSError, ValueError, RuntimeError):
+        return None
 
 
 @tasks_router.get(
@@ -735,14 +767,14 @@ async def inspect_task(
         # Inspect created project files
         if paths.project.exists():
             for f in paths.project.glob("**/*"):
-                if f.is_file():
+                if (target := _contained_regular_file(paths.project, f)) is not None:
                     try:
-                        content = f.read_text(encoding="utf-8", errors="ignore")
+                        content = target.read_text(encoding="utf-8", errors="ignore")
                         lines = len(content.splitlines())
                         files_created.append(
                             FileInspection(
                                 path=str(f.relative_to(paths.project)),
-                                size_bytes=f.stat().st_size,
+                                size_bytes=target.stat().st_size,
                                 lines_count=lines,
                             )
                         )
@@ -756,15 +788,17 @@ async def inspect_task(
         # Inspect artifacts
         if paths.artifacts.exists():
             for art in paths.artifacts.glob("*"):
-                if art.is_file():
+                if _contained_regular_file(paths.artifacts, art) is not None:
                     artifacts_list.append(art.name)
 
         # Inspect verification reports
-        report_file = paths.artifacts / "completion_report.json"
-        if report_file.exists():
+        report_file = _contained_regular_file(paths.artifacts, paths.artifacts / "completion_report.json")
+        if report_file is not None:
             try:
                 data = json.loads(report_file.read_text(encoding="utf-8"))
-                verification_summary = data.get("verification_summary", {})
+                summary = data.get("verification_summary") if isinstance(data, dict) else None
+                if isinstance(summary, dict):
+                    verification_summary = summary
             except Exception:
                 pass
 
@@ -798,7 +832,7 @@ async def list_task_artifacts(
 
     results = []
     for art in paths.artifacts.glob("*"):
-        if art.is_file():
+        if (target := _contained_regular_file(paths.artifacts, art)) is not None:
             mime, _ = mimetypes.guess_type(art.name)
             results.append(
                 ArtifactResponse(
@@ -807,8 +841,8 @@ async def list_task_artifacts(
                     name=art.name,
                     path=str(art),
                     file_type=mime or "application/octet-stream",
-                    size_bytes=art.stat().st_size,
-                    created_at=datetime.fromtimestamp(art.stat().st_ctime),
+                    size_bytes=target.stat().st_size,
+                    created_at=datetime.fromtimestamp(target.stat().st_ctime),
                 )
             )
 
@@ -874,7 +908,7 @@ _PREVIEW_INDEX_CANDIDATES = ("index.html", "index.htm")
 def _preview_verification_state(paths) -> str:
     """Return "present" when the task has a verification report on disk."""
     report = paths.artifacts / "verification_report.json"
-    return "present" if report.is_file() else "absent"
+    return "present" if _contained_regular_file(paths.artifacts, report) is not None else "absent"
 
 
 def _serve_preview_file(task_id: str, paths, relative_path: str) -> FileResponse:

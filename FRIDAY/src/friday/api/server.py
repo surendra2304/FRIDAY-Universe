@@ -973,6 +973,17 @@ async def _require_origin_gate(request: Request) -> None:
         )
 
 
+def _explicit_private_owner(request: Request) -> bool:
+    """Compare only the explicit owner credential; legacy control tokens are not proof."""
+    expected = _control_secret()
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    return bool(supplied and _control_secret_is_usable(expected)
+                and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")))
+
+
 async def _require_control_access(request: Request) -> None:
     """Authorise a control HTTP request.
 
@@ -1416,23 +1427,33 @@ def _probe_disk() -> tuple[float | None, str, bool]:
 
 
 def _peers_mesh_state() -> str:
-    """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
+    """Inspect the local mesh configuration, never report peer connectivity.
 
-    "connected" is earned only by evidence: at least one mesh outcome in a
-    COMPLETED/SUCCESS state recorded by this process (the live mesh reported
-    CONFIGURED-BUT-UNVERIFIED with zero observed peer responses while /health
-    claimed "connected" unconditionally). A configured mesh with no observed
-    peer outcome reports "configured_unverified"; a mesh that cannot even be
-    inspected reports "unavailable". Never a hardcoded claim.
+    Mesh.status() exposes peer contract fields and the transport class name.
+    Readable configuration is "config_verified"; unavailable or malformed
+    configuration is "unavailable". Neither proves a remote peer responded,
+    regardless of historical outcome counts.
     """
     try:
         mesh_status = get_mesh().status()
     except Exception:
         return "unavailable"
-    peers = mesh_status.get("peers") or []
-    if not peers:
+    if not isinstance(mesh_status, dict):
         return "unavailable"
-    if not mesh_status.get("transport"):
+    peers = mesh_status.get("peers")
+    transport = mesh_status.get("transport")
+    if not isinstance(transport, str) or not transport.strip():
+        return "unavailable"
+    if not isinstance(peers, list) or not peers:
+        return "unavailable"
+    if any(
+        not isinstance(peer, dict)
+        or not isinstance(peer.get("name"), str)
+        or not peer["name"].strip()
+        or not isinstance(peer.get("base_url"), str)
+        or not peer["base_url"].strip()
+        for peer in peers
+    ):
         return "unavailable"
     return "config_verified"
 
@@ -1445,8 +1466,8 @@ async def health_check() -> JSONResponse:
     The report's import checks become capabilities.orchestration (evidence:
     import/liveness only — that is all they prove); the memory backend,
     database, disk and environment are probed live, exactly as /ready
-    probes them. peer_mesh is optional: its provenance is the observed
-    in-process mesh outcomes (REL-004 §6 Q1), never a live peer probe.
+    probes them. peer_mesh is optional: its provenance is readable local
+    mesh configuration only, never a live peer probe.
     Top-level status is derived per §2.2 rule 1 (ok iff every required
     capability/dependency is ok, else degraded) and HTTP follows it
     (200 iff ok, else 503). Existing fields (overall, checks, peers_mesh,
@@ -1511,12 +1532,12 @@ async def health_check() -> JSONResponse:
     mesh_state = _peers_mesh_state()
     if mesh_state == "config_verified":
         peer_mesh = _capability_entry(
-            "ok", "mesh config verified: URL and peer list readable"
+            "ok", "mesh config verified: URL and peer list readable; remote peers not probed"
         )
     else:  # "unavailable" — the mesh cannot even be inspected.
         peer_mesh = _capability_entry(
             "unknown",
-            "mesh status not inspectable in-process (no URL or peers)",
+            "mesh configuration missing, malformed or not inspectable in-process; remote peers not probed",
             "MESH_UNAVAILABLE",
         )
 
@@ -3303,6 +3324,10 @@ def _chat_timeout_seconds() -> float:
 @app.post("/api/command")
 async def execute_command(req: CommandRequest, _: None = Depends(_require_control_access), *, boss_verified: bool = True) -> Any:
     """Execute a text command with PC, Android, and live 8-Agent execution."""
+    from friday.agent.owner_research_read import match_owner_research_plan
+    if match_owner_research_plan(req.command) is not None:
+        return {"reply": "Use owner-authenticated chat for stored research results. No task was dispatched.",
+                "metadata": {"success": False, "read_only": True, "fast_path": True}}
     # The console is origin-gated + control-token protected: a valid token
     # IS the owner key (A14). Voice/remote surfaces call _dispatch_command
     # with boss_verified=False and must authorize separately.
@@ -3463,6 +3488,11 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     """The command router itself; :func:`execute_command` maps its result to HTTP."""
     raw_cmd = (command or "").strip()
     cmd = raw_cmd.lower()
+
+    from friday.agent.owner_research_read import match_owner_research_plan
+    if match_owner_research_plan(raw_cmd) is not None:
+        return {"reply": "Use owner-authenticated chat for stored research results. No task was dispatched.",
+                "metadata": {"success": False, "read_only": True, "fast_path": True}}
 
     # Reject direct prompt-injection attempts before any fast path or agent
     # execution. The response names the reason so clients can distinguish a
@@ -5371,7 +5401,7 @@ def _memory_consolidation_intent(cmd: str) -> bool:
 
 
 @app.post("/api/chat")
-async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access), request: Request = None) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
 
     Owner decision (2026-11-10 IST) made the chat surface public and keyless —
@@ -5400,6 +5430,21 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     non-empty ``reply`` as 200. Security refusals (403) and hard crashes (500)
     keep their status codes, and /api/command's pinned contract is untouched.
     """
+    from friday.agent.owner_research_read import match_owner_research_plan, reply_owner_research_plan
+    plan = match_owner_research_plan(req.message)
+    if plan is not None:
+        headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+        if request is None or not _explicit_private_owner(request):
+            return JSONResponse(status_code=401, content={"reply": "Use owner-authenticated chat for stored research results.", "metadata": {"success": False, "read_only": True}}, headers=headers)
+        from friday.security.production_security import ProductionSecurityManager
+        # Match the existing signatures without logging private owner text.
+        detected = any(re.search(pattern, req.message) for pattern in ProductionSecurityManager.INJECTION_PATTERNS)
+        if detected or _is_destructive(req.message.lower()):
+            return JSONResponse(status_code=403, content={"reply": "Read-only request blocked. No task was dispatched.", "metadata": {"success": False, "read_only": True}}, headers=headers)
+        result = await reply_owner_research_plan(fleet_client, plan)
+        if not _explicit_private_owner(request):
+            return JSONResponse(status_code=401, content={"reply": "Owner authentication changed during the read.", "metadata": {"success": False, "read_only": True}}, headers=headers)
+        return JSONResponse(content=result, headers=headers)
     result = await execute_command(CommandRequest(command=req.message), boss_verified=False)
     if isinstance(result, Response) and result.status_code == 502:
         try:
@@ -5438,6 +5483,14 @@ async def voice_endpoint(websocket: WebSocket) -> None:
 
             if event_type in ("voice_command", "command"):
                 cmd_text = data.get("command", "").strip()
+                from friday.agent.owner_research_read import match_owner_research_plan
+                if match_owner_research_plan(cmd_text) is not None:
+                    await websocket.send_json({
+                        "type": "voice_reply", "command": "[read-only request]",
+                        "reply": "Use owner-authenticated chat for stored research results. No task was dispatched.",
+                        "metadata": {"success": False, "read_only": True, "fast_path": True},
+                    })
+                    continue
                 logger.info(f"Received WS voice command: '{cmd_text}'")
                 if cmd_text:
                     # LATENCY FIX (2026-11-13): measure the real server-side
