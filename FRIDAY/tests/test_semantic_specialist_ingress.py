@@ -115,3 +115,27 @@ def test_real_chat_ingress_never_dispatches_model_action_or_ambiguous_plan():
             assert response.json()["metadata"]["action_authorized"] is False
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_explicit_no_call_veto_precedes_semantic_model():
+    from friday.api import server
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    class ForbiddenModel:
+        def generate(self, *args, **kwargs):
+            raise AssertionError("no-call request reached model")
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=ForbiddenModel())), \
+             patch.object(server, "fleet_client", object()):
+            response = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                                   json={"message": "Show Stratex balance without contacting it."})
+        assert response.status_code == 200, response.text
+        assert "No task was dispatched" in response.json()["reply"]
+        assert response.json()["metadata"]["success"] is False
+    finally:
+        server.app.dependency_overrides.pop(control, None)

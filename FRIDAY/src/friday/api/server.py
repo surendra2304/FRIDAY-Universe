@@ -3732,6 +3732,12 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         return bilingual_greeting_reply()
     if match_static_interfaces(raw_cmd):
         return static_interfaces_reply()
+    # Preserve a prior deterministic no-call/security refusal before the model
+    # sees an intent. It is a safety veto, not the new intent-selection path.
+    _read_plan = match_read_plan(raw_cmd)
+    if _read_plan and not _read_plan.get("allowed"):
+        return await reply_read_plan(fleet_client, _read_plan)
+
     # Owner-authenticated specialist conversations use the discovered semantic
     # catalogue before legacy generic dispatch. The model may propose a read,
     # but cannot grant authority or turn an uncertain read into a task.
@@ -3749,7 +3755,6 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         semantic["metadata"]["fast_path"] = True
         return semantic
 
-    _read_plan = match_read_plan(raw_cmd)
     if _read_plan:
         return await reply_read_plan(fleet_client, _read_plan)
 
