@@ -1416,23 +1416,33 @@ def _probe_disk() -> tuple[float | None, str, bool]:
 
 
 def _peers_mesh_state() -> str:
-    """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
+    """Inspect the local mesh configuration, never report peer connectivity.
 
-    "connected" is earned only by evidence: at least one mesh outcome in a
-    COMPLETED/SUCCESS state recorded by this process (the live mesh reported
-    CONFIGURED-BUT-UNVERIFIED with zero observed peer responses while /health
-    claimed "connected" unconditionally). A configured mesh with no observed
-    peer outcome reports "configured_unverified"; a mesh that cannot even be
-    inspected reports "unavailable". Never a hardcoded claim.
+    Mesh.status() exposes peer contract fields and the transport class name.
+    Readable configuration is "config_verified"; unavailable or malformed
+    configuration is "unavailable". Neither proves a remote peer responded,
+    regardless of historical outcome counts.
     """
     try:
         mesh_status = get_mesh().status()
     except Exception:
         return "unavailable"
-    peers = mesh_status.get("peers") or []
-    if not peers:
+    if not isinstance(mesh_status, dict):
         return "unavailable"
-    if not mesh_status.get("transport"):
+    peers = mesh_status.get("peers")
+    transport = mesh_status.get("transport")
+    if not isinstance(transport, str) or not transport.strip():
+        return "unavailable"
+    if not isinstance(peers, list) or not peers:
+        return "unavailable"
+    if any(
+        not isinstance(peer, dict)
+        or not isinstance(peer.get("name"), str)
+        or not peer["name"].strip()
+        or not isinstance(peer.get("base_url"), str)
+        or not peer["base_url"].strip()
+        for peer in peers
+    ):
         return "unavailable"
     return "config_verified"
 
@@ -1445,8 +1455,8 @@ async def health_check() -> JSONResponse:
     The report's import checks become capabilities.orchestration (evidence:
     import/liveness only — that is all they prove); the memory backend,
     database, disk and environment are probed live, exactly as /ready
-    probes them. peer_mesh is optional: its provenance is the observed
-    in-process mesh outcomes (REL-004 §6 Q1), never a live peer probe.
+    probes them. peer_mesh is optional: its provenance is readable local
+    mesh configuration only, never a live peer probe.
     Top-level status is derived per §2.2 rule 1 (ok iff every required
     capability/dependency is ok, else degraded) and HTTP follows it
     (200 iff ok, else 503). Existing fields (overall, checks, peers_mesh,
@@ -1511,12 +1521,12 @@ async def health_check() -> JSONResponse:
     mesh_state = _peers_mesh_state()
     if mesh_state == "config_verified":
         peer_mesh = _capability_entry(
-            "ok", "mesh config verified: URL and peer list readable"
+            "ok", "mesh config verified: URL and peer list readable; remote peers not probed"
         )
     else:  # "unavailable" — the mesh cannot even be inspected.
         peer_mesh = _capability_entry(
             "unknown",
-            "mesh status not inspectable in-process (no URL or peers)",
+            "mesh configuration missing, malformed or not inspectable in-process; remote peers not probed",
             "MESH_UNAVAILABLE",
         )
 

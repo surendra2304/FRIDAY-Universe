@@ -14,8 +14,7 @@ peers_mesh="connected" as a constant.
 
 These tests pin the honest contract:
 - `status` is the report's computed overall verdict, never a constant.
-- `peers_mesh` is "connected" only when this process has actually recorded
-  a completed mesh outcome; otherwise it says what is true instead.
+- `peers_mesh` reports readable local configuration only, not current peer liveness.
 - TASK-REL-067 (REL-004 §2.2/§3): `status` now uses the contract
   vocabulary ok/degraded (never "healthy"), and HTTP is 200 iff ok else
   503. `overall` keeps the report's own "healthy"/"degraded" values.
@@ -75,20 +74,20 @@ def test_health_status_healthy_when_report_healthy() -> None:
     assert data["service"] == "friday_core"
 
 
-def test_peers_mesh_connected_only_with_completed_outcome() -> None:
+def test_peers_mesh_local_config_verified_with_historical_completed_outcome() -> None:
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"COMPLETED": 3}}
+        {"peers": [{"name": "inference", "base_url": "http://fixture.invalid"}], "transport": "HttpTransport", "state_counts": {"COMPLETED": 3}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
-        assert _peers_mesh_state() == "connected"
+        assert _peers_mesh_state() == "config_verified"
 
 
-def test_peers_mesh_configured_but_unverified_without_outcomes() -> None:
+def test_peers_mesh_local_config_verified_without_completed_outcomes() -> None:
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"UNVERIFIED": 2}}
+        {"peers": [{"name": "inference", "base_url": "http://fixture.invalid"}], "transport": "HttpTransport", "state_counts": {"UNVERIFIED": 2}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
-        assert _peers_mesh_state() == "configured_unverified"
+        assert _peers_mesh_state() == "config_verified"
 
 
 def test_peers_mesh_unavailable_when_mesh_uninspectable() -> None:
