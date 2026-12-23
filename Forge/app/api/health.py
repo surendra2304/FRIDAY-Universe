@@ -175,7 +175,24 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 _close_probe_connection()
                 conn = None
         if conn is None:
-            conn = _open_probe_connection(manager)
+            # A refused or stalled logon must not raise out of the probe: the
+            # caller would skip the worker and /health would never get a cache.
+            try:
+                conn = _open_probe_connection(manager)
+            except Exception as exc:  # noqa: BLE001 - record and retry next cycle
+                error = type(exc).__name__
+                logger.warning("Forge liveness database probe failed: %s", error)
+                result = {
+                    "state": False,
+                    "evidence": f"SELECT 1 failed ({error})",
+                    "checked_at": time.monotonic(),
+                    "observed_at": observed_at,
+                    "detail": "DATABASE_UNREACHABLE",
+                    "error": error,
+                }
+                if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+                    _LAST_PROBE = result
+                return
             _PROBE_CONNECTION = conn
 
         try:
