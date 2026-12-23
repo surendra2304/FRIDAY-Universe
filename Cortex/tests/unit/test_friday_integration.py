@@ -779,3 +779,35 @@ def test_tenant_bound_friday_identity_cannot_read_another_tenant(path, monkeypat
         mock_db.execute.assert_not_awaited()
     finally:
         app.dependency_overrides.clear()
+
+@pytest.mark.parametrize(("payload", "event_type", "expected"), [
+    ({"error_message": "TIMEOUT connecting"}, "error.service", "timeout"),
+    ({"error_message": 42, "message": "SQL unavailable"}, "error.service", "Database error"),
+    ({"error_message": {"detail": "timeout"}}, "error.service", "Unclassified"),
+    ({"message": None}, "error.service", "Unclassified"),
+    ({"ticket": "INC-401"}, "error.service", "Unclassified"),
+    ({"status_code": 401}, "error.service", "Authentication failure"),
+    (["historical", "invalid"], "error.service", "Unclassified"),
+    (42, "error.TIMEOUT", "timeout"),
+])
+def test_friday_incidents_malformed_payload_does_not_hide_other_records(monkeypatch, payload, event_type, expected):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    mock_db = _mock_db_empty()
+    first = SimpleNamespace(id="bad", type=event_type, data=payload,
+                            occurred_at=datetime.now(UTC), site_id="site", tenant_id="tenant_test")
+    second = SimpleNamespace(id="good", type="error.service", data={"message": "memory pressure"},
+                             occurred_at=datetime.now(UTC), site_id="site", tenant_id="tenant_test")
+    mock_db.execute.return_value.scalars.return_value.all.return_value = [first, second]
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        response = client.get("/v1/friday/incidents")
+        assert response.status_code == 200, response.text
+        rows = response.json()
+        assert [row["incident_id"] for row in rows] == ["bad", "good"]
+        assert expected.lower() in rows[0]["root_cause_hypothesis"].lower()
+        assert rows[0]["raw_data"] == (payload if isinstance(payload, dict) else {})
+        assert "memory pressure" in rows[1]["root_cause_hypothesis"].lower()
+    finally:
+        app.dependency_overrides.clear()

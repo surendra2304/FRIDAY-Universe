@@ -319,16 +319,25 @@ def _infer_severity(event_type: str) -> str:
 
 def _hypothesise_root_cause(event_data: dict, event_type: str) -> str:
     """Produces a deterministic root-cause hypothesis from event signals."""
-    error_msg = event_data.get("error_message") or event_data.get("message", "")
-    if "timeout" in error_msg.lower() or "timeout" in event_type:
+    # Historical event payloads may contain null, structured, or numeric
+    # message fields. Only actual text is diagnostic evidence; an unrelated
+    # identifier containing "401" must not imply authentication failure.
+    error_msg = next(
+        (value.casefold() for key in ("error_message", "message")
+         if isinstance((value := event_data.get(key)), str) and value.strip()),
+        "",
+    )
+    event_kind = event_type.casefold()
+    http_status = event_data.get("http_status", event_data.get("status_code"))
+    if "timeout" in error_msg or "timeout" in event_kind:
         return "Likely upstream service timeout or database connection pool exhaustion."
-    if "memory" in error_msg.lower():
+    if "memory" in error_msg:
         return "Memory pressure detected — possible leak in long-running worker process."
-    if "auth" in error_msg.lower() or "401" in str(event_data):
+    if "auth" in error_msg or http_status in (401, "401"):
         return "Authentication failure — expired credentials or misconfigured OIDC issuer."
-    if "stripe" in event_type or "payment" in event_type:
+    if "stripe" in event_kind or "payment" in event_kind:
         return "Payment pipeline issue — check Stripe webhook delivery logs and idempotency keys."
-    if "db" in error_msg.lower() or "sql" in error_msg.lower():
+    if "db" in error_msg or "sql" in error_msg:
         return "Database error — inspect Alembic migration state and connection pool metrics."
     return f"Unclassified failure in '{event_type}'. Review distributed trace and worker logs."
 
@@ -623,7 +632,8 @@ async def friday_incidents(
 
     incidents: list[Incident] = []
     for ev in events:
-        data = dict(ev.data or {})
+        # Keep a malformed historical record visible without inventing a payload.
+        data = dict(ev.data) if isinstance(ev.data, dict) else {}
         incidents.append(
             Incident(
                 incident_id=ev.id,
