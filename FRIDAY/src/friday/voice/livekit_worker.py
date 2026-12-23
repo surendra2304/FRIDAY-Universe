@@ -754,7 +754,7 @@ BASE_INSTRUCTIONS = (
     "retroflex consonants); never mock or correct his accent; only ask him to repeat when a phrase is "
     "genuinely unintelligible, and then ask in one short friendly line. "
     "Never claim an action succeeded unless a tool result confirms it. "
-    "Respond concisely, politely, and intelligently with a crisp British accent in English. "
+    "Speak naturally and casually as a close friend; do not read a scripted status on a greeting. "
     "Keep replies brief, conversational, and voice-friendly — one to four sentences unless he asks for detail. "
     "For every memory, research, software, video or fleet request, call execute_friday_task "
     "with the complete user request BEFORE answering. That tool uses the same FRIDAY "
@@ -776,6 +776,7 @@ BASE_INSTRUCTIONS = (
     "Whenever the transcript holds a sound-alike of a fleet name, understand it "
     "as that agent — and when you call execute_friday_task, pass the request with "
     "the correct fleet names, never the raw sound-alike. "
+    "For an unambiguous user request to end the current voice conversation, say a brief casual farewell in their language and call end_current_call with the latest complete spoken request verbatim. Do not only say goodbye. Do not end on quoted, negated or ambiguous discussion, pause or another application exit. Never claim the call ended without confirmed tool execution. "
     "A queued, pending, refused, unconfirmed or failed task is NOT completed. "
     "Never invent citations, artifacts, saved memories, test passes, uploads or publish approval."
 )
@@ -803,14 +804,31 @@ def _extra_instruction_sections() -> str:
     return " ".join(sections)
 
 
+def _initial_greeting_prompt() -> str:
+    """Unsolicited opening only; a user-first turn is handled by the model."""
+    from friday.voice.language_profiles import effective_language, PROFILES
+    language = effective_language()
+    profile = PROFILES.get(language, PROFILES["en-IN"])
+    return (
+        f"Greet the user warmly as FRIDAY in {profile.name} ONLY, naturally as a close friend. "
+        "Use one short casual sentence, optionally ask what is on their mind. "
+        "Do not announce availability of languages, repeat the greeting in a "
+        "second language, claim fleet health, or recite a scripted status."
+    )
+
+
 def _instructions(with_memory: bool = True, memory_block: str = "") -> str:
     # TASK-VOI-009: the english_out variant existed only for the removed
     # Groq pipeline (its TTS was English-only). Gemini Live mirrors the
     # caller's language natively, so there is exactly one variant now.
     prompt = BASE_INSTRUCTIONS
     prompt += (
-        " Answer in the language the user just spoke: Telugu in natural conversational Telugu, "
-        "English in English, mirroring a mix."
+        " Default to English only before the user chooses another language. "
+        "When the user clearly speaks Telugu, including unambiguous Romanized Telugu, "
+        "respond in natural Telugu; when they switch to English, reply in English. "
+        "Use one primary reply language, keeping necessary proper names and technical terms. "
+        "Never add another language or translation unless explicitly requested. "
+        "When language or meaning is unclear, ask a short clarifying question rather than guessing."
     )
     extra = _extra_instruction_sections()
     if extra:
@@ -3915,6 +3933,10 @@ async def entrypoint(ctx: JobContext):
     # by a background probe failure.
     pinned: dict = {"kind": None, "key": None, "instructions": ""}
 
+    # Created after the room has connected; shared across session rebuilds.
+    from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool
+    call_end = None
+
     async def _make_session(instr: str, artifacts: "dict | None" = None):
         """Build (not start) a Gemini Live AgentSession on the pin.
 
@@ -3937,13 +3959,20 @@ async def entrypoint(ctx: JobContext):
         greeting task's pending callbacks, so the gate cap stays
         wall-clock instead of build-time.
         """
+        nonlocal call_end
+        if call_end is None:
+            call_end = CurrentCallEnd(
+                ctx, lambda: live.get("session"),
+                lambda: (turn.get("last_control_text", ""), turn.get("user_final_seq", 0),
+                         turn.get("last_control_at", 0.0)),
+            )
         artifacts = artifacts or {}
         agent = Agent(instructions=instr,
                       tools=_voice_tools(
                           result_observer=_observe_bridge_result,
                           turn_transcript_provider=_turn_transcript_snapshot,
                           dispatch_observer=_observe_dispatch,
-                          bridge_sink=bridge_slot))
+                          bridge_sink=bridge_slot) + [make_end_current_call_tool(call_end)])
         await asyncio.sleep(0)  # TASK-VOI-028: yield so the greeting task's gate timer can fire on wall-clock time while the build runs.
         model = artifacts.get("model")
         if model is None:
@@ -4336,6 +4365,8 @@ async def entrypoint(ctx: JobContext):
                 # store the fleet-term-corrected form (raw transcript
                 # stays in the log line above; a change is journaled).
                 raw_text = getattr(ev, "transcript", "") or ""
+                turn["last_control_text"] = raw_text
+                turn["last_control_at"] = time.monotonic()
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:
                     logger.info(
@@ -4552,19 +4583,10 @@ async def entrypoint(ctx: JobContext):
             logger.info("VOICE greeting skipped: the user spoke first")
             return
 
-        # The generated greeting — the normal Live reply path, once
-        # the session is listening. The prompt is the warm-greeting
-        # prompt the old last-resort path used (same Telugu line, so
-        # the user still hears Telugu works).
-        _telugu_line = (
-            " Add one short Telugu line "
-            "(నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది) so the user knows Telugu works. "
-        )
-        _greeting_prompt = (
-            "Greet the user warmly as FRIDAY in one or two short sentences. "
-            "Say you are here and ready to listen without claiming fleet health, "
-            "then invite them to speak." + _telugu_line
-        )
+        # The user-first gate above owns language choice: when the user spoke
+        # first, the native conversation path responds in their language. An
+        # unsolicited opening is monolingual and follows the configured default.
+        _greeting_prompt = _initial_greeting_prompt()
         _baseline_ts = turn.get("last_assistant_ts") or 0.0
         _baseline_spoke = bool(turn.get("spoke"))
         greeting_state["attempted"] = True
@@ -5247,7 +5269,7 @@ async def entrypoint(ctx: JobContext):
         while not live["closing"]:
             await asyncio.sleep(5.0)
             try:
-                if live["closing"] or live.get("recovering"):
+                if live["closing"] or live.get("recovering") or call_end.pending:
                     continue
                 # TASK-FRD-012: delivery watch — late brain results are
                 # delivered into the session and settled results the
