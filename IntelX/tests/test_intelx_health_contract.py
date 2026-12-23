@@ -198,7 +198,7 @@ async def test_health_research_stale_and_unusable_sources_do_not_pass(
 
 @pytest.mark.asyncio
 async def test_health_research_probe_failure_is_non_ok(
-    client: AsyncClient, monkeypatch, tmp_path
+    client: AsyncClient, monkeypatch, tmp_path, caplog
 ):
     settings = Settings(MOCK_MODE=False, LLM_PROVIDER="inference", DATA_DIR=str(tmp_path))
     monkeypatch.setattr(health_module, "get_settings", lambda: settings)
@@ -207,7 +207,7 @@ async def test_health_research_probe_failure_is_non_ok(
         return True
 
     monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
-    monkeypatch.setattr(health_module, "get_sessionmaker", lambda: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setattr(health_module, "get_sessionmaker", lambda: (_ for _ in ()).throw(RuntimeError('SYNTHETIC_PRIVATE_EXCEPTION_SENTINEL')))
     response = await client.get("/health")
     assert response.status_code == 503
     assert response.json()["capabilities"]["research"] == {
@@ -215,6 +215,8 @@ async def test_health_research_probe_failure_is_non_ok(
         "detail": "RESEARCH_PROBE_UNAVAILABLE",
         "evidence": "bounded read-only source-backed research probe failed",
     }
+    assert "SYNTHETIC_PRIVATE_EXCEPTION_SENTINEL" not in response.text
+    assert "SYNTHETIC_PRIVATE_EXCEPTION_SENTINEL" not in caplog.text
 
 
 @pytest.mark.asyncio

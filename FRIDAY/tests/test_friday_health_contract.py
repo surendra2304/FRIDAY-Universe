@@ -200,8 +200,10 @@ def test_peer_mesh_unknown_does_not_degrade() -> None:
     data = resp.json()
     assert data["status"] == "ok"
     assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
+    assert data["peers_mesh"] == "unavailable"
+    assert "remote peers not probed" in data["capabilities"]["peer_mesh"]["evidence"]
     assert (
-        data["capabilities"]["peer_mesh"]["detail"] == "CONFIG_UNVERIFIED"
+        data["capabilities"]["peer_mesh"]["detail"] == "MESH_UNAVAILABLE"
     )
 
 

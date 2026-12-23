@@ -140,14 +140,32 @@ async def test_cancel_answer_carries_a_receipt_naming_the_cancel_action(friday_c
         },
         headers=headers,
     )
-    # Unknown run -> the run lookup found nothing, so the endpoint falls through to
-    # the research path for this action value; either way the answer that comes back
-    # must not break the mesh contract. If it is a cancellation it must be receipted.
-    assert resp.status_code in (200, 404)
-    if resp.status_code == 200:
-        receipt = resp.json().get("receipt")
-        if receipt is not None:
-            assert receipt["requested_action"] == "cancel"
-            assert receipt["target"] == "intelx"
-            assert receipt["authorization_decision"].upper() in REQUIRED_DECISIONS
-            assert receipt["verification_evidence"] or receipt["result"]
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Research task not found"
+    assert "receipt" not in resp.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["delete", "latest_report", None, {}, ""])
+async def test_unsupported_action_does_not_masquerade_as_research(friday_client, action):
+    client, headers = friday_client
+    resp = await client.post(
+        "/v1/task/execute",
+        json={"task_id": "unknown_action", "action": action, "payload": {}},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+    assert "receipt" not in resp.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [{}, {"run_id": " "}, {"run_id": 42}, {"run_id": None, "task_id": "run"}, {"run_id": 0, "task_id": "run"}])
+async def test_cancel_requires_explicit_target(friday_client, payload):
+    client, headers = friday_client
+    resp = await client.post(
+        "/v1/task/execute",
+        json={"task_id": "cancel_request_id_not_run_id", "action": "cancel", "payload": payload},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+    assert "receipt" not in resp.json()

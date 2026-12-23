@@ -28,7 +28,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from sentinel.core.models import Finding, SeverityLevel, Task
+from sentinel.core.models import Finding, FindingStatus, SeverityLevel, Task, TaskStatus
 
 
 class FridayPriority(StrEnum):
@@ -171,26 +171,31 @@ class OpenFindingsBySeverity(BaseModel):
 
 
 class FridaySecurityPostureResponse(BaseModel):
-    overall_posture_score: float  # 0-100 (100 = perfect/no findings)
+    overall_posture_score: float  # finding-deduction estimate, not measured security
+    # Finding-deduction estimates only; a missing domain was not measured.
     per_domain_scores: dict[str, float] = Field(default_factory=dict)
     open_findings_by_severity: OpenFindingsBySeverity = Field(default_factory=OpenFindingsBySeverity)
     most_critical_finding: dict[str, Any] | None = None
     last_scan_times: dict[str, str] = Field(default_factory=dict)
-    trend: str = "stable"  # improving | stable | degrading
+    trend: str = "unknown"  # improving | stable | degrading | unknown
+    trend_basis: str = "no_historical_comparison"
     # TASK-SEN-001: a score of 100 derived from an EMPTY findings store is
     # absence of evidence, not evidence of security. Disclose the basis so
     # consumers (FRIDAY's answers included) cannot present it as a measured
     # posture.
     posture_basis: str = "no_findings_recorded"  # recorded_findings | no_findings_recorded
-    targets_scanned: int = 0
+    targets_scanned: int = 0  # only independently verified scan coverage
+    targets_observed: int = 0
+    scan_coverage_verified: bool = False
 
 
 class FridayAssetInventoryItem(BaseModel):
     target: str
     asset_type: str
-    status: str  # secure | vulnerable | critical | unscanned
+    status: str  # unknown | vulnerable | critical | unscanned
     open_finding_count: int = 0
-    last_assessed_at: str | None = None
+    last_assessed_at: str | None = None  # legacy name: latest finding observation
+    assessment_basis: str = "unknown"
 
 
 class FridayAssetInventoryResponse(BaseModel):
@@ -237,23 +242,39 @@ class FridaySummarizer:
         findings: list[Finding],
         blocked: list[BlockedActionRecord],
     ) -> str:
-        crit = sum(1 for f in findings if f.severity == SeverityLevel.CRITICAL)
-        high = sum(1 for f in findings if f.severity == SeverityLevel.HIGH)
-        med = sum(1 for f in findings if f.severity == SeverityLevel.MEDIUM)
-        low = sum(1 for f in findings if f.severity == SeverityLevel.LOW)
+        # Findings in the ledger are not all verified and some are closed.
+        # Do not treat requested targets as observed coverage or closed rows
+        # as active risk merely because their original severity was high.
+        current = [
+            f for f in findings
+            if f.status not in (FindingStatus.REMEDIATED, FindingStatus.FALSE_POSITIVE)
+        ]
+        verified = sum(f.status == FindingStatus.VERIFIED for f in findings)
+        closed = len(findings) - len(current)
+        crit = sum(f.severity == SeverityLevel.CRITICAL for f in current)
+        high = sum(f.severity == SeverityLevel.HIGH for f in current)
+        med = sum(f.severity == SeverityLevel.MEDIUM for f in current)
+        low = sum(f.severity == SeverityLevel.LOW for f in current)
+        info = sum(f.severity == SeverityLevel.INFO for f in current)
 
-        if task.status.value == "complete":
-            status_text = "successfully concluded"
-        elif task.status.value == "executing":
-            status_text = f"actively executing ({task.progress_percentage}% complete)"
+        if task.status in (TaskStatus.COMPLETE, TaskStatus.COMPLETED):
+            status_text = "completed according to its task record"
+        elif task.status == TaskStatus.EXECUTING:
+            status_text = f"been executing ({task.progress_percentage}% reported progress)"
         else:
-            status_text = f"halted with status '{task.status.value}'"
+            status_text = f"recorded status '{task.status.value}'"
 
         summary = (
             f"Sentinel security assessment for '{task.objective}' has {status_text}. "
-            f"Evaluated {len(task.target_set.targets)} target(s) and identified {len(findings)} verified finding(s) "
-            f"(Critical: {crit}, High: {high}, Medium: {med}, Low: {low})."
+            f"Requested {len(task.target_set.targets)} target(s); completed target "
+            "coverage is not established by this summary. "
+            f"Ledger contains {len(findings)} recorded finding(s), "
+            f"{verified} marked verified and {closed} remediated or false positive. "
+            f"Unresolved or accepted findings (Critical: {crit}, High: {high}, "
+            f"Medium: {med}, Low: {low}, Info: {info})."
         )
+        if not findings:
+            summary += " No findings recorded does not establish security."
 
         if blocked:
             summary += f" Sentinel governance blocked {len(blocked)} action(s) due to policy/scope guardrails:"
@@ -261,10 +282,15 @@ class FridaySummarizer:
                 summary += f" [{b.action_type} on {b.target} - {b.reason} ({b.policy_dimension})]"
 
         if crit > 0 or high > 0:
-            top_findings = [f for f in findings if f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)]
-            top = top_findings[0]
-            summary += f" Top Risk: {top.title} on {top.target_ref}."
-            rem_text = top.remediation or "Apply security hardening best practices and verify with Sentinel re-tests."
+            top_findings = [
+                f for f in current if f.severity in (SeverityLevel.CRITICAL, SeverityLevel.HIGH)
+            ]
+            top = min(
+                top_findings,
+                key=lambda f: (0 if f.severity == SeverityLevel.CRITICAL else 1, -f.confidence, f.id),
+            )
+            summary += f" Top Risk: {top.title} on {top.target_ref} (recorded status: {top.status.value})."
+            rem_text = top.remediation or "No specific remediation recorded."
             summary += f" Remediation Pointer: {rem_text}"
 
         return summary

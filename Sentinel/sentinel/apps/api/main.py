@@ -1030,15 +1030,29 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
         )
 
     health = await health_check()
-    result = dict(health)
+    # The health route returns JSONResponse on audit failure/timeout, not
+    # a mapping. Preserve its structured evidence in the fleet envelope.
+    if isinstance(health, JSONResponse):
+        result = json.loads(health.body)
+        health_http_status = health.status_code
+    else:
+        result = dict(health)
+        health_http_status = 200
+    failed = health_http_status >= 400
+    audit_detail = result.get("capabilities", {}).get("audit_chain", {}).get("detail")
+    failure_reason = (audit_detail or "AUDIT_CHAIN_INVALID") if failed else None
+    audit_label = (
+        "unverified" if result.get("error") else
+        "valid" if result.get("audit_chain_valid") else "INVALID"
+    )
     return {
         "task_id": task_id,
         "target_agent": "sentinel",
-        "status": "SUCCESS",
+        "status": "FAILED" if failed else "SUCCESS",
         "result": result,
         "summary": (
-            f"Sentinel online ({result.get('environment')}): audit chain "
-            f"{'valid' if result.get('audit_chain_valid') else 'INVALID'}, "
+            f"Sentinel health {result.get('status', 'unknown')} ({result.get('environment')}): audit chain "
+            f"{audit_label}, "
             f"{result.get('audit_chain_entries', 0)} entries, "
             f"kill switch {'ENGAGED' if result.get('kill_switch_active') else 'clear'}."
         ),
@@ -1060,8 +1074,10 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
                 "audit_chain_entries": result.get("audit_chain_entries"),
                 "audit_durable": result.get("audit_durable"),
                 "observed_at": result.get("observed_at"),
+                "health_http_status": health_http_status,
+                "health_status": result.get("status"),
             },
-            "failure_reason": None,
+            "failure_reason": failure_reason,
         },
     }
 
@@ -1342,15 +1358,22 @@ async def stream_friday_task_events(task_id: str, request: Request) -> EventSour
     return EventSourceResponse(friday_event_generator())
 
 
+def _finding_observation_time(value: Any) -> datetime | None:
+    if not isinstance(value, datetime):
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 @app.get(f"{settings.api_prefix}/friday/posture", response_model=FridaySecurityPostureResponse, tags=["FRIDAY Integration"])
 async def get_friday_security_posture() -> FridaySecurityPostureResponse:
     """Security posture endpoint returning overall score, domain breakdowns, and severity counts."""
     all_findings = await finding_engine.list_findings_async()
+    current = [f for f in all_findings if f.status not in (FindingStatus.REMEDIATED, FindingStatus.FALSE_POSITIVE)]
 
-    crit = sum(1 for f in all_findings if f.severity == SeverityLevel.CRITICAL)
-    high = sum(1 for f in all_findings if f.severity == SeverityLevel.HIGH)
-    med = sum(1 for f in all_findings if f.severity == SeverityLevel.MEDIUM)
-    low = sum(1 for f in all_findings if f.severity == SeverityLevel.LOW)
+    crit = sum(1 for f in current if f.severity == SeverityLevel.CRITICAL)
+    high = sum(1 for f in current if f.severity == SeverityLevel.HIGH)
+    med = sum(1 for f in current if f.severity == SeverityLevel.MEDIUM)
+    low = sum(1 for f in current if f.severity == SeverityLevel.LOW)
 
     # 100 max posture minus finding severity deductions
     deductions = (crit * 25.0) + (high * 10.0) + (med * 4.0) + (low * 1.0)
@@ -1364,7 +1387,9 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         "cloud": [],
         "endpoint": [],
     }
-    for f in all_findings:
+    for f in current:
+        if f.severity == SeverityLevel.INFO:
+            continue
         text_ctx = f"{f.title} {f.description} {f.target_ref}".lower()
         dom = "web"
         if "api" in text_ctx:
@@ -1379,15 +1404,19 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         penalty = 20.0 if f.severity == SeverityLevel.CRITICAL else (10.0 if f.severity == SeverityLevel.HIGH else 3.0)
         domain_weights[dom].append(penalty)
 
+    # No finding records in a domain is not a measured perfect score.
+    # Preserve numeric values for observed domains without inventing 100s.
     per_domain_scores = {
-        k: max(0.0, round(100.0 - sum(v), 1)) for k, v in domain_weights.items()
+        k: max(0.0, round(100.0 - sum(v), 1))
+        for k, v in domain_weights.items() if v
     }
 
     # Most critical finding
     most_critical = None
-    if all_findings:
+    risk_findings = [f for f in current if f.severity != SeverityLevel.INFO]
+    if risk_findings:
         sorted_findings = sorted(
-            all_findings,
+            risk_findings,
             key=lambda x: (
                 0 if x.severity == SeverityLevel.CRITICAL else (
                     1 if x.severity == SeverityLevel.HIGH else (
@@ -1399,11 +1428,13 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         )
         most_critical = sorted_findings[0].model_dump()
 
-    # Last scan times per asset
-    last_scans: dict[str, str] = {}
+    # These are finding observation times, not proof of scan coverage.
+    observed: dict[str, datetime] = {}
     for f in all_findings:
-        if f.target_ref:
-            last_scans[f.target_ref] = f.last_seen.isoformat()
+        if f.target_ref and (seen := _finding_observation_time(f.last_seen)) is not None:
+            if f.target_ref not in observed or seen > observed[f.target_ref]:
+                observed[f.target_ref] = seen
+    last_scans = {key: seen.isoformat() for key, seen in observed.items()}
 
     return FridaySecurityPostureResponse(
         overall_posture_score=round(overall_score, 1),
@@ -1411,9 +1442,14 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         open_findings_by_severity=OpenFindingsBySeverity(critical=crit, high=high, medium=med, low=low),
         most_critical_finding=most_critical,
         last_scan_times=last_scans,
-        trend="stable" if crit == 0 else "degrading",
-        posture_basis="recorded_findings" if all_findings else "no_findings_recorded",
-        targets_scanned=len(last_scans),
+        # A single ledger snapshot says nothing about change over time.
+        trend="unknown",
+        trend_basis="no_historical_comparison",
+        posture_basis=("recorded_findings" if current else
+                       "no_open_findings_recorded" if all_findings else "no_findings_recorded"),
+        targets_scanned=0,
+        targets_observed=len(last_scans),
+        scan_coverage_verified=False,
     )
 
 
@@ -1425,30 +1461,38 @@ async def get_friday_asset_inventory() -> FridayAssetInventoryResponse:
 
     for f in all_findings:
         tgt = f.target_ref or "unknown"
+        seen = _finding_observation_time(f.last_seen)
         if tgt not in asset_map:
             asset_map[tgt] = {
                 "target": tgt,
                 "asset_type": "domain" if "." in tgt and not tgt.startswith("http") else "web_service",
-                "status": "secure",
+                "status": "unknown",
                 "open_finding_count": 0,
-                "last_assessed_at": f.last_seen.isoformat(),
-                "max_sev": SeverityLevel.INFO,
+                "last_seen": None,
+                "assessment_basis": "historical_findings",
             }
-        asset_map[tgt]["open_finding_count"] += 1
+        asset = asset_map[tgt]
+        if seen is not None and (asset["last_seen"] is None or seen > asset["last_seen"]):
+            asset["last_seen"] = seen
+        if f.status in (FindingStatus.REMEDIATED, FindingStatus.FALSE_POSITIVE):
+            continue
+        asset["open_finding_count"] += 1
+        asset["assessment_basis"] = "recorded_open_findings"
         if f.severity == SeverityLevel.CRITICAL:
-            asset_map[tgt]["status"] = "critical"
-        elif f.severity == SeverityLevel.HIGH and asset_map[tgt]["status"] != "critical" or asset_map[tgt]["status"] == "secure":
-            asset_map[tgt]["status"] = "vulnerable"
+            asset["status"] = "critical"
+        elif f.severity != SeverityLevel.INFO and asset["status"] != "critical":
+            asset["status"] = "vulnerable"
 
-    # Also include nodes from asset_graph_store if available
+    # Registry membership alone is not evidence of a secure or assessed asset.
     for n in asset_graph_store._nodes.values():
         if n.label not in asset_map:
             asset_map[n.label] = {
                 "target": n.label,
                 "asset_type": n.node_type.value,
-                "status": "secure",
+                "status": "unscanned",
                 "open_finding_count": 0,
-                "last_assessed_at": n.discovered_at.isoformat(),
+                "last_seen": None,
+                "assessment_basis": "registry_only",
             }
 
     items = [
@@ -1457,7 +1501,8 @@ async def get_friday_asset_inventory() -> FridayAssetInventoryResponse:
             asset_type=v["asset_type"],
             status=v["status"],
             open_finding_count=v["open_finding_count"],
-            last_assessed_at=v.get("last_assessed_at"),
+            last_assessed_at=v["last_seen"].isoformat() if v["last_seen"] is not None else None,
+            assessment_basis=v["assessment_basis"],
         )
         for v in asset_map.values()
     ]

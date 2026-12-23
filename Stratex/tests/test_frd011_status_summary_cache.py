@@ -147,3 +147,47 @@ def test_cache_bounds_match_stratex_telemetry_limit():
     # advisory_gate.MAX_TELEMETRY_STALENESS_SECONDS = 60.0: a status
     # snapshot is never served older than the fleet's own bound.
     assert sup._STATUS_SUMMARY_MAX_STALE_S == 60.0
+
+
+def test_status_summary_preserves_reported_equity_and_discrepancy(monkeypatch):
+    import datetime
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    hb = {"total_balance": 10000.0, "total_equity": 4734.0,
+          "unrealized_pnl": 25.0, "open_positions": 17,
+          "timestamp": now, "measurement_alerts": ["fill_ledger_reconciliation_discrepancy"]}
+    monkeypatch.setattr(sup.daemon_book, "live_book", lambda: {
+        "heartbeat": hb, "scorecard": None, "rows": [], "rows_withheld": True})
+    monkeypatch.setattr(sup, "_safe_engine", lambda: None)
+    monkeypatch.setattr(sup, "_ensure_market_analysis", lambda engine: None)
+    monkeypatch.setattr(sup, "_latest_fill_exit_time", lambda: None)
+    monkeypatch.setattr(sup, "_ledger_scorecard_block", lambda: {})
+    monkeypatch.setattr(sup, "_is_panic_active", lambda: False)
+    monkeypatch.setattr(sup, "_is_kill_switch_locked", lambda: False)
+    from types import SimpleNamespace
+    monkeypatch.setattr(sup, "get_advisory_overlay",
+                        lambda: SimpleNamespace(get_pending_recommendations=lambda: []))
+    result = sup._compute_engine_status_summary()
+    assert result["portfolio"] == {"cash": 10000.0, "equity": 4734.0,
+        "open_positions_count": 17, "drawdown_pct": None, "reconciliation_status": "DISCREPANCY"}
+    assert result["telemetry_freshness"]["status"] == "FRESH"
+    assert result["telemetry_freshness"]["source"] == "daemon_heartbeat"
+    assert result["telemetry_freshness"]["observed_at"] == now
+    hb.update(total_equity=10025.0, measurement_alerts=[])
+    result = sup._compute_engine_status_summary()
+    assert result["portfolio"]["equity"] == 10025.0
+    assert result["portfolio"]["reconciliation_status"] == "UNVERIFIED"
+    hb.update(total_equity=float("nan"), open_positions=True)
+    result = sup._compute_engine_status_summary()
+    assert result["portfolio"]["equity"] is None
+    assert result["portfolio"]["open_positions_count"] is None
+    assert result["telemetry_freshness"]["status"] == "UNVERIFIED"
+    hb.update(total_equity=10025.0, open_positions=17, timestamp="1999-01-01T00:00:00Z")
+    assert sup._compute_engine_status_summary()["telemetry_freshness"]["status"] == "UNVERIFIED"
+    monkeypatch.setattr(sup.daemon_book, "live_book", lambda: {
+        "heartbeat": None, "scorecard": None, "rows": [], "rows_withheld": True})
+    result = sup._compute_engine_status_summary()
+    assert result["portfolio"]["cash"] is None
+    assert result["portfolio"]["equity"] is None
+    assert result["portfolio"]["open_positions_count"] is None
+    assert result["portfolio"]["reconciliation_status"] == "UNAVAILABLE"
+    assert result["telemetry_freshness"]["status"] == "UNAVAILABLE"

@@ -203,3 +203,36 @@ async def test_degraded_results_are_not_cached_for_reuse(monkeypatch, auth):
 
     assert second.json()["status"] == "success"
     assert second.json()["response"] == "recovered answer"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_value", ["success", "cache_hit"])
+async def test_v1_ask_reports_unverified_single_model_provenance(monkeypatch, auth, status_value):
+    async def _fake_execute(self, req):
+        return UnifiedExecutionResponse(
+            provider_used="fixture-provider",
+            model_used="fixture-model",
+            agent_role="system_architect",
+            content="Synthetic answer",
+            latency_ms=1,
+            timestamp=0,
+            token_usage={"prompt_tokens": 2, "completion_tokens": 3, "total_tokens": 5},
+            status=status_value,
+        )
+
+    monkeypatch.setattr(
+        unified_manager_module.UnifiedProviderManager, "execute", _fake_execute
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver", headers=auth) as client:
+        r = await client.post("/v1/ask", json={"prompt": "Explain source evidence", "mode": "fast"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "SUCCESS"
+    assert body["answer"] == "Synthetic answer"
+    assert body["evidence"] == []
+    assert body["agents_used"] == ([] if status_value == "cache_hit" else ["system_architect"])
+    assert body["provider_metadata"]["provider"] == "fixture-provider"
+    assert body["provider_metadata"]["model"] == "fixture-model"
+    assert "no independent verification" in body["reasoning_summary"]
+    if status_value == "cache_hit":
+        assert "no new model invocation" in body["reasoning_summary"]

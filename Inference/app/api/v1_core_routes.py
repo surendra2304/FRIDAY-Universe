@@ -271,12 +271,7 @@ async def ask_v1(
     #    verifying afterwards that none survived.
     clean_prompt, clean_context = _scrub_and_verify(raw_prompt, request.context, trace_id)
 
-    # 2. Wrap untrusted data if provided
-    if request.untrusted_data:
-        isolated_block = wrap_untrusted_data(request.untrusted_data, source=request.untrusted_data_source)
-        clean_prompt = f"{clean_prompt}\n\n[ISOLATED DATA OBSERVATION]:\n{isolated_block}"
-
-    # 3. Check for insufficient data
+    # 2. Evaluate explicit missing-data indicators on scrubbed request and context.
     is_insufficient, missing_items = _check_insufficient_data(clean_prompt, clean_context)
     if is_insufficient:
         latency_ms = int((time.perf_counter() - start_time) * 1000)
@@ -305,6 +300,11 @@ async def ask_v1(
             status="DEGRADED",
             missing_data=missing_items,
         )
+
+    # 3. Wrap untrusted data for the reasoner after the ingress decision.
+    if request.untrusted_data:
+        isolated_block = wrap_untrusted_data(request.untrusted_data, source=request.untrusted_data_source)
+        clean_prompt = f"{clean_prompt}\n\n[ISOLATED DATA OBSERVATION]:\n{isolated_block}"
 
     # 4. Dispatch reasoning
     #
@@ -553,8 +553,11 @@ async def ask_v1(
         derived_confidence = _derive_single_call_confidence(
             resp.content, truncated=truncated, served_by_fallback=served_by_fallback
         )
+        cached_response = getattr(resp, "status", None) == "cache_hit"
         basis = [
-            "one model call, no cross-examination",
+            "cached single-model response; no new model invocation" if cached_response
+            else "single-model response",
+            "no independent verification or cross-examination",
             f"provider={resp.provider_used}",
         ]
         if truncated:
@@ -571,14 +574,17 @@ async def ask_v1(
             trace_id=trace_id,
             answer=resp.content,
             reasoning_summary=(
-                f"Synthesized across deliberative council via {resp.provider_used} "
-                f"({resp.model_used}). Confidence basis: {', '.join(basis)}."
+                f"{'Cached' if cached_response else 'Returned'} single-model answer "
+                f"from {resp.provider_used} ({resp.model_used}). "
+                f"Confidence basis: {', '.join(basis)}."
             ),
             confidence=derived_confidence,
             uncertainty=round(1.0 - derived_confidence, 2),
-            evidence=[f"Empirical provider verification via {resp.provider_used}:{resp.model_used}"],
-            agents_used=["astra_council", resp.agent_role or "system_architect"],
-            recommendations=["Review deliberative findings before initiating state-changing actions."],
+            # Provider provenance belongs in provider_metadata; a model
+            # completion alone is not independently verified factual evidence.
+            evidence=[],
+            agents_used=[resp.agent_role] if not cached_response and resp.agent_role else [],
+            recommendations=["Independently verify this single-model answer before acting on it."],
             proposed_actions=advisory_actions,
             authorization_required=len(advisory_actions) > 0,
             provider_metadata=ProviderMetadata(

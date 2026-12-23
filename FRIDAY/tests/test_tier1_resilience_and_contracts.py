@@ -62,9 +62,17 @@ def test_health_endpoint_contract(client: TestClient) -> None:
     assert data["dependencies"]["database"]["state"] == "ok"
     assert data["dependencies"]["disk"]["state"] == "ok"
     assert data["dependencies"]["environment"]["state"] == "ok"
-    # TASK-OBS-003: peers_mesh is derived from observed mesh outcomes, not
-    # hardcoded "connected"; a fresh test process has observed none.
-    assert data["peers_mesh"] in {"connected", "configured_unverified", "unavailable"}
+    # Local configuration is not proof of a live response from any peer.
+    assert data["peers_mesh"] in {"config_verified", "unavailable"}
+    mesh = data["capabilities"]["peer_mesh"]
+    assert "remote peers not probed" in mesh["evidence"]
+    if data["peers_mesh"] == "config_verified":
+        assert mesh["state"] == "ok"
+        assert "config verified" in mesh["evidence"]
+        assert "detail" not in mesh
+    else:
+        assert mesh["state"] == "unknown"
+        assert mesh["detail"] == "MESH_UNAVAILABLE"
 
 
 def test_ready_endpoint_contract(client: TestClient, tmp_path: Path) -> None:
@@ -430,5 +438,33 @@ def test_startup_validator_port_checking() -> None:
         assert rep2["valid"] is False
         assert any("out of range" in issue for issue in rep2["issues"])
 
+@pytest.mark.parametrize(("payload", "expected"), [
+    ({"peers": [{"name": "inference", "base_url": "http://fixture.invalid"}], "transport": "HttpTransport"}, "config_verified"),
+    ({"peers": [{"name": "inference", "base_url": "http://fixture.invalid"}], "transport": "HttpTransport", "state_counts": {"COMPLETED": 3}}, "config_verified"),
+    ({"peers": [{"name": "fixture", "base_url": "fixture://local"}], "transport": "ContractTransport"}, "config_verified"),
+    (None, "unavailable"), ([], "unavailable"),
+    ({"transport": "HttpTransport"}, "unavailable"),
+    ({"peers": [{"name": "fixture", "base_url": "http://fixture.invalid"}]}, "unavailable"),
+    ({"peers": [{"name": "fixture", "base_url": "http://fixture.invalid"}], "transport": True}, "unavailable"),
+    ({"peers": {"name": "fixture"}, "transport": "HttpTransport"}, "unavailable"),
+    ({"peers": ["fixture"], "transport": "HttpTransport"}, "unavailable"),
+    ({"peers": [{"name": "fixture"}], "transport": "HttpTransport"}, "unavailable"),
+    ({"peers": [{"name": "fixture", "base_url": " "}], "transport": "HttpTransport"}, "unavailable"),
+])
+def test_health_mesh_local_config_is_not_peer_liveness(client: TestClient, payload, expected):
+    from types import SimpleNamespace
 
-
+    with patch("friday.api.server.get_mesh", return_value=SimpleNamespace(status=lambda: payload)):
+        response = client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["peers_mesh"] == expected
+    mesh = data["capabilities"]["peer_mesh"]
+    assert "remote peers not probed" in mesh["evidence"]
+    if expected == "config_verified":
+        assert mesh["state"] == "ok"
+        assert "detail" not in mesh
+    else:
+        assert mesh["state"] == "unknown"
+        assert mesh["detail"] == "MESH_UNAVAILABLE"
