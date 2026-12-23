@@ -24,16 +24,44 @@ def test_client():
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_liveness_probe_contract(test_client: TestClient):
-    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence."""
+def test_health_liveness_probe_contract(test_client: TestClient, monkeypatch):
+    """GET /health reports successful observed database connectivity."""
+    from app.api import health as health_api
+
+    async def ping_ok(_timeout):
+        return True
+
+    monkeypatch.setattr(health_api, "_bounded_database_ping", ping_ok)
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] in ("ok", "healthy")
+    assert data["status"] == "ok"
     assert data["service"] == "forge"
+    assert data["database_connected"] is True
     assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["database"]["state"] == "ok"
+    assert data["capabilities"]["database"]["checked_at"]
     assert "uptime_seconds" in data
     assert "observed_at" in data
+
+
+def test_health_liveness_unreachable_database_is_degraded(test_client: TestClient, monkeypatch):
+    """An observed DB failure must not be presented as healthy."""
+    from app.api import health as health_api
+
+    async def ping_failed(_timeout):
+        raise RuntimeError("fixture database unavailable")
+
+    monkeypatch.setattr(health_api, "_bounded_database_ping", ping_failed)
+    resp = test_client.get("/health")
+    assert resp.status_code == 503
+    data = resp.json()
+    assert data["status"] == "degraded"
+    assert data["database_connected"] is False
+    assert data["capabilities"]["database"]["state"] == "unavailable"
+    assert data["capabilities"]["database"]["detail"] == "DATABASE_UNREACHABLE"
+    assert data["capabilities"]["database"]["checked_at"]
+    assert data["error"] == "RuntimeError"
 
 
 def test_ready_probe_contract(test_client: TestClient):

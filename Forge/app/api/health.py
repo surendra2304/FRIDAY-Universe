@@ -158,14 +158,17 @@ async def health_readiness():
     db_ok = False
     ws_ok = False
 
+    db_error = None
     try:
-        async with db_manager.connection() as conn:
-            cursor = await conn.execute(ping_statement(db_manager))
-            row = await cursor.fetchone()
-            db_ok = row is not None and next(iter(row.values()), None) == 1
+        db_ok = await _bounded_database_ping(HEALTH_PROBE_TIMEOUT_SECONDS)
+        if not db_ok:
+            db_error = "DATABASE_UNREACHABLE"
+    except _DatabasePingError as exc:
+        db_error = exc.code
+        logger.warning("Forge readiness database probe failed: %s", db_error)
     except Exception:
+        db_error = "DATABASE_UNREACHABLE"
         logger.warning("Forge readiness database probe failed", exc_info=True)
-        db_ok = False
 
     settings = get_settings()
     try:
@@ -212,6 +215,7 @@ async def health_readiness():
                 "workspaces_writable": ws_ok,
                 "evidence_class": "dependency_readiness",
                 "observed_at": observed_at,
+                **({"database_error": db_error} if db_error else {}),
             },
         )
 
@@ -257,17 +261,33 @@ async def health_detailed():
     settings = get_settings()
 
     # DB Health & Latency
-    db_start = time.time()
-    db_ok = True
-    try:
+    db_start = time.monotonic()
+    db_error = None
+    task_count = None
+
+    async def _count_tasks() -> int:
         async with db_manager.connection() as conn:
             cursor = await conn.execute("SELECT COUNT(*) FROM tasks")
             row = await cursor.fetchone()
-            task_count = row[0] if row else 0
+            value = row[0] if row is not None else None
+            try:
+                count = int(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise _DatabasePingError("DATABASE_COUNT_UNAVAILABLE") from exc
+            if isinstance(value, bool) or value != count or count < 0:
+                raise _DatabasePingError("DATABASE_COUNT_UNAVAILABLE")
+            return count
+
+    try:
+        task_count = await asyncio.wait_for(_count_tasks(), timeout=HEALTH_PROBE_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        db_error = "DATABASE_TIMEOUT"
+    except _DatabasePingError as exc:
+        db_error = exc.code
     except Exception:
-        db_ok = False
-        task_count = 0
-    db_latency_ms = round((time.time() - db_start) * 1000.0, 2)
+        db_error = "DATABASE_UNREACHABLE"
+    db_ok = db_error is None
+    db_latency_ms = round((time.monotonic() - db_start) * 1000.0, 2)
 
     # AI-Universe Health
     aiu_ok = deep_ai_universe.check_health()
@@ -300,6 +320,7 @@ async def health_detailed():
             "connected": db_ok,
             "latency_ms": db_latency_ms,
             "total_tasks_recorded": task_count,
+            **({"error": db_error} if db_error else {}),
         },
         ai_universe={
             "healthy": aiu_ok,
