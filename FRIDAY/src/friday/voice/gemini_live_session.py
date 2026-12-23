@@ -726,51 +726,82 @@ class GeminiLiveVoiceSession:
         and sent back as user input.
         """
         self._active = True
-        client = genai.Client(api_key=self.api_key)
+        mic = None
+        spk = None
+        try:
+            client = genai.Client(api_key=self.api_key)
 
-        settings = get_settings()
-        mic_device = normalize_audio_device(getattr(settings, "audio_input_device", None))
-        spk_device = normalize_audio_device(getattr(settings, "audio_output_device", None))
-        mic = input_stream or MicrophoneStream(sample_rate=self.sample_rate_in, device=mic_device)
-        spk = output_stream or SpeakerStream(
-            sample_rate=self.sample_rate_out,
-            device=spk_device,
-            prebuffer_ms=float(getattr(settings, "voice_playback_buffer_ms", 100)),
-        )
-        stop = stop_event or asyncio.Event()
-
-        loop = asyncio.get_running_loop()
-        mic.start(loop=loop)
-        spk.start()
-
-        if not mic.is_active or mic.error:
-            self._set_state(LiveSessionState.FAILED)
-            err_msg = mic.error or "Microphone stream failed to initialize."
-            logger.error(f"Cannot run Gemini Live loop: {err_msg}")
-            raise VoiceError(f"Microphone unavailable: {err_msg}")
-
-        if not spk.is_active or spk.error:
-            self._set_state(LiveSessionState.FAILED)
-            err_msg = spk.error or "Speaker stream failed to initialize."
-            logger.error(f"Cannot run Gemini Live loop: {err_msg}")
-            raise VoiceError(f"Speaker unavailable: {err_msg}")
-
-        # Half-duplex echo suppression: energy-gated. The mic stays OPEN while
-        # the speaker plays, but the sender drops low-energy frames (speaker
-        # echo) and passes loud frames (a nearby human voice) so the server
-        # VAD can still detect genuine interruptions.
-        if echo_mute and not self.headphones_mode:
-            self._echo_suppression = True
-            spk.set_echo_mute_target(mic)
-            logger.info(
-                "Echo suppression enabled: low-energy frames suppressed during playback "
-                f"(interrupt threshold RMS {self.echo_interrupt_rms_threshold:.0f})."
+            settings = get_settings()
+            mic_device = normalize_audio_device(getattr(settings, "audio_input_device", None))
+            spk_device = normalize_audio_device(getattr(settings, "audio_output_device", None))
+            mic = input_stream or MicrophoneStream(sample_rate=self.sample_rate_in, device=mic_device)
+            spk = output_stream or SpeakerStream(
+                sample_rate=self.sample_rate_out,
+                device=spk_device,
+                prebuffer_ms=float(getattr(settings, "voice_playback_buffer_ms", 100)),
             )
-        elif echo_mute and self.headphones_mode:
-            logger.info(
-                "Headphones mode: echo suppression DISABLED and client-side barge-in "
-                "ENABLED (full-duplex interruptions allowed)."
-            )
+            stop = stop_event or asyncio.Event()
+
+            loop = asyncio.get_running_loop()
+            mic.start(loop=loop)
+
+            if not mic.is_active or mic.error:
+                err_msg = mic.error or "Microphone stream failed to initialize."
+                logger.error(f"Cannot run Gemini Live loop: {err_msg}")
+                raise VoiceError(f"Microphone unavailable: {err_msg}")
+
+            spk.start()
+            if not spk.is_active or spk.error:
+                err_msg = spk.error or "Speaker stream failed to initialize."
+                logger.error(f"Cannot run Gemini Live loop: {err_msg}")
+                raise VoiceError(f"Speaker unavailable: {err_msg}")
+
+            # Half-duplex echo suppression: energy-gated. The mic stays OPEN while
+            # the speaker plays, but the sender drops low-energy frames (speaker
+            # echo) and passes loud frames (a nearby human voice) so the server
+            # VAD can still detect genuine interruptions.
+            if echo_mute and not self.headphones_mode:
+                self._echo_suppression = True
+                spk.set_echo_mute_target(mic)
+                logger.info(
+                    "Echo suppression enabled: low-energy frames suppressed during playback "
+                    f"(interrupt threshold RMS {self.echo_interrupt_rms_threshold:.0f})."
+                )
+            elif echo_mute and self.headphones_mode:
+                logger.info(
+                    "Headphones mode: echo suppression DISABLED and client-side barge-in "
+                    "ENABLED (full-duplex interruptions allowed)."
+                )
+        except BaseException:
+            # A failed/partial audio startup must not leave the microphone
+            # capturing or advertise an active session without a connection.
+            self._active = False
+            self._session = None
+            self._connected_event.clear()
+            self._set_state(LiveSessionState.FAILED)
+            if mic is not None:
+                try:
+                    if hasattr(mic, "stop_async"):
+                        try:
+                            await mic.stop_async()
+                        except Exception:
+                            mic.stop()
+                    else:
+                        mic.stop()
+                except Exception:
+                    logger.exception("Microphone startup cleanup failed")
+            if spk is not None:
+                try:
+                    if hasattr(spk, "close_async"):
+                        try:
+                            await spk.close_async()
+                        except Exception:
+                            spk.close()
+                    else:
+                        spk.close()
+                except Exception:
+                    logger.exception("Speaker startup cleanup failed")
+            raise
 
         reconnect_attempts = 0
         key_rotations_used = 0

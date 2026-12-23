@@ -233,7 +233,8 @@ class MicrophoneStream:
             self._error = f"Failed to start microphone stream: {e}"
             logger.warning(self._error)
             self._active = False
-            self._stream = None
+            stream, self._stream = self._stream, None
+            _close_stream_safely(stream)
 
     def set_muted(self, muted: bool) -> None:
         """Mute/unmute capture: muted frames are dropped, not enqueued.
@@ -465,7 +466,8 @@ class SpeakerStream:
             self._error = f"Failed to start speaker stream: {e}"
             logger.warning(self._error)
             self._active = False
-            self._stream = None
+            stream, self._stream = self._stream, None
+            _close_stream_safely(stream)
 
     def _flush_prebuffer(self) -> None:
         """Move accumulated pre-buffered audio into the playback queue (lock held)."""
