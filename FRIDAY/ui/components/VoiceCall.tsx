@@ -1,7 +1,7 @@
 "use client";
 
 import { Mic, MicOff, PhoneCall, PhoneOff, Radio } from "lucide-react";
-import { ConnectionState, Room, RoomEvent, Track } from "livekit-client";
+import { ConnectionState, DisconnectReason, Room, RoomEvent, Track } from "livekit-client";
 import { resolveTranscriptSpeaker } from "@/lib/voice-speaker.mjs";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { apiBase, durationClock, fetchWorker, requestJson, type WorkerStatus } from "@/lib/wire";
@@ -52,6 +52,122 @@ export interface LiveTurn {
 
 const USER_TRANSCRIPT_TOPIC = "friday.user_transcript";
 
+/* The LiveKit SDK can forward owner's speech natively in addition to
+   the worker's authoritative custom stream. Pair only cross-source
+   occurrences in arrival order; identical turns within either source
+   remain separate. Give the custom partial/final a short head start,
+   then render a native final if the custom stream is unavailable. */
+type OwnerOccurrence = {
+  id: string;
+  text: string;
+  final: boolean;
+  receivedAt: number;
+  paired?: OwnerOccurrence;
+  visible: boolean;
+  emittedFinal: boolean;
+  uiId: string;
+};
+
+const OWNER_TRANSCRIPT_GRACE_MS = 1500;
+const OWNER_TRANSCRIPT_MATCH_MS = 8000;
+
+function createOwnerTranscriptReconciler(
+  emit: (turn: LiveTurn) => void,
+  isCurrent: () => boolean,
+) {
+  const custom = new Map<string, OwnerOccurrence>();
+  const sdk = new Map<string, OwnerOccurrence>();
+  const normalized = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  const recent = (entry: OwnerOccurrence) => Date.now() - entry.receivedAt <= OWNER_TRANSCRIPT_MATCH_MS;
+  function trim(entries: Map<string, OwnerOccurrence>) {
+    // A call lasts at most thirty minutes; bound retained identifiers.
+    while (entries.size > 512) entries.delete(entries.keys().next().value!);
+  }
+  function record(entries: Map<string, OwnerOccurrence>, id: string, text: string, final: boolean) {
+    let entry = entries.get(id);
+    if (!entry) {
+      entry = { id, text, final, receivedAt: Date.now(), visible: false, emittedFinal: false, uiId: id };
+      entries.set(id, entry);
+      trim(entries);
+    } else if (!entry.final || final) {
+      entry.text = text;
+      entry.final = final;
+    }
+    return entry;
+  }
+  function compatible(native: OwnerOccurrence, worker: OwnerOccurrence) {
+    const left = normalized(native.text);
+    const right = normalized(worker.text);
+    if (!left || !right) return false;
+    return worker.final && left === right;
+  }
+  function pair(native: OwnerOccurrence, worker: OwnerOccurrence) {
+    native.paired = worker;
+    worker.paired = native;
+    // A fallback that has already been displayed must keep its id;
+    // otherwise keep the worker's sequence-backed id.
+    const id = native.visible ? native.uiId : worker.uiId;
+    native.uiId = worker.uiId = id;
+    if (native.emittedFinal || worker.emittedFinal) {
+      native.emittedFinal = worker.emittedFinal = true;
+    }
+  }
+  function show(entry: OwnerOccurrence, text: string, final: boolean) {
+    if (!isCurrent() || (!final && entry.emittedFinal)) return;
+    entry.visible = true;
+    if (entry.paired) entry.paired.visible = true;
+    if (final) {
+      entry.emittedFinal = true;
+      if (entry.paired) entry.paired.emittedFinal = true;
+    }
+    emit({ id: entry.uiId, role: "owner", speakerLabel: "Surendra", text, final });
+  }
+  return {
+    worker(id: string, text: string, final: boolean) {
+      const entry = record(custom, id, text, final);
+      if (!entry.final && !entry.visible) {
+        // A delayed worker partial may be the native fallback already
+        // visible. Defer it until the final confirms the exact match;
+        // never merge two different final sentences based on a prefix.
+        const possibleFallback = [...sdk.values()].some(other =>
+          !other.paired && other.visible && recent(other) &&
+          normalized(other.text).startsWith(normalized(entry.text)));
+        if (possibleFallback) return;
+      }
+      if (entry.final && !entry.paired) {
+        const native = [...sdk.values()].find(other =>
+          !other.paired && recent(other) && compatible(other, entry));
+        if (native) pair(native, entry);
+      }
+      show(entry, entry.text, entry.final);
+    },
+    native(id: string, text: string, final: boolean) {
+      // Native interims aren't needed while the worker streams its own
+      // partials. The final is always eligible for fallback.
+      if (!final) return;
+      if (sdk.has(id)) return; // repeated delivery of the same native final
+      const entry = record(sdk, id, text, true);
+      const worker = [...custom.values()].find(other =>
+        !other.paired && recent(other) && compatible(entry, other));
+      if (worker) pair(entry, worker);
+      const fallback = () => {
+        if (entry.emittedFinal || !isCurrent()) return;
+        // A visible worker partial can still settle through its own
+        // stream. Delay boundedly rather than create a second bubble.
+        const pendingWorker = [...custom.values()].some(other =>
+          !other.final && !other.paired && recent(other) &&
+          normalized(entry.text).startsWith(normalized(other.text)));
+        if (pendingWorker && recent(entry)) {
+          setTimeout(fallback, OWNER_TRANSCRIPT_GRACE_MS);
+          return;
+        }
+        show(entry, entry.text, true);
+      };
+      setTimeout(fallback, OWNER_TRANSCRIPT_GRACE_MS);
+    },
+  };
+}
+
 type LineStatus = "idle" | "connecting" | "connected" | "error";
 
 export function VoiceCall({
@@ -66,6 +182,7 @@ export function VoiceCall({
   const [status, setStatus] = useState<LineStatus>("idle");
   const [message, setMessage] = useState("Quiet for now. Start the line and speak whenever you're ready.");
   const [peerSpeaking, setPeerSpeaking] = useState(false);
+  const [transportReconnecting, setTransportReconnecting] = useState(false);
   const [micSpeaking, setMicSpeaking] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -88,7 +205,9 @@ export function VoiceCall({
   const lastVoiceRef = useRef<number>(0);
 
   const phase: VoicePhase =
-    status === "connected"
+    status === "connected" && transportReconnecting
+      ? "opening"
+      : status === "connected"
       ? peerSpeaking
         ? "speaking"
         : micSpeaking
@@ -143,6 +262,7 @@ export function VoiceCall({
       activeRoom?.disconnect();
       if (connectingRoom !== activeRoom) connectingRoom?.disconnect();
       clearAudioElements();
+      setTransportReconnecting(false);
       setPeerSpeaking(false);
       setMicSpeaking(false);
       setAudioBlocked(false);
@@ -181,6 +301,22 @@ export function VoiceCall({
       if (muteRequestRef.current === room) muteRequestRef.current = null;
     }
   }, [status, endCall]);
+
+  // LiveKit needs a genuine click/tap to unlock remote playback. Recover
+  // the current call instead of reopening the room or republishing the mic.
+  const retryAudio = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room || status !== "connected") return;
+    const epoch = callEpochRef.current;
+    const ownsPlayback = () => callEpochRef.current === epoch &&
+      !intentionalEndRef.current && roomRef.current === room;
+    try {
+      await room.startAudio();
+      if (ownsPlayback()) setAudioBlocked(!room.canPlaybackAudio);
+    } catch {
+      if (ownsPlayback()) setAudioBlocked(true);
+    }
+  }, [status]);
 
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
@@ -259,6 +395,7 @@ export function VoiceCall({
     setMuted(false);
     setStatus("connecting");
     setMessage("Reaching FRIDAY…");
+    setTransportReconnecting(false);
     setPeerSpeaking(false);
     setMicSpeaking(false);
     setAudioBlocked(false);
@@ -298,6 +435,7 @@ export function VoiceCall({
       const bindRoomMediaHandlers = (targetRoom: Room) => {
         const currentMediaRoom = () => ownsCall() &&
           (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom);
+        const ownerTranscript = createOwnerTranscriptReconciler(turn => onLiveTurn?.(turn), currentMediaRoom);
         const attachAudio = (track: Track) => {
           if (!currentMediaRoom() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
@@ -307,12 +445,30 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
-            if (!currentMediaRoom()) return;
+            if (!currentMediaRoom() || !element.paused) return;
             setAudioBlocked(true);
-            void targetRoom.startAudio().catch(() => {});
           });
         };
 
+        targetRoom.on(RoomEvent.Reconnecting, () => {
+          if (!currentMediaRoom() || roomRef.current !== targetRoom) return;
+          setTransportReconnecting(true);
+          setPeerSpeaking(false);
+          setMicSpeaking(false);
+          setMessage("Voice connection interrupted. Reconnecting; previous request outcome may be unknown.");
+        });
+        targetRoom.on(RoomEvent.Reconnected, () => {
+          if (!currentMediaRoom() || roomRef.current !== targetRoom ||
+              targetRoom.state !== ConnectionState.Connected) return;
+          setTransportReconnecting(false);
+          setPeerSpeaking(false);
+          setMicSpeaking(false);
+          setAudioBlocked(!targetRoom.canPlaybackAudio);
+          setMessage("Voice connection restored. Check task history before repeating a request.");
+        });
+        targetRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          if (currentMediaRoom()) setAudioBlocked(!targetRoom.canPlaybackAudio);
+        });
         targetRoom.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
@@ -321,6 +477,10 @@ export function VoiceCall({
           const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
           for (const segment of segments) {
             if (!segment.text) continue;
+            if (speaker.role === "owner") {
+              ownerTranscript.native(segment.id, segment.text, segment.final);
+              continue;
+            }
             onLiveTurn?.({
               id: segment.id,
               role: speaker.role,
@@ -339,13 +499,7 @@ export function VoiceCall({
               final?: unknown;
             };
             if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
-              onLiveTurn?.({
-                id: turn.id,
-                role: "owner",
-                speakerLabel: "Surendra",
-                text: turn.text,
-                final: turn.final === true,
-              });
+              ownerTranscript.worker(turn.id, turn.text, turn.final === true);
             }
           } catch {
             /* a malformed transcript payload is dropped, never fatal */
@@ -355,7 +509,7 @@ export function VoiceCall({
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-          if (!currentMediaRoom()) return;
+          if (!currentMediaRoom() || targetRoom.state !== ConnectionState.Connected) return;
           lastActivityRef.current = Date.now();
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           const self = speakers.some((s) => s.identity?.startsWith("owner-"));
@@ -418,6 +572,7 @@ export function VoiceCall({
         if (!sameCall()) return;
         roomRef.current = null;
         clearAudioElements();
+        setTransportReconnecting(false);
         setPeerSpeaking(false);
         setMicSpeaking(false);
         setSeconds(0);
@@ -425,12 +580,23 @@ export function VoiceCall({
         setMessage(dropped ? "Voice line disconnected. Previous request outcome may be unknown; check task history before repeating." : "Line closed. The room is yours again.");
       };
 
-      const bindDisconnectHandler = (targetRoom: Room) => targetRoom.on(RoomEvent.Disconnected, async () => {
+      const bindDisconnectHandler = (targetRoom: Room) => targetRoom.on(RoomEvent.Disconnected, async (reason?: DisconnectReason) => {
         /* A failed opening owns its own cleanup and its error —
            it was never a live session, so no reconnect, no overwrite. */
         if (startupFailed) return;
         if (!sameCall()) {
           if (startupComplete) settleClosed((Date.now() - sessionStartedAt) / 1000);
+          return;
+        }
+        // A server-deleted current room has ended. Do not re-use its token,
+        // recreate the microphone, or redial when FRIDAY hangs up.
+        if (reason === DisconnectReason.ROOM_DELETED &&
+            (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom)) {
+          intentionalEndRef.current = true;
+          if (roomRef.current === targetRoom) roomRef.current = null;
+          if (connectingRoomRef.current === targetRoom) connectingRoomRef.current = null;
+          if (startupComplete) settleClosed((Date.now() - sessionStartedAt) / 1000);
+          else startupDisconnected = true;
           return;
         }
         if (!startupComplete) {
@@ -449,6 +615,7 @@ export function VoiceCall({
           return;
         }
         clearAudioElements();
+        setTransportReconnecting(false);
         setPeerSpeaking(false);
         setMicSpeaking(false);
         if (reconnectAttempts < MAX_RECONNECT && Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS) {
@@ -463,6 +630,7 @@ export function VoiceCall({
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               replacementRoom = fresh;
               connectingRoomRef.current = fresh;
+              setAudioBlocked(false);
               void fresh.startAudio().catch(() => {});
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
@@ -489,6 +657,7 @@ export function VoiceCall({
               connectingRoomRef.current = null;
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
+              if (!fresh.canPlaybackAudio) setAudioBlocked(true);
               setStatus("connected");
               setMessage(mutedIntentRef.current
                 ? "Audio reconnected; microphone remains muted. Prior request outcome may be unknown."
@@ -532,6 +701,7 @@ export function VoiceCall({
       sessionIdentifier = sessionIdRef.current;
       sessionStartedAt = sessionStartRef.current;
       setSeconds(0);
+      if (!room.canPlaybackAudio) setAudioBlocked(true);
       setStatus("connected");
       setMessage("Audio connected. FRIDAY may still be joining; speak when ready.");
     } catch (error) {
@@ -633,10 +803,15 @@ export function VoiceCall({
         )}
       </div>
 
-      {audioBlocked && (
-        <p className="voice-note">Your browser is holding the sound back — tap once anywhere, then start again.</p>
+      {audioBlocked && status === "connected" && !transportReconnecting && (
+        <div className="voice-note" role="status">
+          Your browser is blocking FRIDAY's sound.{" "}
+          <button type="button" className="voice-mute" onClick={retryAudio}>
+            Enable sound
+          </button>
+        </div>
       )}
-      <p className="voice-note">Your microphone stays active until you mute it or end the call.</p>
+      <p className="voice-note">{transportReconnecting ? "Connection interrupted. The microphone may still be active locally; mute or end the call to stop it." : "Your microphone stays active until you mute it or end the call."}</p>
     </div>
   );
 }

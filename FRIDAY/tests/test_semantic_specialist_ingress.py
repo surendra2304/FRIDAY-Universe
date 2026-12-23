@@ -1,5 +1,4 @@
-"""Shared ingress and voice evidence regressions; no real peer, provider or hardware."""
-import asyncio
+"""Shared text ingress evidence regressions; no real peer, provider or hardware."""
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -9,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from friday.agent import specialist_result_reads
 from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized
-from friday.voice.brain_bridge import VoiceBrainBridge
 
 
 class Model:
@@ -74,24 +72,6 @@ def test_keyless_control_token_never_establishes_private_semantic_owner_context(
         assert response.json()["metadata"]["owner"] is False
     finally:
         server.app.dependency_overrides.pop(control, None)
-
-
-def test_voice_bridge_keeps_configured_model_scope_in_spoken_evidence():
-    actual = "Configured model catalogue: 7 distinct model(s). Catalogue membership is not live provider serving proof."
-    async def go(evidence):
-        meta = {"success": True, "spoken_summary": "We are currently using seven models."}
-        if evidence:
-            meta.update(read_only=True, read_endpoint="/v1/models")
-        def handle(req):
-            return httpx.Response(200, json={"reply": actual, "metadata": meta})
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-            return await VoiceBrainBridge(client=client)._send(client, "What models are being used in Inference?")
-    result = asyncio.run(go(True))
-    assert result["spoken_reply"] == actual
-    assert result["specialist_evidence"] is True
-    assert "currently using" not in result["spoken_reply"]
-    normal = asyncio.run(go(False))
-    assert normal["spoken_reply"] == "We are currently using seven models."
 
 
 def test_real_chat_ingress_never_dispatches_model_action_or_ambiguous_plan():

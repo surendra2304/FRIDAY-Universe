@@ -1347,17 +1347,27 @@ async def control_session(request: Request) -> JSONResponse:
     except ValueError:
         pass
     remotely_exposed = bool(os.getenv("RENDER") or client_is_remote)
-    if remotely_exposed:
-        provided = request.headers.get("x-friday-api-key", "")
-        authorization = request.headers.get("authorization", "")
-        if not provided and authorization.lower().startswith("bearer "):
-            provided = authorization[7:].strip()
-        if not provided or not hmac.compare_digest(provided, secret):
-            raise HTTPException(
-                status_code=401,
-                detail="Owner key required: present FRIDAY_API_KEY as x-friday-api-key to mint a control session.",
-            )
+    provided = request.headers.get("x-friday-api-key", "")
+    authorization = request.headers.get("authorization", "")
+    if not provided and authorization.lower().startswith("bearer "):
+        provided = authorization[7:].strip()
+    explicit_owner = bool(provided) and hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
+    if remotely_exposed and not explicit_owner:
+        raise HTTPException(
+            status_code=401,
+            detail="Owner key required: present FRIDAY_API_KEY as x-friday-api-key to mint a control session.",
+        )
     token, expires = _mint_control_token(secret)
+    # The ordinary loopback mint is retained, but it cannot mint the dedicated
+    # owner-evidence capability without verified explicit owner credentials.
+    owner_read = {}
+    if explicit_owner:
+        from friday.api.owner_read_session import mint_owner_read_token
+        evidence_token, evidence_expires = mint_owner_read_token(secret, token, expires)
+        owner_read = {
+            "owner_read_token": evidence_token,
+            "owner_read_expires_at": datetime.fromtimestamp(evidence_expires, tz=timezone.utc).isoformat(),
+        }
     response = JSONResponse(
         {
             "status": "ok",
@@ -1365,6 +1375,7 @@ async def control_session(request: Request) -> JSONResponse:
             "expires_at": datetime.fromtimestamp(expires, tz=timezone.utc).isoformat(),
             "ttl_seconds": _CONTROL_TOKEN_TTL_SECONDS,
             "header": "X-FRIDAY-Control-Token",
+            **owner_read,
         }
     )
     response.headers["Cache-Control"] = "no-store, max-age=0"
@@ -5676,8 +5687,30 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     # rights. Use the same explicit-owner check as private retained history.
     from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized, names_discovered_specialist
     specialist_owner = False
+    # A scoped proof is never a general owner/key substitute. It is checked
+    # only at this chat ingress and binds the currently supplied control
+    # session. Invalid supplied proof fails before history/dispatch.
+    scoped_owner = False
+    if request is not None:
+        from friday.api.owner_read_session import OWNER_READ_HEADER, owner_read_token_valid
+        proof = request.headers.get(OWNER_READ_HEADER)
+        if proof is not None:
+            control = request.headers.get("x-friday-control-token", "")
+            secret = _control_secret()
+            try:
+                scoped_owner = (
+                    _origin_allowed(request.headers.get("origin", "").strip(), request)
+                    and _control_secret_is_usable(secret)
+                    and _control_token_valid(control, secret)
+                    and owner_read_token_valid(proof, secret, control)
+                )
+            except (TypeError, ValueError):
+                scoped_owner = False
+            if not scoped_owner:
+                return JSONResponse(status_code=401, content={"detail":"Owner evidence session expired or invalid."},
+                                    headers=_PRIVATE_HISTORY_HEADERS)
     if request is not None and names_discovered_specialist(req.message):
-        if private_recall:
+        if private_recall or scoped_owner:
             specialist_owner = True
         else:
             try:

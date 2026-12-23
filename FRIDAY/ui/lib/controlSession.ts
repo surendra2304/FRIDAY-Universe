@@ -30,6 +30,8 @@
    ================================================================ */
 
 export const CONTROL_SESSION_HEADER = "X-FRIDAY-Control-Token";
+export const OWNER_READ_SESSION_HEADER = "X-FRIDAY-Owner-Read-Token";
+const OWNER_READ_REFRESH_MARGIN_MS = 15_000;
 export const CONTROL_SESSION_MINT_PATH = "/api/control/session";
 export const CONTROL_TOKEN_TTL_SECONDS = 1200; // 20 minutes, server-side
 export const CONTROL_TOKEN_REFRESH_MARGIN_MS = 300_000; // refresh 5 min early
@@ -61,6 +63,8 @@ export function isControlAuthError(error: unknown): error is ControlAuthError {
 export interface ControlSession {
   token: string;
   expiresAtMs: number;
+  ownerReadToken?: string;
+  ownerReadExpiresAtMs?: number;
 }
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -147,6 +151,7 @@ export function storeControlKey(key: string, options?: ControlSessionOptions): v
 
 export function clearStoredControlKey(options?: ControlSessionOptions): void {
   safeRemove(resolveStorage(options?.storage), CONTROL_KEY_STORAGE);
+  clearControlSession();
 }
 
 /* --------------------------------------------------------------- minting */
@@ -173,7 +178,20 @@ export function parseControlSession(data: unknown, nowMs: number): ControlSessio
     const ttl = typeof record.ttl_seconds === "number" ? record.ttl_seconds : CONTROL_TOKEN_TTL_SECONDS;
     expiresAtMs = nowMs + ttl * 1000;
   }
-  return { token: record.token as string, expiresAtMs };
+  const session: ControlSession = { token: record.token as string, expiresAtMs };
+  // Older servers may not issue this read-only capability. A malformed
+  // issued capability is rejected rather than silently downgraded.
+  if ("owner_read_token" in record || "owner_read_expires_at" in record) {
+    const proof = record.owner_read_token;
+    const expiry = typeof record.owner_read_expires_at === "string" ? Date.parse(record.owner_read_expires_at) : Number.NaN;
+    const match = typeof proof === "string" ? /^for1\.([0-9]{1,12})\.([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(proof) : null;
+    if (!match || !Number.isFinite(expiry) || expiry !== Number(match[1]) * 1000 || expiry <= nowMs || expiry > expiresAtMs) {
+      throw new ControlAuthError("control-unavailable", "The owner evidence session answer was not usable.");
+    }
+    session.ownerReadToken = proof as string;
+    session.ownerReadExpiresAtMs = expiry;
+  }
+  return session;
 }
 
 export async function mintControlSession(
@@ -251,7 +269,30 @@ export async function controlAuthHeaders(
   options?: ControlSessionOptions,
 ): Promise<Record<string, string>> {
   const session = await getControlSession(options);
-  return session ? { [CONTROL_SESSION_HEADER]: session.token } : {};
+  return controlSessionHeaders(session);
+}
+
+/** Construct only headers for the caller's already scoped destination.
+ * The owner evidence token is never persisted and never sent by ordinary
+ * control calls, private-history requests or voice/device operations.
+ */
+export function controlSessionHeaders(session: ControlSession | null, includeOwnerRead = false, nowMs = Date.now()): Record<string, string> {
+  if (!session) return {};
+  const headers: Record<string, string> = { [CONTROL_SESSION_HEADER]: session.token };
+  if (includeOwnerRead && session.ownerReadToken && (session.ownerReadExpiresAtMs ?? 0) > nowMs) {
+    headers[OWNER_READ_SESSION_HEADER] = session.ownerReadToken;
+  }
+  return headers;
+}
+
+export async function ownerReadAuthHeaders(options?: ControlSessionOptions): Promise<Record<string, string>> {
+  if (!readStoredControlKey(options)) return {};
+  const now = options?.now ?? Date.now;
+  let session = await getControlSession(options);
+  if (session?.ownerReadToken && (session.ownerReadExpiresAtMs ?? 0) - now() <= OWNER_READ_REFRESH_MARGIN_MS) {
+    session = await refreshControlSession(options);
+  }
+  return controlSessionHeaders(session, true, now());
 }
 
 /* --------------------------------------------------- background refresh */

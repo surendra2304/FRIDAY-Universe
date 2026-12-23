@@ -59,10 +59,11 @@ assert.match(activityFrameTime({}), /^\d{2}:\d{2}:\d{2}$/);
 // TASK-FRD-038 checkpoint 2: sendChat carries the D-023 control session.
 // The global fetch is stubbed per case; module state is reset between
 // cases so no token or stored key leaks across them.
-import { sendChat } from "./wire.ts";
+import { sendChat, requestJson } from "./wire.ts";
 import {
   CONTROL_KEY_STORAGE,
   CONTROL_SESSION_HEADER,
+  OWNER_READ_SESSION_HEADER,
   ControlAuthError,
   clearControlSession,
   isControlAuthError,
@@ -200,6 +201,59 @@ import {
     );
     assert.equal(calls.filter((c) => c.url === "/api/chat").length, 2);
     assert.equal(storage.get(CONTROL_KEY_STORAGE), "owner-key"); // the key stays stored; the gate clears it on a fresh paste
+
+    // Explicit-key mint supplies a scoped proof, then same-origin chat
+    // carries both independently minted tokens, never the stored raw key.
+    reset();
+    storeControlKey("owner-key");
+    const proofMint = (token: string, salt: string) => {
+      const expiry = Math.floor(Date.now() / 1000) + 300;
+      return { ...mintBody(token), owner_read_token: `for1.${expiry}.${salt.repeat(32)}.${"a".repeat(64)}`,
+               owner_read_expires_at: new Date(expiry * 1000).toISOString() };
+    };
+    let proofMints = 0;
+    let proofChats = 0;
+    calls = installFetch((url, headers) => {
+      if (url === "/api/control/session") {
+        proofMints++;
+        assert.equal(headers["x-friday-api-key"], "owner-key");
+        return { status: 200, body: proofMint(proofMints === 1 ? TOKEN_1 : TOKEN_2, proofMints === 1 ? "1" : "2") };
+      }
+      if (url === "/api/agents/status") {
+        assert.equal(headers[OWNER_READ_SESSION_HEADER], undefined);
+        return { status: 200, body: {} };
+      }
+      assert.equal(url, "/api/chat");
+      proofChats++;
+      assert.equal(headers["x-friday-api-key"], undefined);
+      assert.equal(headers[CONTROL_SESSION_HEADER], proofChats === 1 ? TOKEN_1 : TOKEN_2);
+      assert.ok(headers[OWNER_READ_SESSION_HEADER].includes(`.${(proofChats === 1 ? "1" : "2").repeat(32)}.`));
+      return proofChats === 1 ? { status: 401, body: {} } : { status: 200, body: { reply: "verified fixture" } };
+    });
+    assert.equal((await sendChat("Which models are configured in Inference?")).reply, "verified fixture");
+    assert.equal(proofMints, 2);
+    assert.equal(proofChats, 2);
+    await requestJson("/api/agents/status", {}, { auth: true, ownerRead: true });
+    assert.deepEqual([...storage.keys()], [CONTROL_KEY_STORAGE]);
+
+    // A URL override cannot receive the new private evidence capability.
+    // Existing legacy control behavior is left untouched.
+    reset();
+    storeControlKey("owner-key");
+    const previousWindow = Object.getOwnPropertyDescriptor(globalThis,"window");
+    Object.defineProperty(globalThis,"window",{ configurable:true, value:{ location:{ origin:"https://owner.invalid", search:"?api=https%3A%2F%2Fother.invalid" } } });
+    try {
+      calls = installFetch((url, headers) => {
+        if (url === "/api/control/session") return { status: 200, body: proofMint(TOKEN_1, "1") };
+        assert.equal(url,"https://other.invalid/api/chat");
+        assert.equal(headers[OWNER_READ_SESSION_HEADER], undefined);
+        return { status:200, body:{reply:"legacy fixture"} };
+      });
+      assert.equal((await sendChat("Hello")).reply,"legacy fixture");
+    } finally {
+      if (previousWindow) Object.defineProperty(globalThis,"window",previousWindow);
+      else Reflect.deleteProperty(globalThis,"window");
+    }
 
     // 6. Already-cancelled requests never mint or send chat.
     reset();

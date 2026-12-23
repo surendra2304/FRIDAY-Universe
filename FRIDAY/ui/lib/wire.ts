@@ -26,9 +26,10 @@
    loopback callers keep working keyless and a remote 401 surfaces as
    a ControlAuthError the UI answers with the key gate. */
 import {
-  CONTROL_SESSION_HEADER,
   ControlAuthError,
   controlAuthHeaders,
+  controlSessionHeaders,
+  ownerReadAuthHeaders,
   hasStoredControlKey,
   refreshControlSession,
   readStoredControlKey,
@@ -252,16 +253,18 @@ function abortAware<T>(promise: Promise<T>, signal?: AbortSignal | null): Promis
   });
 }
 
-export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean }): Promise<T> {
+export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean; ownerRead?: boolean }): Promise<T> {
   const baseHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...((init?.headers as Record<string, string> | undefined) ?? {}),
   };
+  const scopedOwnerChat = opts?.ownerRead === true && path === "/api/chat" && (typeof window === "undefined" || apiBase() === window.location.origin);
   const call = (headers: Record<string, string>) => {
     if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-    return abortAware(fetch(`${apiBase()}${path}`, {
+    return abortAware(fetch(scopedOwnerChat ? path : `${apiBase()}${path}`, {
       cache: "no-store",
       ...init,
+      ...(scopedOwnerChat ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } as const : {}),
       headers,
     }), init?.signal);
   };
@@ -274,7 +277,7 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
      this browser holds the owner key; without a key the request goes
      out bare, exactly as before. */
   if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-  const first = await call({ ...baseHeaders, ...(await abortAware(controlAuthHeaders(), init?.signal)) });
+  const first = await call({ ...baseHeaders, ...(await abortAware(scopedOwnerChat ? ownerReadAuthHeaders() : controlAuthHeaders(), init?.signal)) });
   if (first.ok) return (await first.json()) as T;
   if (first.status !== 401) await throwForBadResponse(first);
   if (!hasStoredControlKey()) {
@@ -288,7 +291,7 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
      refused, not a stale token. */
   if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
   const fresh = await abortAware(refreshControlSession(), init?.signal);
-  const retry = await call({ ...baseHeaders, [CONTROL_SESSION_HEADER]: fresh.token });
+  const retry = await call({ ...baseHeaders, ...controlSessionHeaders(fresh, scopedOwnerChat) });
   if (retry.ok) return (await retry.json()) as T;
   if (retry.status === 401) {
     throw new ControlAuthError(
@@ -344,7 +347,7 @@ export async function sendChat(message: string, externalSignal?: AbortSignal): P
         body: JSON.stringify({ message }),
         signal: controller.signal,
       },
-      { auth: true },
+      { auth: true, ownerRead: true },
     ), controller.signal);
   } finally {
     clearTimeout(timer);
