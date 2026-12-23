@@ -221,6 +221,8 @@ _SYNC_PROBE_ORIGINAL = _run_probe_sync
 async def _run_probe() -> None:
     """Run one bounded probe in a worker thread and update the cache."""
     global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+    if _CURRENT_PROBE_RUN_ID is None:
+        _CURRENT_PROBE_RUN_ID = 0
     _CURRENT_PROBE_RUN_ID += 1
     run_id = _CURRENT_PROBE_RUN_ID
     try:
@@ -256,12 +258,13 @@ def start_probe_worker(manager: Any) -> None:
         global _PROBE_WORKER_TASK
         try:
             while True:
-                await _run_probe()
+                try:
+                    await _run_probe()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Forge health probe worker iteration failed: %s", exc)
                 await asyncio.sleep(HEALTH_PROBE_CACHE_SECONDS)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Forge health probe worker stopped: %s", exc)
         finally:
             _PROBE_WORKER_TASK = None
 
