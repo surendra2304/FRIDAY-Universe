@@ -200,7 +200,7 @@ def test_capacity_target_still_resolves_by_window_max() -> None:
     )
     outcome = outcome_resolver.resolve_forecast(forecast, telemetry)
     assert outcome.observed_value == pytest.approx(float(telemetry["value"].max()))
-    assert outcome.resolution_rule_version == "rule:capacity_exceedance:v1.0"
+    assert outcome.resolution_rule_version == "rule:capacity_exceedance:v1.1"
     assert outcome.event_occurred is False  # max 2348 < 4000 threshold
 
 

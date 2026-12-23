@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 import fnmatch
+import math
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
@@ -60,7 +61,7 @@ class CapacityExceedanceResolutionRuleV1:
 
     meta = ResolutionRuleMeta(
         rule_id="rule:capacity_exceedance",
-        version="v1.0",
+        version="v1.1",
         target_pattern="service:*:capacity_exceedance_*",
         description="Resolves TRUE if observed demand >= capacity threshold in window.",
     )
@@ -74,6 +75,9 @@ class CapacityExceedanceResolutionRuleV1:
     ) -> Outcome:
         as_of = pd.to_datetime(forecast.as_of, utc=True)
         expires_at = pd.to_datetime(forecast.expires_at, utc=True)
+        total_seconds = (expires_at - as_of).total_seconds()
+        if not math.isfinite(total_seconds) or total_seconds <= 0:
+            raise ResolutionNotReadyError("capacity target has an invalid forecast window")
         df = _timestamp_index(observation_records)
         if "series_id" in df.columns:
             df = df[df["series_id"] == forecast.target]
@@ -83,9 +87,38 @@ class CapacityExceedanceResolutionRuleV1:
 
         if window_df.empty:
             raise ResolutionNotReadyError("capacity target has no measurements in forecast window")
-        total_seconds = (expires_at - as_of).total_seconds()
-        expected_points = max(1, int(total_seconds // 300))
-        gap_pct = max(0.0, (1.0 - (len(window_df) / expected_points)) * 100.0)
+        def finite_value(value: object) -> float | None:
+            if pd.api.types.is_bool(value):
+                return None
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                return None
+            return number if math.isfinite(number) else None
+
+        window_df = window_df.copy()
+        window_df["value"] = window_df["value"].map(finite_value)
+        window_df = window_df.dropna(subset=["value"])
+        if window_df.empty:
+            raise ResolutionNotReadyError("capacity target has no valid measurements in forecast window")
+        if (window_df.groupby(level=0)["value"].nunique() > 1).any():
+            raise ResolutionNotReadyError("capacity target has conflicting measurements at one timestamp")
+
+        # Only absence of the capacity column is eligible for the historical default.
+        capacity_threshold = 4000.0
+        if evidence_snapshot_data is not None and "capacity_limit" in evidence_snapshot_data.columns:
+            limits = evidence_snapshot_data["capacity_limit"].map(finite_value)
+            if limits.empty or limits.isna().any() or (limits <= 0).any():
+                raise ResolutionNotReadyError("capacity target has an invalid evidence capacity_limit")
+            if limits.nunique() != 1:
+                raise ResolutionNotReadyError("capacity target has conflicting evidence capacity limits")
+            capacity_threshold = float(limits.iloc[0])
+
+        expected_points = math.ceil(total_seconds / 300)
+        # Replayed rows and clustered samples cannot fill unobserved cadence buckets.
+        cadence_buckets = (window_df.index - as_of).ceil("5min")
+        observed_points = cadence_buckets.nunique()
+        gap_pct = max(0.0, (1.0 - (observed_points / expected_points)) * 100.0)
         if gap_pct > max_allowed_gap_pct:
             return Outcome(
                 outcome_id=uuid4(),
@@ -100,14 +133,6 @@ class CapacityExceedanceResolutionRuleV1:
                 ),
                 resolution_rule_version=f"{self.meta.rule_id}:{self.meta.version}",
             )
-
-        # 2. Extract capacity threshold from assumptions or default to 4000.0
-        capacity_threshold = 4000.0
-        if (
-            evidence_snapshot_data is not None
-            and "capacity_limit" in evidence_snapshot_data.columns
-        ):
-            capacity_threshold = float(evidence_snapshot_data["capacity_limit"].iloc[-1])
 
         max_observed = float(window_df["value"].max())
         event_occurred = bool(max_observed >= capacity_threshold)
