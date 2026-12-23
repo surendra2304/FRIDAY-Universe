@@ -171,7 +171,7 @@ class OpenFindingsBySeverity(BaseModel):
 
 
 class FridaySecurityPostureResponse(BaseModel):
-    overall_posture_score: float  # 0-100 (100 = perfect/no findings)
+    overall_posture_score: float  # finding-deduction estimate, not measured security
     # Finding-deduction estimates only; a missing domain was not measured.
     per_domain_scores: dict[str, float] = Field(default_factory=dict)
     open_findings_by_severity: OpenFindingsBySeverity = Field(default_factory=OpenFindingsBySeverity)
@@ -184,15 +184,18 @@ class FridaySecurityPostureResponse(BaseModel):
     # consumers (FRIDAY's answers included) cannot present it as a measured
     # posture.
     posture_basis: str = "no_findings_recorded"  # recorded_findings | no_findings_recorded
-    targets_scanned: int = 0
+    targets_scanned: int = 0  # only independently verified scan coverage
+    targets_observed: int = 0
+    scan_coverage_verified: bool = False
 
 
 class FridayAssetInventoryItem(BaseModel):
     target: str
     asset_type: str
-    status: str  # secure | vulnerable | critical | unscanned
+    status: str  # unknown | vulnerable | critical | unscanned
     open_finding_count: int = 0
-    last_assessed_at: str | None = None
+    last_assessed_at: str | None = None  # legacy name: latest finding observation
+    assessment_basis: str = "unknown"
 
 
 class FridayAssetInventoryResponse(BaseModel):

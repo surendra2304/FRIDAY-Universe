@@ -159,3 +159,51 @@ async def test_concurrent_load_and_chaos_resilience(monkeypatch):
         assert res_intelx.query == "UNKNOWN-CVE-CHAOS-9999"
         assert res_intelx.urgency_multiplier >= 1.0
         assert len(res_intelx.citations) >= 1
+
+
+@pytest.mark.asyncio
+async def test_friday_posture_excludes_closed_findings_and_never_calls_registry_secure(monkeypatch):
+    from types import SimpleNamespace as NS
+    from sentinel.core.models import FindingStatus, SeverityLevel
+
+    now = datetime.now(UTC)
+    def finding(target, severity, status, seen, title):
+        return NS(target_ref=target, severity=severity, status=status, last_seen=seen,
+                  title=title, description="synthetic fixture", confidence=0.9,
+                  model_dump=lambda: {"title": title})
+    open_low = finding("fixture-active.example", SeverityLevel.LOW, FindingStatus.OPEN, now, "low active")
+    closed_critical = finding("fixture-active.example", SeverityLevel.CRITICAL,
+                              FindingStatus.REMEDIATED, now-timedelta(days=2), "fixed critical")
+    closed_only = finding("fixture-closed.example", SeverityLevel.HIGH,
+                          FindingStatus.FALSE_POSITIVE, now, "false positive")
+    accepted = finding("fixture-risk.example", SeverityLevel.HIGH, FindingStatus.ACCEPTED,
+                       now, "accepted unresolved risk")
+    async def read():
+        return [open_low, closed_critical, closed_only, accepted]
+    monkeypatch.setattr(api_main.finding_engine, "list_findings_async", read)
+    monkeypatch.setattr(api_main.asset_graph_store, "_nodes", {"fixture": NS(
+        label="fixture-registry.example", node_type=NS(value="domain"), discovered_at=now)})
+    posture = await api_main.get_friday_security_posture()
+    assert posture.open_findings_by_severity.critical == 0
+    assert posture.open_findings_by_severity.high == 1
+    assert posture.open_findings_by_severity.low == 1
+    assert posture.overall_posture_score == 89.0
+    assert posture.most_critical_finding["title"] == "accepted unresolved risk"
+    assert posture.last_scan_times["fixture-active.example"] == now.isoformat()
+    assert posture.targets_observed == 3
+    assert posture.targets_scanned == 0 and not posture.scan_coverage_verified
+    inventory = await api_main.get_friday_asset_inventory()
+    assets = {a.target: a for a in inventory.assets}
+    assert assets["fixture-active.example"].status == "vulnerable"
+    assert assets["fixture-active.example"].open_finding_count == 1
+    assert assets["fixture-closed.example"].status == "unknown"
+    assert assets["fixture-closed.example"].open_finding_count == 0
+    assert assets["fixture-registry.example"].status == "unscanned"
+    assert assets["fixture-registry.example"].last_assessed_at is None
+    async def closed():
+        return [closed_critical, closed_only]
+    monkeypatch.setattr(api_main.finding_engine, "list_findings_async", closed)
+    posture = await api_main.get_friday_security_posture()
+    assert posture.posture_basis == "no_open_findings_recorded"
+    assert posture.most_critical_finding is None
+    assert not posture.per_domain_scores and not posture.scan_coverage_verified
