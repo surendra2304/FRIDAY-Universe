@@ -629,3 +629,33 @@ def test_memora_explicit_bounded_read(monkeypatch):
     assert len(req) == 2 and out["metadata"]["success"]
     out, req = ask("Read-only. List Inference models. Show Memora memory.")
     assert len(req) == 1 and req[0][1] == "/v1/models" and out["metadata"]["partial_success"] and "specify" in out["reply"]
+
+def test_intelx_citation_url_does_not_leak_private_parameters():
+    import httpx
+    from datetime import datetime, timezone
+    from friday.agent import owner_research_read as lane
+
+    def ask(url):
+        payload = {"fresh_research": False, "status": "ok", "run_id": "fixture-report",
+                   "completed_at": datetime.now(timezone.utc).isoformat(), "objective": "Synthetic research",
+                   "findings": [{"statement": "Fixture statement", "status": "source_excerpt",
+                                 "citation_status": "stored_span_verified",
+                                 "citations": [{"source_id": "source", "url": url, "title": "Fixture"}]}],
+                   "sources": [{"id": "source", "url": url}]}
+        async def read():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200,json=payload))) as client:
+                return await lane._intelx(client,"https://intelx.fixture",{})
+        return asyncio.run(read())
+    for url in ("https://example.org/report?access_token=synthetic-private-value",
+                "https://example.org/report?%61pi_key=synthetic-private-value",
+                "https://example.org/report?X-Amz-Signature=synthetic-private-value",
+                "https://example.org/report#id_token=synthetic-private-value",
+                "http://127.0.0.1/report"):
+        try:
+            ask(url)
+        except lane.ReadError as exc:
+            assert "synthetic-private-value" not in str(exc)
+        else:
+            raise AssertionError("credential/private source passed")
+    public = "https://example.org/search?q=weather#section"
+    assert public in ask(public)

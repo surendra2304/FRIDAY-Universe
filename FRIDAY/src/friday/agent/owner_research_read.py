@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 from contextvars import ContextVar
@@ -10,7 +11,7 @@ import re
 import time
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 
@@ -50,6 +51,44 @@ _NEGATIVE = re.compile(r"\b(?:read[- ]only|do not|don't|never|without)\b", re.I)
 _MUTATE = re.compile(r"\b(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|cancel|execute|deploy|restart|train|switch|run)\b", re.I)
 # Remove only explicit negative *clauses*. Do not erase affirmative requests.
 _NEG_CLAUSE = re.compile(r"\b(?:do not|don't|never|without)\s+(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|cancel|execute|deploy|restart|train|switch|run)\b[^.!?;]*", re.I)
+
+
+def _contains_private_url_parameters(url) -> bool:
+    """Reject credential-bearing query/fragment fields; a link is never fetched."""
+    sensitive = {"token", "access_token", "refresh_token", "id_token", "api_key", "apikey",
+                 "key", "auth", "authorization", "signature", "sig", "credential", "credentials",
+                 "password", "passwd", "secret", "session", "sessionid", "session_id", "jwt",
+                 "client_secret", "code", "sas", "access_key"}
+    try:
+        for part in (url.query, url.fragment):
+            for key, _ in parse_qsl(part, keep_blank_values=True, max_num_fields=64):
+                name = key.strip().lower().replace("-", "_")
+                if name in sensitive or name.startswith(("x_amz_", "x_goog_", "oauth_", "awsaccesskeyid")):
+                    return True
+    except ValueError:
+        return True
+    return False
+
+
+def _public_reference(value) -> bool:
+    """Accept only a public-looking HTTP(S) citation; never contact it."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    try:
+        url = urlsplit(value)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
+            return False
+        if _contains_private_url_parameters(url):
+            return False
+        hostname = url.hostname.rstrip(".").lower()
+        try:
+            return ipaddress.ip_address(hostname).is_global
+        except ValueError:
+            # Reject private-looking hostnames and local single-label service names.
+            return "." in hostname and not hostname.replace(".", "").isdigit() and not hostname.endswith((".local", ".localhost", ".internal", ".lan"))
+    except ValueError:
+        return False
+
 
 
 def _read_only_clauses(text: str) -> str:
@@ -294,9 +333,8 @@ async def _intelx(client, base, headers):
                 raise ReadError("citation lacks a URL")
             if (citation.get("source_id"), loc) not in known_sources:
                 raise ReadError("citation does not match this report's source list")
-            parsed = urlsplit(loc)
-            if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-                raise ReadError("invalid source URL")
+            if not _public_reference(loc):
+                raise ReadError("invalid or private source URL")
             lines.append("  Source: " + _safe_text(citation.get("title"), 120) + " — " + _safe_text(loc, 500))
             actual_count += 1
     if not actual_count:

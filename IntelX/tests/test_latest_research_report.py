@@ -20,10 +20,10 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     now=datetime.now(timezone.utc)
     def seed_run(db,id,owner,hours,status=RunStatus.COMPLETED):
      db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
-    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED):
+    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None):
      text="The synthetic benchmark achieved 42 points."
      source="src-"+id;doc="doc-"+id;chunk="chunk-"+id
-     db.add(Source(id=source,kind=SourceKind.WEB,location=("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source"))
+     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source"))
      db.add(Document(id=doc,source_id=source,text=text))
      db.add(Chunk(id=chunk,document_id=doc,idx=0,start_char=0,end_char=len(text),text=text))
      quote=("forged" if bad_quote else text)
@@ -62,12 +62,14 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      seed_claim(db,"new","good")
      seed_claim(db,"new","badquote",bad_quote=True)
      seed_claim(db,"new","badref",private=True)
+     seed_claim(db,"new","credentialref",location="https://example.org/report?X-Amz-Signature=synthetic-private-value")
      seed_claim(db,"new","badev",bad_evidence=True)
      seed_claim(db,"new","inference",origin=ClaimOrigin.INFERRED)
-     report(db,"new",["good","badquote","badref","badev","inference","otherclaim"])
+     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim"])
      db.commit()
     r,d=read();assert r.status_code==200 and d["status"]=="ok" and d["run_id"]=="new",d
     assert {x["claim_id"] for x in d["findings"]}=={"good","inference"},d
+    assert "synthetic-private-value" not in r.text and "synthetic-private-value" not in caplog.text
     assert {x["status"] for x in d["findings"]}=={"source_excerpt","stored_inference"}
     assert "some_stored_claims_have_no_verified_source_references" in d["reasons"]
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
@@ -189,3 +191,18 @@ def test_deadline_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
 def test_caller_disconnect_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
     import asyncio
     asyncio.run(_exercise_pending_read(monkeypatch, cancel_caller=True))
+
+
+def test_public_reference_rejects_credential_parameters():
+    for url in (
+        "https://example.org/report?access_token=synthetic",
+        "https://example.org/report?%61pi_key=synthetic",
+        "https://example.org/report?X-Amz-Signature=synthetic",
+        "https://example.org/report#id_token=synthetic",
+        "https://example.org/report?X-Goog-Credential=synthetic",
+        "http://127.0.0.1/report",
+    ):
+        assert not m._public_reference(url), url
+    for url in ("https://example.org/report", "https://example.org/search?q=weather#section",
+                "https://example.org/article?id=123"):
+        assert m._public_reference(url), url

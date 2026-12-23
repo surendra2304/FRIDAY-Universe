@@ -10,7 +10,7 @@ import ipaddress
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -67,6 +67,23 @@ def _deny(reason: str) -> HTTPException:
     return HTTPException(status_code=403, detail="Research identity unavailable")
 
 
+def _contains_private_url_parameters(url) -> bool:
+    """Reject credential-bearing query/fragment fields; a link is never fetched."""
+    sensitive = {"token", "access_token", "refresh_token", "id_token", "api_key", "apikey",
+                 "key", "auth", "authorization", "signature", "sig", "credential", "credentials",
+                 "password", "passwd", "secret", "session", "sessionid", "session_id", "jwt",
+                 "client_secret", "code", "sas", "access_key"}
+    try:
+        for part in (url.query, url.fragment):
+            for key, _ in parse_qsl(part, keep_blank_values=True, max_num_fields=64):
+                name = key.strip().lower().replace("-", "_")
+                if name in sensitive or name.startswith(("x_amz_", "x_goog_", "oauth_", "awsaccesskeyid")):
+                    return True
+    except ValueError:
+        return True
+    return False
+
+
 def _public_reference(value) -> bool:
     """Accept only a public-looking HTTP(S) citation; never contact it."""
     if not isinstance(value, str) or len(value) > 2048:
@@ -74,6 +91,8 @@ def _public_reference(value) -> bool:
     try:
         url = urlsplit(value)
         if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
+            return False
+        if _contains_private_url_parameters(url):
             return False
         hostname = url.hostname.rstrip(".").lower()
         try:
