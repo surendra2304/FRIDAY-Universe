@@ -298,6 +298,7 @@ def test_tools_are_registered_in_the_default_registry():
         LaptopListDevicesTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
+        LaptopSearchWebTool,
         LaptopRunCommandTool,
         LaptopScreenshotTool,
         LaptopTypeTextTool,
@@ -307,6 +308,7 @@ def test_tools_are_registered_in_the_default_registry():
         LaptopListDevicesTool().name,
         LaptopOpenAppTool().name,
         LaptopOpenUrlTool().name,
+        LaptopSearchWebTool().name,
         LaptopScreenshotTool().name,
         LaptopTypeTextTool().name,
         LaptopClickTool().name,
@@ -316,6 +318,7 @@ def test_tools_are_registered_in_the_default_registry():
         "laptop_list_devices",
         "laptop_open_app",
         "laptop_open_url",
+        "laptop_search_web",
         "laptop_screenshot",
         "laptop_type_text",
         "laptop_click",
@@ -326,6 +329,7 @@ def test_tools_are_registered_in_the_default_registry():
         LaptopListDevicesTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
+        LaptopSearchWebTool,
         LaptopScreenshotTool,
         LaptopTypeTextTool,
         LaptopClickTool,
@@ -333,3 +337,99 @@ def test_tools_are_registered_in_the_default_registry():
     ):
         schema = tool_cls().to_openai_schema()
         assert schema["function"]["name"].startswith("laptop_")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [
+    {"ok": "false"}, {"ok": 1}, {"ok": True, "error": "no browser"},
+    {"ok": True, "command": "open_app"}, {"ok": True, "laptop_id": "wrong"},
+])
+async def test_laptop_bridge_does_not_promote_malformed_action_receipt(payload):
+    evidence = await _execute_with_result(lb.LaptopBridge(), "open_url", payload)
+    assert evidence["ok"] is False
+    assert evidence["error"]
+
+
+@pytest.mark.parametrize("target", [
+    "javascript:alert(1)", "file:///tmp/file", "https://user:pass@example.com/",
+    "https://example.com/\nabc", "https://example.com\\evil", "https://example.com:99999/",
+])
+def test_laptop_url_rejects_untrusted_target_before_dispatch(monkeypatch, target):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge(_online_device())
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    assert laptop_control.LaptopOpenUrlTool().execute(url=target).is_error
+    assert stub.calls == []
+
+
+@pytest.mark.parametrize("search,accepted", [(False, True), (True, True), (False, False)])
+def test_laptop_browser_roundtrip_uses_actual_client_handler(monkeypatch, search, accepted):
+    from friday.tools.builtin import laptop_control
+    from urllib.parse import parse_qs, urlsplit
+
+    bridge = lb.LaptopBridge()
+    opened = []
+
+    def open_mock(url, new=2):
+        opened.append(url)
+        return accepted
+
+    monkeypatch.setattr(client.webbrowser, "open", open_mock)
+
+    class WS(FakeWebSocket):
+        async def send_json(self, frame):
+            await super().send_json(frame)
+            ok, output, error = client._cmd_open_url(frame["args"], frame["timeout"])
+            await bridge.resolve_result(frame["laptop_id"], {
+                "request_id": frame["request_id"], "laptop_id": frame["laptop_id"],
+                "command": frame["command"], "ok": ok, "output": output, "error": error,
+            })
+
+    ws = WS()
+    asyncio.run(bridge.register("lap-test", ws))
+    monkeypatch.setattr(laptop_control, "laptop_bridge", bridge)
+    if search:
+        result = laptop_control.LaptopSearchWebTool().execute(query="Python C++ & Fedora")
+        assert parse_qs(urlsplit(opened[0]).query) == {"q": ["Python C++ & Fedora"]}
+        assert "not been inspected" in result.content
+    else:
+        result = laptop_control.LaptopOpenUrlTool().execute(url="https://www.youtube.com/")
+        assert opened == ["https://www.youtube.com/"]
+        if accepted:
+            assert "rendering is not verified" in result.content
+    assert len(ws.sent) == 1
+    assert result.is_error is not accepted
+    if accepted:
+        assert result.metadata["request_id"] == ws.sent[0]["request_id"]
+        assert result.metadata["evidence_class"] == "laptop_client_ack"
+
+
+@pytest.mark.parametrize("devices,expected", [
+    ([], "disconnected"),
+    (_online_device(), "single_connected"),
+    (_online_device() + _online_device("lap-2"), "choose_device"),
+])
+def test_laptop_device_discovery_reports_honest_capabilities(monkeypatch, devices, expected):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge(devices)
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    result = laptop_control.LaptopListDevicesTool().execute()
+    record = json.JSONDecoder().raw_decode(result.content)[0]
+    assert record["bridge_state"] == expected
+    assert record["effect_verified"] is False
+    names = {item["tool"] for item in record["registered_local_actions"]}
+    assert {"laptop_open_url", "laptop_search_web", "laptop_open_app"} <= names
+    assert stub.calls == []
+
+
+def test_laptop_search_refuses_empty_or_disconnected_without_action(monkeypatch):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge([])
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    tool = laptop_control.LaptopSearchWebTool()
+    assert tool.execute(query=" ").is_error
+    assert tool.execute(query="Python").is_error
+    assert stub.calls == []

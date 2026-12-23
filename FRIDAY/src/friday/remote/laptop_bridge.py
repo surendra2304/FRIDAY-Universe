@@ -454,6 +454,16 @@ class LaptopBridge:
                 ),
             )
 
+        # A malformed or contradictory receipt does not establish success.
+        # Legacy clients may omit command/laptop_id, but must not contradict
+        # the authenticated tunnel and request correlation when supplied.
+        receipt_ok = result.get("ok") is True and not result.get("error")
+        receipt_error = result.get("error")
+        if (type(result.get("ok")) is not bool
+                or (result.get("command") and result["command"] != command)
+                or (result.get("laptop_id") and result["laptop_id"] != laptop_id)):
+            receipt_ok = False
+            receipt_error = "Malformed or mismatched laptop result receipt"
         attachment = _normalise_attachment(command, result.get("attachment"))
         if attachment is None and result.get("attachment") is not None:
             logger.warning(
@@ -467,9 +477,9 @@ class LaptopBridge:
             command=command,
             started_at=str(result.get("started_at") or started_at),
             finished_at=str(result.get("finished_at") or _now_iso()),
-            ok=bool(result.get("ok")),
+            ok=receipt_ok,
             output=result.get("output"),
-            error=result.get("error"),
+            error=receipt_error,
             attachment=attachment,
         )
         logger.info(
