@@ -472,6 +472,7 @@ def test_health_mesh_local_config_is_not_peer_liveness(client: TestClient, paylo
 
 def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
     import httpx
+    from datetime import datetime, timedelta, timezone
     from types import SimpleNamespace
     from friday.api import server
     from friday.agent import owner_research_read as reads
@@ -480,7 +481,8 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
     calls = []
     statuses = {"intelx": 200, "futuris": 200, "inference": 200}
     rotate = [False]
-    timestamp = "2026-12-23T05:00:00Z"
+    as_of = datetime.now(timezone.utc) - timedelta(minutes=5)
+    timestamp = as_of.isoformat()
     intel = {
         "fresh_research": False, "status": "ok", "run_id": "fixture-report",
         "completed_at": timestamp, "objective": "Synthetic report",
@@ -493,7 +495,11 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
         "prediction_is_not_authorization": True, "executable_commands": [],
         "selection": "latest_produced_by_as_of", "status": "found",
         "forecast": {"data_status": "recorded", "status": "active", "forecast_id": "fixture-fc",
-            "as_of": timestamp, "target": "Synthetic target", "prediction": 12},
+            "as_of": timestamp, "expires_at": (as_of + timedelta(days=1)).isoformat(),
+            "target": "Synthetic target", "prediction": 12,
+            "range_lower": 10, "range_upper": 14, "probability": 0.5,
+            "horizon_seconds": 86400, "confidence": "low", "model_version": "fixture",
+            "evidence_class": "synthetic", "evidence_source": None, "evidence_class_recorded": True},
         "resolution": {"status": "pending"}, "evaluation": {"status": "not_evaluated"},
     }
     fleet = SimpleNamespace(intelx_url="https://intelx.test", futuris_url="https://futuris.test",
@@ -539,6 +545,19 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
     check(query, {"X-Friday-Control-Token": "legacy"}, 401, 0, False)
     result = check(query, header, 200, 2, True)
     assert "fixture-report" in result.text and "fixture-fc" in result.text
+    # HTTP 200 and a "recorded" label cannot substitute for valid numerical
+    # evidence. The independent IntelX result remains visible, but the
+    # malformed Futuris result must not be confirmed or dispatch a task.
+    for field, bad in (("expires_at", None), ("range_lower", 15), ("probability", 2)):
+        prior = fut["forecast"][field]
+        fut["forecast"][field] = bad
+        result = check(query, header, 200, 2, False)
+        meta = result.json()["metadata"]
+        assert meta["confirmed_read_count"] == 1 and meta["partial_success"] is True
+        assert meta["agent_results"]["intelx"]["confirmed"] is True
+        assert meta["agent_results"]["futuris"]["confirmed"] is False
+        assert "fixture-report" in result.text and "fixture-fc" not in result.text
+        fut["forecast"][field] = prior
     result = check("Read-only: list Inference model catalogue.", header, 200, 1, True)
     assert "2 distinct" in result.text and "not live provider serving proof" in result.text
     result = check("Read-only: show results for all nine specialists.", header, 200, 3, False)
