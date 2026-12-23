@@ -382,7 +382,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-friday" \
             -- .venv-friday-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_tier1_resilience_and_contracts.py tests/e2e/test_tier1_features.py \
+            tests/test_tier1_resilience_and_contracts.py tests/test_obs003_health_honesty.py tests/e2e/test_tier1_features.py \
             tests/test_llm_escalation.py \
             tests/test_frd044_spotify_voice_control.py \
             tests/test_laptop_bridge_lap001.py \
@@ -888,7 +888,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
             -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_tier1_resilience_and_contracts.py tests/test_obs003_health_honesty.py \
+            tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
             tests/test_real_deep_layer1.py \
             tests/test_real_deep_layer2.py \
