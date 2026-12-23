@@ -2118,10 +2118,32 @@ async def livekit_token(
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", identity):
         raise HTTPException(status_code=400, detail="Invalid LiveKit identity")
 
+    # The caller-supplied room/identity is not proof of ownership. Only the
+    # explicit owner-key gate may create a private, server-chosen voice room.
+    from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied, usable_voice_signing_key
+    owner_verified = False
+    try:
+        await _require_private_history_access(request, Response())
+        owner_verified = True
+    except HTTPException:
+        pass
+    voice_key = _voice_owner_signing_key()
+    owner_session = None
+    if owner_verified and usable_voice_signing_key(voice_key):
+        try:
+            owner_session = voice_owner_sessions.issue(voice_key, owner_key_verified=True)
+        except VoiceOwnerDenied:
+            raise HTTPException(status_code=503, detail="Owner voice session unavailable") from None
+        room, identity = owner_session["room"], owner_session["identity"]
+    elif voice_owner_sessions.is_private_room(room):
+        raise HTTPException(status_code=403, detail="Private voice room requires owner authentication")
+
     api_key = os.getenv("LIVEKIT_API_KEY", "").strip()
     api_secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
     livekit_url = os.getenv("LIVEKIT_URL", "").strip()
     if not api_key or not api_secret or not livekit_url:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
         raise HTTPException(
             status_code=503,
             detail="LiveKit is not configured on this FRIDAY instance",
@@ -2130,19 +2152,32 @@ async def livekit_token(
     try:
         from livekit import api
     except ImportError as exc:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
         logger.error("LiveKit token service is unavailable: %s", exc)
         raise HTTPException(status_code=503, detail="LiveKit server SDK is unavailable") from exc
 
     # Must match WorkerOptions(agent_name=...) in src/friday/voice/livekit_worker.py.
     voice_agent_name = os.getenv("FRIDAY_VOICE_AGENT_NAME", "friday").strip() or "friday"
 
-    builder = (
-        api.AccessToken(api_key, api_secret)
-        .with_identity(identity)
-        .with_name(identity)
-        .with_ttl(timedelta(minutes=10))
-        .with_grants(api.VideoGrants(room_join=True, room=room))
-    )
+    try:
+        grants = (api.VideoGrants(room_join=True, room=room, can_update_own_metadata=False)
+                  if owner_session else api.VideoGrants(room_join=True, room=room))
+        builder = (
+            api.AccessToken(api_key, api_secret)
+            .with_identity(identity)
+            .with_name(identity)
+            .with_ttl(timedelta(minutes=5 if owner_session else 10))
+            .with_grants(grants)
+        )
+        if owner_session:
+            # Metadata is a signed room binding, not a bearer credential; it
+            # cannot be created or modified by an anonymous participant.
+            builder = builder.with_metadata(owner_session["metadata"])
+    except Exception:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
+        raise HTTPException(status_code=503, detail="LiveKit owner binding unavailable") from None
 
     dispatch_mode = "none"
     try:
@@ -2157,7 +2192,12 @@ async def livekit_token(
     except Exception as exc:
         logger.warning("token room-config dispatch unavailable (%s); trying explicit dispatch", exc)
 
-    token = builder.to_jwt()
+    try:
+        token = builder.to_jwt()
+    except Exception:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
+        raise HTTPException(status_code=503, detail="Voice room token unavailable") from None
 
     if dispatch_mode == "none":
         # Fallback: create the dispatch explicitly through the server API.
@@ -2175,13 +2215,29 @@ async def livekit_token(
         except Exception as exc:
             logger.warning("explicit agent dispatch failed for room %s: %s", room, exc)
 
-    return {
+    return JSONResponse(content={
         "server_url": livekit_url,
         "token": token,
         "room": room,
         "identity": identity,
         "agent_dispatch": dispatch_mode,
-    }
+        "owner_binding_status": "issued" if owner_session else "unavailable" if owner_verified else "anonymous",
+        **({"owner_session_id": owner_session["session_id"], "owner_session_expires_at": str(owner_session["expires_at"])}
+           if owner_session else {}),
+    }, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+def _voice_owner_signing_key() -> str:
+    """Dedicated server/worker secret; never reuse or disclose the owner key."""
+    key = os.getenv("FRIDAY_VOICE_BRIDGE_SIGNING_KEY", "")
+    return key if key and key != _control_secret() else ""
+
+
+@app.delete("/api/livekit/owner-session/{session_id}")
+async def revoke_owner_voice_session(session_id: str, request: Request):
+    from friday.voice.owner_session import voice_owner_sessions
+    await _require_private_history_access(request, Response())
+    return JSONResponse(content={"revoked": voice_owner_sessions.revoke(session_id)}, headers=_PRIVATE_HISTORY_HEADERS)
 
 
 @app.get("/api/agents")
@@ -3745,7 +3801,8 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         SpecialistSemanticPlanner, names_discovered_specialist,
         owner_specialist_read_authorized,
     )
-    if owner_specialist_read_authorized.get() is True and names_discovered_specialist(raw_cmd):
+    from friday.voice.owner_session import owner_voice_binding
+    if owner_specialist_read_authorized.get() is True and (owner_voice_binding.get() is not None or names_discovered_specialist(raw_cmd)):
         semantic = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
             fleet_client, raw_cmd, owner_read_authorized=True,
         )
@@ -5675,8 +5732,10 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     # A legacy token or keyless loopback cannot grant private owner evidence
     # rights. Use the same explicit-owner check as private retained history.
     from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized, names_discovered_specialist
-    specialist_owner = False
-    if request is not None and names_discovered_specialist(req.message):
+    from friday.voice.owner_session import owner_voice_binding
+    # Only the separate signed voice endpoint can establish this context.
+    specialist_owner = owner_voice_binding.get() is not None
+    if not specialist_owner and request is not None and names_discovered_specialist(req.message):
         if private_recall:
             specialist_owner = True
         else:
@@ -5726,6 +5785,46 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     finally:
         private_recall_authorized.reset(token)
         owner_specialist_read_authorized.reset(specialist_token)
+
+
+@app.post("/api/voice/chat")
+async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends(_require_control_access)):
+    """Private voice work requires a one-use assertion from the trusted worker.
+
+    Anonymous voice remains conversational in the realtime layer; this brain
+    work endpoint never falls back to generic dispatch for a missing assertion.
+    """
+    from friday.voice.owner_session import voice_owner_sessions, owner_voice_binding, VoiceOwnerDenied
+    try:
+        binding = voice_owner_sessions.consume(
+            _voice_owner_signing_key(), request.headers.get("x-friday-voice-proof"),
+            message=req.message, operation="chat",
+        )
+    except VoiceOwnerDenied:
+        return JSONResponse(status_code=401, content={
+            "reply": "This voice room is not owner-authenticated. Conversation is available, but private data and device work are not.",
+            "metadata": {"success": False, "refused": True, "action_authorized": False, "read_only": True},
+        }, headers=_PRIVATE_HISTORY_HEADERS)
+    token = owner_voice_binding.set(binding)
+    try:
+        # Chat still applies its normal security gates, including the distinct
+        # explicit-key requirement for exact retained conversation history.
+        return await chat_endpoint(req, request=request)
+    finally:
+        owner_voice_binding.reset(token)
+
+
+@app.post("/api/voice/session/revoke")
+async def revoke_worker_voice_session(request: Request, _: None = Depends(_require_control_access)):
+    from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied
+    try:
+        binding = voice_owner_sessions.consume(
+            _voice_owner_signing_key(), request.headers.get("x-friday-voice-proof"),
+            message="revoke voice owner session", operation="revoke",
+        )
+    except VoiceOwnerDenied:
+        raise HTTPException(status_code=401, detail="Invalid owner voice revocation", headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse(content={"revoked": voice_owner_sessions.revoke(binding.session_id)}, headers=_PRIVATE_HISTORY_HEADERS)
 
 
 # Browser vision requires an explicit owner session even on loopback:
