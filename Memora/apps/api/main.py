@@ -192,6 +192,9 @@ def _compile_wiki_for_shutdown() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Redact private owner searches before the first HTTP request is served.
+    from apps.api.access_log_privacy import install_owner_search_access_filter
+    install_owner_search_access_filter()
     # Validate required production environment variables
     validate_startup_config()
     # Warm the Gemini client and TLS/DNS path off the request path. The first
