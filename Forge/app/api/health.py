@@ -5,7 +5,6 @@ Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FOR
 import asyncio
 import logging
 import os
-import threading
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -25,62 +24,21 @@ logger = logging.getLogger(__name__)
 HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECONDS", "2.0"))
 
 
-class _DatabasePingError(Exception):
-    """Raised with a stable code when the bounded database probe fails."""
+async def _probe_database() -> bool:
+    """Run the Oracle liveness probe on the application event loop.
 
-    def __init__(self, code: str) -> None:
-        self.code = code
-        super().__init__(code)
-
-
-async def _bounded_database_ping(timeout: float) -> bool:
-    """Run the Oracle probe in a daemon thread with its own event loop.
-
-    A direct ``asyncio.wait_for`` cannot interrupt a logon-slot wait that
-    does not cooperate with cancellation (the gate's slot acquisition can
-    run for its full 5 s budget). Running the probe in a separate thread
-    and abandoning it after ``timeout`` guarantees /health answers within
-    the bound even under slot starvation, while the abandoned thread finishes
-    (and releases its slot) on its own.
+    The probe stays on the same loop that owns ``db_manager``'s async engine
+    and connection pool. A separate worker thread (and its own event loop)
+    cannot touch that pool: oracledb/SQLAlchemy futures are bound to the
+    loop that created them, which surfaced as "attached to a different loop"
+    in production. ``asyncio.wait_for`` below cancels this coroutine on the
+    deadline; the logon gate lets that cancellation propagate instead of
+    swallowing it.
     """
-    result: dict[str, Any] = {"ok": False, "error": None}
-    done = threading.Event()
-
-    def _worker() -> None:
-        loop = None
-        try:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-
-            async def _ping() -> bool:
-                async with db_manager.connection() as conn:
-                    cursor = await conn.execute(ping_statement(db_manager))
-                    row = await cursor.fetchone()
-                    return row is not None and next(iter(row.values()), None) == 1
-
-            result["ok"] = bool(loop.run_until_complete(_ping()))
-        except BaseException as exc:  # noqa: BLE001 - probe must not raise into the worker
-            if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
-                result["error"] = "TimeoutError"
-            else:
-                result["error"] = type(exc).__name__
-        finally:
-            if loop is not None:
-                try:
-                    loop.close()
-                except Exception:  # noqa: BLE001 - best effort
-                    pass
-            done.set()
-
-    threading.Thread(target=_worker, name="forge-health-db-probe", daemon=True).start()
-    if not done.wait(timeout):
-        # Abandoned: the handler returns now; the worker finishes on its own.
-        raise _DatabasePingError("DATABASE_TIMEOUT")
-    if result["error"] is not None:
-        if result["error"] == "TimeoutError":
-            raise _DatabasePingError("DATABASE_TIMEOUT")
-        raise RuntimeError(result["error"])
-    return bool(result["ok"])
+    async with db_manager.connection() as conn:
+        cursor = await conn.execute(ping_statement(db_manager))
+        row = await cursor.fetchone()
+        return row is not None and next(iter(row.values()), None) == 1
 
 
 def _observed_at() -> str:
@@ -168,24 +126,28 @@ async def health_liveness(response: Response = None):
         )
     db_ok = False
     error = None
+    detail = None
     try:
-        db_ok = await _bounded_database_ping(HEALTH_PROBE_TIMEOUT_SECONDS)
-    except _DatabasePingError as exc:
-        error = "TimeoutError"
-        logger.warning("Forge liveness database probe timed out: %s", exc.code)
+        db_ok = await asyncio.wait_for(
+            _probe_database(), timeout=HEALTH_PROBE_TIMEOUT_SECONDS
+        )
+    except (asyncio.TimeoutError, TimeoutError):
+        # A probe that could not get a pool connection in time is an
+        # honest storage_unavailable, never a bare TimeoutError.
+        error = "storage_unavailable"
+        detail = "probe_timeout"
+        logger.warning("Forge liveness database probe timed out")
     except Exception as exc:
         error = type(exc).__name__
+        detail = "DATABASE_UNREACHABLE"
         # Keep liveness independent from database health: callers still receive
         # the process status, while readiness reports whether it can serve work.
         logger.warning("Forge liveness database probe failed: %s", error)
         db_ok = False
-    detail = None
-    if not db_ok:
-        detail = "DATABASE_TIMEOUT" if error == "TimeoutError" else "DATABASE_UNREACHABLE"
     capabilities = {
         "database": {
             "state": "ok" if db_ok else "unavailable",
-            "evidence": "SELECT 1 succeeded" if db_ok else f"SELECT 1 failed ({error or 'UnknownError'})",
+            "evidence": "SELECT 1 succeeded" if db_ok else f"SELECT 1 failed ({'TimeoutError' if detail == 'probe_timeout' else (error or 'UnknownError')})",
             "checked_at": _observed_at(),
             **({"detail": detail} if detail else {}),
         },
