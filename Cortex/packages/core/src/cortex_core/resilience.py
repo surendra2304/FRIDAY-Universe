@@ -393,6 +393,8 @@ class SelfHealingSupervisor:
         delivery_gap_threshold: int = 3,
     ) -> None:
         self.registry = registry
+        # Serialize shared background/manual cycles through observation, repair and verification.
+        self._cycle_lock = asyncio.Lock()
         self.repair_cooldown_seconds = repair_cooldown_seconds
         self.max_repairs_per_subsystem = max_repairs_per_subsystem
         self.unconfigured_streak_threshold = unconfigured_streak_threshold
@@ -611,6 +613,10 @@ class SelfHealingSupervisor:
         run.ratio_check = self.ratio_check_status()
 
     async def run_cycle(self) -> HealingRun:
+        async with self._cycle_lock:
+            return await self._run_cycle()
+
+    async def _run_cycle(self) -> HealingRun:
         run = HealingRun(started_at=_utcnow())
         started = time.perf_counter()
 

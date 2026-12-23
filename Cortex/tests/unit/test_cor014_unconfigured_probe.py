@@ -517,3 +517,119 @@ def test_end_to_end_probe_through_supervisor(monkeypatch, env, http_kwargs, expe
     else:
         assert all(run.unconfigured == [] for run in runs)
         assert runs[-1].escalated == ["ai_universe"]
+
+class _OfflineNotifier:
+    channel = "fixture"
+
+    async def deliver(self, _escalation):
+        return {"delivered": False, "detail": "offline test fixture"}
+
+
+def test_concurrent_healing_cycles_do_not_overlap_repair():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        state = {"healthy": False, "probes": 0, "repairs": 0}
+
+        async def probe():
+            state["probes"] += 1
+            return state["healthy"]
+
+        async def repair():
+            state["repairs"] += 1
+            entered.set()
+            await release.wait()
+            state["healthy"] = True
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(
+            registry, repair_cooldown_seconds=0, notifier=_OfflineNotifier()
+        )
+        supervisor.register_repair("fixture", repair)
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+            assert state["repairs"] == 1
+            assert not second.done()
+        finally:
+            release.set()
+            first_run, second_run = await asyncio.gather(first, second)
+        assert first_run.repairs[0].repaired is True
+        assert second_run.unhealthy == []
+        assert state["repairs"] == 1
+
+    _run(scenario())
+
+
+def test_cancelled_waiting_cycle_does_not_release_active_cycle():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        state = {"probes": 0}
+
+        async def probe():
+            state["probes"] += 1
+            entered.set()
+            await release.wait()
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(registry, notifier=_OfflineNotifier())
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            second.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await second
+            third = asyncio.create_task(supervisor.run_cycle())
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+            assert not third.done()
+        finally:
+            release.set()
+            await first
+            if "third" in locals():
+                await third
+        assert state["probes"] == 2
+
+    _run(scenario())
+
+
+def test_cancelled_active_cycle_releases_for_future_cycle():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        state = {"probes": 0}
+
+        async def probe():
+            state["probes"] += 1
+            if state["probes"] == 1:
+                entered.set()
+                await asyncio.Event().wait()
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(registry, notifier=_OfflineNotifier())
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+        finally:
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+            run = await asyncio.wait_for(second, timeout=1)
+        assert run.unhealthy == []
+        assert state["probes"] == 2
+
+    _run(scenario())
