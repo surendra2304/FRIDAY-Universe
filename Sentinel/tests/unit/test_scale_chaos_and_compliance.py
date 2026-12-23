@@ -52,7 +52,10 @@ def test_compliance_reporting_frameworks():
         findings=[{"severity": "MEDIUM", "title": "Missing security header"}],
     )
     assert soc2.framework == "SOC2"
-    assert soc2.compliance_score == 100.0
+    assert soc2.compliance_score is None
+    assert soc2.assessment_status == "not_assessed"
+    assert soc2.unmapped_findings_count == 1
+    assert all(c.status == "NOT_ASSESSED" and not c.evidence_references for c in soc2.controls)
     assert len(soc2.controls) >= 2
     assert soc2.controls[0].control_id == "CC6.1"
 

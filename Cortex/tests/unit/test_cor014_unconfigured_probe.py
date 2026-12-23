@@ -25,8 +25,7 @@ The tri-state contract above is unchanged for the unparseable-URL case.
 TASK-CTX-003 (G1): ``/health`` is liveness only, so the probe moved to
 ``/ready`` — Inference's readiness verdict (``status`` ``"ready"``,
 ``evidence_class`` ``"service_readiness"``, database connected, model
-routing ready). A ``"healthy"`` status is still accepted, for a gateway
-that only speaks liveness.
+routing ready). Liveness-only responses cannot establish readiness.
 """
 
 from __future__ import annotations
@@ -169,7 +168,7 @@ def test_probe_prefers_inference_url_over_legacy(monkeypatch):
     monkeypatch.setenv("INFERENCE_BASE_URL", "http://inference:8001")
     monkeypatch.setenv("AI_UNIVERSE_BASE_URL", "http://legacy:8000")
     client, _ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
@@ -182,7 +181,7 @@ def test_probe_uses_legacy_url_when_inference_unset(monkeypatch):
     _clear_url_env(monkeypatch)
     monkeypatch.setenv("AI_UNIVERSE_BASE_URL", "http://ai-universe.local:8000")
     client, _ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
@@ -258,8 +257,8 @@ def test_probe_unhealthy_on_non_200(monkeypatch):
     assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
-def test_probe_healthy_on_200_without_status_field(monkeypatch):
-    """A 200 whose body carries no status is liveness, not a verdict against."""
+def test_probe_unhealthy_on_200_without_status_field(monkeypatch):
+    """A 200 whose body carries no readiness verdict is not healthy."""
     from cortex_api.self_healing import probe_ai_universe
 
     _clear_url_env(monkeypatch)
@@ -268,17 +267,33 @@ def test_probe_healthy_on_200_without_status_field(monkeypatch):
         monkeypatch, status=200, json_body={"service": "inference"}
     )
 
-    assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
-def test_probe_healthy_on_200_non_json_body(monkeypatch):
+def test_probe_unhealthy_on_200_non_json_body(monkeypatch):
     from cortex_api.self_healing import probe_ai_universe
 
     _clear_url_env(monkeypatch)
     monkeypatch.setenv("INFERENCE_BASE_URL", "http://inference:8001")
     _client, _ctor = _patch_http(monkeypatch, status=200, json_raises=True)
 
-    assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
+
+
+@pytest.mark.parametrize("payload", [
+    {"status": "healthy", "evidence_class": "process_liveness"},
+    {"status": "ready", "ready": False},
+    {"status": "ready", "ready": "true"},
+    {"status": "ready", "evidence_class": "process_liveness"},
+    {"status": "ready", "service": "other"},
+    [],
+])
+def test_probe_rejects_unverified_or_contradictory_readiness(monkeypatch, payload):
+    from cortex_api.self_healing import probe_ai_universe
+
+    _clear_url_env(monkeypatch)
+    _patch_http(monkeypatch, status=200, json_body=payload)
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
 def test_probe_uses_short_timeout_without_proxy_env(monkeypatch):
@@ -287,7 +302,7 @@ def test_probe_uses_short_timeout_without_proxy_env(monkeypatch):
 
     _clear_url_env(monkeypatch)
     _client, ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY

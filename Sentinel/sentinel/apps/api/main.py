@@ -1379,8 +1379,11 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         penalty = 20.0 if f.severity == SeverityLevel.CRITICAL else (10.0 if f.severity == SeverityLevel.HIGH else 3.0)
         domain_weights[dom].append(penalty)
 
+    # No finding records in a domain is not a measured perfect score.
+    # Preserve numeric values for observed domains without inventing 100s.
     per_domain_scores = {
-        k: max(0.0, round(100.0 - sum(v), 1)) for k, v in domain_weights.items()
+        k: max(0.0, round(100.0 - sum(v), 1))
+        for k, v in domain_weights.items() if v
     }
 
     # Most critical finding
@@ -1411,7 +1414,9 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         open_findings_by_severity=OpenFindingsBySeverity(critical=crit, high=high, medium=med, low=low),
         most_critical_finding=most_critical,
         last_scan_times=last_scans,
-        trend="stable" if crit == 0 else "degrading",
+        # A single ledger snapshot says nothing about change over time.
+        trend="unknown",
+        trend_basis="no_historical_comparison",
         posture_basis="recorded_findings" if all_findings else "no_findings_recorded",
         targets_scanned=len(last_scans),
     )
