@@ -45,6 +45,7 @@ _LAST_PROBE: dict[str, Any] = {
     "detail": "probe_pending",
     "error": "storage_unavailable",
 }
+_LAST_SYSTEM_METRICS: dict[str, Any] = {}
 _PROBE_TASK: "asyncio.Task | None" = None
 
 
@@ -408,7 +409,7 @@ def _stop_probe_daemon() -> None:
 
 async def _run_probe_async_direct() -> None:
     """Async probe implementation executed inside the daemon child process."""
-    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID, _LAST_SYSTEM_METRICS
     if _CURRENT_PROBE_RUN_ID is None:
         _CURRENT_PROBE_RUN_ID = 0
     _CURRENT_PROBE_RUN_ID += 1
@@ -418,6 +419,10 @@ async def _run_probe_async_direct() -> None:
         observed_at = _observed_at()
     except Exception:  # noqa: BLE001
         observed_at = datetime.now(timezone.utc).isoformat()
+    try:
+        _LAST_SYSTEM_METRICS = await asyncio.to_thread(production_monitor.get_system_metrics)
+    except Exception:  # noqa: BLE001
+        pass
     probe_started = time.monotonic()
     connect_elapsed = 0.0
     select_elapsed = 0.0
@@ -540,135 +545,6 @@ async def _run_probe() -> None:
     await _run_probe_async_direct()
 
 
-async def _run_probe_async_direct() -> None:
-    """Async probe implementation executed inside the daemon child process."""
-    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
-    if _CURRENT_PROBE_RUN_ID is None:
-        _CURRENT_PROBE_RUN_ID = 0
-    _CURRENT_PROBE_RUN_ID += 1
-    run_id = _CURRENT_PROBE_RUN_ID
-    observed_at = None
-    try:
-        observed_at = _observed_at()
-    except Exception:  # noqa: BLE001
-        observed_at = datetime.now(timezone.utc).isoformat()
-    probe_started = time.monotonic()
-    connect_elapsed = 0.0
-    select_elapsed = 0.0
-
-    async def _probe() -> bool:
-        nonlocal connect_elapsed, select_elapsed
-        connect_start = time.monotonic()
-        async with db_manager.connection() as conn:
-            connect_elapsed = time.monotonic() - connect_start
-            select_start = time.monotonic()
-            cursor = await conn.execute(ping_statement(db_manager))
-            row = await cursor.fetchone()
-            select_elapsed = time.monotonic() - select_start
-            if row is None:
-                return False
-            if isinstance(row, (tuple, list)):
-                val = row[0] if len(row) else None
-            elif hasattr(row, "values"):
-                vals = list(row.values())
-                val = vals[0] if vals else None
-            else:
-                val = getattr(row, "0", None)
-            return val == 1
-
-    try:
-        ok = await asyncio.wait_for(_probe(), timeout=HEALTH_PROBE_WAIT_SECONDS)
-        total_elapsed = time.monotonic() - probe_started
-        logger.info(
-            "Forge health probe timings: open=%.3fs select=%.3fs total=%.3fs",
-            connect_elapsed,
-            select_elapsed,
-            total_elapsed,
-        )
-        checked_at = time.monotonic()
-        if ok:
-            result = {
-                "state": True,
-                "evidence": "SELECT 1 succeeded",
-                "checked_at": checked_at,
-                "observed_at": observed_at,
-                "detail": None,
-                "error": None,
-            }
-        else:
-            result = {
-                "state": False,
-                "evidence": "SELECT 1 failed (False)",
-                "checked_at": checked_at,
-                "observed_at": observed_at,
-                "detail": "DATABASE_UNREACHABLE",
-                "error": "OperationalError",
-            }
-        if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-            _LAST_PROBE = result
-    except (asyncio.TimeoutError, TimeoutError):
-        logger.warning(
-            "Forge liveness database probe timed out after %.1fs (bound %.1fs)",
-            HEALTH_PROBE_WAIT_SECONDS,
-            HEALTH_PROBE_WAIT_SECONDS,
-        )
-        if _CURRENT_PROBE_RUN_ID == run_id:
-            _CURRENT_PROBE_RUN_ID = None
-        _LAST_PROBE = {
-            "state": False,
-            "evidence": "SELECT 1 failed (TimeoutError)",
-            "checked_at": time.monotonic(),
-            "observed_at": observed_at,
-            "detail": "probe_timeout",
-            "error": "storage_unavailable",
-        }
-    except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
-        error = type(exc).__name__
-        logger.warning("Forge liveness database probe failed: %s", error)
-        _LAST_PROBE = {
-            "state": False,
-            "evidence": f"SELECT 1 failed ({error})",
-            "checked_at": time.monotonic(),
-            "observed_at": observed_at,
-            "detail": "DATABASE_UNREACHABLE",
-            "error": error,
-        }
-
-
-def _run_probe_daemon_sync(run_id: int | None = None) -> None:
-    """Run one probe in the dedicated child process and update the cache."""
-    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
-
-    proc = _ensure_probe_daemon()
-    try:
-        proc.stdin.write("probe\n")
-        proc.stdin.flush()
-    except Exception:  # noqa: BLE001
-        _stop_probe_daemon()
-        proc = _ensure_probe_daemon()
-        proc.stdin.write("probe\n")
-        proc.stdin.flush()
-
-    import select
-
-    ready, _, _ = select.select([proc.stdout], [], [], HEALTH_PROBE_WAIT_SECONDS)
-    if not ready:
-        _stop_probe_daemon()
-        raise TimeoutError("probe daemon did not answer within 1.8s")
-    line = proc.stdout.readline()
-    if not line:
-        _stop_probe_daemon()
-        raise TimeoutError("probe daemon closed its stdout")
-    try:
-        result = json.loads(line)
-    except Exception as exc:  # noqa: BLE001
-        _stop_probe_daemon()
-        raise TimeoutError(f"bad probe daemon reply: {exc}") from exc
-    result["checked_at"] = time.monotonic()
-    if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-        _LAST_PROBE = result
-
-
 def start_probe_worker(manager: Any) -> None:
     """Start the background probe worker, if it is not already running."""
     global _PROBE_WORKER_TASK
@@ -716,6 +592,7 @@ class LivenessResponse(BaseModel):
     evidence_class: str = "capability_report"
     observed_at: str = Field(default_factory=_observed_at)
     capabilities: dict[str, Any] = Field(default_factory=dict)
+    system_metrics: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
     retry_after: int | None = None
 
@@ -758,7 +635,7 @@ async def health_liveness(response: Response = None):
     immediately and starts a refresh in the background when the cache is
     stale, so a slow database cannot make /health slow.
     """
-    global _PROBE_TASK
+    global _PROBE_TASK, _LAST_SYSTEM_METRICS
     settings = get_settings()
     # Compute uptime directly. production_monitor.get_system_metrics() does
     # disk I/O (shutil.disk_usage on the workspaces path) that can stall
@@ -788,6 +665,7 @@ async def health_liveness(response: Response = None):
                     "stale_seconds": 0.0,
                 },
             },
+            system_metrics=dict(_LAST_SYSTEM_METRICS),
             error="storage_unavailable",
             retry_after=2,
         )
@@ -831,6 +709,7 @@ async def health_liveness(response: Response = None):
         evidence_class="capability_report",
         observed_at=observed,
         capabilities=capabilities,
+        system_metrics=dict(_LAST_SYSTEM_METRICS),
         error=error,
         retry_after=2 if not db_ok else None,
     )
