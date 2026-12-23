@@ -5,6 +5,7 @@ FastAPI initialization with lifespan lifecycle management, middleware, and route
 
 import asyncio
 import hmac
+import time
 import warnings
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -118,6 +119,40 @@ async def _start_database_with_retry(manager: Any) -> bool:
     return ok
 
 
+def _database_init_loop_sync(manager: Any) -> None:
+    """Run init_db (and retries) in a worker thread so startup never blocks.
+
+    Runs entirely off the event loop: a connect stalled in D state on a
+    starved host can no longer prevent the port from binding or /health from
+    answering. Sets ``manager.db_available`` once the database accepts a
+    logon; retries every 5 seconds otherwise.
+    """
+    while not getattr(manager, "db_available", False):
+        try:
+            asyncio.run(manager.init_db())
+            try:
+                manager.db_available = True
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                manager.db_startup_error = None
+            except Exception:  # noqa: BLE001
+                pass
+            logger.info("Forge database recovered; /health will report 200.")
+            return
+        except Exception as exc:  # noqa: BLE001
+            try:
+                manager.db_available = False
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                manager.db_startup_error = type(exc).__name__
+            except Exception:  # noqa: BLE001
+                pass
+            logger.warning("Forge database init/retry failed: %s", exc)
+            time.sleep(5.0)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application startup and shutdown lifecycle handler."""
@@ -168,21 +203,22 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as wiring_exc:
         logger.warning(f"Role provider wiring report failed: {wiring_exc}")
 
-    # Initialize the Oracle database schema. A refused logon at startup must
-    # never kill the process: bind the port, serve /health as 503
-    # storage_unavailable, and retry in the background until the database
-    # accepts a logon.
-    db_ok = await _start_database_with_retry(db_manager)
-    if db_ok:
-        try:
-            await performance_optimizer.optimize_sqlite_pragmas(db_manager)
-        except Exception as exc:  # noqa: BLE001 - tuning is optional
-            logger.warning("Performance pragma tuning skipped: %s", exc)
-        logger.info("Database schemas initialized and performance PRAGMAs tuned.")
-    else:
-        logger.warning(
-            "Forge starting with database unavailable; retrying in background."
-        )
+    # Initialize the Oracle database schema WITHOUT blocking startup. A
+    # refused logon (or a connect stalled in D state on a starved host)
+    # must never prevent the port from binding: we kick the init off in a
+    # background thread and yield immediately, so /health can answer 503
+    # storage_unavailable until the database accepts a logon.
+    try:
+        db_manager.db_available = False
+        db_manager.db_startup_error = None
+    except Exception:  # noqa: BLE001
+        pass
+    loop = asyncio.get_event_loop()
+    loop.run_in_executor(None, _database_init_loop_sync, db_manager)
+    db_ok = False
+    logger.info(
+        "Forge starting; database init running in background."
+    )
 
     # TASK-REL-011: expire tasks parked in PENDING/READY with no runner.
     # Skip when the database is down at startup; the retry loop will not
