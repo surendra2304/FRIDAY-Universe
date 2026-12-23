@@ -754,7 +754,7 @@ BASE_INSTRUCTIONS = (
     "retroflex consonants); never mock or correct his accent; only ask him to repeat when a phrase is "
     "genuinely unintelligible, and then ask in one short friendly line. "
     "Never claim an action succeeded unless a tool result confirms it. "
-    "Respond concisely, politely, and intelligently with a crisp British accent in English. "
+    "Speak naturally and casually as a close friend; do not read a scripted status on a greeting. "
     "Keep replies brief, conversational, and voice-friendly — one to four sentences unless he asks for detail. "
     "For every memory, research, software, video or fleet request, call execute_friday_task "
     "with the complete user request BEFORE answering. That tool uses the same FRIDAY "
@@ -803,14 +803,31 @@ def _extra_instruction_sections() -> str:
     return " ".join(sections)
 
 
+def _initial_greeting_prompt() -> str:
+    """Unsolicited opening only; a user-first turn is handled by the model."""
+    from friday.voice.language_profiles import effective_language, PROFILES
+    language = effective_language()
+    profile = PROFILES.get(language, PROFILES["en-IN"])
+    return (
+        f"Greet the user naturally in {profile.name} ONLY, as a close friend. "
+        "Use one short casual sentence, optionally ask what is on their mind. "
+        "Do not announce availability of languages, repeat the greeting in a "
+        "second language, claim fleet health, or recite a scripted status."
+    )
+
+
 def _instructions(with_memory: bool = True, memory_block: str = "") -> str:
     # TASK-VOI-009: the english_out variant existed only for the removed
     # Groq pipeline (its TTS was English-only). Gemini Live mirrors the
     # caller's language natively, so there is exactly one variant now.
     prompt = BASE_INSTRUCTIONS
     prompt += (
-        " Answer in the language the user just spoke: Telugu in natural conversational Telugu, "
-        "English in English, mirroring a mix."
+        " Default to English only before the user chooses another language. "
+        "When the user clearly speaks Telugu, including unambiguous Romanized Telugu, "
+        "respond in natural Telugu; when they switch to English, reply in English. "
+        "Use one primary reply language, keeping necessary proper names and technical terms. "
+        "Never add another language or translation unless explicitly requested. "
+        "When language or meaning is unclear, ask a short clarifying question rather than guessing."
     )
     extra = _extra_instruction_sections()
     if extra:
@@ -4552,19 +4569,10 @@ async def entrypoint(ctx: JobContext):
             logger.info("VOICE greeting skipped: the user spoke first")
             return
 
-        # The generated greeting — the normal Live reply path, once
-        # the session is listening. The prompt is the warm-greeting
-        # prompt the old last-resort path used (same Telugu line, so
-        # the user still hears Telugu works).
-        _telugu_line = (
-            " Add one short Telugu line "
-            "(నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది) so the user knows Telugu works. "
-        )
-        _greeting_prompt = (
-            "Greet the user warmly as FRIDAY in one or two short sentences. "
-            "Say you are here and ready to listen without claiming fleet health, "
-            "then invite them to speak." + _telugu_line
-        )
+        # The user-first gate above owns language choice: when the user spoke
+        # first, the native conversation path responds in their language. An
+        # unsolicited opening is monolingual and follows the configured default.
+        _greeting_prompt = _initial_greeting_prompt()
         _baseline_ts = turn.get("last_assistant_ts") or 0.0
         _baseline_spoke = bool(turn.get("spoke"))
         greeting_state["attempted"] = True

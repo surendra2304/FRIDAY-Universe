@@ -84,7 +84,7 @@ def test_instruction_section_names_the_default_language():
     # user switches language mid-call.
     section = lp.instruction_section({})
     assert "English (India)" in section and "en-IN" in section
-    assert "primarily" in section
+    assert "only from your first word" in section
     junk = lp.instruction_section({"FRIDAY_VOICE_LANGUAGE": "klingon"})
     assert "en-IN" in junk
 
@@ -92,7 +92,7 @@ def test_instruction_section_names_the_default_language():
 def test_instruction_section_names_the_profile():
     section = lp.instruction_section({"FRIDAY_VOICE_LANGUAGE": "telugu"})
     assert "Telugu" in section and "te-IN" in section
-    assert "primarily" in section
+    assert "only from your first word" in section
 
 
 # ---------------------------------------------------------------------------
@@ -142,12 +142,14 @@ def test_effective_transcription_codes_never_empty():
         assert all(isinstance(c, str) and c for c in codes)
 
 
-def test_instruction_section_bilingual_mirrors():
+def test_instruction_section_understands_both_without_forced_mixing():
     section = lp.instruction_section({"FRIDAY_VOICE_LANGUAGE": "bilingual"})
     assert "English (India)" in section and "en-IN" in section
     assert "Telugu" in section and "te-IN" in section
-    assert "mirror" in section
-    assert "inside one sentence" in section
+    assert "English (India) only by default" in section
+    assert "one primary reply language" in section
+    assert "unless explicitly requested" in section
+    assert "Romanized" in section
     assert "Telugu script" in section and "Latin script" in section
     assert "primarily" not in section
 
