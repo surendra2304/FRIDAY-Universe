@@ -13,10 +13,12 @@ Utilizes official google-genai SDK (`client.aio.live.connect`) to provide:
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import sys
 import time
 from collections.abc import Callable
+from contextlib import aclosing
 from datetime import datetime
 from enum import Enum
 from typing import Any
@@ -59,6 +61,48 @@ class LiveSessionState(str, Enum):
     STOPPING = "STOPPING"
     STOPPED = "STOPPED"
     FAILED = "FAILED"
+
+
+# A brief transport that fails immediately after handshake is not a healthy
+# session; replenish retry budget only after a sustained connection.
+_LIVE_STABLE_CONNECTION_SECONDS = 30.0
+
+
+def _live_interaction_complete(server_content: Any) -> bool:
+    """Mirror google-genai receive's interaction boundary (v3.12)."""
+    if server_content is None:
+        return False
+    status = getattr(server_content, "interaction_status", None)
+    value = getattr(status, "value", status)
+    if isinstance(value, str) and value != "INTERACTION_STATUS_UNSPECIFIED":
+        return value == "IDLE"
+    return getattr(server_content, "turn_complete", False) is True
+
+
+async def _live_receive_messages(session: Any, continuous: bool):
+    """The SDK receive iterator ends at a model-turn boundary, not socket EOF."""
+    while True:
+        completed = False
+        async with aclosing(session.receive()) as incoming:
+            async for message in incoming:
+                completed = _live_interaction_complete(getattr(message, "server_content", None))
+                yield message
+                if getattr(message, "go_away", None):
+                    return
+        if not continuous or not completed:
+            return
+
+
+def _observer_turn_content(server_content: Any, completed: bool) -> Any:
+    """Normalize just the boundary for existing transcript observers."""
+    if bool(getattr(server_content, "turn_complete", False)) == completed:
+        return server_content
+    model_copy = getattr(server_content, "model_copy", None)
+    if callable(model_copy):
+        return model_copy(update={"turn_complete": completed})
+    clone = copy.copy(server_content)
+    clone.turn_complete = completed
+    return clone
 
 
 class GeminiLiveVoiceSession:
@@ -792,61 +836,59 @@ class GeminiLiveVoiceSession:
                 self._set_state(LiveSessionState.CONNECTING if reconnect_attempts == 0 else LiveSessionState.RECONNECTING)
                 logger.info(f"Connecting to Gemini Live WebSocket (model: {self.model})...")
 
+                connected_at = None
                 try:
                     async with client.aio.live.connect(model=self.model, config=config) as session:
                         self._session = session
                         self._connected_event.set()
                         self._set_state(LiveSessionState.CONNECTED)
-                        reconnect_attempts = 0  # Reset retry counter on successful connection
+                        connected_at = time.monotonic()
                         logger.info("Gemini Live WebSocket session established.")
 
                         sender_task = asyncio.create_task(
-                            self._audio_sender_loop(session, mic, spk, stop),
+                            self._audio_sender_loop(session, mic, spk, stop, True),
                             name="gemini_live_audio_sender",
                         )
                         receiver_task = asyncio.create_task(
-                            self._audio_receiver_loop(session, spk, on_turn_complete, stop, on_server_content),
+                            self._audio_receiver_loop(session, spk, on_turn_complete, stop, on_server_content, True),
                             name="gemini_live_audio_receiver",
                         )
 
                         stop_task = asyncio.create_task(stop.wait(), name="gemini_live_stop_wait")
 
                         try:
-                            # Wait until interrupted, stopped, or disconnected
-                            done, pending = await asyncio.wait(
+                            # Wait for stop or actual transport termination.
+                            done, _pending = await asyncio.wait(
                                 [sender_task, receiver_task, stop_task],
                                 return_when=asyncio.FIRST_COMPLETED,
                             )
-
-                            for task in pending:
-                                task.cancel()
-                                try:
-                                    await task
-                                except asyncio.CancelledError:
-                                    pass
                         finally:
-                            # Cancellation-safe cleanup (Ctrl+C): always cancel and
-                            # drain both audio loops so no task is destroyed pending,
-                            # letting the WebSocket close cleanly via async-with.
+                            # Cancellation-safe cleanup: consume every completed
+                            # task result and drain pending audio loops before
+                            # the WebSocket closes or a new one is opened.
                             if not stop_task.done():
                                 stop_task.cancel()
-                                try:
-                                    await stop_task
-                                except BaseException:
-                                    pass
                             for task in (sender_task, receiver_task):
                                 if not task.done():
                                     task.cancel()
-                                    try:
-                                        await task
-                                    except BaseException:
-                                        pass
+                            results = await asyncio.gather(
+                                sender_task, receiver_task, stop_task, return_exceptions=True
+                            )
+                        if stop.is_set() or not self._active:
+                            continue
+                        for task, outcome in zip((sender_task, receiver_task), results):
+                            if task in done and isinstance(outcome, Exception):
+                                raise outcome
+                        raise ConnectionError("Gemini Live transport ended before requested stop")
 
                 except Exception as e:
                     self._session = None
                     self._connected_event.clear()
                     if stop.is_set() or not self._active:
                         break
+
+                    if connected_at is not None and time.monotonic() - connected_at >= _LIVE_STABLE_CONNECTION_SECONDS:
+                        reconnect_attempts = 0
 
                     err_str = str(e).lower()
                     if "1007" in err_str or "not supported for this model" in err_str:
@@ -896,7 +938,10 @@ class GeminiLiveVoiceSession:
                         f"Gemini Live session disconnected: {e}. Reconnecting in {delay:.1f}s "
                         f"(attempt {reconnect_attempts}/{self.max_retries})..."
                     )
-                    await asyncio.sleep(delay)
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=delay)
+                    except asyncio.TimeoutError:
+                        pass
 
         except Exception:
             self._set_state(LiveSessionState.FAILED)
@@ -954,6 +999,7 @@ class GeminiLiveVoiceSession:
         mic: MicrophoneStream,
         spk: SpeakerStream,
         stop_event: asyncio.Event,
+        propagate_errors: bool = False,
     ) -> None:
         """Stream microphone PCM chunks continuously with adaptive noise floor and robust barge-in."""
         speaker_active_since: float | None = None
@@ -1090,9 +1136,12 @@ class GeminiLiveVoiceSession:
                 else:
                     await asyncio.sleep(0.02)
         except asyncio.CancelledError:
-            pass
+            if propagate_errors:
+                raise
         except Exception as e:
-            logger.warning(f"Audio sender loop encountered exception: {e}")
+            logger.warning("Audio sender loop encountered %s", type(e).__name__)
+            if propagate_errors:
+                raise
 
     async def _audio_receiver_loop(
         self,
@@ -1101,6 +1150,7 @@ class GeminiLiveVoiceSession:
         on_turn_complete: Callable[[str, str], None] | None,
         stop_event: asyncio.Event,
         on_server_content: Callable[[Any], None] | None = None,
+        continuous: bool = False,
     ) -> None:
         """Consume server responses, stream audio chunks, and handle instant barge-in.
 
@@ -1115,8 +1165,9 @@ class GeminiLiveVoiceSession:
         suppress_model_until_result = False
         local_instant_action_pending = False
 
+        messages = _live_receive_messages(session, continuous)
         try:
-            async for message in session.receive():
+            async for message in messages:
                 if stop_event.is_set() or not self._active:
                     break
 
@@ -1137,6 +1188,7 @@ class GeminiLiveVoiceSession:
                 # 3. Server content (Audio, Transcriptions, Interruption)
                 server_content = getattr(message, "server_content", None)
                 if server_content:
+                    completed = _live_interaction_complete(server_content)
                     if turn_interrupted:
                         self._set_state(LiveSessionState.INTERRUPTED)
                     # Instant barge-in / Interruption from Live API
@@ -1212,10 +1264,10 @@ class GeminiLiveVoiceSession:
                                     input_transcription=getattr(server_content, "input_transcription", None),
                                     output_transcription=None,
                                     model_turn=None,
-                                    turn_complete=getattr(server_content, "turn_complete", False),
+                                    turn_complete=completed,
                                 ))
                             else:
-                                on_server_content(server_content)
+                                on_server_content(_observer_turn_content(server_content, completed))
                         except Exception as e:
                             logger.debug(f"on_server_content callback error: {e}")
 
@@ -1229,7 +1281,7 @@ class GeminiLiveVoiceSession:
                         agent_output_tx.append(out_tx.text)
 
                     # Turn completion
-                    if getattr(server_content, "turn_complete", False):
+                    if completed:
                         if hasattr(spk, "flush"):
                             spk.flush()
                         if not turn_interrupted:
@@ -1406,6 +1458,11 @@ class GeminiLiveVoiceSession:
                 self._set_state(LiveSessionState.INTERRUPTED)
 
         except asyncio.CancelledError:
-            pass
+            if continuous:
+                raise
         except Exception as e:
-            logger.warning(f"Audio receiver loop encountered exception: {e}")
+            logger.warning("Audio receiver loop encountered %s", type(e).__name__)
+            if continuous:
+                raise
+        finally:
+            await messages.aclose()
