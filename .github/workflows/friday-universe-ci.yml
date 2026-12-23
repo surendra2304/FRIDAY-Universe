@@ -1941,6 +1941,9 @@ jobs:
 
       - name: Run SDK turn and bounded reconnect regressions
         run: python -m pytest -q tests/test_voice_sdk_turn_lifecycle.py
+      - name: Speaker playback ownership regression
+        working-directory: FRIDAY
+        run: python -m pytest -q tests/test_voice_speaker_epoch.py
 
       - name: Run full voice session device ownership regressions
         run: python -m pytest -q tests/test_voice_session_device_cleanup.py

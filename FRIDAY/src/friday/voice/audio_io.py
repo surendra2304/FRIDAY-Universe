@@ -404,6 +404,7 @@ class SpeakerStream:
         self._prebuffer = bytearray()
         self._stream: Any | None = None
         self._active = False
+        self._playback_epoch: object | None = None
         self._queue: queue.Queue[bytes] = queue.Queue(maxsize=max_buffer_chunks)
         self._remainder = bytearray()
         self._lock = threading.Lock()
@@ -459,16 +460,26 @@ class SpeakerStream:
             logger.warning(self._error)
             return
 
-        self._active = True
+        epoch = object()
+        with self._lock:
+            if self._active:
+                return
+            self._playback_epoch = epoch
+            self._active = True
         self._error = None
 
         def _callback(outdata, frames, time_info, status):
-            if status and status.output_underflow:
-                self.underflow_count += 1
             bytes_needed = frames * 2 * self.channels  # 2 bytes per 16-bit sample
             out_chunk = bytearray()
 
             with self._lock:
+                # A late callback from a retired PortAudio stream must not
+                # drain current audio or unmute the current microphone.
+                if not self._active or self._playback_epoch is not epoch:
+                    outdata[:] = b"\x00" * bytes_needed
+                    return
+                if status and status.output_underflow:
+                    self.underflow_count += 1
                 # 1. Drain any leftover remainder from previous partial chunk
                 if self._remainder:
                     if len(self._remainder) <= bytes_needed:
@@ -494,12 +505,11 @@ class SpeakerStream:
                 # 2b. Echo suppression: unmute the mic once playback drains
                 self._maybe_unmute()
 
-            # 3. Pad with silence if underflow occurs
-            if len(out_chunk) < bytes_needed:
-                out_chunk.extend(b"\x00" * (bytes_needed - len(out_chunk)))
-
-            outdata[:] = bytes(out_chunk)
-            self.played_bytes += len(out_chunk)
+                # Complete this callback before another epoch retires it.
+                if len(out_chunk) < bytes_needed:
+                    out_chunk.extend(b"\x00" * (bytes_needed - len(out_chunk)))
+                outdata[:] = bytes(out_chunk)
+                self.played_bytes += len(out_chunk)
 
         try:
             self._stream = sd.RawOutputStream(
@@ -515,7 +525,10 @@ class SpeakerStream:
         except Exception as e:
             self._error = f"Failed to start speaker stream: {e}"
             logger.warning(self._error)
-            self._active = False
+            with self._lock:
+                if self._playback_epoch is epoch:
+                    self._active = False
+                    self._playback_epoch = None
             self._stream = None
 
     def _flush_prebuffer(self) -> None:
@@ -543,9 +556,9 @@ class SpeakerStream:
         meet the normal prebuffer threshold. Flushing at turn completion prevents
         those final words from staying buffered forever.
         """
-        if not self._active:
-            return
         with self._lock:
+            if not self._active:
+                return
             self._flush_prebuffer()
             if not self._playing and (not self._queue.empty() or self._remainder):
                 self._playing = True
@@ -554,9 +567,11 @@ class SpeakerStream:
 
     def play_chunk(self, pcm_bytes: bytes) -> None:
         """Enqueue a 24kHz 16-bit PCM chunk; pre-buffers until the jitter threshold."""
-        if not self._active or not pcm_bytes:
+        if not pcm_bytes:
             return
         with self._lock:
+            if not self._active:
+                return
             if self.prebuffer_bytes > 0:
                 self._prebuffer.extend(pcm_bytes)
                 if len(self._prebuffer) < self.prebuffer_bytes:
@@ -601,17 +616,14 @@ class SpeakerStream:
         while self.is_playing and time.time() < deadline:
             await asyncio.sleep(0.02)
 
-    def stop(self) -> None:
-        """Instantly purge all buffered playback chunks and remainder (barge-in interruption)."""
-        with self._lock:
-            self._remainder.clear()
-            self._prebuffer.clear()
-            while not self._queue.empty():
-                try:
-                    self._queue.get_nowait()
-                except queue.Empty:
-                    break
-        # Playback ceased (purged): the mic may resume immediately
+    def _purge_locked(self) -> None:
+        self._remainder.clear()
+        self._prebuffer.clear()
+        while not self._queue.empty():
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
         self._playing = False
         self._drain_blocks = 0
         if self._mic_to_mute is not None:
@@ -619,24 +631,33 @@ class SpeakerStream:
                 self._mic_to_mute.set_muted(False)
             except Exception:
                 pass
+
+    def stop(self) -> None:
+        """Instantly purge all playback buffers (barge-in), retaining the stream."""
+        with self._lock:
+            self._purge_locked()
         logger.debug("SpeakerStream playback queue purged (barge-in)")
+
+    def _retire(self):
+        """Retire ownership before clearing playback; late callbacks emit silence."""
+        with self._lock:
+            self._active = False
+            self._playback_epoch = None
+            self._purge_locked()
+            stream = self._stream
+            self._stream = None
+            return stream
 
     def close(self) -> None:
         """Shut down the speaker stream completely off-loop."""
-        self.stop()
-        self._active = False
-        if self._stream is not None:
-            stream = self._stream
-            self._stream = None
+        stream = self._retire()
+        if stream is not None:
             _close_stream_safely(stream)
 
     async def close_async(self) -> None:
         """Asynchronously shut down the speaker stream completely."""
-        self.stop()
-        self._active = False
-        if self._stream is not None:
-            stream = self._stream
-            self._stream = None
+        stream = self._retire()
+        if stream is not None:
             await asyncio.to_thread(_close_stream_safely, stream)
 
     @property
