@@ -188,3 +188,67 @@ def test_owner_search_requires_distinct_named_key(monkeypatch):
         assert call(HEADERS).status_code == 200
         assert call({"X-Agent-Name":"intelx","Authorization":"Bearer synthetic-test-intelx"}).status_code == 200
         assert calls == ["friday","intelx"]
+
+
+def test_owner_read_policy_denial_is_select_only(test_db, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import event
+    from storage.relational.models import NamespaceType, MemoryScopeType
+    from core.policy.engine import PolicyEngine, metrics_collector
+
+    app = _app(monkeypatch)
+    f = IdentityService.register_agent(test_db, "friday")
+    other = IdentityService.register_agent(test_db, "intelx")
+    private = IdentityService.get_namespace_by_path(test_db, "memora://friday/private")
+    foreign = IdentityService.create_namespace(
+        test_db, path="memora://intelx/projects/synthetic",
+        ns_type=NamespaceType.PROJECT_PRIVATE, agent_id=other.id,
+    )
+    good = _record(test_db, private, f, "Synthetic deployment runbook allowed")
+    denied = _record(
+        test_db, foreign, f, "Synthetic deployment runbook denied",
+        scope=MemoryScopeType.SHARED, owner_agent="friday",
+    )
+    engine = test_db.get_bind()
+    monkeypatch.setattr(lane, "SessionLocal", sessionmaker(bind=engine))
+    decisions = []
+    statements = []
+    monkeypatch.setattr(metrics_collector, "record_policy_check", lambda allowed: decisions.append(allowed))
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement.strip().upper())
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        with TestClient(app) as c:
+            r = c.get(URL, params={"q":"deployment runbook"}, headers=HEADERS)
+            assert r.status_code == 200, r.text
+            assert [x["id"] for x in r.json()] == [good]
+        assert decisions.count(False) == 1 and decisions.count(True) == 1
+        assert not any(x.startswith(("INSERT","UPDATE","DELETE","MERGE")) for x in statements), statements
+
+        # The portable SELECT-only lane must not weaken ordinary denial events
+        # or audit logging. Exercise both paths against the same denied record.
+        statements.clear()
+        decisions.clear()
+        d = PolicyEngine.evaluate_access(
+            test_db, actor=f, namespace=foreign, memory_id=denied,
+            action="read", log_audit=False,
+        )
+        assert not d.allowed and d.rule_matched == "RULE_2_PROJECT_MEMBERSHIP_REQUIRED"
+        assert decisions == [False]
+        assert any(x.startswith("INSERT") and "EVENT_LOG" in x for x in statements)
+        test_db.rollback()
+
+        statements.clear()
+        decisions.clear()
+        d = PolicyEngine.evaluate_access(
+            test_db, actor=f, namespace=foreign, memory_id=denied,
+            action="read", log_audit=True,
+        )
+        assert not d.allowed and decisions == [False]
+        assert any(x.startswith("INSERT") and "EVENT_LOG" in x for x in statements)
+        assert any(x.startswith("INSERT") and "AUDIT" in x for x in statements)
+        test_db.rollback()
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)

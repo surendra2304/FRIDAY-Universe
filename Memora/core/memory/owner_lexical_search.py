@@ -66,7 +66,7 @@ def _read(actor_name: str, query: str, limit: int, min_score: float, purpose: st
                 continue
             if not _passes_retrieval_filters(
                 record, db, actor=actor, trust_level=None, include_expired=False,
-                purpose=purpose, now_utc=now,
+                purpose=purpose, now_utc=now, emit_denial_event=False,
             ):
                 continue
             result = SearchResultItem(
