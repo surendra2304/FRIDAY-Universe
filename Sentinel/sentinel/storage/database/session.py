@@ -22,6 +22,7 @@ from sentinel.config.settings import (
     DatabaseNotConfiguredError,
     get_settings,
 )
+from sentinel.storage.database.oracle_logon_gate import create_oracle_async_creator
 
 logger = logging.getLogger("sentinel.storage.session")
 
@@ -63,7 +64,10 @@ def get_async_engine() -> AsyncEngine:
         settings = get_settings()
         url = settings.db.async_url
         _reject_undurable_url(url)
-        _engine = create_async_engine(url, **_engine_options(url))
+        options = _engine_options(url)
+        if url.lower().startswith("oracle"):
+            options["async_creator"] = create_oracle_async_creator(url, agent="sentinel")
+        _engine = create_async_engine(url, **options)
     return _engine
 
 

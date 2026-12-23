@@ -22,7 +22,7 @@ _TOPICS = {
     "vyralx": r"\b(?:channel metrics|views?|likes?|comments?|analytics|channel performance|subscribers?)\b",
     "intelx": r"\b(?:research report|findings|sources|research results?)\b",
     "futuris": r"\b(?:forecast|forecasts|resolution|prediction)\b",
-    "memora": r"\b(?:memory|memories|recall|search|runbook|preference)\b",
+    "memora": r"\b(?:memory|memories|recall|search|query|runbook|preference)\b",
     "stratex": r"\b(?:portfolio|balance|positions|pnl|demo)\b",
     "forge": r"\b(?:stored tasks?|task records?|task queue|task results?|completed tasks?|engineering records?)\b",
     "sentinel": r"\b(?:findings|security findings|vulnerabilities)\b",
@@ -45,7 +45,7 @@ _MEMORA_TERM = re.compile(r"^[\w .,'-]{1,120}$", re.UNICODE)
 # not label them as secrets. A memory search term is natural language.
 _SECRET_LITERAL = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{10,}|(?:gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{10,}|AKIA[A-Z0-9]{16}|[A-Za-z0-9_-]{28,})\b")
 
-_READ = re.compile(r"\b(?:ask|show|tell|give|report|what|how many|read|get|list|check|retrieve|count|search|recall)\b", re.I)
+_READ = re.compile(r"\b(?:ask|show|tell|give|report|what|how many|read|get|list|check|retrieve|count|search|query|recall)\b", re.I)
 _NEGATIVE = re.compile(r"\b(?:read[- ]only|do not|don't|never|without)\b", re.I)
 _MUTATE = re.compile(r"\b(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|cancel|execute|deploy|restart|train|switch|run)\b", re.I)
 # Remove only explicit negative *clauses*. Do not erase affirmative requests.
@@ -101,27 +101,61 @@ def _read_only_clauses(text: str) -> str:
     return " ; ".join(result)
 
 
+_MEMORA_QUERY = re.compile(r"\b(?:search|query|recall\s+from)\s+memora\s+(?:for|about)\s+", re.I)
+
+def _valid_memory_query(term: Any) -> bool:
+    if not isinstance(term, str) or not re.fullmatch(r"[\w][\w '\u2019-]{0,119}", term, re.UNICODE):
+        return False
+    tokens = list(dict.fromkeys(re.findall(r"[^\W_]+", term.lower())))
+    return bool(tokens) and len(tokens) <= 8 and all(len(t) <= 64 for t in tokens) and not (
+        _SECRET_INTENT.search(term) or _SECRET_LITERAL.search(term) or _WRITE_TERMS.search(term))
+
+def _memory_query(text: str) -> tuple[str | None, str]:
+    matches = list(_MEMORA_QUERY.finditer(text))
+    if not matches:
+        return None, text
+    if len(matches) != 1:
+        return None, text[:matches[0].end()]
+    match = matches[0]
+    tail = text[match.end():]
+    quoted = re.match(r'''(?:"([^"]+)"|'([^']+)')''', tail)
+    if quoted:
+        term = (quoted.group(1) or quoted.group(2)).strip()
+        stop = match.end() + quoted.end()
+    else:
+        raw_term = re.split(r"[;!?]|\.(?=\s|$)|,\s*(?=(?:read[- ]only|do not|don't|without)\b)", tail, maxsplit=1, flags=re.I)[0]
+        term = raw_term.strip()
+        stop = match.end() + len(raw_term)
+    routing = text[:match.end()] + " [search term]" + text[stop:]
+    if re.search(r"\b(?:do not|don't|never|without)\s*$", text[:match.start()], re.I):
+        return None, routing
+    if not quoted and re.search(r"\b(?:and|or|but|then|also)\b", term, re.I):
+        return None, routing
+    return (term if _valid_memory_query(term) else None), routing
+
+
 def match_owner_research_plan(text: str) -> dict[str, Any] | None:
     """Handle explicit specialist reads with honest per-peer availability."""
-    names = {m.group().lower() for m in _PEERS.finditer(text)}
-    all_nine = bool(_ALL_NINE.search(text))
+    memora_query, routing_text = _memory_query(text)
+    names = {m.group().lower() for m in _PEERS.finditer(routing_text)}
+    all_nine = bool(_ALL_NINE.search(routing_text))
     if (not names and not all_nine) or not (_EXPLICIT_READ.search(text) or _NO_CALL.search(text)):
         return None
     peers = list(_PEER_ORDER) if all_nine else [name for name in _PEER_ORDER if name in names]
     denied = {"peers": peers, "allowed": False, "futuris_resolved_only": False}
-    if _NO_CALL.search(text):
+    if _NO_CALL.search(text) or not _EXPLICIT_READ.search(routing_text):
         return denied
-    clean = _read_only_clauses(text)
+    clean = _read_only_clauses(routing_text)
     if not _READ.search(clean) or (not all_nine and not all(re.search(_TOPICS[name], clean, re.I) for name in peers)):
         return denied
-    write_check = re.sub(r"\bwith\s+(?:its|the|their)\s+run\s+ids?\b", "with record identifier", clean, flags=re.I)
+    write_check = re.sub(r"\bwith\s+(?:its|the|their)\s+run\s+ids?\b", "with record identifier", _read_only_clauses(text), flags=re.I)
     if _WRITE_TERMS.search(write_check) or _SECRET_INTENT.search(text) or _SECRET_LITERAL.search(text):
         return denied
     resolved_only = "futuris" in peers and bool(re.search(
         r"\b(?:latest|last|most recent|only)\s+(?:(?:already[- ]?)?stored\s+)?resolved\s+forecasts?\b|"
         r"\bforecasts?\s+(?:that (?:has|have) been|already)\s+resolved\b|"
         r"\bresolved forecasts? only\b", clean, re.I))
-    return {"peers": peers, "allowed": True, "futuris_resolved_only": resolved_only}
+    return {"peers": peers, "allowed": True, "futuris_resolved_only": resolved_only, "memora_query": memora_query}
 
 class ReadError(Exception):
     pass
@@ -188,6 +222,40 @@ async def _inference(client, base, headers):
     models = [x for x in ids if x != "auto"]
     formatted = ", ".join(_safe_text(x, 160) for x in models)
     return f"Configured model catalogue: {len(models)} distinct model(s) — {formatted or 'none listed'}. " + ("The auto alias is excluded. " if "auto" in ids else "") + "Catalogue membership is not live provider serving proof. No provider was invoked."
+
+
+async def _memora(client, base, headers, query: str):
+    if not _valid_memory_query(query):
+        raise ReadError("specify an explicit bounded Memora search term")
+    rows = await _get_json(client, base, "/v1/memories/owner-search", headers,
+                           {"q": query, "limit": 5, "min_score": 0.2})
+    if not isinstance(rows, list) or len(rows) > 5:
+        raise ReadError("invalid owner memory search response")
+    if not rows:
+        return "Memora returned no matching FRIDAY-owned active records for this bounded search. No local fallback substituted."
+    tokens = set(re.findall(r"[^\W_]+", query.lower()))
+    lines = []
+    omitted = False
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or row.get("owner_name") != "friday" or row.get("lifecycle_state") != "active":
+            raise ReadError("memory ownership or lifecycle not verified")
+        ident = _id(row.get("id"))
+        content = row.get("content_text")
+        if ident in seen or not isinstance(content, str) or not content.strip() or not tokens.issubset(set(re.findall(r"[^\W_]+", content.lower()))):
+            raise ReadError("memory record does not match the requested lexical search")
+        seen.add(ident)
+        if any(type(row.get(k)) not in {int, float} or row[k] != v for k, v in (
+            ("semantic_score", 0), ("graph_boost", 0), ("keyword_score", 1), ("final_score", 1))):
+            raise ReadError("memory response does not match the owner-only lexical contract")
+        if row.get("is_tainted") or row.get("quarantined") or _SECRET_INTENT.search(content) or _SECRET_LITERAL.search(content):
+            omitted = True
+            continue
+        lines.append(f"- {ident}: {_safe_text(content, 200)}")
+    answer = "Memora stored FRIDAY-owned active lexical matches:\n" + "\n".join(lines) if lines else "No safe FRIDAY-owned active match can be displayed."
+    if omitted:
+        raise PartialRead(answer + "\nSome matching records were withheld; no local fallback substituted.")
+    return answer
 
 
 async def _intelx(client, base, headers):
@@ -314,8 +382,10 @@ async def reply_owner_research_plan(fleet: Any, plan: dict[str, Any]) -> dict[st
         token = _read_receipts.set((peer, receipts))
         partial = False
         try:
-            if peer not in {"inference", "intelx", "futuris"}:
+            if peer not in {"inference", "memora", "intelx", "futuris"}:
                 raise ReadError("dedicated result reader not yet integrated")
+            if peer == "memora" and not _valid_memory_query(plan.get("memora_query")):
+                raise ReadError("specify an explicit bounded Memora search term")
             base = getattr(fleet, peer + "_url", "")
             key = getattr(fleet, "intelx_owner_read_key", "") if peer == "intelx" else getattr(fleet, peer + "_key", "")
             if hasattr(key, "get_secret_value"):
@@ -325,9 +395,9 @@ async def reply_owner_research_plan(fleet: Any, plan: dict[str, Any]) -> dict[st
             parsed = urlsplit(base) if isinstance(base, str) else None
             if not parsed or parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
                 raise ReadError("peer URL not configured")
-            headers = {"Authorization": "Bearer " + key} if peer == "intelx" else ({"X-INFERENCE-API-KEY": key} if peer == "inference" else {"X-API-Key": key})
+            headers = {"Authorization": "Bearer " + key, "X-Agent-Name": "friday"} if peer == "memora" else {"Authorization": "Bearer " + key} if peer == "intelx" else ({"X-INFERENCE-API-KEY": key} if peer == "inference" else {"X-API-Key": key})
             async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
-                operation = _inference(client, base, headers) if peer == "inference" else _intelx(client, base, headers) if peer == "intelx" else _futuris(
+                operation = _memora(client, base, headers, plan["memora_query"]) if peer == "memora" else _inference(client, base, headers) if peer == "inference" else _intelx(client, base, headers) if peer == "intelx" else _futuris(
                     client, base, headers, resolved_only=plan.get("futuris_resolved_only") is True)
                 answer = await asyncio.wait_for(operation, timeout=20)
             ok = True

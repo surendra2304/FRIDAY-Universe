@@ -17,6 +17,7 @@ from sqlalchemy.types import JSON
 # Install Oracle JSON defaults before constructing python-oracledb dialects.
 from intelx import oracle_dialect_compat as _oracle_dialect_compat  # noqa: F401
 from intelx.core.settings import get_settings
+from intelx.db.oracle_logon_gate import create_oracle_async_creator
 
 
 @compiles(JSON, "oracle")
@@ -96,10 +97,10 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
         # refuse bursty fresh logons. 30 minutes keeps the pool warm while
         # still replacing stale sessions (matches the other agents).
         "pool_recycle": 1800,
-        # DPY-4011 can close a new Oracle connection during its handshake.
-        # Retry the connection itself so every request benefits, not only the
-        # readiness probe's application-level retry.
-        "connect_args": {"retry_count": 2, "retry_delay": 1},
+        # All new logons on this host go through the shared flock slot gate
+        # with jittered backoff on DPY-6005/6000 and ORA-12523/12170/12537.
+        # Existing pooled sessions never take this path.
+        "async_creator": create_oracle_async_creator(url, agent="intelx"),
     }
     _engine = create_async_engine(url, **engine_kwargs)
     logger.info("Database engine initialised for: %s", url.split("@")[-1])

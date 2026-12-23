@@ -566,3 +566,66 @@ def test_owner_research_explicit_reads_do_not_dispatch(monkeypatch):
     rotate[0] = True
     result = check(query, header, 401, 2, False)
     assert "fixture-report" not in result.text and "fixture-fc" not in result.text
+
+
+def test_memora_explicit_bounded_read(monkeypatch):
+    import httpx
+    from types import SimpleNamespace as N
+    from friday.agent import owner_research_read as lane
+
+    calls = []
+    payload = []
+    def peer(req):
+        calls.append((req.method, req.url.path, dict(req.url.params), req.headers.get("authorization"), req.headers.get("x-agent-name")))
+        if req.url.path == "/v1/models":
+            return httpx.Response(200, json={"object": "list", "data": [{"object": "model", "id": "fixture"}]})
+        return httpx.Response(200, json=payload)
+    monkeypatch.setattr(lane, "httpx", N(AsyncClient=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(peer), **kw), Timeout=httpx.Timeout))
+    fleet = N(memora_url="https://memora.fixture", memora_key="fixture-memora",
+        inference_url="https://inference.fixture", inference_key="fixture-inference")
+    def ask(prompt):
+        plan = lane.match_owner_research_plan(prompt)
+        assert plan is not None
+        n = len(calls)
+        return asyncio.run(lane.reply_owner_research_plan(fleet, plan)), calls[n:]
+    out, req = ask("Read-only. Search Memora for deployment runbook.")
+    assert req == [("GET", "/v1/memories/owner-search", {"q": "deployment runbook", "limit": "5", "min_score": "0.2"}, "Bearer fixture-memora", "friday")]
+    assert out["metadata"]["success"] and "no matching" in out["reply"]
+    for prompt in (
+        "Read-only. Show Memora memory.",
+        "Read-only. Show stored results of all nine specialists.",
+        "Read-only. Search Memora for deployment runbook and list Inference models.",
+        'Read-only. Search Memora for "__".',
+        "Read-only. Do not search Memora for deployment runbook.",
+        "Read-only. Search Memora for one two three four five six seven eight nine.",
+        "Read-only. Search Memora for password.",
+        "Read-only. Search Memora for deployment runbook and deploy Forge.",
+        "Read-only. Search Memora for deployment runbook. Do not invoke any agent.",
+        "Search Memora for alpha and search Memora for beta. Read-only.",
+        'Search Memora for "read-only".',
+    ):
+        out, req = ask(prompt)
+        assert not any(r[1] == "/v1/memories/owner-search" for r in req)
+        assert not out["metadata"]["success"]
+    good = dict(id="fixture-id", owner_name="friday", lifecycle_state="active", content_text="Synthetic deployment runbook note",
+                semantic_score=0, graph_boost=0, keyword_score=1, final_score=1)
+    payload[:] = [good]
+    out, req = ask("Read-only. Retrieve Inference models; search Memora for deployment runbook. Do not create a task.")
+    assert len(req) == 2 and out["metadata"]["success"] and good["content_text"] in out["reply"]
+    payload[:] = [{**good, "content_text":"IntelX research report fixture"}]
+    out, req = ask('Read-only. Search Memora for "IntelX research report".')
+    assert len(req) == 1 and out["metadata"]["requested_peers"] == ["memora"] and out["metadata"]["success"]
+    for bad in ({**good, "owner_name":"intelx"}, {**good, "lifecycle_state":"superseded"},
+                {**good, "content_text":"Unrelated"}, {**good, "semantic_score":1},
+                {**good, "content_text":"Synthetic deployment runbook password fixture"}, {**good, "is_tainted":True}):
+        payload[:] = [bad]
+        out, req = ask("Read-only. Search Memora for deployment runbook.")
+        assert len(req) == 1 and not out["metadata"]["success"] and "Synthetic deployment runbook" not in out["reply"]
+    payload[:] = [good, good]
+    out, req = ask("Read-only. Search Memora for deployment runbook.")
+    assert not out["metadata"]["success"]
+    payload[:] = [good]
+    out, req = ask('Read-only. Search Memora for "deployment runbook" and list Inference models.')
+    assert len(req) == 2 and out["metadata"]["success"]
+    out, req = ask("Read-only. List Inference models. Show Memora memory.")
+    assert len(req) == 1 and req[0][1] == "/v1/models" and out["metadata"]["partial_success"] and "specify" in out["reply"]
