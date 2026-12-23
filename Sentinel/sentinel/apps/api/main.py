@@ -1030,15 +1030,29 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
         )
 
     health = await health_check()
-    result = dict(health)
+    # The health route returns JSONResponse on audit failure/timeout, not
+    # a mapping. Preserve its structured evidence in the fleet envelope.
+    if isinstance(health, JSONResponse):
+        result = json.loads(health.body)
+        health_http_status = health.status_code
+    else:
+        result = dict(health)
+        health_http_status = 200
+    failed = health_http_status >= 400
+    audit_detail = result.get("capabilities", {}).get("audit_chain", {}).get("detail")
+    failure_reason = (audit_detail or "AUDIT_CHAIN_INVALID") if failed else None
+    audit_label = (
+        "unverified" if result.get("error") else
+        "valid" if result.get("audit_chain_valid") else "INVALID"
+    )
     return {
         "task_id": task_id,
         "target_agent": "sentinel",
-        "status": "SUCCESS",
+        "status": "FAILED" if failed else "SUCCESS",
         "result": result,
         "summary": (
-            f"Sentinel online ({result.get('environment')}): audit chain "
-            f"{'valid' if result.get('audit_chain_valid') else 'INVALID'}, "
+            f"Sentinel health {result.get('status', 'unknown')} ({result.get('environment')}): audit chain "
+            f"{audit_label}, "
             f"{result.get('audit_chain_entries', 0)} entries, "
             f"kill switch {'ENGAGED' if result.get('kill_switch_active') else 'clear'}."
         ),
@@ -1060,8 +1074,10 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
                 "audit_chain_entries": result.get("audit_chain_entries"),
                 "audit_durable": result.get("audit_durable"),
                 "observed_at": result.get("observed_at"),
+                "health_http_status": health_http_status,
+                "health_status": result.get("status"),
             },
-            "failure_reason": None,
+            "failure_reason": failure_reason,
         },
     }
 

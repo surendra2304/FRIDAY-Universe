@@ -493,14 +493,20 @@ async def friday_health_summary(
     except Exception as exc:
         logger.warning(f"DB query for audit records failed: {exc}")
 
+    # No reported errors is not evidence of uptime if telemetry is absent
+    # or its total-count query failed. Known errors remain visible even if
+    # another counter could not be read.
     uptime_indicator = (
         "unknown"
-        if error_count is None
+        if error_count is None or (error_count == 0 and not total_events_24h)
         else "healthy" if error_count == 0 else "degraded" if error_count < 10 else "critical"
+    )
+    data_complete = all(
+        count is not None for count in (error_count, total_events_24h, loops_today)
     )
 
     return HealthSummary(
-        status="ok",
+        status="ok" if data_complete and uptime_indicator == "healthy" else "degraded",
         uptime_indicator=uptime_indicator,
         active_incidents=error_count,
         active_agents=[
@@ -595,7 +601,7 @@ async def friday_priority_leads(
     response_model=list[Incident],
     summary="Active Incidents for FRIDAY",
     description=(
-        "Returns unresolved error and incident events from the last 24 hours, "
+        "Returns recorded error and incident events from the last 24 hours, "
         "each enriched with a deterministic root-cause hypothesis generated from "
         "event payload signals. FRIDAY uses this to prioritise reliability responses."
     ),
@@ -618,8 +624,11 @@ async def friday_incidents(
         res = await db.execute(stmt)
         events = res.scalars().all()
     except Exception as exc:
-        logger.warning(f"DB query for incidents failed: {exc}")
-        events = []
+        logger.warning("DB query for incidents failed (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Incident history is temporarily unavailable.",
+        ) from exc
 
     incidents: list[Incident] = []
     for ev in events:
@@ -637,10 +646,8 @@ async def friday_incidents(
             )
         )
 
-    # If no real incidents, return an illustrative empty-state response
-    if not incidents:
-        incidents = []  # explicit: FRIDAY should interpret [] as "all clear"
-
+    # An empty list means a successful query found no matching records in
+    # the observed 24-hour window, not proof that all incidents are resolved.
     return incidents
 
 
