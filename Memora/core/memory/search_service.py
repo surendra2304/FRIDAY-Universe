@@ -35,6 +35,7 @@ def _passes_retrieval_filters(
     include_expired: bool,
     purpose: Optional[str],
     now_utc: datetime,
+    emit_denial_event: bool = True,
 ) -> bool:
     """Per-record admissibility checks every recall path applies.
 
@@ -79,6 +80,7 @@ def _passes_retrieval_filters(
             memory_id=record.id,
             log_audit=False,
             allow_expired=include_expired,
+            **({"emit_denial_event": False} if not emit_denial_event else {}),
         )
         if not decision.allowed:
             return False
