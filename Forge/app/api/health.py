@@ -453,10 +453,19 @@ async def _run_probe() -> None:
     except Exception:  # noqa: BLE001
         observed_at = datetime.now(timezone.utc).isoformat()
 
+    probe_started = time.monotonic()
+    connect_elapsed = 0.0
+    select_elapsed = 0.0
+
     async def _probe() -> bool:
+        nonlocal connect_elapsed, select_elapsed
+        connect_start = time.monotonic()
         async with db_manager.connection() as conn:
+            connect_elapsed = time.monotonic() - connect_start
+            select_start = time.monotonic()
             cursor = await conn.execute(ping_statement(db_manager))
             row = await cursor.fetchone()
+            select_elapsed = time.monotonic() - select_start
             if row is None:
                 return False
             if isinstance(row, (tuple, list)):
@@ -470,6 +479,13 @@ async def _run_probe() -> None:
 
     try:
         ok = await asyncio.wait_for(_probe(), timeout=HEALTH_PROBE_WAIT_SECONDS)
+        total_elapsed = time.monotonic() - probe_started
+        logger.info(
+            "Forge health probe timings: open=%.3fs select=%.3fs total=%.3fs",
+            connect_elapsed,
+            select_elapsed,
+            total_elapsed,
+        )
         checked_at = time.monotonic()
         if ok:
             result = {
