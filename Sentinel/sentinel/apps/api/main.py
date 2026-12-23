@@ -1030,15 +1030,29 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
         )
 
     health = await health_check()
-    result = dict(health)
+    # The health route returns JSONResponse on audit failure/timeout, not
+    # a mapping. Preserve its structured evidence in the fleet envelope.
+    if isinstance(health, JSONResponse):
+        result = json.loads(health.body)
+        health_http_status = health.status_code
+    else:
+        result = dict(health)
+        health_http_status = 200
+    failed = health_http_status >= 400
+    audit_detail = result.get("capabilities", {}).get("audit_chain", {}).get("detail")
+    failure_reason = (audit_detail or "AUDIT_CHAIN_INVALID") if failed else None
+    audit_label = (
+        "unverified" if result.get("error") else
+        "valid" if result.get("audit_chain_valid") else "INVALID"
+    )
     return {
         "task_id": task_id,
         "target_agent": "sentinel",
-        "status": "SUCCESS",
+        "status": "FAILED" if failed else "SUCCESS",
         "result": result,
         "summary": (
-            f"Sentinel online ({result.get('environment')}): audit chain "
-            f"{'valid' if result.get('audit_chain_valid') else 'INVALID'}, "
+            f"Sentinel health {result.get('status', 'unknown')} ({result.get('environment')}): audit chain "
+            f"{audit_label}, "
             f"{result.get('audit_chain_entries', 0)} entries, "
             f"kill switch {'ENGAGED' if result.get('kill_switch_active') else 'clear'}."
         ),
@@ -1060,8 +1074,10 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
                 "audit_chain_entries": result.get("audit_chain_entries"),
                 "audit_durable": result.get("audit_durable"),
                 "observed_at": result.get("observed_at"),
+                "health_http_status": health_http_status,
+                "health_status": result.get("status"),
             },
-            "failure_reason": None,
+            "failure_reason": failure_reason,
         },
     }
 
@@ -1379,8 +1395,11 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         penalty = 20.0 if f.severity == SeverityLevel.CRITICAL else (10.0 if f.severity == SeverityLevel.HIGH else 3.0)
         domain_weights[dom].append(penalty)
 
+    # No finding records in a domain is not a measured perfect score.
+    # Preserve numeric values for observed domains without inventing 100s.
     per_domain_scores = {
-        k: max(0.0, round(100.0 - sum(v), 1)) for k, v in domain_weights.items()
+        k: max(0.0, round(100.0 - sum(v), 1))
+        for k, v in domain_weights.items() if v
     }
 
     # Most critical finding
@@ -1411,7 +1430,9 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         open_findings_by_severity=OpenFindingsBySeverity(critical=crit, high=high, medium=med, low=low),
         most_critical_finding=most_critical,
         last_scan_times=last_scans,
-        trend="stable" if crit == 0 else "degrading",
+        # A single ledger snapshot says nothing about change over time.
+        trend="unknown",
+        trend_basis="no_historical_comparison",
         posture_basis="recorded_findings" if all_findings else "no_findings_recorded",
         targets_scanned=len(last_scans),
     )
