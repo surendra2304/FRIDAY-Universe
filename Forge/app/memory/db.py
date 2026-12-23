@@ -33,6 +33,7 @@ from sqlalchemy.types import JSON
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.memory.oracle_logon_gate import create_oracle_async_creator
 
 logger = get_logger("memory.db")
 
@@ -502,13 +503,15 @@ class DatabaseManager:
         """Create (once) the async Oracle engine."""
         if self._async_engine is None:
             url = self.get_effective_url()
-            self._async_engine = create_async_engine(
-                url,
-                pool_pre_ping=True,
-                pool_size=10,
-                max_overflow=20,
-                pool_recycle=1800,
-            )
+            engine_kwargs: dict[str, Any] = {
+                "pool_pre_ping": True,
+                "pool_size": 10,
+                "max_overflow": 20,
+                "pool_recycle": 1800,
+            }
+            if url.lower().startswith("oracle"):
+                engine_kwargs["async_creator"] = create_oracle_async_creator(url, agent="forge")
+            self._async_engine = create_async_engine(url, **engine_kwargs)
             # Log only the connect descriptor, never the credentials.
             logger.info(
                 "Configured Oracle Autonomous Database engine at: %s",

@@ -12,6 +12,8 @@ import redis.asyncio as aioredis
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from cortex_api.oracle_logon_gate import create_oracle_async_creator
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import StaticPool
 
@@ -217,6 +219,11 @@ else:
     engine_kwargs["pool_size"] = 20
     engine_kwargs["max_overflow"] = 10
     engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_recycle"] = 1800
+    if "oracle" in settings.postgres_dsn.lower():
+        engine_kwargs["async_creator"] = create_oracle_async_creator(
+            settings.postgres_dsn, agent="cortex"
+        )
 
 engine = create_async_engine(settings.postgres_dsn, **engine_kwargs)
 
