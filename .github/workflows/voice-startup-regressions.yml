@@ -19,5 +19,5 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/FRIDAY/src
         run: |
-          python -m pip install pytest pytest-asyncio httpx
-          python -m pytest -q tests/test_specialist_read_contracts.py
+          python -m pip install pytest pytest-asyncio httpx pydantic pydantic-settings
+          python -m pytest -q tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py

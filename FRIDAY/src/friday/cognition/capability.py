@@ -415,6 +415,22 @@ class CapabilityResolver:
             self._llm = None
         return self._llm
 
+    async def plan_specialist_evidence(
+        self, fleet: Any, request: str, *, owner_read_authorized: bool,
+    ) -> dict[str, Any]:
+        """Separate owner-authorized existing-result reads from action synthesis.
+
+        This is a model capability-selection entry point, not a shortcut into
+        generic dispatch. Non-read or missing plans do not authorize actions.
+        """
+        from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
+
+        # Do not initialize an external provider if the request is unauthorized.
+        provider = self._get_llm() if owner_read_authorized is True else None
+        return await SpecialistSemanticPlanner(provider).plan_and_read(
+            fleet, request, owner_read_authorized=owner_read_authorized,
+        )
+
     def _plan_with_model(self, request: str) -> list[PlanStep]:
         provider = self._get_llm()
         if provider is None:

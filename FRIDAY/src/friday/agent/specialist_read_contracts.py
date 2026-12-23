@@ -103,6 +103,39 @@ def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
     return tuple(validated)
 
 
+def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:
+    """A confirmed observation requires actual successful, registered GETs.
+
+    HTTP success is necessary, not sufficient: the specialist reader must
+    separately verify the response body. Partial evidence needs at least one
+    successful known read, never an unrelated or mutating receipt.
+    """
+    expected = {readers._ENDPOINTS[cap.peer]}
+    if cap.peer == "vyralx":
+        expected.add("/api/analytics/channel-current")
+        if cap.include_latest:
+            expected.add("/api/analytics/publish-ledger")
+    receipts = meta.get("http_receipts")
+    if meta.get("request_attempted") is not True or not isinstance(receipts, list) or not receipts:
+        return False, False
+    declared = meta.get("read_endpoints")
+    if not isinstance(declared, list) or any(not isinstance(x, str) for x in declared) or set(declared) != expected or len(declared) != len(expected):
+        return False, False
+    seen, successful = set(), set()
+    for receipt in receipts:
+        if not isinstance(receipt, dict) or receipt.get("method") != "GET":
+            return False, False
+        endpoint, status = receipt.get("endpoint"), receipt.get("http_status")
+        if not isinstance(endpoint, str) or endpoint not in expected or endpoint in seen:
+            return False, False
+        if status is not None and (type(status) is not int or not 100 <= status <= 599):
+            return False, False
+        seen.add(endpoint)
+        if status == 200:
+            successful.add(endpoint)
+    return successful == expected and seen == expected, bool(successful)
+
+
 def _rejected() -> dict[str, Any]:
     return {
         "reply": "The proposed read plan is not authorized or invalid. No specialist task was dispatched.",
@@ -138,6 +171,7 @@ async def execute_discovered_read_plan(
             return {"reply": "Stored result unavailable. No new task was dispatched.",
                     "metadata": {"success": False, "specialist_result_confirmed": False}}
 
+    caps = {op.capability.capability_id: op.capability for op in operations}
     tasks = {op.capability.capability_id: asyncio.create_task(run(op)) for op in operations}
     try:
         done, _ = await asyncio.wait(tasks.values(), timeout=25)
@@ -148,11 +182,19 @@ async def execute_discovered_read_plan(
                 result = task.result()
             else:
                 result = {"reply": "Read deadline exceeded. No new task was dispatched.", "metadata": {}}
+            if not isinstance(result, dict) or not isinstance(result.get("metadata"), dict) or not isinstance(result.get("reply"), str):
+                result = {"reply": "Stored result unavailable: malformed reader result. No new task was dispatched.", "metadata": {}}
             meta = result["metadata"]
-            confirmed = meta.get("success") is True and meta.get("specialist_result_confirmed") is True
+            complete_receipts, any_receipt = _receipt_evidence(caps[ident], meta)
+            claimed = meta.get("success") is True and meta.get("specialist_result_confirmed") is True
+            partial = meta.get("partial_evidence") is True
+            confirmed = claimed and complete_receipts
+            partial = partial and any_receipt and not confirmed
+            if (meta.get("success") is True or meta.get("specialist_result_confirmed") is True or meta.get("partial_evidence") is True) and not (confirmed or partial):
+                result = {**result, "reply": "Stored result unavailable: required GET provenance not verified. No new task was dispatched."}
             results[ident] = {
                 "confirmed": confirmed,
-                "partial_evidence": meta.get("partial_evidence") is True,
+                "partial_evidence": partial,
                 "http_receipts": meta.get("http_receipts", []),
                 "read_endpoints": meta.get("read_endpoints", []),
                 "request_attempted": meta.get("request_attempted") is True,

@@ -1,0 +1,151 @@
+"""Semantic planning of owner-authorized reads over FRIDAY's discovered specialists.
+
+A model proposes a closed plan, never an execution permission. This planner
+cannot create tasks, synthesize tools, change services, or accept endpoints
+from the user/model. Its non-read disposition is not action authorization.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from friday.agent.specialist_read_contracts import (
+    discover_read_capabilities,
+    execute_discovered_read_plan,
+    validate_read_plan,
+    InvalidReadPlan,
+)
+
+_SYSTEM = """You are the intent planner for FRIDAY's existing-result reads.
+Use the user's meaning, not a fixed vocabulary or exact question wording.
+You have a catalogue of read-only capabilities, not a list of actions.
+Return only one JSON object: {"disposition":"read|action|conversation|clarify","operations":[]}.
+For read, operations must be a nonempty list of {"capability_id":exact catalogue id,"arguments":{}}.
+Choose only supported capabilities whose described evidence could answer the request.
+Use explicit memory search terms only if the owner actually requested that search.
+If the user requests any new task, change, trade, upload, scan, repair, or a mix of
+read and change, return action with empty operations. Unsupported or ambiguous
+requests for existing evidence return clarify with empty operations. Ordinary
+conversation with no requested evidence returns conversation with empty operations.
+Do not invent capability IDs, data, credentials, authorization, methods, or URLs.
+Your output is only a proposal. Nothing here authorizes an action or a read."""
+
+@dataclass(frozen=True)
+class SpecialistReadDecision:
+    disposition: str
+    plan: dict[str, Any] | None = None
+    reason: str = ""
+
+    @property
+    def has_valid_read(self) -> bool:
+        return self.disposition == "read" and self.plan is not None
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON field")
+        result[key] = value
+    return result
+
+
+def _invalid_constant(_value):
+    raise ValueError("non-finite JSON constant")
+
+
+def parse_model_plan(response: Any) -> SpecialistReadDecision:
+    """Validate the entire untrusted model response; never execute a partial plan."""
+    if getattr(response, "tool_calls", None):
+        return SpecialistReadDecision("clarify", reason="unexpected model tool call")
+    content = getattr(response, "content", None)
+    if not isinstance(content, str) or not content.strip() or len(content) > 16000:
+        return SpecialistReadDecision("clarify", reason="missing or oversized model plan")
+    try:
+        obj = json.loads(content, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
+        if not isinstance(obj, dict) or set(obj) != {"disposition", "operations"}:
+            raise ValueError("invalid decision shape")
+        disposition, operations = obj["disposition"], obj["operations"]
+        if disposition not in ("read", "action", "conversation", "clarify"):
+            raise ValueError("unknown disposition")
+        if disposition != "read":
+            if operations != []:
+                raise ValueError("non-read plan proposed operations")
+            return SpecialistReadDecision(disposition, reason="no read execution authorized")
+        plan = {"operations": operations}
+        validate_read_plan(plan)
+        return SpecialistReadDecision("read", plan)
+    except (ValueError, TypeError, InvalidReadPlan):
+        return SpecialistReadDecision("clarify", reason="invalid or unsupported plan")
+
+
+class SpecialistSemanticPlanner:
+    """Use the existing model provider's normal generation interface, tool-free."""
+
+    def __init__(self, provider: Any):
+        self.provider = provider
+
+    def plan(self, request: str, *, owner_read_authorized: bool) -> SpecialistReadDecision:
+        # This trusted caller input is independent of the user's text/model answer.
+        if owner_read_authorized is not True:
+            return SpecialistReadDecision("denied", reason="owner read authorization missing")
+        if not isinstance(request, str) or not request.strip() or len(request) > 6000:
+            return SpecialistReadDecision("clarify", reason="invalid request length")
+        if self.provider is None:
+            return SpecialistReadDecision("unavailable", reason="model provider unavailable")
+        from friday.core.types import Message, Role
+        from friday.security.scrubber import redact_secrets
+        # Never forward recognized credentials to a provider just to classify intent.
+        try:
+            safe_request = redact_secrets(request)
+            if safe_request != request:
+                return SpecialistReadDecision("clarify", reason="sensitive request content")
+            catalogue = discover_read_capabilities()
+            response = self.provider.generate(
+                [
+                    Message(role=Role.SYSTEM, content=_SYSTEM + "\n\nCatalogue:\n" + json.dumps(catalogue, ensure_ascii=False)),
+                    Message(role=Role.USER, content=safe_request),
+                ],
+                tools=[],
+            )
+        except Exception:
+            return SpecialistReadDecision("unavailable", reason="model planning unavailable")
+        return parse_model_plan(response)
+
+    async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool) -> dict[str, Any]:
+        """Read only if the plan validates and the trusted caller authorizes it.
+
+        Non-read/ambiguous/missing model plans return an explicit disposition;
+        callers must not interpret them as a generic task dispatch instruction.
+        """
+        if owner_read_authorized is not True:
+            decision = SpecialistReadDecision("denied", reason="owner read authorization missing")
+        else:
+            try:
+                decision = await asyncio.wait_for(
+                    asyncio.to_thread(self.plan, request, owner_read_authorized=True), timeout=10.0
+                )
+            except asyncio.TimeoutError:
+                decision = SpecialistReadDecision("unavailable", reason="model planning deadline")
+        if decision.has_valid_read:
+            result = await execute_discovered_read_plan(
+                fleet, decision.plan, owner_read_authorized=owner_read_authorized,
+            )
+            metadata = result.get("metadata") or {}
+            return {**result, "metadata": {**metadata, "semantic_disposition": "read", "action_authorized": False}}
+        return {
+            "reply": {
+                "action": "This request needs a separate action plan and authorization; no task was dispatched.",
+                "conversation": "No specialist read is required for this request.",
+                "clarify": "I could not identify a supported, unambiguous read. No specialist task was dispatched.",
+                "denied": "Owner authorization is required for specialist evidence reads.",
+                "unavailable": "Semantic planning is unavailable. No specialist task was dispatched.",
+            }[decision.disposition],
+            "metadata": {
+                "success": False, "read_only": True,
+                "semantic_disposition": decision.disposition, "action_authorized": False,
+                "plan_validated": False, "automatic_retry": False, "agent_results": {},
+            },
+        }
