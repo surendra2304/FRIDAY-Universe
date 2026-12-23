@@ -185,7 +185,7 @@ class ContextBuilderService:
 
         q_tokens = set(re.split(r"[\s,.\-_/\\:;!?\"'()\[\]{}]+", task_query.lower()))
         stopwords = {"the", "a", "an", "is", "are", "and", "or", "in", "on", "at", "to", "for", "of", "with", "by", "how", "do", "we"}
-        meaningful_q = q_tokens - stopwords
+        meaningful_q = q_tokens - stopwords - {""}
 
         predictive_hits = 0
         for exp in exp_candidates:
