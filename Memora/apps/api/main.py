@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from sqlalchemy.exc import DatabaseError, OperationalError
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import authenticate_agent
@@ -359,6 +360,42 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "success": False,
         },
     )
+
+@app.exception_handler(OperationalError)
+async def operational_exception_handler(request: Request, exc: OperationalError):
+    from storage.relational.session import is_dead_connection
+
+    retryable = is_dead_connection(exc)
+    logger.error("memora_storage_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "storage_unavailable",
+            "message": "The database cannot be reached right now. Retry shortly.",
+            "retry_after": 2,
+            "retryable": True,
+            "success": False,
+        },
+    )
+
+
+@app.exception_handler(DatabaseError)
+async def database_exception_handler(request: Request, exc: DatabaseError):
+    from storage.relational.session import is_dead_connection
+
+    retryable = is_dead_connection(exc)
+    logger.error("memora_database_error", error=str(getattr(exc, "orig", exc))[:400], retryable=retryable)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "storage_unavailable",
+            "message": "The database cannot be reached right now. Retry shortly.",
+            "retry_after": 2,
+            "retryable": True,
+            "success": False,
+        },
+    )
+
 
 # CORS.
 #

@@ -583,7 +583,7 @@ jobs:
             tests/test_experience_outcome_provenance_counts.py \
             --deselect tests/test_tier1_resilience_contracts.py::test_health_probe_contract \
             --deselect tests/test_tier1_resilience_contracts.py::test_ready_probe_contract
-          .venv-memora-ci/bin/python -m pytest -q tests/test_embedding_warmup.py tests/test_owner_search_access_privacy.py
+          .venv-memora-ci/bin/python -m pytest -q tests/test_embedding_warmup.py tests/test_owner_search_access_privacy.py tests/test_dead_connection_recovery.py
 
       # TASK-REL-088: Stratex tier-1 tests. Own venv from
       # Stratex/requirements.txt + pytest + pytest-asyncio. One deselect is
