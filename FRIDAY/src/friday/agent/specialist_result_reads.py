@@ -113,14 +113,24 @@ def match_read_plan(text: str) -> dict[str, Any] | None:
         return {"peers": list(_PEER_ORDER) if all_nine else [n for n in _PEER_ORDER if n in original_names], "allowed": False, "query": None}
     clean = _read_only_clauses(text)
     names = list(_PEER_ORDER) if all_nine else [n for n in _PEER_ORDER if n in original_names]
-    result_request = bool(_READ.search(clean) and (
+    # Ordinary balance questions are reads, not specialist task briefs.
+    # Permit a terse noun-only query as well as a normal question.
+    natural_stratex = names == ["stratex"] and bool(
+        re.search(_TOPICS["stratex"], clean, re.I) and (
+            _READ.search(clean) or re.search(r"\bhow much\b", clean, re.I) or re.match(
+                r"\s*(?:current\s+)?(?:my\s+)?(?:stratex(?:['’]s)?\s+(?:balance|portfolio|positions|pnl|demo)|(?:balance|portfolio|positions|pnl)\s+of\s+(?:my\s+)?stratex)(?:\s*$|\s+(?:and|then|but|also)\b|\s*[,;])",
+                clean, re.I,
+            )
+        )
+    )
+    result_request = bool((_READ.search(clean) or natural_stratex) and (
         all_nine or all(re.search(_TOPICS[n], clean, re.I) for n in names)
     ))
     if len(names) > 1 and not explicit:
         # Maintain the original three-peer route for legacy prompts lacking
         # an explicit read-only intent. New all-nine reads require that intent.
         return None
-    if len(names) == 1 and names[0] in {"memora", "stratex", "forge", "sentinel", "cortex"} and not explicit:
+    if len(names) == 1 and names[0] in {"memora", "stratex", "forge", "sentinel", "cortex"} and not explicit and not natural_stratex:
         return None
     if not result_request:
         if explicit and (_WRITE_TERMS.search(text) or _SECRET_INTENT.search(text) or
@@ -129,8 +139,11 @@ def match_read_plan(text: str) -> dict[str, Any] | None:
         return None
     if len(names) == 1 and not explicit and names[0] in {"intelx", "futuris"} and not re.search(r"\b(?:latest|last|stored|previous|existing|completed|resolved|recorded)\b", clean, re.I):
         return None
-    if _WRITE_TERMS.search(clean) or _SECRET_INTENT.search(clean):
-        return {"peers": names, "allowed": False, "query": None} if explicit else None
+    stratex_mutation = natural_stratex and bool(re.search(
+        r"\b(?:close|liquidate|withdraw|deposit|transfer|rebalance|fund|place (?:an? )?order|open (?:an?|new) position|(?:increase|decrease|adjust|set) (?:the )?(?:leverage|risk|limit))\b", clean, re.I
+    ))
+    if _WRITE_TERMS.search(clean) or _SECRET_INTENT.search(clean) or stratex_mutation:
+        return {"peers": names, "allowed": False, "query": None} if explicit or natural_stratex else None
     query = _memory_query(text) if "memora" in names else None
     latest = "vyralx" in names and bool(re.search(r"\b(?:latest|most recent|last)\b.{0,55}\b(?:published|short|upload)\b", clean, re.I))
     return {"peers": names, "allowed": "memora" not in names or query is not None, "query": query, "vyralx_latest": latest}
