@@ -139,7 +139,12 @@ def _schedule_post_recovery_tasks() -> None:
         try:
             from app.api import health as health_module
 
-            await asyncio.to_thread(health_module._run_probe_sync, db_manager)
+            try:
+                await asyncio.to_thread(health_module._run_probe_sync, db_manager)
+            except Exception as exc:  # noqa: BLE001 - startup work must not crash
+                logger.warning("First health probe failed: %s", exc)
+            # Start the worker even when the first probe failed: a transient
+            # refused logon must not leave /health without a cache forever.
             health_module.start_probe_worker(db_manager)
         except Exception as exc:  # noqa: BLE001 - startup work must not crash
             logger.warning("Health probe worker not started: %s", exc)
