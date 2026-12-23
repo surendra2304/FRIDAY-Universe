@@ -337,7 +337,7 @@ async def test_daily_counts_frame_counts_stored_forecast_rows(
     # provider buckets on, so insert rows with explicit created_at values
     # (ForecastRepository.create stamps "now", which would land every row
     # on the same day).
-    for day, count in (("2026-11-26", 3), ("2026-11-27", 2)):
+    for day, count in (("2026-11-25", 1), ("2026-11-26", 3), ("2026-11-27", 2), ("2026-11-28", 1)):
         base = datetime.fromisoformat(day).replace(tzinfo=UTC)
         for i in range(count):
             db_session.add(
@@ -372,7 +372,8 @@ async def test_daily_counts_frame_counts_stored_forecast_rows(
     }
     assert by_day["2026-11-26"] == pytest.approx(3.0)
     assert by_day["2026-11-27"] == pytest.approx(2.0)
-    # Complete days only: today (2026-11-28) is excluded.
+    # First observed day may be partial; current day is incomplete too.
+    assert "2026-11-25" not in by_day
     assert "2026-11-28" not in by_day
 
 
