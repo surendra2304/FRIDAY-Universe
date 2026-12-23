@@ -143,22 +143,39 @@ class PaperPortfolio:
             self.last_day_ts = self._get_day_start(now)
             
     def add_realized_pnl(self, pnl: float, event_id: str):
-        if event_id in self.processed_event_ids:
-            return
+        with self._lock:
+            if event_id in self.processed_event_ids:
+                return
+            if isinstance(pnl, bool) or not isinstance(pnl, (int, float)) or not math.isfinite(pnl):
+                raise ValueError(f"Realized PnL must be a finite number, got {pnl!r}")
+            # Rollover touches day counters; restore all of them on a failed write.
+            fields = (
+                "cash", "realized_pnl", "daily_realized_pnl", "daily_loss",
+                "daily_fees", "daily_funding", "last_day_ts",
+            )
+            previous = {name: getattr(self, name) for name in fields}
+            try:
+                self._check_daily_rollover()
+                cash = self.cash + pnl
+                realized = self.realized_pnl + pnl
+                daily_realized = self.daily_realized_pnl + pnl
+                daily_loss = self.daily_loss + (abs(pnl) if pnl < 0 else 0)
+                if not all(math.isfinite(value) for value in (
+                    cash, realized, daily_realized, daily_loss
+                )):
+                    raise ValueError("Realized PnL would produce a non-finite portfolio balance")
+                self.cash = cash
+                self.realized_pnl = realized
+                self.daily_realized_pnl = daily_realized
+                self.daily_loss = daily_loss
+                self.processed_event_ids.add(event_id)
+                self._save()
+            except Exception:
+                for name, value in previous.items():
+                    setattr(self, name, value)
+                self.processed_event_ids.discard(event_id)
+                raise
 
-        if isinstance(pnl, bool) or not isinstance(pnl, (int, float)) or not math.isfinite(pnl):
-            raise ValueError(f"Realized PnL must be a finite number, got {pnl!r}")
-        self._check_daily_rollover()
-            
-        self.cash += pnl
-        self.realized_pnl += pnl
-        self.daily_realized_pnl += pnl
-        
-        if pnl < 0:
-            self.daily_loss += abs(pnl)
-            
-        self.processed_event_ids.add(event_id)
-        self._save()
 
     def add_position(
         self, pos_id: str, symbol: str, direction: str, entry_price: float,
