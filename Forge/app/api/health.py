@@ -162,7 +162,18 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 _LAST_PROBE = result
             return
 
+        probe_started = time.monotonic()
         conn = _PROBE_CONNECTION
+        if conn is not None:
+            # Drop a dead handle before reuse; a broken socket must not make
+            # this probe sit until the 2.5 s bound. The next probe reopens.
+            try:
+                conn.call_timeout = 2000
+                conn.ping()
+            except Exception:  # noqa: BLE001 - any ping failure means dead
+                logger.info("Forge health probe detected a dead connection; reopening")
+                _close_probe_connection()
+                conn = None
         if conn is None:
             conn = _open_probe_connection(manager)
             _PROBE_CONNECTION = conn
@@ -174,6 +185,11 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 cursor.execute("SELECT 1 FROM DUAL")
                 row = cursor.fetchone()
             ok = row is not None and row[0] == 1
+            logger.info(
+                "Forge health probe timings: total=%.3fs state=%s",
+                time.monotonic() - probe_started,
+                ok,
+            )
             if ok:
                 result = {
                     "state": True,
@@ -341,7 +357,10 @@ async def health_liveness(response: Response = None):
     """
     global _PROBE_TASK
     settings = get_settings()
-    sys_m = production_monitor.get_system_metrics()
+    # Compute uptime directly from the process start time. get_system_metrics()
+    # does disk I/O (shutil.disk_usage on the workspaces path), which can stall
+    # this request for seconds on a busy host; /health must not depend on it.
+    _uptime_seconds = round(time.time() - production_monitor.start_time, 1)
     # If the database never accepted a logon at startup, report honestly and
     # fast: storage_unavailable with retry_after 2, never a fake ok. The
     # background retry loop (started in lifespan) will flip db_available
@@ -353,7 +372,7 @@ async def health_liveness(response: Response = None):
             status="degraded",
             service="forge",
             version=settings.app_version,
-            uptime_seconds=sys_m["uptime_seconds"],
+            uptime_seconds=_uptime_seconds,
             database_connected=False,
             evidence_class="capability_report",
             observed_at=_observed_at(),
@@ -404,7 +423,7 @@ async def health_liveness(response: Response = None):
         status="ok" if db_ok else "degraded",
         service="forge",
         version=settings.app_version,
-        uptime_seconds=sys_m["uptime_seconds"],
+        uptime_seconds=_uptime_seconds,
         database_connected=db_ok,
         evidence_class="capability_report",
         observed_at=observed,
