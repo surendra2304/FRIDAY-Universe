@@ -934,6 +934,8 @@ def _compute_engine_status_summary() -> dict[str, Any]:
         "active_strategies": list(getattr(config, "ACTIVE_STRATEGIES", {}).keys()),
         "ledger_scorecard": None,
         "ledger_evidence_status": "UNVERIFIED_SCOPE_OR_RECONCILIATION",
+        # Preserve historical ledger diagnostics without silently certifying them as current demo P&L.
+        "historical_ledger_diagnostic": _ledger_scorecard_block(),
         "pending_advisories_count": len(pending)
     }
 
