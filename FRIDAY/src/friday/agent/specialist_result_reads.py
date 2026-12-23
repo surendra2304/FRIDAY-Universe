@@ -74,14 +74,26 @@ def match_single_read(text: str) -> tuple[str, bool] | None:
 def _read_only_clauses(text: str) -> str:
     """Ignore only standalone, explicitly negative clauses, never a positive
     'but/then/also' clause. No user instruction is passed to a peer."""
-    clauses = re.split(r"[.!?;]+|\b(?:but|then|also)\b", text, flags=re.I)
+    clauses = re.split(r"[.!?;]+|\b(?:but|then|also)\b|"
+                       r"\band\s+(?=(?:do not|don't|never|without)\b)", text, flags=re.I)
     result = []
     for clause in clauses:
         stripped = clause.strip()
-        if re.match(r"^(?:do not|don't|never|without)\s+"
-                    r"(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|remove|cancel|execute|deploy|restart|train|switch|run|save|store|write|buy|sell|trade|approve|register|scan|assess|grant|revoke)\b",
-                    stripped, re.I):
-            continue
+        negation = re.match(r"^(?:do not|don't|never|without)\s+", stripped, re.I)
+        if negation:
+            verb = _WRITE_TERMS.match(stripped, negation.end())
+            if verb:
+                # Consecutive 'or <verb>' is within the explicit prohibition;
+                # later write words are ambiguous and must reach the write gate.
+                tail = stripped[verb.end():]
+                while True:
+                    conjunction = re.match(r"^\s+or\s+", tail, re.I)
+                    next_verb = _WRITE_TERMS.match(tail, conjunction.end()) if conjunction else None
+                    if not next_verb:
+                        break
+                    tail = tail[next_verb.end():]
+                if not _WRITE_TERMS.search(tail) and not _SECRET_INTENT.search(tail):
+                    continue
         result.append(stripped)
     return " ; ".join(result)
 
@@ -129,7 +141,10 @@ def match_read_plan(text: str) -> dict[str, Any] | None:
         return None
     if len(names) == 1 and not explicit and names[0] in {"intelx", "futuris"} and not re.search(r"\b(?:latest|last|stored|previous|existing|completed|resolved|recorded)\b", clean, re.I):
         return None
-    if _WRITE_TERMS.search(clean) or _SECRET_INTENT.search(clean):
+    # A qualified run ID is a requested record identifier, not a command.
+    write_check = re.sub(r"\bwith\s+(?:its|the|their)\s+run\s+ids?\b",
+                         "with record identifier", clean, flags=re.I)
+    if _WRITE_TERMS.search(write_check) or _SECRET_INTENT.search(clean):
         return {"peers": names, "allowed": False, "query": None} if explicit else None
     query = _memory_query(text) if "memora" in names else None
     latest = "vyralx" in names and bool(re.search(r"\b(?:latest|most recent|last)\b.{0,55}\b(?:published|short|upload)\b", clean, re.I))
@@ -137,7 +152,7 @@ def match_read_plan(text: str) -> dict[str, Any] | None:
     # which can still await resolution. An explicit resolved-only request
     # must select the peer's separate, exact persisted RESOLVED contract.
     resolved_only = "futuris" in names and bool(re.search(
-        r"\b(?:latest|last|most recent|only)\s+(?:stored\s+)?resolved\s+forecasts?\b|"
+        r"\b(?:latest|last|most recent|only)\s+(?:(?:already[- ]?)?stored\s+)?resolved\s+forecasts?\b|"
         r"\bforecasts?\s+(?:that (?:has|have) been|already)\s+resolved\b|"
         r"\bresolved forecasts? only\b", clean, re.I))
     return {"peers": names, "allowed": "memora" not in names or query is not None,
