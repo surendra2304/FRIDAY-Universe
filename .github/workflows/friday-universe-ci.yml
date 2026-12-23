@@ -509,6 +509,7 @@ jobs:
             tests/test_memory_write_share_authorization.py \
             tests/test_task_receipt_truthfulness.py \
             tests/test_cross_tenant_context_isolation.py \
+            tests/test_owner_lexical_search.py \
             tests/test_context_pipeline.py \
             tests/test_schema_init_migrations.py \
             tests/test_rel015_reconciliation.py \
