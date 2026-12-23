@@ -133,3 +133,53 @@ def test_findings_summary_deadline_retains_single_worker(monkeypatch):
             assert calls == ["read", "read"] and not cancelled
 
     asyncio.run(scenario())
+
+
+def test_actual_app_mount_respects_service_auth_and_friday_scope(monkeypatch):
+    # The mounted route is behind the genuine application middleware.
+    # Exercise it without app startup, provider access, tasks or assessments.
+    from sentinel.apps.api.main import app
+    from sentinel.apps.api import middleware
+
+    generic = "sentinel-full-app-summary-test-key-12345678"
+    scoped = "friday-scoped-only-summary-test-key-12345678"
+    memory = InMemoryFindingRepository()
+    calls = []
+
+    async def count():
+        calls.append("count")
+        return 3
+
+    monkeypatch.setattr(memory, "count_open_findings", count)
+    monkeypatch.setattr(lane, "get_finding_repository", lambda: memory)
+    monkeypatch.setattr(lane, "get_settings", lambda: N(
+        storage_backend_normalized="memory",
+        api_key=N(get_secret_value=lambda: generic),
+    ))
+    monkeypatch.setattr(lane, "_pending", None)
+    monkeypatch.setattr(middleware, "get_settings", lambda: N(api_auth_required=True))
+    monkeypatch.setenv("SENTINEL_API_AUTH_REQUIRED", "true")
+    monkeypatch.setenv("SENTINEL_API_KEY", generic)
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture",
+        ) as client:
+            assert (await client.get(URL)).status_code == 401
+            assert (await client.get(URL, headers={"X-API-Key": "wrong"})).status_code == 403
+            assert calls == []
+            result = await client.get(URL + "?status=open", headers={"X-API-Key": generic})
+            assert result.status_code == 200, result.text
+            body = result.json()
+            assert body["count"] == 3 and body["source"] == "memory"
+            assert body["status"] == "open" and body["assessment_run"] is False
+            assert (await client.get(URL + "?task_id=fixture", headers={"X-API-Key": generic})).status_code == 422
+            assert calls == ["count"]
+            # Even an exactly configured key may not bypass a scope that
+            # excludes this path. Denial must occur before touching evidence.
+            monkeypatch.setenv("SENTINEL_API_KEY", scoped)
+            result = await client.get(URL, headers={"X-API-Key": scoped})
+            assert result.status_code == 403
+            assert calls == ["count"]
+
+    asyncio.run(scenario())
