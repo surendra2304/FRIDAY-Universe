@@ -252,3 +252,55 @@ def test_owner_read_policy_denial_is_select_only(test_db, monkeypatch):
         test_db.rollback()
     finally:
         event.remove(engine, "before_cursor_execute", capture)
+
+
+def test_owner_unicode_terms_preserve_scope_and_select_only_policy(test_db, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import event
+    from storage.relational.models import NamespaceType, MemoryScopeType
+    from core.policy.engine import metrics_collector
+
+    app = _app(monkeypatch)
+    friday = IdentityService.register_agent(test_db, "friday")
+    intelx = IdentityService.register_agent(test_db, "intelx")
+    private = IdentityService.get_namespace_by_path(test_db, "memora://friday/private")
+    foreign = IdentityService.get_namespace_by_path(test_db, "memora://intelx/private")
+    denied_ns = IdentityService.create_namespace(
+        test_db, path="memora://intelx/projects/synthetic-unicode",
+        ns_type=NamespaceType.PROJECT_PRIVATE, agent_id=intelx.id,
+    )
+    good = _record(test_db, private, friday, "project నీలం")
+    _record(test_db, private, friday, "project నాలం")
+    _record(test_db, foreign, intelx, "project నీలం")
+    _record(test_db, denied_ns, friday, "project నీలం",
+            scope=MemoryScopeType.SHARED, owner_agent="friday")
+    engine = test_db.get_bind()
+    monkeypatch.setattr(lane, "SessionLocal", sessionmaker(bind=engine))
+    decisions, sql = [], []
+    monkeypatch.setattr(metrics_collector, "record_policy_check", lambda allowed: decisions.append(allowed))
+
+    def forbidden(*a, **kw):
+        raise AssertionError("external retrieval path called")
+
+    monkeypatch.setattr(hybrid.SearchService, "hybrid_search", forbidden)
+    monkeypatch.setattr(hybrid, "EmbeddingGenerator", forbidden)
+    monkeypatch.setattr(hybrid.GraphService, "get_graph_neighbors", forbidden)
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        sql.append(statement.strip().upper())
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        with TestClient(app) as client:
+            for query in ("project నీలం", "నీలం"):
+                result = client.get(URL, params={"q": query}, headers=HEADERS)
+                assert result.status_code == 200, result.text
+                assert [item["id"] for item in result.json()] == [good]
+                item = result.json()[0]
+                assert item["owner_name"] == "friday"
+                assert item["keyword_score"] == 1.0
+                assert item["semantic_score"] == item["graph_boost"] == 0
+        assert decisions.count(False) == 2 and decisions.count(True) == 2
+        assert not any(x.startswith(("INSERT", "UPDATE", "DELETE", "MERGE")) for x in sql), sql
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
