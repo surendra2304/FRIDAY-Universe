@@ -110,6 +110,42 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(result["metadata"]["partial_evidence"])
             self.assertEqual(set(c[2] for c in self.calls[-3:]),{"/api/analytics","/api/analytics/channel-current","/api/analytics/publish-ledger"})
 
+    async def test_combined_run_identifier_and_resolved_forecast_is_read_only(self):
+        prompt = ("Read-only. Retrieve IntelX latest completed research report with its run ID "
+                  "and citations, and Futuris latest already-stored resolved forecast with its "
+                  "run ID and evaluation. Report each separately; if no verified result can "
+                  "be retrieved, state the exact retrieval failure. Do not create any task.")
+        plan = reads.match_read_plan(prompt)
+        self.assertTrue(plan["allowed"], prompt)
+        self.assertEqual(plan["peers"], ["intelx", "futuris"])
+        self.assertTrue(plan["futuris_resolved_only"])
+        with self.transport(errors={"intelx": 403, "futuris": 404}):
+            result = await reads.reply_read_plan(self.fleet, plan)
+        self.assertIn("HTTP 403", result["reply"])
+        self.assertIn("HTTP 404", result["reply"])
+        self.assertFalse(result["metadata"]["success"])
+        self.assertEqual(len(self.calls), 2)
+        self.assertTrue(all(c[1] == "GET" for c in self.calls))
+        self.assertIn("resolved_only=true", next(c[3] for c in self.calls if c[0] == "futuris"))
+
+    async def test_negative_clause_does_not_hide_affirmative_mutation(self):
+        base = ("Read-only. Retrieve IntelX latest research report with its run ID. ")
+        for clause in [
+            "Do not create any task and run another forecast.",
+            "Do not create any task, create another.",
+            "Do not create any task and deploy the service.",
+            "Do not create any task and show API key.",
+            "Do not create or run any task and publish the result.",
+        ]:
+            plan = reads.match_read_plan(base + clause)
+            self.assertIsNotNone(plan)
+            self.assertFalse(plan["allowed"], clause)
+            before = len(self.calls)
+            with self.transport():
+                result = await reads.reply_read_plan(self.fleet, plan)
+            self.assertEqual(len(self.calls), before)
+            self.assertFalse(result["metadata"]["success"])
+
     async def test_three_five_nine_genuine_parallel(self):
         for prompt,n in [(THREE,3),(FIVE,5),(ALL,9)]:
             seen=set()

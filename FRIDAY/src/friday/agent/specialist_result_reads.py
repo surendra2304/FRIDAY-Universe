@@ -83,16 +83,38 @@ def _read_only_clauses(text: str) -> str:
         if negation:
             verb = _WRITE_TERMS.match(stripped, negation.end())
             if verb:
-                # Consecutive 'or <verb>' is within the explicit prohibition;
-                # later write words are ambiguous and must reach the write gate.
+                # Negative alternatives joined by "or" stay inside the
+                # prohibition. A bare comma-separated verb list is accepted
+                # only when it culminates in an explicit "or" alternative.
+                # Otherwise a following mutation stays visible to the gate.
                 tail = stripped[verb.end():]
-                while True:
-                    conjunction = re.match(r"^\s+or\s+", tail, re.I)
-                    next_verb = _WRITE_TERMS.match(tail, conjunction.end()) if conjunction else None
-                    if not next_verb:
+                safe_tail = not _SECRET_INTENT.search(tail)
+                while safe_tail:
+                    follow = _WRITE_TERMS.search(tail)
+                    if not follow:
                         break
-                    tail = tail[next_verb.end():]
-                if not _WRITE_TERMS.search(tail) and not _SECRET_INTENT.search(tail):
+                    prefix = tail[:follow.start()]
+                    if re.search(r"\bor\s*$", prefix, re.I):
+                        tail = tail[follow.end():]
+                        continue
+                    if re.fullmatch(r"\s*,\s*", prefix):
+                        rest = tail[follow.end():]
+                        while True:
+                            item = _WRITE_TERMS.search(rest)
+                            if not item:
+                                safe_tail = False
+                                break
+                            separator = rest[:item.start()]
+                            if re.fullmatch(r"\s*,?\s*or\s+", separator, re.I):
+                                tail = rest[item.end():]
+                                break
+                            if not re.fullmatch(r"\s*,\s*", separator):
+                                safe_tail = False
+                                break
+                            rest = rest[item.end():]
+                        continue
+                    safe_tail = False
+                if safe_tail:
                     continue
         result.append(stripped)
     return " ; ".join(result)
