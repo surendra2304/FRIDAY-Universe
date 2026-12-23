@@ -137,6 +137,7 @@ export function VoiceCall({
     (note: string = "Line closed. The room is yours again.") => {
       intentionalEndRef.current = true;
       callEpochRef.current += 1;
+      connectedAtRef.current = 0;
       mutedIntentRef.current = false;
       muteRequestRef.current = null;
       const activeRoom = roomRef.current;
@@ -202,15 +203,19 @@ export function VoiceCall({
     }
   }, [status]);
 
-  /* Call clock and the two self-rest rules. */
+  /* Keep one elapsed clock and hard cap across replacement-room reconnects. */
   useEffect(() => {
-    if (status !== "connected") return;
+    if (status !== "connected" && status !== "connecting") return;
+    const epoch = callEpochRef.current;
     const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - connectedAtRef.current) / 1000));
-      if (Date.now() - lastActivityRef.current > IDLE_TIMEOUT_MS) {
-        endCall("Three quiet minutes, so I closed the line — your voice minutes are worth more than an open room.");
-      } else if (Date.now() - connectedAtRef.current > HARD_CAP_MS) {
+      if (callEpochRef.current !== epoch || !connectedAtRef.current) return;
+      const now = Date.now();
+      const elapsed = now - connectedAtRef.current;
+      setSeconds(Math.floor(elapsed / 1000));
+      if (elapsed >= HARD_CAP_MS) {
         endCall("Thirty minutes on one line is the cap. Start again whenever you like.");
+      } else if (status === "connected" && now - lastActivityRef.current > IDLE_TIMEOUT_MS) {
+        endCall("Three quiet minutes, so I closed the line — your voice minutes are worth more than an open room.");
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -221,6 +226,7 @@ export function VoiceCall({
     return () => {
       intentionalEndRef.current = true;
       callEpochRef.current += 1;
+      connectedAtRef.current = 0;
       mutedIntentRef.current = false;
       muteRequestRef.current = null;
       const activeRoom = roomRef.current;
@@ -274,6 +280,7 @@ export function VoiceCall({
     const epoch = ++callEpochRef.current;
     const sameCall = () => callEpochRef.current === epoch;
     const ownsCall = () => sameCall() && !intentionalEndRef.current;
+    connectedAtRef.current = 0;
     mutedIntentRef.current = false;
     muteRequestRef.current = null;
     setMuted(false);
@@ -456,6 +463,7 @@ export function VoiceCall({
         // Diagnostics may be slow; never let an older call clear a newer room.
         if (!sameCall()) return;
         roomRef.current = null;
+        connectedAtRef.current = 0;
         clearAudioElements();
         setTransportReconnecting(false);
         setPeerSpeaking(false);
@@ -463,6 +471,14 @@ export function VoiceCall({
         setSeconds(0);
         setStatus("idle");
         setMessage(dropped ? "Voice line disconnected. Previous request outcome may be unknown; check task history before repeating." : "Line closed. The room is yours again.");
+      };
+
+      const closeAtHardCap = () => {
+        if (!ownsCall() || !connectedAtRef.current ||
+            Date.now() - connectedAtRef.current < HARD_CAP_MS) return false;
+        void postDiagnostics("degraded", (Date.now() - sessionStartedAt) / 1000);
+        endCall("Thirty minutes on one line is the cap. Start again whenever you like.");
+        return true;
       };
 
       const bindDisconnectHandler = (targetRoom: Room) => targetRoom.on(RoomEvent.Disconnected, async () => {
@@ -488,6 +504,7 @@ export function VoiceCall({
           settleClosed(duration);
           return;
         }
+        if (closeAtHardCap()) return;
         clearAudioElements();
         setTransportReconnecting(false);
         setPeerSpeaking(false);
@@ -500,6 +517,7 @@ export function VoiceCall({
           let replacementRoom: Room | null = null;
           try {
             await new Promise((r) => window.setTimeout(r, 1000 * reconnectAttempts));
+            if (closeAtHardCap()) return;
             if (ownsCall() && !roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               replacementRoom = fresh;
@@ -509,6 +527,7 @@ export function VoiceCall({
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
               await fresh.connect(body.server_url, body.token);
+              if (closeAtHardCap()) return;
               if (!ownsCall()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
@@ -519,6 +538,7 @@ export function VoiceCall({
               if (!mutedIntentRef.current) {
                 await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
               }
+              if (closeAtHardCap()) return;
               if (!ownsCall()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
@@ -529,7 +549,6 @@ export function VoiceCall({
               }
               roomRef.current = fresh;
               connectingRoomRef.current = null;
-              connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
               if (!fresh.canPlaybackAudio) setAudioBlocked(true);
               setStatus("connected");

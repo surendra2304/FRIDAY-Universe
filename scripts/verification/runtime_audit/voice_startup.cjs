@@ -14,7 +14,7 @@ const start = source.indexOf('  async function startCall() {');
 const end = source.indexOf('\n  return (', start);
 assert(start >= 0 && end > start, 'Actual source boundary changed; inspect the harness, never substitute a mirror');
 const muteStart = source.indexOf('  const toggleMute = useCallback(');
-const muteEnd = source.indexOf('  /* Call clock', muteStart);
+const muteEnd = source.indexOf('  /* Keep one elapsed clock', muteStart);
 assert(muteStart >= 0 && muteEnd > muteStart);
 const js = esbuild.transformSync(source.slice(muteStart, muteEnd) + source.slice(start, end), { loader: 'ts', format: 'cjs' }).code;
 
@@ -302,11 +302,72 @@ async function scenario(name) {
   return { name, state: 'passed', rooms_created: rooms.length, disconnect_calls: rooms[0].disconnects, diagnostic_posts: diagnosticPosts };
 }
 
+async function hardCapScenario(name) {
+  const clockStart = source.indexOf('  /* Keep one elapsed clock') >= 0
+    ? source.indexOf('  /* Keep one elapsed clock') : source.indexOf('  /* Call clock');
+  const clockEnd = source.indexOf('  /* Teardown', clockStart);
+  assert(clockStart >= 0 && clockEnd > clockStart);
+  const startJs = esbuild.transformSync(source.slice(start, end), {loader:'ts', format:'cjs'}).code;
+  const clockJs = esbuild.transformSync(source.slice(clockStart, clockEnd), {loader:'ts', format:'cjs'}).code;
+  let now = 100000, rooms = [], message = '', ends = [], callbacks = [], seconds = 0;
+  let delay = 0, advanceConnect = 0, advanceMic = 0, ctx;
+  const refs = Object.fromEntries(['roomRef','connectingRoomRef','intentionalEndRef','callEpochRef','mutedIntentRef','muteRequestRef','lastActivityRef','connectedAtRef','sessionIdRef','sessionStartRef','lastVoiceRef'].map(k => [k,{current:0}]));
+  refs.roomRef.current = refs.connectingRoomRef.current = null;
+  class FakeDate extends Date { static now() { return now; } }
+  class Room {
+    constructor() {
+      this.events = new Map(); this.state = 'disconnected'; this.canPlaybackAudio = true;
+      this.mic = []; this.disconnects = 0; rooms.push(this);
+      this.localParticipant = {setMicrophoneEnabled: async v => { this.mic.push(v); if (rooms.length === 2) now += advanceMic; }};
+    }
+    on(k,f) { this.events.set(k,f); return this; }
+    async startAudio() {}
+    async connect() { if (rooms.length === 2) now += advanceConnect; this.state = 'connected'; }
+    async disconnect() { this.disconnects++; this.state = 'disconnected'; await this.events.get('Disconnected')?.(); }
+  }
+  const noop = () => {};
+  ctx = vm.createContext({ ...refs, Date:FakeDate, Room,
+    RoomEvent:new Proxy({}, {get:(_,k)=>String(k)}), Track:{Kind:{Audio:'audio'}}, ConnectionState:{Connected:'connected'},
+    crypto:{randomUUID:()=> 'synthetic-uuid'}, status:'idle', setStatus:x=>ctx.status=x,
+    setMessage:x=>message=typeof x==='function'?x(message):x, setMuted:noop,
+    setTransportReconnecting:noop, setPeerSpeaking:noop, setMicSpeaking:noop, setAudioBlocked:noop, setSeconds:x=>seconds=x,
+    requestJson:async()=>({server_url:'fixture',token:'fixture'}), clearAudioElements:noop,
+    apiBase:()=>'', fetch:async()=>({ok:true}),
+    window:{setTimeout:fn=>{now+=delay;fn();return 1;}, setInterval:fn=>{callbacks.push(fn);return callbacks.length;}, clearInterval:noop},
+    document:{querySelectorAll:()=>[]}, IDLE_TIMEOUT_MS:180000, HARD_CAP_MS:1800000,
+    useEffect:fn=>fn(), endCall:note=>{
+      ends.push(note); refs.callEpochRef.current++; refs.intentionalEndRef.current=true;
+      const active=refs.roomRef.current,pending=refs.connectingRoomRef.current;
+      refs.roomRef.current=refs.connectingRoomRef.current=null; refs.connectedAtRef.current=0; ctx.status='idle';
+      void active?.disconnect(); if(pending!==active)void pending?.disconnect();
+    }, console });
+  vm.runInContext(startJs+'\nglobalThis.runStart=startCall;',ctx);
+  const armClock=()=>{vm.runInContext(clockJs,ctx);return callbacks.at(-1);};
+  await ctx.runStart(); const initial=refs.connectedAtRef.current;
+  const drop=async()=>{const r=refs.roomRef.current;r.state='disconnected';await r.events.get('Disconnected')?.();};
+  let ok=false;
+  if(name==='preserve_anchor'){now+=60000;await drop();armClock()?.();ok=refs.connectedAtRef.current===initial&&seconds===60&&ctx.status==='connected';}
+  if(name==='cap_timer_connected'){const tick=armClock();now=initial+1800000;refs.lastActivityRef.current=now;tick?.();ok=ends.length===1&&ctx.status==='idle';}
+  if(name==='cap_timer_connecting'){ctx.status='connecting';const tick=armClock();now=initial+1800000;tick?.();ok=ends.length===1&&ctx.status==='idle';}
+  if(name==='stale_timer'){const tick=armClock();ctx.endCall('fixture');await ctx.runStart();now+=1800001;refs.lastActivityRef.current=now;tick?.();ok=ends.length===1&&ctx.status==='connected';}
+  if(name==='cap_before_backoff'){now=initial+1800000;refs.lastActivityRef.current=now;await drop();ok=ends.length===1&&rooms.length===1;}
+  if(name==='cap_during_backoff'){now=initial+1799900;refs.lastActivityRef.current=now;delay=200;await drop();ok=ends.length===1&&rooms.length===1;}
+  if(name==='cap_during_connect'){now=initial+1799900;refs.lastActivityRef.current=now;advanceConnect=200;await drop();ok=ends.length===1&&rooms.length===2&&rooms[1].mic.length===0&&rooms[1].disconnects>0;}
+  if(name==='cap_during_mic'){now=initial+1799900;refs.lastActivityRef.current=now;advanceMic=200;await drop();ok=ends.length===1&&ctx.status==='idle'&&rooms[1].disconnects>0;}
+  if(name==='normal_quiet_timeout'){const tick=armClock();now=initial+180001;tick?.();ok=ends.length===1&&ends[0].includes('quiet');}
+  if(name==='initial_opening_ignored'){ctx.endCall('fixture');ctx.status='connecting';const tick=armClock();now+=1800001;tick?.();ok=ends.length===1;}
+  assert.equal(ok,true,`hard cap regression: ${name}`);
+  return {name,state:'passed',rooms_created:rooms.length,disconnect_calls:rooms[0].disconnects};
+}
+
 (async () => {
   const tests = [];
   for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect', 'muted_reconnect', 'mute_failure', 'stale_diagnostic', 'stale_room_event', 'stale_token', 'playback_recovers', 'playback_cannot_unlock', 'playback_still_blocked', 'stale_playback', 'sdk_reconnect']) {
     const result = await scenario(name);
     tests.push(result);
+  }
+  for (const name of ['preserve_anchor','cap_timer_connected','cap_timer_connecting','stale_timer','cap_before_backoff','cap_during_backoff','cap_during_connect','cap_during_mic','normal_quiet_timeout','initial_opening_ignored']) {
+    tests.push(await hardCapScenario(name));
   }
   console.log(JSON.stringify({ state: 'passed', network_calls: 0, owner_audio_accepted: false, source_sha256: crypto.createHash('sha256').update(source).digest('hex'), tests }, null, 2));
 })().catch(error => { console.error(error); process.exitCode = 1; });
