@@ -33,7 +33,7 @@ HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECON
 #: only when the cache is missing or older than this many seconds.
 HEALTH_PROBE_CACHE_SECONDS = 15.0
 #: Hard bound for one probe, including connect and SELECT 1.
-HEALTH_PROBE_WAIT_SECONDS = 15.0
+HEALTH_PROBE_WAIT_SECONDS = 30.0
 #: A cache older than this is reported as probe_stale even if it was ok.
 HEALTH_PROBE_STALE_SECONDS = 60.0
 
