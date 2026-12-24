@@ -92,3 +92,66 @@ alone.
 Approve a brief scoped FRIDAY maintenance window **only when** an
 independent admission/room observer and actual secret-free code rollback
 capture can be arranged. Until then preserve the existing installation.
+
+
+## Review-only source metadata collector and room receipt adapter
+
+`collect_release_source_metadata.py` may be run only on a separately
+authorized local source root, after an independently reviewed, digest-pinned
+allowlist is supplied. It emits hashes, byte lengths and Git modes only; it
+does not create a rollback archive. It rejects unknown files without opening
+them, symlinks at every path component, hardlinks, special files, hidden paths,
+credential/runtime extensions, changed mode, oversized data, missing paths,
+and source changed during or between two observations. Generated
+`__pycache__` directories are not traversed. Existing immutable JSON/static
+WAV assets require an exact reviewed SHA256, never decoded or played.
+
+Allowlist format (synthetic metadata example only):
+
+```json
+{"schema":"friday-reviewed-code-paths/v1","paths":{
+ "api/server.py":{"kind":"source","git_mode":"100644","immutable_sha256":null},
+ "voice/livekit_worker.py":{"kind":"source","git_mode":"100644","immutable_sha256":null}
+}}
+```
+
+The actual allowlist must be a complete independently reviewed current source
+inventory from the exact authorized repo/path scope, not this two-file
+example or guessed from the candidate. Every path is relative to the
+authorized code root. The selected root must be an absolute path without
+symlink ancestors. Unknown extra code may justify revising the allowlist
+after human review, not silently omitting it. Run the collector by:
+
+```text
+python FRIDAY/scripts/collect_release_source_metadata.py   AUTHORIZED_LOCAL_CODE_ROOT REVIEWED_ALLOWLIST_JSON   --allowlist-sha256 INDEPENDENTLY_PINNED_ALLOWLIST_DIGEST
+```
+
+The result intentionally sets `secret_exclusion_reviewed:false`,
+`running_process_import_identity_verified:false`,
+`rollback_artifact_created:false` and `operation_authorized:false`.
+A code file can contain sensitive text even if its extension is .py; hashes
+do not certify the contents. Human-reviewed source-only rollback capture,
+secret exclusion and actual imported-path verification must be independently
+documented before passing the earlier evidence checker.
+
+The existing FRIDAY `GET /api/voice/diagnostics` returns last-session
+counters, speech-worker heartbeat and configuration, **not** authoritative
+current room count or complete admission state. Do not convert these,
+process child counts, health, empty logs, or missing receipts to zero.
+The LiveKit token/owner issuance path can actually create a room dispatch and
+is not a read-only probe. The active old worker lacks the reviewed local
+SDK drain status helper.
+
+An independently authorized operator must obtain a genuine aggregate count
+for all FRIDAY voice rooms from an authoritative room-service metadata
+source, with no room names, identities, audio, or transcripts in the receipt.
+Do not call room issuance or use this adapter to fetch provider data. If
+an authorized aggregate source is not available, the release remains
+blocked. `normalize_room_metadata` accepts only the exact
+`operator-room-count/v1` aggregate plus separate current verified
+maintenance evidence (see `IndependentRoomMetadata.fixture` in
+`test_collect_release_source_metadata.py`). It verifies distinct observer,
+same worker generation, complete scope, fresh times after established
+admission closure, no active/pending jobs and no audio access. It faithfully
+preserves nonzero counts; the final review gate blocks nonzero rooms.
+An adapter result is structural data, not provider attestation or authority.

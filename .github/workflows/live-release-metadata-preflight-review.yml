@@ -1,7 +1,7 @@
 name: Offline FRIDAY live release evidence review
 on:
   push:
-    branches: [dot/friday-live-preimage-review-20261224]
+    branches: [dot/friday-code-metadata-collector-review-20261224]
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,4 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           python FRIDAY/scripts/test_release_worker_separation.py -v
+          python FRIDAY/scripts/test_collect_release_source_metadata.py -v
