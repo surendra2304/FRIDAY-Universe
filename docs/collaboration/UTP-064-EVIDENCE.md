@@ -15,6 +15,8 @@ level and provenance explicit; replay identical (pure function).
 Fixture: 1 of 2 observed covered = 50%. Tests wired into explicit
 test-futuris CI list.
 
+TP3 fix: finite-real validation; bool/NaN/inf/malformed/oversized excluded, never crash, regression tests added.
+
 Five states: implemented YES / tested YES (fixture) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
