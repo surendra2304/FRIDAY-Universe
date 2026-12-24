@@ -45,8 +45,11 @@ class StaleSearchCacheFixture:
         if not _valid_text(record_id) or not _valid_text(text) \
                 or not _valid_text(scope) \
                 or isinstance(revision, bool) \
-                or not isinstance(revision, int) or revision < 1:
+                or not isinstance(revision, int) \
+                or not 1 <= revision <= 1_000_000_000:
             return {"accepted": False, "reason": "invalid_record"}
+        record_id = record_id.strip()
+        scope = scope.strip()
         if record_id in self._records:
             return {"accepted": False, "reason": "duplicate_record"}
         self._records[record_id] = {
@@ -61,6 +64,8 @@ class StaleSearchCacheFixture:
 
     def correct(self, *, record_id: Any,
                 new_text: Any) -> dict[str, Any]:
+        if isinstance(record_id, str):
+            record_id = record_id.strip()
         record = self._records.get(record_id) \
             if isinstance(record_id, str) else None
         if record is None:
@@ -72,14 +77,17 @@ class StaleSearchCacheFixture:
         old_revision = record["revision"]
         record["text"] = new_text
         record["revision"] = old_revision + 1
+        # Whole-key invalidation: dropping only the corrected entry
+        # would serve a partial result as a hit (the corrected record
+        # may still match the query at its new revision). Any cached
+        # result referencing the record is deleted entirely so the
+        # next search recomputes completeness from current records.
         purged = 0
         for key in list(self._cache):
-            kept = [r for r in self._cache[key]
-                    if r["record_id"] != record_id]
-            purged += len(self._cache[key]) - len(kept)
-            if kept:
-                self._cache[key] = kept
-            else:
+            if any(r["record_id"] == record_id
+                   for r in self._cache[key]):
+                purged += sum(1 for r in self._cache[key]
+                              if r["record_id"] == record_id)
                 del self._cache[key]
         return {"accepted": True, "record_id": record_id,
                 "old_revision": old_revision,
@@ -112,6 +120,7 @@ class StaleSearchCacheFixture:
                 or not _tokens(query):
             return {"status": "invalid_query", "results": [],
                     "scope": scope if isinstance(scope, str) else None}
+        scope = scope.strip()
         key = (" ".join(sorted(_tokens(query))), scope)
         cached = self._cache.get(key)
         if cached is not None:
