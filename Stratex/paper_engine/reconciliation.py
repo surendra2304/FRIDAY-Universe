@@ -97,6 +97,7 @@ class PaperReconciliation:
         # Populated only by the same successful, recorded check.
         self.classification_trade_ids: frozenset[str] | None = None
         self.classification_trade_times: dict[str, tuple[float, float]] | None = None
+        self.classification_trade_signals: dict[str, str] | None = None
         self.reconciliation_file = (
             reconciliation_file
             or os.getenv("FORWARD_RECONCILIATION_FILE", "forward_reconciliation.jsonl")
@@ -136,6 +137,7 @@ class PaperReconciliation:
     def run(self) -> bool:
         self.classification_trade_ids = None
         self.classification_trade_times = None
+        self.classification_trade_signals = None
         try:
             records = self._read_ledger()
         except ValueError as exc:
@@ -189,6 +191,12 @@ class PaperReconciliation:
         # duplicate-ID check, but cannot substantiate classification readiness.
         if receipt_written and all(record.get("status") == "CLOSED" for record in records):
             self.classification_trade_ids = frozenset(trade_ids)
+            # Historical reconciliation permits missing legacy signal IDs;
+            # classification cannot count them as verified forward samples.
+            # Use the same read and recorded receipt, never a second ledger read.
+            if len(sig_ids) == len(records):
+                self.classification_trade_signals = {record["trade_id"]: record["signal_id"]
+                                                     for record in records}
             if all(classification_timestamp_is_valid(record.get("entry_time"))
                    and classification_timestamp_is_valid(record.get("exit_time"))
                    and record["entry_time"] <= record["exit_time"] for record in records):
