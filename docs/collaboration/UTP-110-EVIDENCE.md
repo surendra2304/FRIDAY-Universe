@@ -33,8 +33,13 @@ Limit must be supplied explicitly — no historical default.
 
 - Probe `docs/collaboration/UTP-110-PROBE.py` (run from `IntelX/`): 4/4 local.
 - Regression tests `IntelX/tests/test_utp110_prompt_budget.py`
-  (4 tests), wired unfiltered into test-intelx CI plus explicit list.
-  Local direct run 4/4 (pytest not installed in worker VM; CI to confirm).
+  (6 tests), wired unfiltered into test-intelx CI plus explicit list.
+  Local direct run 6/6 (pytest not installed in worker VM; CI to confirm).
 
 Five states: implemented YES / tested YES (local; CI to confirm) /
 merged NO / deployed NO / production-verified NO. No self-merge.
+
+Author fix after Muse 8 NEEDS WORK verdict (PR comment 8044296054):
+whitespace-only text/source strip-validated and typed limited; empty
+excerpt list typed limited `no_evidence_excerpts`. Regression tests
+added (6 total), probe still 4/4.
