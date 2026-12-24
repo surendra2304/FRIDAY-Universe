@@ -88,3 +88,17 @@ def test_nonstring_text_or_source_limited_no_coercion():
                 {"text": "alpha", "source": ["src-a"]}):
         r = build_synthesis_prompt([row], configured_limit=100)
         assert r["status"] == "limited" and r["prompt"] is None
+
+
+def test_synthesis_ok_must_be_bool_and_excerpts_iterable():
+    from intelx.agents.prompt_budget import synthesis_receipt
+    result = build_synthesis_prompt(
+        [{"text": "alpha", "source": "src-a"}], configured_limit=100)
+    for bad in ("false", "true", 1, 0, 10**400, float("nan"),
+                float("inf"), [0], {"ok": False}):
+        receipt = synthesis_receipt(result, synthesis_ok=bad)
+        assert receipt["status"] == "limited"
+    assert synthesis_receipt(result, synthesis_ok=True)["status"] == "complete"
+    assert synthesis_receipt(result, synthesis_ok=False)["status"] == "synthesis_failed"
+    bad_excerpts = build_synthesis_prompt(123, configured_limit=100)
+    assert bad_excerpts["status"] == "limited"
