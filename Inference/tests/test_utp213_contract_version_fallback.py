@@ -1,0 +1,74 @@
+"""UTP-213: requested contract version held stable across fallback."""
+
+from app.providers.contract_version_routing import (
+    Contract,
+    FakeProvider,
+    route_with_contract,
+)
+
+V1 = Contract("answer-contract:v1", "answer-contract", ["answer"])
+V2 = Contract("answer-contract:v2", "answer-contract",
+              ["answer", "citations"])
+
+
+def test_v1_only_fallback_reply_is_typed_mismatch_not_cached():
+    primary = FakeProvider("fixture-primary", down=True)
+    fallback = FakeProvider("fixture-fallback", {"answer": "only v1"})
+    cache = {}
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[primary, fallback], cache=cache)
+    assert receipt["status"] == "contract_mismatch"
+    assert receipt["complete"] is False
+    assert receipt["contract_id"] == "answer-contract:v2"
+    assert cache == {}
+
+
+def test_exact_v2_fallback_completes_and_names_provider():
+    primary = FakeProvider("fixture-primary", down=True)
+    fallback = FakeProvider(
+        "fixture-fallback",
+        {"answer": "exact v2", "citations": "fixture-source"})
+    cache = {}
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[primary, fallback], cache=cache)
+    assert receipt["status"] == "completed"
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-fallback"
+    assert receipt["attempted"] == ["fixture-primary", "fixture-fallback"]
+    assert cache["answer-contract:v2"]["contract_id"] == \
+        "answer-contract:v2"
+    assert cache["answer-contract:v2"]["provider"] == "fixture-fallback"
+
+
+def test_same_display_name_versions_are_not_substituted():
+    assert V1.display_name == V2.display_name
+    assert V1.contract_id != V2.contract_id
+    provider = FakeProvider("fixture-only", {"answer": "v1 shape"})
+    cache = {}
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[provider], cache=cache)
+    assert receipt["complete"] is False
+    assert "answer-contract:v1" not in cache
+    assert "answer-contract:v2" not in cache
+
+
+def test_invalid_and_all_down_never_complete():
+    cache = {}
+    for prompt, contract in [("", V2), (None, V2), ("x", None),
+                             ("x", "answer-contract:v2")]:
+        receipt = route_with_contract(
+            prompt, contract=contract,
+            providers=[FakeProvider("fixture-a", {"answer": "a",
+                                                   "citations": "c"})],
+            cache=cache)
+        assert receipt["status"] == "invalid_request"
+        assert receipt["complete"] is False
+    down = FakeProvider("fixture-down", down=True)
+    receipt = route_with_contract(
+        "synthetic request", contract=V2, providers=[down], cache=cache)
+    assert receipt["status"] == "missing_fallback"
+    assert receipt["complete"] is False
+    assert cache == {}
