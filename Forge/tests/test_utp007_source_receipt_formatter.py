@@ -65,3 +65,15 @@ def test_url_userinfo_credentials_never_in_output():
     view = consume({"source_url": "https://token@example.invalid/x",
                     "timestamp": "2026-12-24T10:00:00Z"})
     assert "token" not in str(view)
+
+
+def test_bad_port_ipv6_and_empty_host_typed_malformed():
+    for url in ("https://user:pass@example.invalid:99999/x",
+                "https://[::1/x",
+                "https://user@/x",
+                "https:///x"):
+        result = format_source_receipt(
+            {"source_url": url, "timestamp": "2026-12-24T10:00:00Z"})
+        assert result["complete"] is False, url
+        assert result["error_code"] == "malformed_receipt", url
+        assert result["source_url"] is None, url
