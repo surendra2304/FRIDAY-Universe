@@ -1,0 +1,54 @@
+"""UTP-007: formatter through the consumer harness."""
+
+from app.tools.source_receipt_formatter import (
+    ARTIFACT_REVISION, consume, format_source_receipt)
+
+FIXTURE = {"source_url": "https://example.invalid/source/1",
+           "timestamp": "2026-12-24T10:00:00Z"}
+
+
+def test_consumer_returns_expected_url_and_timestamp():
+    view = consume(FIXTURE)
+    assert view["consumer_status"] == "formatted"
+    assert view["source_url"] == "https://example.invalid/source/1"
+    assert view["timestamp"] == "2026-12-24T10:00:00Z"
+    assert view["artifact_revision"] == ARTIFACT_REVISION
+    assert view["error_code"] is None
+
+
+def test_missing_input_fails_clearly():
+    view = consume(None)
+    assert view["consumer_status"] == "missing_input"
+    assert view["source_url"] is None
+    assert view["error_code"] == "missing_input"
+
+
+def test_malformed_receipts_never_invent_a_source():
+    bad = [
+        "not-a-receipt", 42, {},
+        {"source_url": " ", "timestamp": "2026-12-24T10:00:00Z"},
+        {"source_url": "ftp://example.invalid/x",
+         "timestamp": "2026-12-24T10:00:00Z"},
+        {"source_url": "https://example.invalid/x", "timestamp": " "},
+        {"source_url": "https://example.invalid/x",
+         "timestamp": "not-a-date"},
+        {"source_url": "https://example.invalid/x",
+         "timestamp": 10**400},
+        {"source_url": "https://example.invalid/x",
+         "timestamp": float("nan")},
+        {"source_url": "https://exam ple.invalid/x",
+         "timestamp": "2026-12-24T10:00:00Z"},
+    ]
+    for receipt in bad:
+        result = format_source_receipt(receipt)
+        assert result["complete"] is False, receipt
+        assert result["source_url"] is None, receipt
+        assert result["error_code"] == "malformed_receipt", receipt
+
+
+def test_padded_url_stripped_numeric_timestamp_kept():
+    result = format_source_receipt(
+        {"url": " https://example.invalid/a ", "observed_at": 1766570400})
+    assert result["complete"] is True
+    assert result["source_url"] == "https://example.invalid/a"
+    assert result["timestamp"] == 1766570400
