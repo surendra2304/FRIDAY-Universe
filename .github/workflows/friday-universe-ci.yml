@@ -562,6 +562,9 @@ jobs:
         run: |
           python3 -m venv .venv-memora-ci
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          # UTP-262: graph-ranking scope controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
@@ -579,6 +582,7 @@ jobs:
             tests/test_mem031_memora_verify_wave3.py \
             tests/test_mem032_nomad_offline_pack.py \
             tests/test_experience_outcome_provenance_counts.py \
+            tests/test_utp261_migration_diagnostics.py \
             --deselect tests/test_tier1_resilience_contracts.py::test_health_probe_contract \
             --deselect tests/test_tier1_resilience_contracts.py::test_ready_probe_contract
 
@@ -1053,6 +1057,7 @@ jobs:
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
+            tests/unit/test_utp183_response_contract.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
             tests/test_frg021_interface_binding.py \
@@ -1068,6 +1073,8 @@ jobs:
             tests/unit/test_workspace.py \
             tests/unit/test_test_generation_engine.py \
             tests/test_utp029_tool_rollback.py \
+            tests/test_utp267_disposable_test_state.py \
+            tests/test_utp230_partial_evidence.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
@@ -1191,7 +1198,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp045_response_schema.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
