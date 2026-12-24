@@ -167,7 +167,11 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
 
     completed_at = _utc_stamp(run.completed_at)
     current = _utc_stamp(now) if now is not None else datetime.now(timezone.utc)
-    if completed_at is None or current is None or completed_at > current:
+    created_at = _utc_stamp(run.created_at)
+    started_at = _utc_stamp(run.started_at) if run.started_at is not None else None
+    if (completed_at is None or current is None or completed_at > current
+            or created_at is None or created_at > completed_at
+            or (run.started_at is not None and (started_at is None or not created_at <= started_at <= completed_at))):
         return _empty("invalid_completion_timestamp", run_id=run.id)
     stale = current - completed_at > STALE_AFTER
     metadata = {
@@ -193,7 +197,12 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
     )).scalars().all())
     truncated = len(reports) > MAX_REPORTS
     claim_to_reports: dict[str, list[str]] = {}
+    temporal_rejection = False
     for report in reports[:MAX_REPORTS]:
+        report_stamp = _utc_stamp(report.created_at)
+        if report_stamp is None or report_stamp > completed_at:
+            temporal_rejection = True
+            continue
         claim_ids = report.claim_ids_json
         if not isinstance(claim_ids, list):
             continue
@@ -209,7 +218,8 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
             claim_to_reports.setdefault(claim_id, []).append(report.id)
 
     if not claim_to_reports:
-        return _empty("latest_report_has_no_stored_claims", **metadata, truncated=truncated)
+        reason = "latest_report_has_no_precompletion_evidence" if temporal_rejection else "latest_report_has_no_stored_claims"
+        return _empty(reason, **metadata, truncated=truncated)
 
     # The selected claim, source, document, chunk and supporting evidence
     # must link to the SAME canonical run and to each other.
@@ -240,6 +250,15 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
     seen_claims = set()
     for claim, source, document, chunk, evidence in rows[:MAX_EVIDENCE_ROWS]:
         if claim.id in seen_claims:
+            continue
+        # A completed run cannot be substantiated by evidence created or
+        # retrieved after its terminal timestamp. Earlier deduplicated
+        # sources remain valid; no live fetch or revalidation is implied.
+        stamps = tuple(_utc_stamp(value) for value in (
+            source.retrieved_at, document.created_at, claim.created_at, evidence.created_at,
+        ))
+        if any(stamp is None or stamp > completed_at for stamp in stamps):
+            temporal_rejection = True
             continue
         if not _public_reference(source.location) or source.injection_risk or _enum_value(source.trust_tier) == "BLOCKED":
             continue
@@ -281,7 +300,8 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         })
 
     if not findings:
-        return _empty("latest_report_has_no_verified_source_references", **metadata, truncated=truncated)
+        reason = "latest_report_has_no_precompletion_evidence" if temporal_rejection else "latest_report_has_no_verified_source_references"
+        return _empty(reason, **metadata, truncated=truncated)
     return {
         "status": "stale" if stale else "ok",
         "fresh_research": False,
@@ -290,7 +310,8 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         "sources": list(sources.values()),
         "reasons": (["stored_report_older_than_24h"] if stale else [])
         + (["some_stored_claims_have_no_verified_source_references"]
-           if len(seen_claims) < len(claim_to_reports) else []),
+           if len(seen_claims) < len(claim_to_reports) else [])
+        + (["some_stored_evidence_has_invalid_or_postcompletion_timestamp"] if temporal_rejection else []),
         "truncated": truncated,
     }
 
