@@ -24,8 +24,8 @@ class FakeProvider:
     def __init__(self, provider: str, model: str,
                  answer: Optional[str] = None, *, latency: float = 0.0,
                  error: Optional[str] = None) -> None:
-        self.provider = provider
-        self.model = model
+        self.provider = _clean_id(provider) if isinstance(provider, str) else provider
+        self.model = _clean_id(model) if isinstance(model, str) else model
         self.answer = answer
         self.latency = latency
         self.error = error
@@ -39,9 +39,16 @@ class FakeProvider:
 
 
 def _valid_deadline(value: Any) -> bool:
-    return (isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(float(value)) and value > 0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value)) and value > 0
+    except OverflowError:
+        return False
+
+
+def _clean_id(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
 
 
 def route(prompt: Any, *, providers: Sequence[FakeProvider],
@@ -69,6 +76,11 @@ def route(prompt: Any, *, providers: Sequence[FakeProvider],
         remaining = float(deadline_seconds) - elapsed
         if remaining <= 0:
             break
+        if not _clean_id(provider.provider) or not _clean_id(provider.model):
+            attempted.append({"provider": _clean_id(provider.provider) or None,
+                              "model": _clean_id(provider.model) or None,
+                              "outcome": "provider_error"})
+            continue
         latency = provider.latency
         if not _valid_deadline(latency) and latency != 0:
             attempted.append({"provider": provider.provider,
