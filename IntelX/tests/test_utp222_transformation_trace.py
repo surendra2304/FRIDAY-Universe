@@ -68,3 +68,10 @@ def test_huge_number_and_nonstring_name_incomplete():
                   [{**STEPS[0], "name": 123}]):
         r = trace_transformation(steps)
         assert r["status"] == "incomplete" and r["result"] is None
+
+
+def test_nested_non_finite_record_incomplete():
+    steps = [{"name": "a", "input_type": "text",
+              "output_type": "record", "output": {"x": float("nan")}}]
+    r = trace_transformation(steps)
+    assert r["status"] == "incomplete" and r["result"] is None
