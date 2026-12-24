@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError, InterfaceError, DisconnectionError, TimeoutError as StorageTimeout
 
 from storage.relational.session import get_db
 from core.memory.context.builder import ContextBuilderService
@@ -53,15 +54,14 @@ def build_context_bundle_endpoint(
     purpose: Optional[str] = Depends(get_purpose_header),
     db: Session = Depends(get_db)
 ):
-    target_agent = resolve_agent_selector(
-        db,
-        authenticated_name=actor_name,
-        requested_name=req.agent_id,
-        allow_direct_subagent=True,
-    )
-    resolved_purpose = req.purpose or purpose
-
     try:
+        target_agent = resolve_agent_selector(
+            db,
+            authenticated_name=actor_name,
+            requested_name=req.agent_id,
+            allow_direct_subagent=True,
+        )
+        resolved_purpose = req.purpose or purpose
         bundle = ContextBuilderService.build_context_bundle(
             db=db,
             agent_id_or_name=target_agent,
@@ -79,6 +79,11 @@ def build_context_bundle_endpoint(
         return bundle.to_dict()
     except HTTPException:
         raise
+    except (OperationalError, InterfaceError, DisconnectionError, StorageTimeout) as exc:
+        # A storage failure is not a completed empty context. Never leak
+        # statement parameters, query contents or connection credentials.
+        logger.warning("Context storage unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Context storage unavailable.") from None
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception:
