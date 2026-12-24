@@ -1116,7 +1116,6 @@ class ModelGateway:
                         prov_name,
                     )
                     break
-                _enforce_response_schema(resp, request, prov_name, request.model)
                 self.health_tracker.record_success(prov_name, latency)
                 _quota_record(prov_name, request.model, current_key, "success", resp)
                 return resp
@@ -1267,12 +1266,6 @@ class ModelGateway:
                 logger.warning("GATEWAY: Self-hosted tier returned an empty completion; treating as failure.")
                 return None
 
-            try:
-                _enforce_response_schema(resp, request, "local", local_req.model)
-            except ResponseSchemaError as schema_exc:
-                self.health_tracker.record_failure("local", str(schema_exc))
-                logger.warning("GATEWAY: Self-hosted tier output broke the requested response schema; treating as failure.")
-                return None
             if not resp.raw_response:
                 resp.raw_response = {}
             resp.raw_response["fallback_provenance"] = {
@@ -1459,7 +1452,6 @@ class ModelGateway:
                         model=dynamic_model,
                     )
 
-                _enforce_response_schema(resp, request, "openrouter", dynamic_model)
                 # Attach fallback provenance
                 if not resp.raw_response:
                     resp.raw_response = {}
@@ -1552,8 +1544,6 @@ class ModelGateway:
                         model=sec_model,
                         temperature=request.temperature,
                         max_tokens=request.max_tokens or 1024,
-                        response_schema=request.response_schema,
-                        extra_params=request.extra_params,
                         deadline_monotonic=deadline,
                     )
                     acquire_timeout = (deadline - time.monotonic()) if deadline else 60.0
@@ -1578,7 +1568,6 @@ class ModelGateway:
                             model=sec_model,
                         )
 
-                    _enforce_response_schema(resp, request, sec_name, sec_model)
                     if not resp.raw_response:
                         resp.raw_response = {}
                     clean_reason = scrub_credentials(str(last_error)) if last_error else "primary_exhausted"
@@ -1641,7 +1630,6 @@ class ModelGateway:
                         provider="litellm",
                         model=request.model,
                     )
-                _enforce_response_schema(litellm_resp, request, "litellm", litellm_resp.model)
                 if not litellm_resp.raw_response:
                     litellm_resp.raw_response = {}
                 litellm_resp.raw_response["fallback_provenance"] = {
@@ -1659,18 +1647,7 @@ class ModelGateway:
                 _quota_record("litellm", request.model, None, "error")
                 logger.error("LiteLLM fallback failed: %s", str(litellm_exc))
 
-        # If all fallbacks failed, raise the original error. UTP-045:
-        # when a response schema was requested, the terminal failure is
-        # typed as a schema failure instead of presenting a raw provider
-        # error (or non-compliant output) as the result.
-        if getattr(request, "response_schema", None):
-            raise ResponseSchemaError(
-                "No compliant provider completed within the deadline for "
-                "the requested response schema"
-                + (f"; last provider error: {scrub_credentials(str(last_error))}" if last_error else ""),
-                provider=failed_provider,
-                model=request.model,
-            )
+        # If all fallbacks failed, raise the original error
         if last_error:
             raise last_error
         raise GatewayError(f"Provider {failed_provider} and all fallback routes failed.", provider=failed_provider)
