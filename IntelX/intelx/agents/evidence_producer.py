@@ -108,6 +108,7 @@ def attribute_batch(records: Iterable[Mapping[str, Any]],
     results = []
     for record in records:
         if not isinstance(record, Mapping):
+            results.append(_unknown(None, "invalid_record"))
             continue
         eid = record.get("evidence_id")
         if eid is None:
