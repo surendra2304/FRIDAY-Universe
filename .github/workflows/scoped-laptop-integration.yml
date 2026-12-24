@@ -1,0 +1,27 @@
+name: Scoped laptop pairing integration (review)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - FRIDAY/src/friday/remote/device_pairing.py
+      - FRIDAY/src/friday/remote/scoped_device_transport.py
+      - FRIDAY/scripts/laptop_bridge_client.py
+      - FRIDAY/tests/test_scoped_device_pairing.py
+      - FRIDAY/tests/test_scoped_device_transport.py
+      - .github/workflows/scoped-laptop-integration.yml
+permissions:
+  contents: read
+jobs:
+  isolated-scoped-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: FRIDAY
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install fastapi httpx pydantic-settings websockets pytest
+      - run: PYTHONPATH=src:. python -m pytest --noconftest -q tests/test_scoped_device_pairing.py tests/test_scoped_device_transport.py

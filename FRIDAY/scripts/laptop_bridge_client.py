@@ -415,6 +415,39 @@ class ScopedLaptopPolicy:
         return None, "Invalid scoped command arguments or unapproved app ID"
 
 
+def _scoped_child_environment():
+    # Explicit desktop session allowlist; never inherit API/device tokens,
+    # proxy/browsers or arbitrary executable/library configuration.
+    keys = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "DISPLAY",
+            "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR",
+            "DBUS_SESSION_BUS_ADDRESS", "XDG_CURRENT_DESKTOP",
+            "DESKTOP_SESSION", "XDG_SESSION_TYPE")
+    return {**{key: os.environ[key] for key in keys if key in os.environ},
+            "PATH": "/usr/bin:/bin"}
+
+
+def _scoped_launch(laptop_id, request_id, command, args):
+    try:
+        if command == "open_app":
+            argv = [args["app"]]
+        elif command == "open_url":
+            # No webbrowser/BROWSER dispatch and no shell interpolation.
+            launcher = Path("/usr/bin/xdg-open").resolve(strict=True)
+            meta = launcher.stat()
+            if meta.st_uid != 0 or meta.st_mode & 0o022 or not launcher.is_file():
+                raise ValueError("untrusted desktop launcher")
+            argv = [str(launcher), args["url"]]
+        else:
+            raise ValueError("unsupported scoped launch")
+        subprocess.Popen(argv, env=_scoped_child_environment(), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return _evidence_record(laptop_id, request_id, command, ok=True,
+                                output="Desktop launch requested; effect not verified", error=None)
+    except (OSError, ValueError, KeyError):
+        return _evidence_record(laptop_id, request_id, command, ok=False,
+                                output="", error="Scoped desktop launch failed")
+
+
 def _scoped_bridge_url(laptop_id: str, override: str | None) -> str:
     # Scoped credentials never go to a configurable external host or query URL.
     expected = DEFAULT_SCOPED_BRIDGE_URL.format(laptop_id=quote(laptop_id, safe=""))
@@ -438,8 +471,10 @@ def _connect(uri: str, api_key: str, control_token: str | None = None, *, device
             raise ValueError("Scoped pairing token is required without broad credentials")
         connect_kwargs = {
             header_kwarg: {"X-Friday-Device-Token": device_token},
-            "ping_interval": 20, "ping_timeout": 20, "open_timeout": 20, "max_size": 2**22,
+            "ping_interval": 20, "ping_timeout": 20, "open_timeout": 20, "max_size": 2**15,
         }
+        if "proxy" in params:
+            connect_kwargs["proxy"] = None
     elif control_token:
         # Append token as query param; avoid double-encoding if URI already has query
         sep = "&" if "?" in uri else "?"
@@ -1881,6 +1916,8 @@ async def _handle_command(
             output="",
             error=f"unsupported command: {command}",
         )
+    elif scoped_policy is not None and command in {"open_app", "open_url"}:
+        result = await asyncio.to_thread(_scoped_launch, laptop_id, request_id, command, args)
     else:
         # Screenshots, shell commands and file reads block; keep them off the
         # event loop so heartbeats and new commands are still serviced.
