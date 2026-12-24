@@ -3887,6 +3887,16 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         owner_specialist_read_authorized,
     )
     from friday.voice.owner_session import owner_voice_binding
+    # Contact-only text turns use casual, tool-free conversation. Signed
+    # voice specialist reads keep their existing dedicated read-only scope.
+    from friday.persona.contact import match_contact_turn, reply_contact
+    if owner_voice_binding.get() is None:
+        contact = match_contact_turn(raw_cmd)
+        if contact is not None:
+            return await reply_contact(
+                raw_cmd, contact, getattr(agent, "llm", None),
+                getattr(_live_settings(), "user_name", "Surendra") or "Surendra",
+            )
     if owner_specialist_read_authorized.get() is True and (owner_voice_binding.get() is not None or names_discovered_specialist(raw_cmd)):
         semantic = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
             fleet_client, raw_cmd, owner_read_authorized=True,
@@ -5211,106 +5221,14 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     if agent_id and sub_task:
         return await autonomous_controller.execute_agent_control(agent_id, sub_task)
 
-    # 0. Conversational & Voice Interaction Fast-paths
-    # These use the same persona layer as the agent greeting fast-path so FRIDAY
-    # speaks with one voice everywhere (owner directive 2026-11-10: talk like a
-    # friend, Jarvis-style). A greeting may say that FRIDAY is listening; it
-    # may not certify a fleet.
-    # Router truth fix (2026-11-13, ZAI Agent 2): this used to be a
-    # startswith() match, so "Hey FRIDAY, compute 17*23" was answered with a
-    # GREETING and the real question never reached the brain — measured live:
-    # three phrasings, three wrong fast-path hijacks (date, greeting, CPU
-    # briefing). A greeting is only a greeting when it is the WHOLE message
-    # (anchored pattern, same rule as the agent layer's _GREETING_PATTERN).
-    _GREETING_ONLY = re.compile(
-        r"^\s*(?:hello|hi|hey|sup|good\s(?:morning|afternoon|evening))"
-        r"(?:\s+there|\s+friday|\s+friends)?[\s,!.?]*$",
-        re.IGNORECASE,
-    )
-    if _GREETING_ONLY.match(raw_cmd):
-        _persona = getattr(_live_settings(), "persona", "friday") or "friday"
-        _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
-        # BUGFIX (2026-11-13): this API/voice greeting path still served random
-        # canned lines while the chat fast-path composed context-aware ones —
-        # the owner heard the same scripted greetings on every return. Use the
-        # SAME compose_greeting layer with real context: the IST clock and the
-        # live mission-queue count (the router is per-command, so last_topic is
-        # unknown here; compose_greeting degrades gracefully without it and
-        # never invents a topic).
-        _pending_n: int | None = None
-        try:
-            from friday.proactive.mission_queue import mission_queue as _mq
-
-            _pending_n = len(_mq.pending())
-        except Exception as _e:
-            logger.debug(f"Mission queue count skipped in API greeting: {_e}")
-        if _persona == "friday":
-            from friday.persona.friday import compose_greeting
-
-            _reply = compose_greeting(_user, pending_tasks=_pending_n)
-        else:
-            from friday.persona.friday import greeting_responses_for
-            import random as _random
-
-            _reply = _random.choice(greeting_responses_for(_persona)).format(user_name=_user)
-        # TASK-MEM-003: proactive memory — the owner is (re)opening the
-        # conversation, so FRIDAY volunteers one short remembered line without
-        # being asked. Recall failure never breaks the greeting.
-        _remembered_line = ""
-        try:
-            from friday.memory.memora_client import memora_client as _memora
-            from friday.memory.hygiene import is_memory_noise as _is_noise
-            from friday.memory.hygiene import is_experience_hit as _is_experience
-            _hits = await asyncio.to_thread(
-                _memora.recall_memories,
-                "friday", f"{_user} recent work preferences", limit=3,
-            )
-            _seen: set[str] = set()
-            for _m in _hits or []:
-                _text = str(_m.get("content_text", "")).strip()
-                # TASK-REL-027: an experience record is not a memory of the
-                # owner — never volunteer one as the remembered line.
-                if _is_noise(_text) or _is_experience(_m):
-                    continue
-                if _text and _text not in _seen and len(_text) > 8:
-                    _seen.add(_text)
-                    if not _remembered_line:
-                        _remembered_line = _text.rstrip(".!? ")
-                        if len(_remembered_line) > 140:
-                            _remembered_line = _remembered_line[:137].rstrip() + "…"
-        except Exception as _e:
-            logger.debug(f"Memora proactive recall skipped in greeting: {_e}")
-        if _remembered_line:
-            _reply = f"{_reply}\n\nSince we last talked, I still remember this: {_remembered_line}."
-        # TASK-VOI-002: the proactive morning brief (once per morning, from
-        # real data — daily goal, live fleet status, portfolio snapshot,
-        # overnight events) joins the greeting so the owner gets it on his
-        # first "hello" of the day. A failed component contributes an honest
-        # line; delivery failure never breaks the greeting.
-        try:
-            from friday.proactive.morning_brief import maybe_deliver_morning_brief
-
-            _brief = maybe_deliver_morning_brief(agent.notifications)
-            if _brief:
-                _reply = f"{_brief}\n\n{_reply}"
-        except Exception as _brief_exc:
-            logger.debug(f"morning brief skipped in server greeting: {_brief_exc}")
-        return {
-            "reply": _reply,
-            "metadata": {
-                "fast_path": True,
-                "conversational": True,
-                "peer_health_checked": False,
-                "proactive_memory": bool(_remembered_line),
-            },
-        }
-
+    # Contact-only greetings were handled above without proactive private
+    # recall or tool dispatch. Composite requests continue on their actual
+    # intent path rather than being swallowed by a greeting substring.
     if any(k in cmd for k in ["not tracking", "hands are not tracking", "these two hands", "two hands", "tracking", "gesture", "calibrate hands", "test hands"]):
         return {"reply": "Dual-hand optical sensors are active and calibrated. Hold both hands facing the camera with open palms for reticle lock.", "metadata": {"fast_path": True, "conversational": True}}
 
-    if any(k in cmd for k in ["who are you", "who made you", "what are you", "your name", "are you there", "can you hear me"]):
-        _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
-        return {"reply": "I'm FRIDAY — Fully Responsive Intelligent Digital Assistant for You. You built me, Boss — you and me plus my nine specialist agents run this universe together. I'm here, I'm listening, and I remember where we left off. What do you need?", "metadata": {"fast_path": True, "conversational": True}}
+    if cmd.rstrip(" .!?") in {"who are you", "who made you", "what are you", "your name", "what is your name"}:
+        return {"reply": "I'm FRIDAY, the conversational assistant in FRIDAY Universe.", "metadata": {"fast_path": True, "conversational": True}}
 
     if any(k in cmd for k in ["thank you", "thanks", "great job", "good job", "nice", "awesome"]):
         _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
