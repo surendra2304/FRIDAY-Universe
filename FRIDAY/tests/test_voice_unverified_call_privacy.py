@@ -30,7 +30,7 @@ def test_no_private_memory_preload_or_late_injection_from_entrypoint():
     assert "_unverified_call_instructions" in calls
 
 
-def test_initial_and_rebuilt_sessions_have_only_current_call_control():
+def test_initial_and_rebuilt_sessions_have_only_guarded_reader_and_current_call_control():
     job = _top_function("entrypoint")
     calls = set(_calls(job))
     assert "_voice_tools" not in calls
@@ -38,8 +38,8 @@ def test_initial_and_rebuilt_sessions_have_only_current_call_control():
     constructors = [node for node in ast.walk(job) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Agent"]
     assert len(constructors) == 1
     tools = next(kw.value for kw in constructors[0].keywords if kw.arg == "tools")
-    assert isinstance(tools, ast.List) and len(tools.elts) == 1
-    assert set(_calls(tools)) == {"make_end_current_call_tool"}
+    assert isinstance(tools, ast.List) and len(tools.elts) == 2
+    assert set(_calls(tools)) == {"make_end_current_call_tool", "make_owner_read_tool"}
 
 
 def test_no_cross_session_private_results_or_recovery_dispatch():
@@ -66,3 +66,15 @@ def test_no_private_imports_in_boot_warmup():
     imports = [alias.name for node in ast.walk(_top_function("_warm_up_background")) if isinstance(node, ast.Import) for alias in node.names]
     assert "friday.memory.memora_client" not in imports
     assert "friday.voice.brain_bridge" not in imports
+
+
+def test_guard_actual_worker_lifecycle_and_default_off():
+    job = _top_function("entrypoint")
+    calls = set(_calls(job))
+    assert "capture_final" in calls and "membership_changed" in calls
+    assert "OwnerVoiceReader" in calls and "close" in calls
+    assert "FRIDAY_VOICE_SIGNED_READER_ENABLED" in [node.value for node in ast.walk(job)
+        if isinstance(node, ast.Constant)]
+    recover = next(node for node in ast.walk(job) if isinstance(node, ast.AsyncFunctionDef)
+                   and node.name == "_recover")
+    assert "invalidate" in set(_calls(recover))
