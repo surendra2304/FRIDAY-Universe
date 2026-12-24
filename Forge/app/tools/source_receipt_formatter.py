@@ -54,9 +54,17 @@ def format_source_receipt(receipt: Any) -> dict:
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
     url = _clean(receipt.get("source_url") or receipt.get("url"))
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return {"status": "malformed_receipt", "complete": False,
+                "source_url": None, "timestamp": None,
+                "artifact_revision": ARTIFACT_REVISION,
+                "error_code": "malformed_receipt"}
     timestamp = receipt.get("timestamp", receipt.get("observed_at"))
-    if parsed.scheme not in ("http", "https") or not parsed.netloc \
+    if parsed.scheme not in ("http", "https") or not hostname \
             or any(ch.isspace() for ch in url) \
             or not _valid_timestamp(timestamp):
         return {"status": "malformed_receipt", "complete": False,
@@ -64,9 +72,9 @@ def format_source_receipt(receipt: Any) -> dict:
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
     if parsed.username or parsed.password:
-        host = parsed.hostname or ""
-        if parsed.port:
-            host = f"{host}:{parsed.port}"
+        host = hostname
+        if port:
+            host = f"{host}:{port}"
         url = urlunparse((parsed.scheme, host, parsed.path,
                           parsed.params, parsed.query, parsed.fragment))
     stamp = _clean(timestamp) if isinstance(timestamp, str) else timestamp
