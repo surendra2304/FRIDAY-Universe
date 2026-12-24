@@ -644,3 +644,55 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
     if mode != "receipt_write_failure":
         assert receipt.is_file()
     assert (ledger.read_bytes() if ledger.exists() else None) == original
+
+
+def test_persisted_paper_fill_mixed_utf8_and_nonfinite_rows_are_isolated(tmp_path, monkeypatch):
+    path = tmp_path / "mixed-evidence.jsonl"
+    monkeypatch.setenv("PAPER_FILL_LEDGER", str(path))
+    first = _evidence_fill("first", paper_only=True, status="FILLED", details={"finite": 1.25})
+    # This previously collided with the reader's synthetic corrupt-line-2 ID.
+    last = _evidence_fill("corrupt-line-2", paper_only=True, status="FILLED")
+    finite = json.dumps(_evidence_fill("invalid-number", paper_only=True, status="FILLED"))
+    nonfinite = [
+        (finite[:-1] + ', "details": {"bad": ' + value + '}}').encode("utf-8")
+        for value in ("NaN", "Infinity", "-Infinity", "1e999")
+    ]
+    rows = [
+        json.dumps(first).encode("utf-8"),
+        b'{"private-fixture":"\xff"}',
+        b"",  # physical line accounting must include a blank line
+        *nonfinite,
+        json.dumps(last).encode("utf-8"),
+    ]
+    original = b"\n".join(rows) + b"\n"
+    path.write_bytes(original)
+
+    loaded = read_paper_fills(str(path))
+    assert loaded[0] == first and loaded[-1] == last
+    # Same report entrypoint invoked by dashboard /api/paper/reconciliation.
+    report = reconcile_paper_fills()
+    assert report["status"] == "unreconciled_fills_present"
+    assert report["total_paper_fills"] == 7
+    assert report["reconciled"] == 2 and report["unreconciled"] == 5
+    assert {row["fill_id"] for row in report["fills"] if row["reconciled"]} == {"first", "corrupt-line-2"}
+    rejected = report["unreconciled_fills"]
+    assert [row["ledger_line"] for row in rejected] == [2, 4, 5, 6, 7]
+    assert all(row["fill_id"] is None and row["paper_only"] is None and row["status"] is None
+               and row["reconciliation_reason"] == "corrupt_fill_record"
+               and row["price_difference_bps"] is None for row in rejected)
+    # The nonfinite metadata cannot leak into an invalid JSON dashboard response.
+    encoded = json.dumps(report, allow_nan=False)
+    assert "private-fixture" not in encoded
+    assert path.read_bytes() == original
+
+
+def test_valid_persisted_paper_fill_with_finite_nested_evidence_is_preserved(tmp_path):
+    path = tmp_path / "finite-evidence.jsonl"
+    row = _evidence_fill("clean", paper_only=True, status="FILLED",
+                         details={"reference_samples": [1e-100, 1e100, 0.0]})
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    assert read_paper_fills(str(path)) == [row]
+    report = reconcile_paper_fills(path=str(path))
+    assert report["reconciled"] == 1 and report["unreconciled"] == 0
+    assert report["fills"][0]["details"] == row["details"]
+    json.dumps(report, allow_nan=False)

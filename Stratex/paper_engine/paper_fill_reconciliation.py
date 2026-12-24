@@ -150,11 +150,25 @@ def _unique_json_object(pairs):
     return result
 
 
+def _finite_json_number(raw):
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite JSON number")
+    return value
+
+
+def _reject_json_constant(_raw):
+    raise ValueError("nonfinite JSON constant")
+
+
 def _corrupt_record(line_number):
+    # A physical row is evidence of corruption, not a verified fill identity
+    # or scope. Do not collide with legitimate IDs or invent FILLED provenance.
     return {
-        "fill_id": f"corrupt-line-{line_number}",
-        "paper_only": PAPER_ONLY,
-        "status": "FILLED",
+        "fill_id": None,
+        "ledger_line": line_number,
+        "paper_only": None,
+        "status": None,
         "reconciled": False,
         "reconciliation_reason": "corrupt_fill_record",
     }
@@ -166,14 +180,18 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
     if not os.path.exists(ledger_path):
         return []
     records: list[dict[str, Any]] = []
-    with open(ledger_path, encoding="utf-8") as handle:
-        for line_number, line in enumerate(handle, 1):
-            line = line.strip()
-            if not line:
+    # Decode one physical row at a time: an invalid UTF-8 record must not
+    # suppress valid rows before or after it or abort the entire report.
+    with open(ledger_path, "rb") as handle:
+        for line_number, raw in enumerate(handle, 1):
+            if not raw.strip():
                 continue
             try:
-                record = json.loads(line, object_pairs_hook=_unique_json_object)
-            except (ValueError, RecursionError):
+                record = json.loads(
+                    raw.decode("utf-8"), object_pairs_hook=_unique_json_object,
+                    parse_float=_finite_json_number, parse_constant=_reject_json_constant,
+                )
+            except (ValueError, UnicodeError, RecursionError):
                 record = _corrupt_record(line_number)
             if not isinstance(record, dict):
                 record = _corrupt_record(line_number)
