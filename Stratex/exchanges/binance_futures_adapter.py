@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode, quote
 
 import requests
+from demo_risk_evidence import ACCOUNT_PATH, DEMO_ORIGIN, ObservedDemoAccount, observed_demo_account, build_demo_risk_observation
 
 from exchanges.base_exchange import (
     BaseExchange,
@@ -363,6 +364,9 @@ class BinanceFuturesAdapter(BaseExchange):
             params = None
 
         try:
+            demo_account_read = (method == "GET" and endpoint == ACCOUNT_PATH and signed
+                                 and self.base_url == DEMO_ORIGIN and getattr(self, "environment", None) == "demo")
+            request_options = {"allow_redirects": False} if demo_account_read else {}
             resp = self.session.request(
                 method,
                 url,
@@ -370,11 +374,18 @@ class BinanceFuturesAdapter(BaseExchange):
                 data=data,
                 headers=headers,
                 timeout=10,
+                **request_options,
             )
             if resp.status_code >= 400:
                 logger.warning(f"[BINANCE_FUTURES] {method} {endpoint} failed: {resp.status_code} {resp.text}")
                 return None
-            return resp.json()
+            payload = resp.json()
+            if demo_account_read:
+                if resp.status_code != 200:
+                    return None
+                return observed_demo_account(payload, resp, base_url=self.base_url,
+                                             environment=self.environment, verify=getattr(self.session, "verify", None))
+            return payload
         except Exception as e:
             logger.warning(f"[BINANCE_FUTURES] {method} {endpoint} error: {e}")
             return None
@@ -954,13 +965,24 @@ class BinanceFuturesAdapter(BaseExchange):
                     for a in acc_data.get("assets", [])
                 )
 
-            return {
+            summary = {
                 "balance": wallet,
                 "equity": margin_balance if margin_balance > 0 else wallet,
                 "available": available,
                 "unrealized_pnl": unrealized,
                 "can_trade": bool(acc_data.get("canTrade", False)),
             }
+            if isinstance(acc_data, ObservedDemoAccount):
+                # Evidence is optional and cannot change legacy risk inputs.
+                try:
+                    import config
+                    evidence = build_demo_risk_observation(acc_data, config=config, base_url=self.base_url,
+                                                           environment=self.environment)
+                    if evidence is not None:
+                        summary["demo_risk_observation"] = evidence
+                except Exception:
+                    pass
+            return summary
         except Exception as e:
             logger.warning(f"[BINANCE_FUTURES] get_account_summary failed: {e}")
             return {}
