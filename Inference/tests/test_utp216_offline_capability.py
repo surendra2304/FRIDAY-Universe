@@ -158,3 +158,14 @@ def test_cached_mutable_output_cannot_be_poisoned_by_caller():
     )
     assert keywords_second.cache_hit is True
     assert keywords_second.output == ["offline", "memory"]
+
+
+def test_whitespace_operation_and_mock_exception_no_leak():
+    engine = OfflineCapabilityEngine(
+        allow_mock=True,
+        mock_handler=lambda op, payload: (_ for _ in ()).throw(
+            RuntimeError("secret-token-123")))
+    assert engine.run("   ").status == "invalid_input"
+    result = engine.run("generate_text")
+    assert result.status == "mock_error"
+    assert "secret-token-123" not in result.explanation
