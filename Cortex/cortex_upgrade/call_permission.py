@@ -37,8 +37,8 @@ class CallPermissionLedger:
             return False
         return (
             permission.get("status") == "granted"
-            and permission.get("tenant_id", tenant_id) == tenant_id
-            and permission.get("action", action) == action
+            and permission.get("tenant_id") == tenant_id
+            and permission.get("action") == action
         )
 
     def _finalize(self, tenant_id, call_id, action, permission, transcript):
@@ -74,7 +74,9 @@ class CallPermissionLedger:
         is_ambiguous = bool(ambiguous) or len(candidates) > 1 \
             or not interpreted_action
         if is_ambiguous:
-            pending = self._pending.setdefault(key, {
+            # Resubmission refreshes pending evidence; never serve stale
+            # candidates/transcript from an earlier ambiguous submit.
+            pending = self._pending[key] = {
                 "receipt_id": f"{tenant_id}:{call_id}:pending",
                 "tenant_id": tenant_id,
                 "call_id": call_id,
@@ -83,7 +85,7 @@ class CallPermissionLedger:
                 "candidates": candidates,
                 "transcript_is_result": False,
                 "transcript_evidence": transcript,
-            })
+            }
             return copy.deepcopy(pending)
         return self._finalize(tenant_id, call_id, interpreted_action,
                               permission, transcript)
@@ -97,6 +99,9 @@ class CallPermissionLedger:
             raise ValueError("no pending clarification for this tenant/call")
         if not corrected_action:
             raise ValueError("corrected_action is required")
+        candidates = self._pending[key].get("candidates") or []
+        if candidates and corrected_action not in candidates:
+            raise ValueError("corrected_action is not a pending candidate")
         transcript = self._pending[key].get("transcript_evidence")
         return self._finalize(tenant_id, call_id, corrected_action,
                               permission, transcript)
