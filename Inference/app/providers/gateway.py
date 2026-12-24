@@ -310,6 +310,109 @@ def _is_empty_completion(resp: ProviderResponse) -> bool:
     return (resp.finish_reason or "").strip().lower() == "empty" and not (resp.content or "").strip()
 
 
+class ResponseSchemaError(TemporaryUnavailableError):
+    """UTP-045: provider output does not satisfy the requested schema.
+
+    Typed terminal/rung failure: wrong-type structured data is never
+    counted or forwarded as a successful structured result.
+    """
+
+
+def _schema_type_ok(value, expected: str) -> bool:
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "number":
+        import math as _math
+        return (isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and _math.isfinite(float(value)))
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "null":
+        return value is None
+    return False
+
+
+def validate_response_schema(content: str, schema) -> list[str]:
+    """Validate JSON content against a requested response schema.
+
+    Supports the schema subset callers actually declare: type,
+    required, properties (recursive), items, enum, minimum/maximum.
+    Returns human-readable violations; empty means compliant. No
+    field is ever fabricated to make output pass.
+    """
+    if not schema:
+        return []
+    import json as _json
+
+    try:
+        value = _json.loads(content or "")
+    except Exception:
+        return ["response is not valid JSON for the requested schema"]
+
+    errors: list[str] = []
+
+    def check(val, sch, path: str) -> None:
+        if not isinstance(sch, dict):
+            return
+        expected = sch.get("type")
+        if isinstance(expected, list):
+            if not expected or not all(isinstance(e, str) for e in expected) \
+                    or not any(_schema_type_ok(val, e) for e in expected):
+                errors.append(f"{path}: expected one of {expected}, got {type(val).__name__}")
+                return
+        elif expected is not None:
+            if not isinstance(expected, str) or not _schema_type_ok(val, expected):
+                errors.append(f"{path}: expected {expected}, got {type(val).__name__}")
+                return
+        if isinstance(val, float):
+            import math as _math
+            if not _math.isfinite(val):
+                errors.append(f"{path}: non-finite number not allowed")
+                return
+        if "enum" in sch and val not in sch["enum"]:
+            errors.append(f"{path}: value not in declared enum")
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            if "minimum" in sch and val < sch["minimum"]:
+                errors.append(f"{path}: below minimum {sch['minimum']}")
+            if "maximum" in sch and val > sch["maximum"]:
+                errors.append(f"{path}: above maximum {sch['maximum']}")
+        if isinstance(val, dict):
+            for req in sch.get("required") or []:
+                if req not in val:
+                    errors.append(f"{path}.{req}: required field missing")
+            for key, sub in (sch.get("properties") or {}).items():
+                if key in val:
+                    check(val[key], sub, f"{path}.{key}")
+        if isinstance(val, list) and isinstance(sch.get("items"), dict):
+            for idx, item in enumerate(val):
+                check(item, sch["items"], f"{path}[{idx}]")
+
+    check(value, dict(schema), "$")
+    return errors
+
+
+def _enforce_response_schema(resp, request, provider: str, model) -> None:
+    """Raise ResponseSchemaError when output breaks the requested schema."""
+    schema = getattr(request, "response_schema", None)
+    if not schema:
+        return
+    violations = validate_response_schema(resp.content or "", schema)
+    if violations:
+        raise ResponseSchemaError(
+            f"Provider '{provider}' returned output that does not satisfy "
+            f"the requested response schema: {'; '.join(violations)}",
+            provider=provider,
+            model=model,
+        )
+
+
 def _request_timeout_budget(request: ProviderRequest) -> float:
     """Validate the finite positive deadline shared by primary and fallback work."""
     value = request.extra_params.get("timeout", settings.REQUEST_TIMEOUT or 60.0)
