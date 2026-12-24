@@ -56,3 +56,20 @@ def test_missing_provenance_and_failed_synthesis_typed():
     done = synthesis_receipt(ok, synthesis_ok=True)
     assert done["status"] == "complete"
     assert done["provenance"] == ["src-a", "src-b"]
+
+
+def test_whitespace_only_text_or_source_limited():
+    for row in ({"text": " ", "source": "src-a"},
+                {"text": "alpha", "source": " "},
+                {"text": " ", "source": " "}):
+        r = build_synthesis_prompt([row], configured_limit=100)
+        assert r["status"] == "limited"
+        assert r["reason"] == "missing_text_or_provenance"
+        assert r["prompt"] is None
+
+
+def test_empty_excerpts_typed_limited_no_evidence():
+    r = build_synthesis_prompt([], configured_limit=100)
+    assert r["status"] == "limited"
+    assert r["reason"] == "no_evidence_excerpts"
+    assert r["prompt"] is None and r["provenance"] == []
