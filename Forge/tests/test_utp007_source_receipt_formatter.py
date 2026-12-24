@@ -52,3 +52,16 @@ def test_padded_url_stripped_numeric_timestamp_kept():
     assert result["complete"] is True
     assert result["source_url"] == "https://example.invalid/a"
     assert result["timestamp"] == 1766570400
+
+
+def test_url_userinfo_credentials_never_in_output():
+    result = format_source_receipt(
+        {"source_url": "https://user:s3cret@example.invalid/source/1",
+         "timestamp": "2026-12-24T10:00:00Z"})
+    assert result["complete"] is True
+    assert result["source_url"] == "https://example.invalid/source/1"
+    assert "s3cret" not in str(result)
+    assert "user" not in str(result)
+    view = consume({"source_url": "https://token@example.invalid/x",
+                    "timestamp": "2026-12-24T10:00:00Z"})
+    assert "token" not in str(view)
