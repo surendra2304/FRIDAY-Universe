@@ -53,3 +53,12 @@ def test_missing_cell_remains_missing():
     assert result["status"] == "incomplete"
     assert result["missing"] == [("fixture-b", "quality")]
     assert matrix.get_score("fixture-b", "quality") is None
+
+
+def test_huge_int_refused_not_raised():
+    matrix = _matrix()
+    result = matrix.set_score(choice="fixture-a",
+                              criterion="quality", value=10 ** 400)
+    assert result["accepted"] is False
+    assert result["reason"] == "non_finite_score"
+    assert matrix.get_score("fixture-a", "quality") == 8.0
