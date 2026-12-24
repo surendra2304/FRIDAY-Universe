@@ -566,3 +566,40 @@ def test_approved_snapshot_rejects_unsafe_substitution_before_decode(scenario, m
             pytest.fail("unsafe source reached decode")
     s.decode.assert_not_called()
     s.download.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", [
+    "duplicate_owner_review", "duplicate_nested_review", "nonobject_row",
+    "nonfinite_constant", "symlink_manifest", "fifo_manifest", "oversized_manifest",
+])
+def test_ambiguous_or_unsafe_owner_grant_manifest_rejected_before_access(scenario, mode):
+    import os
+
+    s = scenario
+    save(s)
+    text = s.path.read_text()
+    if mode == "duplicate_owner_review":
+        s.path.write_text(text.replace('{"owner_reviewed": true', '{"owner_reviewed": false, "owner_reviewed": true', 1))
+    elif mode == "duplicate_nested_review":
+        needle = '"existing_music_bed": {"owner_reviewed": true'
+        assert needle in text
+        s.path.write_text(text.replace(needle, '"existing_music_bed": {"owner_reviewed": false, "owner_reviewed": true', 1))
+    elif mode == "nonobject_row":
+        s.path.write_text(text[:-1] + ", 42]")
+    elif mode == "nonfinite_constant":
+        s.path.write_text(text[:-1] + ', {"extra": NaN}]')
+    elif mode == "symlink_manifest":
+        replacement = s.path.parent / "other-manifest"
+        s.path.rename(replacement)
+        s.path.symlink_to(replacement)
+    elif mode == "fifo_manifest":
+        s.path.unlink()
+        os.mkfifo(s.path)
+    else:
+        s.path.write_bytes(b" " * (gate._MAX_MANIFEST_BYTES + 1))
+    with gate.authorized_audio_probe(s.candidate, s.db, s.settings, s.settings.media_dir) as result:
+        assert result is None
+    assert viral_framing.produce_framed_short(s.candidate, s.db)["status"] == "SKIPPED"
+    s.db.get.assert_not_called()
+    s.decode.assert_not_called()
+    s.download.assert_not_called()

@@ -72,6 +72,40 @@ def _receipt_valid(receipt: dict) -> bool:
     )
 
 
+_MAX_MANIFEST_BYTES = 4 * 1024 * 1024
+
+
+def _unique_manifest_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate owner grant manifest field")
+        result[key] = value
+    return result
+
+
+def _invalid_manifest_constant(value):
+    raise ValueError("Invalid owner grant manifest constant")
+
+
+def _read_approved_manifest(path: Path):
+    """Read a bounded local owner receipt, with no path or JSON ambiguity."""
+    from app.services.youtube import _open_regular_render, _render_identity
+
+    with _open_regular_render(path) as handle:
+        identity = _render_identity(handle)
+        if not 0 < identity[2] <= _MAX_MANIFEST_BYTES:
+            raise ValueError("Invalid owner grant manifest size")
+        data = handle.read(_MAX_MANIFEST_BYTES + 1)
+        if len(data) != identity[2] or _render_identity(handle) != identity:
+            raise ValueError("Owner grant manifest changed during read")
+    rows = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_manifest_object,
+                      parse_constant=_invalid_manifest_constant)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("Owner grant manifest must be an array of objects")
+    return rows
+
+
 def resolve_approved_export(candidate, db, settings, *, refresh: bool = False) -> ApprovedExport | None:
     """Resolve exact source and asset identity; no network or generation."""
     try:
@@ -79,7 +113,7 @@ def resolve_approved_export(candidate, db, settings, *, refresh: bool = False) -
         if not url:
             return None
         manifest = Path(settings.data_dir) / "approved_existing_sources.json"
-        raw = json.loads(manifest.read_text(encoding="utf-8"))
+        raw = _read_approved_manifest(manifest)
         matches = [
             row for row in raw if isinstance(row, dict)
             and row.get("video_id") == candidate.video_id
