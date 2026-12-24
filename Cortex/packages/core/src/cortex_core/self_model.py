@@ -134,34 +134,47 @@ class SelfModificationEngine:
             )
         return accepted, refused
 
-    def apply(self, proposals: list[ChangeProposal], db: AsyncSession | None = None) -> list[ChangeProposal]:
+    def apply(self, proposals: list[ChangeProposal], db: AsyncSession | None = None, *, staged: bool = False) -> list[ChangeProposal]:
         applied: list[ChangeProposal] = []
         for proposal in proposals:
             signature = (proposal.knob, repr(proposal.proposed))
             if signature in self._applied:
                 raise SelfModificationAlreadyApplied(f"{proposal.knob}={proposal.proposed!r} already applied")
-            self.knobs.set(proposal.knob, proposal.proposed, rationale=proposal.rationale)
+            self.knobs.set(proposal.knob, proposal.proposed, rationale=proposal.rationale, emit_log=not staged)
             proposal.applied = True
             proposal.applied_at = _utcnow()
             self._applied.add(signature)
             applied.append(proposal)
             self.history.append(proposal.as_dict())
-            logger.info("self-modification applied: %s=%r (%s)", proposal.knob, proposal.proposed, proposal.rationale)
+            if not staged:
+                logger.info("self-modification applied: %s=%r", proposal.knob, proposal.proposed)
         return applied
 
-    def rollback(self, knob: str) -> dict[str, Any]:
+    def rollback(self, knob: str, *, staged: bool = False) -> dict[str, Any]:
         """Undo the most recent application of a knob using its recorded rollback value."""
         for entry in reversed(self.history):
             # History also contains rollback records (which carry "restored", not "applied"):
             # using entry["applied"] here raised KeyError and made a second rollback impossible.
             if entry.get("knob") == knob and entry.get("applied"):
-                self.knobs.set(knob, entry["rollback_value"], rationale="rollback")
+                self.knobs.set(knob, entry["rollback_value"], rationale="rollback", emit_log=not staged)
                 self._applied.discard((knob, repr(entry["proposed"])))
                 entry["applied"] = False
                 record = {"knob": knob, "restored": entry["rollback_value"], "at": _utcnow().isoformat()}
                 self.history.append({"event": "rollback", **record})
                 return record
         raise KeyError(f"no applied change for knob '{knob}'")
+
+
+    def publish_staged(self, staged: "SelfModificationEngine") -> None:
+        """Publish audited process-local values synchronously, without an await.
+
+        The caller serializes staging/audit/publish. Retain the shared knob
+        object's identity because the background supervisor reads that object.
+        """
+        self.knobs._values = staged.knobs._values
+        self.knobs.changes = staged.knobs.changes
+        self.history = staged.history
+        self._applied = staged._applied
 
 
 class SelfModel:
