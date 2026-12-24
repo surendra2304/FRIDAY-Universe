@@ -3,7 +3,152 @@ from dataclasses import dataclass
 import copy
 import threading
 
-from .models import Lifecycle, MemoryItem, MemoryEvent
+from datetime import datetime
+
+from .models import (
+    Lifecycle,
+    MemoryEvent,
+    MemoryItem,
+    MemoryKind,
+    MemoryScope,
+    Provenance,
+    ScopeKind,
+    TemporalBounds,
+)
+from .persistence import AtomicJsonFile
+
+
+class StorageUnavailableError(RuntimeError):
+    """Typed failure: durable storage could not persist or reload state.
+
+    Raised instead of acknowledging a write that was not persisted, so a
+    caller can never mistake an unstored memory for a durable one.
+    """
+
+
+def _dt(value):
+    return value.isoformat() if value is not None else None
+
+
+def _parse_dt(value):
+    return datetime.fromisoformat(value) if value else None
+
+
+def _item_to_dict(item: MemoryItem) -> dict:
+    return {
+        "id": item.id,
+        "tenant_id": item.tenant_id,
+        "owner_agent_id": item.owner_agent_id,
+        "kind": item.kind.value,
+        "text": item.text,
+        "scope": {
+            "tenant_id": item.scope.tenant_id,
+            "agent_id": item.scope.agent_id,
+            "session_id": item.scope.session_id,
+            "project_id": item.scope.project_id,
+            "team_id": item.scope.team_id,
+            "visibility": item.scope.visibility.value,
+        },
+        "confidence": item.confidence,
+        "importance": item.importance,
+        "lifecycle": item.lifecycle.value,
+        "provenance": {
+            "source": item.provenance.source,
+            "source_id": item.provenance.source_id,
+            "observed_at": _dt(item.provenance.observed_at),
+            "author": item.provenance.author,
+            "authority": item.provenance.authority,
+            "evidence_uri": item.provenance.evidence_uri,
+        },
+        "temporal": {
+            "valid_from": _dt(item.temporal.valid_from),
+            "valid_until": _dt(item.temporal.valid_until),
+            "observed_at": _dt(item.temporal.observed_at),
+        },
+        "tags": list(item.tags),
+        "entities": list(item.entities),
+        "source_event_id": item.source_event_id,
+        "parent_memory_id": item.parent_memory_id,
+        "version": item.version,
+        "created_at": _dt(item.created_at),
+        "last_accessed_at": _dt(item.last_accessed_at),
+        "last_verified_at": _dt(item.last_verified_at),
+        "expires_at": _dt(item.expires_at),
+        "metadata": dict(item.metadata),
+    }
+
+
+def _item_from_dict(data: dict) -> MemoryItem:
+    scope = data["scope"]
+    prov = data["provenance"]
+    temporal = data["temporal"]
+    return MemoryItem(
+        id=data["id"],
+        tenant_id=data["tenant_id"],
+        owner_agent_id=data["owner_agent_id"],
+        kind=MemoryKind(data["kind"]),
+        text=data["text"],
+        scope=MemoryScope(
+            tenant_id=scope["tenant_id"],
+            agent_id=scope.get("agent_id"),
+            session_id=scope.get("session_id"),
+            project_id=scope.get("project_id"),
+            team_id=scope.get("team_id"),
+            visibility=ScopeKind(scope.get("visibility", "agent")),
+        ),
+        confidence=data["confidence"],
+        importance=data["importance"],
+        lifecycle=Lifecycle(data["lifecycle"]),
+        provenance=Provenance(
+            source=prov["source"],
+            source_id=prov.get("source_id"),
+            observed_at=_parse_dt(prov.get("observed_at")),
+            author=prov.get("author"),
+            authority=prov.get("authority", 0.5),
+            evidence_uri=prov.get("evidence_uri"),
+        ),
+        temporal=TemporalBounds(
+            valid_from=_parse_dt(temporal.get("valid_from")),
+            valid_until=_parse_dt(temporal.get("valid_until")),
+            observed_at=_parse_dt(temporal.get("observed_at")),
+        ),
+        tags=tuple(data.get("tags", ())),
+        entities=tuple(data.get("entities", ())),
+        source_event_id=data.get("source_event_id"),
+        parent_memory_id=data.get("parent_memory_id"),
+        version=data.get("version", 1),
+        created_at=_parse_dt(data.get("created_at")),
+        last_accessed_at=_parse_dt(data.get("last_accessed_at")),
+        last_verified_at=_parse_dt(data.get("last_verified_at")),
+        expires_at=_parse_dt(data.get("expires_at")),
+        metadata=dict(data.get("metadata", {})),
+    )
+
+
+def _event_to_dict(event: MemoryEvent) -> dict:
+    return {
+        "event_id": event.event_id,
+        "event_type": event.event_type,
+        "tenant_id": event.tenant_id,
+        "actor_agent_id": event.actor_agent_id,
+        "memory_id": event.memory_id,
+        "timestamp_ns": event.timestamp_ns,
+        "payload": dict(event.payload),
+        "schema_version": event.schema_version,
+    }
+
+
+def _event_from_dict(data: dict) -> MemoryEvent:
+    return MemoryEvent(
+        event_id=data["event_id"],
+        event_type=data["event_type"],
+        tenant_id=data["tenant_id"],
+        actor_agent_id=data["actor_agent_id"],
+        memory_id=data.get("memory_id"),
+        timestamp_ns=data["timestamp_ns"],
+        payload=dict(data.get("payload", {})),
+        schema_version=data.get("schema_version", 1),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,13 +159,58 @@ class StoreStats:
 
 
 class MemoryStore:
-    """Thread-safe reference store representing the source-of-truth contract."""
+    """Thread-safe reference store representing the source-of-truth contract.
 
-    def __init__(self):
+    With ``path`` set the store is durable: existing state is reloaded on
+    construction, and every acknowledged mutation is persisted (atomic
+    JSON replace + fsync) before it is committed in memory. If storage
+    is unavailable the mutation raises :class:`StorageUnavailableError`
+    and nothing is acknowledged or retained. Without ``path`` the store
+    is purely in-memory, as before.
+    """
+
+    def __init__(self, path: str | None = None):
         self._memories: dict[str, MemoryItem] = {}
         self._dedup: dict[str, str] = {}
         self._events: list[MemoryEvent] = []
         self._lock = threading.RLock()
+        self._file = AtomicJsonFile(path) if path else None
+        if self._file is not None:
+            self._load()
+
+    def _load(self) -> None:
+        try:
+            state = self._file.read(default=None)
+        except Exception as exc:
+            raise StorageUnavailableError(
+                f"memory store reload failed: {exc}"
+            ) from exc
+        if state is None:
+            return
+        try:
+            for raw in state.get("memories", []):
+                item = _item_from_dict(raw)
+                self._memories[item.id] = item
+                self._dedup[item.dedup_key()] = item.id
+            self._events = [_event_from_dict(raw) for raw in state.get("events", [])]
+        except Exception as exc:
+            raise StorageUnavailableError(
+                f"memory store reload failed: {exc}"
+            ) from exc
+
+    def _persist(self, memories, events) -> None:
+        if self._file is None:
+            return
+        state = {
+            "memories": [_item_to_dict(item) for item in memories.values()],
+            "events": [_event_to_dict(event) for event in events],
+        }
+        try:
+            self._file.write(state)
+        except Exception as exc:
+            raise StorageUnavailableError(
+                f"memory store persist failed: {exc}"
+            ) from exc
 
     def get(self, memory_id: str) -> MemoryItem | None:
         with self._lock:
@@ -35,7 +225,10 @@ class MemoryStore:
             current = self._memories.get(memory.id)
             if current and not allow_replace:
                 raise ValueError("memory already exists")
-            self._memories[memory.id] = copy.deepcopy(memory)
+            new_memories = dict(self._memories)
+            new_memories[memory.id] = copy.deepcopy(memory)
+            self._persist(new_memories, self._events)
+            self._memories = new_memories
             self._dedup[memory.dedup_key()] = memory.id
             return copy.deepcopy(memory)
 
@@ -62,7 +255,10 @@ class MemoryStore:
                 lifecycle=lifecycle,
                 metadata=metadata,
             )
-            self._memories[memory_id] = updated
+            new_memories = dict(self._memories)
+            new_memories[memory_id] = updated
+            self._persist(new_memories, self._events)
+            self._memories = new_memories
             return copy.deepcopy(updated)
 
     def list_tenant(self, tenant_id: str) -> list[MemoryItem]:
@@ -73,7 +269,9 @@ class MemoryStore:
         with self._lock:
             if any(x.event_id == event.event_id for x in self._events):
                 return
-            self._events.append(event)
+            new_events = [*self._events, event]
+            self._persist(self._memories, new_events)
+            self._events = new_events
 
     def events(self) -> list[MemoryEvent]:
         with self._lock:
