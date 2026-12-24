@@ -20,13 +20,26 @@ from app.services import remix_flow as flow
     ("All rights reserved", "", "wikimedia_commons", False),
 ])
 def test_licence_metadata_and_stored_gate(name, url, platform, expected):
-    assert flow.classify_license(name, url, platform)[1] is expected
+    actual_class, allowed, _ = flow.classify_license(name, url, platform)
+    assert allowed is expected
+    # Explicit canonical fixture classes for the positive cases. Restrictive
+    # metadata must still fail even if the stored class claims public domain.
+    positive_classes = {
+        "CC BY-SA 4.0": "cc_by_sa",
+        "CC0": "public_domain",
+        "CC BY 4.0": "cc_by",
+        "Public Domain — NASA (U.S. Government work)": "public_domain",
+        "Owner upload": "owner",
+    }
+    stored_class = positive_classes[name] if expected else "public_domain"
+    if expected:
+        assert actual_class == stored_class
     record = flow.ProvenanceRecord(
         platform=platform, title="Synthetic", author="Test",
         source_page_url="https://example.invalid/source",
         media_url="https://example.invalid/video.mp4", license_name=name,
         license_url=url, retrieved_at="2026-12-23",
-        license_class="public_domain", allowed=True,
+        license_class=stored_class, allowed=True,
     )
     if expected:
         record.require_candidate()
