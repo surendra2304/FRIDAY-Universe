@@ -624,9 +624,31 @@ async def _futuris(client, base, headers):
             or (probability is not None and (not _forecast_number(probability) or not 0 <= probability <= 1))
             or type(forecast.get("evidence_class_recorded")) is not bool):
         raise ReadError("stored forecast numerical, range or horizon evidence inconsistent")
+    lifecycle = forecast["status"]
+    # Classify at receipt time: the producer may have evaluated just before
+    # expiry, while this consumer receives the same record just after it.
+    elapsed = expires_at <= datetime.now(timezone.utc)
+    horizon_status = forecast.get("horizon_status")
+    if "horizon_status" in forecast:
+        if horizon_status not in ("within_horizon", "past_horizon"):
+            raise ReadError("stored forecast horizon evidence is inconsistent or unrecognized")
+        if horizon_status == "past_horizon" and not elapsed:
+            raise ReadError("stored forecast claims elapsed horizon before expiry")
+    if lifecycle == "expired" and (not elapsed or horizon_status == "within_horizon"):
+        raise ReadError("stored expired lifecycle contradicts the forecast horizon")
     rst, est = resolution.get("status"), evaluation.get("status")
     if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
         raise ReadError("unrecognized resolution/evaluation status")
+    if lifecycle == "active":
+        if (rst == "pending" and horizon_status == "past_horizon"
+                or rst == "unresolved" and (not elapsed or horizon_status == "within_horizon")):
+            raise ReadError("stored active resolution contradicts horizon evidence")
+        if rst == "pending" and elapsed:
+            # Explicit within-horizon evidence may have crossed expiry in
+            # transit; legacy envelopes lack a separate freshness field.
+            rst = "unresolved"
+    elif lifecycle == "expired" and rst == "pending":
+        raise ReadError("stored expired forecast cannot be pending")
     resolved_at = None
     observed = None
     if rst == "recorded":
@@ -664,7 +686,7 @@ async def _futuris(client, base, headers):
     if rst == "recorded":
         lines.append(f"Recorded outcome: {_display_value(resolution.get('observed_value'))}; event occurred: {_display_value(resolution.get('event_occurred'))}; resolved at {_display_value(resolution.get('resolved_at'))}.")
     lines.append(f"Forecast horizon: {horizon} seconds; expires at {expires_at.isoformat()}.")
-    if expires_at <= datetime.now(timezone.utc):
+    if elapsed:
         lines.append("The forecast window has elapsed; stored lifecycle status is historical, not evidence of a currently active prediction.")
     else:
         lines.append("This is a stored forecast window, not an independently verified live prediction.")
