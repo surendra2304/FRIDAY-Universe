@@ -8,7 +8,8 @@ import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
-API_CANDIDATE = "5d6f579add7d5e6f2ae33effb26406823074efbf"
+API_CANDIDATE = "1e1b8dea4ac97bb1d0acb5670b19f8435f01714b"
+UI_SOURCE_REVISION = "5d6f579add7d5e6f2ae33effb26406823074efbf"
 API_ROLLBACK = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
 WORKER_CANDIDATE = "24b903495713736e004904753eb02ea92502ca99"
 WORKER_ROLLBACK = "41bf57048bc2ce05bcc7635a9206c5c1b31b781d"
@@ -122,6 +123,11 @@ def preserve_worker_snapshot(active_worker: dict[str, bytes], desired_worker: di
 
 
 def build(api_repo: Path, worker_repo: Path, target: Path) -> dict:
+    # Reuse the sealed UI only when the complete Git tree is exactly
+    # unchanged, not merely because no UI change was intended.
+    ui_tree = git(api_repo, "rev-parse", API_CANDIDATE + ":FRIDAY/ui").decode().strip()
+    if ui_tree != git(api_repo, "rev-parse", UI_SOURCE_REVISION + ":FRIDAY/ui").decode().strip():
+        raise ValueError("UI source changed; rebuild the reviewed export")
     target.mkdir(parents=True, exist_ok=False)
     apis, workers = {}, {}
     for label, revision in (("candidate", API_CANDIDATE), ("rollback", API_ROLLBACK)):
@@ -150,12 +156,14 @@ def build(api_repo: Path, worker_repo: Path, target: Path) -> dict:
         "signed_voice_issuance_required_value": "0",
         "signed_reader_worker_included": False,
         "signed_reader_activation_authorized": False,
+        "futuris_owner_read_requires_explicit_dedicated_client_credential": True,
+        "futuris_live_owner_credential_provisioning_verified": False,
         "worker_install_requires_independently_verified_maintenance_or_drain": True,
         "worker_current_service_revision_unverified_by_this_job": True,
         "api_replacement_requires_worker_snapshot_preserved_byte_for_byte": True,
         "candidate_worker_hashes": EXPECTED_WORKER,
         "quarantine_worker_hashes": EXPECTED_QUARANTINE,
-        "reviewed_ui": {"source_revision": API_CANDIDATE, "run_id": 51501430899,
+        "reviewed_ui": {"source_revision": UI_SOURCE_REVISION, "git_tree_sha1": ui_tree, "run_id": 51501430899,
                         "artifact_id": 17732214411,
                         "outer_sha256": "2e97459ec9feadc1f3d52388b98882d30c807d24cb7c590daf3e24aeb53fe48d"},
         "limitations": [
