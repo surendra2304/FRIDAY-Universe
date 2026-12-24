@@ -336,6 +336,202 @@ async def test_health_cold_start_failed_probe_answers_honest_503(monkeypatch):
     assert result.error == "OperationalError"
 
 
+class _FakeProbeCursor:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, _sql):
+        if self._conn.select_error is not None:
+            raise self._conn.select_error
+
+    def fetchone(self):
+        return (1,)
+
+
+class _FakeProbeConnection:
+    """Dedicated probe connection double (TASK-P22-933)."""
+
+    def __init__(self, ping_error=None, select_error=None):
+        self.ping_error = ping_error
+        self.select_error = select_error
+        self.call_timeout = None
+        self.closed = False
+
+    def ping(self):
+        if self.ping_error is not None:
+            raise self.ping_error
+
+    def cursor(self):
+        return _FakeProbeCursor(self)
+
+    def close(self):
+        self.closed = True
+
+
+class _FakeProbeManager:
+    def __init__(self, connections):
+        self._connections = list(connections)
+
+    def get_effective_url(self):
+        return "oracle+oracledb://user:pass@host:1521/service"
+
+
+def _run_probe_bounded(health_module, manager, timeout=5.0):
+    """Run one sync probe in a thread; fail instead of hanging on deadlock."""
+    import threading
+
+    thread = threading.Thread(
+        target=health_module._run_probe_sync, args=(manager,), daemon=True
+    )
+    thread.start()
+    thread.join(timeout=timeout)
+    assert not thread.is_alive(), "probe deadlocked on _PROBE_CONNECTION_GUARD"
+    assert not health_module._PROBE_CONNECTION_GUARD.locked()
+
+
+def test_probe_dead_connection_ping_recovers_next_probe(monkeypatch):
+    """TASK-P22-933 (a): ping DPY-4011 -> bounded return, guard released,
+    next probe reopens and succeeds. Regression: the dead-connection
+    close deadlocked on the non-reentrant guard."""
+    from app.api import health as health_module
+
+    dead = _FakeProbeConnection(
+        ping_error=Exception("DPY-4011: the database or network closed the connection")
+    )
+    good = _FakeProbeConnection()
+    manager = _FakeProbeManager([good])
+    monkeypatch.setattr(health_module, "_PROBE_CONNECTION", dead)
+    monkeypatch.setattr(
+        health_module, "_open_probe_connection", lambda _mgr: manager._connections.pop(0)
+    )
+
+    _run_probe_bounded(health_module, manager)
+    assert dead.closed is True
+    assert health_module._LAST_PROBE["state"] is True
+
+    # Next probe reuses the reopened connection and still succeeds.
+    _run_probe_bounded(health_module, manager)
+    assert health_module._LAST_PROBE["state"] is True
+
+
+def test_probe_dead_connection_select_records_failure_and_recovers(monkeypatch, caplog):
+    """TASK-P22-933 (b): SELECT DPY-4011 -> recorded DATABASE_UNREACHABLE,
+    no traceback log, next probe recovers."""
+    import logging
+
+    from app.api import health as health_module
+
+    dead = _FakeProbeConnection(
+        select_error=Exception("DPY-4011: the database or network closed the connection")
+    )
+    good = _FakeProbeConnection()
+    manager = _FakeProbeManager([good])
+    monkeypatch.setattr(health_module, "_PROBE_CONNECTION", dead)
+    monkeypatch.setattr(
+        health_module, "_open_probe_connection", lambda _mgr: manager._connections.pop(0)
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.api.health"):
+        _run_probe_bounded(health_module, manager)
+
+    assert dead.closed is True
+    assert health_module._LAST_PROBE["state"] is False
+    assert health_module._LAST_PROBE["detail"] == "DATABASE_UNREACHABLE"
+    assert all(record.exc_info is None for record in caplog.records)
+
+    _run_probe_bounded(health_module, manager)
+    assert health_module._LAST_PROBE["state"] is True
+
+
+@pytest.mark.asyncio
+async def test_health_slow_probe_bounded_and_shared(monkeypatch):
+    """TASK-P22-933 (c): slow cold probe -> bounded honest answer, and
+    concurrent cold calls share one probe (no stampede)."""
+    import asyncio
+
+    from fastapi import Response
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_module.db_manager, "db_available", True, raising=False)
+
+    calls = 0
+
+    async def slow_probe():
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+        health_module._LAST_PROBE = {
+            "state": False,
+            "evidence": "SELECT 1 failed (TimeoutError)",
+            "checked_at": time.monotonic(),
+            "observed_at": health_module._observed_at(),
+            "detail": "probe_timeout",
+            "error": "storage_unavailable",
+        }
+
+    monkeypatch.setattr(health_module, "_run_probe", slow_probe)
+
+    responses = [Response(), Response()]
+    results = await asyncio.gather(
+        health_module.health_liveness(responses[0]),
+        health_module.health_liveness(responses[1]),
+    )
+    assert calls == 1
+    assert all(r.status_code == 503 for r in responses)
+    assert all(result.status == "degraded" for result in results)
+
+
+@pytest.mark.asyncio
+async def test_readiness_db_failure_logs_no_traceback(monkeypatch, caplog):
+    """TASK-P22-933 (d): readiness DB failure logs error type only."""
+    import logging
+    from contextlib import asynccontextmanager
+
+    from fastapi import HTTPException
+
+    from app.api import health as health_module
+
+    @asynccontextmanager
+    async def failing_connection():
+        raise Exception("DPY-4011: the database or network closed the connection")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(
+        health_module.db_manager, "connection", failing_connection, raising=False
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.api.health"):
+        with pytest.raises(HTTPException) as excinfo:
+            await health_module.health_readiness()
+
+    assert excinfo.value.status_code == 503
+    db_records = [
+        r for r in caplog.records if "readiness database probe failed" in r.getMessage()
+    ]
+    assert db_records
+    assert all(record.exc_info is None for record in db_records)
+
+
 @pytest.mark.asyncio
 async def test_health_cold_start_no_url_async_fallback(monkeypatch):
     """TASK-P22-661 CI fix: no effective Oracle URL (sqlite/test double)

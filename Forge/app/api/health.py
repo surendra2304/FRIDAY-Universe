@@ -91,17 +91,29 @@ def _open_probe_connection(manager: Any) -> Any:
     return conn
 
 
-def _close_probe_connection() -> None:
-    """Close the dedicated probe connection, if one is open."""
+def _close_probe_connection_locked() -> None:
+    """Close the dedicated probe connection. Caller must hold the guard.
+
+    TASK-P22-933: _run_probe_sync holds _PROBE_CONNECTION_GUARD (a
+    non-reentrant threading.Lock) when it detects a dead connection.
+    Calling the guarded wrapper from there deadlocked the probe worker
+    forever, so in-guard callers use this locked variant and the locking
+    contract stays explicit.
+    """
     global _PROBE_CONNECTION
-    with _PROBE_CONNECTION_GUARD:
-        conn = _PROBE_CONNECTION
-        _PROBE_CONNECTION = None
+    conn = _PROBE_CONNECTION
+    _PROBE_CONNECTION = None
     if conn is not None:
         try:
             conn.close()
         except Exception:  # noqa: BLE001 - best effort
             pass
+
+
+def _close_probe_connection() -> None:
+    """Close the dedicated probe connection, if one is open."""
+    with _PROBE_CONNECTION_GUARD:
+        _close_probe_connection_locked()
 
 
 def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
@@ -173,7 +185,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 conn.ping()
             except Exception:  # noqa: BLE001 - any ping failure means dead
                 logger.info("Forge health probe detected a dead connection; reopening")
-                _close_probe_connection()
+                _close_probe_connection_locked()
                 conn = None
         if conn is None:
             # A refused or stalled logon must not raise out of the probe: the
@@ -231,8 +243,8 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
         except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
             error = type(exc).__name__
             logger.warning("Forge liveness database probe failed: %s", error)
-            # A dead connection is closed now; the next probe opens a new one.
-            _close_probe_connection()
+            # Record the failure first so the cache always updates, then
+            # close the dead connection; the next probe opens a new one.
             result = {
                 "state": False,
                 "evidence": f"SELECT 1 failed ({error})",
@@ -243,6 +255,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
             }
             if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
                 _LAST_PROBE = result
+            _close_probe_connection_locked()
     finally:
         _PROBE_CONNECTION_GUARD.release()
 
@@ -624,8 +637,8 @@ async def health_readiness():
             cursor = await conn.execute(ping_statement(db_manager))
             row = await cursor.fetchone()
             db_ok = row is not None and next(iter(row.values()), None) == 1
-    except Exception:
-        logger.warning("Forge readiness database probe failed", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - record type only, no traceback
+        logger.warning("Forge readiness database probe failed: %s", type(exc).__name__)
         db_ok = False
 
     settings = get_settings()
