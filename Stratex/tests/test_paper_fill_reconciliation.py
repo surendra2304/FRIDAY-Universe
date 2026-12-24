@@ -718,3 +718,66 @@ def test_valid_persisted_paper_fill_with_finite_nested_evidence_is_preserved(tmp
     assert report["reconciled"] == 1 and report["unreconciled"] == 0
     assert report["fills"][0]["details"] == row["details"]
     json.dumps(report, allow_nan=False)
+
+
+@pytest.mark.parametrize("mode,wants_receipt", [
+    ("identical", True),
+    ("explicit_timestamp_same", True),
+    ("price", False),
+    ("quantity", False),
+    ("reference_time", False),
+    ("boolean_quantity", False),
+    ("duplicate_stored_rows", False),
+    ("explicit_timestamp_conflict", False),
+    ("unreadable", False),
+])
+def test_paper_fill_replay_requires_exact_existing_receipt_and_readable_ledger(
+    tmp_path, monkeypatch, caplog, mode, wants_receipt
+):
+    from paper_engine import paper_fill_reconciliation as module
+
+    path = tmp_path / "paper-replay.jsonl"
+    fill = {
+        "fill_id": "fixture-replay", "symbol": "SYNTHETIC", "side": "BUY",
+        "quantity": 1, "fill_price": 100.0, "fill_time": 1000.0,
+        "reference_price": 100.0, "reference_time": 1000.0, "status": "FILLED",
+    }
+    original = module.record_paper_fill_once(fill, path=str(path))
+    assert original is not None
+    incoming = dict(fill)
+    if mode == "price":
+        incoming["fill_price"] = 101.0
+    elif mode == "quantity":
+        incoming["quantity"] = 2
+    elif mode == "reference_time":
+        incoming["reference_time"] = 1001.0
+    elif mode == "boolean_quantity":
+        incoming["quantity"] = True  # Python equality is not identical JSON evidence.
+    elif mode == "duplicate_stored_rows":
+        prior = path.read_bytes()
+        path.write_bytes(prior + prior)
+    elif mode == "explicit_timestamp_same":
+        incoming["created_at_utc"] = original["created_at_utc"]
+    elif mode == "explicit_timestamp_conflict":
+        incoming["created_at_utc"] = "2001-01-01T00:00:00Z"
+    elif mode == "unreadable":
+        def unreadable(*args, **kwargs):
+            raise OSError("synthetic private read detail")
+        monkeypatch.setattr(module, "read_paper_fills", unreadable)
+
+    before = path.read_bytes()
+    append_attempts = []
+    def forbidden_append(*args, **kwargs):
+        append_attempts.append(True)
+        raise AssertionError("Existing or unreadable ledger must not be appended")
+    monkeypatch.setattr(module, "append_paper_fill", forbidden_append)
+    result = module.record_paper_fill_once(incoming, path=str(path))
+    if wants_receipt:
+        assert result == original
+    else:
+        assert result is None
+        assert ("PAPER FILL LEDGER READ FAILED" if mode == "unreadable" else
+                "PAPER FILL LEDGER REPLAY CONFLICT") in caplog.text
+    assert not append_attempts
+    assert "synthetic private read detail" not in caplog.text
+    assert path.read_bytes() == before
