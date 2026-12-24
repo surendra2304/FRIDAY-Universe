@@ -19,8 +19,23 @@ def compare_ingress(
     retired_routes: Iterable[str] = (),
     manifest_present: bool = True,
 ) -> dict[str, Any]:
-    authorized = set(authorized_routes)
-    retired = set(retired_routes)
+    def _routes(v):
+        if isinstance(v, (str, bytes)) or v is None:
+            return None
+        try:
+            items = list(v)
+        except TypeError:
+            return None
+        if not all(isinstance(x, str) and x.strip() for x in items):
+            return None
+        return {x.strip() for x in items}
+    authorized = _routes(authorized_routes)
+    retired = _routes(retired_routes)
+    if authorized is None or retired is None:
+        return {"status": "missing_evidence", "secure": False,
+                "external_test": False, "unexpected_public": [],
+                "obsolete_entries": [], "missing_facts": ["authorized_routes"],
+                "matching": [], "changes_applied": 0}
     if not manifest_present or declared is None:
         return {
             "status": "missing_evidence",
@@ -32,9 +47,18 @@ def compare_ingress(
             "matching": [],
             "changes_applied": 0,
         }
-    declared = list(declared)  # materialize once; generators exhaust
+    if isinstance(declared, (str, bytes, Mapping)):
+        declared = [declared]
+    else:
+        try:
+            declared = list(declared)
+        except TypeError:
+            declared = [declared]
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
     for entry in declared:
+        if not isinstance(entry, Mapping):
+            missing_facts.append("malformed_entry")
+            continue
         route = entry.get("route")
         exposure = entry.get("exposure")
         if isinstance(route, str):
@@ -56,8 +80,8 @@ def compare_ingress(
             # Unauthorized private route: flagged, not matching.
             unexpected_public.append(route)
     missing_facts.extend(sorted(authorized - {
-        e.get("route").strip() if isinstance(e.get("route"), str) else e.get("route")
-        for e in declared}))
+        e.get("route").strip() for e in declared
+        if isinstance(e, Mapping) and isinstance(e.get("route"), str)}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
     return {
