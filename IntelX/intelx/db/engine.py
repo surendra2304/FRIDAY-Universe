@@ -8,6 +8,7 @@ fails closed instead of quietly writing to a local file.
 import logging
 import os
 import sys
+import threading
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -38,6 +39,7 @@ except Exception:
 logger = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
+_engine_lock = threading.RLock()
 
 
 def _is_test_environment() -> bool:
@@ -53,6 +55,11 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
     ``db_url`` is honoured only by the test suite, which passes an explicit
     SQLite file. Runtime callers always resolve the Oracle DSN from settings.
     """
+    with _engine_lock:
+        return _get_async_engine_locked(db_url)
+
+
+def _get_async_engine_locked(db_url: str | None) -> AsyncEngine:
     global _engine
     if _engine is not None:
         return _engine
@@ -91,8 +98,13 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
         "echo": False,
         "future": True,
         "pool_pre_ping": True,
-        "pool_size": 10,
-        "max_overflow": 20,
+        # One process uses one bounded core pool. Research case storage
+        # has its own explicitly enabled pool; never multiply core overflow
+        # across replicas against an Always Free database's session ceiling.
+        "pool_size": 2,
+        "max_overflow": 0,
+        "pool_timeout": 5,
+        "pool_use_lifo": True,
         # ADB closes idle sessions on its own schedule and the listener can
         # refuse bursty fresh logons. 30 minutes keeps the pool warm while
         # still replacing stale sessions (matches the other agents).
