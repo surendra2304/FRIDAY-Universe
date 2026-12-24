@@ -215,7 +215,6 @@ def test_context_actual_vector_outage_keeps_lexical_evidence_and_marks_degraded(
     import importlib
     search_module = importlib.import_module("core.memory.search_service")
     from storage.vector.oracle_vector_adapter import oracle_vector_adapter
-    from storage.vector.qdrant_adapter import VectorUnavailableError
     actor = IdentityService.register_agent(test_db, "nexus")
     ns = IdentityService.get_namespace_by_path(test_db, "memora://nexus/private")
     lexical = MemoryRecord(
