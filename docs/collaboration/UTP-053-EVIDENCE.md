@@ -1,0 +1,30 @@
+# UTP-053 evidence — cited CRM intelligence only to subscribed tenants
+
+Claim: hub #4554 comment 8032722724, branch
+`muse5/utp-053-crm-citations` off main `cc9f7a2929`.
+
+## Baseline gap
+
+Event ingestion normalized/deduped tenant events and tenant scope was
+enforced, but no CRM intelligence subscription/delivery module existed
+in Cortex: no subscription store, per-tenant inbox, or receipts.
+
+## Fix
+
+New `Cortex/cortex_upgrade/crm_intelligence.py`:
+- SubscriptionStore: tenant -> topic filters; empty/conflicting
+  subscriptions rejected (ambiguous fails closed, never broadcast).
+- Intake requires event_id, topic, source citation, observed
+  timestamp; uncited/undated items rejected.
+- Delivery only to subscribed tenants whose filter allows the topic;
+  unlisted tenants never considered.
+- Receipts/inbox keyed by (tenant, event_id): replay idempotent,
+  receipt counts unchanged.
+- Source and observed timestamp preserved unchanged.
+- Tests wired into explicit test-cortex CI list.
+
+## Five states
+
+implemented YES / tested YES (fixture) / merged NO / deployed NO /
+production-verified NO. Paired verification requested; worker does
+not merge own PR.
