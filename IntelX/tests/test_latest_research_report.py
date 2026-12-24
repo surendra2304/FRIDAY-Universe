@@ -18,20 +18,21 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
     now=datetime.now(timezone.utc)
+    chron_before=now-timedelta(hours=72)
     def seed_run(db,id,owner,hours,status=RunStatus.COMPLETED):
-     db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
-    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None,source_text=None,claim_text=None,chunk_end=None):
+     db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,created_at=chron_before,started_at=chron_before,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
+    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None,source_text=None,claim_text=None,chunk_end=None,retrieved_at=None,document_at=None,claim_at=None,evidence_at=None):
      text=source_text or "The synthetic benchmark achieved 42 points."
      source="src-"+id;doc="doc-"+id;chunk="chunk-"+id
-     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source"))
-     db.add(Document(id=doc,source_id=source,text=text))
+     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source",retrieved_at=retrieved_at or chron_before))
+     db.add(Document(id=doc,source_id=source,text=text,created_at=document_at or chron_before))
      end=len(text) if chunk_end is None else chunk_end
      db.add(Chunk(id=chunk,document_id=doc,idx=0,start_char=0,end_char=end,text=text[:end]))
      quote=("forged" if bad_quote else text)
-     db.add(Claim(id=id,run_id=run,source_id=source,document_id=doc,chunk_id=chunk,text=claim_text or text,quote=quote,span_start=0,span_end=len(text),claim_type=ClaimType.FACT,origin=origin,created_by_agent="fixture"))
-     db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture"))
+     db.add(Claim(id=id,run_id=run,source_id=source,document_id=doc,chunk_id=chunk,text=claim_text or text,quote=quote,span_start=0,span_end=len(text),claim_type=ClaimType.FACT,origin=origin,created_by_agent="fixture",created_at=claim_at or chron_before))
+     db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture",created_at=evidence_at or chron_before))
     def report(db,run,ids):
-     db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids))
+     db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids,created_at=chron_before))
     read_queries=[]
     class AsyncAdapter:
      async def __aenter__(self):self.db=Session(engine);return self
@@ -78,13 +79,23 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      seed_claim(db,"new","numeric-sign",source_text="The synthetic benchmark changed -42 percent.",claim_text="The synthetic benchmark changed +42 percent.")
      seed_claim(db,"new","numeric-scale",source_text="The synthetic benchmark reached 42 million points.",claim_text="The synthetic benchmark reached 42 billion points.")
      seed_claim(db,"new","oddhost",location="http://0x7f.0.0.1/private")
-     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost"])
+     seed_claim(db,"new","future-source",retrieved_at=now+timedelta(hours=2))
+     seed_claim(db,"new","late-source",retrieved_at=now-timedelta(minutes=5))
+     seed_claim(db,"new","late-doc",document_at=now-timedelta(minutes=5))
+     seed_claim(db,"new","late-claim",claim_at=now-timedelta(minutes=5))
+     seed_claim(db,"new","late-evidence",evidence_at=now-timedelta(minutes=5))
+     seed_claim(db,"new","late-finding")
+     db.add(Finding(id="late-finding-row",run_id="new",conclusion="Synthetic later finding",confidence=.9,
+                    claim_ids_json=["late-finding"],created_at=now-timedelta(minutes=5)))
+     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost","future-source","late-source","late-doc","late-claim","late-evidence"])
      db.commit()
     r,d=read();assert r.status_code==200 and d["status"]=="ok" and d["run_id"]=="new",d
     assert {x["claim_id"] for x in d["findings"]}=={"good","inference"},d
     assert "synthetic-private-value" not in r.text and "synthetic-private-value" not in caplog.text
     assert {x["status"] for x in d["findings"]}=={"source_excerpt","stored_inference"}
     assert "some_stored_claims_have_no_verified_source_references" in d["reasons"]
+    assert "some_stored_evidence_has_invalid_or_postcompletion_timestamp" in d["reasons"]
+    assert not any(label in r.text for label in ("future-source","late-source","late-doc","late-claim","late-evidence","late-finding"))
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
     # A terminal run may have intact supporting spans without being an
     # answered report. Never label these outcomes usable or borrow prior.
@@ -107,8 +118,23 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      assert "priorclaim" not in r.text
     with Session(engine) as db:
      db.get(ResearchRun,"new").outcome=RunOutcome.ANSWERED
+     original=db.get(Finding,"report-new").claim_ids_json
+     db.get(Finding,"report-new").claim_ids_json=["future-source","late-doc","late-evidence"]
+     db.commit()
+    r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and d["run_id"]=="new"
+    assert d["reasons"]==["latest_report_has_no_precompletion_evidence"] and not d["findings"]
+    with Session(engine) as db:
+     db.get(Finding,"report-new").claim_ids_json=original
      db.commit()
     r,d=read();assert d["status"]=="ok" and d["run_id"]=="new" and len(d["findings"])==2
+    for field in ("created_at","started_at"):
+     with Session(engine) as db:
+      run=db.get(ResearchRun,"new"); prior=getattr(run,field)
+      setattr(run,field,now); db.commit()
+     r,d=read();assert r.status_code==200 and d["status"]=="no_evidence"
+     assert d["reasons"]==["invalid_completion_timestamp"] and d["findings"]==[]
+     with Session(engine) as db:
+      setattr(db.get(ResearchRun,"new"),field,prior); db.commit()
     r=client.get("/v1/research/latest?limit=1");assert r.status_code==200 and len(r.json()["findings"])==1 and r.json()["truncated"]
     r=client.get("/v1/research/latest?limit=21");assert r.status_code==422
     # Generic ADMIN cannot fetch a different creator's report.
