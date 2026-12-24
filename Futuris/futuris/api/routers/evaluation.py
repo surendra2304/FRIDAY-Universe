@@ -13,6 +13,15 @@ from futuris.evaluation.calibration import CalibrationAnalyzer, ReliabilityCurve
 from futuris.infra.auth import AllowAnonymousRead
 from futuris.storage.repositories import EvaluationRepository, OutcomeRepository
 
+def _finite_probability(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v) and 0 <= v <= 1
+    except OverflowError:
+        return False
+
+
 router = APIRouter(prefix="/v1/evaluation", tags=["Evaluation & Calibration"])
 
 
@@ -43,6 +52,8 @@ async def get_calibration(
     illustrative points.
     """
     _ = user
+    if not isinstance(target, str) or target != target.strip() or not target:
+        raise HTTPException(status_code=422, detail="target must be non-blank without padding")
     pairs = await outcome_repo.list_resolved_with_forecasts(target=target, limit=5000)
     probs: list[float] = []
     actuals: list[bool] = []
@@ -50,7 +61,7 @@ async def get_calibration(
         probability = forecast.probability
         if (forecast.target != target or isinstance(probability, bool)
                 or not isinstance(probability, (int, float))
-                or not math.isfinite(probability) or not 0 <= probability <= 1
+                or not _finite_probability(probability)
                 or type(outcome.event_occurred) is not bool):
             continue
         probs.append(probability)
