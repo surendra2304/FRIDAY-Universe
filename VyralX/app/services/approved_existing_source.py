@@ -13,6 +13,7 @@ import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 from app.models import Asset, Source
 from app.services import remix_flow
@@ -118,6 +119,50 @@ def resolve_approved_export(candidate, db, settings, *, refresh: bool = False) -
                               records[0].record_id, bed_path, bed["sha256"], grant_sha256)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
+
+
+def require_current_framed_grant(render, db, settings) -> None:
+    """A pending review is not continuing authorization for source or audio.
+
+    Re-resolve the exact selected owner grant at review/publish boundaries.
+    Ordinary non-framed renders retain their existing separate rights gate.
+    """
+    try:
+        opts = json.loads(getattr(render, "options_json", "{}") or "{}")
+        if not isinstance(opts, dict):
+            raise ValueError("invalid render options")
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError("Stored render rights metadata is unavailable.") from None
+
+    framed = (
+        str(opts.get("edit_mode") or "").lower() in {"framed", "commentary", "subtitle_only"}
+        or bool(opts.get("source_video_id"))
+        or any(k in opts for k in ("approved_grant_sha256", "approved_source_sha256", "approved_music_sha256"))
+        or Path(str(getattr(render, "output_path", "") or "")).name.startswith("framed-")
+    )
+    if not framed:
+        return
+    grant = opts.get("approved_grant_sha256")
+    video_id = opts.get("source_video_id")
+    if (
+        not isinstance(video_id, str) or not candidate_url(video_id) or not _digest(grant)
+        or not _digest(opts.get("approved_source_sha256"))
+        or not _digest(opts.get("approved_music_sha256"))
+    ):
+        raise ValueError("Exact approved source and audio grant is missing; render again for review.")
+    try:
+        approved = resolve_approved_export(SimpleNamespace(video_id=video_id), db, settings, refresh=True)
+        current = (
+            approved is not None and approved.asset.id == render.asset_id
+            and approved.grant_sha256 == grant
+            and approved.sha256 == opts["approved_source_sha256"]
+            and approved.bed_sha256 == opts["approved_music_sha256"]
+            and approved.provenance_id == opts.get("source_provenance_record_id")
+        )
+    except Exception:
+        current = False
+    if not current:
+        raise ValueError("Approved source or audio grant changed or is unavailable; render again for review.")
 
 
 @contextmanager

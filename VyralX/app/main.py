@@ -53,6 +53,7 @@ from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
 from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
 from app.services.pexels import import_video_file, search_videos
+from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
 from app.services.viral_predictor import router as viral_predictor_router
 from app.services.channel_growth_strategy import router as channel_growth_strategy_router
@@ -1208,6 +1209,7 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from None
@@ -1259,6 +1261,7 @@ def execute_publish(
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)
     except ValueError as exc:
