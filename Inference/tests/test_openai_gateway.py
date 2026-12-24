@@ -220,7 +220,7 @@ async def test_friday_stream_error_event_is_safe_and_typed(monkeypatch):
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = [event async for event in response.body_iterator]
     payload = events[-1]
 
@@ -241,7 +241,7 @@ async def test_friday_stream_preserves_cancellation_without_terminal_event(monke
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -268,7 +268,7 @@ async def test_friday_stream_midstream_cancellation_does_not_cache_partial_answe
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
     monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
-    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression"))
+    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -1264,3 +1264,90 @@ async def test_top_level_stream(auth, monkeypatch):
     assert "text/event-stream" in res.headers["content-type"]
     assert "Token 1" in res.text
     assert '"done": true' in res.text.lower()
+
+
+@pytest.mark.parametrize("mode", ["default_evidence", "context", "complete", "empty", "blank", "partial_failure"])
+def test_friday_stream_mounted_route_has_truthful_evidence_and_no_cache(monkeypatch, mode):
+    import json
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import perf_cache
+    from app.providers.gateway import ModelGateway
+    from app.providers.errors import GatewayError
+
+    cache_writes = []
+    requests = []
+    closed = []
+    monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
+    def forbidden_cache(*args, **kwargs):
+        raise AssertionError("FRIDAY stream must not read a generated response cache")
+    monkeypatch.setattr(perf_cache, "get_query", forbidden_cache)
+
+    agent = SimpleNamespace(id="fixture-specialist", model_provider="groq", model_name="fixture-model",
+                            system_instructions="Synthetic assistant")
+    monkeypatch.setattr(friday_routes, "orchestrator", SimpleNamespace(
+        router=SimpleNamespace(detect_domain_specialist=lambda _: agent.id),
+        registry=SimpleNamespace(get_agent=lambda _: agent),
+    ))
+
+    async def fake_stream(_gateway, provider, request, stage_name):
+        requests.append((provider, request.model))
+        assert "No independent operational evidence" in request.system_instruction
+        try:
+            if mode == "complete":
+                yield "  "
+                yield "hello"
+                yield " world"
+            elif mode == "blank":
+                yield "  "
+            elif mode == "partial_failure":
+                yield "partial"
+                raise GatewayError("synthetic provider diagnostic")
+            elif mode != "empty":
+                raise AssertionError("unsupported request reached provider")
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(ModelGateway, "stream", fake_stream)
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    payload = {"question":"Synthetic stream fixture"}
+    if mode != "default_evidence":
+        payload["require_evidence"] = False
+    if mode == "context":
+        payload["context_data"] = {"private":"synthetic context fixture"}
+    with TestClient(app) as client:
+        response = client.post("/v1/friday/stream", json=payload)
+    assert response.status_code == 200 and "text/event-stream" in response.headers["content-type"]
+    events = [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events and events[-1]["done"] is True
+    assert not cache_writes
+    assert "synthetic provider diagnostic" not in response.text
+    assert "synthetic context fixture" not in response.text
+
+    if mode in {"default_evidence","context"}:
+        assert requests == closed == []
+        assert len(events) == 1 and events[0]["evidence_class"] == "unavailable"
+        assert events[0]["code"] == ("evidence_unavailable" if mode == "default_evidence" else "context_unsupported")
+    else:
+        assert requests == [("groq","fixture-model")] and closed == [True]
+        start = events[0]
+        assert start["event"] == "start"
+        assert start["requested_provider"] == "groq" and start["requested_model"] == "fixture-model"
+        assert "provider" not in start and "model" not in start
+        terminal = events[-1]
+        if mode == "complete":
+            assert "".join(e.get("token","") for e in events) == "hello world"
+            assert terminal["total_chars"] == 11 and terminal["answer_status"] == "transport_ended"
+            assert terminal["evidence_class"] == "generated_answer_unverified"
+            assert "total_tokens" not in terminal and "latency_seconds" not in terminal
+        elif mode == "partial_failure":
+            assert terminal["answer_status"] == "partial" and terminal["partial"] is True
+            assert terminal["code"] == "provider_error"
+        else:
+            assert terminal["answer_status"] == "unavailable" and terminal["partial"] is False
+            assert terminal["code"] == "empty_stream"
+            assert not any(e.get("token") for e in events)
