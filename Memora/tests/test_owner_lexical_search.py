@@ -385,3 +385,103 @@ async def test_stalled_owner_read_has_bounded_replacement_and_never_reuses_owner
             for event in release:
                 event.set()
             await asyncio.gather(*waiters, return_exceptions=True)
+
+
+def test_enhancement_routes_scope_scores_to_named_agents_and_discard_content(monkeypatch):
+    from fastapi.testclient import TestClient
+    from apps.api.routers import enhanced_memory as enhanced
+    from apps.api.dependencies import AGENT_API_KEY_ENV_VARS
+
+    for env_var in AGENT_API_KEY_ENV_VARS.values():
+        monkeypatch.setenv(env_var, "")
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-enhancement-friday")
+    monkeypatch.setenv("INTELX_API_KEY", "synthetic-enhancement-intelx")
+    monkeypatch.setenv("MEMORA_MASTER_KEY", "synthetic-master")
+    monkeypatch.setenv("MEMORA_ALLOW_ANONYMOUS_DEV", "1")
+    monkeypatch.setenv("MEMORA_DELEGATIONS", "friday>intelx:read")
+    monkeypatch.setattr(enhanced, "_actor_enhancers", {})
+    app = FastAPI()
+    app.include_router(enhanced.router)
+    prefix = "/v1/memories/enhance"
+    friday = {"X-Agent-Name":"friday","X-API-Key":"synthetic-enhancement-friday"}
+    intelx = {"X-Agent-Name":"intelx","X-API-Key":"synthetic-enhancement-intelx"}
+    payload = {"memory_id":"shared-id","content":"synthetic PRIVATE CONTENT A",
+               "namespace":"synthetic PRIVATE NAMESPACE A","scope":"private"}
+
+    with TestClient(app) as client:
+        for method, path, params in [
+            ("POST", "/score", payload), ("POST", "/consolidate", {}),
+            ("GET", "/ranking", {}), ("GET", "/provenance/shared-id", {}),
+            ("POST", "/record-access/shared-id", {}), ("GET", "/stats", {}),
+            ("POST", "/predict-importance", {"content":"synthetic","scope":"private"}),
+        ]:
+            assert client.request(method, prefix + path, params=params).status_code == 401
+        assert client.get(prefix + "/stats", headers={**friday,"X-Agent-Name":"intelx"}).status_code == 401
+        assert client.get(prefix + "/stats", headers={**friday,"X-API-Key":"synthetic-master"}).status_code == 401
+        assert client.get(prefix + "/stats", headers={**friday,"X-On-Behalf-Of":"intelx"}).status_code == 403
+        assert enhanced._actor_enhancers == {}
+
+        r = client.post(prefix + "/score", params=payload, headers=friday)
+        assert r.status_code == 200, r.text
+        assert r.json()["basis"] == enhanced.SCORE_BASIS
+        r = client.get(prefix + "/ranking", headers=friday)
+        assert [m["memory_id"] for m in r.json()["ranking"]] == ["shared-id"]
+        assert client.get(prefix + "/ranking", headers=intelx).json()["ranking"] == []
+        assert client.get(prefix + "/provenance/shared-id", headers=intelx).status_code == 404
+        assert client.post(prefix + "/record-access/shared-id", headers=intelx).status_code == 404
+        assert client.get(prefix + "/stats", headers=intelx).json()["total_accesses"] == 0
+        assert client.post(prefix + "/score", params={**payload,"content":"synthetic B"}, headers=intelx).status_code == 200
+
+        assert client.post(prefix + "/record-access/shared-id", headers=friday).status_code == 200
+        assert client.get(prefix + "/stats", headers=friday).json()["total_accesses"] == 1
+        assert client.get(prefix + "/stats", headers=intelx).json()["total_accesses"] == 0
+        for headers in (friday, intelx):
+            response = client.get(prefix + "/stats", headers=headers)
+            assert response.status_code == 200
+            for score in response.json()["most_accessed"]:
+                assert set(score) == {"memory_id","importance","access_count"}
+            assert "PRIVATE CONTENT" not in response.text
+            assert "PRIVATE NAMESPACE" not in response.text
+            provenance = client.get(prefix + "/provenance/shared-id", headers=headers).json()
+            assert provenance["provenance"] == []
+            assert provenance["stored_provenance_verified"] is False
+        assert client.post(prefix + "/consolidate", headers=friday).status_code == 501
+        assert client.get(prefix + "/ranking", params={"limit":101}, headers=friday).status_code == 422
+        assert client.get(prefix + "/ranking", params={"limit":-1}, headers=friday).status_code == 422
+    assert set(enhanced._actor_enhancers) == {"friday","intelx"}
+    for enhancer in enhanced._actor_enhancers.values():
+        for score in enhancer.memory_scores.values():
+            assert score.content == score.namespace == score.scope == ""
+
+
+def test_enhancement_route_cache_is_bounded(monkeypatch):
+    from fastapi.testclient import TestClient
+    from apps.api.routers import enhanced_memory as enhanced
+    from apps.api.dependencies import AGENT_API_KEY_ENV_VARS
+
+    for env_var in AGENT_API_KEY_ENV_VARS.values():
+        monkeypatch.setenv(env_var, "")
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-cache-friday")
+    monkeypatch.setenv("MEMORA_MASTER_KEY", "")
+    monkeypatch.setattr(enhanced, "_actor_enhancers", {})
+    monkeypatch.setattr(enhanced, "MAX_SCORES_PER_AGENT", 2)
+    monkeypatch.setattr(enhanced, "MAX_RECENT_ACCESSES", 2)
+    app = FastAPI()
+    app.include_router(enhanced.router)
+    headers = {"X-Agent-Name":"friday","X-API-Key":"synthetic-cache-friday"}
+    prefix = "/v1/memories/enhance"
+    with TestClient(app) as client:
+        for memory_id in ("one","two","three"):
+            response = client.post(prefix + "/score", params={
+                "memory_id":memory_id,"content":"dummy","namespace":"dummy","scope":"private"
+            }, headers=headers)
+            assert response.status_code == 200, response.text
+        assert client.get(prefix + "/provenance/one", headers=headers).status_code == 404
+        for _ in range(3):
+            assert client.post(prefix + "/record-access/two", headers=headers).status_code == 200
+        stats = client.get(prefix + "/stats", headers=headers).json()
+        assert stats["total_accesses"] == 3
+        assert stats["recent_accesses"] == 2
+        assert stats["most_accessed"][0]["memory_id"] == "two"
+    assert len(enhanced._actor_enhancers["friday"].memory_scores) == 2
+    assert len(enhanced._actor_enhancers["friday"].access_log) == 2

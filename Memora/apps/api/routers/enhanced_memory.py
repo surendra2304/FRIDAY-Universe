@@ -16,12 +16,16 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from apps.api.dependencies import get_db
+from apps.api.dependencies import AGENT_API_KEY_ENV_VARS, get_owner_search_actor
 
 router = APIRouter()
+
+MAX_SCORES_PER_AGENT = 512
+MAX_RECENT_ACCESSES = 100
+MAX_SCORE_CONTENT_LENGTH = 16_384
+SCORE_BASIS = "caller_submitted_process_local_score"
 
 
 @dataclass
@@ -55,6 +59,7 @@ class MemoryEnhancer:
         self.memory_scores: dict[str, MemoryScore] = {}
         self.access_log: list[dict] = []
         self.consolidation_history: list[ConsolidationResult] = []
+        self.total_accesses = 0
 
     def score_memory(
         self,
@@ -95,15 +100,20 @@ class MemoryEnhancer:
 
         score = MemoryScore(
             memory_id=memory_id,
-            content=content,
-            scope=scope,
-            namespace=namespace,
+            # Only metadata survives scoring; no caller text or namespace path.
+            content="",
+            scope="",
+            namespace="",
             importance=importance,
             access_count=access_count,
             last_accessed=last_accessed or time.time(),
             created_at=created_at or time.time(),
         )
 
+        # Refresh insertion position and bound the process-local score cache.
+        self.memory_scores.pop(memory_id, None)
+        if len(self.memory_scores) >= MAX_SCORES_PER_AGENT:
+            del self.memory_scores[next(iter(self.memory_scores))]
         self.memory_scores[memory_id] = score
         return score
 
@@ -222,7 +232,8 @@ class MemoryEnhancer:
         if not score:
             return []
 
-        return score.provenance or [memory_id]
+        # A caller-supplied identifier alone does not establish lineage.
+        return list(score.provenance)
 
     def add_provenance(self, memory_id: str, source: str) -> None:
         """Add a provenance entry to a memory."""
@@ -233,26 +244,28 @@ class MemoryEnhancer:
     def record_access(self, memory_id: str) -> None:
         """Record an access to a memory."""
         score = self.memory_scores.get(memory_id)
-        if score:
-            score.access_count += 1
-            score.last_accessed = time.time()
-
+        if score is None:
+            return
+        score.access_count += 1
+        score.last_accessed = time.time()
+        self.total_accesses += 1
         self.access_log.append({
             "memory_id": memory_id,
             "timestamp": time.time(),
         })
+        del self.access_log[:-MAX_RECENT_ACCESSES]
 
     def get_access_stats(self) -> dict[str, Any]:
-        """Get access statistics."""
-        if not self.access_log:
-            return {"total_accesses": 0}
-
-        recent = self.access_log[-100:]  # Last 100 accesses
-
+        """Get only metadata for this caller's process-local score cache."""
         return {
-            "total_accesses": len(self.access_log),
-            "recent_accesses": len(recent),
-            "most_accessed": self.get_memory_ranking(5),
+            "total_accesses": self.total_accesses,
+            "recent_accesses": len(self.access_log),
+            "most_accessed": [
+                _score_metadata(score)
+                for score in sorted(
+                    self.memory_scores.values(), key=lambda m: m.access_count, reverse=True
+                )[:5]
+            ],
         }
 
     def predict_memory_importance(
@@ -278,26 +291,48 @@ class MemoryEnhancer:
         return predicted
 
 
-# Module-level singleton
-memory_enhancer = MemoryEnhancer()
+# Caches contain scores, not authoritative stored memories. Only the finite
+# set of independently authenticated named agents can own an instance.
+_actor_enhancers: dict[str, MemoryEnhancer] = {}
+
+
+def _for_actor(actor: str) -> MemoryEnhancer:
+    if actor not in AGENT_API_KEY_ENV_VARS:
+        raise HTTPException(status_code=403, detail="Recognized agent identity required")
+    if actor not in _actor_enhancers:
+        _actor_enhancers[actor] = MemoryEnhancer()
+    return _actor_enhancers[actor]
+
+
+def _score_metadata(score: MemoryScore) -> dict[str, Any]:
+    return {
+        "memory_id": score.memory_id,
+        "importance": score.importance,
+        "access_count": score.access_count,
+    }
+
+
+def _get_existing_score(enhancer: MemoryEnhancer, memory_id: str) -> MemoryScore:
+    score = enhancer.memory_scores.get(memory_id)
+    if score is None:
+        raise HTTPException(status_code=404, detail="No caller-local score for this memory ID")
+    return score
 
 
 @router.post("/v1/memories/enhance/score")
 async def score_memory(
-    memory_id: str,
-    content: str,
-    scope: str,
-    namespace: str,
-    db: AsyncSession = Depends(get_db),
+    memory_id: str = Query(min_length=1, max_length=128),
+    content: str = Query(max_length=MAX_SCORE_CONTENT_LENGTH),
+    scope: str = Query(max_length=32),
+    namespace: str = Query(max_length=512),
+    actor: str = Depends(get_owner_search_actor),
 ):
-    """Score a memory for importance."""
-    score = memory_enhancer.score_memory(
-        memory_id=memory_id,
-        content=content,
-        scope=scope,
-        namespace=namespace,
+    """Score caller-supplied text, not a lookup of an authoritative memory."""
+    score = _for_actor(actor).score_memory(
+        memory_id=memory_id, content=content, scope=scope, namespace=namespace,
     )
-    return {"memory_id": memory_id, "importance": score.importance, "score_details": {
+    return {"memory_id": memory_id, "importance": score.importance, "basis": SCORE_BASIS,
+            "score_details": {
         "frequency": score.importance * 0.4,
         "recency": score.importance * 0.3,
         "length": score.importance * 0.1,
@@ -306,64 +341,59 @@ async def score_memory(
 
 
 @router.post("/v1/memories/enhance/consolidate")
-async def consolidate_memories(
-    db: AsyncSession = Depends(get_db),
-):
-    """Consolidate similar memories."""
-    # In production, query all memories
-    memories = []  # Would be fetched from DB
-    result = memory_enhancer.consolidate_memories(memories)
-    return {
-        "consolidation_id": result.consolidation_id,
-        "memories_merged": result.memories_merged,
-        "memories_deleted": result.memories_deleted,
-        "space_saved": result.space_saved,
-    }
+async def consolidate_memories(actor: str = Depends(get_owner_search_actor)):
+    """No authoritative consolidation path is implemented on this router."""
+    raise HTTPException(status_code=501, detail="Stored-memory consolidation unavailable")
 
 
 @router.get("/v1/memories/enhance/ranking")
-async def get_memory_ranking(limit: int = 20):
-    """Get top memories by importance."""
-    ranking = memory_enhancer.get_memory_ranking(limit)
-    return {
-        "ranking": [
-            {
-                "memory_id": m.memory_id,
-                "importance": m.importance,
-                "access_count": m.access_count,
-            }
-            for m in ranking
-        ],
-    }
+async def get_memory_ranking(
+    limit: int = Query(default=20, ge=1, le=100),
+    actor: str = Depends(get_owner_search_actor),
+):
+    """Rank only this caller's process-local score estimates."""
+    ranking = _for_actor(actor).get_memory_ranking(limit)
+    return {"ranking": [_score_metadata(m) for m in ranking], "basis": SCORE_BASIS}
 
 
 @router.get("/v1/memories/enhance/provenance/{memory_id}")
-async def get_memory_provenance(memory_id: str):
-    """Get the provenance chain for a memory."""
-    provenance = memory_enhancer.get_memory_provenance(memory_id)
-    return {"memory_id": memory_id, "provenance": provenance}
+async def get_memory_provenance(
+    memory_id: str = Path(min_length=1, max_length=128),
+    actor: str = Depends(get_owner_search_actor),
+):
+    """No authoritative stored lineage is attached to a caller-local score."""
+    enhancer = _for_actor(actor)
+    _get_existing_score(enhancer, memory_id)
+    provenance = enhancer.get_memory_provenance(memory_id)
+    return {"memory_id": memory_id, "provenance": provenance, "basis": SCORE_BASIS,
+            "stored_provenance_verified": False}
 
 
 @router.post("/v1/memories/enhance/record-access/{memory_id}")
-async def record_memory_access(memory_id: str):
-    """Record an access to a memory."""
-    memory_enhancer.record_access(memory_id)
-    return {"memory_id": memory_id, "status": "recorded"}
+async def record_memory_access(
+    memory_id: str = Path(min_length=1, max_length=128),
+    actor: str = Depends(get_owner_search_actor),
+):
+    """Count an access to an existing caller-local score."""
+    enhancer = _for_actor(actor)
+    _get_existing_score(enhancer, memory_id)
+    enhancer.record_access(memory_id)
+    return {"memory_id": memory_id, "status": "recorded", "basis": SCORE_BASIS}
 
 
 @router.get("/v1/memories/enhance/stats")
-async def get_memory_stats():
-    """Get memory access statistics."""
-    stats = memory_enhancer.get_access_stats()
-    return stats
+async def get_memory_stats(actor: str = Depends(get_owner_search_actor)):
+    """Get access metadata belonging to this authenticated caller only."""
+    return {**_for_actor(actor).get_access_stats(), "basis": SCORE_BASIS}
 
 
 @router.post("/v1/memories/enhance/predict-importance")
 async def predict_memory_importance(
-    content: str,
-    scope: str,
-    predicted_accesses: int = 0,
+    content: str = Query(max_length=MAX_SCORE_CONTENT_LENGTH),
+    scope: str = Query(max_length=32),
+    predicted_accesses: int = Query(default=0, ge=0, le=1_000_000),
+    actor: str = Depends(get_owner_search_actor),
 ):
-    """Predict memory importance before storing."""
-    predicted = memory_enhancer.predict_memory_importance(content, scope, predicted_accesses)
-    return {"predicted_importance": predicted, "content_length": len(content)}
+    """Predict importance without storing or returning input text."""
+    predicted = _for_actor(actor).predict_memory_importance(content, scope, predicted_accesses)
+    return {"predicted_importance": predicted, "content_length": len(content), "basis": SCORE_BASIS}
