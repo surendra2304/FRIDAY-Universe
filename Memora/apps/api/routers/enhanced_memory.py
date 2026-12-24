@@ -16,11 +16,34 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.dependencies import AGENT_API_KEY_ENV_VARS, get_owner_search_actor
 
-router = APIRouter()
+class _PrivateInputRoute(APIRoute):
+    """Reject old URL inputs and never echo validation input in responses."""
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+        private_input = self.path.endswith(("/enhance/score", "/enhance/predict-importance"))
+
+        async def handler(request: Request):
+            if private_input and request.query_params:
+                # Do not copy, inspect or log query values. Older clients must
+                # migrate to the JSON body before sending private text.
+                raise HTTPException(status_code=422, detail="Use a JSON body, not URL query parameters")
+            try:
+                return await original(request)
+            except RequestValidationError:
+                # FastAPI's default error includes the raw invalid input.
+                raise HTTPException(status_code=422, detail="Invalid enhancement request") from None
+        return handler
+
+
+router = APIRouter(route_class=_PrivateInputRoute)
 
 MAX_SCORES_PER_AGENT = 512
 MAX_RECENT_ACCESSES = 100
@@ -41,6 +64,7 @@ class MemoryScore:
     created_at: float = 0.0
     similarity: float = 0.0
     provenance: list[str] = field(default_factory=list)
+    score_details: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,12 +115,14 @@ class MemoryEnhancer:
         scope_score = scope_weights.get(scope.lower(), 0.5)
 
         # Combined importance
-        importance = (
-            frequency_score * 0.4 +
-            recency_score * 0.3 +
-            length_score * 0.1 +
-            scope_score * 0.2
-        )
+        # Actual weighted contributions; these sum to the importance score.
+        score_details = {
+            "frequency": frequency_score * 0.4,
+            "recency": recency_score * 0.3,
+            "length": length_score * 0.1,
+            "scope": scope_score * 0.2,
+        }
+        importance = sum(score_details.values())
 
         score = MemoryScore(
             memory_id=memory_id,
@@ -105,8 +131,10 @@ class MemoryEnhancer:
             scope="",
             namespace="",
             importance=importance,
+            score_details=score_details,
             access_count=access_count,
-            last_accessed=last_accessed or time.time(),
+            # No timestamp may be invented for a never-observed access.
+            last_accessed=last_accessed,
             created_at=created_at or time.time(),
         )
 
@@ -319,25 +347,38 @@ def _get_existing_score(enhancer: MemoryEnhancer, memory_id: str) -> MemoryScore
     return score
 
 
+class ScoreRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    memory_id: str = Field(min_length=1, max_length=128)
+    content: str = Field(max_length=MAX_SCORE_CONTENT_LENGTH)
+    scope: str = Field(max_length=32)
+    namespace: str = Field(max_length=512)
+
+
+class PredictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    content: str = Field(max_length=MAX_SCORE_CONTENT_LENGTH)
+    scope: str = Field(max_length=32)
+    predicted_accesses: int = Field(default=0, ge=0, le=1_000_000)
+
+
 @router.post("/v1/memories/enhance/score")
 async def score_memory(
-    memory_id: str = Query(min_length=1, max_length=128),
-    content: str = Query(max_length=MAX_SCORE_CONTENT_LENGTH),
-    scope: str = Query(max_length=32),
-    namespace: str = Query(max_length=512),
+    request: ScoreRequest,
     actor: str = Depends(get_owner_search_actor),
 ):
-    """Score caller-supplied text, not a lookup of an authoritative memory."""
-    score = _for_actor(actor).score_memory(
-        memory_id=memory_id, content=content, scope=scope, namespace=namespace,
+    """Score caller-supplied text from a JSON body, without storing it."""
+    enhancer = _for_actor(actor)
+    existing = enhancer.memory_scores.get(request.memory_id)
+    score = enhancer.score_memory(
+        memory_id=request.memory_id, content=request.content, scope=request.scope,
+        namespace=request.namespace,
+        access_count=existing.access_count if existing else 0,
+        last_accessed=existing.last_accessed if existing else 0.0,
+        created_at=existing.created_at if existing else 0.0,
     )
-    return {"memory_id": memory_id, "importance": score.importance, "basis": SCORE_BASIS,
-            "score_details": {
-        "frequency": score.importance * 0.4,
-        "recency": score.importance * 0.3,
-        "length": score.importance * 0.1,
-        "scope": score.importance * 0.2,
-    }}
+    return {"memory_id": request.memory_id, "importance": score.importance, "basis": SCORE_BASIS,
+            "score_details": dict(score.score_details)}
 
 
 @router.post("/v1/memories/enhance/consolidate")
@@ -389,11 +430,12 @@ async def get_memory_stats(actor: str = Depends(get_owner_search_actor)):
 
 @router.post("/v1/memories/enhance/predict-importance")
 async def predict_memory_importance(
-    content: str = Query(max_length=MAX_SCORE_CONTENT_LENGTH),
-    scope: str = Query(max_length=32),
-    predicted_accesses: int = Query(default=0, ge=0, le=1_000_000),
+    request: PredictRequest,
     actor: str = Depends(get_owner_search_actor),
 ):
-    """Predict importance without storing or returning input text."""
-    predicted = _for_actor(actor).predict_memory_importance(content, scope, predicted_accesses)
-    return {"predicted_importance": predicted, "content_length": len(content), "basis": SCORE_BASIS}
+    """Predict importance from a JSON body without storing or returning text."""
+    predicted = _for_actor(actor).predict_memory_importance(
+        request.content, request.scope, request.predicted_accesses
+    )
+    return {"predicted_importance": predicted, "content_length": len(request.content),
+            "basis": SCORE_BASIS}

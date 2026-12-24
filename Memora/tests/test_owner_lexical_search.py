@@ -415,24 +415,35 @@ def test_enhancement_routes_scope_scores_to_named_agents_and_discard_content(mon
             ("POST", "/record-access/shared-id", {}), ("GET", "/stats", {}),
             ("POST", "/predict-importance", {"content":"synthetic","scope":"private"}),
         ]:
-            assert client.request(method, prefix + path, params=params).status_code == 401
+            assert client.request(method, prefix + path, json=params if method == "POST" else None).status_code == 401
         assert client.get(prefix + "/stats", headers={**friday,"X-Agent-Name":"intelx"}).status_code == 401
         assert client.get(prefix + "/stats", headers={**friday,"X-API-Key":"synthetic-master"}).status_code == 401
         assert client.get(prefix + "/stats", headers={**friday,"X-On-Behalf-Of":"intelx"}).status_code == 403
         assert enhanced._actor_enhancers == {}
 
-        r = client.post(prefix + "/score", params=payload, headers=friday)
+        r = client.post(prefix + "/score", json=payload, headers=friday)
         assert r.status_code == 200, r.text
         assert r.json()["basis"] == enhanced.SCORE_BASIS
+        score = r.json()["score_details"]
+        assert score["frequency"] == 0
+        assert score["recency"] == pytest.approx(.15)
+        assert score["scope"] == pytest.approx(.1)
+        assert score["length"] == pytest.approx(len(payload["content"]) / 1000 * .1)
+        assert r.json()["importance"] == pytest.approx(sum(score.values()))
+        assert enhanced._actor_enhancers["friday"].memory_scores["shared-id"].last_accessed == 0
         r = client.get(prefix + "/ranking", headers=friday)
         assert [m["memory_id"] for m in r.json()["ranking"]] == ["shared-id"]
         assert client.get(prefix + "/ranking", headers=intelx).json()["ranking"] == []
         assert client.get(prefix + "/provenance/shared-id", headers=intelx).status_code == 404
         assert client.post(prefix + "/record-access/shared-id", headers=intelx).status_code == 404
         assert client.get(prefix + "/stats", headers=intelx).json()["total_accesses"] == 0
-        assert client.post(prefix + "/score", params={**payload,"content":"synthetic B"}, headers=intelx).status_code == 200
+        assert client.post(prefix + "/score", json={**payload,"content":"synthetic B"}, headers=intelx).status_code == 200
 
         assert client.post(prefix + "/record-access/shared-id", headers=friday).status_code == 200
+        rescored = client.post(prefix + "/score", json=payload, headers=friday).json()
+        assert rescored["score_details"]["frequency"] == pytest.approx(.04)
+        assert rescored["score_details"]["recency"] == pytest.approx(.3, abs=1e-5)
+        assert rescored["importance"] == pytest.approx(sum(rescored["score_details"].values()))
         assert client.get(prefix + "/stats", headers=friday).json()["total_accesses"] == 1
         assert client.get(prefix + "/stats", headers=intelx).json()["total_accesses"] == 0
         for headers in (friday, intelx):
@@ -472,7 +483,7 @@ def test_enhancement_route_cache_is_bounded(monkeypatch):
     prefix = "/v1/memories/enhance"
     with TestClient(app) as client:
         for memory_id in ("one","two","three"):
-            response = client.post(prefix + "/score", params={
+            response = client.post(prefix + "/score", json={
                 "memory_id":memory_id,"content":"dummy","namespace":"dummy","scope":"private"
             }, headers=headers)
             assert response.status_code == 200, response.text
@@ -485,3 +496,39 @@ def test_enhancement_route_cache_is_bounded(monkeypatch):
         assert stats["most_accessed"][0]["memory_id"] == "two"
     assert len(enhanced._actor_enhancers["friday"].memory_scores) == 2
     assert len(enhanced._actor_enhancers["friday"].access_log) == 2
+
+
+def test_enhancement_private_inputs_require_json_and_do_not_echo_invalid_values(monkeypatch):
+    from fastapi.testclient import TestClient
+    from apps.api.routers import enhanced_memory as enhanced
+    from apps.api.dependencies import AGENT_API_KEY_ENV_VARS
+
+    for env_var in AGENT_API_KEY_ENV_VARS.values():
+        monkeypatch.setenv(env_var, "")
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-private-friday")
+    monkeypatch.setenv("MEMORA_MASTER_KEY", "")
+    monkeypatch.setattr(enhanced, "_actor_enhancers", {})
+    app = FastAPI()
+    app.include_router(enhanced.router)
+    headers = {"X-Agent-Name":"friday","X-API-Key":"synthetic-private-friday"}
+    prefix = "/v1/memories/enhance"
+    secret = "PRIVATE_SYNTHETIC_SENTINEL"
+    score_payload = {"memory_id":"score","content":secret,"namespace":secret,"scope":"private"}
+    prediction_payload = {"content":secret,"scope":"private","predicted_accesses":0}
+    with TestClient(app) as client:
+        for path, payload in [("/score", score_payload), ("/predict-importance", prediction_payload)]:
+            for body in (None, payload):
+                response = client.post(prefix + path, headers=headers, params=payload, json=body)
+                assert response.status_code == 422
+                assert response.json()["detail"] == "Use a JSON body, not URL query parameters"
+                assert secret not in response.text
+            response = client.post(prefix + path, headers=headers, json={**payload, "content":[secret]})
+            assert response.status_code == 422
+            assert response.json()["detail"] == "Invalid enhancement request"
+            assert secret not in response.text
+        assert enhanced._actor_enhancers == {}
+        response = client.post(prefix + "/predict-importance", headers=headers, json=prediction_payload)
+        assert response.status_code == 200, response.text
+        assert secret not in response.text
+        assert response.json()["content_length"] == len(secret)
+        assert enhanced._actor_enhancers["friday"].memory_scores == {}
