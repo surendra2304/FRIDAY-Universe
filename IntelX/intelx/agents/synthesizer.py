@@ -107,13 +107,26 @@ class DraftReport(BaseModel):
 
 
 class SynthesisResult(BaseModel):
-    """Complete synthesized research outcome with rendered report and artifact records."""
+    """Complete synthesized research outcome with rendered report and artifact records.
+
+    UTP-036 receipt fields: ``synthesis_state`` is "synthesized",
+    "unsynthesized" (provider failed; findings are extractive excerpts,
+    not a verified answer), or "insufficient_evidence".
+    ``verified_claim_ids`` is what downstream may treat as newly verified
+    — always empty unless synthesis actually ran. ``raw_findings``
+    retains every draft/excerpt finding with its original source IDs,
+    and ``unverified_findings`` the partition excluded from ``findings``.
+    """
 
     executive_summary: str
     findings: list[DraftFinding] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
     report_markdown: str = ""
     overall_confidence_label: str = "Moderate"
+    synthesis_state: str = "synthesized"
+    verified_claim_ids: list[str] = Field(default_factory=list)
+    raw_findings: list[dict[str, Any]] = Field(default_factory=list)
+    unverified_findings: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class SynthesizerAgent(BaseAgent):
@@ -631,10 +644,62 @@ class SynthesizerAgent(BaseAgent):
                     )
                 await session.commit()
 
+        # UTP-036: downstream findings are the grounded partition only —
+        # an unsupported draft finding must not ride along as verified.
+        # On synthesis failure the excerpt findings are retained for the
+        # receipt, but the state is explicitly unsynthesized and no
+        # claim is newly verified downstream.
+        if synthesis_failed:
+            synthesis_state = "unsynthesized"
+        elif not claims:
+            synthesis_state = "insufficient_evidence"
+        else:
+            synthesis_state = "synthesized"
+        result_findings = [
+            DraftFinding(
+                statement=gf.get("statement") or gf.get("conclusion") or "",
+                confidence=max(0.05, min(0.95, float(gf.get("confidence", 0.8) or 0.8))),
+                confidence_label=gf.get("confidence_label") or "Moderate",
+                claim_ids=list(gf.get("claim_ids") or []),
+            )
+            for gf in grounded_findings
+        ]
+        verified_claim_ids: list[str] = []
+        if synthesis_state == "synthesized":
+            for gf in grounded_findings:
+                for cid in gf.get("claim_ids") or []:
+                    if cid in claims_by_id and cid not in verified_claim_ids:
+                        verified_claim_ids.append(cid)
+        raw_findings = []
+        for f in draft.key_findings:
+            source_ids = []
+            for cid in f.claim_ids:
+                claim = claims_by_id.get(cid)
+                sid = getattr(claim, "source_id", None) or (
+                    claim.get("source_id") if isinstance(claim, dict) else None
+                )
+                if sid and sid not in source_ids:
+                    source_ids.append(sid)
+            raw_findings.append(
+                {
+                    "statement": f.statement,
+                    "confidence": f.confidence,
+                    "claim_ids": list(f.claim_ids),
+                    "source_ids": source_ids,
+                }
+            )
+        normalized_unverified = [
+            {**uf, "statement": uf.get("statement") or uf.get("conclusion") or ""}
+            for uf in unverified_findings
+        ]
         return SynthesisResult(
-            executive_summary=draft.executive_answer,
-            findings=draft.key_findings,
+            executive_summary=clean_exec_answer,
+            findings=result_findings,
             gaps=draft.gaps,
             report_markdown=report_md,
             overall_confidence_label=overall_conf_label,
+            synthesis_state=synthesis_state,
+            verified_claim_ids=verified_claim_ids,
+            raw_findings=raw_findings,
+            unverified_findings=normalized_unverified,
         )
