@@ -35,8 +35,15 @@ def scoped_vector_recall(
     malformed hit list is ``ok=False`` with a named error, so an
     outage can never masquerade as a successful empty recall.
     """
-    authorized = {i for i in authorized_ids if isinstance(i, str) and i}
-    hidden = {i for i in hidden_ids if isinstance(i, str) and i}
+    if isinstance(authorized_ids, (str, bytes)) or isinstance(hidden_ids, (str, bytes)):
+        return ScopedRecallResult(ok=False, error="invalid_id_collection")
+    try:
+        authorized = {i.strip() for i in authorized_ids
+                      if isinstance(i, str) and i.strip()}
+        hidden = {i.strip() for i in hidden_ids
+                  if isinstance(i, str) and i.strip()}
+    except TypeError:
+        return ScopedRecallResult(ok=False, error="invalid_id_collection")
     try:
         hits = backend()
     except Exception as exc:  # outage must not read as green
@@ -51,7 +58,12 @@ def scoped_vector_recall(
     try:
         for hit in hits:
             hit_id = hit.get("id") if isinstance(hit, Mapping) else None
-            if not isinstance(hit_id, str) or not hit_id:
+            if not isinstance(hit_id, str) or not hit_id.strip():
+                return ScopedRecallResult(
+                    ok=False, error="backend_malformed_hit"
+                )
+            hit_id = hit_id.strip()
+            if False:
                 return ScopedRecallResult(
                     ok=False, error="backend_malformed_hit"
                 )
