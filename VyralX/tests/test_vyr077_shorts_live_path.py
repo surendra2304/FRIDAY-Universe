@@ -381,3 +381,37 @@ def test_review_recheck_rejects_changed_bytes_against_original_receipt(approved_
     target.write_bytes(b"changed synthetic review data")
     with pytest.raises(lp.LivePathError):
         lp.verify_factory_review_artifact(result["review_receipt"], expected_receipt_sha256=result["review_receipt_sha256"])
+
+
+@pytest.mark.parametrize("mode", ["source_revoked", "bed_revoked", "grant_changed", "manifest_removed"])
+def test_factory_revoked_in_flight_never_issues_review_artifact(approved_factory, mode):
+    from pathlib import Path
+    s = approved_factory
+    final = Path(s.plan["destination"])
+
+    def render_then_change_approval(source, destination, preset, **kwargs):
+        destination = Path(destination)
+        destination.write_bytes(b"opaque render fixture")
+        if mode == "source_revoked":
+            s.row["owner_reviewed"] = False
+            s.save()
+        elif mode == "bed_revoked":
+            s.row["existing_music_bed"]["source_audio_authorized"] = False
+            s.save()
+        elif mode == "grant_changed":
+            s.row["sha256"] = "0" * 64
+            s.save()
+        else:
+            s.manifest.unlink()
+        return str(destination)
+
+    s.render.side_effect = render_then_change_approval
+    with pytest.raises(lp.LivePathError, match="no review receipt issued"):
+        lp.execute_render_plan(s.plan, data_root=s.root)
+    assert s.render.call_count == 1
+    s.synth.assert_not_called()
+    assert not final.exists()
+    assert not final.with_suffix(".srt").exists()
+    assert not final.with_suffix(".ass").exists()
+    assert not final.with_suffix(".review.json").exists()
+    assert not list(s.renders.glob(".vyralx-review-*"))

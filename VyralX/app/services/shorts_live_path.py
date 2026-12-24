@@ -472,6 +472,10 @@ def execute_render_plan(
                     str(source_copy), staged_video, plan["preset"], **kwargs)
                 if Path(out).absolute() != staged_video:
                     raise ValueError("renderer returned a different artifact")
+                # A review render may take minutes. Do not issue a receipt if
+                # the owner revoked or replaced the exact source/bed grant meanwhile.
+                if _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings) != pair:
+                    raise ValueError("owner-approved source or music authorization changed during render")
                 artifact = _file_receipt(staged_video)
                 receipt = {
                     "version": 1,
