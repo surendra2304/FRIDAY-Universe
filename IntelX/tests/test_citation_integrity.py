@@ -6,6 +6,8 @@ behaviour: findings without a mechanically verified claim must be labelled
 as inference, never presented as fact.
 """
 
+import unittest
+
 from intelx.core.citation_integrity import (
     audit_finding,
     check_claim,
@@ -227,3 +229,67 @@ def test_label_unbacked_findings():
     assert "- No verifiable key findings established" in labelled
     assert "- A bullet outside the findings section without citations" in labelled
     assert labelled.count("[Inference]") == 2
+
+
+def corpus():
+    quote = "The project launched a public beta."
+    claim = {"id": "claim", "source_id": "source", "document_id": "document",
+             "chunk_id": "chunk", "text": quote, "quote": quote,
+             "span_start": 0, "span_end": len(quote),
+             "origin": "EXTRACTED", "status": "ACTIVE"}
+    source = {"id": "source", "retrieved_at": "2026-01-01T00:00:00Z"}
+    document = {"id": "document", "source_id": "source", "text": quote}
+    chunk = {"id": "chunk", "document_id": "document", "start_char": 0,
+             "end_char": len(quote), "text": quote}
+    return claim, source, document, chunk
+
+
+class ExplicitClaimProvenanceTests(unittest.TestCase):
+    def test_missing_unknown_origin_never_grounds(self):
+        for origin in (None, "", "UNKNOWN", "GENERATED", 123, False):
+            with self.subTest(origin=origin):
+                claim, source, document, chunk = corpus()
+                claim["origin"] = origin
+                result = check_claim(claim, source, document, chunk)
+                self.assertFalse(result.grounding_ok)
+                self.assertFalse(result.is_inference)
+                self.assertIn("claim origin is missing or unrecognized", result.failures)
+        claim, source, document, chunk = corpus()
+        del claim["origin"]
+        self.assertFalse(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_missing_unknown_status_never_grounds(self):
+        for status in (None, "", "UNKNOWN", "REJECTED", False):
+            with self.subTest(status=status):
+                claim, source, document, chunk = corpus()
+                claim["status"] = status
+                result = check_claim(claim, source, document, chunk)
+                self.assertFalse(result.grounding_ok)
+                self.assertFalse(result.status_ok)
+        claim, source, document, chunk = corpus()
+        del claim["status"]
+        self.assertFalse(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_known_extraction_active_and_verified_remain_grounded(self):
+        for status in ("ACTIVE", "VERIFIED", "active"):
+            with self.subTest(status=status):
+                claim, source, document, chunk = corpus()
+                claim["status"] = status
+                self.assertTrue(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_inferred_claim_remains_inference_only(self):
+        claim, source, document, chunk = corpus()
+        claim["origin"] = "INFERRED"
+        result = check_claim(claim, source, document, chunk)
+        self.assertTrue(result.is_inference)
+        self.assertFalse(result.grounding_ok)
+        support = audit_finding({"claim_ids": ["claim"]}, {"claim": claim}, {"claim": result})
+        self.assertEqual(support.verdict, "inference_only")
+
+    def test_invalid_origin_does_not_promote_finding(self):
+        claim, source, document, chunk = corpus()
+        claim["origin"] = "UNKNOWN"
+        integrity = check_claims([claim], {"source": source}, {"document": document}, {"chunk": chunk})
+        support = audit_finding({"claim_ids": ["claim"]}, {"claim": claim}, integrity)
+        self.assertNotEqual(support.verdict, "grounded")
+        self.assertIn("claim origin is missing or unrecognized", support.reasons)
