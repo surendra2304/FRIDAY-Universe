@@ -20,6 +20,7 @@ Strict Guarantees:
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import uuid
@@ -1509,22 +1510,89 @@ def _select_best_suitable(
     return record
 
 
+# This bounded, process-local evidence is not a provider health probe and
+# does not claim current activity. Only a non-cache, complete chat response
+# from the exact configured provider/model pair is recorded.
+_CATALOGUE_OBSERVATION_WINDOW_SECONDS = 6 * 3600
+_CATALOGUE_COMPLETED_AT: dict[str, float] = {}
+
+
+def _observe_catalogue_completion(result: UnifiedExecutionResponse, *, now: float | None = None) -> None:
+    model = (result.model_used or "").lower()
+    expected = _CATALOG_PROVIDERS.get(model)
+    usage = result.token_usage or {}
+    output = usage.get("completion_tokens")
+    stamp = time.time() if now is None else now
+    if (
+        expected is None or result.provider_used != expected
+        or (result.served_by_provider is not None and result.served_by_provider != expected)
+        or result.degraded or result.status != "success" or result.finish_reason != "stop"
+        or not isinstance(result.content, str) or not result.content.strip()
+        or type(output) is not int or output <= 0
+        or not math.isfinite(stamp)
+    ):
+        return
+    _CATALOGUE_COMPLETED_AT[model] = stamp
+
+
+def configured_catalogue_rows(*, now: float | None = None) -> list[dict[str, Any]]:
+    """Read the routing catalogue and local completed-response observations only."""
+    at = time.time() if now is None else now
+    entries = list(MODEL_CATALOG)
+    seen = {entry["id"].lower() for entry in entries} | {"auto"}
+    for entry in custom_catalog_entries():
+        key = entry["id"].lower()
+        if key not in seen:
+            entries.append(entry)
+            seen.add(key)
+    rows = []
+    for entry in entries:
+        model = entry["id"].lower()
+        builtin = model in _CATALOG_PROVIDERS
+        stamp = _CATALOGUE_COMPLETED_AT.get(model) if builtin else None
+        recent = (stamp is not None and math.isfinite(stamp)
+                  and 0 <= at - stamp <= _CATALOGUE_OBSERVATION_WINDOW_SECONDS)
+        rows.append({
+            **entry,
+            "kind": "configured_model",
+            "catalogue_evidence": "configured_routing_catalogue" if builtin else "configured_custom_route",
+            "completion_evidence": {
+                "status": "recent_completed_response_observed" if recent else "unverified",
+                "observed_at": datetime.fromtimestamp(stamp, timezone.utc).isoformat() if recent else None,
+                "source": "process_local_nonstream_chat_completion",
+                "window_seconds": _CATALOGUE_OBSERVATION_WINDOW_SECONDS,
+                "current_activity": None,
+            },
+        })
+    return rows
+
+
+def configured_catalogue_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "catalogue_evidence": "local_configuration",
+        "configured_model_count": len(rows),
+        "models_with_recent_completed_response": sum(
+            entry["completion_evidence"]["status"] == "recent_completed_response_observed" for entry in rows
+        ),
+        "current_active_model_count": None,
+        "observation_scope": "process_local_nonstream_chat_completion",
+        "observation_window_seconds": _CATALOGUE_OBSERVATION_WINDOW_SECONDS,
+    }
+
+
 @v1_router.get("/models", status_code=status.HTTP_200_OK)
 async def list_models() -> dict[str, Any]:
-    """OpenAI-compatible models catalog listing available gateway models."""
+    """OpenAI-compatible configured catalogue, not a claim of presently active models."""
+    rows = configured_catalogue_rows()
     configured_models = [
-        {"id": entry["id"], "object": "model", "owned_by": entry["owned_by"], "permission": []}
-        for entry in MODEL_CATALOG
+        {"id": entry["id"], "object": "model", "owned_by": entry["owned_by"], "permission": [],
+         "kind": entry["kind"], "catalogue_evidence": entry["catalogue_evidence"],
+         "completion_evidence": entry["completion_evidence"]}
+        for entry in rows
     ]
-    # TASK-IG-INF-02: operator-configured custom endpoint models are
-    # listed too (owned_by "custom:<name>") so clients can discover the
-    # routes this deployment actually offers.
-    for entry in custom_catalog_entries():
-        configured_models.append(
-            {"id": entry["id"], "object": "model", "owned_by": entry["owned_by"], "permission": []}
-        )
-    configured_models.append({"id": "auto", "object": "model", "owned_by": "inference", "permission": []})
-    return {"object": "list", "data": configured_models}
+    configured_models.append({"id": "auto", "object": "model", "owned_by": "inference",
+                              "permission": [], "kind": "routing_selector"})
+    return {"object": "list", "data": configured_models, "metadata": configured_catalogue_summary(rows)}
 
 
 @v1_router.post("/chat/completions")
@@ -2007,6 +2075,7 @@ async def chat_completions(req: ChatCompletionRequest):
         provenance["context_window"] = auto_fit["context_window"]
         provenance["context_overflow"] = auto_fit["context_overflow"]
         provenance["fit_selected_model"] = auto_fit["model"]
+    _observe_catalogue_completion(res)
     return body
 
 
