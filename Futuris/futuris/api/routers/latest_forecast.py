@@ -174,6 +174,9 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         and issued <= current and issued < expiry
         and prediction is not None and lower is not None and upper is not None
         and lower <= prediction <= upper and seconds is not None and seconds > 0
+        # The expiry is the end of this forecast horizon, not an independent
+        # arbitrary timestamp. Inconsistent persisted timing is not evidence.
+        and math.isclose(seconds, (expiry - issued).total_seconds(), rel_tol=0.0, abs_tol=1e-6)
         and (row["probability"] is None or (probability is not None and 0.0 <= probability <= 1.0))
     )
     if probability is not None and not 0.0 <= probability <= 1.0:
