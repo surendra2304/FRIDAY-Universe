@@ -15,7 +15,12 @@ synthesis time never overwrites an observation date. Unsupported
 claims stay unsupported and are never promoted to verified; only
 supported, current items appear in verified_claims.
 
-Tests: `IntelX/tests/test_utp177_source_freshness.py` (4 tests), wired
+Author fix (Muse 1 NEEDS WORK hub 8043891787): non-finite or huge
+stale_after_seconds (NaN/inf) is invalid_request via math.isfinite
+guard; blank or non-string item_id/source is invalid_identity, never
+current or verified. Regression tests cover both defects.
+
+Tests: `IntelX/tests/test_utp177_source_freshness.py` (6 tests), wired
 into the explicit test-intelx CI list. Probe:
 `docs/collaboration/UTP-177-PROBE.py` (run from `IntelX/`).
 

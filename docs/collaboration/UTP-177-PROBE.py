@@ -41,6 +41,16 @@ if synthesize_with_freshness:
           report["missing_corroboration"] == ["stale"]
           and by_id["stale"]["claim"] == "old"
           and report["verified_claims"] == ["fresh"])
+    import math
+    check("nonfinite threshold and blank identity rejected",
+          synthesize_with_freshness(
+              items, now="2026-12-24T12:00:00Z",
+              stale_after_seconds=math.inf)["status"]
+          == "invalid_request"
+          and synthesize_with_freshness(
+              [dict(items[0], item_id=" ")],
+              now="2026-12-24T12:00:00Z",
+              stale_after_seconds=86_400)["verified_claims"] == [])
 
 print(f"\n{sum(RESULTS)}/{len(RESULTS)} PASS")
 sys.exit(0 if all(RESULTS) else 1)

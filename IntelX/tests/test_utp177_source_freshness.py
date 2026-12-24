@@ -1,5 +1,7 @@
 """UTP-177: per-item source freshness in a mixed result."""
 
+import math
+
 from intelx.feed.source_freshness import synthesize_with_freshness
 
 NOW = "2026-12-24T12:00:00Z"
@@ -65,3 +67,29 @@ def test_clock_move_and_invalid_inputs_never_fabricate_freshness():
     assert synthesize_with_freshness(
         ITEMS, now="junk", stale_after_seconds=10)["status"] == \
         "invalid_request"
+
+
+def test_nonfinite_threshold_is_invalid_request():
+    old = [{"item_id": "old", "claim": "c", "source": "s",
+            "observed_at": "2020-01-01T00:00:00Z",
+            "retrieved_at": "2020-01-01T00:01:00Z",
+            "supported": True, "refresh_status": "available"}]
+    for threshold in (math.nan, math.inf, -math.inf, 10 ** 400, True, 0):
+        report = synthesize_with_freshness(
+            old, now=NOW, stale_after_seconds=threshold)
+        assert report["status"] == "invalid_request"
+        assert report["verified_claims"] == []
+
+
+def test_blank_or_unhashable_identity_never_verified():
+    base = {"claim": "c", "observed_at": "2026-12-24T11:30:00Z",
+            "retrieved_at": "2026-12-24T11:31:00Z",
+            "supported": True, "refresh_status": "available"}
+    bad = [dict(base, item_id=" ", source="s"),
+           dict(base, item_id="x", source=" "),
+           dict(base, item_id=[], source="s"),
+           dict(base, item_id="x", source=None)]
+    report = _report(bad)
+    assert all(i["freshness"] == "unknown" for i in report["items"])
+    assert all(i["verified"] is False for i in report["items"])
+    assert report["verified_claims"] == []

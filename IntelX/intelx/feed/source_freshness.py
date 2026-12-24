@@ -10,6 +10,7 @@ never promoted to verified; missing corroboration is explicit.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional
 
@@ -35,9 +36,14 @@ def synthesize_with_freshness(
 ) -> dict[str, Any]:
     """Label every cited item with its own freshness and reliability."""
     now_dt = _parse_time(now)
-    if now_dt is None or isinstance(stale_after_seconds, bool) \
-            or not isinstance(stale_after_seconds, (int, float)) \
-            or stale_after_seconds <= 0:
+    try:
+        threshold_ok = isinstance(stale_after_seconds, (int, float)) \
+            and not isinstance(stale_after_seconds, bool) \
+            and math.isfinite(stale_after_seconds) \
+            and stale_after_seconds > 0
+    except OverflowError:
+        threshold_ok = False
+    if now_dt is None or not threshold_ok:
         return {"status": "invalid_request", "items": [],
                 "mixed_freshness": False, "missing_corroboration": [],
                 "verified_claims": []}
@@ -53,6 +59,16 @@ def synthesize_with_freshness(
                              "corroboration": "missing",
                              "verified": False,
                              "reason": "invalid_item"})
+            continue
+        if not isinstance(item.get("item_id"), str) \
+                or not item["item_id"].strip() \
+                or not isinstance(item.get("source"), str) \
+                or not item["source"].strip():
+            labelled.append({"item_id": None, "freshness": "unknown",
+                             "reliability": "unsupported",
+                             "corroboration": "missing",
+                             "verified": False,
+                             "reason": "invalid_identity"})
             continue
         observed_raw = item.get("observed_at")
         observed = _parse_time(observed_raw)
