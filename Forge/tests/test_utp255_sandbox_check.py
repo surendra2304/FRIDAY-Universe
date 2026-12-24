@@ -59,3 +59,33 @@ def test_missing_manifest_and_digest_mismatch_denied():
                                allowed_roots=["fixture-root"],
                                segments=SEGMENTS)
     assert r["reason"] == "digest_mismatch"
+
+
+def test_whitespace_roots_and_files_denied():
+    for over, allowed in (
+            ({"local_roots": ["  "]}, ["  "]),
+            ({"files": ["  "]}, ["fixture-root"]),
+            ({"local_roots": ["fixture-root", " "]}, ["fixture-root"])):
+        r = check_sandbox_manifest(_manifest(**over),
+                                   allowed_roots=allowed,
+                                   segments=SEGMENTS)
+        assert r["status"] == "denied", over
+        assert r["proof"] is None
+
+
+def test_non_bytes_segments_typed_denial_never_crash():
+    for bad in (["alpha-segment", "beta-segment"], [SEGMENTS[0], 7],
+                [SEGMENTS[0], None], "alpha-segment"):
+        r = check_sandbox_manifest(_manifest(),
+                                   allowed_roots=["fixture-root"],
+                                   segments=bad)
+        assert r["status"] == "denied", bad
+        assert r["reason"] in ("invalid_segment", "missing_segments")
+
+
+def test_generator_roots_materialized_in_proof():
+    r = check_sandbox_manifest(
+        _manifest(local_roots=(x for x in ["fixture-root"])),
+        allowed_roots=(x for x in ["fixture-root"]), segments=SEGMENTS)
+    assert r["status"] == "verified_static_fixture"
+    assert r["proof"]["local_roots"] == ["fixture-root"]
