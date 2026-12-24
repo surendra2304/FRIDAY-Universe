@@ -1,0 +1,352 @@
+"""Read-only latest completed canonical research report, with stored source evidence.
+
+This endpoint never executes research, fetches a URL, writes a research row,
+or substitutes an older run when the latest one has no usable evidence.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qsl, urlsplit
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from intelx.core.auth import get_friday_api_key
+from intelx.core.citation_integrity import check_claim
+from intelx.core.enums import EvidenceSupportType, RunOutcome, RunStatus
+from intelx.db.models import ApiKey, Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+MAX_REPORTS = 10
+MAX_CLAIMS = 60
+MAX_EVIDENCE_ROWS = 120
+STALE_AFTER = timedelta(hours=24)
+READ_DEADLINE_SECONDS = 5.0
+# One outstanding read per process. A caller timeout never cancels Oracle
+# TNS checkout/pre-ping; the driver-owned task closes its own session.
+_pending_report_read: asyncio.Task | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ReadPrincipal:
+    name: str | None
+    role: str
+    key_id: str | None
+    tenant_id: str | None
+
+
+FRIDAY_CREATOR = "friday-delegation"
+
+
+def _enum_value(value):
+    return str(getattr(value, "value", value) or "").upper()
+
+
+def _principal_denial(principal: ReadPrincipal) -> str | None:
+    if principal.name != FRIDAY_CREATOR:
+        return "principal_name_mismatch"
+    if principal.role != "MEMBER":
+        return "principal_role_not_member"
+    if principal.tenant_id != "default":
+        return "principal_tenant_mismatch"
+    if not isinstance(principal.key_id, str) or not principal.key_id.strip():
+        return "principal_id_missing"
+    return None
+
+
+def _deny(reason: str) -> HTTPException:
+    # Stable server-only category; never log identity values, credential data,
+    # query contents, report IDs or data about any other credential.
+    logger.info("intelx_owner_read_receipt status=403 reason=%s", reason)
+    return HTTPException(status_code=403, detail="Research identity unavailable")
+
+
+def _contains_private_url_parameters(url) -> bool:
+    """Reject credential-bearing query/fragment fields; a link is never fetched."""
+    sensitive = {"token", "access_token", "refresh_token", "id_token", "api_key", "apikey",
+                 "key", "auth", "authorization", "signature", "sig", "credential", "credentials",
+                 "password", "passwd", "secret", "session", "sessionid", "session_id", "jwt",
+                 "client_secret", "code", "sas", "access_key"}
+    try:
+        for part in (url.query, url.fragment):
+            for key, _ in parse_qsl(part, keep_blank_values=True, max_num_fields=64):
+                name = key.strip().lower().replace("-", "_")
+                if name in sensitive or name.startswith(("x_amz_", "x_goog_", "oauth_", "awsaccesskeyid")):
+                    return True
+    except ValueError:
+        return True
+    return False
+
+
+def _public_reference(value) -> bool:
+    """Accept only a public-looking HTTP(S) citation; never contact it."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    try:
+        url = urlsplit(value)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
+            return False
+        if _contains_private_url_parameters(url):
+            return False
+        hostname = url.hostname.rstrip(".").lower()
+        try:
+            return ipaddress.ip_address(hostname).is_global
+        except ValueError:
+            # Reject private-looking hostnames and local single-label service names.
+            return "." in hostname and not hostname.replace(".", "").isdigit() and not hostname.endswith((".local", ".localhost", ".internal", ".lan"))
+    except ValueError:
+        return False
+
+
+def _empty(reason: str, **extra) -> dict:
+    return {
+        "status": "no_evidence",
+        "fresh_research": False,
+        "run_id": None,
+        "objective": None,
+        "completed_at": None,
+        "findings": [],
+        "sources": [],
+        "reasons": [reason],
+        "truncated": False,
+        **extra,
+    }
+
+
+def _utc_stamp(value):
+    if not isinstance(value, datetime):
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limit: int = 10, *, now=None) -> dict:
+    """Read only canonical reports attributable to the dedicated FRIDAY key."""
+    query = select(ResearchRun).where(
+        ResearchRun.status == RunStatus.COMPLETED,
+        ResearchRun.completed_at.is_not(None),
+    )
+    if (reason := _principal_denial(api_key)) is not None:
+        raise _deny(reason)
+    # Historical rows carry only creator name, not an immutable key ID or tenant.
+    # If two credentials (including revoked historical keys) ever shared that
+    # name, ownership cannot be inferred safely. Never choose one arbitrarily.
+    creators = list((await session.execute(
+        select(ApiKey.id, ApiKey.role, ApiKey.tenant_id, ApiKey.is_active, ApiKey.revoked)
+        .where(ApiKey.name == FRIDAY_CREATOR).limit(2)
+    )).all())
+    if len(creators) != 1:
+        raise _deny("creator_mapping_unconfirmed")
+    if creators[0][0] != api_key.key_id:
+        raise _deny("creator_key_mismatch")
+    if _enum_value(creators[0][1]) != "MEMBER" or creators[0][2] != "default":
+        raise _deny("creator_role_or_tenant_changed")
+    if creators[0][3] is not True or creators[0][4] is not False:
+        raise _deny("creator_activity_changed")
+    query = query.where(ResearchRun.created_by == FRIDAY_CREATOR)
+    query = query.order_by(ResearchRun.completed_at.desc(), ResearchRun.id.desc()).limit(1)
+    run = (await session.execute(query)).scalars().first()
+    if run is None:
+        return _empty("no_completed_report")
+
+    completed_at = _utc_stamp(run.completed_at)
+    current = _utc_stamp(now) if now is not None else datetime.now(timezone.utc)
+    if completed_at is None or current is None or completed_at > current:
+        return _empty("invalid_completion_timestamp", run_id=run.id)
+    stale = current - completed_at > STALE_AFTER
+    metadata = {
+        "run_id": run.id,
+        "objective": str(run.objective or "")[:4000],
+        "completed_at": completed_at.isoformat(),
+        "stale": stale,
+        "age_seconds": int((current - completed_at).total_seconds()),
+        "outcome": _enum_value(run.outcome),
+    }
+
+    # COMPLETED records execution state, not a substantiated answer. A run
+    # that ended with contradiction/insufficient evidence (or no outcome)
+    # must not become an "ok" report merely because some claims have spans.
+    # Preserve the newest run's identity and outcome, never borrow an older
+    # answer or start new research.
+    if metadata["outcome"] != RunOutcome.ANSWERED.value:
+        return _empty("latest_completed_run_did_not_answer", **metadata)
+
+    reports = list((await session.execute(
+        select(Finding).where(Finding.run_id == run.id)
+        .order_by(Finding.created_at.desc(), Finding.id.desc()).limit(MAX_REPORTS + 1)
+    )).scalars().all())
+    truncated = len(reports) > MAX_REPORTS
+    claim_to_reports: dict[str, list[str]] = {}
+    for report in reports[:MAX_REPORTS]:
+        claim_ids = report.claim_ids_json
+        if not isinstance(claim_ids, list):
+            continue
+        # A malformed/long stored collection may not widen the read.
+        if len(claim_ids) > MAX_CLAIMS:
+            truncated = True
+        for claim_id in claim_ids[:MAX_CLAIMS]:
+            if not isinstance(claim_id, str) or not claim_id.strip() or len(claim_id) > 36:
+                continue
+            if claim_id not in claim_to_reports and len(claim_to_reports) >= MAX_CLAIMS:
+                truncated = True
+                continue
+            claim_to_reports.setdefault(claim_id, []).append(report.id)
+
+    if not claim_to_reports:
+        return _empty("latest_report_has_no_stored_claims", **metadata, truncated=truncated)
+
+    # The selected claim, source, document, chunk and supporting evidence
+    # must link to the SAME canonical run and to each other.
+    rows = list((await session.execute(
+        select(Claim, Source, Document, Chunk, Evidence).select_from(Claim)
+        .join(Source, Source.id == Claim.source_id)
+        .join(Document, Document.id == Claim.document_id)
+        .join(Chunk, Chunk.id == Claim.chunk_id)
+        .join(Evidence, Evidence.claim_id == Claim.id)
+        .where(
+            Claim.run_id == run.id,
+            Claim.id.in_(list(claim_to_reports)),
+            Evidence.created_by_run_id == run.id,
+            Evidence.support_type == EvidenceSupportType.SUPPORTS,
+            Evidence.source_id == Claim.source_id,
+            Evidence.document_id == Claim.document_id,
+            Evidence.chunk_id == Claim.chunk_id,
+            Evidence.span_start == Claim.span_start,
+            Evidence.span_end == Claim.span_end,
+        )
+        .order_by(Claim.created_at.desc(), Claim.id.desc(), Evidence.id.asc())
+        .limit(MAX_EVIDENCE_ROWS + 1)
+    )).all())
+    if len(rows) > MAX_EVIDENCE_ROWS:
+        truncated = True
+    findings = []
+    sources = {}
+    seen_claims = set()
+    for claim, source, document, chunk, evidence in rows[:MAX_EVIDENCE_ROWS]:
+        if claim.id in seen_claims:
+            continue
+        if not _public_reference(source.location) or source.injection_risk or _enum_value(source.trust_tier) == "BLOCKED":
+            continue
+        if evidence.quote != claim.quote:
+            continue
+        integrity = check_claim(claim, source, document, chunk)
+        # A sourced inference is permitted when its stored evidence is intact,
+        # but it is never relabelled as an independently verified fact.
+        if not (integrity.exists and integrity.retrieved and integrity.span_verified
+                and integrity.wording_supported and integrity.status_ok):
+            continue
+        if not (0 <= chunk.start_char < chunk.end_char <= len(document.text)
+                and chunk.text == document.text[chunk.start_char:chunk.end_char]):
+            continue
+        if _enum_value(claim.origin) not in {"EXTRACTED", "INFERRED"}:
+            continue
+        seen_claims.add(claim.id)
+        if len(findings) >= limit:
+            truncated = True
+            continue
+        ref = {"id": source.id, "title": str(source.title or "Source")[:300], "url": source.location,
+               "trust_tier": _enum_value(source.trust_tier)}
+        sources[source.id] = ref
+        findings.append({
+            "claim_id": claim.id,
+            "report_ids": claim_to_reports[claim.id],
+            "statement": claim.text[:1500],
+            "statement_truncated": len(claim.text) > 1500,
+            "status": ("stored_inference" if integrity.is_inference else
+                       "source_excerpt" if claim.text.strip() == claim.quote.strip() else "stored_extracted_claim"),
+            "citation_status": "stored_span_verified",
+            "citations": [{
+                "source_id": source.id,
+                "title": ref["title"],
+                "url": ref["url"],
+                "quote": evidence.quote[:1200],
+                "quote_truncated": len(evidence.quote) > 1200,
+            }],
+        })
+
+    if not findings:
+        return _empty("latest_report_has_no_verified_source_references", **metadata, truncated=truncated)
+    return {
+        "status": "stale" if stale else "ok",
+        "fresh_research": False,
+        **metadata,
+        "findings": findings,
+        "sources": list(sources.values()),
+        "reasons": (["stored_report_older_than_24h"] if stale else [])
+        + (["some_stored_claims_have_no_verified_source_references"]
+           if len(seen_claims) < len(claim_to_reports) else []),
+        "truncated": truncated,
+    }
+
+
+async def _read_report_in_own_session(api_key: ReadPrincipal, limit: int) -> dict:
+    from intelx.db.session import get_sessionmaker
+
+    sessionmaker = get_sessionmaker()
+    async with sessionmaker() as session:
+        return await read_latest_report(session, api_key, limit)
+
+
+def _report_read_finished(task: asyncio.Task) -> None:
+    global _pending_report_read
+    if _pending_report_read is task:
+        _pending_report_read = None
+    # Consume exceptions from a read whose caller already timed out. No
+    # raw error details are logged or returned to any subsequent identity.
+    if not task.cancelled():
+        task.exception()
+
+
+def _unavailable(reason: str) -> HTTPException:
+    return HTTPException(status_code=503, detail={
+        "status": "unavailable",
+        "fresh_research": False,
+        "reason": reason,
+    })
+
+
+@router.get("/v1/research/latest", tags=["Live Research Archive"])
+async def latest_research_report(
+    limit: int = Query(default=10, ge=1, le=20),
+    api_key: ApiKey = Depends(get_friday_api_key),
+):
+    """Bound the caller wait without cancelling a possibly unsafe Oracle checkout."""
+    global _pending_report_read
+    principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role),
+                              key_id=api_key.id, tenant_id=api_key.tenant_id)
+    if (reason := _principal_denial(principal)) is not None:
+        raise _deny(reason)
+    if api_key.is_active is not True or api_key.revoked is not False:
+        raise _deny("principal_inactive_or_revoked")
+    if _pending_report_read is not None and not _pending_report_read.done():
+        # Never queue more queries or hand a different caller the active
+        # caller's result. The outstanding read owns its session and closes
+        # it when the driver eventually finishes.
+        raise _unavailable("canonical_store_read_in_progress")
+    task = asyncio.create_task(_read_report_in_own_session(principal, limit))
+    _pending_report_read = task
+    task.add_done_callback(_report_read_finished)
+    try:
+        done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
+        if not done:
+            # Unlike wait_for(task) / asyncio.timeout, asyncio.wait does not
+            # cancel an unfinished task. No SQL/checkout cancellation leaks
+            # into the shared AsyncEngine, and subsequent calls fail closed.
+            raise _unavailable("canonical_store_read_deadline")
+        result = task.result()
+        result_status = result.get("status")
+        if result_status in {"ok", "stale", "no_evidence"}:
+            # The test-only and production report contracts have no raw data in this receipt.
+            logger.info("intelx_owner_read_receipt status=200 outcome=%s findings=%d sources=%d",
+                        result_status, len(result.get("findings", [])), len(result.get("sources", [])))
+        return result
+    except HTTPException:
+        raise
+    except Exception:
+        logger.warning("latest canonical research read unavailable")
+        raise _unavailable("canonical_store_unavailable") from None
