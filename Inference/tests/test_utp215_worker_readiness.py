@@ -36,7 +36,7 @@ def test_future_and_non_numeric_observed_never_ready():
     future = assess(**BASE, response=_resp(observed_at=2000))
     assert future["intended_ready"] is False
     assert future["reason"] == "future_observation"
-    for bad in ("990", None, True, math.nan, math.inf, [990]):
+    for bad in ("990", None, True, math.nan, math.inf, [990], 10 ** 400):
         result = assess(**BASE, response=_resp(observed_at=bad))
         assert result["intended_ready"] is False
         assert result["reason"] == "invalid_observation"
