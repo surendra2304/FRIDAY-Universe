@@ -1555,7 +1555,18 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py
+            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp212_conflicting_latest.py
+
+      # UTP-212: conflicting-latest tests run unfiltered so testmon
+      # selection can never skip the deferral gate. Same DATABASE_URL
+      # dummy env as the tier-1 step: conftest validates it at
+      # collection (exit 4 without it).
+      - name: Run UTP-212 conflicting latest tests
+        working-directory: Futuris
+        env:
+          DATABASE_URL: oracle+oracledb://dummy:dummy@localhost:1521/dummy
+          PYTHONPATH: ${{ github.workspace }}
+        run: .venv-futuris-ci/bin/python -m pytest -q tests/test_utp212_conflicting_latest.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
