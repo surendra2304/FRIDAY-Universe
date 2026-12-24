@@ -34,6 +34,12 @@ def _probability(value: Any) -> float | None:
 def score_holdout(records: Iterable[Any], *,
                   holdout_version: str = "fixture-v1") -> dict[str, Any]:
     """Score a versioned binary-forecast holdout by horizon."""
+    if not isinstance(holdout_version, str) \
+            or not holdout_version.strip():
+        return {"status": "invalid_holdout_version",
+                "holdout_version": None, "sample_count": 0,
+                "skill_claimed": False, "horizons": {}}
+    holdout_version = holdout_version.strip()
     seen: dict[str, tuple[Any, ...]] = {}
     eligible: list[dict[str, Any]] = []
     unresolved = 0
