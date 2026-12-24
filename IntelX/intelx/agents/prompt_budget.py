@@ -97,8 +97,9 @@ def build_synthesis_prompt(
 def synthesis_receipt(result: Mapping[str, Any], *,
                       synthesis_ok: bool) -> dict[str, Any]:
     """Answer receipt: failed synthesis is typed, never a success."""
-    if result.get("status") != "accepted":
-        return {"status": "limited", "reason": result.get("reason"),
+    if not isinstance(result, Mapping) or result.get("status") != "accepted":
+        return {"status": "limited",
+                "reason": result.get("reason") if isinstance(result, Mapping) else "malformed_result",
                 "provenance": [], "supported_claims_linked": False}
     if type(synthesis_ok) is not bool:
         return {"status": "limited", "reason": "invalid_synthesis_ok",
