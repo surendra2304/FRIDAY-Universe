@@ -178,7 +178,7 @@ def read_demo_snapshot() -> dict[str, Any]:
         "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
         "evidence_source": risk["evidence_source"],
         "evidence_scope": "single_venue_usdt_wallet_and_open_position_count",
-        "venues": sorted(venues), "demo_venues": sorted(attested),
+        "venues": sorted(venues), "demo_venues": sorted(venues),
         "account_identity_verified": False,
         "demo_attested": True, "live_trading_enabled": False,
         "live_money_permanently_blocked": True, "trading_mode": "DEMO",
