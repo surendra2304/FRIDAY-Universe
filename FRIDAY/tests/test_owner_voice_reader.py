@@ -175,3 +175,8 @@ def test_new_final_and_expiry_cancel_without_reusing_old_result():
             await client.aclose()
     for expire in (True, False):
         asyncio.run(go(expire))
+
+
+def test_real_sdk_tool_registration_without_provider():
+    from friday.voice.owner_voice_reader import make_owner_read_tool
+    assert make_owner_read_tool(object()) is not None
