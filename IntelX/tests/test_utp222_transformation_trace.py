@@ -1,0 +1,47 @@
+"""UTP-222: transformation traceable."""
+
+from intelx.agents.transformation_trace import (
+    trace_transformation, verify_digest)
+
+STEPS = [
+    {"name": "parse", "input_type": "text", "output_type": "record",
+     "output": {"a": 1}},
+    {"name": "score", "input_type": "record", "output_type": "number",
+     "output": 0.5},
+]
+
+
+def test_variants_typed_and_digest_verifies():
+    r = trace_transformation(STEPS)
+    assert r["status"] == "complete" and r["result"] == 0.5
+    assert [s["output_type"] for s in r["steps"]] == ["record", "number"]
+    assert len(r["digest"]) == 64 and verify_digest(r) is True
+
+
+def test_digest_changes_with_output():
+    other = [dict(STEPS[0]), {**STEPS[1], "output": 0.6}]
+    assert trace_transformation(other)["digest"] != \
+        trace_transformation(STEPS)["digest"]
+
+
+def test_tampered_trace_fails_digest():
+    r = trace_transformation(STEPS)
+    r["steps"][-1]["output"] = 9.9
+    assert verify_digest(r) is False
+
+
+def test_incomplete_no_guess():
+    for steps in ([], [{**STEPS[0], "output_type": None}],
+                  [{"name": "parse", "input_type": "text",
+                    "output_type": "record"}],
+                  [STEPS[0], {**STEPS[1], "input_type": "text"}]):
+        r = trace_transformation(steps)
+        assert r["status"] == "incomplete"
+        assert r["result"] is None and r["digest"] is None
+
+
+def test_unavailable_no_guess():
+    r = trace_transformation([STEPS[0], {**STEPS[1], "available": False}])
+    assert r["status"] == "unavailable"
+    assert r["result"] is None and r["digest"] is None
+    assert verify_digest(r) is False
