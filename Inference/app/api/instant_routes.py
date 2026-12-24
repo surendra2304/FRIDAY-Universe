@@ -6,6 +6,7 @@ speculative LPU completions across Groq and Gemini Flash.
 
 import json
 import time
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -168,18 +169,41 @@ async def instant_stream(req: InstantRequest):
     )
 
     async def _event_gen():
+        emitted = False
         try:
-            async for chunk in model_gateway.stream("groq", prov_req, stage_name="instant_stream"):
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-        except Exception as exc:
-            logger.warning("Groq stream failed in instant_stream, falling back: %s", exc)
-            try:
-                prov_req.model = "gemini-3.6-flash"
-                async for chunk in model_gateway.stream("gemini", prov_req, stage_name="instant_stream_fb"):
+            async with aclosing(model_gateway.stream("groq", prov_req, stage_name="instant_stream")) as stream:
+                async for chunk in stream:
+                    if not chunk or (not emitted and not chunk.strip()):
+                        continue
+                    emitted = True
                     yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-                yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
-            except Exception as fb_exc:
-                yield f"data: {json.dumps({'error': str(fb_exc), 'done': True})}\n\n"
+            if not emitted:
+                raise RuntimeError("empty provider stream")
+        except Exception as exc:
+            logger.warning("Groq instant stream failed: %s", type(exc).__name__)
+            if emitted:
+                # Never splice a second answer into already-delivered text.
+                yield f"data: {json.dumps({'error': 'Inference stream interrupted', 'done': True, 'partial': True})}\n\n"
+                return
+        else:
+            yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
+            return
+
+        # Only retry with a different provider before any answer was emitted.
+        try:
+            prov_req.model = "gemini-3.6-flash"
+            async with aclosing(model_gateway.stream("gemini", prov_req, stage_name="instant_stream_fb")) as stream:
+                async for chunk in stream:
+                    if not chunk or (not emitted and not chunk.strip()):
+                        continue
+                    emitted = True
+                    yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
+            if not emitted:
+                raise RuntimeError("empty fallback stream")
+            yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
+        except Exception as exc:
+            logger.warning("Gemini instant stream failed: %s", type(exc).__name__)
+            yield f"data: {json.dumps({'error': 'Inference stream interrupted' if emitted else 'No inference stream available', 'done': True, 'partial': emitted})}\n\n"
 
     return StreamingResponse(
         _event_gen(),
