@@ -30,12 +30,16 @@ class DecisionMatrix:
             return {"accepted": False, "reason": "unknown_criterion"}
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return {"accepted": False, "reason": "malformed_score"}
-        if not math.isfinite(float(value)):
+        try:
+            numeric = float(value)
+        except OverflowError:
             return {"accepted": False, "reason": "non_finite_score"}
-        self.cells[(choice, criterion)] = float(value)
+        if not math.isfinite(numeric):
+            return {"accepted": False, "reason": "non_finite_score"}
+        self.cells[(choice, criterion)] = numeric
         return {"accepted": True, "reason": "stored",
                 "choice": choice, "criterion": criterion,
-                "value": float(value)}
+                "value": numeric}
 
     def get_score(self, choice: str, criterion: str) -> Optional[float]:
         return self.cells.get((choice, criterion))
