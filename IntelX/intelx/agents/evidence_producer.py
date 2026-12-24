@@ -35,6 +35,11 @@ def attribute_evidence(record: Mapping[str, Any],
         hash(evidence_id)
     except TypeError:
         return _unknown(None, "invalid_evidence_id")
+    if isinstance(evidence_id, str):
+        try:
+            evidence_id.encode()
+        except UnicodeEncodeError:
+            return _unknown(None, "invalid_evidence_id")
 
     declared = set()
     for candidate in (record.get("declared_producer"), record.get("producer")):
