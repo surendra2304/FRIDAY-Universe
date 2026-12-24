@@ -16,7 +16,7 @@ from typing import Any
 def assess(*, intended_worker: str, intended_revision: str,
            response: dict[str, Any] | None, now: float,
            max_age_seconds: float = 60.0) -> dict[str, Any]:
-    if response is None:
+    if not isinstance(response, dict):
         return {"reachable": False, "intended_ready": False,
                 "worker_id": None, "revision": None, "observed_at": None,
                 "resource_state": "unknown", "reason": "unreachable"}
@@ -35,9 +35,9 @@ def assess(*, intended_worker: str, intended_revision: str,
     fresh = numeric and 0 <= now - observed_at <= max_age_seconds
     if not reachable:
         reason = "unreachable"
-    elif worker != intended_worker:
+    elif not (isinstance(intended_worker, str) and intended_worker.strip() and isinstance(worker, str) and worker.strip() and worker == intended_worker):
         reason = "substitute_worker"
-    elif revision != intended_revision:
+    elif not (isinstance(intended_revision, str) and intended_revision.strip() and isinstance(revision, str) and revision.strip() and revision == intended_revision):
         reason = "wrong_revision"
     elif not numeric:
         reason = "invalid_observation"
