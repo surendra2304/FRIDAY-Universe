@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from sentinel.api.incident_routes import incident_router
+from sentinel.api.findings_summary import router as findings_summary_router
 from sentinel.api.metrics import router as metrics_router
 from sentinel.api.security_audit import router as security_audit_router
 from sentinel.api.telemetry_routes import telemetry_router
@@ -851,6 +852,9 @@ async def decide_approval(approval_id: str, request: DecideApprovalRequest) -> A
 # ---------------------------------------------------------------------------
 # Findings & Risk Intelligence Endpoints
 # ---------------------------------------------------------------------------
+
+app.include_router(findings_summary_router, prefix=settings.api_prefix)
+
 
 @app.get(f"{settings.api_prefix}/findings", response_model=list[Finding], tags=["Findings & Evidence"])
 async def list_findings(
