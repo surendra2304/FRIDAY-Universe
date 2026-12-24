@@ -3626,6 +3626,10 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     from friday.api.chat_history_lookup import history_intent, private_recall_authorized
     from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized
     private_recall = history_intent(req.command)
+    from friday.persona.contact import match_contact_turn
+    from friday.voice.owner_session import owner_voice_binding
+    contact_only = (not private_recall and owner_voice_binding.get() is None
+                    and match_contact_turn(req.command) is not None)
     if private_recall and not private_recall_authorized.get():
         return JSONResponse(status_code=401, content={"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True}}, headers=_PRIVATE_HISTORY_HEADERS)
     _frd003_t0 = time.perf_counter()
@@ -3650,6 +3654,8 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
         )
         result = {
             "reply": (
+                "I couldn’t finish this contact reply in time. No action was requested. "
+                "I stopped waiting and won’t retry automatically." if contact_only else
                 f"The request exceeded {int(timeout_s)} seconds. I stopped waiting and "
                 "requested cancellation. A remote action may already have been dispatched; "
                 "its outcome is unknown. I will not retry it automatically. Verify its status before repeating."
@@ -3659,16 +3665,19 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
                 "timeout": True,
                 "error": "chat_timeout",
                 "timeout_seconds": timeout_s,
-                "outcome_unknown": True,
+                "outcome_unknown": not contact_only,
+                **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {}),
                 "automatic_retry": False,
             },
         }
     except asyncio.CancelledError:
         from friday.api.chat_budget import observe_background
         observe_background(asyncio.create_task(_finalize_conversation_entry(
-            entry, friday_reply="Request interrupted; dispatch outcome unknown. No automatic retry.",
+            entry, friday_reply=("Contact reply interrupted; no action was requested. No automatic retry."
+                                 if contact_only else "Request interrupted; dispatch outcome unknown. No automatic retry."),
             status="failed", agents_involved=[],
-            metadata={"outcome_unknown": True, "automatic_retry": False},
+            metadata={"outcome_unknown": not contact_only, "automatic_retry": False,
+                      **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {})},
         )))
         raise
     except Exception:
@@ -5738,6 +5747,11 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     from friday.voice.owner_session import owner_voice_binding
     # A signed owner turn establishes voice scope independently of text evidence.
     specialist_owner = owner_voice_binding.get() is not None
+    from friday.persona.contact import match_contact_turn
+    # This is exactly the tool-free full-turn grammar used in dispatch, not
+    # a substring or LLM guess. Signed voice uses a different route scope.
+    contact_only = (not private_recall and not specialist_owner
+                    and match_contact_turn(req.message) is not None)
     # A scoped proof is never a general owner/key substitute. It is checked
     # only at this chat ingress and binds the currently supplied control
     # session. Invalid supplied proof fails before history/dispatch.
@@ -5781,17 +5795,21 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
             )
         except ChatDisconnected:
             return JSONResponse(status_code=499, content={"metadata": {
-                "success": False, "disconnected": True, "outcome_unknown": True,
+                "success": False, "disconnected": True, "outcome_unknown": not contact_only,
+                **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {}),
                 "automatic_retry": False,
             }}, headers=headers)
         except ChatDeadline:
             return JSONResponse(status_code=200, content={
-                "reply": "This chat timed out. I stopped waiting and requested cancellation. "
-                         "A dispatched action may still have taken effect; its outcome is unknown. "
-                         "I will not retry automatically. You can send a new message now, but verify "
-                         "the previous action before repeating it.",
+                "reply": ("I couldn’t finish this contact reply in time. No action was requested. "
+                          "I stopped waiting and won’t retry automatically." if contact_only else
+                          "This chat timed out. I stopped waiting and requested cancellation. "
+                          "A dispatched action may still have taken effect; its outcome is unknown. "
+                          "I will not retry automatically. You can send a new message now, but verify "
+                          "the previous action before repeating it."),
                 "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
-                             "outcome_unknown": True, "automatic_retry": False},
+                             "outcome_unknown": not contact_only, "automatic_retry": False,
+                             **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {})},
             }, headers=headers)
         if isinstance(result, Response) and result.status_code == 502:
             try:
