@@ -8,7 +8,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
-API_CANDIDATE = "a61835db9e2fdde9e687e4113363f1352f2141ce"
+API_CANDIDATE = "bc4ad2ae1fbb664b8a93d80830dbf2a0f8ac40d2"
 UI_SOURCE_REVISION = "5d6f579add7d5e6f2ae33effb26406823074efbf"
 API_ROLLBACK = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
 WORKER_CANDIDATE = "24b903495713736e004904753eb02ea92502ca99"
