@@ -24,6 +24,7 @@ import math
 import re
 import time
 import uuid
+from contextlib import aclosing
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -1634,16 +1635,32 @@ async def chat_completions(req: ChatCompletionRequest):
         async def _stream_generator():
             cmpl_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
             created = int(time.time())
+            # The adapter yields text only, not upstream model identity or finish
+            # metadata. Report the selected route, never an observed completion.
+            provenance = {
+                "requested_model": req.model,
+                "routed_model": stream_model,
+                "routed_provider": provider,
+                "served_model_verified": False,
+            }
+            emitted = False
             try:
-                async for chunk in model_gateway.stream(provider=provider, request=prov_req, stage_name="chat_stream"):
-                    payload = {
-                        "id": cmpl_id,
-                        "object": "chat.completion.chunk",
-                        "created": created,
-                        "model": req.model,
-                        "choices": [{"index": 0, "delta": {"content": chunk}, "finish_reason": None}],
-                    }
-                    yield f"data: {json.dumps(payload)}\n\n"
+                async with aclosing(model_gateway.stream(provider=provider, request=prov_req, stage_name="chat_stream")) as stream:
+                    async for chunk in stream:
+                        if not chunk or (not emitted and not chunk.strip()):
+                            continue
+                        emitted = True
+                        payload = {
+                            "id": cmpl_id,
+                            "object": "chat.completion.chunk",
+                            "created": created,
+                            "model": stream_model,
+                            "provenance": provenance,
+                            "choices": [{"index": 0, "delta": {"content": chunk}, "finish_reason": None}],
+                        }
+                        yield f"data: {json.dumps(payload)}\n\n"
+                if not emitted:
+                    raise RuntimeError("empty provider stream")
             except Exception as exc:
                 error_code = "provider_timeout" if isinstance(exc, ProviderTimeoutError) else "provider_error"
                 error_payload = {
@@ -1651,7 +1668,9 @@ async def chat_completions(req: ChatCompletionRequest):
                         "message": "The provider could not complete the stream.",
                         "type": "gateway_error",
                         "code": error_code,
-                    }
+                    },
+                    "partial": emitted,
+                    "provenance": provenance,
                 }
                 yield f"data: {json.dumps(error_payload)}\n\n"
             else:
@@ -1659,8 +1678,10 @@ async def chat_completions(req: ChatCompletionRequest):
                     "id": cmpl_id,
                     "object": "chat.completion.chunk",
                     "created": created,
-                    "model": req.model,
-                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                    "model": stream_model,
+                    "provenance": provenance,
+                    "stream_status": "transport_ended",
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": None}],
                 }
                 yield f"data: {json.dumps(end_payload)}\n\n"
             yield "data: [DONE]\n\n"

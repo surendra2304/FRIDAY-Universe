@@ -1,4 +1,5 @@
 """Catalogue metadata is configuration plus bounded observed completions, never live activity."""
+import json
 import time
 from types import SimpleNamespace
 
@@ -116,3 +117,77 @@ async def test_actual_nonstream_route_records_only_a_completed_fixture(auth, mon
         response = await client.post("/v1/chat/completions", json=payload)
         assert response.status_code == 200
         assert core._CATALOGUE_COMPLETED_AT == {}
+
+
+class _StreamFixture:
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.calls = []
+        self.closed = False
+
+    async def stream(self, provider, request, stage_name):
+        self.calls.append((provider, request.model, stage_name))
+        try:
+            for chunk in self.chunks:
+                if isinstance(chunk, Exception):
+                    raise chunk
+                yield chunk
+        finally:
+            self.closed = True
+
+
+def _stream_request(model="auto"):
+    return core.ChatCompletionRequest(
+        model=model, messages=[{"role": "user", "content": "synthetic"}],
+        max_tokens=16, stream=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_v1_disconnect_closes_gateway_before_return(monkeypatch):
+    gateway = _StreamFixture(["one", "two"])
+    monkeypatch.setattr(core, "model_gateway", gateway)
+    monkeypatch.setattr(core, "_CATALOGUE_COMPLETED_AT", {})
+    response = await core.chat_completions(_stream_request())
+    iterator = response.body_iterator
+    await anext(iterator)
+    await iterator.aclose()
+    # Assert before loop exit/finalizer can quietly repair leaked generator.
+    assert gateway.closed
+    assert len(gateway.calls) == 1
+    assert not core._CATALOGUE_COMPLETED_AT
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chunks,expected_error,partial", [
+    (["one", " two"], False, False),
+    (["one", RuntimeError("SYNTHETIC_PRIVATE_SENTINEL")], True, True),
+    (["", " "], True, False),
+    ([RuntimeError("SYNTHETIC_PRIVATE_SENTINEL")], True, False),
+])
+async def test_v1_stream_is_not_observed_model_completion(monkeypatch, chunks, expected_error, partial):
+    gateway = _StreamFixture(chunks)
+    monkeypatch.setattr(core, "model_gateway", gateway)
+    monkeypatch.setattr(core, "_CATALOGUE_COMPLETED_AT", {})
+    response = await core.chat_completions(_stream_request())
+    events = [part.removeprefix("data: ").strip() async for part in response.body_iterator]
+    assert events[-1] == "[DONE]" and events.count("[DONE]") == 1
+    payloads = [json.loads(event) for event in events[:-1]]
+    assert gateway.calls == [("groq", "openai/gpt-oss-120b", "chat_stream")]
+    assert gateway.closed
+    assert not core._CATALOGUE_COMPLETED_AT
+    assert "SYNTHETIC_PRIVATE_SENTINEL" not in str(events)
+    for item in payloads:
+        assert item["provenance"]["requested_model"] == "auto"
+        assert item["provenance"]["routed_model"] == "openai/gpt-oss-120b"
+        assert item["provenance"]["served_model_verified"] is False
+        if "choices" in item:
+            assert item["model"] == "openai/gpt-oss-120b"
+            assert item["choices"][0]["finish_reason"] is None
+    if expected_error:
+        assert payloads[-1]["error"]["code"] == "provider_error"
+        assert payloads[-1]["partial"] is partial
+        assert not any(item.get("stream_status") for item in payloads)
+    else:
+        assert payloads[-1]["stream_status"] == "transport_ended"
+        assert not any(item.get("error") for item in payloads)
