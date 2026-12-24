@@ -81,3 +81,10 @@ def test_non_mapping_row_typed_limited_no_crash():
         assert r["status"] == "limited"
         assert r["reason"] == "malformed_excerpt_row"
         assert r["prompt"] is None
+
+
+def test_nonstring_text_or_source_limited_no_coercion():
+    for row in ({"text": 123, "source": "src-a"},
+                {"text": "alpha", "source": ["src-a"]}):
+        r = build_synthesis_prompt([row], configured_limit=100)
+        assert r["status"] == "limited" and r["prompt"] is None
