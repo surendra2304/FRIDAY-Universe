@@ -24,25 +24,37 @@ def _key(field: str, value: Any) -> str | None:
     return f"phone:{digits}" if digits else None
 
 
+def _clean(v):
+    return v.strip() if isinstance(v, str) and v.strip() else None
+
+
 def plan_drafts(contacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    if isinstance(contacts, (str, bytes, Mapping)) or contacts is None:
+        contacts = []
+    try:
+        contacts = [c for c in contacts if isinstance(c, Mapping)]
+    except TypeError:
+        contacts = []
     opted_out: dict[str, set[str]] = {}
     for contact in contacts:
-        if contact.get("opted_out"):
-            keys = opted_out.setdefault(contact.get("tenant_id"), set())
+        if contact.get("opted_out") is True and _clean(contact.get("tenant_id")):
+            keys = opted_out.setdefault(_clean(contact.get("tenant_id")), set())
             for field in ("email", "phone"):
                 key = _key(field, contact.get(field))
                 if key:
                     keys.add(key)
     drafts, suppressed = [], []
     for contact in contacts:
-        keys = opted_out.get(contact.get("tenant_id"), set())
-        matched = bool(contact.get("opted_out")) or any(
+        tenant = _clean(contact.get("tenant_id"))
+        cid = _clean(contact.get("contact_id"))
+        keys = opted_out.get(tenant, set()) if tenant else set()
+        matched = contact.get("opted_out") is True or not tenant or not cid or any(
             _key(field, contact.get(field)) in keys
             for field in ("email", "phone"))
         if matched:
-            suppressed.append(contact.get("contact_id"))
+            suppressed.append(cid)
         else:
-            drafts.append({"contact_id": contact.get("contact_id"),
-                           "tenant_id": contact.get("tenant_id"),
+            drafts.append({"contact_id": cid,
+                           "tenant_id": tenant,
                            "draft_only": True, "sent": False})
     return {"drafts": drafts, "suppressed": suppressed, "sent": 0}
