@@ -25,7 +25,7 @@ def plan_drafts(contacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     drafts, suppressed = [], []
     for contact in contacts:
         keys = opted_out.get(contact.get("tenant_id"), set())
-        matched = any(
+        matched = bool(contact.get("opted_out")) or any(
             contact.get(field) and f"{field}:{contact[field]}" in keys
             for field in ("email", "phone"))
         if matched:
