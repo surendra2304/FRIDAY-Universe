@@ -1427,12 +1427,18 @@ async def register_property_endpoint(
 async def list_properties_endpoint(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
 ):
-    """Lists all websites and web applications under Cortex governance."""
+    """List process-local registry entries without claiming owner identity or live health."""
     props = global_property_registry.list_properties()
     return {
+        "evidence_scope": "registry_only",
+        "registry_storage": "process_local",
+        "owner_identity_verified": False,
+        "website_ownership_verified": False,
+        "live_health_verified": False,
         "total_properties": len(props),
         "properties": [
             {
+                "registry_source": global_property_registry.registry_source(p),
                 "property_id": p.property_id,
                 "name": p.name,
                 "allowed_domains": p.allowed_domains,
