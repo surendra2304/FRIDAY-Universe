@@ -68,3 +68,11 @@ def test_non_json_plan_invalid_no_crash():
     result = validate_audit_schema_plan(plan, present_tables=["a"])
     assert result["status"] == "invalid_plan"
     assert result["approved"] is False
+
+
+def test_non_finite_plan_invalid_no_crash():
+    for version in (float("nan"), float("inf"), float("-inf")):
+        plan = {"required_tables": ["a"], "version": version}
+        result = validate_audit_schema_plan(plan, present_tables=["a"])
+        assert result["status"] == "invalid_plan"
+        assert result["approved"] is False
