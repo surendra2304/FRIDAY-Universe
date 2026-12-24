@@ -514,3 +514,102 @@ async def test_vyralx_typed_summary_channel_ledger_are_independent(monkeypatch, 
     assert result["metadata"]["confirmed_read_count"] == int(confirmed)
     if not confirmed:
         assert result["metadata"]["agent_results"][capability]["partial_evidence"]
+
+
+def _memora_owner_fixture(now, content="deployment వివరాలు example"):
+    return {"id":"fixture-memory","namespace_id":"fixture-namespace","namespace_path":"memora://fixture/not-for-output",
+            "owner_name":"friday","memory_type":"episodic","content_text":content,"confidence":0.9,
+            "importance":0.5,"lifecycle_state":"active","created_at":now.isoformat(),
+            "final_score":1.0,"semantic_score":0.0,"keyword_score":1.0,"graph_boost":0.0,
+            "match_reasons":["Owner-only lexical read: every query token matched; no semantic retrieval"]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "valid", "empty", "outage", "wrong_owner", "owner_case", "inactive", "wrong_token", "wrong_vowel",
+    "semantic_claim", "bad_score", "bool_score", "missing_reason", "wrong_reason", "tainted", "quarantined",
+    "secret_shadow", "missing_timestamp", "naive_timestamp", "future_timestamp", "duplicate", "mixed",
+])
+async def test_memora_owner_lexical_receipt_is_independently_checked(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    query = "deployment వివరాలు"
+    row = _memora_owner_fixture(now)
+    rows = [row]
+    code = 200
+    if case == "empty":
+        rows = []
+    elif case == "outage":
+        code = 503
+        rows = {"detail":{"reason":"owner_lexical_store_unavailable","private_error":"private fixture detail"}}
+    elif case == "wrong_owner":
+        row["owner_name"] = "other"
+    elif case == "owner_case":
+        row["owner_name"] = "FRIDAY"
+    elif case == "inactive":
+        row["lifecycle_state"] = "superseded"
+    elif case == "wrong_token":
+        row["content_text"] = "deployments వివరాలు not matching"
+    elif case == "wrong_vowel":
+        row["content_text"] = "deployment వివరాలూ not matching"
+    elif case == "semantic_claim":
+        row["semantic_score"] = 0.88
+    elif case == "bad_score":
+        row["keyword_score"] = 0.5
+    elif case == "bool_score":
+        row["final_score"] = True
+    elif case == "missing_reason":
+        row.pop("match_reasons")
+    elif case == "wrong_reason":
+        row["match_reasons"] = ["hybrid search"]
+    elif case == "tainted":
+        row["is_tainted"] = True
+    elif case == "quarantined":
+        row["content_text"] = "[QUARANTINED UNTRUSTED DATA] deployment వివరాలు"
+    elif case == "secret_shadow":
+        row["content_text"] = "deployment వివరాలు p\u0301assword hidden-value"
+    elif case == "missing_timestamp":
+        row["created_at"] = None
+    elif case == "naive_timestamp":
+        row["created_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "future_timestamp":
+        row["created_at"] = (now + timedelta(days=1)).isoformat()
+    elif case == "duplicate":
+        rows.append(dict(row, content_text="deployment వివరాలు duplicate"))
+    elif case == "mixed":
+        rows.append(dict(row, id="foreign", owner_name="other", content_text="deployment వివరాలు withheld marker"))
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path, req.url.params.get("q")))
+        assert req.headers.get("X-Agent-Name") == "friday"
+        assert req.headers.get("Authorization") == "Bearer fixture"
+        assert req.url.params.get("limit") == "5" and req.url.params.get("min_score") == "0.2"
+        return httpx.Response(code, json=rows)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(memora_url="https://memora.invalid", memora_key="fixture")
+    result = await execute_discovered_read_plan(fleet, {"operations":[op("memora.owner_search",{"query":query})]},
+                                               owner_read_authorized=True)
+    assert calls == [("GET","/v1/memories/owner-search",query)]
+    reply = result["reply"]
+    assert "private fixture detail" not in reply and "not-for-output" not in reply
+    assert "hidden-value" not in reply and "withheld marker" not in reply and "duplicate" not in reply
+    confirmed = case in {"valid","empty","secret_shadow","missing_timestamp","naive_timestamp"}
+    assert result["metadata"]["confirmed_read_count"] == int(confirmed)
+    if case == "empty":
+        assert "returned no matching records" in reply and "not a store outage" in reply
+    elif case == "outage":
+        assert "HTTP 503" in reply and "returned no matching records" not in reply
+    elif case == "secret_shadow":
+        assert "no safe record can be disclosed" in reply
+    elif case in {"valid","missing_timestamp","naive_timestamp","duplicate","mixed"}:
+        assert "deployment వివరాలు example" in reply
+        assert "historical content, not independently verified current facts" in reply
+        if case == "valid":
+            assert "created " + row["created_at"] in reply
+        elif case in {"missing_timestamp","naive_timestamp"}:
+            assert "creation timestamp unverified" in reply
+        else:
+            assert result["metadata"]["agent_results"]["memora.owner_search"]["partial_evidence"]
+    else:
+        assert "no safe record disclosed" in reply
+        assert row["content_text"] not in reply

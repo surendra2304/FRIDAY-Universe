@@ -504,6 +504,22 @@ async def _futuris(client, base, headers):
     return "\n".join(lines)
 
 
+def _memory_lexical_tokens(text: str) -> set[str]:
+    """Mirror the owner-search producer's literal Unicode tokenization."""
+    tokens: set[str] = set()
+    word: list[str] = []
+    for char in text.lower():
+        kind = unicodedata.category(char)[0]
+        if kind in {"L", "N"} or (kind == "M" and word):
+            word.append(char)
+        elif word:
+            tokens.add("".join(word))
+            word = []
+    if word:
+        tokens.add("".join(word))
+    return tokens
+
+
 async def _memora(client, base, headers, query: str):
     if not _valid_memory_query(query):
         raise ReadError("memory search term is missing or sensitive")
@@ -512,23 +528,66 @@ async def _memora(client, base, headers, query: str):
     if not isinstance(rows, list) or len(rows) > 5:
         raise ReadError("invalid canonical memory search response")
     if not rows:
-        return "Memora returned no matching shared memory records for this search. No local fallback substituted."
+        return "Memora completed the bounded owner lexical search and returned no matching records. This is not a store outage; no local fallback substituted."
     lines = []
+    invalid = False
+    seen = set()
+    query_terms = _memory_lexical_tokens(query)
+    expected_reason = ["Owner-only lexical read: every query token matched; no semantic retrieval"]
+    now = datetime.now(timezone.utc)
     for row in rows:
-        if not isinstance(row, dict):
-            raise ReadError("invalid canonical memory row")
-        # Restrict this acceptance path to FRIDAY-owned active records even
-        # if a peer also returned universal/cross-agent records.
-        if str(row.get("owner_name", "")).lower() != "friday" or str(row.get("lifecycle_state", "")).lower() != "active":
+        # The typed endpoint internally authorizes visibility/lifecycle, but
+        # does not expose a tenant, expiry or taint attestation in this DTO.
+        # Recheck only the owner, lexical provenance and content we receive.
+        if (not isinstance(row, dict) or row.get("owner_name") != "friday"
+                or row.get("lifecycle_state") != "active"
+                or row.get("match_reasons") != expected_reason
+                or any(type(row.get(k)) not in {int,float} or row.get(k) != v
+                       for k,v in (("final_score",1),("keyword_score",1),("semantic_score",0),("graph_boost",0)))):
+            invalid = True
             continue
-        ident = _id(row.get("id"))
         content = row.get("content_text")
-        if not isinstance(content, str) or not content.strip() or _SECRET_INTENT.search(content) or _SECRET_LITERAL.search(content):
+        if not isinstance(content, str) or not content.strip() or not query_terms <= _memory_lexical_tokens(content):
+            invalid = True
             continue
-        lines.append(f"- {ident}: {_safe_text(content, 200)}")
+        try:
+            ident = _id(row.get("id"))
+        except ReadError:
+            invalid = True
+            continue
+        if ident in seen:
+            invalid = True
+            continue
+        seen.add(ident)
+        if row.get("is_tainted") or row.get("quarantined") or content.startswith("[QUARANTINED UNTRUSTED DATA"):
+            invalid = True
+            continue
+        shadow = "".join(c for c in unicodedata.normalize("NFKD", content)
+                         if unicodedata.category(c)[0] != "M")
+        if any(pattern.search(candidate) for candidate in (content, shadow)
+               for pattern in (_SECRET_INTENT, _SECRET_LITERAL)):
+            # A safe read can match sensitive stored content; do not echo it.
+            continue
+        created = "creation timestamp unverified"
+        try:
+            at = _strict_observation_time(row.get("created_at"))
+            if at > now:
+                invalid = True
+                continue
+            created = "created " + at.isoformat()
+        except (ReadError, ValueError, TypeError, OverflowError):
+            # The producer DTO allows null or a naive database timestamp.
+            # Do not silently attach UTC or call historical content current.
+            pass
+        lines.append(f"- {ident} ({created}): {_safe_text(content, 200)}")
     if not lines:
-        return "Memora answered but no safe FRIDAY-owned active record matched the bounded search; no cross-agent or local memory was substituted."
-    return "Memora canonical shared-store matches, FRIDAY-owned active records only:\n" + "\n".join(lines)
+        if invalid:
+            raise ReadError("owner lexical result scope or provenance contradicted the query; no safe record disclosed")
+        return "Memora completed the bounded owner lexical search, but no safe record can be disclosed. No cross-agent or local memory was substituted."
+    answer = "Memora stored owner-visible lexical matches (FRIDAY-owned active records; historical content, not independently verified current facts):\n" + "\n".join(lines)
+    if invalid:
+        raise PartialRead(answer + "\nSome returned rows contradicted owner scope or lexical provenance and were withheld.")
+    return answer
 
 
 def _strict_observation_time(value: Any) -> datetime:

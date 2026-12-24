@@ -139,8 +139,14 @@ def test_owner_chat_ingress_preserves_telugu_memory_terms_and_exact_peer_read():
         assert req.headers.get("X-Agent-Name") == "friday"
         assert req.headers.get("Authorization") == "Bearer fixture"
         return httpx.Response(200, json=[
-            {"id": "fixture-memory-id", "owner_name": "friday", "lifecycle_state": "active", "content_text": term + " notes"},
-            {"id": "other-memory-id", "owner_name": "other", "lifecycle_state": "active", "content_text": "must not disclose"},
+            {"id":"fixture-memory-id","namespace_id":"fixture-ns","owner_name":"friday","lifecycle_state":"active",
+             "content_text":term + " notes","memory_type":"episodic","confidence":0.9,"importance":0.5,
+             "created_at":None,"final_score":1.0,"keyword_score":1.0,"semantic_score":0.0,"graph_boost":0.0,
+             "match_reasons":["Owner-only lexical read: every query token matched; no semantic retrieval"]},
+            {"id":"other-memory-id","namespace_id":"fixture-other","owner_name":"other","lifecycle_state":"active",
+             "content_text":term + " must not disclose","memory_type":"episodic","confidence":0.9,"importance":0.5,
+             "created_at":None,"final_score":1.0,"keyword_score":1.0,"semantic_score":0.0,"graph_boost":0.0,
+             "match_reasons":["Owner-only lexical read: every query token matched; no semantic retrieval"]},
         ])
 
     real = httpx.AsyncClient
@@ -161,7 +167,8 @@ def test_owner_chat_ingress_preserves_telugu_memory_terms_and_exact_peer_read():
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["metadata"]["semantic_disposition"] == "read"
-        assert body["metadata"]["confirmed_read_count"] == 1
+        assert body["metadata"]["confirmed_read_count"] == 0
+        assert body["metadata"]["agent_results"]["memora.owner_search"]["partial_evidence"]
         assert body["metadata"]["action_authorized"] is False
         assert term + " notes" in body["reply"]
         assert "must not disclose" not in body["reply"]
