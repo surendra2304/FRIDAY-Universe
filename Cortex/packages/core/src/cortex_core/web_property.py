@@ -88,11 +88,14 @@ class PropertyRegistry:
 
     def __init__(self) -> None:
         self._properties: dict[str, WebProperty] = {}
+        # Server-owned origin metadata, never derived from caller-supplied property metadata.
+        self._registry_sources: dict[str, tuple[WebProperty, str]] = {}
         self._seed_default_properties()
 
     def _seed_default_properties(self) -> None:
         """Seeds standard FRIDAY Universe web properties."""
-        self.register(
+        self._store_property(
+            "placeholder_seed",
             WebProperty(
                 property_id="site_storefront",
                 name="E-Commerce Storefront",
@@ -130,7 +133,8 @@ class PropertyRegistry:
             )
         )
 
-        self.register(
+        self._store_property(
+            "placeholder_seed",
             WebProperty(
                 property_id="site_main",
                 name="Corporate Marketing Portal",
@@ -167,7 +171,8 @@ class PropertyRegistry:
             )
         )
 
-        self.register(
+        self._store_property(
+            "placeholder_seed",
             WebProperty(
                 property_id="app_dashboard",
                 name="SaaS Web Application Dashboard",
@@ -197,7 +202,8 @@ class PropertyRegistry:
             )
         )
 
-        self.register(
+        self._store_property(
+            "configured_seed",
             WebProperty(
                 property_id="site_friday_universe",
                 name="FRIDAY Universe Central Portal",
@@ -246,7 +252,8 @@ class PropertyRegistry:
             )
         )
 
-        self.register(
+        self._store_property(
+            "placeholder_seed",
             WebProperty(
                 property_id="site_staging",
                 name="Staging Testing Environment",
@@ -280,11 +287,20 @@ class PropertyRegistry:
             )
         )
 
-    def register(self, prop: WebProperty) -> WebProperty:
-        """Registers a web property."""
+    def _store_property(self, source: str, prop: WebProperty) -> WebProperty:
         self._properties[prop.property_id] = prop
+        self._registry_sources[prop.property_id] = (prop, source)
         logger.info(f"Registered web property: {prop.property_id} ({prop.name}) in {prop.target_environment}")
         return prop
+
+    def register(self, prop: WebProperty) -> WebProperty:
+        """Record explicit service registration, not independent ownership evidence."""
+        return self._store_property("registered", prop)
+
+    def registry_source(self, prop: WebProperty) -> str:
+        """Return server-recorded origin for this exact process-local registry entry."""
+        recorded = self._registry_sources.get(prop.property_id)
+        return recorded[1] if recorded and recorded[0] is prop else "unverified"
 
     def get(self, property_id: str) -> WebProperty | None:
         """Fetches property by ID."""

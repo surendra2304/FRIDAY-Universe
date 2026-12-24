@@ -27,6 +27,12 @@ async def test_completed_state_does_not_override_saved_verification(tmp_path, mo
     result = await delegate.get_task_status("fixture-completed-task", store=SimpleNamespace(get_task=AsyncMock(return_value=task)))
     assert result.status == expected
     assert result.verification_manifest == manifest
+    assert result.result["state"] == "COMPLETED"
+    assert result.result["build_verdict"] == expected
+    assert result.result["execution_evidence"]["state"] == "unverified"
+    assert result.result["execution_evidence"]["worker_progress_verified"] is False
     if expected != "SUCCESS":
         assert result.error
-        assert "verification status " + expected in result.summary
+        assert "stored state COMPLETED" in result.summary
+        assert "reported status " + expected in result.summary
+        assert "not proof of progress" in result.summary
