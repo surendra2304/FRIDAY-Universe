@@ -39,12 +39,11 @@ def classify_intent(
         "elapsed_ms": elapsed_ms,
         "deadline_ms": deadline_ms,
     }
-    if isinstance(elapsed_ms, bool) \
-            or not isinstance(elapsed_ms, (int, float)) \
-            or not math.isfinite(elapsed_ms) or elapsed_ms < 0 \
-            or isinstance(deadline_ms, bool) \
-            or not isinstance(deadline_ms, (int, float)) \
-            or not math.isfinite(deadline_ms) or deadline_ms < 0:
+    def _valid(v):
+        if isinstance(v,bool) or not isinstance(v,(int,float)): return False
+        try: return math.isfinite(float(v)) and v>=0
+        except OverflowError: return False
+    if not _valid(elapsed_ms) or not _valid(deadline_ms):
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "invalid_timing"}
     if not provider_available:
