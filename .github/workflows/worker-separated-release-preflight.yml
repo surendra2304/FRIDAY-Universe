@@ -1,0 +1,93 @@
+name: Exact API and quarantined worker separated release preflight
+on:
+  push:
+    branches: [dot/e4-worker-separated-release-preflight-20261224]
+permissions:
+  contents: read
+jobs:
+  api-default-off:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5d6f579add7d5e6f2ae33effb26406823074efbf
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Actual signed issuance disabled by default; synthetic contracts only
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+          FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
+        run: |
+          test "$(git rev-parse HEAD)" = "5d6f579add7d5e6f2ae33effb26406823074efbf"
+          python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py
+
+  worker-privacy-drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 24b903495713736e004904753eb02ea92502ca99
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Exact quarantine and real SDK drain regression
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+          FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
+        run: |
+          test "$(git rev-parse HEAD)" = "24b903495713736e004904753eb02ea92502ca99"
+          python -m pip install -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_voice_language_profiles.py tests/test_voice_local_drain.py tests/test_voice_warm_pool.py
+
+  sealed-release-preflight:
+    needs: [api-default-off, worker-privacy-drain]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 45
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 24b903495713736e004904753eb02ea92502ca99
+          fetch-depth: 8
+          path: worker-review
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Pure separation contract tests and exact archive sealing
+        run: |
+          test "$(git rev-parse HEAD^)" = "5d6f579add7d5e6f2ae33effb26406823074efbf"
+          python FRIDAY/scripts/test_release_worker_separation.py -v
+          python FRIDAY/scripts/release_worker_separation.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/worker-review" "$RUNNER_TEMP/separated-review"
+          python -m json.tool "$RUNNER_TEMP/separated-review/release-plan.json" >/dev/null
+          sha256sum "$RUNNER_TEMP/separated-review/"*.zip "$RUNNER_TEMP/separated-review/release-plan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-api-worker-separation-preflight
+          path: ${{ runner.temp }}/separated-review/
+          if-no-files-found: error
+          retention-days: 7
