@@ -56,3 +56,7 @@ def test_batch_consistent_records_verified():
     results = attribute_batch(rows, PERMITTED)
     assert [r["verified"] for r in results] == [True, True]
     assert SECRET not in repr(results)
+
+def test_surrogate_evidence_id_unknown():
+    out = attribute_evidence({"evidence_id": "bad\ud800", "producer": "p", "writer": "w"}, {"p": ["w"]})
+    assert out["status"] == "unknown" and out["reason"] == "invalid_evidence_id"
