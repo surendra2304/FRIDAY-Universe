@@ -592,6 +592,71 @@ def classify_pairs(
     return GoldenReport(outcomes=outcomes)
 
 
+def verify_against_reference(
+    pairs: list[GoldenPair],
+    reference_values: dict[str, Any] | None,
+    *,
+    reference_revision: str | None = None,
+) -> dict[str, Any]:
+    """UTP-043: check generated expected values against an independent
+    reference, never against the implementation's own output.
+
+    ``reference_values`` maps a call source (as extracted, e.g.
+    ``"add(2, 3)"``) to a reviewed expected value established
+    independently of the implementation under test, identified by
+    ``reference_revision``. Per pair: ``accepted`` when the generated
+    expectation equals the reference, ``flagged`` when it differs, and
+    ``unresolved`` when the reference has no entry for the call. With
+    no reference at all the whole verdict is ``unresolved`` — the
+    implementation's output is never substituted as ground truth, and
+    nothing here rewrites expectations, so a mutated implementation
+    still fails against the reference-backed tests.
+    """
+    reference = reference_values or {}
+    available = bool(reference)
+    outcomes: list[dict[str, Any]] = []
+    for pair in pairs:
+        if pair.call_source not in reference:
+            status = "unresolved"
+            reference_value = None
+        elif pair.expected == reference[pair.call_source]:
+            status = "accepted"
+            reference_value = reference[pair.call_source]
+        else:
+            status = "flagged"
+            reference_value = reference[pair.call_source]
+        outcomes.append(
+            {
+                "call": pair.call_source,
+                "file": pair.file,
+                "test_name": pair.test_name,
+                "expected": pair.expected,
+                "reference_value": reference_value,
+                "status": status,
+            }
+        )
+    if not available:
+        overall = "unresolved"
+    elif any(o["status"] == "flagged" for o in outcomes):
+        overall = "flagged"
+    elif any(o["status"] == "unresolved" for o in outcomes):
+        overall = "unresolved"
+    else:
+        overall = "accepted"
+    return {
+        "status": overall,
+        "reference_available": available,
+        "reference_revision": reference_revision if available else None,
+        "outcomes": outcomes,
+        "counts": {
+            "pairs": len(outcomes),
+            "accepted": sum(1 for o in outcomes if o["status"] == "accepted"),
+            "flagged": sum(1 for o in outcomes if o["status"] == "flagged"),
+            "unresolved": sum(1 for o in outcomes if o["status"] == "unresolved"),
+        },
+    }
+
+
 def correction_records(report: GoldenReport) -> list[dict[str, Any]]:
     """Machine-readable correction records for TEST-defect mismatches.
 
