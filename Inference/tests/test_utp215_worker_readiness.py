@@ -54,3 +54,10 @@ def test_invalid_max_age_never_ready():
     for bad in (-1, math.nan, math.inf, "60", True, None, 10 ** 400):
         result = assess(**{**BASE, "max_age_seconds": bad}, response=_resp())
         assert result["intended_ready"] is False
+
+
+def test_blank_identity_and_non_dict_never_ready_or_crash():
+    for bad in (None, "x", 1, ["x"], True):
+        assert assess(**BASE, response=bad)["intended_ready"] is False
+    assert assess(**{**BASE, "intended_worker": "  "}, response=_resp(worker_id="  "))["intended_ready"] is False
+    assert assess(**{**BASE, "intended_revision": ""}, response=_resp(revision=""))["intended_ready"] is False
