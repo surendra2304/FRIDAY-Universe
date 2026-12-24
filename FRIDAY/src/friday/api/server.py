@@ -2111,6 +2111,19 @@ async def livekit_token(
     fall back to an explicit AgentDispatchService call; both paths
     degrade to the legacy bare token if anything is unavailable.
     """
+    # Legacy anonymous per-call tokens remain available; only explicit owner
+    # authentication or the dedicated issuance endpoint may create private rooms.
+    owner_verified = False
+    try:
+        await _require_private_history_access(request, Response())
+        owner_verified = True
+    except HTTPException:
+        pass
+    return await _mint_livekit_room(room, identity, owner_verified=owner_verified)
+
+
+async def _mint_livekit_room(room: str, identity: str, *, owner_verified: bool,
+                             require_owner: bool = False):
     room = room.strip()
     identity = identity.strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", room):
@@ -2118,15 +2131,7 @@ async def livekit_token(
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", identity):
         raise HTTPException(status_code=400, detail="Invalid LiveKit identity")
 
-    # The caller-supplied room/identity is not proof of ownership. Only the
-    # explicit owner-key gate may create a private, server-chosen voice room.
     from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied, usable_voice_signing_key
-    owner_verified = False
-    try:
-        await _require_private_history_access(request, Response())
-        owner_verified = True
-    except HTTPException:
-        pass
     voice_key = _voice_owner_signing_key()
     owner_session = None
     if owner_verified and usable_voice_signing_key(voice_key):
@@ -2135,6 +2140,9 @@ async def livekit_token(
         except VoiceOwnerDenied:
             raise HTTPException(status_code=503, detail="Owner voice session unavailable") from None
         room, identity = owner_session["room"], owner_session["identity"]
+    elif require_owner:
+        raise HTTPException(503, detail="Private voice binding is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
     elif voice_owner_sessions.is_private_room(room):
         raise HTTPException(status_code=403, detail="Private voice room requires owner authentication")
 
@@ -2231,6 +2239,68 @@ def _voice_owner_signing_key() -> str:
     """Dedicated server/worker secret; never reuse or disclose the owner key."""
     key = os.getenv("FRIDAY_VOICE_BRIDGE_SIGNING_KEY", "")
     return key if key and key != _control_secret() else ""
+
+
+@app.post("/api/livekit/owner-issuance")
+async def exchange_owner_voice_issuance(request: Request):
+    """Explicit owner-key exchange for a new, 30-second voice-only control session."""
+    await _require_private_history_access(request, Response())
+    from friday.voice.owner_session import usable_voice_signing_key
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied
+    if (os.getenv("FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED") != "1"
+            or not usable_voice_signing_key(_voice_owner_signing_key())):
+        raise HTTPException(503, detail="Private voice issuance is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    try:
+        issued = voice_issuance.issue(explicit_owner_verified=True)
+    except VoiceIssuanceDenied:
+        raise HTTPException(503, detail="Private voice issuance unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse(issued, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+def _dedicated_voice_browser_credentials(request: Request):
+    from friday.voice.voice_issuance import VOICE_CONTROL_HEADER, VOICE_ISSUE_HEADER
+    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
+        raise HTTPException(403, detail="Origin not permitted.", headers=_PRIVATE_HISTORY_HEADERS)
+    if any(header in request.headers for header in (
+        "x-friday-api-key", "authorization", "x-friday-control-token",
+        "x-friday-owner-read-token",
+    )):
+        raise HTTPException(403, detail="Voice issuance accepts only dedicated credentials.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    return request.headers.get(VOICE_ISSUE_HEADER, ""), request.headers.get(VOICE_CONTROL_HEADER, "")
+
+
+@app.post("/api/livekit/owner-token")
+async def consume_owner_voice_issuance(request: Request):
+    from friday.voice.owner_session import usable_voice_signing_key
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied, VOICE_ISSUE_AUDIENCE
+    ticket, control = _dedicated_voice_browser_credentials(request)
+    if (os.getenv("FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED") != "1"
+            or not usable_voice_signing_key(_voice_owner_signing_key())):
+        raise HTTPException(503, detail="Private voice issuance is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    try:
+        voice_issuance.consume(ticket, control, audience=VOICE_ISSUE_AUDIENCE)
+    except VoiceIssuanceDenied:
+        raise HTTPException(401, detail="Voice issuance expired, revoked or invalid.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    # Server chooses the unpredictable room and immutable participant metadata;
+    # no caller-supplied room, identity, role or owner flag crosses this boundary.
+    return await _mint_livekit_room("friday", "owner", owner_verified=True, require_owner=True)
+
+
+@app.delete("/api/livekit/owner-issuance")
+async def revoke_owner_voice_issuance(request: Request):
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied
+    ticket, control = _dedicated_voice_browser_credentials(request)
+    try:
+        voice_issuance.revoke(ticket, control)
+    except VoiceIssuanceDenied:
+        raise HTTPException(401, detail="Voice issuance expired, revoked or invalid.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse({"revoked": True}, headers=_PRIVATE_HISTORY_HEADERS)
 
 
 @app.delete("/api/livekit/owner-session/{session_id}")
