@@ -8,6 +8,7 @@ offline mode; a mock handler is used only when explicitly permitted.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 import re
@@ -99,8 +100,10 @@ class OfflineCapabilityEngine:
             or memory_budget_bytes <= 0
         ):
             raise ValueError("memory_budget_bytes must be a positive int")
+        if not isinstance(allow_mock, bool):
+            raise ValueError("allow_mock must be a bool; only True permits a mock")
         self.memory_budget_bytes = memory_budget_bytes
-        self.allow_mock = bool(allow_mock)
+        self.allow_mock = allow_mock
         self._mock_handler = mock_handler
         self._remote_call = remote_call  # never called while offline
         self._cache: "OrderedDict[str, tuple[Any, int]]" = OrderedDict()
@@ -148,7 +151,7 @@ class OfflineCapabilityEngine:
             return OfflineResult(
                 status="ok",
                 operation=operation,
-                output=output,
+                output=copy.deepcopy(output),
                 cache_hit=True,
                 memory_bytes_used=self._cache_bytes,
             )
@@ -157,7 +160,7 @@ class OfflineCapabilityEngine:
         return OfflineResult(
             status="ok",
             operation=operation,
-            output=output,
+            output=copy.deepcopy(output),
             memory_bytes_used=self._cache_bytes,
         )
 
@@ -220,7 +223,7 @@ class OfflineCapabilityEngine:
         while self._cache and self._cache_bytes + size > self.memory_budget_bytes:
             _old_key, (_old_output, old_size) = self._cache.popitem(last=False)
             self._cache_bytes -= old_size
-        self._cache[key] = (output, size)
+        self._cache[key] = (copy.deepcopy(output), size)
         self._cache_bytes += size
 
     @staticmethod
