@@ -50,7 +50,7 @@ def score(session, f, o, *, score_actual=None):
         evidence_class=f.evidence_class or "synthetic", confidence=f.confidence,
         as_of=f.as_of, horizon_seconds=86400.0, expires_at=f.expires_at,
         prediction=f.prediction, range_lower=f.range_lower, range_upper=f.range_upper,
-        nominal_level=0.9, nominal_level_source="fixture", observed_value=value,
+        nominal_level=0.9, nominal_level_source="adapter_default", observed_value=value,
         resolved_at=o.resolved_at, signed_error=value - f.prediction, abs_error=abs(value - f.prediction),
         pct_error=(abs(value - f.prediction) / abs(value) * 100.0) if value != 0 else None,
         interval_hit=True, interval_width=4.0, winkler=4.0,
@@ -103,6 +103,12 @@ def fixture(monkeypatch, seed=lambda session: None, *, fail=False, delay=False):
 
     db = ReadSession(session, fail=fail, delay=delay)
     monkeypatch.setattr(storage_db, "async_session_factory", lambda: db)
+    from weakref import WeakSet
+    monkeypatch.setattr(latest_forecast, "_inflight", None)
+    monkeypatch.setattr(latest_forecast, "_inflight_selection", None)
+    monkeypatch.setattr(latest_forecast, "_inflight_started", 0.0)
+    monkeypatch.setattr(latest_forecast, "_detached_inflight", None)
+    monkeypatch.setattr(latest_forecast, "_abandoned_reads", WeakSet())
 
     async def approved_rate(*args, **kwargs):
         return SimpleNamespace(allowed=True)
@@ -371,9 +377,125 @@ def test_latest_read_rejects_impossible_chronology_and_winkler(monkeypatch):
             if case in {"valid", "out_of_range"}:
                 assert body["evaluation"]["status"] == "recorded", case
                 assert body["evaluation"]["nominal_level"] == 0.9
-                assert body["evaluation"]["nominal_level_source"] == "fixture"
+                assert body["evaluation"]["nominal_level_source"] == "adapter_default"
             else:
                 assert body["evaluation"]["status"] == "inconsistent", case
                 assert body["evaluation"]["winkler"] is None
                 if case in {"early_resolution", "future_resolution"}:
                     assert body["resolution"]["status"] == "inconsistent"
+
+
+def test_actual_score_producer_and_latest_read_require_exact_nominal_provenance(monkeypatch):
+    from futuris.services.forecast_tracker import score_forecast
+    from futuris.storage.repositories import ForecastRepository, OutcomeRepository
+    cases = ("valid", "forged_level_source", "forged_source", "unlabelled_evidence",
+             "invalid_method", "empty_rule", "empty_human_outcome", "ambiguous_numeric")
+    for case in cases:
+        def seed(session):
+            f = forecast(session, state="resolved", evidence=None if case == "unlabelled_evidence" else "synthetic")
+            f.predictive_distribution = {"p10": f.range_lower, "p90": f.range_upper}
+            o = outcome(session, f, actual=2.0)
+            # The real producer determines interval level and source. No model
+            # or provider is called, and the read itself is only one SELECT.
+            produced = score_forecast(ForecastRepository(session)._to_domain(f),
+                                      OutcomeRepository(session)._to_domain(o),
+                                      scored_at=NOW + timedelta(hours=31))
+            assert produced is not None
+            assert produced.nominal_level == 0.8
+            assert produced.nominal_level_source == "predictive_distribution:p10/p90"
+            s = produced.to_model()
+            session.add(s)
+            session.flush()
+            if case == "forged_level_source":
+                # For an in-range outcome Winkler is identical across levels:
+                # arithmetic agreement alone cannot prove source provenance.
+                s.nominal_level = 0.9
+                s.nominal_level_source = "predictive_distribution:p5/p95"
+            elif case == "forged_source":
+                s.nominal_level_source = "unverifiable"
+            elif case == "invalid_method":
+                o.resolution_method = "unverified-legacy-method"
+            elif case == "empty_rule":
+                o.resolution_rule_version = " "
+            elif case == "empty_human_outcome":
+                o.observed_value = None
+                o.event_occurred = None
+            elif case == "ambiguous_numeric":
+                o.resolution_method = "ambiguous"
+            return str(f.forecast_id), str(s.score_id)
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, ids):
+            response = _call(fetch)
+            assert response.status_code == 200, response.text
+            assert db.calls == len(sql) == 1
+            assert sql[0].lstrip().upper().startswith("SELECT")
+            body = response.json()
+            assert body["forecast"]["forecast_id"] == ids[0]
+            assert body["prediction_is_not_authorization"] is True and body["executable_commands"] == []
+            if case == "valid":
+                assert body["evaluation"]["status"] == "recorded"
+                assert body["evaluation"]["score_id"] == ids[1]
+                assert body["evaluation"]["nominal_level"] == 0.8
+                assert body["evaluation"]["nominal_level_source"] == "predictive_distribution:p10/p90"
+            else:
+                assert body["evaluation"]["status"] == "inconsistent", case
+                assert body["evaluation"]["score_id"] is None
+                assert body["evaluation"]["nominal_level"] is None
+                if case in {"invalid_method", "empty_rule", "empty_human_outcome"}:
+                    assert body["resolution"]["status"] == "inconsistent", case
+
+
+def test_stale_owner_read_can_recover_on_one_replacement_without_cancel(monkeypatch):
+    monkeypatch.setattr(latest_forecast, "_READ_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(latest_forecast, "_READ_MAX_AGE_SECONDS", 0.02)
+    def seed(session):
+        prior = forecast(session, state="resolved")
+        outcome(session, prior)
+        current = forecast(session, age=1)
+        return str(prior.forecast_id), str(current.forecast_id)
+    with _fixture(monkeypatch, seed, delay=True) as (fetch, db, sql, ids):
+        async def scenario():
+            db.release = asyncio.Event()
+            first = await fetch()
+            assert first.status_code == 503 and db.calls == 1 and db.closed == 0
+            await asyncio.sleep(0.03)
+            # Storage recovers for new sessions while the old checkout remains stuck.
+            db.delay = False
+            fresh = await fetch(suffix="?resolved_only=true")
+            assert fresh.status_code == 200
+            assert fresh.json()["forecast"]["forecast_id"] == ids[0]
+            assert db.calls == 2 and db.closed == 1 and len(sql) == 1 and not db.cancelled
+            assert latest_forecast._detached_inflight is not None
+            db.release.set()
+            await asyncio.sleep(0.02)
+            assert db.closed == 2 and len(sql) == 2 and not db.cancelled
+            current = await fetch()
+            assert current.status_code == 200 and current.json()["forecast"]["forecast_id"] == ids[1]
+            assert db.calls == 3
+        asyncio.run(scenario())
+
+
+def test_two_stalled_owner_reads_remain_unavailable_without_retry_storm(monkeypatch):
+    monkeypatch.setattr(latest_forecast, "_READ_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(latest_forecast, "_READ_MAX_AGE_SECONDS", 0.02)
+    with _fixture(monkeypatch, delay=True) as (fetch, db, sql, _):
+        async def scenario():
+            db.release = asyncio.Event()
+            first = await fetch()
+            assert first.status_code == 503
+            await asyncio.sleep(0.03)
+            second = await fetch(suffix="?resolved_only=true")
+            assert second.status_code == 503
+            assert db.calls == 2 and db.closed == 0
+            await asyncio.sleep(0.03)
+            responses = await asyncio.gather(*[
+                fetch(suffix="?resolved_only=true" if i % 2 else "") for i in range(6)
+            ])
+            assert all(item.status_code == 503 for item in responses)
+            assert db.calls == 2 and not db.cancelled and sql == []
+            db.release.set()
+            await asyncio.sleep(0.02)
+            assert db.closed == 2 and len(sql) == 2 and not db.cancelled
+            db.delay = False
+            recovered = await fetch()
+            assert recovered.status_code == 200 and db.calls == 3
+        asyncio.run(scenario())
