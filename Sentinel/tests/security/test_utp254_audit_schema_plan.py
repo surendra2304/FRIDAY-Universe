@@ -76,3 +76,10 @@ def test_non_finite_plan_invalid_no_crash():
         result = validate_audit_schema_plan(plan, present_tables=["a"])
         assert result["status"] == "invalid_plan"
         assert result["approved"] is False
+
+
+def test_bool_version_invalid():
+    for version in (True, False):
+        plan = {"required_tables": ["a"], "version": version}
+        result = validate_audit_schema_plan(plan, present_tables=["a"])
+        assert result["status"] == "invalid_plan"
