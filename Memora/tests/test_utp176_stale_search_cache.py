@@ -60,3 +60,16 @@ def test_scope_isolation_and_invalid_inputs_never_crash():
     assert fx.correct(record_id="missing",
                       new_text="beta")["accepted"] is False
     assert fx.add(record_id="bad", text=123)["accepted"] is False
+
+
+def test_empty_result_cache_never_hides_later_add():
+    fx = StaleSearchCacheFixture()
+    empty = fx.search("alpha launch")
+    assert empty["results"] == []
+    assert fx.add(record_id="late", text="alpha launch friday")["accepted"]
+    found = fx.search("alpha launch")
+    assert [r["record_id"] for r in found["results"]] == ["late"]
+    # And a partial cached result must not hide a later near-match add.
+    assert fx.add(record_id="later", text="alpha launch monday")["accepted"]
+    ids = {r["record_id"] for r in fx.search("alpha launch")["results"]}
+    assert ids == {"late", "later"}
