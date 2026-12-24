@@ -8,6 +8,7 @@ from contextvars import ContextVar
 import math
 import re
 import time
+import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -40,10 +41,43 @@ _ALL_NINE = re.compile(r"\ball\s+(?:nine|9)\s+(?:specialists?|agents?|peers?)\b"
 _NO_CALL = re.compile(r"\b(?:without (?:invoking|calling|contacting)|(?:do not|don't|never) (?:invoke|call|contact)|no (?:calls|tools|specialist actions))\b", re.I)
 _SECRET_INTENT = re.compile(r"\b(?:password|passphrase|credentials?|api[-_ ]?keys?|private[-_ ]?keys?|secrets?|access[-_ ]?tokens?|bearer|authorization)\b", re.I)
 _WRITE_TERMS = re.compile(r"\b(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|remove|cancel|execute|deploy|restart|train|switch|run|save|store|write|buy|sell|trade|approve|register|scan|assess|grant|revoke)\b", re.I)
-_MEMORA_TERM = re.compile(r"^[\w .,'-]{1,120}$", re.UNICODE)
 # Reject common token forms and long opaque values even when the user does
 # not label them as secrets. A memory search term is natural language.
 _SECRET_LITERAL = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{10,}|(?:gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{10,}|AKIA[A-Z0-9]{16}|[A-Za-z0-9_-]{28,})\b")
+
+
+def _valid_memory_query(term: Any) -> bool:
+    """Match Memora's bounded Unicode lexical grammar without forwarding commands.
+
+    Preserve the original spelling for Memora's literal SQL prefilter, including
+    attached Telugu vowel signs and virama. Standalone marks, controls, symbols
+    and non-lexical terms are rejected before any peer request.
+    """
+    if not isinstance(term, str) or not 1 <= len(term) <= 120:
+        return False
+    words: list[str] = []
+    word: list[str] = []
+    for char in term.lower():
+        kind = unicodedata.category(char)[0]
+        if kind in {"L", "N"} or (kind == "M" and word):
+            word.append(char)
+        elif char in " _.,'-":
+            if word:
+                words.append("".join(word))
+                word = []
+        else:
+            return False
+    if word:
+        words.append("".join(word))
+    if not words or len(set(words)) > 8 or any(len(w) > 64 for w in words):
+        return False
+    # Unicode marks must not provide a way to conceal an ASCII credential or
+    # mutation keyword. This shadow is only a safety check, never sent to peers.
+    shadow = "".join(c for c in unicodedata.normalize("NFKD", term)
+                     if unicodedata.category(c)[0] != "M")
+    return not any(pattern.search(candidate)
+                   for candidate in (term, shadow)
+                   for pattern in (_SECRET_INTENT, _SECRET_LITERAL, _WRITE_TERMS))
 
 _READ = re.compile(r"\b(?:ask|show|tell|give|report|what|how many|read|get|list|check|retrieve|count|search|recall)\b", re.I)
 _NEGATIVE = re.compile(r"\b(?:read[- ]only|do not|don't|never|without)\b", re.I)
@@ -93,7 +127,7 @@ def _memory_query(text: str) -> str | None:
     if match:
         term = match.group(1).strip().strip(" \"'").rstrip(".")
         term = re.split(r"\.\s|,\s*(?:read[- ]only|do not|don't|without)", term, maxsplit=1, flags=re.I)[0].strip()
-        if not _MEMORA_TERM.fullmatch(term) or _SECRET_INTENT.search(term) or _SECRET_LITERAL.search(term) or _WRITE_TERMS.search(term):
+        if not _valid_memory_query(term):
             return None
         return term
     return "FRIDAY deployment runbook"
@@ -386,7 +420,7 @@ async def _futuris(client, base, headers):
 
 
 async def _memora(client, base, headers, query: str):
-    if not query or not _MEMORA_TERM.fullmatch(query) or _SECRET_INTENT.search(query) or _SECRET_LITERAL.search(query):
+    if not _valid_memory_query(query):
         raise ReadError("memory search term is missing or sensitive")
     rows = await _get_json(client, base, "/v1/memories/owner-search", headers,
                            {"q": query, "limit": 5, "min_score": 0.2})

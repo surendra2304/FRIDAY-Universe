@@ -119,3 +119,53 @@ def test_explicit_no_call_veto_precedes_semantic_model():
         assert response.json()["metadata"]["success"] is False
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_owner_chat_ingress_preserves_telugu_memory_terms_and_exact_peer_read():
+    from friday.api import server
+    term = "విడుదల వివరాలు"
+    calls = []
+
+    class TeluguPlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition": "read",
+                "operations": [{"capability_id": "memora.owner_search", "arguments": {"query": term}}],
+            }), tool_calls=[])
+
+    def handler(req):
+        calls.append((req.method, req.url.path, req.url.params.get("q")))
+        assert req.headers.get("X-Agent-Name") == "friday"
+        assert req.headers.get("Authorization") == "Bearer fixture"
+        return httpx.Response(200, json=[
+            {"id": "fixture-memory-id", "owner_name": "friday", "lifecycle_state": "active", "content_text": term + " notes"},
+            {"id": "other-memory-id", "owner_name": "other", "lifecycle_state": "active", "content_text": "must not disclose"},
+        ])
+
+    real = httpx.AsyncClient
+    fleet = SimpleNamespace(memora_url="https://memora.invalid", memora_key="fixture")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=TeluguPlan())), \
+             patch.object(server, "fleet_client", fleet), \
+             patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+            response = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                                   json={"message": "Search Memora for " + term})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["metadata"]["semantic_disposition"] == "read"
+        assert body["metadata"]["confirmed_read_count"] == 1
+        assert body["metadata"]["action_authorized"] is False
+        assert term + " notes" in body["reply"]
+        assert "must not disclose" not in body["reply"]
+        assert calls == [("GET", "/v1/memories/owner-search", term)]
+        assert owner_specialist_read_authorized.get() is False
+    finally:
+        server.app.dependency_overrides.pop(control, None)

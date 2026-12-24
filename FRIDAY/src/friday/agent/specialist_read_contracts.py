@@ -91,10 +91,7 @@ def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
             if set(args) != {"query"} or not isinstance(args["query"], str):
                 raise InvalidReadPlan("explicit memory search term required")
             term = args["query"].strip()
-            if (not term or not readers._MEMORA_TERM.fullmatch(term)
-                    or readers._SECRET_INTENT.search(term)
-                    or readers._SECRET_LITERAL.search(term)
-                    or readers._WRITE_TERMS.search(term)):
+            if not readers._valid_memory_query(term):
                 raise InvalidReadPlan("invalid or sensitive memory search term")
         elif args:
             raise InvalidReadPlan("unexpected specialist arguments")

@@ -91,3 +91,23 @@ def test_discovery_contracts_are_parameterized_and_do_not_grant_authority():
         validated = validate_read_plan({"operations": [op("memora.owner_search", {"query": term})]})
         assert validated[0].query == term
     assert "http://" not in repr(catalogue) and "https://" not in repr(catalogue)
+
+
+@pytest.mark.parametrize("term", ["విడుదల వివరాలు", "deployment వివరాలు", "cafe\u0301 notes"])
+def test_memory_query_keeps_attached_unicode_marks(term):
+    validated = validate_read_plan({"operations": [op("memora.owner_search", {"query": term})]})
+    assert validated[0].query == term
+    assert readers._memory_query("search Memora for " + term) == term
+    assert readers._valid_memory_query(term)
+
+
+@pytest.mark.parametrize("term", [
+    "\u0c3eతెలుగు", "notes \u0301", "🔑 notes", "http://fixture.invalid", "p\u0301assword",
+    "d\u0301elete notes", "sk-ABCDEFGHIJKLMNOPQRST", "notes\nquery", ". ,'", "a b c d e f g h i",
+    "a" * 65,
+])
+def test_malformed_or_sensitive_unicode_query_is_rejected(term):
+    from friday.agent.specialist_read_contracts import InvalidReadPlan
+    assert not readers._valid_memory_query(term)
+    with pytest.raises(InvalidReadPlan):
+        validate_read_plan({"operations": [op("memora.owner_search", {"query": term})]})
