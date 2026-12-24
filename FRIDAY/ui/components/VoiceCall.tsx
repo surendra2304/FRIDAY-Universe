@@ -5,6 +5,7 @@ import { ConnectionState, Room, RoomEvent, Track } from "livekit-client";
 import { resolveTranscriptSpeaker } from "@/lib/voice-speaker.mjs";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { apiBase, durationClock, fetchWorker, requestJson, type WorkerStatus } from "@/lib/wire";
+import { issuePrivateVoiceRoom } from "@/lib/voiceOwnerIssuance";
 
 /* ================================================================
    The voice line for the Halo console (TASK-WEB-002).
@@ -71,6 +72,7 @@ export function VoiceCall({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
+  const privateKeyInputRef = useRef<HTMLInputElement | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
   const callEpochRef = useRef(0);
@@ -230,7 +232,7 @@ export function VoiceCall({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkRef, endCall, toggleMute, status, message]);
 
-  async function startCall() {
+  async function startCall(ownerKey?: string) {
     /* TASK-VOI-032: the microphone's browser-side audio processing,
        pinned explicitly at every enable site instead of left to SDK
        defaults. Steady room noise (a fan) reaches Gemini's
@@ -251,6 +253,7 @@ export function VoiceCall({
       autoGainControl: true,
     };
     if (status === "connecting" || status === "connected" || roomRef.current || connectingRoomRef.current) return;
+    const privateMode = typeof ownerKey === "string";
     const epoch = ++callEpochRef.current;
     const sameCall = () => callEpochRef.current === epoch;
     const ownsCall = () => sameCall() && !intentionalEndRef.current;
@@ -288,9 +291,18 @@ export function VoiceCall({
 
     try {
       const identity = `owner-${suffix}`;
-      const body = await requestJson<{ server_url: string; token: string }>(
-        `/api/livekit/token?room=${encodeURIComponent(roomName)}&identity=${encodeURIComponent(identity)}`,
-      );
+      let body: { server_url: string; token: string };
+      if (privateMode) {
+        try {
+          body = await issuePrivateVoiceRoom(ownerKey ?? "", ownsCall);
+        } finally {
+          ownerKey = undefined;
+        }
+      } else {
+        body = await requestJson<{ server_url: string; token: string }>(
+          `/api/livekit/token?room=${encodeURIComponent(roomName)}&identity=${encodeURIComponent(identity)}`,
+        );
+      }
       if (!ownsCall()) throw new Error("The line was closed while it was opening.");
 
       let lastRtt: number | null = null;
@@ -451,7 +463,7 @@ export function VoiceCall({
         clearAudioElements();
         setPeerSpeaking(false);
         setMicSpeaking(false);
-        if (reconnectAttempts < MAX_RECONNECT && Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS) {
+        if (!privateMode && reconnectAttempts < MAX_RECONNECT && Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS) {
           reconnecting = true;
           reconnectAttempts += 1;
           setStatus("connecting");
@@ -506,6 +518,7 @@ export function VoiceCall({
           }
         }
         settleClosed(duration, !intentionalEndRef.current);
+        if (privateMode) setMessage("Private line closed. Start a new private line to authenticate again.");
       });
 
       bindRoomMediaHandlers(room);
@@ -587,6 +600,25 @@ export function VoiceCall({
         <p className="voice-warning" role="alert">
           The voice service isn&apos;t answering right now: {worker?.detail || worker?.state}
         </p>
+      )}
+
+      {(status === "idle" || status === "error") && (
+        <form className="voice-private" onSubmit={event => {
+          event.preventDefault();
+          const input = privateKeyInputRef.current;
+          const key = input?.value ?? "";
+          if (input) input.value = "";
+          if (key) void startCall(key);
+        }}>
+          <label>
+            Owner key for a private line (one-time use)
+            <input ref={privateKeyInputRef} type="password" autoComplete="off"
+              aria-label="Owner key for private voice" required />
+          </label>
+          <button type="submit" disabled={workerFailed && status === "idle"}>
+            Start private line
+          </button>
+        </form>
       )}
 
       <div className="voice-actions">
