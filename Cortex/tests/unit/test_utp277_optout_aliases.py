@@ -49,3 +49,12 @@ def test_cross_tenant_not_suppressed():
     plan = plan_drafts([OPTED, OTHER_TENANT])
     assert plan["suppressed"] == ["c-opted"]
     assert [d["contact_id"] for d in plan["drafts"]] == ["c-other-tenant"]
+
+
+def test_opted_out_without_identifiers_suppressed():
+    plan = plan_drafts([
+        {"contact_id": "o", "tenant_id": "t", "opted_out": True},
+        {"contact_id": "a", "tenant_id": "t",
+         "email": "a@x.invalid", "opted_out": False}])
+    assert plan["suppressed"] == ["o"]
+    assert [d["contact_id"] for d in plan["drafts"]] == ["a"]
