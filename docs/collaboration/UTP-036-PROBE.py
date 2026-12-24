@@ -1,0 +1,88 @@
+"""UTP-036 probe: unsynthesized evidence is never a verified answer.
+
+Dated source fixtures + stub synthesis adapters. No network, no real model.
+Run from IntelX/ with the IntelX venv.
+"""
+import asyncio, sys
+from types import SimpleNamespace
+
+from intelx.agents.synthesizer import DraftFinding, DraftReport, SynthesizerAgent
+from intelx.core.errors import ProviderError
+from intelx.models.gateway import ModelGateway
+from intelx.models.types import Usage
+
+RESULTS = []
+def check(name, ok, detail=""):
+    RESULTS.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + (f" :: {detail}" if detail else ""))
+
+SUPPORTED = "Fixture source dated 2026-12-01 reports 420 Wh/kg for the cell."
+UNSUPPORTED = "A plausible but unsupported quote claims 999 Wh/kg for the cell."
+
+def claims():
+    return [
+        {"id": "c1", "text": SUPPORTED, "confidence": 0.9, "source_id": "src-2026-12-01"},
+        {"id": "c2", "text": "Fixture source dated 2026-12-02 reports 160 Wh/kg.", "confidence": 0.8, "source_id": "src-2026-12-02"},
+    ]
+
+class MixedGateway(ModelGateway):
+    async def complete(self, messages, **kwargs):
+        draft = DraftReport(
+            executive_answer="Synthesis answer.",
+            key_findings=[
+                DraftFinding(statement=SUPPORTED, confidence=0.9, confidence_label="High", claim_ids=["c1"]),
+                DraftFinding(statement=UNSUPPORTED, confidence=0.9, confidence_label="High", claim_ids=["c-unsupported"]),
+            ],
+            gaps=[],
+        )
+        return SimpleNamespace(parsed=draft, text=draft.model_dump_json(), usage=Usage(), provider="stub", model="stub")
+
+class FailingGateway(ModelGateway):
+    async def complete(self, messages, **kwargs):
+        raise ProviderError("stub synthesis outage")
+
+async def main():
+    # Normal: supported linked, unsupported excluded from verified downstream.
+    r = await SynthesizerAgent(gateway=MixedGateway()).execute(
+        objective="cell energy density", claims=claims())
+    check("normal: synthesis_state synthesized", getattr(r, "synthesis_state", None) == "synthesized",
+          f"state={getattr(r,'synthesis_state',None)}")
+    check("normal: findings exclude unsupported quote",
+          all(UNSUPPORTED not in f.statement for f in r.findings),
+          f"findings={[f.statement[:40] for f in r.findings]}")
+    check("normal: supported finding present", any(SUPPORTED in f.statement for f in r.findings))
+    check("normal: verified_claim_ids only c1", getattr(r, "verified_claim_ids", None) == ["c1"],
+          f"verified={getattr(r,'verified_claim_ids',None)}")
+    raw = getattr(r, "raw_findings", []) or []
+    check("normal: raw receipt retains both with source ids",
+          len(raw) == 2 and any(x.get("source_ids") == ["src-2026-12-01"] for x in raw),
+          f"raw={raw}")
+    check("normal: unsupported in unverified partition",
+          any(UNSUPPORTED in (x.get("statement") or x.get("conclusion") or "") for x in (getattr(r,'unverified_findings',[]) or [])))
+
+    # Failure: unsynthesized receipt, raw retained, zero verified downstream.
+    f = await SynthesizerAgent(gateway=FailingGateway()).execute(
+        objective="cell energy density", claims=claims())
+    check("failure: explicit unsynthesized state", getattr(f, "synthesis_state", None) == "unsynthesized",
+          f"state={getattr(f,'synthesis_state',None)}")
+    check("failure: zero newly verified claims downstream",
+          getattr(f, "verified_claim_ids", None) == [],
+          f"verified={getattr(f,'verified_claim_ids',None)}")
+    fraw = getattr(f, "raw_findings", []) or []
+    check("failure: raw findings retain original source ids",
+          {tuple(x.get("source_ids") or []) for x in fraw} == {("src-2026-12-01",), ("src-2026-12-02",)},
+          f"raw={fraw}")
+    check("failure: no stale summary presented as synthesis",
+          "Synthesis failed" in f.executive_summary and "SYNTHESIS FAILED" in f.report_markdown)
+    check("failure: confidence Low", f.overall_confidence_label == "Low")
+
+    # Recovered attempt counted separately from failed receipt.
+    r2 = await SynthesizerAgent(gateway=MixedGateway()).execute(
+        objective="cell energy density", claims=claims())
+    check("recovery: separate synthesized receipt",
+          getattr(r2, "synthesis_state", None) == "synthesized" and getattr(f, "synthesis_state", None) == "unsynthesized")
+
+    print(f"\n{sum(RESULTS)}/{len(RESULTS)} PASS")
+    return 0 if all(RESULTS) else 1
+
+sys.exit(asyncio.run(main()))

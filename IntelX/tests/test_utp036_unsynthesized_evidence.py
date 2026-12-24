@@ -1,0 +1,70 @@
+"""UTP-036: unsynthesized evidence is never presented as a verified answer."""
+from types import SimpleNamespace
+
+import pytest
+
+from intelx.agents.synthesizer import DraftFinding, DraftReport, SynthesizerAgent
+from intelx.core.errors import ProviderError
+from intelx.models.gateway import ModelGateway
+from intelx.models.types import Usage
+
+SUPPORTED = "Fixture source dated 2026-12-01 reports 420 Wh/kg for the cell."
+UNSUPPORTED = "A plausible but unsupported quote claims 999 Wh/kg for the cell."
+
+
+def _claims():
+    return [
+        {"id": "c1", "text": SUPPORTED, "confidence": 0.9, "source_id": "src-2026-12-01"},
+        {"id": "c2", "text": "Fixture source dated 2026-12-02 reports 160 Wh/kg.",
+         "confidence": 0.8, "source_id": "src-2026-12-02"},
+    ]
+
+
+class MixedGateway(ModelGateway):
+    async def complete(self, messages, **kwargs):
+        draft = DraftReport(
+            executive_answer="Synthesis answer.",
+            key_findings=[
+                DraftFinding(statement=SUPPORTED, confidence=0.9,
+                             confidence_label="High", claim_ids=["c1"]),
+                DraftFinding(statement=UNSUPPORTED, confidence=0.9,
+                             confidence_label="High", claim_ids=["c-unsupported"]),
+            ],
+            gaps=[],
+        )
+        return SimpleNamespace(parsed=draft, text=draft.model_dump_json(),
+                               usage=Usage(), provider="stub", model="stub")
+
+
+class FailingGateway(ModelGateway):
+    async def complete(self, messages, **kwargs):
+        raise ProviderError("stub synthesis outage")
+
+
+@pytest.mark.asyncio
+async def test_unsupported_quote_excluded_from_verified_downstream():
+    r = await SynthesizerAgent(gateway=MixedGateway()).execute(
+        objective="cell energy density", claims=_claims())
+    assert r.synthesis_state == "synthesized"
+    assert [f.statement for f in r.findings] == [SUPPORTED]
+    assert r.verified_claim_ids == ["c1"]
+    assert len(r.raw_findings) == 2
+    assert r.raw_findings[0]["source_ids"] == ["src-2026-12-01"]
+    assert any(UNSUPPORTED in x["statement"] for x in r.unverified_findings)
+
+
+@pytest.mark.asyncio
+async def test_synthesis_failure_is_unsynthesized_receipt():
+    f = await SynthesizerAgent(gateway=FailingGateway()).execute(
+        objective="cell energy density", claims=_claims())
+    assert f.synthesis_state == "unsynthesized"
+    assert f.verified_claim_ids == []
+    assert {tuple(x["source_ids"]) for x in f.raw_findings} == {
+        ("src-2026-12-01",), ("src-2026-12-02",)}
+    assert "Synthesis failed" in f.executive_summary
+    assert f.overall_confidence_label == "Low"
+    # Recovered attempt is a separate synthesized receipt.
+    r = await SynthesizerAgent(gateway=MixedGateway()).execute(
+        objective="cell energy density", claims=_claims())
+    assert r.synthesis_state == "synthesized"
+    assert f.synthesis_state == "unsynthesized"
