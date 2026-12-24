@@ -34,14 +34,15 @@ class PreferenceStore:
                 or not isinstance(value, str) or not value.strip():
             return {"status": "invalid_request", "stored": False,
                     "receipt": None}
+        owner_id, key, value = owner_id.strip(), key.strip(), value.strip()
         final = value
         if corrected_value is not None:
             if not isinstance(corrected_value, str) \
                     or not corrected_value.strip():
                 return {"status": "invalid_correction", "stored": False,
                         "receipt": None}
-            final = corrected_value
-        if not confirmed:
+            final = corrected_value.strip()
+        if confirmed is not True:
             return {"status": "provisional_not_stored", "stored": False,
                     "receipt": None}
         self._revision += 1
@@ -59,6 +60,8 @@ class PreferenceStore:
                 or not isinstance(key, str) or not key.strip():
             return {"status": "invalid_request", "value": None,
                     "session": session}
+        requester_id, owner_id, key = (requester_id.strip(),
+                                       owner_id.strip(), key.strip())
         if requester_id != owner_id:
             return {"status": "denied_not_owner", "value": None,
                     "session": session}
@@ -72,6 +75,9 @@ class PreferenceStore:
 
     def delete_fixture(self, *, owner_id: Any, key: Any) -> dict:
         """Delete the fixture preference; later recall finds nothing."""
-        removed = self._facts.pop((owner_id, key), None)
+        if not isinstance(owner_id, str) or not owner_id.strip() \
+                or not isinstance(key, str) or not key.strip():
+            return {"status": "invalid_request", "deleted": False}
+        removed = self._facts.pop((owner_id.strip(), key.strip()), None)
         return {"status": "deleted" if removed else "not_found",
                 "deleted": removed is not None}
