@@ -79,6 +79,55 @@ def _upload_checkpoint_path(publish_job_id: int, *, create_parent: bool = False)
     return path
 
 
+def _upload_recovery_checkpoint_lexical(publish_job_id: int, *, session: bool = False) -> Path:
+    if type(publish_job_id) is not int or publish_job_id < 1:
+        raise ValueError("Invalid publish job identity")
+    settings = get_settings()
+    token_path = Path(
+        getattr(settings, "youtube_token_file", Path("./data/secrets/youtube-token.json"))
+    ).absolute()
+    suffix = ".session.json" if session else ".json"
+    return token_path.parent / "upload-checkpoints" / f"{publish_job_id}{suffix}"
+
+
+def upload_recovery_checkpoint_present(publish_job_id: int, *, session: bool = False) -> bool:
+    """Conservative presence probe for manual reconciliation.
+
+    An unreadable, malformed or symlinked receipt must not be treated as absent.
+    """
+    try:
+        path = _upload_recovery_checkpoint_lexical(publish_job_id, session=session)
+        with _open_parent_nofollow(path) as directory:
+            # A leaf symlink counts as evidence, even if its target is absent.
+            os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, RuntimeError):
+        return True
+
+
+def _unique_receipt_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate receipt key")
+        result[key] = value
+    return result
+
+
+def _read_private_success_receipt(publish_job_id: int):
+    path = _upload_recovery_checkpoint_lexical(publish_job_id)
+    with _open_regular_render(path) as handle:
+        before = _render_identity(handle)
+        if not 0 < before[2] <= 8192:
+            raise ValueError("Invalid receipt file")
+        raw = handle.read(8193)
+        if len(raw) != before[2] or _render_identity(handle) != before:
+            raise ValueError("Changed receipt bytes")
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_receipt_object)
+
+
 def _valid_video_id(value: object) -> bool:
     return (
         isinstance(value, str)
@@ -121,10 +170,8 @@ def load_upload_success_checkpoint(publish_job_id: int, upload_attempt: int) -> 
     ):
         return None
     try:
-        payload = json.loads(
-            _upload_checkpoint_path(publish_job_id).read_text(encoding="utf-8")
-        )
-    except (OSError, ValueError, TypeError):
+        payload = _read_private_success_receipt(publish_job_id)
+    except (OSError, ValueError, TypeError, RecursionError, RuntimeError):
         return None
     if not isinstance(payload, dict):
         return None
@@ -137,6 +184,13 @@ def load_upload_success_checkpoint(publish_job_id: int, upload_attempt: int) -> 
         or payload.get("upload_attempt") != upload_attempt
         or not _valid_video_id(payload.get("video_id"))
     ):
+        return None
+    try:
+        recorded = datetime.fromisoformat(payload["recorded_at"])
+        if (recorded.tzinfo is None or recorded.utcoffset() is None
+                or recorded.astimezone(timezone.utc) > datetime.now(timezone.utc)):
+            return None
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
     return str(payload["video_id"])
 
@@ -197,15 +251,13 @@ def _is_sha256(value: object) -> bool:
 
 
 @contextmanager
-def _open_regular_render(path: Path):
-    """Open a regular render without following symlinks in any path component."""
+def _open_parent_nofollow(path: Path):
+    """Open the parent directory descriptor without following any symlink."""
     path = path.absolute()
     if ".." in path.parts or len(path.parts) < 2:
-        raise PermissionError("Render path must not contain traversal")
-    # VyralX's Linux runtime provides descriptor-relative O_NOFOLLOW; do
-    # not fall back to a resolve/open race on other platforms.
+        raise PermissionError("Path must not contain traversal")
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
-        raise PermissionError("Safe render open is unavailable")
+        raise PermissionError("Safe file open is unavailable")
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
     directory = os.open(path.anchor, flags)
     try:
@@ -213,21 +265,30 @@ def _open_regular_render(path: Path):
             child = os.open(part, flags, dir_fd=directory)
             os.close(directory)
             directory = child
-        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                     dir_fd=directory)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise PermissionError("Render must be a regular file")
-            with os.fdopen(fd, "rb", closefd=False) as source:
-                yield source
-        finally:
-            os.close(fd)
+        yield directory
+    finally:
+        os.close(directory)
+
+
+@contextmanager
+def _open_regular_render(path: Path):
+    """Open a regular file without following symlinks in any path component."""
+    path = path.absolute()
+    try:
+        with _open_parent_nofollow(path) as directory:
+            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=directory)
+            try:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise PermissionError("File must be regular")
+                with os.fdopen(fd, "rb", closefd=False) as source:
+                    yield source
+            finally:
+                os.close(fd)
     except FileNotFoundError:
         raise
     except OSError as exc:
-        raise PermissionError("Render path is unsafe or unreadable") from exc
-    finally:
-        os.close(directory)
+        raise PermissionError("File path is unsafe or unreadable") from exc
 
 
 def _render_identity(source):

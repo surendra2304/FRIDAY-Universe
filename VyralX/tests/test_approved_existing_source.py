@@ -332,3 +332,132 @@ def test_render_review_download_is_exact_and_current_grant(scenario, monkeypatch
         assert all(snapshot.closed for snapshot in snapshots)
         assert original not in response.content
     s.download.assert_not_called()
+
+
+@pytest.mark.parametrize("mode,decision,expected_status", [
+    ("valid", "uploaded", 200),
+    ("valid", "not_uploaded", 409),
+    ("wrong_video", "uploaded", 409),
+    ("wrong_attempt", "uploaded", 409),
+    ("wrong_attempt", "not_uploaded", 409),
+    ("wrong_job", "uploaded", 409),
+    ("malformed", "uploaded", 409),
+    ("malformed", "not_uploaded", 409),
+    ("duplicate_keys", "uploaded", 409),
+    ("missing_timestamp", "uploaded", 409),
+    ("future_timestamp", "uploaded", 409),
+    ("future_timestamp", "not_uploaded", 409),
+    ("oversized", "uploaded", 409),
+    ("symlink", "uploaded", 409),
+    ("symlink", "not_uploaded", 409),
+    ("symlink_parent", "uploaded", 409),
+    ("symlink_parent", "not_uploaded", 409),
+    ("dangling_parent", "not_uploaded", 409),
+    ("missing_parent", "not_uploaded", 200),
+    ("missing", "uploaded", 409),
+    ("missing", "not_uploaded", 200),
+    ("resumable", "not_uploaded", 409),
+    ("provider_id_conflict", "uploaded", 409),
+    ("cas_conflict", "uploaded", 409),
+])
+def test_uncertain_upload_resolution_requires_exact_receipt_and_preserves_evidence(
+    tmp_path, monkeypatch, mode, decision, expected_status
+):
+    """Actual route handler with fake state transition and opaque JSON receipts."""
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.models import PublishJob
+    from app.services import youtube as yt
+
+    token_file = tmp_path / "secrets" / "youtube-token.json"
+    monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(youtube_token_file=token_file))
+    job = SimpleNamespace(id=42, attempts=3, status="uncertain", youtube_video_id="")
+    path = token_file.parent / "upload-checkpoints" / "42.json"
+    path.parent.mkdir(parents=True)
+    session_path = path.with_name("42.session.json")
+    if mode not in {"missing","resumable","dangling_parent","missing_parent"}:
+        # This is only a synthetic captured-provider receipt, never an upload.
+        assert yt.write_upload_success_checkpoint(42, 3, VID)
+        record = json.loads(path.read_text())
+        if mode == "wrong_attempt":
+            record["upload_attempt"] = 2
+            path.write_text(json.dumps(record))
+        elif mode == "wrong_job":
+            record["publish_job_id"] = 41
+            path.write_text(json.dumps(record))
+        elif mode == "malformed":
+            path.write_text("{malformed")
+        elif mode == "duplicate_keys":
+            path.write_text(path.read_text().rstrip("}") + ',"video_id":"different11"}')
+        elif mode == "missing_timestamp":
+            record.pop("recorded_at")
+            path.write_text(json.dumps(record))
+        elif mode == "future_timestamp":
+            from datetime import datetime, timezone, timedelta
+            record["recorded_at"] = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+            path.write_text(json.dumps(record))
+        elif mode == "oversized":
+            path.write_text(json.dumps(dict(record, extra="x" * 9000)))
+        elif mode == "symlink_parent":
+            target = path.parent.with_name("other-receipts")
+            path.parent.rename(target)
+            path.parent.symlink_to(target, target_is_directory=True)
+        elif mode == "symlink":
+            target = path.with_name("other-receipt.json")
+            path.rename(target)
+            path.symlink_to(target)
+        elif mode == "provider_id_conflict":
+            job.youtube_video_id = "different11"
+    if mode == "resumable":
+        session_path.write_text("opaque synthetic resumable evidence")
+    if mode in {"dangling_parent", "missing_parent"}:
+        path.parent.rmdir()
+        if mode == "dangling_parent":
+            path.parent.symlink_to(path.parent.with_name("absent-receipts"), target_is_directory=True)
+
+    preserved = {p: p.read_bytes() for p in (path, session_path) if p.exists()}
+    db = SimpleNamespace(
+        get=Mock(side_effect=lambda cls, ident: job if cls is PublishJob and ident == job.id else None),
+        execute=Mock(return_value=SimpleNamespace(rowcount=0 if mode == "cas_conflict" else 1)),
+        commit=Mock(), rollback=Mock(),
+    )
+    # Use deployed route registration/handler without running the app lifespan
+    # or using a real DB/provider. Same dependency overrides as other fixtures.
+    app = FastAPI()
+    app.add_api_route("/api/jobs/publish/{job_id}/resolve", main.resolve_uncertain_publish,
+                      methods=["POST"], dependencies=[Depends(main.require_api_key)])
+    app.dependency_overrides[main.get_db] = lambda: db
+    app.dependency_overrides[main.require_api_key] = lambda: True
+    with TestClient(app) as client:
+        requested_id = "different11" if mode == "wrong_video" else VID
+        payload = {"decision":decision, "youtube_video_id":requested_id if decision == "uploaded" else ""}
+        response = client.post("/api/jobs/publish/42/resolve", json=payload)
+    assert response.status_code == expected_status, response.text
+    assert job.status == "uncertain"  # fake persistence never mutates production object
+    for artifact, raw in preserved.items():
+        assert artifact.exists() and artifact.read_bytes() == raw
+    if expected_status == 200:
+        db.commit.assert_called_once()
+        db.rollback.assert_not_called()
+        statement = db.execute.call_args.args[0]
+        params = statement.compile().params
+        assert 42 in params.values() and 3 in params.values() and "uncertain" in params.values()
+        result = response.json()
+        assert result["fresh_provider_verification"] is False
+        if decision == "uploaded":
+            assert result["status"] == params["status"] == "uploaded"
+            assert result["youtube_video_id"] == params["youtube_video_id"] == VID
+            assert result["resolution_basis"] == "recorded_provider_success_receipt"
+        else:
+            assert result["status"] == params["status"] == "pending_approval"
+            assert result["resolution_basis"] == "operator_declared_not_uploaded"
+            assert params["approved_at"] is None and "not independently verified" in params["error"]
+    else:
+        db.commit.assert_not_called()
+        if mode == "cas_conflict":
+            db.rollback.assert_called_once()
+        else:
+            db.execute.assert_not_called()
+    if mode == "resumable":
+        assert "retry blocked" in response.text
