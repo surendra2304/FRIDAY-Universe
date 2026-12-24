@@ -1,0 +1,167 @@
+"""UTP-053: deliver cited CRM intelligence only to subscribed tenants.
+
+Local intake boundary for IntelX CRM intelligence items. A tenant
+receives an item only when an explicit subscription for that tenant
+allows the item's topic. Missing or ambiguous subscriptions fail
+closed: they never default to broadcast, and no external recipients
+or customer accounts are involved.
+
+Delivery is idempotent per (tenant, event_id): replaying an event
+leaves inbox and receipt counts unchanged. Source citation and
+observed timestamp are preserved exactly as received.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Mapping
+
+
+class CrmIntelligenceRejected(ValueError):
+    """Intake item lacks the citation/date/topic needed to deliver."""
+
+
+@dataclass(frozen=True)
+class CrmIntelligenceItem:
+    event_id: str
+    topic: str
+    source: str
+    observed_at: str
+    payload: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DeliveryReceipt:
+    tenant_id: str
+    event_id: str
+    topic: str
+    source: str
+    observed_at: str
+
+
+class SubscriptionStore:
+    """Tenant -> allowed topics. Ambiguity fails closed."""
+
+    def __init__(self) -> None:
+        self._topics: dict[str, frozenset[str]] = {}
+
+    def subscribe(self, tenant_id: str, topics) -> None:
+        tenant = str(tenant_id or "").strip()
+        if not tenant:
+            raise CrmIntelligenceRejected("tenant_id is required")
+        if isinstance(topics, (str, bytes)) or topics is None:
+            raise CrmIntelligenceRejected(
+                "topics must be a collection of topic strings, "
+                "not a bare string")
+        try:
+            topic_list = list(topics)
+        except TypeError:
+            raise CrmIntelligenceRejected(
+                "topics must be a collection of topic strings")
+        if any(not isinstance(t, str) or not t.strip() for t in topic_list):
+            raise CrmIntelligenceRejected(
+                "every topic must be a non-empty string")
+        cleaned = frozenset(t.strip() for t in topic_list)
+        if not cleaned:
+            raise CrmIntelligenceRejected(
+                "subscription must name at least one topic; "
+                "an empty subscription is ambiguous and fails closed"
+            )
+        existing = self._topics.get(tenant)
+        if existing is not None and existing != cleaned:
+            raise CrmIntelligenceRejected(
+                f"ambiguous subscription for tenant {tenant!r}: "
+                "conflicting topic filters already recorded"
+            )
+        self._topics[tenant] = cleaned
+
+    def allows(self, tenant_id: str, topic: str) -> bool:
+        topics = self._topics.get(str(tenant_id or "").strip())
+        if not topics:
+            return False
+        return str(topic or "").strip() in topics
+
+    def tenants(self) -> list[str]:
+        return sorted(self._topics)
+
+
+class CrmIntelligenceIntake:
+    """Deliver cited items to subscribed tenant inboxes, idempotently."""
+
+    def __init__(self, subscriptions: SubscriptionStore) -> None:
+        self.subscriptions = subscriptions
+        self._inboxes: dict[str, list[CrmIntelligenceItem]] = {}
+        self._receipts: dict[tuple[str, str], DeliveryReceipt] = {}
+
+    @staticmethod
+    def _validate(raw: Mapping[str, Any]) -> CrmIntelligenceItem:
+        event_id = str(raw.get("event_id") or "").strip()
+        topic = str(raw.get("topic") or "").strip()
+        source = str(raw.get("source") or "").strip()
+        observed_at = str(
+            raw.get("observed_at") or raw.get("observed_timestamp") or ""
+        ).strip()
+        missing = [
+            name
+            for name, value in (
+                ("event_id", event_id),
+                ("topic", topic),
+                ("source", source),
+                ("observed_at", observed_at),
+            )
+            if not value
+        ]
+        if missing:
+            raise CrmIntelligenceRejected(
+                f"cited CRM intelligence requires {missing}; "
+                "uncited or undated items are not delivered"
+            )
+        try:
+            datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise CrmIntelligenceRejected(
+                "observed_at must be a valid ISO-8601 timestamp")
+        return CrmIntelligenceItem(
+            event_id=event_id,
+            topic=topic,
+            source=source,
+            observed_at=observed_at,
+            payload=dict(raw.get("payload") or {}),
+        )
+
+    def deliver(self, raw: Mapping[str, Any]) -> list[DeliveryReceipt]:
+        """Deliver to every subscribed tenant whose filter allows it.
+
+        Returns receipts for this call; replaying the same event_id
+        returns the existing receipts without changing inbox counts.
+        Unlisted tenants are never considered.
+        """
+        item = self._validate(raw)
+        receipts: list[DeliveryReceipt] = []
+        for tenant_id in self.subscriptions.tenants():
+            if not self.subscriptions.allows(tenant_id, item.topic):
+                continue
+            key = (tenant_id, item.event_id)
+            existing = self._receipts.get(key)
+            if existing is not None:
+                receipts.append(existing)
+                continue
+            receipt = DeliveryReceipt(
+                tenant_id=tenant_id,
+                event_id=item.event_id,
+                topic=item.topic,
+                source=item.source,
+                observed_at=item.observed_at,
+            )
+            self._receipts[key] = receipt
+            self._inboxes.setdefault(tenant_id, []).append(item)
+            receipts.append(receipt)
+        return receipts
+
+    def inbox(self, tenant_id: str) -> list[CrmIntelligenceItem]:
+        return list(self._inboxes.get(str(tenant_id or "").strip(), []))
+
+    def receipt_count(self, tenant_id: str) -> int:
+        tenant = str(tenant_id or "").strip()
+        return sum(1 for (t, _event) in self._receipts if t == tenant)
