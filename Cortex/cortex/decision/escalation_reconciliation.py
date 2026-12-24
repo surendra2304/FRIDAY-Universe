@@ -27,11 +27,11 @@ def _key(record: Any) -> tuple[str, str] | None:
     if not isinstance(record, dict):
         return None
     tenant, action = record.get("tenant"), record.get("action_id")
-    if not isinstance(tenant, str) or not tenant:
+    if not isinstance(tenant, str) or not tenant.strip():
         return None
-    if not isinstance(action, str) or not action:
+    if not isinstance(action, str) or not action.strip():
         return None
-    return tenant, action
+    return tenant.strip(), action.strip()
 
 
 def reconcile(decisions: Any, receipts: Any, *, window_start: Any,
@@ -39,7 +39,8 @@ def reconcile(decisions: Any, receipts: Any, *, window_start: Any,
     if not (_valid_time(window_start) and _valid_time(window_end)
             and window_start < window_end):
         return {"status": "invalid_window", "rate": None}
-    incomplete = {t for t in incomplete_tenants if isinstance(t, str)} \
+    incomplete = {t.strip() for t in incomplete_tenants
+                  if isinstance(t, str) and t.strip()} \
         if isinstance(incomplete_tenants, (list, tuple, set)) else set()
 
     eligible: set[tuple[str, str]] = set()

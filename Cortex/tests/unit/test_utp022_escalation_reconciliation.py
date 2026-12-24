@@ -61,3 +61,14 @@ def test_malformed_never_crashes_or_counts_delivered():
     assert out["invalid_decisions"] == 4
     assert reconcile([], [], window_start=END,
                      window_end=START)["status"] == "invalid_window"
+
+def test_whitespace_identity_invalid_padded_matches_stripped():
+    out = reconcile(
+        [{"tenant": " ", "action_id": " ", "fired_at": 10},
+         {"tenant": " a ", "action_id": " 1 ", "fired_at": 10}],
+        [{"tenant": " ", "action_id": " ", "status": "delivered"},
+         {"tenant": "a", "action_id": "1", "status": "delivered"}],
+        window_start=START, window_end=END)
+    assert out["denominator_eligible_decisions"] == 1
+    assert out["numerator_confirmed_deliveries"] == 1
+    assert out["invalid_decisions"] == 1
