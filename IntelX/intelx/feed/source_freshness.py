@@ -62,6 +62,8 @@ def synthesize_with_freshness(
             continue
         if not isinstance(item.get("item_id"), str) \
                 or not item["item_id"].strip() \
+                or not isinstance(item.get("claim"), str) \
+                or not item["claim"].strip() \
                 or not isinstance(item.get("source"), str) \
                 or not item["source"].strip():
             labelled.append({"item_id": None, "freshness": "unknown",
