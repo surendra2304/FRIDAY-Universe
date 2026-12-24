@@ -17,7 +17,7 @@ mechanically and deterministically (no model calls):
   (a) EXISTS    — the claim's source, document and chunk rows all resolve,
                   and the document/chunk linkage is consistent;
   (b) RETRIEVED — the source was actually retrieved: it carries a retrieval
-                  timestamp, a stored document with non-empty text exists,
+                  valid, non-future retrieval timestamp, a stored document with non-empty text exists,
                   and the claim's chunk is a faithful slice of that document
                   (``chunk.text == document.text[chunk.start:end]``);
   (c) SUPPORTS  — the claim's verbatim quote is exactly the document slice at
@@ -43,6 +43,8 @@ research to measure the failure rate.
 from __future__ import annotations
 
 import re
+from decimal import Decimal
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -104,6 +106,47 @@ def _numbers(text: str) -> set[str]:
     return out
 
 
+_SIGNED_NUMBER_RE = re.compile(
+    r"(?<!\w)(?P<number>[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
+    r"(?:\s*(?P<unit>%|percent\b|per cent\b|thousand\b|million\b|billion\b|trillion\b))?",
+    re.IGNORECASE,
+)
+
+def numeric_assertions(text: Any) -> set[tuple[Decimal, str]]:
+    """Conservative numeric consistency only; matching tokens do not prove entailment."""
+    if not isinstance(text, str):
+        return set()
+    values = set()
+    for match in _SIGNED_NUMBER_RE.finditer(text):
+        number = Decimal(match.group("number").replace(",", "").replace("−", "-"))
+        unit = (match.group("unit") or "").lower()
+        if unit in ("percent", "per cent"):
+            unit = "%"
+        values.add((number, unit))
+    return values
+
+
+
+_EXPLICIT_NEGATION_RE = re.compile(
+    r"\b(?:no|not(?!\s+only\b)|never|neither|nor|without|cannot)\b|n['’]t\b",
+    re.IGNORECASE,
+)
+
+
+def explicit_negation_matches(text: Any, evidence: Any) -> bool:
+    """Reject omitted or introduced explicit negation conservatively.
+
+    This lexical check is not semantic entailment. Ambiguous paraphrases may
+    need human review, but an explicit opposite-polarity assertion must not
+    pass solely because its other content words overlap.
+    """
+    if not isinstance(text, str) or not isinstance(evidence, str):
+        return False
+    return bool(_EXPLICIT_NEGATION_RE.search(text)) == bool(
+        _EXPLICIT_NEGATION_RE.search(evidence)
+    )
+
+
 def _content_words(text: str) -> set[str]:
     """Lowercased content words (stopwords removed, possessives stripped)."""
     words: set[str] = set()
@@ -151,7 +194,30 @@ class FindingSupport:
     reasons: tuple[str, ...] = ()
 
 
-def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimIntegrity:
+def _valid_retrieval_timestamp(value: Any, now: datetime) -> bool:
+    """Reject missing/malformed or future retrieval evidence.
+
+    Existing ORM datetimes may be naive (SQLite stores UTC without offset);
+    textual wire evidence must carry an explicit time and offset.
+    """
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if value.tzinfo is None or value.utcoffset() is None:
+            return False
+    if not isinstance(value, datetime):
+        return False
+    try:
+        stamp = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+        return stamp <= now
+    except (ValueError, OverflowError, TypeError):
+        return False
+
+
+def check_claim(claim: Any, source: Any, document: Any, chunk: Any,
+                *, now: datetime | None = None) -> ClaimIntegrity:
     """Run checks (a) exists, (b) retrieved, (c) supports for one claim.
 
     ``source``/``document``/``chunk`` are the rows the claim references (or
@@ -169,12 +235,21 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
     if source is None:
         exists = False
         failures.append(f"source {source_id or '?'} not found")
+    elif str(_get(source, "id", "")) != source_id:
+        exists = False
+        failures.append("resolved source does not match the claim source ID")
     if document is None:
         exists = False
         failures.append(f"document {document_id or '?'} not found")
+    elif str(_get(document, "id", "")) != document_id:
+        exists = False
+        failures.append("resolved document does not match the claim document ID")
     if chunk is None:
         exists = False
         failures.append(f"chunk {chunk_id or '?'} not found")
+    elif str(_get(chunk, "id", "")) != chunk_id:
+        exists = False
+        failures.append("resolved chunk does not match the claim chunk ID")
     if document is not None and str(_get(document, "source_id", "")) != source_id:
         exists = False
         failures.append("document belongs to a different source than the claim")
@@ -189,21 +264,27 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
     # (b) RETRIEVED — a real fetch stands behind the source/document/chunk.
     retrieved = True
     doc_text = _get(document, "text", "") if document is not None else ""
-    if source is not None and _get(source, "retrieved_at") is None:
+    if source is not None and not _valid_retrieval_timestamp(
+        _get(source, "retrieved_at"), now or datetime.now(timezone.utc)
+    ):
         retrieved = False
-        failures.append("source has no retrieval timestamp")
+        failures.append("source retrieval timestamp is missing, invalid, or in the future")
     if document is not None and not str(doc_text or "").strip():
         retrieved = False
         failures.append("stored document text is empty — nothing was retrieved")
+    chunk_bounds_valid = False
     if document is not None and chunk is not None:
         c_start = _get(chunk, "start_char")
         c_end = _get(chunk, "end_char")
-        if (
-            isinstance(c_start, int)
-            and isinstance(c_end, int)
-            and 0 <= c_start <= c_end <= len(str(doc_text))
-            and str(doc_text)[c_start:c_end] != str(_get(chunk, "text", ""))
-        ):
+        chunk_bounds_valid = (
+            type(c_start) is int
+            and type(c_end) is int
+            and 0 <= c_start < c_end <= len(str(doc_text))
+        )
+        if not chunk_bounds_valid:
+            retrieved = False
+            failures.append("chunk coordinates are invalid or out of bounds")
+        elif str(doc_text)[c_start:c_end] != str(_get(chunk, "text", "")):
             retrieved = False
             failures.append("chunk text is not a faithful slice of the document")
     # Missing rows already failed (a); retrieval cannot be established without them.
@@ -219,13 +300,15 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
     elif not quote:
         failures.append("claim carries no verbatim quote")
     elif not (
-        isinstance(span_start, int)
-        and isinstance(span_end, int)
-        and 0 <= span_start <= span_end <= len(str(doc_text))
+        type(span_start) is int
+        and type(span_end) is int
+        and 0 <= span_start < span_end <= len(str(doc_text))
     ):
         failures.append(f"span [{span_start}:{span_end}] is out of bounds for the document")
     elif str(doc_text)[span_start:span_end] != quote:
         failures.append("quote does not match the document text at the claimed span")
+    elif not chunk_bounds_valid or not (c_start <= span_start < span_end <= c_end):
+        failures.append("claim quote span is not contained in its cited chunk")
     else:
         span_verified = True
 
@@ -237,15 +320,18 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
     elif not quote:
         failures.append("claim wording cannot be checked: no quote")
     else:
-        claim_numbers = _numbers(claim_text)
-        quote_numbers = _numbers(quote)
+        claim_numbers = numeric_assertions(claim_text)
+        quote_numbers = numeric_assertions(quote)
         missing_numbers = claim_numbers - quote_numbers
+        negation_matches = explicit_negation_matches(claim_text, quote)
+        if not negation_matches:
+            failures.append("claim wording changes explicit negation in its quote")
         claim_words = _content_words(claim_text)
         quote_words = _content_words(quote)
         if missing_numbers:
             failures.append(
                 "claim wording states number(s) absent from its quote: "
-                + ", ".join(sorted(missing_numbers))
+                + ", ".join(f"{value}{unit}" for value,unit in sorted(missing_numbers))
             )
         if not claim_words:
             failures.append("claim text has no checkable content words")
@@ -258,17 +344,27 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
                     f"claim wording is not supported by its quote "
                     f"(content-word containment {containment:.2f} < {WORDING_MIN_CONTAINMENT})"
                 )
-        wording_supported = not missing_numbers and containment >= WORDING_MIN_CONTAINMENT
+        wording_supported = (
+            not missing_numbers and negation_matches
+            and containment >= WORDING_MIN_CONTAINMENT
+        )
 
-    is_inference = _enum_str(_get(claim, "origin", "EXTRACTED")) == "INFERRED"
-    status_ok = _enum_str(_get(claim, "status", "ACTIVE")) in _GROUNDING_STATUSES
+    origin = _enum_str(_get(claim, "origin"))
+    is_inference = origin == "INFERRED"
+    # A missing or unknown origin is not proof of an extraction. A missing
+    # status is likewise not evidence that a claim is active or verified.
+    if origin not in {"EXTRACTED", "INFERRED"}:
+        failures.append("claim origin is missing or unrecognized")
+    status_ok = _enum_str(_get(claim, "status")) in _GROUNDING_STATUSES
+    if not status_ok:
+        failures.append("claim status is missing or not active/verified")
 
     grounding_ok = (
         exists
         and retrieved
         and span_verified
         and wording_supported
-        and not is_inference
+        and origin == "EXTRACTED"
         and status_ok
     )
     return ClaimIntegrity(
