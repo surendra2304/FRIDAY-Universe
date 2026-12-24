@@ -41,3 +41,12 @@ def test_retry_no_duplicate_effect():
                           channel_id="fixture-channel")
     assert first["receipt"] == second["receipt"]
     assert channel.effects == 1
+
+
+def test_queued_no_ack_retry_no_duplicate_effect():
+    channel = MockNotificationChannel(channel_id="fixture-channel",
+                                      acknowledge=False)
+    first = channel.send(action_id="a1", channel_id="fixture-channel")
+    retry = channel.send(action_id="a1", channel_id="fixture-channel")
+    assert first["status"] == retry["status"] == "unverified"
+    assert channel.effects == 1
