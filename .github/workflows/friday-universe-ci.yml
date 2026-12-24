@@ -1695,7 +1695,7 @@ jobs:
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_recovery_and_readiness.py -k test_stored_analytics
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_channel_evidence.py
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_approved_existing_source.py
-          .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_vyr045_caption_wiring.py -k framed
+          .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_vyr045_caption_wiring.py tests/test_viral_framing.py::test_produce_framed_short_records_bgm_real_track -k framed
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_vyr077_shorts_live_path.py
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_vyr077_clip_render_ffmpeg.py
           # TASK-REL-086: on failure the wrapper prints the failing test
