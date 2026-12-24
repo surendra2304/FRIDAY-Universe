@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import time
+from collections import Counter
 from typing import Any, Iterable
 
 PAPER_ONLY = True
@@ -140,6 +141,25 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
         return None
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _corrupt_record(line_number):
+    return {
+        "fill_id": f"corrupt-line-{line_number}",
+        "paper_only": PAPER_ONLY,
+        "status": "FILLED",
+        "reconciled": False,
+        "reconciliation_reason": "corrupt_fill_record",
+    }
+
+
 def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
     """Read paper fill records from the JSONL ledger."""
     ledger_path = path or paper_fill_ledger_path()
@@ -152,21 +172,13 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
             if not line:
                 continue
             try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                records.append(
-                    {
-                        "fill_id": f"corrupt-line-{line_number}",
-                        "paper_only": PAPER_ONLY,
-                        "status": "FILLED",
-                        "reconciled": False,
-                        "reconciliation_reason": "corrupt_fill_record",
-                    }
-                )
-                continue
-            if isinstance(record, dict):
-                record.setdefault("paper_only", PAPER_ONLY)
-                records.append(record)
+                record = json.loads(line, object_pairs_hook=_unique_json_object)
+            except (ValueError, RecursionError):
+                record = _corrupt_record(line_number)
+            if not isinstance(record, dict):
+                record = _corrupt_record(line_number)
+            record.setdefault("paper_only", PAPER_ONLY)
+            records.append(record)
     return records
 
 
@@ -264,6 +276,24 @@ def reconcile_fill(
     return result
 
 
+def _valid_fill_id(fill):
+    value = fill.get("fill_id")
+    return value if isinstance(value, str) and value and value == value.strip() else None
+
+
+def _failed_evidence(fill, reason, tolerance_bps, stale_seconds):
+    return {
+        **fill,
+        "paper_only": fill.get("paper_only", PAPER_ONLY),
+        "reconciled": False,
+        "reconciliation_reason": reason,
+        "price_difference": None,
+        "price_difference_bps": None,
+        "reconciliation_tolerance_bps": _nonnegative_setting(tolerance_bps),
+        "reconciliation_stale_seconds": _nonnegative_setting(stale_seconds),
+    }
+
+
 def reconcile_paper_fills(
     fills: Iterable[dict[str, Any]] | None = None,
     path: str | None = None,
@@ -279,7 +309,11 @@ def reconcile_paper_fills(
     if fills is None:
         fills = read_paper_fills(path)
 
-    fill_list = list(fills)
+    fill_list = [
+        fill if isinstance(fill, dict) else _corrupt_record(index)
+        for index, fill in enumerate(fills, 1)
+    ]
+    fill_ids = Counter(_valid_fill_id(fill) for fill in fill_list)
     reference_prices = reference_prices or {}
 
     if not fill_list:
@@ -303,17 +337,32 @@ def reconcile_paper_fills(
     differences: list[float] = []
 
     for fill in fill_list:
-        reference_price = None
-        reference_time = None
-        if fill.get("fill_id") in reference_prices:
-            reference_price, reference_time = reference_prices[fill["fill_id"]]
-        reconciled = reconcile_fill(
-            fill,
-            reference_price=reference_price,
-            reference_time=reference_time,
-            tolerance_bps=tolerance_bps,
-            stale_seconds=stale_seconds,
-        )
+        fill_id = _valid_fill_id(fill)
+        reason = None
+        if fill.get("reconciliation_reason") == "corrupt_fill_record":
+            reason = "corrupt_fill_record"
+        elif fill.get("paper_only", PAPER_ONLY) is not True:
+            reason = "not_paper_fill"
+        elif fill_id is None:
+            reason = "invalid_fill_id"
+        elif fill_ids[fill_id] != 1:
+            reason = "duplicate_fill_id"
+        candidate = fill
+        if reason is None and fill_id in reference_prices:
+            reference = reference_prices[fill_id]
+            if not isinstance(reference, (tuple, list)) or len(reference) != 2:
+                reason = "invalid_reference_evidence"
+            else:
+                # Explicit missing reference must not silently use stored data.
+                candidate = dict(fill, reference_price=reference[0], reference_time=reference[1])
+        if reason is not None:
+            reconciled = _failed_evidence(fill, reason, tolerance_bps, stale_seconds)
+        else:
+            reconciled = reconcile_fill(
+                candidate,
+                tolerance_bps=tolerance_bps,
+                stale_seconds=stale_seconds,
+            )
         if reconciled["reconciled"]:
             reconciled_fills.append(reconciled)
         else:

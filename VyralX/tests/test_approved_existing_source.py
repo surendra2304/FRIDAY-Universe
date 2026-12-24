@@ -32,9 +32,10 @@ def scenario(tmp_path, monkeypatch):
     source = SimpleNamespace(rights_verified=True, status="approved", source_url=URL,
                              platform="manual", license_name="CC BY 4.0",
                              permission_reference=permission)
-    db = SimpleNamespace(get=lambda cls, id: {(Asset, 3): asset, (Source, 4): source}.get((cls,id)))
-    record = SimpleNamespace(source_page_url=URL, license_name="CC BY 4.0",
-                             record_id="fixture", require_candidate=lambda: None)
+    db = SimpleNamespace(get=Mock(side_effect=lambda cls, id, **kwargs: {(Asset, 3): asset, (Source, 4): source}.get((cls,id))))
+    record = gate.remix_flow.ProvenanceRecord(platform="youtube", title="fixture", author="fixture author",
+        source_page_url=URL, media_url="", license_name="CC BY 4.0", retrieved_at="fixture timestamp",
+        license_class="cc_by", allowed=True)
     monkeypatch.setattr(gate.remix_flow, "load_provenance", lambda: [record])
     settings = SimpleNamespace(media_dir=media, data_dir=tmp_path)
     path = tmp_path / "approved_existing_sources.json"
@@ -120,3 +121,20 @@ def test_mutated_bytes_fail_before_decode_or_render(scenario, monkeypatch):
     render.assert_not_called()
     s.decode.assert_not_called()
     s.download.assert_not_called()
+
+
+def test_exact_grant_changes_even_when_media_bytes_do_not(scenario):
+    s = scenario
+    save(s)
+    before = gate.resolve_approved_export(s.candidate, s.db, s.settings)
+    assert before is not None and len(before.grant_sha256) == 64
+    s.row["existing_music_bed"]["permission_reference"] = "revised owner review receipt 456"
+    save(s)
+    after = gate.resolve_approved_export(s.candidate, s.db, s.settings, refresh=True)
+    assert after is not None
+    assert (after.sha256, after.bed_sha256) == (before.sha256, before.bed_sha256)
+    assert after.grant_sha256 != before.grant_sha256
+    assert s.db.get.call_args_list[-2].kwargs == {"populate_existing": True}
+    assert s.db.get.call_args_list[-1].kwargs == {"populate_existing": True}
+    s.record.allowed = False
+    assert gate.resolve_approved_export(s.candidate, s.db, s.settings, refresh=True) is None

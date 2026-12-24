@@ -1426,8 +1426,8 @@ def test_framed_path_skips_a_captioned_source_before_editorial(monkeypatch, tmp_
 
 def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     # TASK-VYR-038: the render job's options and the result must carry
-    # the per-job gate field — True for a real library track, False
-    # for the synth fallback — so a supervised cycle can gate on it
+    # the per-job gate field for an already authorized existing track,
+    # so a supervised cycle can gate on it
     # without string-matching the label. The output contains no
     # generated narration.
     from types import SimpleNamespace
@@ -1495,7 +1495,7 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
             pass
 
     candidate = SimpleNamespace(
-        video_id="dQw4w9WgXcQ", title="Source Title", channel="TestChannel",
+        video_id="abcdefghijk", title="Source Title", channel="TestChannel",
         duration=30.0, category="SPORTS", license="", view_count=100,
         hook="WAIT FOR IT",
     )
@@ -1505,9 +1505,17 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     blocked = viral_framing.produce_framed_short(candidate, FakeSession(), publish=False)
     assert blocked["reason"] == "provenance_missing_or_ineligible"
 
-    approved = SimpleNamespace(provenance_id="abc123def456",
-                               source=SimpleNamespace(id=41), asset=SimpleNamespace(id=42),
-                               sha256="a"*64, bed_sha256="b"*64)
+    approved = approved_existing_source.ApprovedExport(
+        provenance_id="abc123def456",
+        source=SimpleNamespace(id=41, license_name="CC BY 4.0"), asset=SimpleNamespace(id=42),
+        path=tmp_path / "source.mp4", bed_path=tmp_path / "bed.wav",
+        sha256="a"*64, bed_sha256="b"*64, grant_sha256="c"*64,
+    )
+    rechecks = []
+    def recheck(*args, refresh=False):
+        rechecks.append(refresh)
+        return approved
+    monkeypatch.setattr(approved_existing_source, "resolve_approved_export", recheck)
     db = FakeSession()
     result = viral_framing._produce_approved_framed_short(
         candidate, db, approved, tmp_path / "source.mp4", tmp_path / "bed.wav", publish=False,
@@ -1519,6 +1527,9 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     assert result["bgm_source"] == "growth:owner-authorized-existing-track"
     assert result["bgm_real_track"] is True
     assert options["bgm_real_track"] is True
+    assert options["approved_grant_sha256"] == approved.grant_sha256
+    assert result["source_license"] == "CC BY 4.0"
+    assert rechecks == [True]
     assert result["narration"] == ""
     assert result["edit_mode"] == "subtitle_only"
     assert result["hold_for_review"] is True

@@ -1719,6 +1719,37 @@ def _produce_approved_framed_short(candidate, db, approved, source_path, bed_pat
     except Exception as exc:  # monetization must never break production
         log.warning("Monetization footer skipped: %s", exc)
 
+    # A long render must not turn an expired, revoked or substituted grant
+    # into a new review/publish job. Refresh rows rather than trusting the
+    # ORM identity map; compare the exact selected manifest and provenance.
+    from app.services.approved_existing_source import resolve_approved_export
+    try:
+        current = resolve_approved_export(candidate, db, settings, refresh=True)
+    except Exception:
+        log.warning("Framed render grant recheck unavailable; no job recorded")
+        current = None
+    if (
+        current is None or not approved.grant_sha256
+        or current.grant_sha256 != approved.grant_sha256
+        or (current.path, current.sha256, current.bed_path, current.bed_sha256,
+            current.provenance_id) != (approved.path, approved.sha256, approved.bed_path,
+                                       approved.bed_sha256, approved.provenance_id)
+    ):
+        # Only this invocation's generated paths, never the owner's imported
+        # source or music. No job, approval receipt or crosspost bundle.
+        generated = (
+            settings.media_dir / "viral_sources" / f"{project_key}-excerpt.mp4",
+            render_path, render_path.with_suffix(".ass"),
+            settings.render_dir / f"{project_key}-thumb.jpg",
+        )
+        for output in generated:
+            try:
+                output.unlink(missing_ok=True)
+            except OSError:
+                log.warning("Revoked framed render cleanup incomplete")
+        return {"status": "SKIPPED", "reason": "approved_export_changed",
+                "video_id": candidate.video_id}
+
     # Preserve the original reviewed source/asset. Never manufacture permission.
     source = approved.source
     asset = approved.asset
@@ -1756,6 +1787,7 @@ def _produce_approved_framed_short(candidate, db, approved, source_path, bed_pat
             "source_video_id": candidate.video_id,
             "approved_source_sha256": approved.sha256,
             "approved_music_sha256": approved.bed_sha256,
+            "approved_grant_sha256": approved.grant_sha256,
             "source_provenance_record_id": provenance_record_id,
             "source_views": int(getattr(candidate, "view_count", 0) or 0),
             "edit_mode": "subtitle_only",
@@ -1808,7 +1840,7 @@ def _produce_approved_framed_short(candidate, db, approved, source_path, bed_pat
         "edit_mode": "subtitle_only",
         "source_video_id": candidate.video_id,
         "source_views": int(getattr(candidate, "view_count", 0) or 0),
-        "source_license": candidate.license,
+        "source_license": source.license_name,
         "title": meta["title"],
         "duration": round(excerpt_seconds, 1),
         "narration": "",
