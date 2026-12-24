@@ -1,0 +1,130 @@
+"""UTP-176: corrected facts must not survive in a stale search cache.
+
+Disposable synthetic fixture only. Search results are cached as
+snapshots carrying record ID, text, revision and scope. Correcting a
+record increments its revision and purges every cached result that
+references it; cache reads also revalidate snapshots against current
+records, so a stale rank/cache entry can never present the prior
+version as current. Legitimate near-matches are untouched.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+def _tokens(text: Any) -> set[str]:
+    if not isinstance(text, str):
+        return set()
+    return set(_TOKEN.findall(text.lower()))
+
+
+def _valid_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+class StaleSearchCacheFixture:
+    """Deterministic token-overlap search over synthetic memories."""
+
+    def __init__(self) -> None:
+        self._records: dict[str, dict[str, Any]] = {}
+        self._cache: dict[tuple[str, str], list[dict[str, Any]]] = {}
+
+    def reopen(self) -> "StaleSearchCacheFixture":
+        """Reopen the reader on the same records and cache state."""
+        clone = StaleSearchCacheFixture()
+        clone._records = self._records
+        clone._cache = self._cache
+        return clone
+
+    def add(self, *, record_id: Any, text: Any,
+            scope: Any = "fixture", revision: Any = 1) -> dict[str, Any]:
+        if not _valid_text(record_id) or not _valid_text(text) \
+                or not _valid_text(scope) \
+                or isinstance(revision, bool) \
+                or not isinstance(revision, int) or revision < 1:
+            return {"accepted": False, "reason": "invalid_record"}
+        if record_id in self._records:
+            return {"accepted": False, "reason": "duplicate_record"}
+        self._records[record_id] = {
+            "record_id": record_id, "text": text,
+            "scope": scope, "revision": revision,
+        }
+        return {"accepted": True, "record_id": record_id,
+                "revision": revision, "scope": scope}
+
+    def correct(self, *, record_id: Any,
+                new_text: Any) -> dict[str, Any]:
+        record = self._records.get(record_id) \
+            if isinstance(record_id, str) else None
+        if record is None:
+            return {"accepted": False, "reason": "unknown_record"}
+        if not _valid_text(new_text):
+            return {"accepted": False, "reason": "invalid_correction",
+                    "record_id": record_id,
+                    "revision": record["revision"]}
+        old_revision = record["revision"]
+        record["text"] = new_text
+        record["revision"] = old_revision + 1
+        purged = 0
+        for key in list(self._cache):
+            kept = [r for r in self._cache[key]
+                    if r["record_id"] != record_id]
+            purged += len(self._cache[key]) - len(kept)
+            if kept:
+                self._cache[key] = kept
+            else:
+                del self._cache[key]
+        return {"accepted": True, "record_id": record_id,
+                "old_revision": old_revision,
+                "revision": record["revision"],
+                "scope": record["scope"],
+                "purged_cache_entries": purged}
+
+    def _compute(self, query: str, scope: str) -> list[dict[str, Any]]:
+        query_tokens = _tokens(query)
+        scored = []
+        for record in self._records.values():
+            if record["scope"] != scope:
+                continue
+            overlap = len(query_tokens & _tokens(record["text"]))
+            if overlap:
+                scored.append((-overlap, record["record_id"], {
+                    "record_id": record["record_id"],
+                    "text": record["text"],
+                    "revision": record["revision"],
+                    "scope": record["scope"],
+                    "rank_score": overlap,
+                    "current": True,
+                }))
+        scored.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in scored]
+
+    def search(self, query: Any, *,
+               scope: Any = "fixture") -> dict[str, Any]:
+        if not _valid_text(query) or not _valid_text(scope) \
+                or not _tokens(query):
+            return {"status": "invalid_query", "results": [],
+                    "scope": scope if isinstance(scope, str) else None}
+        key = (" ".join(sorted(_tokens(query))), scope)
+        cached = self._cache.get(key)
+        if cached is not None:
+            fresh = all(
+                (current := self._records.get(r["record_id"])) is not None
+                and current["revision"] == r["revision"]
+                and current["text"] == r["text"]
+                and current["scope"] == r["scope"] == scope
+                for r in cached
+            )
+            if fresh:
+                return {"status": "ok", "cache": "hit",
+                        "results": [dict(r) for r in cached],
+                        "scope": scope}
+            del self._cache[key]
+        results = self._compute(query, scope)
+        self._cache[key] = [dict(r) for r in results]
+        return {"status": "ok", "cache": "miss",
+                "results": results, "scope": scope}
