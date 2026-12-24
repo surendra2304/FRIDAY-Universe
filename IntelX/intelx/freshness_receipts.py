@@ -30,6 +30,32 @@ class FreshnessStore:
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
         self._last_attempted_at = attempted_at
+        if not all(isinstance(v, str) and v.strip() for v in
+                   (source, observed_at, revision, attempted_at)):
+            return {
+                "status": "write_rejected",
+                "reason": "empty_or_invalid_fields",
+                "source": source,
+                "source_observed_at": observed_at,
+                "authoring_revision": revision,
+                "last_attempted_processing_at": attempted_at,
+                "last_successfully_persisted_at": self._last_persisted_at,
+                "last_delivered_at": self._last_delivered_at,
+            }
+        if (self._current is not None
+                and observed_at < self._current["source_observed_at"]):
+            # Stale overwrite must not regress the stored current item
+            # while persisted-at advances.
+            return {
+                "status": "write_rejected",
+                "reason": "stale_observation",
+                "source": source,
+                "source_observed_at": observed_at,
+                "authoring_revision": revision,
+                "last_attempted_processing_at": attempted_at,
+                "last_successfully_persisted_at": self._last_persisted_at,
+                "last_delivered_at": self._last_delivered_at,
+            }
         if fail:
             return {
                 "status": "write_failed",
