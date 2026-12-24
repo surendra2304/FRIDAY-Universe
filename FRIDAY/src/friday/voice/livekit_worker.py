@@ -2510,10 +2510,10 @@ async def _publish_user_transcript(
             topic=USER_TRANSCRIPT_TOPIC,
         )
         return True
-    except Exception:
+    except Exception as exc:
         logger.warning(
-            "VOICE user transcript publish failed (seq=%s final=%s)",
-            seq, is_final, exc_info=True,
+            "VOICE user transcript publish failed (seq=%s final=%s error_type=%s)",
+            seq, is_final, type(exc).__name__,
         )
         return False
 
@@ -3866,18 +3866,18 @@ async def entrypoint(ctx: JobContext):
         if bridge is None:
             logger.error(
                 "VOICE dropped-fragment recovery: no bridge handle "
-                "available; NOT dispatching %r", text[:120])
+                "available; NOT dispatching (chars=%d)", len(text))
             return
         try:
             result = await bridge.execute(text)
             logger.error(
-                "VOICE dropped-fragment recovery: dispatched %r as "
+                "VOICE dropped-fragment recovery: dispatched (chars=%d) as "
                 "its own bridge call; settled state=%s",
-                text[:120], result.get("state"))
-        except Exception:
-            logger.exception(
-                "VOICE dropped-fragment recovery: dispatch of %r "
-                "raised", text[:120])
+                len(text), result.get("state"))
+        except Exception as exc:
+            logger.error(
+                "VOICE dropped-fragment recovery: dispatch (chars=%d) "
+                "raised %s", len(text), type(exc).__name__)
 
     def _observe_dispatch(info: dict) -> None:
         _fragment_flight_started(
@@ -3925,11 +3925,11 @@ async def entrypoint(ctx: JobContext):
             )
         for suspect in _fragment_flush(fragment_watch):
             logger.error(
-                "VOICE dropped-fragment suspect: user final %r "
+                "VOICE dropped-fragment suspect: user final (chars=%d) "
                 "landed while bridge turn(s) %s were in flight and "
                 "the session ended before any bridge call followed "
                 "it; it was never dispatched",
-                (suspect.get("text") or "")[:200],
+                len(suspect.get("text") or ""),
                 ", ".join(suspect.get("during") or []) or "?",
             )
 
@@ -4095,7 +4095,7 @@ async def entrypoint(ctx: JobContext):
                     _monitor_input_energy(track, input_watch)
                 )
         except Exception as exc:
-            logger.info("VOICE input-energy monitor not started: %s", exc)
+            logger.info("VOICE input-energy monitor not started: %s", type(exc).__name__)
 
     def _on_track_unsubscribed(track, publication, participant):
         sid = getattr(track, "sid", None) or getattr(publication, "sid", None)
@@ -4181,7 +4181,7 @@ async def entrypoint(ctx: JobContext):
         except Exception as exc:
             logger.warning(
                 "VOICE greeting readiness probe failed (%s); the "
-                "post-start greeting path applies its rules", exc,
+                "post-start greeting path applies its rules", type(exc).__name__,
             )
 
     # TASK-VOI-013: launch the greeting-readiness probe NOW — the
@@ -4374,8 +4374,8 @@ async def entrypoint(ctx: JobContext):
         def _on_user_transcribed(ev):
             nonlocal user_transcript_publish_tail
             logger.info(
-                "VOICE user_input_transcribed final=%s text=%r",
-                getattr(ev, "is_final", None), getattr(ev, "transcript", None),
+                "VOICE user_input_transcribed final=%s chars=%d",
+                getattr(ev, "is_final", None), len(getattr(ev, "transcript", "") or ""),
             )
             # TASK-VOI-016: any transcript event is proof the input
             # forward works (the dead-input trigger's negative
@@ -4408,8 +4408,7 @@ async def entrypoint(ctx: JobContext):
                 turn["user_final_seq"] = int(turn.get("user_final_seq") or 0) + 1
                 # TASK-VOI-012: the pending text is what the watchdog
                 # re-asks and what a rebuilt session is briefed with —
-                # store the fleet-term-corrected form (raw transcript
-                # stays in the log line above; a change is journaled).
+                # Store corrected text in memory, not in diagnostic logs.
                 raw_text = getattr(ev, "transcript", "") or ""
                 turn["last_control_text"] = raw_text
                 turn["last_control_at"] = time.monotonic()
@@ -4417,7 +4416,8 @@ async def entrypoint(ctx: JobContext):
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:
                     logger.info(
-                        "VOICE fleet-term correction: %r -> %r", raw_text, corrected
+                        "VOICE fleet-term correction applied (input_chars=%d output_chars=%d)",
+                        len(raw_text), len(corrected)
                     )
                 turn["pending_since"] = time.time()
                 turn["pending_text"] = corrected
@@ -4430,10 +4430,10 @@ async def entrypoint(ctx: JobContext):
                         fragment_watch, corrected, time.time()):
                     logger.error(
                         "VOICE dropped-fragment suspect: user final "
-                        "%r landed while bridge turn(s) %s were in "
+                        "(chars=%d) landed while bridge turn(s) %s were in "
                         "flight and no bridge call followed it; it "
                         "was never dispatched",
-                        (suspect.get("text") or "")[:200],
+                        len(suspect.get("text") or ""),
                         ", ".join(suspect.get("during") or []) or "?",
                     )
 
@@ -4441,9 +4441,9 @@ async def entrypoint(ctx: JobContext):
         def _on_item_added(ev):
             item = getattr(ev, "item", None)
             logger.info(
-                "VOICE conversation_item_added role=%s text=%r",
+                "VOICE conversation_item_added role=%s chars=%d",
                 getattr(item, "role", None),
-                (getattr(item, "text_content", None) or "")[:400],
+                len(getattr(item, "text_content", None) or ""),
             )
             role = getattr(item, "role", None)
             text = (getattr(item, "text_content", None) or "")[:400]
@@ -4454,7 +4454,7 @@ async def entrypoint(ctx: JobContext):
                 if not (role == "user" and text.startswith("Greet the user warmly as FRIDAY")):
                     # TASK-VOI-012: a rebuilt session is briefed from
                     # this transcript — carry the corrected fleet names
-                    # (the raw item text stays in the log line above).
+                    # (only character counts are logged).
                     if role == "user":
                         # TASK-VOI-014: a real user item (the
                         # synthetic greeting prompt is excluded by
@@ -4492,7 +4492,7 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("error")
         def _on_error(ev):
-            logger.error("VOICE session error: %s", getattr(ev, "error", ev))
+            logger.error("VOICE session error type=%s", type(getattr(ev, "error", ev)).__name__)
             # TASK-VOI-004: record the error against the CURRENT
             # session only (a stale session's late error must not
             # poison a rebuilt one). The watchdog's session-death
@@ -4504,6 +4504,7 @@ async def entrypoint(ctx: JobContext):
                     "ts": time.time(),
                     "text": text,
                     "recoverable": recoverable,
+                    "error_type": type(getattr(ev, "error", ev)).__name__,
                 }
 
     async def _start(sess, ag) -> None:
@@ -4652,7 +4653,7 @@ async def entrypoint(ctx: JobContext):
             _requested = True
             logger.info("VOICE generated greeting requested")
         except Exception as exc:
-            logger.error("VOICE generated greeting request failed: %s", exc)
+            logger.error("VOICE generated greeting request failed: %s", type(exc).__name__)
         if _requested:
             # Watch for the greeting to materialize (bounded): an
             # assistant item or agent speech proves the model
@@ -4751,7 +4752,7 @@ async def entrypoint(ctx: JobContext):
                 if asyncio.iscoroutine(result):
                     await asyncio.wait_for(result, timeout=15.0)
         except Exception as exc:
-            logger.warning("VOICE %s: session close failed: %s", why, exc)
+            logger.warning("VOICE %s: session close failed: %s", why, type(exc).__name__)
 
     async def _attempt_rung(kind: str, pending_text: str, prove_s: float):
         """One recovery-ladder rung (TASK-VOI-004): close the current
@@ -4784,7 +4785,7 @@ async def entrypoint(ctx: JobContext):
         except Exception as exc:
             text = f"{type(exc).__name__}: {exc}"
             cls = "provider" if _classify_provider_failure(text) else "setup"
-            return False, f"{kind} session start failed ({cls}): {text[:200]}"
+            return False, f"{kind} session start failed ({cls}): {type(exc).__name__}"
         reask_ts = time.time()
         # TASK-VOI-017 (F1): this session's prove baseline — a
         # transcript counts only if it lands in THIS session's life
@@ -4796,12 +4797,11 @@ async def entrypoint(ctx: JobContext):
             try:
                 sess.generate_reply(user_input=pending_text)
                 logger.info(
-                    "VOICE recovery ladder: re-asked the pending turn %r on the %s session",
-                    pending_text[:80], kind,
+                    "VOICE recovery ladder: re-asked the pending turn (chars=%d) on the %s session",
+                    len(pending_text), kind,
                 )
             except Exception as exc:
-                text = f"{type(exc).__name__}: {exc}"
-                return False, f"{kind} re-ask failed: {text[:200]}"
+                return False, f"{kind} re-ask failed: {type(exc).__name__}"
             deadline = time.time() + prove_s
         else:
             # No turn pending (the session died between turns, or
@@ -4823,7 +4823,7 @@ async def entrypoint(ctx: JobContext):
                 ):
                     return False, (
                         f"{kind} died on a provider failure: "
-                        f"{str(err.get('text'))[:240]}"
+                        f"{err.get('error_type', 'unknown')}"
                     )
             heard_ts = input_watch.get("last_transcript_ts")
             transcript_landed = bool(
@@ -5170,7 +5170,7 @@ async def entrypoint(ctx: JobContext):
                 except Exception as exc:
                     logger.warning(
                         "VOICE delivery watch: nudge failed for "
-                        "turn=%s: %s", record.get("turn_id"), exc,
+                        "turn=%s: %s", record.get("turn_id"), type(exc).__name__,
                     )
             if (
                 action == "fire"
@@ -5240,7 +5240,7 @@ async def entrypoint(ctx: JobContext):
                 try:
                     _delivery_watch_step()
                 except Exception as exc:
-                    logger.warning("VOICE delivery watch error: %s", exc)
+                    logger.warning("VOICE delivery watch error: %s", type(exc).__name__)
                 # TASK-VOI-012 dropped-turn guard: a final transcript
                 # pending while the agent sits back in "listening" is
                 # a turn no existing trigger covers — the wedge check
@@ -5262,14 +5262,14 @@ async def entrypoint(ctx: JobContext):
                             "VOICE turn guard (TASK-VOI-012): final transcript pending "
                             "%.0fs with the agent back in 'listening' and no assistant "
                             "reply — the turn was dropped (spoken during playback?); "
-                            "re-asking once on the live session: %r",
+                            "re-asking once on the live session (chars=%d)",
                             time.time() - float(turn.get("pending_since") or time.time()),
-                            pending_text[:80],
+                            len(pending_text),
                         )
                         try:
                             sess.generate_reply(user_input=pending_text)
                         except Exception as exc:
-                            logger.warning("VOICE turn guard re-ask failed: %s", exc)
+                            logger.warning("VOICE turn guard re-ask failed: %s", type(exc).__name__)
                     continue
                 wedged = _turn_wedged(turn, time.time())
                 err = live.get("session_error")
@@ -5355,11 +5355,11 @@ async def entrypoint(ctx: JobContext):
                 elif wedged:
                     logger.error(
                         "VOICE turn watchdog: no completed reply for %.0fs in state %s "
-                        "(pending %r); running the recovery ladder on pinned provider %s "
+                        "(pending_chars=%d); running the recovery ladder on pinned provider %s "
                         "with conversation context, no re-greeting",
                         time.time() - float(turn.get("pending_since") or time.time()),
                         turn.get("state"),
-                        pending_text[:80],
+                        len(pending_text),
                         live["provider_name"],
                     )
                 else:
@@ -5367,7 +5367,7 @@ async def entrypoint(ctx: JobContext):
                         "VOICE session watchdog: the live session died on a provider "
                         "failure (%s); running the recovery ladder with conversation "
                         "context, no re-greeting",
-                        str((err or {}).get("text"))[:200],
+                        (err or {}).get("error_type", "unknown"),
                     )
                 # Consume the trigger before the ladder runs: the old
                 # wedge must not re-fire while rungs are in flight, and
@@ -5395,7 +5395,7 @@ async def entrypoint(ctx: JobContext):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.warning("VOICE turn watchdog error: %s", exc)
+                logger.warning("VOICE turn watchdog error: %s", type(exc).__name__)
         # The loop only exits when the session is closing: journal
         # whatever the watch still holds before the job ends (the
         # session-close path flushes first; this is the backstop,
@@ -5447,7 +5447,7 @@ async def entrypoint(ctx: JobContext):
                     await result
             logger.info("VOICE session closed: last human left the room")
         except Exception as exc:
-            logger.warning("VOICE session close on empty room failed: %s", exc)
+            logger.warning("VOICE session close on empty room failed: %s", type(exc).__name__)
 
     @ctx.room.on("participant_disconnected")
     def _on_human_left(participant):
