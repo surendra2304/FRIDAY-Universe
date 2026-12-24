@@ -165,6 +165,9 @@ class RiskAssessmentFramework:
                     raise ValueError("likelihood/impact must be finite in [0,1]")
             except OverflowError:
                 raise ValueError("likelihood/impact must be finite in [0,1]")
+        if not isinstance(description, str) or not isinstance(owner, str):
+            raise ValueError("description/owner must be strings")
+        name.encode("utf-8") if isinstance(name, str) else None
         if not isinstance(name, str) or not name.strip() \
                 or not isinstance(category, str) or not category.strip():
             raise ValueError("name/category must be non-blank")
@@ -219,6 +222,16 @@ class RiskAssessmentFramework:
         expected_residual: float = 0.0,
     ) -> TreatmentPlan:
         """Create a risk treatment plan."""
+        for v in (budget, expected_residual):
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise ValueError("budget/expected_residual must be finite non-negative")
+            try:
+                if not math.isfinite(float(v)) or v < 0:
+                    raise ValueError("budget/expected_residual must be finite non-negative")
+            except OverflowError:
+                raise ValueError("budget/expected_residual must be finite non-negative")
+        if not isinstance(strategy, str) or not isinstance(responsible, str) or not isinstance(actions, (list, tuple)) or not all(isinstance(a, str) for a in actions):
+            raise ValueError("strategy/responsible/actions must be strings")
         plan = TreatmentPlan(
             plan_id=hashlib.md5(
                 f"treatment:{risk_id}:{time.time()}".encode()
