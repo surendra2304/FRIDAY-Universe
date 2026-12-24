@@ -57,3 +57,12 @@ def test_invalid_inputs_and_fixture_deletion():
     recall = store.recall(requester_id="o", owner_id="o", key="city")
     assert recall["status"] == "not_found"
     assert store.delete_fixture(owner_id="o", key="city")["deleted"] is False
+
+
+def test_padded_identity_and_delete_validation():
+    store = PreferenceStore()
+    store.state_preference(owner_id=" o ", key=" city ", value=" Pune ")
+    out = store.recall(requester_id="o", owner_id="o", key="city")
+    assert out["status"] == "recalled" and out["value"] == "Pune"
+    assert store.delete_fixture(owner_id=[], key="city")["status"] == "invalid_request"
+    assert store.delete_fixture(owner_id=" o ", key=" city ")["deleted"] is True
