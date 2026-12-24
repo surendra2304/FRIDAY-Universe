@@ -220,7 +220,7 @@ async def test_friday_stream_error_event_is_safe_and_typed(monkeypatch):
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = [event async for event in response.body_iterator]
     payload = events[-1]
 
@@ -241,7 +241,7 @@ async def test_friday_stream_preserves_cancellation_without_terminal_event(monke
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -268,7 +268,7 @@ async def test_friday_stream_midstream_cancellation_does_not_cache_partial_answe
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
     monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
-    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression"))
+    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -397,7 +397,7 @@ async def test_agent_stream_falls_back_before_first_token(monkeypatch):
 
     assert any('"token": "fallback answer"' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
-    assert terminal_events == ['data: {"token": "", "done": true}\n\n']
+    assert terminal_events == ['data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n']
     assert all('"error"' not in event for event in events)
     assert providers == ["groq", "gemini"]
 
@@ -426,7 +426,7 @@ async def test_agent_stream_fallback_failure_emits_single_safe_terminal_error(mo
     assert not any('"token":' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n'
     ]
     assert "secret" not in "".join(events)
     assert providers == ["groq", "gemini"]
@@ -453,7 +453,7 @@ async def test_agent_stream_fallback_provider_failure_emits_single_safe_terminal
     assert not any('"token":' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n'
     ]
     assert "secret" not in "".join(events)
     assert providers == ["groq", "gemini"]
@@ -482,7 +482,7 @@ async def test_agent_stream_fallback_provider_error_preserves_partial_content(mo
 
     assert any('"token": "partial fallback answer"' in event for event in events)
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "partial"}\n\n'
     ]
     assert all('"token": "", "done": true' not in event for event in events)
     assert "secret" not in "".join(events)
@@ -513,7 +513,7 @@ async def test_agent_stream_fallback_timeout_preserves_partial_content(monkeypat
 
     assert any('"token": "partial fallback answer"' in event for event in events)
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true, "partial": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "partial"}\n\n'
     ]
     assert all('"token": "", "done": true' not in event for event in events)
     assert "secret fallback provider detail" not in "".join(events)
@@ -582,7 +582,7 @@ async def test_agent_stream_fallback_cancellation_before_first_token_preserves_c
 
 
 @pytest.mark.asyncio
-async def test_agent_stream_empty_primary_completion_does_not_start_fallback(monkeypatch):
+async def test_agent_stream_empty_primary_completion_starts_fallback(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_stream_endpoint
     from app.providers.gateway import ModelGateway
 
@@ -591,18 +591,21 @@ async def test_agent_stream_empty_primary_completion_does_not_start_fallback(mon
     async def mock_stream(_gateway, provider, *args, **kwargs):
         providers.append(provider)
         if provider == "gemini":
-            yield "unexpected fallback answer"
+            yield "fallback answer"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
     response = await agent_stream_endpoint(AgentAssistRequest(prompt="Empty primary completion regression"))
     events = [event async for event in response.body_iterator]
 
-    assert events == ['data: {"token": "", "done": true}\n\n']
-    assert providers == ["groq"]
+    assert events == [
+        'data: {"token": "fallback answer", "done": false, "provider": "gemini", "evidence_class": "generated_answer_unverified"}\n\n',
+        'data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n',
+    ]
+    assert providers == ["groq", "gemini"]
 
 
 @pytest.mark.asyncio
-async def test_agent_stream_empty_fallback_completion_emits_normal_terminal_event(monkeypatch):
+async def test_agent_stream_empty_fallback_completion_reports_unavailable(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_stream_endpoint
     from app.providers.errors import GatewayError
     from app.providers.gateway import ModelGateway
@@ -619,7 +622,7 @@ async def test_agent_stream_empty_fallback_completion_emits_normal_terminal_even
     response = await agent_stream_endpoint(AgentAssistRequest(prompt="Empty fallback completion regression"))
     events = [event async for event in response.body_iterator]
 
-    assert events == ['data: {"token": "", "done": true}\n\n']
+    assert events == ['data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n']
     assert providers == ["groq", "gemini"]
 
 
@@ -649,7 +652,7 @@ async def test_agent_assist_returns_degraded_result_without_caching(monkeypatch)
     monkeypatch.setattr(unified_provider_manager, "execute", mock_execute)
 
     response = await agent_assist_endpoint(
-        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Degraded cache regression")
+        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Degraded cache regression", cache_scope="public")
     )
 
     assert response.status == "degraded"
@@ -674,18 +677,19 @@ async def test_agent_assist_cache_hit_skips_provider_and_cache_write(monkeypatch
     monkeypatch.setattr(
         perf_cache,
         "get_query",
-        lambda *args, **kwargs: ("Cached answer", {"tokens": 37}),
+        lambda *args, **kwargs: ("Cached answer", {"schema":"agent-assist-completed-v2", "original_status":"success", "provider":"groq", "model":"fixture-model", "finish_reason":"stop", "served_by_policy":False, "token_usage":{"total_tokens":37}}),
     )
     monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
     monkeypatch.setattr(unified_provider_manager, "execute", mock_execute)
 
     response = await agent_assist_endpoint(
-        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Cached answer regression")
+        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Cached answer regression", cache_scope="public")
     )
 
     assert response.status == "cache_hit"
     assert response.response == "Cached answer"
     assert response.cache_hit is True
+    assert response.provider_used == "groq" and response.model_used == "fixture-model"
     assert response.token_usage == {"total_tokens": 37}
     assert provider_executions == []
     assert cache_writes == []
@@ -700,10 +704,14 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
     cache_reads = []
     cache_writes = []
     provider_executions = []
+    import hashlib
     expected_cache_extra = {
+        "schema": "agent-assist-completed-v2",
         "caller_agent": "forge",
         "task_type": "code",
-        "context": {},
+        "exact_prompt_sha256": hashlib.sha256(b"Scoped cache lookup regression").hexdigest(),
+        "role": "code_generator",
+        "fast_lane": True,
         "max_tokens": 75,
         "temperature": 0.2,
         "speculative": False,
@@ -725,7 +733,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
             agent_role="code_generator",
             latency_ms=25.0,
             timestamp=1729000000.0,
-            status="success",
+            status="success", finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", mock_get_query)
@@ -736,7 +744,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Scoped cache lookup regression",
+            prompt="Scoped cache lookup regression", cache_scope="public",
         )
     )
 
@@ -749,7 +757,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
                 "mode": "agent_assist_forge_code",
                 "caller_id": "forge",
                 "extra": expected_cache_extra,
-                "namespace": "agent.assist",
+                "namespace": "agent.assist.v2",
             },
         )
     ]
@@ -758,8 +766,8 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
     assert cache_writes[0]["mode"] == "agent_assist_forge_code"
     assert cache_writes[0]["caller_id"] == "forge"
     assert cache_writes[0]["extra"] == expected_cache_extra
-    assert cache_writes[0]["namespace"] == "agent.assist"
-    assert cache_writes[0]["ttl"] == 600.0
+    assert cache_writes[0]["namespace"] == "agent.assist.v2"
+    assert cache_writes[0]["ttl"] == 300.0
 
 
 @pytest.mark.asyncio
@@ -779,7 +787,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
             model_used="openai/gpt-oss-120b",
             agent_role=req.agent_role,
             latency_ms=25.0,
-            timestamp=1729000000.0,
+            timestamp=1729000000.0, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", isolated_cache.get_query)
@@ -789,7 +797,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
     forge_alpha = AgentAssistRequest(
         caller_agent="forge",
         task_type="code",
-        prompt="Cache isolation regression",
+        prompt="Cache isolation regression", cache_scope="public",
         context={"repository": "alpha"},
         max_tokens=60,
     )
@@ -799,7 +807,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="review",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
         )
@@ -808,7 +816,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
             temperature=0.7,
@@ -818,7 +826,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=75,
         )
@@ -827,7 +835,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
             speculative=True,
@@ -837,7 +845,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "beta"},
         )
     )
@@ -845,30 +853,32 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="friday",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
         )
     )
 
     assert first.status == "success"
     assert first.response == "Provider response 1"
-    assert repeated.status == "cache_hit"
-    assert repeated.response == first.response
+    assert repeated.status == "success"
+    assert repeated.response == "Provider response 2"
     assert forge_review.status == "success"
-    assert forge_review.response == "Provider response 2"
+    assert forge_review.response == "Provider response 3"
     assert forge_review.agent_role == "code_reviewer"
     assert different_temperature.status == "success"
-    assert different_temperature.response == "Provider response 3"
+    assert different_temperature.response == "Provider response 4"
     assert different_max_tokens.status == "success"
-    assert different_max_tokens.response == "Provider response 4"
+    assert different_max_tokens.response == "Provider response 5"
     assert speculative.status == "success"
-    assert speculative.response == "Provider response 5"
+    assert speculative.response == "Provider response 6"
     assert forge_beta.status == "success"
-    assert forge_beta.response == "Provider response 6"
+    assert forge_beta.response == "Provider response 7"
     assert friday_alpha.status == "success"
-    assert friday_alpha.response == "Provider response 7"
-    assert len(provider_executions) == 7
+    assert friday_alpha.response == "Provider response 8"
+    assert len(provider_executions) == 8
+    assert isolated_cache.stats["entries_count"] == 0
     assert [execution.agent_role for execution in provider_executions] == [
+        "code_generator",
         "code_generator",
         "code_reviewer",
         "code_generator",
@@ -879,12 +889,12 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
     ]
     assert provider_executions[1].prompt == "Cache isolation regression"
     assert provider_executions[1].context == {"repository": "alpha"}
-    assert [execution.max_tokens for execution in provider_executions] == [60, 60, 60, 75, 60, 75, 75]
+    assert [execution.max_tokens for execution in provider_executions] == [60, 60, 60, 60, 75, 60, 75, 75]
     assert [execution.temperature for execution in provider_executions] == [
-        0.2, 0.2, 0.7, 0.2, 0.2, 0.2, 0.2
+        0.2, 0.2, 0.2, 0.7, 0.2, 0.2, 0.2, 0.2
     ]
     assert [execution.speculative for execution in provider_executions] == [
-        False, False, False, False, True, False, False
+        False, False, False, False, False, True, False, False
     ]
 
 
@@ -1039,11 +1049,11 @@ async def test_agent_stream_forwards_request_and_streams_tokens(auth, monkeypatc
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.text.splitlines() == [
-        'data: {"token": "First token", "done": false}',
+        'data: {"token": "First token", "done": false, "provider": "groq", "evidence_class": "generated_answer_unverified"}',
         "",
-        'data: {"token": " second token", "done": false}',
+        'data: {"token": " second token", "done": false, "provider": "groq", "evidence_class": "generated_answer_unverified"}',
         "",
-        'data: {"token": "", "done": true}',
+        'data: {"token": "", "done": true, "provider": "groq", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}',
         "",
     ]
     assert len(stream_calls) == 1
@@ -1088,7 +1098,7 @@ async def test_agent_stream_falls_back_before_first_chunk(auth, monkeypatch):
     assert response.status_code == 200
     assert 'fallback answer' in response.text
     assert ' continues' in response.text
-    assert response.text.endswith('data: {"token": "", "done": true}\n\n')
+    assert response.text.endswith('data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n')
     assert "private provider transport detail" not in response.text
     assert stream_calls == [
         ("groq", "openai/gpt-oss-120b", prompt, 0.4, 222, "agent_stream_forge"),
@@ -1127,7 +1137,7 @@ async def test_agent_stream_does_not_restart_fallback_after_partial_primary_outp
 
 
 @pytest.mark.asyncio
-async def test_agent_assist_cache_key_includes_prompt_context_and_generation_options(monkeypatch):
+async def test_agent_assist_contextual_input_is_not_cached_even_with_public_opt_in(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_assist_endpoint
     from app.performance_cache import perf_cache
     from app.providers.unified_manager import UnifiedExecutionResponse, unified_provider_manager
@@ -1152,7 +1162,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
             latency_ms=15.0,
             timestamp=1729000000.0,
             status="success",
-            degraded=False,
+            degraded=False, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "set_query", capture_set_query)
@@ -1162,7 +1172,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Review this function",
+            prompt="Review this function", cache_scope="public",
             context={"tenant": "alpha", "files": ["a.py"]},
             temperature=0.1,
             max_tokens=256,
@@ -1172,7 +1182,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Review this function",
+            prompt="Review this function", cache_scope="public",
             context={"tenant": "beta", "files": ["b.py"]},
             temperature=0.8,
             max_tokens=512,
@@ -1182,16 +1192,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
     assert response_a.response == "answer-1"
     assert response_b.response == "answer-2"
     assert len(executions) == 2
-    assert len(observed_cache_writes) == 2
-    extras = [kwargs["extra"] for kwargs in observed_cache_writes]
-    assert extras[0] != extras[1]
-    assert extras[0]["context"] == {"tenant": "alpha", "files": ["a.py"]}
-    assert extras[1]["context"] == {"tenant": "beta", "files": ["b.py"]}
-    assert extras[0]["temperature"] == 0.1
-    assert extras[1]["temperature"] == 0.8
-    assert extras[0]["max_tokens"] == 75
-    assert extras[1]["max_tokens"] == 75
-
+    assert observed_cache_writes == []
     perf_cache.clear()
 
 
@@ -1222,7 +1223,7 @@ async def test_agent_assist_no_cache_bypasses_cache_reads_and_writes(monkeypatch
             latency_ms=25.0,
             timestamp=1729000000.0,
             status="success",
-            degraded=False,
+            degraded=False, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", mock_get_query)
@@ -1234,7 +1235,7 @@ async def test_agent_assist_no_cache_bypasses_cache_reads_and_writes(monkeypatch
             caller_agent="forge",
             task_type="code",
             prompt="No-cache behavior regression",
-            no_cache=True,
+            no_cache=True, cache_scope="public",
         )
     )
 
@@ -1263,3 +1264,233 @@ async def test_top_level_stream(auth, monkeypatch):
     assert "text/event-stream" in res.headers["content-type"]
     assert "Token 1" in res.text
     assert '"done": true' in res.text.lower()
+
+
+@pytest.mark.parametrize("mode", ["default_evidence", "context", "complete", "empty", "blank", "partial_failure"])
+def test_friday_stream_mounted_route_has_truthful_evidence_and_no_cache(monkeypatch, mode):
+    import json
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import perf_cache
+    from app.providers.gateway import ModelGateway
+    from app.providers.errors import GatewayError
+
+    cache_writes = []
+    requests = []
+    closed = []
+    monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
+    def forbidden_cache(*args, **kwargs):
+        raise AssertionError("FRIDAY stream must not read a generated response cache")
+    monkeypatch.setattr(perf_cache, "get_query", forbidden_cache)
+
+    agent = SimpleNamespace(id="fixture-specialist", model_provider="groq", model_name="fixture-model",
+                            system_instructions="Synthetic assistant")
+    monkeypatch.setattr(friday_routes, "orchestrator", SimpleNamespace(
+        router=SimpleNamespace(detect_domain_specialist=lambda _: agent.id),
+        registry=SimpleNamespace(get_agent=lambda _: agent),
+    ))
+
+    async def fake_stream(_gateway, provider, request, stage_name):
+        requests.append((provider, request.model))
+        assert "No independent operational evidence" in request.system_instruction
+        try:
+            if mode == "complete":
+                yield "  "
+                yield "hello"
+                yield " world"
+            elif mode == "blank":
+                yield "  "
+            elif mode == "partial_failure":
+                yield "partial"
+                raise GatewayError("synthetic provider diagnostic")
+            elif mode != "empty":
+                raise AssertionError("unsupported request reached provider")
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(ModelGateway, "stream", fake_stream)
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    payload = {"question":"Synthetic stream fixture"}
+    if mode != "default_evidence":
+        payload["require_evidence"] = False
+    if mode == "context":
+        payload["context_data"] = {"private":"synthetic context fixture"}
+    with TestClient(app) as client:
+        response = client.post("/v1/friday/stream", json=payload)
+    assert response.status_code == 200 and "text/event-stream" in response.headers["content-type"]
+    events = [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events and events[-1]["done"] is True
+    assert not cache_writes
+    assert "synthetic provider diagnostic" not in response.text
+    assert "synthetic context fixture" not in response.text
+
+    if mode in {"default_evidence","context"}:
+        assert requests == closed == []
+        assert len(events) == 1 and events[0]["evidence_class"] == "unavailable"
+        assert events[0]["code"] == ("evidence_unavailable" if mode == "default_evidence" else "context_unsupported")
+    else:
+        assert requests == [("groq","fixture-model")] and closed == [True]
+        start = events[0]
+        assert start["event"] == "start"
+        assert start["requested_provider"] == "groq" and start["requested_model"] == "fixture-model"
+        assert "provider" not in start and "model" not in start
+        terminal = events[-1]
+        if mode == "complete":
+            assert "".join(e.get("token","") for e in events) == "hello world"
+            assert terminal["total_chars"] == 11 and terminal["answer_status"] == "transport_ended"
+            assert terminal["evidence_class"] == "generated_answer_unverified"
+            assert "total_tokens" not in terminal and "latency_seconds" not in terminal
+        elif mode == "partial_failure":
+            assert terminal["answer_status"] == "partial" and terminal["partial"] is True
+            assert terminal["code"] == "provider_error"
+        else:
+            assert terminal["answer_status"] == "unavailable" and terminal["partial"] is False
+            assert terminal["code"] == "empty_stream"
+            assert not any(e.get("token") for e in events)
+
+
+@pytest.mark.parametrize("endpoint", ["ask", "debate"])
+@pytest.mark.parametrize("scenario", [
+    "private_default", "public_same_policy", "caller", "evidence", "budget",
+    "latency", "mode", "exact_prompt", "context", "explicit_no_cache",
+    "public_evidence_required",
+])
+def test_friday_mounted_response_cache_requires_public_exact_policy(monkeypatch, endpoint, scenario):
+    """Synthetic route proof only; no live model, DB, private owner data or network."""
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import MultiLevelCache, perf_cache
+
+    calls = []
+    cache_reads, cache_writes = [], []
+    isolated = MultiLevelCache()
+    monkeypatch.setattr(perf_cache, "get_grounded_answer", lambda _: None)
+
+    def get_cache(*args, **kwargs):
+        cache_reads.append(kwargs)
+        return isolated.get_query(*args, **kwargs)
+
+    def set_cache(*args, **kwargs):
+        cache_writes.append(kwargs)
+        return isolated.set_query(*args, **kwargs)
+
+    monkeypatch.setattr(perf_cache, "get_query", get_cache)
+    monkeypatch.setattr(perf_cache, "set_query", set_cache)
+
+    async def execute(req):
+        calls.append(req)
+        return SimpleNamespace(
+            degraded=False, content=f"synthetic response {len(calls)}",
+            provider_used="fixture-provider", model_used="fixture-model",
+            finish_reason="stop", token_usage={"total_tokens": 7},
+        )
+
+    async def process_task(req):
+        calls.append(req)
+        return SimpleNamespace(
+            task_id=f"fixture-task-{len(calls)}", run_id=f"fixture-run-{len(calls)}",
+            answer=f"synthetic response {len(calls)}", mode_used="debate", confidence=0.5,
+            unresolved_disagreements=[], key_evidence=[], agents_used=["fixture"],
+            models_used=["fixture-model"], total_latency_seconds=0.1, total_tokens=7,
+        )
+
+    monkeypatch.setattr(friday_routes.unified_provider_manager, "execute", execute)
+    monkeypatch.setattr(friday_routes, "orchestrator", SimpleNamespace(process_task=process_task))
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    first = {
+        "question": "Synthetic cache policy fixture", "caller_id": "fixture-A",
+        "require_evidence": False, "max_latency": 5.0, "max_budget": 0.1,
+        "fast_lane": True,
+    }
+    if scenario != "private_default":
+        first["cache_scope"] = "public"
+    if scenario == "context":
+        first["context_data"] = {"synthetic": "test context"}
+    if scenario == "explicit_no_cache":
+        first["no_cache"] = True
+    if scenario == "public_evidence_required":
+        first["require_evidence"] = True
+    second = dict(first)
+    if scenario == "caller":
+        second["caller_id"] = "fixture-B"
+    elif scenario == "evidence":
+        second["require_evidence"] = True
+    elif scenario == "budget":
+        second["max_budget"] = 0.2
+    elif scenario == "latency":
+        second["max_latency"] = 4.0
+    elif scenario == "mode":
+        second["fast_lane"] = False
+    elif scenario == "exact_prompt":
+        second["question"] += "?"
+    with TestClient(app) as client:
+        responses = [
+            client.post(f"/v1/friday/{endpoint}", json=payload)
+            for payload in (first, second)
+        ]
+    assert all(response.status_code == 200 for response in responses)
+    one, two = (response.json() for response in responses)
+    assert one["answer"] == "synthetic response 1"
+    if scenario == "public_same_policy":
+        assert len(calls) == 1 and two["answer"] == one["answer"]
+        assert two["provenance"]["cached"] is True
+        assert two["provenance"]["cache_scope"] == "public_exact_policy"
+        assert two["provenance"]["stored_answer_latency_seconds"] == one["latency_seconds"]
+        assert two["provenance"]["total_tokens_scope"] == "stored_answer_generation"
+        assert two["latency_seconds"] >= 0
+        assert len(cache_reads) == 2 and len(cache_writes) == 1
+    else:
+        assert len(calls) == 2 and two["answer"] == "synthetic response 2"
+        assert two["provenance"]["cached"] is False
+    assert two["provenance"]["caller_id"] == second["caller_id"]
+    if scenario in {"private_default", "context", "explicit_no_cache", "public_evidence_required"}:
+        assert cache_reads == cache_writes == []
+    elif scenario == "evidence":
+        assert len(cache_reads) == len(cache_writes) == 1
+    elif scenario != "public_same_policy":
+        assert len(cache_reads) == len(cache_writes) == 2
+        assert cache_reads[0]["extra"] != cache_reads[1]["extra"]
+
+
+def test_friday_private_context_never_uses_curated_grounding_cache(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import MultiLevelCache, perf_cache
+
+    calls = []
+    isolated = MultiLevelCache()
+    monkeypatch.setattr(perf_cache, "get_query", isolated.get_query)
+    monkeypatch.setattr(perf_cache, "set_query", isolated.set_query)
+    monkeypatch.setattr(perf_cache, "get_grounded_answer", lambda _: "synthetic stale topology")
+
+    async def execute(req):
+        calls.append(req)
+        return SimpleNamespace(
+            degraded=False, content="synthetic contextual response",
+            provider_used="fixture-provider", model_used="fixture-model",
+            finish_reason="stop", token_usage={"total_tokens": 7},
+        )
+
+    monkeypatch.setattr(friday_routes.unified_provider_manager, "execute", execute)
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    with TestClient(app) as client:
+        response = client.post("/v1/friday/ask", json={
+            "question": "Synthetic contextual topology fixture",
+            "require_evidence": False, "context_data": {"synthetic": "test context"},
+        })
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert response.json()["answer"] == "synthetic contextual response"
+    assert "synthetic stale topology" not in response.text

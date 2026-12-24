@@ -32,6 +32,7 @@ report FAILED over a green manifest.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -552,3 +553,121 @@ async def test_background_finalize_reports_the_settled_verdict(tmp_path, monkeyp
     assert dispatched == [("task_exec", "task_completed")]
     assert len(memora_calls) == 1
     assert memora_calls[0]["event_type"] == "swe_build_verified"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "clean", "missing_workspace", "empty_scan", "blocked_scan", "high_scan",
+    "scan_exception", "settle_exception", "settle_missing", "failed_manifest",
+    "blocked_settlement_exception", "failed_record_unknown",
+])
+async def test_required_post_gate_never_notifies_unverified_delivery(tmp_path, monkeypatch, case):
+    task = _task("task_post_gate", TaskState.COMPLETED)
+    store = _Store(task, _r5_graph(task.id))
+    wm = _WM(tmp_path)
+    (tmp_path / "project" / "fixture.py").write_text("x = 1\n", encoding="utf-8")
+    wm.save_artifact(task.id, "verification_manifest.json",
+                     json.dumps(_green_manifest(task.id, tmp_path / "project", stamped="SUCCESS")))
+    task.metadata["build_verdict"] = "SUCCESS"
+    report = _report(task.id, passed=11, total=11)
+    manifest = SimpleNamespace(all_passed=case != "failed_manifest", total_stages=11)
+    gate_entered, gate_release = asyncio.Event(), asyncio.Event()
+
+    async def verify(_task_id):
+        gate_entered.set()
+        await gate_release.wait()
+        return report
+    async def settle(*_args, **kwargs):
+        if case == "settle_exception" or (case == "blocked_settlement_exception" and kwargs):
+            raise RuntimeError("SYNTHETIC_PRIVATE_ERROR")
+        if case == "settle_missing":
+            return None
+        if kwargs:
+            # Deliberately stale prior success; a hard-gate block must still
+            # produce failure rather than trust this return.
+            return task
+        return task
+    if case == "failed_record_unknown":
+        async def fail_record(*args, **kwargs):
+            raise RuntimeError("SYNTHETIC_PRIVATE_ERROR")
+        monkeypatch.setattr(store, "update_task_state", fail_record)
+
+    scanner_calls = []
+    def scan():
+        scanner_calls.append(True)
+        if case == "scan_exception":
+            raise RuntimeError("SYNTHETIC_PRIVATE_ERROR")
+        return SimpleNamespace(
+            blocks_delivery=case in {"blocked_scan", "blocked_settlement_exception", "failed_record_unknown"},
+            passed=case not in {"blocked_scan", "blocked_settlement_exception", "failed_record_unknown"},
+            scanned_files_count=0 if case == "empty_scan" else 1,
+            critical_count=0, high_count=1 if case == "high_scan" else 0,
+        )
+    monkeypatch.setattr(tasks_api, "_post_verification_pending", set())
+    monkeypatch.setattr(tasks_api, "_post_verification_uncertain", set())
+    monkeypatch.setattr(tasks_api, "_post_verification_uncertainty_saturated", False)
+    monkeypatch.setattr(tasks_api, "StateStore", lambda _db: store)
+    monkeypatch.setattr(tasks_api, "OrchestratorCore", lambda store: SimpleNamespace(
+        run_task=AsyncMock(return_value=task), apply_final_verdict=settle,
+    ))
+    monkeypatch.setattr(tasks_api, "verification_engine", SimpleNamespace(
+        verify_task=verify, generate_manifest=lambda *_: manifest))
+    monkeypatch.setattr(tasks_api.workspace_manager, "get_workspace_paths", (
+        (lambda _: None) if case == "missing_workspace" else wm.get_workspace_paths
+    ))
+    monkeypatch.setattr(tasks_api, "OutputSecurityScanner", lambda _: SimpleNamespace(scan_all=scan))
+    tracker = SimpleNamespace(complete_task=AsyncMock())
+    monkeypatch.setattr(tasks_api, "ProgressTracker", SimpleNamespace(get_tracker=lambda _: tracker))
+    monkeypatch.setattr(tasks_api, "get_provider_stamp", AsyncMock(return_value=None))
+    monkeypatch.setattr(delegate, "get_provider_stamp", AsyncMock(return_value=None))
+    dispatch, memora = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(tasks_api, "webhook_dispatcher", SimpleNamespace(dispatch_event=dispatch))
+    monkeypatch.setattr(tasks_api, "get_memora_client", lambda: SimpleNamespace(a_record_interaction=memora))
+
+    runner = asyncio.create_task(tasks_api._run_task_body(
+        task.id, "https://fixture.invalid/hook", require_sentinel=True, memora_goal="fixture goal"))
+    try:
+        await asyncio.wait_for(gate_entered.wait(), timeout=1)
+        assert tasks_api.get_execution_evidence(task.id)["post_verification"] == "pending"
+        if case != "missing_workspace":
+            poll = await delegate.get_task_status(task.id, store=store)
+            assert poll.status == "VERIFYING"
+        assert not dispatch.called and not memora.called
+    finally:
+        gate_release.set()
+        await asyncio.wait_for(runner, timeout=2)
+
+    assert dispatch.await_count == 1
+    payload = dispatch.await_args.kwargs
+    if case == "clean":
+        assert payload["event"] == "task_completed"
+        assert memora.await_count == 1
+        assert tracker.complete_task.await_args.kwargs["success"] is True
+        assert task.state == TaskState.COMPLETED
+        assert (await delegate.get_task_status(task.id, store=store)).status == "SUCCESS"
+    else:
+        assert payload["event"] == "task_failed"
+        assert not memora.called
+        assert tracker.complete_task.await_args.kwargs["success"] is False
+        assert "SYNTHETIC_PRIVATE_ERROR" not in str(payload)
+        assert payload["data"]["delivery_verified"] is False
+        if case == "failed_record_unknown":
+            assert payload["data"]["state"] == "UNVERIFIED"
+            assert payload["data"]["settlement_recorded"] is False
+            assert (await delegate.get_task_status(task.id, store=store)).status == "DEGRADED"
+        else:
+            assert task.state == TaskState.FAILED
+            assert payload["data"]["settlement_recorded"] is True
+            assert (await delegate.get_task_status(task.id, store=store)).status == "FAILED"
+    assert tasks_api.get_execution_evidence(task.id)["post_verification"] != "pending"
+
+
+def test_recorded_post_verification_failure_cannot_be_overruled_by_old_green_stamp():
+    decision = derive_build_verdict(
+        task_state=TaskState.FAILED, battery_all_passed=True,
+        stamped_verdict="SUCCESS", snapshot_bound=True,
+        recorded_error="Post-verification delivery blocked: required Sentinel workspace unavailable",
+        gate_failure_reasons=[GATE_ERROR],
+    )
+    assert decision.verdict == BuildVerdict.FAILED
+    assert "Sentinel workspace unavailable" in decision.reasons[0]
