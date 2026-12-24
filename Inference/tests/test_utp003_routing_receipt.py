@@ -101,3 +101,10 @@ def test_whitespace_provider_or_model_never_completes():
     receipt = route("prompt", providers=[padded], deadline_seconds=5)
     assert receipt["provider"] == "fixture-ok"
     assert receipt["model"] == "model-ok"
+
+
+def test_malformed_providers_shape_typed_not_raise():
+    for bad in (123, "abc", [object()], [None], None, {"a": 1}):
+        receipt = route("prompt", providers=bad, deadline_seconds=5)
+        assert receipt["complete"] is False, bad
+        assert receipt["error_code"] == "invalid_request", bad
