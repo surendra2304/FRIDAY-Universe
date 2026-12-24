@@ -9,6 +9,9 @@ routes voiced (production re-auditions and fails closed in that direction).
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
+from app.services import approved_existing_source
+
 import json
 from pathlib import Path
 
@@ -210,8 +213,8 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
     monkeypatch.setattr(viral_loop, "trending_candidates", lambda **kw: list(pool))
     monkeypatch.setattr(viral_loop, "discover_candidates_api", lambda **kw: [])
     monkeypatch.setattr(
-        viral_loop.vr, "download_audio_only",
-        lambda video_id, folder: Path(f"/tmp/{video_id}.m4a"),
+        approved_existing_source, "authorized_audio_probe",
+        lambda candidate, db, settings, folder: nullcontext(Path(f"/tmp/{candidate.video_id}.m4a")),
     )
     monkeypatch.setattr(viral_loop.vr, "detect_speech", fake_detect)
     monkeypatch.setattr(

@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from app.api.tasks import (
     _schedule_execution,
     execute_task_cancellation,
+    execution_queue_status,
+    get_execution_evidence,
     get_orchestrator,
     get_state_store,
 )
@@ -195,13 +197,24 @@ async def delegate_task(
         if action in ("status", "health", "ping"):
             tasks = await store.list_tasks(limit=5)
             lat = int((time.time() - t0) * 1000)
-            result_body = {"active_tasks": len(tasks), "engine_status": "ONLINE"}
+            queue = await execution_queue_status()
+            result_body = {
+                "active_tasks": queue["running_count"],
+                "queued_tasks": queue["waiting_count"],
+                "recent_stored_task_count": len(tasks),
+                "engine_status": "API_RESPONDED",
+                "execution_evidence_source": queue["evidence_source"],
+                "worker_progress_verified": False,
+                "observed_at": queue["observed_at"],
+            }
             return TaskResultModel(
                 task_id=envelope.task_id,
                 target_agent="forge",
                 status="SUCCESS",
                 result=result_body,
-                summary=f"Forge SWE engine online, {len(tasks)} recent tasks in queue",
+                summary=(f"Forge API responded; {queue['running_count']} local slot holders, "
+                         f"{queue['waiting_count']} queued runners, {len(tasks)} recent stored records. "
+                         "Local runner evidence does not establish progress."),
                 execution_time_ms=lat,
                 receipt=_forge_receipt(
                     requested_action=action,
@@ -209,8 +222,9 @@ async def delegate_task(
                     verification_evidence={
                         "source": "forge.api.v1.forge.delegate",
                         "task_id": envelope.task_id,
-                        "queue_snapshot_size": len(tasks),
-                        "engine_status": "ONLINE",
+                        "queue_snapshot_size": queue["running_count"] + queue["waiting_count"],
+                        "engine_status": "API_RESPONDED",
+                        "execution_evidence_source": queue["evidence_source"],
                     },
                 ),
             )
@@ -441,7 +455,22 @@ async def get_task_status(
             except Exception:
                 manifest_data = None
 
+    # The canonical manifest is scoped to one task, even when two projects
+    # happen to share identical source bytes. Never disclose or use an
+    # explicitly foreign manifest; a legacy manifest without identity may
+    # retain adverse checks, but cannot certify successful completion.
+    manifest_identity = "unavailable"
+    if isinstance(manifest_data, dict):
+        if "task_id" not in manifest_data:
+            manifest_identity = "legacy_unverified"
+        elif type(manifest_data["task_id"]) is str and manifest_data["task_id"] == task_id:
+            manifest_identity = "recorded"
+        else:
+            manifest_identity = "mismatch"
+            manifest_data = None
+
     task_state_str = task.state.value if hasattr(task.state, "value") else str(task.state)
+    execution_evidence = get_execution_evidence(task_id)
 
     status_str = "RUNNING"
     verification_error = None
@@ -483,6 +512,7 @@ async def get_task_status(
         if isinstance(manifest_data, dict) and isinstance(stages, dict) and stages:
             battery_all_passed = bool(
                 manifest_data.get("all_passed") is True
+                and not manifest_data.get("partial_failure")
                 and not manifest_data.get("failed_stages")
                 and all(
                     isinstance(stage, dict)
@@ -514,7 +544,8 @@ async def get_task_status(
         if battery_all_passed:
             project = getattr(paths, "project", None) if paths else None
             snapshot_bound = bool(
-                project is not None
+                manifest_identity == "recorded"
+                and project is not None
                 and snapshot_matches(project, manifest_data.get("source_snapshot"))
             )
 
@@ -545,6 +576,14 @@ async def get_task_status(
         ):
             stamped = None
 
+        # Two matching historical labels do not override current adverse
+        # battery evidence. A SUCCESS stamp must be supported by the strict
+        # stage checks above; otherwise derive the verdict from the actual
+        # battery and recorded hard failures. The shared derivation still
+        # degrades a green but unbound source snapshot.
+        if stamped == "SUCCESS" and battery_all_passed is not True:
+            stamped = None
+
         decision = derive_build_verdict(
             task_state=task.state,
             battery_all_passed=battery_all_passed,
@@ -569,12 +608,34 @@ async def get_task_status(
             verdict_superseded = list(decision.superseded)
             if decision.reasons:
                 verification_error = "; ".join(decision.reasons)
+            if status_str == "DEGRADED" and manifest_identity in {"mismatch", "legacy_unverified"}:
+                identity_reason = "Saved verification task identity is inconsistent or unverified; no successful completion is certified."
+                verdict_reasons = [identity_reason]
+                verification_error = identity_reason
     elif task.state == TaskState.CANCELLED:
         status_str = "CANCELLED"
     elif task.state == TaskState.BLOCKED:
         status_str = "BLOCKED"
 
-    summary = f"Task '{task_id}' execution state {task_state_str}; verification status {status_str}."
+    # Stored lifecycle is historical data, not proof of a live worker.
+    if task.state in (TaskState.RUNNING, TaskState.VERIFYING):
+        if execution_evidence["state"] == "unverified":
+            status_str = "DEGRADED"
+            verification_error = "Stored in-progress state; current worker execution is unverified."
+        elif execution_evidence["state"] == "queued":
+            status_str = "PENDING"
+    post_verification = execution_evidence.get("post_verification")
+    if status_str == "SUCCESS" and post_verification in {"pending", "uncertain"}:
+        status_str = "VERIFYING" if post_verification == "pending" else "DEGRADED"
+        verification_error = (
+            "Required post-run delivery verification is still pending."
+            if post_verification == "pending" else
+            "Required post-run delivery verification could not be confirmed in this process."
+        )
+    summary = (
+        f"Task '{task_id}' stored state {task_state_str}; reported status {status_str}; "
+        f"local runner evidence {execution_evidence['state']} (not proof of progress)."
+    )
     if verdict_superseded:
         summary += (
             " Superseded in-graph gate verdict(s): "
@@ -594,9 +655,12 @@ async def get_task_status(
             "build_verdict": status_str,
             "verdict_reasons": verdict_reasons,
             "verdict_superseded": verdict_superseded,
+            "verification_manifest_identity": manifest_identity,
             "provider_stamp": provider_stamp,
+            "execution_evidence": execution_evidence,
             "artifacts": _task_artifact_paths(task_id),
             "created_at": task.created_at.isoformat() if hasattr(task.created_at, "isoformat") else str(task.created_at),
+            "stored_updated_at": task.updated_at.isoformat() if isinstance(getattr(task, "updated_at", None), datetime) else None,
         },
         summary=summary,
         error=None if status_str == "SUCCESS" else (verification_error or task.error_message),
