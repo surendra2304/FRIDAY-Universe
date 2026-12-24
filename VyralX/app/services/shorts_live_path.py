@@ -29,6 +29,10 @@ from __future__ import annotations
 
 import math
 import json
+import hashlib
+import os
+import stat
+import tempfile
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -260,6 +264,87 @@ def build_clip_render_plan(
     return plan
 
 
+def _review_paths(plan: dict[str, Any], render_root: Path) -> tuple[Path, Path, Path, Path]:
+    """Only new, matching output files below the configured render root."""
+    try:
+        destination = Path(plan["destination"]).absolute()
+        subtitle = Path(plan["subtitle_file"]).absolute()
+        if destination.suffix.lower() != ".mp4" or subtitle != destination.with_suffix(".srt"):
+            raise ValueError("review output/sidecar names do not match")
+        paths = (destination, subtitle, subtitle.with_suffix(".ass"), destination.with_suffix(".review.json"))
+        for path in paths:
+            if render_root not in path.resolve().parents:
+                raise ValueError("review output escapes configured render directory")
+            if os.path.lexists(path):
+                raise ValueError("review output already exists; select a new output")
+            # Never follow a caller-selected symlink for a writable output.
+            parent = path.parent
+            while parent != render_root and render_root in parent.resolve().parents:
+                if parent.is_symlink():
+                    raise ValueError("review output parent is a symlink")
+                parent = parent.parent
+            if path != path.resolve():
+                raise ValueError("review output path is not canonical")
+        return paths
+    except (KeyError, TypeError, OSError, ValueError, RuntimeError) as exc:
+        raise LivePathError("invalid or existing local review destination") from exc
+
+
+def _file_receipt(path: Path) -> dict[str, Any]:
+    """Hash only a nonempty regular file, never follow a symlink."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        initial = os.fstat(fd)
+        if not stat.S_ISREG(initial.st_mode) or initial.st_size <= 0:
+            raise ValueError("review artifact is missing or empty")
+        digest = hashlib.sha256()
+        total = 0
+        while True:
+            chunk = os.read(fd, 1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            digest.update(chunk)
+        final = os.fstat(fd)
+        if total != initial.st_size or final.st_size != total or initial.st_mtime_ns != final.st_mtime_ns:
+            raise ValueError("review artifact changed while being sealed")
+        return {"sha256": digest.hexdigest(), "bytes": total}
+    finally:
+        os.close(fd)
+
+
+def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...]) -> None:
+    """No-clobber installation with the review receipt linked last.
+
+    Failed attempts remove only links this attempt created, preserving
+    earlier files or any replacement. A crash before the final receipt is
+    not a completed review export and a repeated name is refused.
+    """
+    parent = final[0].parent
+    parent.mkdir(parents=True, exist_ok=True)
+    if parent != parent.resolve():
+        raise ValueError("review destination parent changed")
+    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    installed = []
+    try:
+        for source, target in zip(staged, final):
+            original = source.stat(follow_symlinks=False)
+            os.link(source, target.name, dst_dir_fd=directory, follow_symlinks=False)
+            installed.append((target.name, original.st_dev, original.st_ino))
+        os.fsync(directory)
+    except BaseException:
+        for name, device, inode in reversed(installed):
+            try:
+                current = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if (current.st_dev, current.st_ino) == (device, inode):
+                    os.unlink(name, dir_fd=directory)
+            except OSError:
+                pass
+        raise
+    finally:
+        os.close(directory)
+
+
 def execute_render_plan(
     plan: dict[str, Any],
     *,
@@ -302,34 +387,68 @@ def execute_render_plan(
     if pair is None or plan.get("bgm_path") != str(pair[2]):
         raise LivePathError("source and existing music require exact owner-authorized local export")
     source, source_digest, bed, bed_digest = pair
-    destination = Path(plan["destination"])
-    subtitle_file = Path(plan["subtitle_file"])
-    # Verify both byte streams before any rendering or output work. The
-    # renderer requires BGM below media_dir; snapshots are private there.
+    render_root = Path(settings.render_dir).resolve()
+    destination, subtitle_file, ass_file, receipt_file = _review_paths(plan, render_root)
+    # Verify both byte streams before any rendering or output work. Stage
+    # privately; never hand caller-selected final paths to captions or FFmpeg.
     try:
         with verified_snapshot(source, source_digest, directory=Path(settings.media_dir)) as source_copy, \
              verified_snapshot(bed, bed_digest, directory=Path(settings.media_dir)) as bed_copy:
-            captions.write_srt(plan["subtitle_cues"], subtitle_file)
-            captions.write_ass(plan["subtitle_cues"], subtitle_file.with_suffix(".ass"))
-            kwargs: dict[str, Any] = {
-                "subtitle_file": subtitle_file,
-                "bgm_path": str(bed_copy),
-                "voiceover_path": None,
-                "fit_mode": plan.get("fit_mode", "pad"),
-                "max_memory_mb": max_memory_mb,
-                "cpu_threads": cpu_threads,
-            }
-            if plan.get("clip_start") is not None:
-                kwargs["trim_start_seconds"] = float(plan["clip_start"])
-                kwargs["trim_end_seconds"] = float(plan["clip_end"])
-            out = renderer.render_video(
-                str(source_copy), destination, plan["preset"], **kwargs)
-    except (OSError, ValueError) as exc:
-        raise LivePathError(f"authorized local export rejected: {exc}") from exc
+            render_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".vyralx-review-", dir=render_root) as staging:
+                stage = Path(staging)
+                staged_video = stage / destination.name
+                staged_srt = stage / subtitle_file.name
+                staged_ass = stage / ass_file.name
+                staged_receipt = stage / receipt_file.name
+                captions.write_srt(plan["subtitle_cues"], staged_srt)
+                captions.write_ass(plan["subtitle_cues"], staged_ass)
+                kwargs: dict[str, Any] = {
+                    "subtitle_file": staged_srt,
+                    "bgm_path": str(bed_copy),
+                    "voiceover_path": None,
+                    "fit_mode": plan.get("fit_mode", "pad"),
+                    "max_memory_mb": max_memory_mb,
+                    "cpu_threads": cpu_threads,
+                }
+                if plan.get("clip_start") is not None:
+                    kwargs["trim_start_seconds"] = float(plan["clip_start"])
+                    kwargs["trim_end_seconds"] = float(plan["clip_end"])
+                out = renderer.render_video(
+                    str(source_copy), staged_video, plan["preset"], **kwargs)
+                if Path(out).absolute() != staged_video:
+                    raise ValueError("renderer returned a different artifact")
+                artifact = _file_receipt(staged_video)
+                receipt = {
+                    "version": 1,
+                    "status": "pending_review",
+                    "artifact": artifact,
+                    "subtitle_srt": _file_receipt(staged_srt),
+                    "subtitle_ass": _file_receipt(staged_ass),
+                    "source_sha256": source_digest,
+                    "music_sha256": bed_digest,
+                    "quality_verified": False,
+                    "published": False,
+                }
+                staged_receipt.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+                for staged_file in (staged_srt, staged_ass, staged_video, staged_receipt):
+                    staged_file.chmod(0o600)
+                    with staged_file.open("rb") as persisted:
+                        os.fsync(persisted.fileno())
+                _commit_review_files(
+                    (staged_srt, staged_ass, staged_video, staged_receipt),
+                    (subtitle_file, ass_file, destination, receipt_file),
+                )
+    except (OSError, ValueError, RuntimeError, TypeError) as exc:
+        raise LivePathError("authorized local export failed; no review receipt issued") from exc
     bgm_path = str(bed)
     return {
         "status": "rendered",
-        "output": out,
+        "output": str(destination),
+        "artifact": artifact,
+        "review_receipt": str(receipt_file),
+        "review_status": "pending_review",
+        "quality_verified": False,
         "destination": str(destination),
         "subtitle_file": str(subtitle_file),
         "bgm_path": bgm_path,

@@ -1672,6 +1672,7 @@ jobs:
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_recovery_and_readiness.py -k test_stored_analytics
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_channel_evidence.py
           .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_approved_existing_source.py
+          .venv-vyralx-ci/bin/python -m pytest -q -rA tests/test_vyr077_shorts_live_path.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
