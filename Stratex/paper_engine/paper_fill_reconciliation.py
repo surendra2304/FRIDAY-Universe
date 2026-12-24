@@ -177,7 +177,10 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
                 record = _corrupt_record(line_number)
             if not isinstance(record, dict):
                 record = _corrupt_record(line_number)
-            record.setdefault("paper_only", PAPER_ONLY)
+            # Persisted provenance must be attested by the record, not invented
+            # by a reader. Legacy unstamped rows remain visible but unverified.
+            record.setdefault("paper_only", None)
+            record.setdefault("status", None)
             records.append(record)
     return records
 
@@ -226,7 +229,11 @@ def reconcile_fill(
 
     valid_tolerance = _nonnegative_setting(tolerance_bps)
     valid_staleness = _nonnegative_setting(stale_seconds)
-    if valid_tolerance is None or valid_staleness is None:
+    if fill.get("paper_only", PAPER_ONLY) is not True:
+        reason = "not_paper_fill"
+    elif fill.get("status", "FILLED") != "FILLED":
+        reason = "invalid_fill_status"
+    elif valid_tolerance is None or valid_staleness is None:
         reason = "invalid_reconciliation_settings"
     elif not _finite(fill_price):
         reason = "missing_fill_price"
@@ -343,6 +350,8 @@ def reconcile_paper_fills(
             reason = "corrupt_fill_record"
         elif fill.get("paper_only", PAPER_ONLY) is not True:
             reason = "not_paper_fill"
+        elif fill.get("status", "FILLED") != "FILLED":
+            reason = "invalid_fill_status"
         elif fill_id is None:
             reason = "invalid_fill_id"
         elif fill_ids[fill_id] != 1:
