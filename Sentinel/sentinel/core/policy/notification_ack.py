@@ -19,7 +19,8 @@ class MockNotificationChannel:
 
     def __init__(self, *, channel_id: str, route_available: bool = True,
                  acknowledge: bool = True) -> None:
-        self.channel_id = channel_id
+        self.channel_id = channel_id.strip() \
+            if isinstance(channel_id, str) else ""
         self.route_available = route_available
         self.acknowledge = acknowledge
         self.effects = 0
@@ -28,6 +29,14 @@ class MockNotificationChannel:
 
     def send(self, *, action_id: str,
              channel_id: str) -> dict[str, Any]:
+        if not isinstance(action_id, str) or not action_id.strip() \
+                or not isinstance(channel_id, str) \
+                or not channel_id.strip() or not self.channel_id:
+            return {"status": "unverified", "reason": "invalid_identity",
+                    "action_id": action_id, "channel_id": channel_id,
+                    "receipt": None, "effects": self.effects}
+        action_id = action_id.strip()
+        channel_id = channel_id.strip()
         if action_id in self._delivered:
             return dict(self._delivered[action_id])
         if action_id in self._queued and not self.acknowledge:
