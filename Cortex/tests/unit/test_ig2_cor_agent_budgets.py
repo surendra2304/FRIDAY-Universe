@@ -220,3 +220,95 @@ def test_router_post_usage_reports_tokens_and_enforces_token_budget(monkeypatch)
     assert snapshot.json()["token_budget"] == 1_000
 
     assert [a["agent"] for a in agent_budgets.ledger.alerts()] == ["Cortex"]
+
+
+def test_budget_store_failure_receipt_never_discloses_driver_message(monkeypatch, caplog):
+    """Run real store and HTTP status paths with a fully synthetic adapter."""
+    import asyncio
+    from unittest.mock import AsyncMock
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cortex_api import agent_budgets as module
+
+    raw = RuntimeError("fixture-driver-private " + "fixture%40encoded" + " fixture-query-secret")
+    observed = {"usage": {}, "alerts": [], "alert_deliveries": []}
+    def forbidden_factory():
+        raise AssertionError("real session factory called")
+    store = module.DatabaseBudgetStore(session_factory=forbidden_factory)
+    monkeypatch.setattr(store, "_run", asyncio.run)
+    monkeypatch.setattr(store, "_load_async", AsyncMock(side_effect=[observed, raw, observed]))
+    monkeypatch.setattr(store, "_save_async", AsyncMock(side_effect=[raw, None]))
+    assert store.load() == observed and store.status()["durable"] is True
+    assert store.load() == observed and store.status()["durable"] is False
+    assert store.status()["load_errors"] == 1
+    assert store.status()["last_error"] == "RuntimeError"
+
+    # Use the actual budget route, but replace its ledger's store with this fake.
+    ledger = small_ledger()
+    ledger.store = store
+    monkeypatch.setattr(module, "ledger", ledger)
+    app = FastAPI()
+    app.include_router(module.router)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/cortex/budgets")
+        assert response.status_code == 200
+        receipt = response.json()["store"]
+        assert receipt["durable"] is False and receipt["last_error"] == "RuntimeError"
+        for private in ("fixture-driver-private", "fixture%40encoded", "fixture-query-secret"):
+            assert private not in response.text and private not in caplog.text
+    assert store.load() == observed and store.status()["durable"] is True
+    assert store.status()["last_error"] is None
+    store.save(observed)
+    assert store.status()["durable"] is False and store.status()["save_errors"] == 1
+    assert store.status()["last_error"] == "RuntimeError"
+    store.save(observed)
+    assert store.status()["durable"] is True and store.status()["last_error"] is None
+    assert store.status()["load_errors"] == store.status()["save_errors"] == 1
+    assert "fixture-driver-private" not in caplog.text
+
+
+def test_budget_failed_alert_receipts_and_legacy_history_redact_exception_messages(monkeypatch, caplog):
+    from unittest.mock import Mock
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cortex_api import agent_budgets as module
+    import httpx
+
+    raw = RuntimeError("fixture-alert-secret partial%2Fencoded")
+    # Synthetic HTTP adapter only: no external request is performed.
+    transport = Mock(side_effect=raw)
+    monkeypatch.setattr(httpx, "post", transport)
+    sink = module.WebhookBreachAlertSink("https://fixture.example/notification")
+    direct = sink({"agent":"Forge","date":"2026-12-24","reason":"fixture"})
+    transport.assert_called_once()
+    assert direct["delivered"] is False and direct["detail"] == "RuntimeError"
+
+    old_store = InMemoryBudgetStore()
+    old_store.save({"alert_deliveries": [
+        {"agent":"Forge", "delivered":False, "detail":"RuntimeError: fixture-alert-secret"},
+        {"agent":"Cortex", "delivered":False, "detail":"alert sink raised RuntimeError: partial%2Fencoded"},
+        {"agent":"Sentinel", "delivered":True, "detail":"delivered"},
+    ]})
+    ledger = BudgetLedger(
+        {a: AgentBudget(a, 1000, 3) for a in FLEET_AGENTS},
+        store=old_store, now_fn=FakeClock(), alert_sink=Mock(side_effect=raw),
+    )
+    # Restoration hides known legacy receipt exception messages; successful
+    # historical delivery evidence remains unchanged.
+    assert [item["detail"] for item in ledger.alert_deliveries()] == [
+        "RuntimeError", "alert sink raised RuntimeError", "delivered"
+    ]
+    decision = ledger.record_usage("Memora", tokens=2000, tasks=1)
+    assert not decision.allowed and decision.paused
+    persisted = old_store.load()["alert_deliveries"]
+    assert persisted[-1]["detail"] == "alert sink raised RuntimeError"
+    assert persisted[-1]["delivered"] is False
+    assert persisted[2]["delivered"] is True
+    monkeypatch.setattr(module, "ledger", ledger)
+    app = FastAPI()
+    app.include_router(module.router)
+    response = TestClient(app).get("/api/v1/cortex/budgets")
+    assert response.status_code == 200
+    assert response.json()["alert_deliveries"][-1]["delivered"] is False
+    for private in ("fixture-alert-secret", "partial%2Fencoded"):
+        assert private not in response.text and private not in repr(persisted) and private not in caplog.text
