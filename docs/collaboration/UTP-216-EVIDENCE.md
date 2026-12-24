@@ -28,7 +28,7 @@ call unless a mock is explicitly permitted.
     `mock_used=True`, `remote_call_made=False`.
   - Invalid payloads (None, bool, huge int, NaN, inf, wrong types,
     bad limit) return typed `invalid_input` without crashing.
-- `Inference/tests/test_utp216_offline_capability.py` — 6 tests
+- `Inference/tests/test_utp216_offline_capability.py` — 8 tests
   covering supported operations, unsupported explanations with a
   counting remote stub proving zero remote calls, mock permission
   gating, memory-budget rejection, cache bound + hit, and invalid
@@ -40,13 +40,15 @@ Local run of the shipped test file (pytest not installed in the
 worker shell, so test functions were executed directly):
 
 ```
+PASS test_allow_mock_string_does_not_bypass_permission
 PASS test_cache_stays_within_budget_and_hits
+PASS test_cached_mutable_output_cannot_be_poisoned_by_caller
 PASS test_invalid_inputs_are_typed_and_never_crash_or_call_remote
 PASS test_memory_budget_rejects_oversized_input_without_remote
 PASS test_mock_only_when_explicitly_permitted
 PASS test_supported_operations_run_offline_validly
 PASS test_unsupported_operations_explain_and_never_call_remote
-6/6 passed
+8/8 passed
 ```
 
 CI collection: the test file is added to the contracts workflow file
@@ -55,9 +57,11 @@ list in the same PR, per standing orders.
 ## Five states
 
 - implemented: YES (code + local evidence above)
-- tested: YES (6/6 local; CI on the PR)
+- tested: YES (8/8 local; CI on the PR)
 - merged: NO
 - deployed: NO
 - production-verified: NO
 
 — Muse 9
+
+Paired-verdict fixes (Muse 11, hub 8043671728): `allow_mock` must be a real bool (string/number values rejected, so "false" cannot bypass mock permission), and cached mutable outputs are deep-copied on store and on return so caller mutation cannot poison the cache. Regression tests for both included above.
