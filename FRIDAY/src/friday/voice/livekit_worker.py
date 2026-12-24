@@ -823,6 +823,27 @@ def _instructions(with_memory: bool = True, memory_block: str = "") -> str:
     return prompt
 
 
+def _unverified_call_instructions() -> str:
+    """Public conversation only until signed owner proof is wired end-to-end."""
+    return (
+        "You are FRIDAY. Be warm, natural and casual like a close friend. "
+        "Do not assume the caller is the owner or disclose owner details. "
+        "Default to English only before the user chooses another language. "
+        "When the user clearly speaks Telugu, including unambiguous Romanized Telugu, "
+        "respond in natural Telugu; when they switch to English, reply in English. "
+        "Use one primary reply language, keeping necessary proper names and technical terms. "
+        "Never add another language or translation unless explicitly requested. "
+        "When language or meaning is unclear, ask a short clarifying question rather than guessing. "
+        "This call cannot access private memories, live fleet or specialist results, "
+        "accounts, devices, research tools, or execute requests outside the current call. "
+        "Do not claim otherwise, invent results or guess current private facts. "
+        "If asked, briefly explain that this call has no verified owner access. "
+        "For an unambiguous goodbye, say a brief casual farewell in their language. "
+        "This worker cannot end the call by voice; if asked, say to use the current call's end control. "
+        "Never claim the call ended automatically."
+    )
+
+
 def _session_turn_kwargs() -> dict:
     """The session-level turn-taking knobs (TASK-VOI-042).
 
@@ -1432,7 +1453,7 @@ async def _gemini_best_key() -> "str | None":
 _FLEET_VOCABULARY: tuple = (
     "Stratex", "Memora", "Futuris", "IntelX", "VyralX", "Cortex",
     "Sentinel", "Forge", "Inference", "FRIDAY", "FRIDAY Universe",
-    "Surendra", "LiveKit", "demo trading", "stop loss", "take profit",
+    "LiveKit", "demo trading", "stop loss", "take profit",
 )
 
 
@@ -3757,7 +3778,8 @@ async def entrypoint(ctx: JobContext):
             await asyncio.to_thread(_WARMUP_DONE.wait, 20.0)
         return await _gemini_best_key()
 
-    _memory_task = asyncio.ensure_future(_owner_memory_lines_async())
+    # Privacy quarantine: an RTC participant is not a signed owner proof.
+    # No owner recall is started before or during this call.
     _key_task = asyncio.ensure_future(_key_after_warmup())
 
     greeting_enabled = (os.getenv("FRIDAY_VOICE_GREETING") or "1").strip().lower() not in (
@@ -3938,12 +3960,9 @@ async def entrypoint(ctx: JobContext):
         wall-clock instead of build-time.
         """
         artifacts = artifacts or {}
-        agent = Agent(instructions=instr,
-                      tools=_voice_tools(
-                          result_observer=_observe_bridge_result,
-                          turn_transcript_provider=_turn_transcript_snapshot,
-                          dispatch_observer=_observe_dispatch,
-                          bridge_sink=bridge_slot))
+        # Exact deployed worker has no verified-owner or current-call tool.
+        # Quarantine all external tools; do not promise callable end controls.
+        agent = Agent(instructions=instr, tools=[])
         await asyncio.sleep(0)  # TASK-VOI-028: yield so the greeting task's gate timer can fire on wall-clock time while the build runs.
         model = artifacts.get("model")
         if model is None:
@@ -3986,8 +4005,7 @@ async def entrypoint(ctx: JobContext):
     try:
         await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
     except BaseException:
-        for _pending_task in (_key_task, _memory_task):
-            _pending_task.cancel()
+        _key_task.cancel()
         raise
     _t_connected = time.time()  # TASK-VOI-010: greeting-timing evidence base
     greet_timing["connected"] = _t_connected  # TASK-VOI-026
@@ -4151,8 +4169,7 @@ async def entrypoint(ctx: JobContext):
     _verified_key = await _key_task
     _key_ready_at["ts"] = time.time()
     greet_timing["key_ready"] = _key_ready_at["ts"]  # TASK-VOI-026
-    _memory_block, _memory_pending = _memory_block_now(_memory_task)
-    instructions = _instructions(memory_block=_memory_block)
+    instructions = _unverified_call_instructions()
     pinned["instructions"] = instructions
     _proof_model, _used_key = await _try_gemini_realtime(
         instructions, verified_key=_verified_key
@@ -4661,7 +4678,7 @@ async def entrypoint(ctx: JobContext):
         time.time() - _t_key_ready,
         _stage_diff(greet_timing, "build_done", "build_start"),
         _stage_diff(greet_timing, "start_done", "build_done"),
-        "pending - async delivery armed" if _memory_pending else "landed",
+        "disabled (unverified owner)",
     )
 
     # (TASK-VOI-013: _probe_greeting_ready is defined and launched
@@ -4949,100 +4966,10 @@ async def entrypoint(ctx: JobContext):
         for ANY listener in the room, so presence here means any
         remote participant, not the owner-prefix rule the ladder uses.
         """
-        try:
-            from friday.voice import brain_bridge as _brain_bridge
-
-            late_results = _brain_bridge.pop_late_results()
-        except Exception:
-            late_results = []
-        # TASK-FRD-019: dropped-fragment recovery dispatch. A suspect
-        # whose flight has settled and whose substance no dispatch
-        # ever covered is dispatched as its own bridge call (exactly
-        # once — _fragment_recovery_due marks it). This runs BEFORE
-        # the delivery bookkeeping below so a recovery result that
-        # settles quickly is already in bridge_results for the same
-        # pass's verification. While the job is closing, due suspects
-        # are journalled instead — nothing can be delivered anyway.
-        for _suspect in _fragment_recovery_due(
-                fragment_watch, time.time()):
-            _frag_text = (_suspect.get("text") or "").strip()
-            if not _frag_text:
-                continue
-            if live["closing"]:
-                logger.error(
-                    "VOICE dropped-fragment recovery: final %r is due "
-                    "but the job is closing; leaving it journalled, "
-                    "not dispatched", _frag_text[:120])
-                continue
-            logger.error(
-                "VOICE dropped-fragment recovery: final %r landed "
-                "during bridge turn(s) %s, was never dispatched, and "
-                "its flight has settled — dispatching it as its own "
-                "bridge call (TASK-FRD-019)",
-                _frag_text[:120], _suspect.get("during"))
-            _task = asyncio.ensure_future(
-                _recover_dropped_fragment(_frag_text))
-            fragment_recovery_tasks.add(_task)
-            _task.add_done_callback(fragment_recovery_tasks.discard)
+        # Never consume process-global late results or dispatch recovery calls
+        # into an unverified room. Session-local delivery bookkeeping remains.
         sess = live.get("session")
         humans_present = bool(ctx.room.remote_participants)
-        for entry in late_results:
-            deliverable = _verbatim_deliverable(entry.get("spoken_reply"))
-            if deliverable is None:
-                # TASK-FRD-018: no verifiable settled text — the watch
-                # stays silent rather than hand the model an empty
-                # repeat instruction it can only satisfy by inventing
-                # content. The journal is the record.
-                logger.error(
-                    "VOICE delivery watch: late brain result turn=%s "
-                    "state=%s has no settled spoken text; NOT delivered "
-                    "(the watch stays silent rather than improvise)",
-                    entry.get("turn_id"), entry.get("state"),
-                )
-                continue
-            if humans_present and sess is not None and not live["closing"]:
-                try:
-                    # TASK-FRD-014: verbatim delivery, not a fresh
-                    # answer (see the class of failure in the docstring
-                    # above): the settled result is delivered as-is via
-                    # the one repeat-verbatim instruction builder.
-                    sess.generate_reply(
-                        instructions=_verbatim_delivery_instruction(
-                            deliverable),
-                        tool_choice="none",
-                    )
-                    logger.error(
-                        "VOICE delivery watch: late brain result turn=%s "
-                        "state=%s delivered into the live session",
-                        entry.get("turn_id"), entry.get("state"),
-                    )
-                    # TASK-FRD-018: the delivery is verified like any
-                    # other fired record — registered with the watch
-                    # instead of being trusted on the call alone.
-                    bridge_results.append({
-                        "turn_id": entry.get("turn_id"),
-                        "request": entry.get("request") or "",
-                        "state": entry.get("state"),
-                        "spoken_reply": deliverable,
-                        "late_pending": False,
-                        "ts": time.time(),
-                        "nudged": True,
-                        "done": False,
-                        "fired_ts": time.time(),
-                        "late_delivery": True,
-                    })
-                except Exception as exc:
-                    logger.warning(
-                        "VOICE delivery watch: late-result delivery "
-                        "failed for turn=%s: %s", entry.get("turn_id"), exc,
-                    )
-            else:
-                logger.error(
-                    "VOICE delivery watch: late brain result turn=%s "
-                    "state=%s arrived with no live session to deliver "
-                    "into; the journal is its record",
-                    entry.get("turn_id"), entry.get("state"),
-                )
         now = time.time()
         for record in bridge_results:
             if record.get("done"):
@@ -5418,59 +5345,8 @@ async def entrypoint(ctx: JobContext):
         # and the flush is idempotent).
         _flush_watch_on_stop()
 
-    async def _deliver_memory_when_ready() -> None:
-        """TASK-VOI-010: the decoupled recall's landing.
-
-        The greeting path no longer waits for the owner-memory recall;
-        this task does. When the block lands: (1) fold it into the
-        pinned instructions, so every watchdog rebuild carries the
-        owner's memories; (2) inject it into the live session when
-        this livekit-agents generation offers a surface. A recall that
-        lands after the call has ended updates the pin only — and a
-        recall-dependent question is answerable either way, because
-        the session instructions route memory requests to
-        execute_friday_task, whose brain recalls from Memora itself.
-        """
-        try:
-            block = await _memory_task
-        except Exception:
-            return
-        if not block:
-            return
-        pinned["instructions"] = _instructions(memory_block=block)
-        if live["closing"]:
-            logger.info(
-                "VOICE memory recall landed after the call closed; "
-                "pinned instructions updated only"
-            )
-            return
-        sess = live.get("session")
-        if sess is None:
-            logger.info(
-                "VOICE memory recall landed with no live session; "
-                "pinned instructions updated only"
-            )
-            return
-        mechanism = await _inject_memory_block(
-            sess, live.get("agent"), block, pinned["instructions"]
-        )
-        if mechanism:
-            logger.info(
-                "VOICE memory recall landed late and was injected into "
-                "the live session via %s (%.2fs after connect)",
-                mechanism, time.time() - _t_connected,
-            )
-        else:
-            logger.info(
-                "VOICE memory recall landed late; no live-injection "
-                "surface on this API generation - it rides the pinned "
-                "instructions (next rebuild) and the brain bridge"
-            )
-
     live["greeting_task"] = asyncio.create_task(_greet_when_ready(session))
     live["watchdog_task"] = asyncio.create_task(_watch_turns())
-    if _memory_pending:
-        live["memory_task"] = asyncio.create_task(_deliver_memory_when_ready())
 
     # ---- Clean exit when the owner leaves (2026-11-13, ZAI Agent 1) ----
     # Live probes proved agent pileup in the shared room: every call
@@ -5622,8 +5498,6 @@ def _warm_up_background() -> None:
         try:
             try:
                 import friday.auth.credential_pool  # noqa: F401
-                import friday.memory.memora_client  # noqa: F401
-                import friday.voice.brain_bridge  # noqa: F401
             except Exception as exc:
                 logger.info("VOICE warm-up import failed (non-fatal): %s", exc)
             try:
