@@ -126,6 +126,26 @@ def numeric_assertions(text: Any) -> set[tuple[Decimal, str]]:
 
 
 
+_EXPLICIT_NEGATION_RE = re.compile(
+    r"\b(?:no|not(?!\s+only\b)|never|neither|nor|without|cannot)\b|n['’]t\b",
+    re.IGNORECASE,
+)
+
+
+def explicit_negation_matches(text: Any, evidence: Any) -> bool:
+    """Reject omitted or introduced explicit negation conservatively.
+
+    This lexical check is not semantic entailment. Ambiguous paraphrases may
+    need human review, but an explicit opposite-polarity assertion must not
+    pass solely because its other content words overlap.
+    """
+    if not isinstance(text, str) or not isinstance(evidence, str):
+        return False
+    return bool(_EXPLICIT_NEGATION_RE.search(text)) == bool(
+        _EXPLICIT_NEGATION_RE.search(evidence)
+    )
+
+
 def _content_words(text: str) -> set[str]:
     """Lowercased content words (stopwords removed, possessives stripped)."""
     words: set[str] = set()
@@ -277,6 +297,9 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
         claim_numbers = numeric_assertions(claim_text)
         quote_numbers = numeric_assertions(quote)
         missing_numbers = claim_numbers - quote_numbers
+        negation_matches = explicit_negation_matches(claim_text, quote)
+        if not negation_matches:
+            failures.append("claim wording changes explicit negation in its quote")
         claim_words = _content_words(claim_text)
         quote_words = _content_words(quote)
         if missing_numbers:
@@ -295,7 +318,10 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
                     f"claim wording is not supported by its quote "
                     f"(content-word containment {containment:.2f} < {WORDING_MIN_CONTAINMENT})"
                 )
-        wording_supported = not missing_numbers and containment >= WORDING_MIN_CONTAINMENT
+        wording_supported = (
+            not missing_numbers and negation_matches
+            and containment >= WORDING_MIN_CONTAINMENT
+        )
 
     origin = _enum_str(_get(claim, "origin"))
     is_inference = origin == "INFERRED"
