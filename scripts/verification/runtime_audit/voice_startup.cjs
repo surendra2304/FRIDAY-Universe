@@ -10,7 +10,7 @@ const esbuild = require('esbuild');
 
 const sourcePath = process.env.VOICE_CALL_SOURCE || path.resolve(__dirname, '../../../FRIDAY/ui/components/VoiceCall.tsx');
 const source = fs.readFileSync(sourcePath, 'utf8');
-const start = source.indexOf('  async function startCall() {');
+const start = source.indexOf('  async function startCall(ownerKey?: string) {');
 const end = source.indexOf('\n  return (', start);
 assert(start >= 0 && end > start, 'Actual source boundary changed; inspect the harness, never substitute a mirror');
 const muteStart = source.indexOf('  const toggleMute = useCallback(');
@@ -26,7 +26,7 @@ async function scenario(name) {
   const deferredDiagnostic = new Promise(resolve => { releaseDiagnostic = resolve; });
   let releaseToken;
   const delayedToken = new Promise(resolve => { releaseToken = resolve; });
-  let tokenCalls = 0;
+  let tokenCalls = 0, privateCalls = 0;
   const noop = () => {};
   const roomRef = { current: null };
   const connectingRoomRef = { current: null };
@@ -105,6 +105,13 @@ async function scenario(name) {
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
     setStatus: value => { status = value; }, setMessage: value => { message = typeof value === 'function' ? value(message) : value; },
     setPeerSpeaking: value => { peerSpeaking = value; }, setMicSpeaking: noop, setAudioBlocked: noop, setSeconds: noop,
+    issuePrivateVoiceRoom: async (key, ownsCall) => {
+      privateCalls++;
+      assert.equal(key, "fixture-one-time-key");
+      assert.equal(ownsCall(), true);
+      if (name === "private_refused") throw Error("Private voice refused");
+      return {server_url: "wss://fixture.invalid", token: "offline-fixture-token"};
+    },
     requestJson: async () => {
       if (++tokenCalls === 1 && name === 'stale_token') await delayedToken;
       if (name === 'token_failure') throw Error('Token endpoint unavailable');
@@ -122,7 +129,7 @@ async function scenario(name) {
     console, Date, Math,
   });
   vm.runInContext(js + '\nglobalThis.runActualStartCall = startCall; globalThis.runActualToggleMute = toggleMute;', context);
-  const firstStart = context.runActualStartCall();
+  const firstStart = context.runActualStartCall(name.startsWith('private_') ? 'fixture-one-time-key' : undefined);
   if (name === 'stale_token') {
     intentionalEndRef.current = true;
     callEpochRef.current++;
@@ -159,6 +166,12 @@ async function scenario(name) {
       await replacement.events.get('Disconnected')?.();
     }
   }
+  if (name === 'private_disconnect') {
+    const original = rooms[0];
+    original.connected = false;
+    original.state = ConnectionState.Disconnected;
+    await original.events.get('Disconnected')?.();
+  }
   if (name === 'stale_diagnostic') {
     const first = rooms[0];
     const originalIdentifier = context.sessionIdRef.current;
@@ -178,7 +191,7 @@ async function scenario(name) {
     assert.equal(status, 'connected');
     assert.equal(diagnosticBodies[0].session_id, originalIdentifier);
   }
-  const failures = ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure'];
+  const failures = ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'private_refused'];
   if (failures.includes(name)) {
     assert.equal(status, 'error', name + ': preserve the real setup error');
     assert.equal(rooms.length, 1, name + ': never resurrect a failed startup');
@@ -187,6 +200,11 @@ async function scenario(name) {
     assert.equal(roomRef.current, null, name + ': no dangling component ref');
     assert.equal(diagnosticPosts, 0, name + ': not a completed voice session');
     if (name === 'cleanup_failure') assert.match(message, /Mic permission denied/, 'Cleanup must not mask the original error');
+  } else if (name === 'private_disconnect') {
+    assert.equal(status, 'idle');
+    assert.equal(rooms.length, 1, 'private room must never reconnect with stale token');
+    assert.equal(roomRef.current, null);
+    assert.match(message, /authenticate again/);
   } else if (name === 'mute_failure') {
     assert.equal(status, 'idle');
     assert.equal(roomRef.current, null);
@@ -233,12 +251,16 @@ async function scenario(name) {
       assert.equal(diagnosticPosts, 1, 'A real established session still posts diagnostics');
     }
   }
+  if (name.startsWith('private_')) {
+    assert.equal(privateCalls, 1);
+    assert.equal(tokenCalls, 0, 'private refusal must never silently fall back to anonymous');
+  }
   return { name, state: 'passed', rooms_created: rooms.length, disconnect_calls: rooms[0].disconnects, diagnostic_posts: diagnosticPosts };
 }
 
 (async () => {
   const tests = [];
-  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect', 'muted_reconnect', 'mute_failure', 'stale_diagnostic', 'stale_room_event', 'stale_token']) {
+  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect', 'muted_reconnect', 'mute_failure', 'stale_diagnostic', 'stale_room_event', 'stale_token', 'private_start', 'private_disconnect', 'private_refused']) {
     const result = await scenario(name);
     tests.push(result);
   }
