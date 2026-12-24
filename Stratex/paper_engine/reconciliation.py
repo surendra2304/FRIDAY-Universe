@@ -9,10 +9,10 @@ CRITICAL CONTRACT:
 - Any mismatch → RECONCILIATION_ERROR → new trades blocked until investigated.
 """
 import json
+import math
 import os
 import time
 
-from atomic_io import parse_json_strict
 from logger import get_logger
 from paper_engine.portfolio import PaperPortfolio
 
@@ -54,6 +54,29 @@ class PortfolioReconciler:
         return True
 
 
+def _strict_closed_ledger_json(text: str):
+    """Reject ambiguous object identity and both explicit/overflow nonfinite numbers."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON object key")
+            result[key] = value
+        return result
+
+    def finite_number(raw):
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError("nonfinite JSON number")
+        return value
+
+    def reject_constant(_raw):
+        raise ValueError("nonfinite JSON constant")
+
+    return json.loads(text, object_pairs_hook=unique_object,
+                      parse_float=finite_number, parse_constant=reject_constant)
+
+
 class PaperReconciliation:
     """
     Forward-validation reconciler.
@@ -77,7 +100,7 @@ class PaperReconciliation:
                     if not raw.strip():
                         continue
                     try:
-                        record = parse_json_strict(raw.decode("utf-8"))
+                        record = _strict_closed_ledger_json(raw.decode("utf-8"))
                     except (ValueError, UnicodeError, RecursionError):
                         raise ValueError(f"INVALID_LEDGER_RECORD: line={line_number}") from None
                     if not isinstance(record, dict):
