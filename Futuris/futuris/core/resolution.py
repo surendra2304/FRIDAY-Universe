@@ -253,9 +253,14 @@ class TargetValueResolutionRuleV1:
         # finite value. Conflicting, missing, or non-finite latest values
         # defer; row order never decides the measured outcome, and an
         # older valid row is never silently promoted.
-        latest = pd.to_numeric(
-            window.loc[window.index == observed_at, "value"], errors="coerce"
-        )
+        raw_latest = window.loc[window.index == observed_at, "value"]
+        if any(isinstance(v, bool) or isinstance(v, str)
+               for v in raw_latest):
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is conflicting "
+                "or non-finite; deferring measured outcome"
+            )
+        latest = pd.to_numeric(raw_latest, errors="coerce")
         distinct = sorted({float(v) for v in latest if pd.notna(v)})
         if len(distinct) != 1 or len(latest) != int(latest.notna().sum()) \
                 or not all(v == v and abs(v) != float("inf") for v in distinct):
