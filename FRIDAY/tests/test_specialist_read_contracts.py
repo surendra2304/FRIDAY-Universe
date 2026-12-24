@@ -117,6 +117,10 @@ def test_malformed_or_sensitive_unicode_query_is_rejected(term):
 def _stratex_snapshot_fixture(now):
     return {"status": "SUCCESS", "data": {
         "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
+        "evidence_source": "binance_demo_authenticated_account",
+        "evidence_scope": "single_venue_usdt_wallet_and_open_position_count",
+        "venues": ["binance_futures"], "demo_venues": ["binance_futures"],
+        "account_identity_verified": False,
         "demo_attested": True, "live_trading_enabled": False,
         "live_money_permanently_blocked": True, "trading_mode": "DEMO",
         "observed_at": (now - timedelta(seconds=5)).isoformat(),
@@ -124,11 +128,15 @@ def _stratex_snapshot_fixture(now):
         "open_positions_count": 1, "currency_basis": "USDT",
         "legacy_headline_count": 7, "scorecard": {"status": "UNAVAILABLE"},
         "ledger": {"status": "UNAVAILABLE"},
+        "reconciliation": {"status":"UNVERIFIED","scorecard_count_status":"UNAVAILABLE",
+                           "scorecard_comparison_scope":"POSITION_COUNT_ONLY","legacy_headline_count_status":"COUNT_MISMATCH",
+                           "legacy_same_observation_verified":False,"ledger_status":"UNAVAILABLE",
+                           "position_identity_verified":False,"wallet_ledger_reconciled":False},
     }}
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("case", ["producer", "matched", "mismatch", "tiny_wallet", "wrong_currency", "stale", "future", "wrong_source", "live_money", "bad_scorecard", "missing_observation"])
+@pytest.mark.parametrize("case", ["producer", "matched", "mismatch", "tiny_wallet", "legacy_matches", "legacy_none", "wrong_currency", "stale", "future", "wrong_source", "live_money", "bad_scorecard", "missing_observation", "legacy_dto", "wrong_evidence_source", "wrong_scope", "mixed_venue", "different_demo_venue", "identity_claim", "missing_identity", "missing_reconciliation", "bad_reconciliation_status", "bad_scorecard_scope", "bad_legacy_status", "bad_ledger_status", "same_observation_claim", "position_claim", "wallet_reconciled_claim", "unavailable_with_count"])
 async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
     now = datetime.now(timezone.utc)
     payload = _stratex_snapshot_fixture(now)
@@ -138,6 +146,7 @@ async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
                              "position_rows_count": 2 if case != "matched" else 1,
                              "observed_at": now.isoformat()}
         data["ledger"] = {"status": "AVAILABLE", "fill_count": 4, "as_of": now.isoformat()}
+        data["reconciliation"].update(scorecard_count_status=data["scorecard"]["status"],ledger_status="AVAILABLE")
     elif case == "tiny_wallet":
         data["balance"] = 0.000001
     elif case == "wrong_currency":
@@ -152,6 +161,45 @@ async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
         data["live_money_permanently_blocked"] = False
     elif case == "missing_observation":
         data.pop("observed_at")
+    elif case == "legacy_matches":
+        data["legacy_headline_count"] = 1
+        data["reconciliation"]["legacy_headline_count_status"] = "MATCHED"
+    elif case == "legacy_none":
+        data["legacy_headline_count"] = None
+        data["reconciliation"]["legacy_headline_count_status"] = "UNAVAILABLE"
+    elif case == "legacy_dto":
+        for key in ("evidence_source","evidence_scope","venues","demo_venues","account_identity_verified","reconciliation"):
+            data.pop(key)
+    elif case == "wrong_evidence_source":
+        data["evidence_source"] = "configured_venue_only"
+    elif case == "wrong_scope":
+        data["evidence_scope"] = "all_accounts"
+    elif case == "mixed_venue":
+        data["venues"].append("other")
+    elif case == "different_demo_venue":
+        data["demo_venues"] = ["other"]
+    elif case == "identity_claim":
+        data["account_identity_verified"] = True
+    elif case == "missing_identity":
+        data.pop("account_identity_verified")
+    elif case == "missing_reconciliation":
+        data.pop("reconciliation")
+    elif case == "bad_reconciliation_status":
+        data["reconciliation"]["status"] = "RECONCILED"
+    elif case == "bad_scorecard_scope":
+        data["reconciliation"]["scorecard_comparison_scope"] = "POSITION_IDENTITY"
+    elif case == "bad_legacy_status":
+        data["reconciliation"]["legacy_headline_count_status"] = "MATCHED"
+    elif case == "bad_ledger_status":
+        data["reconciliation"]["ledger_status"] = "AVAILABLE"
+    elif case == "same_observation_claim":
+        data["reconciliation"]["legacy_same_observation_verified"] = True
+    elif case == "position_claim":
+        data["reconciliation"]["position_identity_verified"] = True
+    elif case == "wallet_reconciled_claim":
+        data["reconciliation"]["wallet_ledger_reconciled"] = True
+    elif case == "unavailable_with_count":
+        data["ledger"]["fill_count"] = 4
 
     calls = []
     def handler(req):
@@ -164,7 +212,7 @@ async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
     result = await execute_discovered_read_plan(fleet, {"operations": [op("stratex.demo_snapshot")]},
                                                 owner_read_authorized=True)
     assert calls == [("GET", "/v1/friday/supervision/demo-snapshot")]
-    if case not in {"producer", "matched", "mismatch", "tiny_wallet"}:
+    if case not in {"producer", "matched", "mismatch", "tiny_wallet", "legacy_matches", "legacy_none"}:
         assert result["metadata"]["confirmed_read_count"] == 0
         assert "wallet balance 100.25" not in result["reply"]
         return
@@ -175,9 +223,17 @@ async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
         assert "wallet balance 1e-06 USDT" in reply
     else:
         assert "wallet balance 100.25 USDT" in reply
-    assert "Legacy headline count 7 differs" in reply
+    if case == "legacy_matches":
+        assert "matches numerically; same-observation identity is not verified" in reply
+    elif case == "legacy_none":
+        assert "Legacy headline count unavailable" in reply
+    else:
+        assert "Legacy headline count 7 differs" in reply
     assert "profit cannot be determined from wallet balance" in reply
-    assert "does not identify its venues" in reply
+    assert "authenticated Binance demo account evidence" in reply
+    assert "single Binance Futures venue" in reply
+    assert "Account identity is unverified" in reply
+    assert "Reconciliation unverified" in reply
     if case in {"matched", "mismatch"}:
         assert "this compares counts only" in reply
         assert "not position identities or verified ledger reconciliation" in reply

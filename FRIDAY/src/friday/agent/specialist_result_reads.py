@@ -548,6 +548,15 @@ async def _stratex(client, base, headers):
             or data.get("live_trading_enabled") is not False or data.get("live_money_permanently_blocked") is not True
             or data.get("trading_mode") != "DEMO"):
         raise ReadError("read-only demo portfolio safety and source evidence not confirmed")
+    # The current typed producer projects only the existing authenticated
+    # single-venue USDT demo account observation. Do not infer this scope
+    # from a legacy response or from a configured venue name.
+    if (data.get("evidence_source") != "binance_demo_authenticated_account"
+            or data.get("evidence_scope") != "single_venue_usdt_wallet_and_open_position_count"
+            or data.get("venues") != ["binance_futures"]
+            or data.get("demo_venues") != ["binance_futures"]
+            or data.get("account_identity_verified") is not False):
+        raise ReadError("explicit authenticated demo account source, venue scope or identity evidence unavailable")
     observed, published = _strict_observation_time(data.get("observed_at")), _strict_observation_time(data.get("published_at"))
     now = datetime.now(timezone.utc)
     age = (now - observed).total_seconds()
@@ -556,38 +565,65 @@ async def _stratex(client, base, headers):
     balance, count = data.get("balance"), data.get("open_positions_count")
     if type(balance) not in {int,float} or not math.isfinite(balance) or balance < 0 or type(count) is not int or count < 0:
         raise ReadError("demo portfolio balance/count evidence invalid")
-    currency = data.get("currency_basis")
-    if currency != "USDT":
+    if data.get("currency_basis") != "USDT":
         raise ReadError("demo wallet currency basis unverified")
-    result = f"Stratex attested demo wallet snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): wallet balance {balance:,} USDT, {count} open position(s). Live money blocked. The peer verified scope, but this response does not identify its venues. Equity, available balance, realized and unrealized P&L are not supplied by this read; profit cannot be determined from wallet balance."
     legacy = data.get("legacy_headline_count")
-    if legacy is not None:
-        if type(legacy) is not int or legacy < 0:
-            raise ReadError("legacy headline count invalid")
-        if legacy != count:
-            result += f" Legacy headline count {legacy} differs; not a verified fresh risk observation."
+    if "legacy_headline_count" not in data or (legacy is not None and (type(legacy) is not int or legacy < 0)):
+        raise ReadError("legacy headline count invalid")
+    legacy_status = "UNAVAILABLE" if legacy is None else "MATCHED" if legacy == count else "COUNT_MISMATCH"
     card = data.get("scorecard")
     if not isinstance(card,dict) or card.get("status") not in {"MATCHED","COUNT_MISMATCH","UNAVAILABLE","STALE"}:
         raise ReadError("separate scorecard provenance invalid")
     card_count = card.get("position_rows_count")
     if card["status"] in {"MATCHED","COUNT_MISMATCH"}:
         if type(card_count) is not int or card_count < 0 or (card_count == count) != (card["status"] == "MATCHED"):
-            raise ReadError("scorecard reconciliation invalid")
+            raise ReadError("scorecard count comparison invalid")
         card_at = _strict_observation_time(card.get("observed_at"))
         if not 0 <= (now-card_at).total_seconds() <= 1800:
             raise ReadError("scorecard observation invalid or stale")
-        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; this compares counts only, not position identities or verified ledger reconciliation."
-    else:
-        result += f" Separate scorecard {card['status'].lower()}; no position detail inferred."
+    elif card_count is not None or card.get("observed_at") is not None:
+        raise ReadError("unavailable scorecard contains contradictory measurement evidence")
     ledger = data.get("ledger")
-    if isinstance(ledger,dict) and ledger.get("status") == "AVAILABLE" and type(ledger.get("fill_count")) is int and ledger["fill_count"] >= 0:
+    if not isinstance(ledger, dict) or ledger.get("status") not in {"AVAILABLE", "UNAVAILABLE"}:
+        raise ReadError("historical ledger evidence invalid")
+    if ledger["status"] == "AVAILABLE":
+        if type(ledger.get("fill_count")) is not int or ledger["fill_count"] <= 0:
+            raise ReadError("historical ledger fill count invalid")
         ledger_at = _strict_observation_time(ledger.get("as_of"))
         if ledger_at > now:
             raise ReadError("ledger timestamp invalid")
+    elif ledger.get("fill_count") is not None or ledger.get("as_of") is not None:
+        raise ReadError("unavailable ledger contains contradictory measurement evidence")
+    rec = data.get("reconciliation")
+    if (not isinstance(rec, dict) or rec.get("status") != "UNVERIFIED"
+            or rec.get("scorecard_count_status") != card["status"]
+            or rec.get("scorecard_comparison_scope") != "POSITION_COUNT_ONLY"
+            or rec.get("legacy_headline_count_status") != legacy_status
+            or rec.get("legacy_same_observation_verified") is not False
+            or rec.get("ledger_status") != ledger["status"]
+            or rec.get("position_identity_verified") is not False
+            or rec.get("wallet_ledger_reconciled") is not False):
+        raise ReadError("explicit reconciliation evidence missing or inconsistent")
+
+    result = (f"Stratex attested demo wallet snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): wallet balance {balance:,} USDT, {count} open position(s). "
+              "The peer reports authenticated Binance demo account evidence for a single Binance Futures venue, USDT wallet and open-position count only. Account identity is unverified; live money blocked. "
+              "Equity, available balance, realized and unrealized P&L are not supplied by this read; profit cannot be determined from wallet balance.")
+    if legacy is None:
+        result += " Legacy headline count unavailable."
+    elif legacy != count:
+        result += f" Legacy headline count {legacy} differs; not a verified fresh risk observation."
+    else:
+        result += " Legacy headline count matches numerically; same-observation identity is not verified."
+    if card["status"] in {"MATCHED","COUNT_MISMATCH"}:
+        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; this compares counts only, not position identities or verified ledger reconciliation."
+    else:
+        result += f" Separate scorecard {card['status'].lower()}; no position detail inferred."
+    if ledger["status"] == "AVAILABLE":
         result += f" Recorded historical ledger fill count: {ledger['fill_count']} as of {ledger_at.isoformat()}; this is not a profit or reconciliation calculation."
     else:
         result += " Recorded ledger fill count unavailable."
-    return result + " No order, strategy, or trade action requested."
+    return result + " Reconciliation unverified: position identities and ledger-to-wallet match are not established. No order, strategy, or trade action requested."
+
 
 async def _forge(client, base, headers):
     rows = await _get_json(client, base, "/api/v1/tasks", headers, {"limit": 5, "include_archived": "false"})

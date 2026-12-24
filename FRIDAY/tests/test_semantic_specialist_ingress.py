@@ -182,6 +182,10 @@ def test_real_chat_profit_question_does_not_convert_demo_wallet_to_pnl():
         calls.append((req.method, req.url.path))
         return httpx.Response(200, json={"status": "SUCCESS", "data": {
             "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
+            "evidence_source": "binance_demo_authenticated_account",
+            "evidence_scope": "single_venue_usdt_wallet_and_open_position_count",
+            "venues": ["binance_futures"], "demo_venues": ["binance_futures"],
+            "account_identity_verified": False,
             "demo_attested": True, "live_trading_enabled": False,
             "live_money_permanently_blocked": True, "trading_mode": "DEMO",
             "observed_at": (now - timedelta(seconds=5)).isoformat(),
@@ -189,6 +193,10 @@ def test_real_chat_profit_question_does_not_convert_demo_wallet_to_pnl():
             "open_positions_count": 1, "currency_basis": "USDT",
             "legacy_headline_count": 7, "scorecard": {"status": "UNAVAILABLE"},
             "ledger": {"status": "UNAVAILABLE"},
+            "reconciliation": {"status":"UNVERIFIED","scorecard_count_status":"UNAVAILABLE",
+                               "scorecard_comparison_scope":"POSITION_COUNT_ONLY","legacy_headline_count_status":"COUNT_MISMATCH",
+                               "legacy_same_observation_verified":False,"ledger_status":"UNAVAILABLE",
+                               "position_identity_verified":False,"wallet_ledger_reconciled":False},
         }})
 
     fleet = SimpleNamespace(stratex_url="https://stratex.invalid", stratex_key="fixture")
@@ -211,6 +219,9 @@ def test_real_chat_profit_question_does_not_convert_demo_wallet_to_pnl():
         assert body["metadata"]["action_authorized"] is False
         assert "wallet balance 100.25 USDT" in body["reply"]
         assert "profit cannot be determined from wallet balance" in body["reply"]
+        assert "single Binance Futures venue" in body["reply"]
+        assert "Account identity is unverified" in body["reply"]
+        assert "Reconciliation unverified" in body["reply"]
         assert calls == [("GET", "/v1/friday/supervision/demo-snapshot")]
     finally:
         server.app.dependency_overrides.pop(control, None)

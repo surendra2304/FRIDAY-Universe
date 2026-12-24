@@ -26,7 +26,7 @@ class ReadCapability:
 _CAPABILITIES = (
     ReadCapability("inference.catalogue", "inference", "Configured model catalogue and recent process-local completed response evidence if present; current active model count is unknown and this read never probes providers."),
     ReadCapability("memora.owner_search", "memora", "Search existing owner-visible memory using an explicit short non-sensitive term.", query_required=True),
-    ReadCapability("stratex.demo_snapshot", "stratex", "Read attested demo wallet balance and open position count. Separate scorecard count and historical ledger evidence are not verified reconciliation. No equity, available balance, P&L, or trading."),
+    ReadCapability("stratex.demo_snapshot", "stratex", "Read explicitly scoped single Binance Futures demo USDT wallet and open position count, with peer authenticated-account source but unverified account identity. Scorecard and legacy count comparisons plus historical ledger count are not verified position or wallet reconciliation. No equity, available balance, P&L, or trading."),
     ReadCapability("vyralx.performance", "vyralx", "Read typed stored latest-per-tracked-video summary and current public channel statistics independently. Neither proves ownership or current Shorts count."),
     ReadCapability("vyralx.publish_evidence", "vyralx", "Read historical stored publish ledger, typed tracked-video summary and channel evidence independently. Latest Short specifically remains unverified.", include_latest=True),
     ReadCapability("intelx.latest_report", "intelx", "Retrieve latest completed stored research with findings and source evidence."),
