@@ -200,6 +200,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
     report_stamps = {}
     temporal_rejection = False
     causal_rejection = False
+    reference_rejection = False
     for report in reports[:MAX_REPORTS]:
         report_stamp = _utc_stamp(report.created_at)
         if report_stamp is None or report_stamp > completed_at:
@@ -211,13 +212,21 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         report_stamps[report.id] = report_stamp
         claim_ids = report.claim_ids_json
         if not isinstance(claim_ids, list):
+            reference_rejection = True
             continue
         # A malformed/long stored collection may not widen the read.
         if len(claim_ids) > MAX_CLAIMS:
             truncated = True
+        # Repeated claim IDs in one finding are one report association,
+        # not additional independent report provenance.
+        report_claim_ids = set()
         for claim_id in claim_ids[:MAX_CLAIMS]:
             if not isinstance(claim_id, str) or not claim_id.strip() or len(claim_id) > 36:
+                reference_rejection = True
                 continue
+            if claim_id in report_claim_ids:
+                continue
+            report_claim_ids.add(claim_id)
             if claim_id not in claim_to_reports and len(claim_to_reports) >= MAX_CLAIMS:
                 truncated = True
                 continue
@@ -226,6 +235,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
     if not claim_to_reports:
         reason = ("latest_report_has_no_precompletion_evidence" if temporal_rejection else
                   "latest_report_has_no_causally_consistent_evidence" if causal_rejection else
+                  "latest_report_has_no_verified_source_references" if reference_rejection else
                   "latest_report_has_no_stored_claims")
         return _empty(reason, **metadata, truncated=truncated)
 
@@ -337,7 +347,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         "sources": list(sources.values()),
         "reasons": (["stored_report_older_than_24h"] if stale else [])
         + (["some_stored_claims_have_no_verified_source_references"]
-           if len(seen_claims) < len(claim_to_reports) else [])
+           if reference_rejection or len(seen_claims) < len(claim_to_reports) else [])
         + (["some_stored_evidence_has_invalid_or_postcompletion_timestamp"] if temporal_rejection else [])
         + (["some_stored_evidence_has_inconsistent_causal_order"] if causal_rejection else []),
         "truncated": truncated,

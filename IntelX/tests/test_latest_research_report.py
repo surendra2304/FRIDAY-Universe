@@ -156,6 +156,54 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      db.get(Finding,"report-new").claim_ids_json=original
      db.commit()
     r,d=read();assert d["status"]=="ok" and d["run_id"]=="new" and len(d["findings"])==2
+    # Isolate malformed persisted reference metadata from temporal/causal
+    # omissions. A verified sibling must remain useful, but not look complete.
+    # Duplicate links to the same finding are not independent report IDs.
+    ref_cases = (
+        (["good"], [], ["valid-good-report"], [], "ok"),
+        (["good"], {"malformed": "good"}, ["valid-good-report"],
+         ["some_stored_claims_have_no_verified_source_references"], "ok"),
+        (["good", None, "", 42, "x" * 37], [], ["valid-good-report"],
+         ["some_stored_claims_have_no_verified_source_references"], "ok"),
+        (["good", "good"], [], ["valid-good-report"], [], "ok"),
+        (["good", "good"], ["good"], ["report-new", "valid-good-report"], [], "ok"),
+        ([], [None, "", 42], [], ["latest_report_has_no_verified_source_references"], "no_evidence"),
+        ([], [], [], ["latest_report_has_no_stored_claims"], "no_evidence"),
+    )
+    with Session(engine) as db:
+     ref_snapshot = {
+      ident: (db.get(Finding, ident).claim_ids_json, db.get(Finding, ident).created_at)
+      for ident in ("valid-good-report", "report-new", "late-finding-row")
+     }
+    for valid_ids, sibling_ids, report_ids, reasons, expected_status in ref_cases:
+     with Session(engine) as db:
+      good = db.get(Finding, "valid-good-report")
+      good.claim_ids_json = valid_ids
+      sibling = db.get(Finding, "report-new")
+      sibling.claim_ids_json = sibling_ids
+      sibling.created_at = chron_before + timedelta(minutes=4)
+      late = db.get(Finding, "late-finding-row")
+      late.claim_ids_json = []
+      late.created_at = chron_before
+      db.commit()
+     read_queries.clear()
+     r,d=read()
+     assert r.status_code==200 and d["status"]==expected_status and d["run_id"]=="new",d
+     assert d["reasons"] == reasons and d["fresh_research"] is False and d["truncated"] is False
+     if expected_status == "ok":
+      assert len(d["findings"])==len(d["sources"])==1
+      assert d["findings"][0]["claim_id"]=="good"
+      actual=d["findings"][0]["report_ids"]
+      assert sorted(actual)==report_ids and len(actual)==len(set(actual))
+     else:
+      assert d["findings"]==d["sources"]==[]
+     assert len(read_queries)==(5 if expected_status=="ok" else 4),read_queries
+    with Session(engine) as db:
+     for ident,(ids,stamp) in ref_snapshot.items():
+      report_row=db.get(Finding,ident)
+      report_row.claim_ids_json=ids
+      report_row.created_at=stamp
+     db.commit()
     for field in ("created_at","started_at"):
      with Session(engine) as db:
       run=db.get(ResearchRun,"new"); prior=getattr(run,field)
