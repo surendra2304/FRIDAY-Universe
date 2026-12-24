@@ -73,7 +73,10 @@ def build_synthesis_prompt(
             or isinstance(configured_limit, bool) or configured_limit <= 0:
         return _limited("unknown_or_invalid_limit",
                         limit=None, length=length)
-    if required_citation and required_citation not in provenance:
+    if required_citation is not None and (
+            not isinstance(required_citation, str)
+            or not required_citation.strip()
+            or required_citation.strip() not in provenance):
         return _limited("required_citation_missing",
                         limit=configured_limit, length=length)
     if length > configured_limit:
