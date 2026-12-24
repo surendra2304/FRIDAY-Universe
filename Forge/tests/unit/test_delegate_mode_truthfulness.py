@@ -295,9 +295,9 @@ async def test_rest_cancel_route_uses_lifecycle():
         (TaskState.READY, TaskMode.AUTONOMOUS, "PENDING"),
         (TaskState.READY, TaskMode.PLAN_ONLY, "PLANNED"),
         (TaskState.PENDING, TaskMode.PLAN_ONLY, "PLANNED"),
-        (TaskState.RUNNING, TaskMode.AUTONOMOUS, "RUNNING"),
-        (TaskState.VERIFYING, TaskMode.AUTONOMOUS, "VERIFYING"),
-        (TaskState.VERIFYING, TaskMode.VERIFY_ONLY, "VERIFYING"),
+        (TaskState.RUNNING, TaskMode.AUTONOMOUS, "DEGRADED"),
+        (TaskState.VERIFYING, TaskMode.AUTONOMOUS, "DEGRADED"),
+        (TaskState.VERIFYING, TaskMode.VERIFY_ONLY, "DEGRADED"),
         (TaskState.BLOCKED, TaskMode.AUTONOMOUS, "BLOCKED"),
         (TaskState.CANCELLED, TaskMode.AUTONOMOUS, "CANCELLED"),
     ],
@@ -322,6 +322,8 @@ async def test_status_endpoint_reports_actual_state(tmp_path, monkeypatch, state
     assert result.status == expected
     assert result.result["state"] == state.value
     assert result.result["mode"] == mode.value
+    assert result.result["execution_evidence"]["state"] == "unverified"
+    assert result.result["execution_evidence"]["worker_progress_verified"] is False
 
 
 @pytest.mark.asyncio
