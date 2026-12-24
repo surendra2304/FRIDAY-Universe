@@ -34,6 +34,9 @@ def test_varied_whole_contact_turns(message, language, kind):
     "Hey FRIDAY, show Futuris latest forecast",
     "Are you there? Open my browser.",
     "How are you doing with IntelX research?",
+    "How is it going with the Forge build?",
+    "How are you doing today? Open Firefox.",
+    "What is up with the account balance?",
     "Hi, delete all files", "Who are you?", "Hi, who are you?",
     "Can you hear me and run a scan?", "hi, I need help with my interview",
     "hey friday can you list models", "hey friday\\nshow Stratex balance",
@@ -185,3 +188,52 @@ async def test_malformed_tool_or_bilingual_reply_uses_truthful_fallback(monkeypa
     assert result["metadata"]["proactive_memory"] is False
     assert result["reply"] != answer
     assert contact._telugu(result["reply"]) == (language=="telugu")
+
+
+@pytest.mark.parametrize("phase", ["persist_begin", "persist_finalize"])
+@pytest.mark.parametrize("message,is_contact", [
+    ("Hey FRIDAY, how’s it going?", True),
+    ("How are you doing today, Friday?", True),
+    ("Hey FRIDAY, show Futuris latest forecast", False),
+])
+def test_actual_chat_deadline_distinguishes_contact_only_from_unknown_action(
+    monkeypatch, phase, message, is_contact
+):
+    from friday.api import server
+    if phase == "persist_finalize" and not is_contact:
+        # A generic action must not be sent even in this synthetic fixture.
+        # The dispatch stub returns an unconfirmed ordinary result; timeout
+        # while persisting it cannot prove whether a real dispatch occurred.
+        monkeypatch.setattr(server, "_dispatch_command", AsyncMock(return_value={
+            "reply": "synthetic route result", "metadata": {"success": True}
+        }))
+    monkeypatch.setattr(contact, "_pending_generation", None)
+    monkeypatch.setattr(server, "_chat_timeout_seconds", lambda: 0.05)
+    async def stalled(*args, **kwargs):
+        await asyncio.sleep(10)
+    begin = AsyncMock(side_effect=stalled) if phase == "persist_begin" else AsyncMock(
+        return_value=SimpleNamespace(id="fixture")
+    )
+    finish = AsyncMock(side_effect=stalled) if phase == "persist_finalize" else AsyncMock()
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_begin_conversation_entry", begin), \
+             patch.object(server, "_finalize_conversation_entry", finish), \
+             patch.object(server, "agent", SimpleNamespace(llm=None)):
+            response = TestClient(server.app).post("/api/chat", json={"message": message})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        meta = body["metadata"]
+        assert meta["success"] is False and meta["timeout"] is True
+        assert meta["automatic_retry"] is False
+        assert meta["outcome_unknown"] is (not is_contact)
+        if is_contact:
+            assert meta["response_only_greeting"] is True and meta["tool_dispatch"] is False
+            assert "No action was requested" in body["reply"]
+            assert "dispatched action" not in body["reply"]
+        else:
+            assert "outcome is unknown" in body["reply"]
+            assert "tool_dispatch" not in meta
+    finally:
+        server.app.dependency_overrides.pop(control, None)
