@@ -1052,7 +1052,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
-            tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
+            tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py tests/test_utp243_reliability_battery.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
             tests/test_frg021_interface_binding.py \
