@@ -473,3 +473,63 @@ def test_real_chat_cortex_historical_counts_not_live_health():
         assert calls==[("GET","/v1/friday/health_summary",b"")]
     finally:
         server.app.dependency_overrides.pop(control,None)
+
+
+def test_real_chat_futuris_uses_dedicated_owner_read_and_rejects_future_results():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    real = httpx.AsyncClient
+
+    class FuturisPlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition":"read","operations":[{"capability_id":"futuris.latest_result","arguments":{}}],
+            }),tool_calls=[])
+
+    for mode in ("valid", "missing_key", "future_resolution", "evaluation_before_resolution"):
+        calls = []
+        def handler(req):
+            calls.append((req.method, req.url.path, req.headers.get("X-API-Key")))
+            assert req.method == "GET" and req.headers.get("X-API-Key") == "dedicated-fixture"
+            resolved_at = now + timedelta(minutes=10) if mode == "future_resolution" else now - timedelta(minutes=10)
+            scored_at = now - timedelta(minutes=20) if mode == "evaluation_before_resolution" else now - timedelta(minutes=5)
+            return httpx.Response(200, json={
+                "status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,
+                "executable_commands":[],
+                "forecast":{"forecast_id":"fixture-f","target":"synthetic target","as_of":(now-timedelta(hours=1)).isoformat(),
+                            "status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,
+                            "data_status":"recorded","prediction":3},
+                "resolution":{"status":"recorded","forecast_id":"fixture-f","observed_value":4,
+                              "resolved_at":resolved_at.isoformat()},
+                "evaluation":{"status":"recorded","forecast_id":"fixture-f","abs_error":1,"scored_at":scored_at.isoformat()},
+            })
+        fleet = SimpleNamespace(futuris_url="https://futuris.invalid", futuris_key="generic-fixture",
+                                futuris_owner_read_key="" if mode=="missing_key" else "dedicated-fixture")
+        control = server._require_control_access
+        server.app.dependency_overrides[control]=lambda: None
+        try:
+            with patch.object(server,"_control_secret",return_value="synthetic-owner-key-123456789"), \
+                 patch.object(server,"_origin_allowed",return_value=True), \
+                 patch.object(server,"_control_secret_is_usable",return_value=True), \
+                 patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+                 patch.object(server,"_finalize_conversation_entry",AsyncMock()), \
+                 patch.object(server,"agent",SimpleNamespace(llm=FuturisPlan())), \
+                 patch.object(server,"fleet_client",fleet), \
+                 patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw)):
+                response = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key":"synthetic-owner-key-123456789"},
+                                                       json={"message":"What was Futuris latest forecast and how did it resolve?"})
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["metadata"]["action_authorized"] is False
+            if mode == "valid":
+                assert body["metadata"]["confirmed_read_count"] == 1, body
+                assert "Recorded outcome: 4" in body["reply"]
+            else:
+                assert body["metadata"]["confirmed_read_count"] == 0, body
+                assert "Recorded outcome: 4" not in body["reply"]
+            assert calls == ([] if mode=="missing_key" else [("GET","/v1/friday/forecasts/latest","dedicated-fixture")])
+            assert "dedicated-fixture" not in body["reply"] and "generic-fixture" not in body["reply"]
+        finally:
+            server.app.dependency_overrides.pop(control,None)

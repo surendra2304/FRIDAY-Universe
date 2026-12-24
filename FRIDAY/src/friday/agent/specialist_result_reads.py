@@ -454,6 +454,17 @@ def _intelx_display_text(value: Any, limit: int) -> str:
     return _safe_text(value, limit).replace("[", "\\[").replace("]", "\\]").replace("`", "'")
 
 
+def _stored_observation_time(value: Any) -> datetime:
+    """A stored observation cannot silently assume a timezone or be in the future."""
+    try:
+        stamp = _strict_observation_time(value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ReadError("invalid stored observation timestamp") from exc
+    if stamp > datetime.now(timezone.utc):
+        raise ReadError("stored observation timestamp is in the future")
+    return stamp
+
+
 async def _intelx(client, base, headers):
     # A 404 on an older deployment must never fall back to research dispatch.
     obj = await _get_json(client, base, "/v1/research/latest", headers)
@@ -577,14 +588,23 @@ async def _futuris(client, base, headers):
     if forecast.get("status") not in {"active", "resolved", "expired"}:
         raise ReadError("invalid stored forecast status")
     ident = _id(forecast.get("forecast_id"))
-    as_of = _time(forecast.get("as_of"))
+    as_of = _stored_observation_time(forecast.get("as_of"))
     rst, est = resolution.get("status"), evaluation.get("status")
     if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
         raise ReadError("unrecognized resolution/evaluation status")
-    if rst == "recorded" and resolution.get("forecast_id") != ident:
-        raise ReadError("resolution belongs to a different forecast")
-    if est == "recorded" and evaluation.get("forecast_id") != ident:
-        raise ReadError("evaluation belongs to a different forecast")
+    resolved_at = None
+    if rst == "recorded":
+        if resolution.get("forecast_id") != ident:
+            raise ReadError("resolution belongs to a different forecast")
+        resolved_at = _stored_observation_time(resolution.get("resolved_at"))
+        if resolved_at < as_of:
+            raise ReadError("resolution predates forecast observation")
+    if est == "recorded":
+        if evaluation.get("forecast_id") != ident:
+            raise ReadError("evaluation belongs to a different forecast")
+        scored_at = _stored_observation_time(evaluation.get("scored_at"))
+        if resolved_at is None or scored_at < resolved_at:
+            raise ReadError("evaluation lacks preceding recorded resolution")
     lines = [f"Latest stored Futuris forecast {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
              f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
              f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",
@@ -928,9 +948,10 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     token = _read_receipts.set((peer, receipts))
     try:
         base = getattr(fleet, peer + "_url")
-        key = getattr(fleet, "intelx_owner_read_key", "") if peer == "intelx" else getattr(fleet, peer + "_key")
-        if peer == "intelx" and not key:
-            raise ReadError("dedicated FRIDAY IntelX owner-read credential not configured")
+        owner_keys = {"intelx": "intelx_owner_read_key", "futuris": "futuris_owner_read_key"}
+        key = getattr(fleet, owner_keys[peer], "") if peer in owner_keys else getattr(fleet, peer + "_key")
+        if peer in owner_keys and not key:
+            raise ReadError(f"dedicated FRIDAY {peer.capitalize()} owner-read credential not configured")
         if not isinstance(base, str) or not base or urlsplit(base).scheme not in {"http", "https"} or urlsplit(base).username or urlsplit(base).password:
             raise ReadError("peer URL not configured")
         # Configured peer URLs only; never accept a caller URL, credentials,
