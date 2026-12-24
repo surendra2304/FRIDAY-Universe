@@ -1733,6 +1733,7 @@ class ModelGateway:
         started = time.perf_counter()
         acquired = False
         iterator: AsyncIterator[str] | None = None
+        has_content = False
         try:
             import app.providers
 
@@ -1755,9 +1756,17 @@ class ModelGateway:
                 try:
                     chunk = await asyncio.wait_for(iterator.__anext__(), timeout=remaining)
                 except StopAsyncIteration:
+                    if not has_content:
+                        raise GatewayError(
+                            "Provider stream ended without answer content.",
+                            provider=prov_name,
+                            model=request.model,
+                        )
                     self.health_tracker.record_success(prov_name, time.perf_counter() - started)
                     _quota_record(prov_name, request.model, current_key, "success")
                     return
+                if chunk.strip():
+                    has_content = True
                 yield chunk
         except asyncio.CancelledError:
             raise

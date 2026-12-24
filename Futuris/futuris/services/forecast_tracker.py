@@ -118,7 +118,12 @@ def derive_nominal_level(forecast: Forecast) -> tuple[float, str]:
     level is always labelled as assumed -- never silently treated as
     recorded fact.
     """
-    dist = forecast.predictive_distribution or {}
+    return derive_nominal_level_from_distribution(forecast.predictive_distribution)
+
+
+def derive_nominal_level_from_distribution(distribution: dict[str, Any] | None) -> tuple[float, str]:
+    """Shared producer/read definition; no scoring, I/O or model invocation."""
+    dist = distribution or {}
     for lower_key, upper_key, level in _PERCENTILE_PAIRS:
         if lower_key in dist and upper_key in dist:
             return level, f"predictive_distribution:{lower_key}/{upper_key}"
