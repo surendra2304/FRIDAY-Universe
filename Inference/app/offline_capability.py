@@ -117,7 +117,7 @@ class OfflineCapabilityEngine:
         return SUPPORTED_OPERATIONS
 
     def run(self, operation: Any, payload: Any = None) -> OfflineResult:
-        if not isinstance(operation, str) or not operation:
+        if not isinstance(operation, str) or not operation.strip():
             return OfflineResult(
                 status="invalid_input",
                 operation=str(operation),
@@ -172,7 +172,7 @@ class OfflineCapabilityEngine:
                 return OfflineResult(
                     status="mock_error",
                     operation=operation,
-                    explanation=f"explicitly permitted mock failed: {exc}",
+                    explanation=f"explicitly permitted mock failed: {type(exc).__name__}",
                     mock_used=True,
                     memory_bytes_used=self._cache_bytes,
                 )
