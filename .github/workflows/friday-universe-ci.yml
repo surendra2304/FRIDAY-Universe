@@ -1057,6 +1057,7 @@ jobs:
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
+            tests/unit/test_utp183_response_contract.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
             tests/test_frg021_interface_binding.py \
@@ -1073,6 +1074,7 @@ jobs:
             tests/unit/test_test_generation_engine.py \
             tests/test_utp029_tool_rollback.py \
             tests/test_utp267_disposable_test_state.py \
+            tests/test_utp230_partial_evidence.py \
             tests/test_utp179_provider_verdict_routes.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
