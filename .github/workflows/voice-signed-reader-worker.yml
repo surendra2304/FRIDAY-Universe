@@ -5,7 +5,10 @@ on:
       - dot/voice-signed-reader-worker-20261224
     paths:
       - FRIDAY/src/friday/voice/livekit_worker.py
+      - FRIDAY/src/friday/voice/owner_session.py
+      - FRIDAY/src/friday/voice/owner_voice_reader.py
       - FRIDAY/tests/test_voice_unverified_call_privacy.py
+      - FRIDAY/tests/test_owner_voice_reader.py
       - .github/workflows/voice-signed-reader-worker.yml
   workflow_dispatch: {}
 permissions:
