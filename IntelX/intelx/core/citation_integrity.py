@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timedelta, timezone
 from typing import Any
 
 # Fraction of a claim's content words that must appear in its quote for the
@@ -169,7 +169,9 @@ def _valid_retrieval_timestamp(value: Any, now: datetime) -> bool:
         return False
     try:
         stamp = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
-        return stamp <= now
+        if now.tzinfo is None or now.utcoffset() is None:
+            return False
+        return now - timedelta(days=3660) <= stamp <= now
     except (ValueError, OverflowError, TypeError):
         return False
 
