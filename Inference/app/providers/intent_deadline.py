@@ -11,6 +11,7 @@ is not itself a successful classification.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping, Optional
 
 
@@ -38,6 +39,14 @@ def classify_intent(
         "elapsed_ms": elapsed_ms,
         "deadline_ms": deadline_ms,
     }
+    if isinstance(elapsed_ms, bool) \
+            or not isinstance(elapsed_ms, (int, float)) \
+            or not math.isfinite(elapsed_ms) or elapsed_ms < 0 \
+            or isinstance(deadline_ms, bool) \
+            or not isinstance(deadline_ms, (int, float)) \
+            or not math.isfinite(deadline_ms) or deadline_ms < 0:
+        return {**evidence, "outcome": "timeout", "intent": None,
+                "dispatch": False, "reason": "invalid_timing"}
     if not provider_available:
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "provider_unavailable"}
