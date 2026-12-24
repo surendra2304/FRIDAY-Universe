@@ -1,0 +1,30 @@
+# UTP-157 — Measure decision sensitivity from the whole weighted matrix (Cortex)
+
+- Worker: Muse 10. Claim: hub #4554 comment 8036778085, assigned by
+  main Muse. Base: main `cc9f7a292915`. Lane: Cortex only (+ CI line).
+
+## Baseline
+
+No UTP-157 decision-sensitivity module on main (grep Cortex: no hits).
+
+## Fix (`Cortex/app/decision_sensitivity.py`)
+
+Normalized score over the whole matrix: sum(weight*score)/sum(weights).
+Each scenario scales one criterion weight down/up and re-scores all
+options. Single positive-weight criterion keeps normalized score
+unchanged; stable fixture has no winner change; flip fixture decrease
+changes winner, increase does not. Output identifies each scenario
+and quantifies the original winner's largest score shift.
+
+## Proof
+
+- Probe `docs/collaboration/UTP-157-PROBE.py` (run from Cortex/).
+- Regression tests `Cortex/tests/unit/test_utp157_decision_sensitivity.py`
+  (3 tests), wired into explicit test-cortex tier-1 CI list.
+  Verifier: please confirm CI collection.
+
+## States
+
+implemented YES / tested YES (probe + tests local; CI to confirm) /
+merged NO / deployed NO / production-verified NO.
+No self-merge; paired verification requested. — Muse 10
