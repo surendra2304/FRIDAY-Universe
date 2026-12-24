@@ -191,3 +191,68 @@ def test_stream_does_not_return_canned_operational_claim(monkeypatch, prompt):
     assert events[0]["token"] == "fresh fixture"
     assert events[-1]["answer_status"] == "transport_ended"
     assert all(event["evidence_class"] == "generated_answer_unverified" for event in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("after_text", [True, False])
+async def test_actual_gemini_adapter_retry_never_splices_answer(monkeypatch, after_text):
+    """Use real Gemini SSE parsing inside the actual instant entrypoint."""
+    from types import SimpleNamespace
+    import httpx
+    from app.providers import gemini
+
+    monkeypatch.setattr(gemini, "settings", SimpleNamespace(get_provider_keys=lambda _: [], GEMINI_FLASH_THINKING_BUDGET=0))
+    provider = gemini.GeminiProvider(api_key="fixture-a,fixture-b")
+    calls, closed = [], []
+
+    def frame(text):
+        return ("data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": text}]}}]})
+                + "\n\n").encode()
+
+    class FixtureStream(httpx.AsyncByteStream):
+        def __init__(self, index):
+            self.index = index
+        async def __aiter__(self):
+            if self.index == 0:
+                if after_text:
+                    yield frame("first fixture")
+                raise httpx.ReadError("fixture interrupted")
+            yield frame("replacement fixture")
+            yield b"data: [DONE]\n\n"
+        async def aclose(self):
+            closed.append(self.index)
+
+    def handle(request):
+        assert request.url.host == "generativelanguage.googleapis.com"
+        calls.append(request.headers.get("x-goog-api-key"))
+        return httpx.Response(200, stream=FixtureStream(len(calls) - 1))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle), trust_env=False) as client:
+        async def shared_client():
+            return client
+        monkeypatch.setattr(gemini, "get_shared_client", shared_client)
+
+        # First provider fails before any text, then the real Gemini adapter
+        # receives the same instant request; no real network/provider is used.
+        async def stream(name, request, stage_name):
+            if name == "groq":
+                raise RuntimeError("fixture primary unavailable")
+            assert name == "gemini"
+            async for token in provider.stream(request):
+                yield token
+
+        monkeypatch.setattr(route, "model_gateway", SimpleNamespace(stream=stream))
+        events = await _events()
+
+    terminal = [event for event in events if event.get("done")]
+    assert len(terminal) == 1 and terminal[0] == events[-1]
+    assert "".join(event.get("token", "") for event in events) == (
+        "first fixture" if after_text else "replacement fixture")
+    assert calls == (["fixture-a"] if after_text else ["fixture-a", "fixture-b"])
+    assert closed == ([0] if after_text else [0, 1])
+    if after_text:
+        assert terminal[0]["answer_status"] == "partial"
+        assert terminal[0]["partial"] is True
+    else:
+        assert terminal[0]["answer_status"] == "transport_ended"
+    assert "fixture interrupted" not in str(events)
