@@ -64,7 +64,7 @@ async def ensure_schema(engine: AsyncEngine, *, allow_create: bool | None = None
         try:
             created = await create_schema(engine)
         except Exception as exc:
-            logger.error("Schema creation failed: %s", exc)
+            logger.error("Schema creation failed (error_type=%s)", type(exc).__name__)
             raise
         missing = await missing_tables(engine)
         return {"mode": "create", "created": created, "missing": missing}

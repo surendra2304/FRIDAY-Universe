@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from futuris.api.deps import get_db_session, get_event_repo, get_outcome_repo
+from futuris.api.routers.latest_forecast import latest_forecast_router
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.enums import (
     EvidenceClass,
@@ -133,6 +134,36 @@ async def verify_friday_auth(
         principal_id="principal_friday",
         tenant_id="tenant_friday",
     )
+
+
+async def verify_private_friday_read_auth(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None = Header(default=None),
+) -> AuthUser:
+    if settings.FUTURIS_FRIDAY_SINGLE_OWNER_READS_ATTESTED is not True:
+        raise HTTPException(status_code=503, detail="Private stored-result access is not enabled.")
+    expected = settings.FUTURIS_FRIDAY_API_KEY
+    if not expected or len(expected) < MIN_API_KEY_CHARS or not expected.isascii():
+        raise HTTPException(status_code=503, detail="Dedicated FRIDAY read credential unavailable.")
+    other_keys = (
+        settings.FUTURIS_API_KEY, settings.INFERENCE_API_KEY,
+        settings.MEMORA_API_KEY, settings.STRATEX_API_KEY,
+        settings.INTELX_API_KEY, settings.VYRALX_API_KEY,
+        settings.NEXUS_API_KEY, settings.INTELX_WEBHOOK_API_KEY,
+        settings.LLM_API_KEY,
+    )
+    if any(other and hmac.compare_digest(expected.encode("utf-8"), other.encode("utf-8"))
+           for other in other_keys):
+        raise HTTPException(status_code=503, detail="Dedicated FRIDAY read credential unavailable.")
+    supplied = x_api_key
+    if not supplied and authorization and authorization.startswith("Bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied or not hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid or missing private FRIDAY read credentials.")
+    return await verify_friday_auth(x_api_key=supplied, authorization=None)
+
+
+router.include_router(latest_forecast_router, dependencies=[Depends(verify_private_friday_read_auth)])
 
 
 class DriverItem(BaseModel):
