@@ -20,7 +20,7 @@ def assess(*, intended_worker: str, intended_revision: str,
         return {"reachable": False, "intended_ready": False,
                 "worker_id": None, "revision": None, "observed_at": None,
                 "resource_state": "unknown", "reason": "unreachable"}
-    reachable = bool(response.get("http_ok"))
+    reachable = response.get("http_ok") is True
     worker = response.get("worker_id")
     revision = response.get("revision")
     observed_at = response.get("observed_at")
