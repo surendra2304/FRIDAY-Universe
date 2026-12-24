@@ -1,0 +1,98 @@
+"""UTP-077: versioned prompts compared before a change is admitted."""
+
+import json
+
+import pytest
+
+from app.inference_runtime.prompt_versions import (
+    PromptExample,
+    PromptRegistry,
+    PromptVersion,
+    PromptVersionError,
+)
+
+EXAMPLES = [
+    PromptExample("sum-1", "fx-v1", "summary", {"text": "secret-marker"}, {"summary": "short", "tone": "plain"}),
+    PromptExample("ext-1", "fx-v1", "extraction", {"text": "b"}, {"name": "Ada", "city": "Pune"}),
+    PromptExample("act-1", "fx-v1", "no_action", {"text": "c"}, {"action": "none", "reason": "no-op"}),
+    PromptExample("act-2", "fx-v1", "no_action", {"text": "d"}, {"action": "none", "reason": "done"}),
+]
+
+
+def stub(prompt, example):
+    out = dict(example.expected)
+    for name in list(out):
+        if f"omit:{name}" in prompt.template:
+            del out[name]
+    return out
+
+
+def registry():
+    reg = PromptRegistry()
+    reg.register(PromptVersion("assistant", "v1", "required fields"))
+    reg.register(PromptVersion("assistant", "v2", "concise required fields"))
+    reg.register(PromptVersion("assistant", "v3", "omit:action"))
+    reg.set_live_default("assistant", "v1")
+    return reg
+
+
+def test_passing_candidate_is_evidence_only_and_default_unchanged():
+    reg = registry()
+    result = reg.compare("assistant", "v1", "v2", EXAMPLES, stub)
+    assert result.decision == "evidence_candidate"
+    assert result.promotable
+    assert reg.live_default("assistant") == "v1"
+    assert result.live_default_before == result.live_default_after == "v1"
+    assert len(result.rows) == 2 * len(EXAMPLES)
+    assert all(r.prompt_digest and r.fixture_version == "fx-v1" and r.grader_version for r in result.rows)
+
+
+def test_breached_required_condition_blocks_promotion():
+    reg = registry()
+    result = reg.compare("assistant", "v1", "v3", EXAMPLES, stub)
+    assert result.decision == "blocked"
+    assert not result.promotable
+    assert "action" in result.reason
+    assert reg.live_default("assistant") == "v1"
+
+
+def test_single_sample_never_chooses_a_winner():
+    result = registry().compare("assistant", "v1", "v2", EXAMPLES[:1], stub)
+    assert result.decision == "insufficient_data"
+    assert not result.promotable
+
+
+def test_mixed_fixture_versions_are_incomparable():
+    mixed = EXAMPLES[:3] + [PromptExample("sum-1", "fx-v2", "summary", {}, {"summary": "x"})]
+    result = registry().compare("assistant", "v1", "v2", mixed, stub)
+    assert result.decision == "invalid_input"
+
+
+def test_registered_version_is_immutable():
+    reg = registry()
+    with pytest.raises(PromptVersionError):
+        reg.register(PromptVersion("assistant", "v1", "mutated"))
+    # identical re-register is idempotent
+    assert reg.register(PromptVersion("assistant", "v1", "required fields")).version == "v1"
+
+
+def test_runner_failure_is_breached_not_passed():
+    def boom(prompt, example):
+        raise RuntimeError("stub down")
+
+    result = registry().compare("assistant", "v1", "v2", EXAMPLES, boom)
+    assert result.decision == "blocked"
+    assert all(not r.passed for r in result.rows if r.prompt_version == "v2")
+
+
+def test_record_is_redacted():
+    result = registry().compare("assistant", "v1", "v2", EXAMPLES, stub)
+    assert "secret-marker" not in json.dumps(result.to_record())
+
+
+def test_explicit_promotion_is_separate_action():
+    reg = registry()
+    reg.compare("assistant", "v1", "v2", EXAMPLES, stub)
+    assert reg.live_default("assistant") == "v1"
+    reg.set_live_default("assistant", "v2")
+    assert reg.live_default("assistant") == "v2"
