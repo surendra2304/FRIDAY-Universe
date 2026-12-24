@@ -161,3 +161,9 @@ def test_template_key_binds_model_and_budget_at_cache_level():
                         context_fingerprint=fp, template_id="t",
                         template_slots={"symbol": "X", "request_id": "2"})
     assert same.hit and same.value["model"] == "model-a"
+
+
+def test_provenance_typed_gate_present():
+    import pathlib
+    src = pathlib.Path(__file__).parents[1].joinpath("app/inference_runtime/gateway.py").read_text()
+    assert "isinstance(cached_fields.get" in src
