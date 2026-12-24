@@ -345,7 +345,15 @@ def test_render_review_download_is_exact_and_current_grant(scenario, monkeypatch
     ("malformed", "not_uploaded", 409),
     ("duplicate_keys", "uploaded", 409),
     ("missing_timestamp", "uploaded", 409),
+    ("future_timestamp", "uploaded", 409),
+    ("future_timestamp", "not_uploaded", 409),
+    ("oversized", "uploaded", 409),
     ("symlink", "uploaded", 409),
+    ("symlink", "not_uploaded", 409),
+    ("symlink_parent", "uploaded", 409),
+    ("symlink_parent", "not_uploaded", 409),
+    ("dangling_parent", "not_uploaded", 409),
+    ("missing_parent", "not_uploaded", 200),
     ("missing", "uploaded", 409),
     ("missing", "not_uploaded", 200),
     ("resumable", "not_uploaded", 409),
@@ -368,7 +376,7 @@ def test_uncertain_upload_resolution_requires_exact_receipt_and_preserves_eviden
     path = token_file.parent / "upload-checkpoints" / "42.json"
     path.parent.mkdir(parents=True)
     session_path = path.with_name("42.session.json")
-    if mode not in {"missing","resumable"}:
+    if mode not in {"missing","resumable","dangling_parent","missing_parent"}:
         # This is only a synthetic captured-provider receipt, never an upload.
         assert yt.write_upload_success_checkpoint(42, 3, VID)
         record = json.loads(path.read_text())
@@ -385,6 +393,16 @@ def test_uncertain_upload_resolution_requires_exact_receipt_and_preserves_eviden
         elif mode == "missing_timestamp":
             record.pop("recorded_at")
             path.write_text(json.dumps(record))
+        elif mode == "future_timestamp":
+            from datetime import datetime, timezone, timedelta
+            record["recorded_at"] = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+            path.write_text(json.dumps(record))
+        elif mode == "oversized":
+            path.write_text(json.dumps(dict(record, extra="x" * 9000)))
+        elif mode == "symlink_parent":
+            target = path.parent.with_name("other-receipts")
+            path.parent.rename(target)
+            path.parent.symlink_to(target, target_is_directory=True)
         elif mode == "symlink":
             target = path.with_name("other-receipt.json")
             path.rename(target)
@@ -393,6 +411,10 @@ def test_uncertain_upload_resolution_requires_exact_receipt_and_preserves_eviden
             job.youtube_video_id = "different11"
     if mode == "resumable":
         session_path.write_text("opaque synthetic resumable evidence")
+    if mode in {"dangling_parent", "missing_parent"}:
+        path.parent.rmdir()
+        if mode == "dangling_parent":
+            path.parent.symlink_to(path.parent.with_name("absent-receipts"), target_is_directory=True)
 
     preserved = {p: p.read_bytes() for p in (path, session_path) if p.exists()}
     db = SimpleNamespace(
