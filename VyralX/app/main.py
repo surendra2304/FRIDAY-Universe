@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -51,8 +51,10 @@ from app.services.thumbnail import extract_thumbnail
 from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
-from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
+from app.services.youtube import (clear_upload_session_checkpoint, clear_upload_success_checkpoint,
+                                  _hash_render_identity, _verified_media_snapshot)
 from app.services.pexels import import_video_file, search_videos
+from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
 from app.services.viral_predictor import router as viral_predictor_router
 from app.services.channel_growth_strategy import router as channel_growth_strategy_router
@@ -843,53 +845,15 @@ def sync_analytics_route(payload: dict | None = None, db: Session = Depends(get_
 
 @app.get("/api/analytics/summary", dependencies=[Depends(require_api_key)])
 def analytics_summary_route(db: Session = Depends(get_db)):
-    """Aggregate channel performance, engagement cohorts, and top video metrics."""
-    from app.services.youtube_analytics import calculate_engagement_rate, classify_performance_tier
+    """Aggregate stored latest-per-video evidence, not the live channel."""
+    from sqlalchemy.exc import SQLAlchemyError
+    from app.services.tracked_analytics import stored_summary
 
-    metrics = db.scalars(select(VideoMetric).order_by(VideoMetric.view_count.desc()).limit(100)).all()
-    total_views = sum(m.view_count for m in metrics)
-    total_likes = sum(m.like_count for m in metrics)
-    total_comments = sum(m.comment_count for m in metrics)
-
-    cohorts = {"breakout": 0, "strong": 0, "healthy": 0, "underperforming": 0}
-    for m in metrics:
-        tier = classify_performance_tier(m.view_count, m.like_count, m.comment_count)
-        cohorts[tier] = cohorts.get(tier, 0) + 1
-
-    avg_engagement = calculate_engagement_rate(total_views, total_likes, total_comments)
-
-    titles = {
-        job.youtube_video_id: job.title
-        for job in db.scalars(
-            select(PublishJob).where(
-                PublishJob.youtube_video_id.in_([m.youtube_video_id for m in metrics])
-            )
-        ).all()
-    }
-
-    def _performer(m: VideoMetric) -> dict:
-        return {
-            "youtube_video_id": m.youtube_video_id,
-            "publish_job_id": m.publish_job_id,
-            "title": titles.get(m.youtube_video_id, ""),
-            "view_count": m.view_count,
-            "like_count": m.like_count,
-            "comment_count": m.comment_count,
-            "engagement_rate": calculate_engagement_rate(m.view_count, m.like_count, m.comment_count),
-            "performance_tier": classify_performance_tier(m.view_count, m.like_count, m.comment_count),
-        }
-
-    # metrics is already ordered by views desc: head = top, tail = bottom.
-    return {
-        "total_videos_tracked": len(metrics),
-        "total_views": total_views,
-        "total_likes": total_likes,
-        "total_comments": total_comments,
-        "aggregate_engagement_rate": avg_engagement,
-        "cohorts": cohorts,
-        "top_performers": [_performer(m) for m in metrics[:5]],
-        "bottom_performers": [_performer(m) for m in reversed(metrics[5:][-5:])],
-    }
+    try:
+        return stored_summary(db)
+    except SQLAlchemyError:
+        log.warning("Stored video analytics summary unavailable")
+        raise HTTPException(503, "Stored video analytics unavailable") from None
 
 
 @app.post("/api/audio/synthesize-ambient", dependencies=[Depends(require_api_key)])
@@ -1204,15 +1168,63 @@ def create_render(payload: RenderRequest, db: Session = Depends(get_db)):
     }
 
 
+class _RenderReviewResponse(StreamingResponse):
+    """Stream the exact private snapshot, not a later reopen of the render path."""
+
+    def __init__(self, snapshot_context, snapshot, *, job_id, digest, size):
+        self._snapshot_context = snapshot_context
+
+        def chunks():
+            while block := snapshot.read(1024 * 1024):
+                yield block
+
+        super().__init__(chunks(), media_type="video/mp4", headers={
+            "Content-Disposition": f'attachment; filename="vyralx-render-{job_id}.mp4"',
+            "Content-Length": str(size),
+            "X-Render-SHA256": digest,
+            "Cache-Control": "no-store",
+        })
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._snapshot_context.__exit__(None, None, None)
+
+
 @app.get("/api/render/{job_id}/download", dependencies=[Depends(require_api_key)])
 def download_render(job_id: int, db: Session = Depends(get_db)):
     job = db.get(RenderJob, job_id)
     if job is None or job.status != "completed" or not job.output_path:
         raise HTTPException(404, "Completed render is unavailable")
-    path = Path(job.output_path).resolve()
-    if settings.render_dir.resolve() not in path.parents or not path.is_file():
+    path = Path(job.output_path).absolute()
+    root = settings.render_dir.absolute()
+    if ".." in path.parts or root not in path.parents:
         raise HTTPException(404, "Rendered video file is unavailable")
-    return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
+    try:
+        require_current_framed_grant(job, db, settings)
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from None
+    try:
+        digest, identity = _hash_render_identity(path)
+        size = identity[2]
+        if size <= 0:
+            raise PermissionError("Empty render")
+        snapshot_context = _verified_media_snapshot(path, digest, size, identity)
+        snapshot = snapshot_context.__enter__()
+    except (OSError, ValueError):
+        raise HTTPException(404, "Rendered video file is unavailable or changed") from None
+    try:
+        # A framed grant can be revoked while the local snapshot is prepared.
+        require_current_framed_grant(job, db, settings)
+        return _RenderReviewResponse(snapshot_context, snapshot, job_id=job.id,
+                                     digest=digest, size=size)
+    except ValueError as exc:
+        snapshot_context.__exit__(None, None, None)
+        raise HTTPException(403, str(exc)) from None
+    except BaseException:
+        snapshot_context.__exit__(None, None, None)
+        raise
 
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
 def list_renders(db: Session = Depends(get_db)):
@@ -1246,6 +1258,7 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from None
@@ -1297,6 +1310,7 @@ def execute_publish(
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)
     except ValueError as exc:
@@ -2376,6 +2390,8 @@ app.include_router(translator_router)
 
 # --- Video Analytics Dashboard Integration ---
 app.include_router(analytics_router)
+from app.api.channel_evidence import router as channel_evidence_router
+app.include_router(channel_evidence_router)
 
 # --- Content Calendar Manager Integration ---
 app.include_router(calendar_router)
