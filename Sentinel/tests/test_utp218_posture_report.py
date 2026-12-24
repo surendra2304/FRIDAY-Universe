@@ -44,3 +44,29 @@ def test_unknown_kind_rejected():
         pass
     else:
         raise AssertionError("unknown kind accepted")
+
+
+def _assert_raises(exc, fn):
+    try:
+        fn()
+    except exc:
+        pass
+    else:
+        raise AssertionError(f"{exc.__name__} not raised")
+
+
+def test_whitespace_fixture_id_rejected():
+    _assert_raises(ValueError, lambda: posture_report(
+        [{"kind": "observed_concern", "fixture_id": "   "}],
+        known_fixture_ids={"   "}))
+
+
+def test_known_fixture_ids_string_rejected():
+    _assert_raises(TypeError, lambda: posture_report(
+        [{"kind": "observed_concern", "fixture_id": "f"}],
+        known_fixture_ids="f1"))
+
+
+def test_non_mapping_item_rejected_typed():
+    _assert_raises(TypeError, lambda: posture_report(
+        ["x"], known_fixture_ids=KNOWN))
