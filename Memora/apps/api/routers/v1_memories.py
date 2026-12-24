@@ -37,9 +37,11 @@ from core.policy.engine import PolicyEngine, PolicyDecision
 from core.events.emitter import event_emitter
 from core.memory.experience_service import ExperienceLearnerService, LearnExperienceRequest
 from core.memory.pipeline.preference_extractor import PreferenceExtractor
+from core.memory.owner_lexical_search import owner_lexical_search
 from apps.api.dependencies import (
     authenticate_agent,
     get_actor_header,
+    get_owner_search_actor,
     get_purpose_header,
     require_admin,
     resolve_agent_selector,
@@ -456,6 +458,22 @@ def search_memories_get(
         include_archived=include_archived
     )
     return [r.to_dict() for r in results]
+
+@router.get("/owner-search", response_model=List[HybridSearchResultResponse])
+async def search_owned_memories(
+    q: str = Query(..., min_length=1, max_length=256),
+    limit: int = Query(5, ge=1, le=20),
+    min_score: float = Query(0.2, ge=0.0, le=1.0),
+    actor_name: str = Depends(get_owner_search_actor),
+    purpose: Optional[str] = Depends(get_purpose_header),
+):
+    """Read active records owned by the authenticated actor in its tenant.
+    
+    All lexical tokens must match. No embedding, vector, graph, hybrid or
+    process-local fallback is used; an unavailable store returns HTTP 503.
+    """
+    return await owner_lexical_search(actor_name, q, limit, min_score, purpose)
+
 
 @router.post("/query", response_model=List[MemoryRecordRead])
 def query_memories(
