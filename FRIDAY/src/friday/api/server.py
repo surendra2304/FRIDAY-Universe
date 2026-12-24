@@ -5787,8 +5787,34 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
         owner_specialist_read_authorized.reset(specialist_token)
 
 
+async def _require_voice_bridge_transport(request: Request) -> None:
+    """Dedicated worker transport restriction; the signed turn is authorization.
+
+    The worker never needs the owner's API key or ordinary control token. This
+    dependency does not establish owner context and must not decorate other API
+    routes. Proxies or spoofed Origin alone never grant authority: the endpoint
+    still consumes the one-use signed assertion against the active issuer.
+    """
+    host = request.client.host if request.client else ""
+    try:
+        local = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    origin = request.headers.get("origin", "").strip()
+    if not local or origin != "http://127.0.0.1:10000":
+        raise HTTPException(403, detail="Voice bridge transport not permitted.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    # Dedicated proof must not be combined with broader browser credentials.
+    if any(header in request.headers for header in (
+        "x-friday-api-key", "authorization", "x-friday-control-token",
+        "x-friday-owner-read-token",
+    )):
+        raise HTTPException(403, detail="Voice bridge accepts only dedicated proof.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+
+
 @app.post("/api/voice/chat")
-async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends(_require_control_access)):
+async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends(_require_voice_bridge_transport)):
     """Private voice work requires a one-use assertion from the trusted worker.
 
     Anonymous voice remains conversational in the realtime layer; this brain
@@ -5815,7 +5841,7 @@ async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends
 
 
 @app.post("/api/voice/session/revoke")
-async def revoke_worker_voice_session(request: Request, _: None = Depends(_require_control_access)):
+async def revoke_worker_voice_session(request: Request, _: None = Depends(_require_voice_bridge_transport)):
     from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied
     try:
         binding = voice_owner_sessions.consume(
