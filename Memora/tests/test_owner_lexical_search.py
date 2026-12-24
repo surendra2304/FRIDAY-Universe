@@ -3,8 +3,11 @@ import asyncio
 import importlib
 import threading
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from weakref import WeakSet
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 from apps.api.routers.v1_memories import router
@@ -24,6 +27,9 @@ def _app(monkeypatch):
     monkeypatch.setenv("MEMORA_MASTER_KEY", "")
     monkeypatch.setenv("MEMORA_DELEGATIONS", "")
     monkeypatch.setattr(lane, "_pending", None)
+    monkeypatch.setattr(lane, "_pending_started", 0.0)
+    monkeypatch.setattr(lane, "_detached", None)
+    monkeypatch.setattr(lane, "_abandoned", WeakSet())
     app = FastAPI()
     app.include_router(router)
     return app
@@ -304,3 +310,78 @@ def test_owner_unicode_terms_preserve_scope_and_select_only_policy(test_db, monk
         assert not any(x.startswith(("INSERT", "UPDATE", "DELETE", "MERGE")) for x in sql), sql
     finally:
         event.remove(engine, "before_cursor_execute", capture)
+
+
+def _synthetic_owner_result(actor):
+    return [{
+        "id": f"fixture-{actor}", "namespace_id": "fixture-ns", "owner_name": actor,
+        "memory_type": "episodic", "content_text": f"fixture scoped to {actor}",
+        "confidence": .9, "importance": .8, "lifecycle_state": "active",
+        "final_score": 1.0, "semantic_score": 0.0, "keyword_score": 1.0,
+        "graph_boost": 0.0, "match_reasons": ["fixture"],
+    }]
+
+
+@pytest.mark.asyncio
+async def test_stalled_owner_read_has_bounded_replacement_and_never_reuses_owner_result(monkeypatch):
+    app = _app(monkeypatch)
+    clock = [100.0]
+    monkeypatch.setattr(lane, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(lane, "READ_DEADLINE_SECONDS", 1.0)
+    monkeypatch.setattr(lane, "READ_MAX_AGE_SECONDS", 15.0)
+    started = [threading.Event(), threading.Event()]
+    release = [threading.Event(), threading.Event()]
+    calls = []
+    def held(actor, query, limit, score, purpose):
+        idx = len(calls)
+        calls.append(actor)
+        if idx < 2:
+            started[idx].set()
+            release[idx].wait(5)
+        return _synthetic_owner_result(actor)
+    monkeypatch.setattr(lane, "_read", held)
+    intelx = {"X-Agent-Name": "intelx", "Authorization": "Bearer synthetic-test-intelx"}
+    waiters = []
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        try:
+            first = asyncio.create_task(c.get(URL, params={"q":"runbook"}, headers=HEADERS))
+            waiters.append(first)
+            assert await asyncio.to_thread(started[0].wait, 1)
+            clock[0] += 16
+            second = asyncio.create_task(c.get(URL, params={"q":"runbook"}, headers=intelx))
+            waiters.append(second)
+            assert await asyncio.to_thread(started[1].wait, 1)
+            detached = lane._detached
+            assert detached is not None and not detached.done()
+
+            for _ in range(10):
+                clock[0] += 16
+                response = await c.get(URL, params={"q":"runbook"}, headers=HEADERS)
+                assert response.status_code == 503
+                assert response.json()["detail"]["reason"] == "owner_lexical_read_capacity_exhausted"
+            assert calls == ["friday", "intelx"]
+
+            release[0].set()
+            stale = await first
+            assert stale.status_code == 503
+            assert stale.json()["detail"]["reason"] == "owner_lexical_stale_read"
+            assert "fixture scoped" not in stale.text
+
+            # One stale checkout is still pending. Its freed slot permits a
+            # fresh, authenticated request; the old IntelX result cannot leak.
+            fresh = await c.get(URL, params={"q":"runbook"}, headers=HEADERS)
+            assert fresh.status_code == 200, fresh.text
+            assert fresh.json()[0]["owner_name"] == "friday"
+            assert calls == ["friday", "intelx", "friday"]
+            release[1].set()
+            stale_second = await second
+            assert stale_second.status_code == 503
+            assert stale_second.json()["detail"]["reason"] == "owner_lexical_stale_read"
+            assert "fixture scoped" not in stale_second.text
+            fresh_other = await c.get(URL, params={"q":"runbook"}, headers=intelx)
+            assert fresh_other.status_code == 200
+            assert fresh_other.json()[0]["owner_name"] == "intelx"
+        finally:
+            for event in release:
+                event.set()
+            await asyncio.gather(*waiters, return_exceptions=True)
