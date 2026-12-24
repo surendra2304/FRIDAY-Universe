@@ -1633,6 +1633,7 @@ async def _write_self_control_audit(
             action=action,
             target_resource=target,
             changes=redact(changes),
+            verification_status="unverified" if action.endswith("_authorized") else "verified",
             trace_id=get_current_trace_id() or "",
             timestamp=datetime.now(UTC),
         ))
@@ -1755,7 +1756,8 @@ async def self_modify_endpoint(
             # could crash between this commit and in-memory publication.
             audit_id = await _write_self_control_audit(
                 db, actor, "self_modification_authorized", "runtime_knobs",
-                {"scope": "system", "planned_changes": changes,
+                {"scope": "system", "plan_status": "authorized_not_yet_applied",
+                 "planned_changes": [{k: v for k, v in change.items() if k not in {"applied", "applied_at"}} for change in changes],
                  "planned_rollbacks": rollback_preview},
             )
             model.engine.publish_staged(staged)

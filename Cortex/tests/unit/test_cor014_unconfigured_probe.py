@@ -813,7 +813,9 @@ async def test_manual_healing_durable_audit_before_execution_and_after_result(se
     assert "completion unverified" in completion.value.detail
     assert supervisor.run_cycle.await_count == 1
     assert db.records[1].action == "self_healing_authorized"
+    assert db.records[1].verification_status == "unverified"
     assert db.records[2].action == "self_healing_observed"
+    assert db.records[2].verification_status == "verified"
     db.fail_on = None
     result = await routes.self_healing_run(apply, auth, credentials, db)
     assert result["mode"] == "applied" and result["completion_audit_id"]
@@ -841,6 +843,8 @@ async def test_self_modification_rollback_dry_run_and_failed_audit_are_non_mutat
     assert applied["rolled_back"][0]["restored"] == 30
     assert knobs.get("self_healing_interval_seconds") == 30
     assert db.records[-1].action == "self_modification_authorized"
+    assert db.records[-1].verification_status == "unverified"
+    assert db.records[-1].changes["plan_status"] == "authorized_not_yet_applied"
     assert applied["authorization_audit_id"]
 
 
