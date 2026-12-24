@@ -332,3 +332,129 @@ async def test_forge_list_distinguishes_stored_lifecycle_and_provider_evidence(m
     elif case == "unsupported_worker":
         assert "Unsupported worker fields were not used as proof" in reply
         assert "local runner active" not in reply
+
+
+def _vyralx_producer_fixture(now):
+    checked = now.isoformat()
+    summary = {"data_status":"ok","reason":None,"source":"stored_video_metrics",
+               "scope":"latest_snapshot_per_distinct_tracked_video_id","channel_totals_verified":False,
+               "channel_totals":None,"checked_at":checked,
+               "observation_start":(now-timedelta(days=3)).isoformat(),
+               "observation_end":(now-timedelta(days=1)).isoformat(),"latest_row_limit":1000,
+               "total_videos_tracked":2,"total_views":35,"total_likes":9,"total_comments":1}
+    channel = {"status":"ok","reason":None,"source":"youtube_data_api_v3",
+               "channel_basis":"configured_channel","owner_identity_verified":False,
+               "checked_at":checked,"public_video_count":9,"channel_view_count":64,
+               "subscriber_count":1,"subscriber_count_hidden":False}
+    ledger = {"source":"stored_publish_jobs","checked_at":checked,"total_jobs":4,"uploaded_jobs":3,
+              "distinct_uploaded_video_ids":2,"uploaded_public_jobs":2,
+              "latest_upload_completed_at":(now-timedelta(days=1)).isoformat(),
+              "current_channel_count_verified":False}
+    return summary, channel, ledger
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "valid", "hidden", "tracked_scope", "no_data", "summary_404", "summary_unavailable", "summary_wrong_scope",
+    "summary_future", "summary_naive", "summary_stale", "summary_over_limit", "summary_wrong_channel",
+    "channel_hidden_conflict", "channel_future", "channel_naive", "channel_stale", "channel_owner_claim",
+    "ledger", "ledger_naive_latest", "ledger_future_latest", "ledger_stale_check", "ledger_owner_claim",
+])
+async def test_vyralx_typed_summary_channel_ledger_are_independent(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    summary, channel, ledger = _vyralx_producer_fixture(now)
+    summary_code = 200
+    if case == "hidden":
+        channel.update(subscriber_count=None, subscriber_count_hidden=True)
+    elif case == "tracked_scope":
+        channel["channel_basis"] = "tracked_video_channel"
+    elif case == "no_data":
+        summary.update(data_status="no_data", total_videos_tracked=0, total_views=None, total_likes=None,
+                       total_comments=None, observation_start=None, observation_end=None)
+    elif case == "summary_404":
+        summary_code = 404
+    elif case == "summary_unavailable":
+        summary.update(data_status="unavailable", reason="latest_row_limit_exceeded")
+    elif case == "summary_wrong_scope":
+        summary["scope"] = "raw_rows"
+    elif case == "summary_future":
+        summary["observation_end"] = (now+timedelta(days=1)).isoformat()
+    elif case == "summary_naive":
+        summary["observation_start"] = now.replace(tzinfo=None).isoformat()
+    elif case == "summary_stale":
+        summary["checked_at"] = (now-timedelta(minutes=6)).isoformat()
+    elif case == "summary_over_limit":
+        summary["total_videos_tracked"] = 1001
+    elif case == "summary_wrong_channel":
+        summary["channel_totals_verified"] = True
+    elif case == "channel_hidden_conflict":
+        channel["subscriber_count_hidden"] = True
+    elif case == "channel_future":
+        channel["checked_at"] = (now+timedelta(minutes=1)).isoformat()
+    elif case == "channel_naive":
+        channel["checked_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "channel_stale":
+        channel["checked_at"] = (now-timedelta(minutes=6)).isoformat()
+    elif case == "channel_owner_claim":
+        channel["owner_identity_verified"] = True
+    elif case == "ledger_naive_latest":
+        ledger["latest_upload_completed_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "ledger_future_latest":
+        ledger["latest_upload_completed_at"] = (now+timedelta(days=1)).isoformat()
+    elif case == "ledger_stale_check":
+        ledger["checked_at"] = (now-timedelta(minutes=6)).isoformat()
+    elif case == "ledger_owner_claim":
+        ledger["current_channel_count_verified"] = True
+    include_ledger = case.startswith("ledger")
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert req.headers["X-API-Key"] == "fixture"
+        assert not req.url.params
+        if req.url.path == "/api/analytics/summary":
+            return httpx.Response(summary_code, json=summary)
+        if req.url.path == "/api/analytics/channel-current":
+            return httpx.Response(200, json=channel)
+        if req.url.path == "/api/analytics/publish-ledger" and include_ledger:
+            return httpx.Response(200, json=ledger)
+        raise AssertionError("unexpected raw analytics fallback or mutation")
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(vyralx_url="https://vyralx.invalid", vyralx_key="fixture")
+    capability = "vyralx.publish_evidence" if include_ledger else "vyralx.performance"
+    result = await execute_discovered_read_plan(fleet, {"operations": [op(capability)]}, owner_read_authorized=True)
+    expected = {("GET","/api/analytics/summary"), ("GET","/api/analytics/channel-current")}
+    if include_ledger:
+        expected.add(("GET","/api/analytics/publish-ledger"))
+    assert set(calls) == expected and len(calls) == len(expected)
+    reply = result["reply"]
+    if case.startswith("summary_"):
+        assert "Stored performance unavailable" in reply and "35 views" not in reply
+        assert "64 channel views" in reply
+    elif case == "no_data":
+        assert "not evidence of zero channel views" in reply
+        assert "64 channel views" in reply
+    else:
+        assert "35 views, 9 likes, 1 comments" in reply
+    if case.startswith("channel_"):
+        assert "Current YouTube channel statistics unavailable" in reply and "64 channel views" not in reply
+        assert "35 views" in reply
+    else:
+        assert "64 channel views" in reply and "Owner identity not verified" in reply
+    if case == "hidden":
+        assert "subscriber count hidden" in reply and "1 subscribers" not in reply
+    if case == "tracked_scope":
+        assert "channel inferred from bounded visible tracked video IDs" in reply
+    if include_ledger:
+        assert "Most recent published Short specifically: unavailable" in reply
+        if case in {"ledger_future_latest","ledger_stale_check","ledger_owner_claim"}:
+            assert "Stored publish ledger unavailable" in reply
+            assert "3 uploaded jobs" not in reply
+        else:
+            assert "3 uploaded jobs" in reply and "not proof of current channel uploads" in reply
+            if case == "ledger_naive_latest":
+                assert "latest completion timestamp unverified" in reply
+    confirmed = case in {"valid","hidden","tracked_scope","no_data"}
+    assert result["metadata"]["confirmed_read_count"] == int(confirmed)
+    if not confirmed:
+        assert result["metadata"]["agent_results"][capability]["partial_evidence"]

@@ -309,3 +309,56 @@ def test_real_chat_forge_completed_mock_is_not_successful_real_execution():
         assert calls == [("GET", "/api/v1/tasks")]
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_real_chat_vyralx_partial_channel_and_historical_ledger_no_latest_short_claim():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    calls = []
+    real = httpx.AsyncClient
+    class VyralXPlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition": "read", "operations": [{"capability_id":"vyralx.publish_evidence","arguments":{}}],
+            }), tool_calls=[])
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        if req.url.path == "/api/analytics/summary":
+            return httpx.Response(404)
+        if req.url.path == "/api/analytics/channel-current":
+            return httpx.Response(200, json={"status":"ok","source":"youtube_data_api_v3",
+                "channel_basis":"configured_channel","owner_identity_verified":False,"checked_at":now.isoformat(),
+                "public_video_count":9,"channel_view_count":64,"subscriber_count":None,"subscriber_count_hidden":True})
+        if req.url.path == "/api/analytics/publish-ledger":
+            return httpx.Response(200, json={"source":"stored_publish_jobs","checked_at":now.isoformat(),
+                "total_jobs":4,"uploaded_jobs":3,"distinct_uploaded_video_ids":2,"uploaded_public_jobs":2,
+                "latest_upload_completed_at":(now-timedelta(days=1)).isoformat(),"current_channel_count_verified":False})
+        raise AssertionError("unexpected raw analytics fallback")
+    fleet = SimpleNamespace(vyralx_url="https://vyralx.invalid", vyralx_key="fixture")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=VyralXPlan())), \
+             patch.object(server, "fleet_client", fleet), \
+             patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+            r = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key":"synthetic-owner-key-123456789"},
+                                           json={"message":"What are VyralX views and its latest published Short?"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["metadata"]["confirmed_read_count"] == 0
+        assert body["metadata"]["agent_results"]["vyralx.publish_evidence"]["partial_evidence"]
+        assert body["metadata"]["action_authorized"] is False
+        assert "64 channel views" in body["reply"] and "subscriber count hidden" in body["reply"]
+        assert "Stored performance unavailable" in body["reply"]
+        assert "3 uploaded jobs" in body["reply"]
+        assert "Most recent published Short specifically: unavailable" in body["reply"]
+        assert set(calls) == {("GET","/api/analytics/summary"),("GET","/api/analytics/channel-current"),("GET","/api/analytics/publish-ledger")}
+    finally:
+        server.app.dependency_overrides.pop(control, None)

@@ -58,14 +58,17 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls, [("GET","inference.invalid","/v1/models")])
 
     async def test_vyralx_real_metrics_not_receipt(self):
-        ans = await self.invoke("vyralx", [
-            {"youtube_video_id":"one","view_count":10,"like_count":2,"comment_count":1,"fetched_at":"2026-12-21T00:00:00Z"},
-            {"youtube_video_id":"one","view_count":15,"like_count":4,"comment_count":1,"fetched_at":"2026-12-22T00:00:00Z"},
-            {"youtube_video_id":"two","view_count":20,"like_count":5,"comment_count":0,"fetched_at":"2026-12-22T00:00:00Z"},
-        ])
+        from datetime import datetime, timezone, timedelta
+        now = datetime.now(timezone.utc)
+        ans = await self.invoke("vyralx", {
+            "data_status": "ok", "source": "stored_video_metrics", "scope": "latest_snapshot_per_distinct_tracked_video_id",
+            "channel_totals_verified": False, "channel_totals": None, "checked_at": now.isoformat(),
+            "observation_start": (now - timedelta(days=2)).isoformat(), "observation_end": (now - timedelta(days=1)).isoformat(),
+            "latest_row_limit": 1000, "total_videos_tracked": 2, "total_views": 35, "total_likes": 9, "total_comments": 1,
+        })
         self.assertIn("35 views, 9 likes, 1 comments", ans["reply"])
         self.assertIn("not an authoritative live", ans["reply"])
-        self.assertEqual(set(self.calls), {("GET","vyralx.invalid","/api/analytics"),("GET","vyralx.invalid","/api/analytics/channel-current")})
+        self.assertEqual(set(self.calls), {("GET","vyralx.invalid","/api/analytics/summary"),("GET","vyralx.invalid","/api/analytics/channel-current")})
         self.assertTrue(ans["metadata"]["partial_evidence"])
 
     async def test_intelx_sources_are_actual_stored_references(self):

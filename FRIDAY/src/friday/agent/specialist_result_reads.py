@@ -32,7 +32,7 @@ _TOPICS = {
 _PEER_ORDER = ("inference", "memora", "stratex", "vyralx", "intelx", "futuris", "forge", "sentinel", "cortex")
 _ENDPOINTS = {
     "inference": "/v1/models", "memora": "/v1/memories/owner-search",
-    "stratex": "/v1/friday/supervision/demo-snapshot", "vyralx": "/api/analytics",
+    "stratex": "/v1/friday/supervision/demo-snapshot", "vyralx": "/api/analytics/summary",
     "intelx": "/v1/research/latest", "futuris": "/v1/friday/forecasts/latest",
     "forge": "/api/v1/tasks", "sentinel": "/api/v1/findings/summary", "cortex": "/v1/friday/properties",
 }
@@ -310,30 +310,39 @@ async def _inference(client, base, headers):
 
 
 async def _vyralx_stored(client, base, headers):
-    rows = await _get_json(client, base, "/api/analytics", headers)
-    if not isinstance(rows, list) or not rows:
-        raise ReadError("no stored performance snapshots available; not evidence of zero channel views")
-    latest = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            raise ReadError("invalid analytics row")
-        video = _id(row.get("youtube_video_id"))
-        at = _time(row.get("fetched_at"))
-        nums = tuple(row.get(k) for k in ("view_count", "like_count", "comment_count"))
-        if any(type(n) is not int or n < 0 for n in nums):
-            raise ReadError("invalid performance counters")
-        old = latest.get(video)
-        if old and old[0] == at and old[1] != nums:
-            raise ReadError("conflicting counters at same timestamp")
-        if old is None or at > old[0]:
-            latest[video] = (at, nums)
-    totals = [sum(value[1][i] for value in latest.values()) for i in range(3)]
-    first, last = min(v[0] for v in latest.values()), max(v[0] for v in latest.values())
-    answer = (f"Stored performance across {len(latest)} distinct tracked video(s): {totals[0]:,} views, "
-            f"{totals[1]:,} likes, {totals[2]:,} comments. Latest snapshot per video; observed {first.isoformat()} to {last.isoformat()}. "
-            "The endpoint returns up to 500 stored rows; this is not an authoritative live channel-wide total.")
+    # The typed producer checks latest distinct snapshots over its entire
+    # bounded scope. Never substitute a raw 500-row slice for that evidence.
+    obj = await _get_json(client, base, "/api/analytics/summary", headers)
+    if (not isinstance(obj, dict) or obj.get("source") != "stored_video_metrics"
+            or obj.get("scope") != "latest_snapshot_per_distinct_tracked_video_id"
+            or obj.get("channel_totals_verified") is not False
+            or "channel_totals" not in obj or obj["channel_totals"] is not None):
+        raise ReadError("typed stored tracked-video summary invalid")
+    checked = _strict_observation_time(obj.get("checked_at"))
+    now = datetime.now(timezone.utc)
+    if not 0 <= (now - checked).total_seconds() <= 300:
+        raise ReadError("stored tracked-video summary check is stale or invalid")
+    if obj.get("data_status") == "no_data":
+        if (type(obj.get("total_videos_tracked")) is not int or obj["total_videos_tracked"] != 0
+                or any(k not in obj or obj[k] is not None for k in ("total_views","total_likes","total_comments","observation_start","observation_end"))):
+            raise ReadError("empty stored tracked-video summary inconsistent")
+        return "No stored tracked-video snapshots available; this is not evidence of zero channel views."
+    if obj.get("data_status") != "ok":
+        raise ReadError("stored tracked-video summary unavailable")
+    limit = obj.get("latest_row_limit")
+    count, views, likes, comments = (obj.get(k) for k in ("total_videos_tracked","total_views","total_likes","total_comments"))
+    if (type(limit) is not int or not 1 <= limit <= 1000
+            or any(type(n) is not int or n < 0 for n in (count, views, likes, comments))
+            or not 1 <= count <= limit):
+        raise ReadError("stored tracked-video counts invalid")
+    first = _strict_observation_time(obj.get("observation_start"))
+    last = _strict_observation_time(obj.get("observation_end"))
+    if not first <= last <= checked:
+        raise ReadError("stored tracked-video observation chronology invalid")
+    return (f"Stored performance across {count} distinct tracked video(s): {views:,} views, "
+            f"{likes:,} likes, {comments:,} comments. Latest snapshot per video; observed {first.isoformat()} to {last.isoformat()}, summary checked {checked.isoformat()}. "
+            "This is bounded historical tracked-video evidence, not an authoritative live channel-wide total.")
 
-    return answer
 
 async def _vyralx_channel(client, base, headers):
     obj = await _get_json(client, base, "/api/analytics/channel-current", headers)
@@ -342,13 +351,13 @@ async def _vyralx_channel(client, base, headers):
     basis = obj.get("channel_basis")
     if basis not in {"configured_channel", "tracked_video_channel"} or obj.get("owner_identity_verified") is not False:
         raise ReadError("channel identity evidence invalid")
-    observed = _time(obj.get("checked_at"))
+    observed = _strict_observation_time(obj.get("checked_at"))
     if not 0 <= (datetime.now(timezone.utc)-observed).total_seconds() <= 300:
         raise ReadError("current channel observation stale or invalid")
     count, views, subs, hidden = (obj.get(k) for k in ("public_video_count", "channel_view_count", "subscriber_count", "subscriber_count_hidden"))
     if any(type(x) is not int or x < 0 for x in (count, views)) or type(hidden) is not bool:
         raise ReadError("current channel counts invalid")
-    if not hidden and (type(subs) is not int or subs < 0):
+    if (hidden and ("subscriber_count" not in obj or subs is not None)) or (not hidden and (type(subs) is not int or subs < 0)):
         raise ReadError("subscriber count invalid")
     label = "configured channel" if basis == "configured_channel" else "channel inferred from bounded visible tracked video IDs"
     return (f"YouTube public API ({label}, checked {observed.isoformat()}): {count:,} public videos, "
@@ -363,10 +372,21 @@ async def _vyralx_ledger(client, base, headers):
     n, uploaded, distinct, public = (obj.get(k) for k in ("total_jobs", "uploaded_jobs", "distinct_uploaded_video_ids", "uploaded_public_jobs"))
     if any(type(x) is not int or x < 0 for x in (n, uploaded, distinct, public)) or not public <= uploaded <= n or distinct > uploaded:
         raise ReadError("publish ledger counts invalid")
-    checked = _time(obj.get("checked_at"))
+    checked = _strict_observation_time(obj.get("checked_at"))
+    if not 0 <= (datetime.now(timezone.utc) - checked).total_seconds() <= 300:
+        raise ReadError("publish ledger check is stale or invalid")
     latest = obj.get("latest_upload_completed_at")
     if latest is not None:
-        latest = _time(latest).isoformat()
+        if uploaded == 0:
+            raise ReadError("publish ledger counts and latest completion conflict")
+        try:
+            at = _strict_observation_time(latest)
+        except (ReadError, ValueError, TypeError, OverflowError):
+            latest = "timestamp unverified"
+        else:
+            if at > checked:
+                raise ReadError("publish ledger latest completion is in the future")
+            latest = at.isoformat()
     return (f"Historical publish ledger (checked {checked.isoformat()}): {n} jobs, {uploaded} uploaded jobs, "
             f"{distinct} distinct uploaded video IDs, {public} public upload jobs; latest completion {latest or 'unavailable'}. "
             "These are historical stored jobs, not proof of current channel uploads.")
