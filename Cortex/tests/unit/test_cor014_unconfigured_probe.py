@@ -703,3 +703,158 @@ def test_settings_provider_exception_survives_then_valid_disabled_tick(monkeypat
         assert loop.errors == 1 and loop.skipped_disabled == 1
         assert sleeps == [30.0, 12.0]
     _run(scenario())
+
+
+def test_verified_spontaneous_recovery_resets_attempt_budget():
+    async def scenario():
+        registry = HealthRegistry()
+        healthy = False
+        repairs = []
+        async def probe():
+            return healthy
+        async def repair():
+            repairs.append(1)
+            return False
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(
+            registry, max_repairs_per_subsystem=1, repair_cooldown_seconds=0,
+            notifier=_OfflineNotifier(),
+        )
+        supervisor.register_repair("fixture", repair)
+        await supervisor.run_cycle()
+        await supervisor.run_cycle()
+        assert len(repairs) == 1
+        healthy = True
+        await supervisor.run_cycle()
+        healthy = False
+        await supervisor.run_cycle()
+        assert len(repairs) == 2
+    _run(scenario())
+
+
+@pytest.fixture
+def self_control_fixture(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from cortex_api import friday_router as routes
+    from cortex_core.self_model import SelfModificationEngine
+    from cortex_upgrade.runtime_knobs import RuntimeKnobs
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    knobs = RuntimeKnobs()
+    engine = SelfModificationEngine(knobs)
+    accepted, _ = engine.evaluate([{"knob": "self_healing_interval_seconds", "value": 45}])
+    engine.apply(accepted)
+    run = SimpleNamespace(checked=["fixture"], repaired=[], escalated=[], as_dict=lambda: {"checked": ["fixture"]})
+    supervisor = SimpleNamespace(run_cycle=AsyncMock(return_value=run))
+    model = SimpleNamespace(engine=engine)
+    monkeypatch.setattr(routes, "_self_state", lambda: (knobs, supervisor, model))
+    monkeypatch.setattr(routes, "_self_control_lock", asyncio.Lock())
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "system")
+    auth = {"tenant_id": "system", "role": "friday_system"}
+    actor = {"sub": "fixture-platform-admin", "role": "cortex_platform_admin"}
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="synthetic")
+    async def verify(_credentials):
+        return actor
+    monkeypatch.setattr(routes, "verify_jwt_token", verify)
+
+    class FixtureDB:
+        def __init__(self):
+            self.records = []
+            self.commits = 0
+            self.fail_on = None
+        def add(self, record):
+            self.records.append(record)
+        async def commit(self):
+            self.commits += 1
+            if self.commits == self.fail_on:
+                raise RuntimeError("fixture audit unavailable")
+        async def rollback(self):
+            pass
+
+    return routes, knobs, engine, supervisor, auth, actor, credentials, FixtureDB()
+
+
+@pytest.mark.asyncio
+async def test_manual_healing_defaults_to_no_operation_and_checks_authority(self_control_fixture):
+    from fastapi import HTTPException
+    routes, knobs, engine, supervisor, auth, actor, credentials, db = self_control_fixture
+    dry = await routes.self_healing_run(None, auth, None, db)
+    assert dry["executed"] is False and db.commits == 0
+    apply = routes.SelfHealingRequest(apply=True, scope="system")
+    with pytest.raises(HTTPException) as no_token:
+        await routes.self_healing_run(apply, auth, None, db)
+    assert no_token.value.status_code == 401
+    actor["role"] = "cortex_admin"
+    with pytest.raises(HTTPException) as not_platform:
+        await routes.self_healing_run(apply, auth, credentials, db)
+    assert not_platform.value.status_code == 403
+    actor["role"] = "cortex_platform_admin"
+    knobs.set("self_healing_enabled", False)
+    with pytest.raises(HTTPException) as disabled:
+        await routes.self_healing_run(apply, auth, credentials, db)
+    assert disabled.value.status_code == 409
+    assert supervisor.run_cycle.await_count == 0 and db.commits == 0
+
+
+@pytest.mark.asyncio
+async def test_manual_healing_durable_audit_before_execution_and_after_result(self_control_fixture):
+    from fastapi import HTTPException
+    routes, knobs, engine, supervisor, auth, actor, credentials, db = self_control_fixture
+    apply = routes.SelfHealingRequest(apply=True, scope="system")
+    db.fail_on = 1
+    with pytest.raises(HTTPException) as audit:
+        await routes.self_healing_run(apply, auth, credentials, db)
+    assert audit.value.status_code == 503 and supervisor.run_cycle.await_count == 0
+    db.fail_on = 3
+    with pytest.raises(HTTPException) as completion:
+        await routes.self_healing_run(apply, auth, credentials, db)
+    assert completion.value.status_code == 503
+    assert "completion unverified" in completion.value.detail
+    assert supervisor.run_cycle.await_count == 1
+    assert db.records[1].action == "self_healing_authorized"
+    assert db.records[2].action == "self_healing_observed"
+    db.fail_on = None
+    result = await routes.self_healing_run(apply, auth, credentials, db)
+    assert result["mode"] == "applied" and result["completion_audit_id"]
+
+
+@pytest.mark.asyncio
+async def test_self_modification_rollback_dry_run_and_failed_audit_are_non_mutating(self_control_fixture):
+    from fastapi import HTTPException
+    routes, knobs, engine, supervisor, auth, actor, credentials, db = self_control_fixture
+    before = knobs.snapshot()
+    history = [dict(item) for item in engine.history]
+    request = routes.SelfModificationRequest(rollback=["self_healing_interval_seconds"])
+    dry = await routes.self_modify_endpoint(request, auth, None, db)
+    assert dry["mode"] == "dry_run" and dry["rolled_back"] == []
+    assert dry["rollback_preview"][0]["restored"] == 30
+    assert knobs.snapshot() == before and engine.history == history and db.commits == 0
+    apply = routes.SelfModificationRequest(apply=True, scope="system", rollback=["self_healing_interval_seconds"])
+    db.fail_on = 1
+    with pytest.raises(HTTPException) as audit:
+        await routes.self_modify_endpoint(apply, auth, credentials, db)
+    assert audit.value.status_code == 503
+    assert knobs.snapshot() == before and engine.history == history
+    db.fail_on = None
+    applied = await routes.self_modify_endpoint(apply, auth, credentials, db)
+    assert applied["rolled_back"][0]["restored"] == 30
+    assert knobs.get("self_healing_interval_seconds") == 30
+    assert db.records[-1].action == "self_modification_authorized"
+    assert applied["authorization_audit_id"]
+
+
+@pytest.mark.asyncio
+async def test_self_modification_denies_unscoped_and_unaudited_apply(self_control_fixture):
+    from fastapi import HTTPException
+    routes, knobs, engine, supervisor, auth, actor, credentials, db = self_control_fixture
+    proposals = [{"knob": "self_healing_interval_seconds", "value": 60}]
+    for scope, creds, expected in [(None, credentials, 403), ("system", None, 401)]:
+        with pytest.raises(HTTPException) as denied:
+            await routes.self_modify_endpoint(routes.SelfModificationRequest(apply=True, scope=scope, proposals=proposals), auth, creds, db)
+        assert denied.value.status_code == expected
+    assert db.commits == 0 and knobs.get("self_healing_interval_seconds") == 45
+    db.fail_on = 1
+    with pytest.raises(HTTPException) as unaudited:
+        await routes.self_modify_endpoint(routes.SelfModificationRequest(apply=True, scope="system", proposals=proposals), auth, credentials, db)
+    assert unaudited.value.status_code == 503 and knobs.get("self_healing_interval_seconds") == 45
