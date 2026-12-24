@@ -367,6 +367,21 @@ class CompletenessReport:
     missing: list[str] = field(default_factory=list)
     import_errors: list[str] = field(default_factory=list)
     indeterminate: bool = False
+    # UTP-042: completeness evidence. ``present`` is the declared set
+    # actually on disk at finalization (manifest entries never
+    # substitute for files); ``repair_rejections`` carries, per missing
+    # path, why the repair/create route could not supply it, so the
+    # final status can show the reason instead of only a log line.
+    present: list[str] = field(default_factory=list)
+    repair_rejections: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def declared_count(self) -> int:
+        return len(self.expected)
+
+    @property
+    def present_count(self) -> int:
+        return len(self.present)
 
     @property
     def complete(self) -> bool:
@@ -376,12 +391,20 @@ class CompletenessReport:
         parts: list[str] = []
         if self.missing:
             names = ", ".join(self.missing)
+            rejections = "; ".join(
+                f"{path}: {self.repair_rejections[path]}"
+                for path in self.missing
+                if self.repair_rejections.get(path)
+            )
             parts.append(
-                "Module completeness gate (TASK-FRG-010): "
-                f"{len(self.missing)} module(s) named by the goal/manifest are "
-                f"missing and could not be created: {names}. The build fails "
-                "here instead of proceeding to the tester gate, which would "
-                "otherwise judge an incomplete file set."
+                "Module completeness gate (TASK-FRG-010/UTP-042): "
+                f"{self.present_count} of {self.declared_count} declared "
+                f"file(s) present; {len(self.missing)} module(s) named by "
+                f"the goal/manifest are missing and could not be created: "
+                f"{names}."
+                + (f" Repair rejection reason(s): {rejections}." if rejections else "")
+                + " The build fails here instead of proceeding to the tester "
+                "gate, which would otherwise judge an incomplete file set."
             )
         if self.import_errors:
             joined = "; ".join(self.import_errors)
@@ -465,6 +488,7 @@ class ModuleCompletenessGate:
 
         missing = [m for m in expected if m not in present]
         healed: list[str] = []
+        repair_rejections: dict[str, str] = {}
         heal_attempted = False
         if missing:
             heal_attempted = True
@@ -481,6 +505,7 @@ class ModuleCompletenessGate:
                         f"missing module '{target}' via the create route"
                     )
                 else:
+                    repair_rejections[target] = str(message)
                     logger.warning(
                         f"[Task {task_id}] Module completeness gate could not "
                         f"create '{target}': {message}"
@@ -491,6 +516,11 @@ class ModuleCompletenessGate:
             if present_after is not None:
                 missing = [m for m in expected if m not in present_after]
                 healed = [h for h in healed if h not in missing]
+                for target in missing:
+                    repair_rejections.setdefault(
+                        target,
+                        "create route reported success but no file exists on disk",
+                    )
             else:
                 missing = [m for m in missing if m not in healed]
 
@@ -507,11 +537,18 @@ class ModuleCompletenessGate:
                 if present_after is not None
                 else []
             )
+        final_present_set = present_after if heal_attempted and present_after is not None else present
         report = CompletenessReport(
             expected=expected,
             healed=healed,
             missing=missing,
             import_errors=import_errors,
+            present=[m for m in expected if m in final_present_set],
+            repair_rejections={
+                path: repair_rejections[path]
+                for path in missing
+                if path in repair_rejections
+            },
         )
         await self._record(task_id, report)
         return report
@@ -520,6 +557,20 @@ class ModuleCompletenessGate:
         if not self.store:
             return
         try:
+            await self.store.record_event(
+                task_id=task_id,
+                event_type="module_completeness.evidence",
+                payload={
+                    "declared_count": report.declared_count,
+                    "present_count": report.present_count,
+                    "expected": report.expected,
+                    "present": report.present,
+                    "healed": report.healed,
+                    "missing": report.missing,
+                    "repair_rejections": report.repair_rejections,
+                    "complete": report.complete,
+                },
+            )
             if report.healed:
                 await self.store.record_event(
                     task_id=task_id,
@@ -530,7 +581,13 @@ class ModuleCompletenessGate:
                 await self.store.record_event(
                     task_id=task_id,
                     event_type="module_completeness.failed",
-                    payload={"missing": report.missing, "expected": report.expected},
+                    payload={
+                        "missing": report.missing,
+                        "expected": report.expected,
+                        "declared_count": report.declared_count,
+                        "present_count": report.present_count,
+                        "repair_rejections": report.repair_rejections,
+                    },
                 )
             if report.import_errors:
                 await self.store.record_event(
