@@ -22,18 +22,57 @@ def plan_digest(plan: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def _valid_names(value: Any, *, allow_empty: bool) -> list[str] | None:
+    if not isinstance(value, (list, tuple)):
+        return None
+    if not value and not allow_empty:
+        return None
+    names = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            return None
+        names.append(item.strip())
+    return names
+
+
+def _invalid(issue: str) -> dict[str, Any]:
+    return {
+        "status": "invalid_plan",
+        "approved": False,
+        "issue": issue,
+        "missing_required": [],
+        "missing_optional": [],
+        "legacy_mismatches": [],
+        "migration_digest": None,
+        "mutations_attempted": False,
+        "ddl_executed": False,
+    }
+
+
 def validate_audit_schema_plan(
     plan: Mapping[str, Any],
     *,
     present_tables: Sequence[str],
     legacy_mismatches: Sequence[str] = (),
 ) -> dict[str, Any]:
-    required = list(plan.get("required_tables") or [])
-    optional = list(plan.get("optional_tables") or [])
-    present = set(present_tables)
+    if not isinstance(plan, Mapping):
+        return _invalid("invalid_plan:plan_not_mapping")
+    required = _valid_names(plan.get("required_tables"), allow_empty=False)
+    if required is None:
+        return _invalid("invalid_plan:required_tables")
+    optional = _valid_names(plan.get("optional_tables") or [],
+                            allow_empty=True)
+    if optional is None:
+        return _invalid("invalid_plan:optional_tables")
+    present_list = _valid_names(present_tables, allow_empty=True)
+    if present_list is None:
+        return _invalid("invalid_plan:present_tables")
+    present = set(present_list)
     missing_required = [t for t in required if t not in present]
     missing_optional = [t for t in optional if t not in present]
-    mismatches = list(legacy_mismatches)
+    mismatches = _valid_names(legacy_mismatches, allow_empty=True)
+    if mismatches is None:
+        return _invalid("invalid_plan:legacy_mismatches")
     if mismatches:
         status, approved = "refused_legacy_mismatch", False
         issue = f"legacy_mismatch:{mismatches[0]}"
