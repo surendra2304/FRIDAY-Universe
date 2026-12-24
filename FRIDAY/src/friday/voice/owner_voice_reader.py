@@ -1,6 +1,4 @@
 """Per-job signed voice reader; no legacy chat, private preload or result cache."""
-from __future__ import annotations
-
 import asyncio
 import json
 import os
