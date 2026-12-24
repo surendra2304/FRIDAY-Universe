@@ -8,6 +8,7 @@ import ast
 import asyncio
 import copy
 import json
+import math
 import os
 import re
 import time
@@ -81,7 +82,7 @@ def boundary():
     context = {'__name__': 'offline_inference_contract', 'Any': Any, 'Literal': Literal,
                'BaseModel': BaseModel, 'Field': Field, 'field_validator': field_validator,
                'JSONResponse': JSONResponse, 'StreamingResponse': StreamingResponse, 'status': status,
-               'json': json, 'os': os, 're': re, 'deque': deque, 'Callable': Callable, 'Optional': Optional,
+               'json': json, 'math': math, 'os': os, 're': re, 'deque': deque, 'Callable': Callable, 'Optional': Optional,
                'dataclass': dataclass, 'field': field,
                'settings': SimpleNamespace(REQUEST_TIMEOUT=60.0),
                'time': time, 'uuid': uuid, 'perf_cache': OfflineCache(),
@@ -98,7 +99,7 @@ def boundary():
             content='offline fixture, NOT model output',
             model='local-fixture' if state['provenance'] else request.model or 'default-fixture',
             provider='local' if state['provenance'] else provider_name,
-            finish_reason=state['finish'], total_tokens=5,
+            finish_reason=state['finish'], prompt_tokens=2, completion_tokens=3, total_tokens=5,
             raw_response={'fallback_provenance': state['provenance']} if state['provenance'] else {},
         )
 
@@ -136,6 +137,8 @@ def boundary():
     # the removed _CHARS_PER_TOKEN divisor; both constants join the
     # extraction set in this PR, per the same lesson.
     nodes += actual_nodes('Inference/app/api/v1_core_routes.py', {'_is_custom_model', '_estimate_prompt_tokens', '_estimate_context_tokens', 'MODEL_CONTEXT_WINDOWS', '_CONTEXT_FIT_FLOOR_TOKENS'})
+    # Execute the new process-local completion observer as real source, not a stub.
+    nodes += actual_nodes('Inference/app/api/v1_core_routes.py', {'_CATALOGUE_COMPLETED_AT', '_observe_catalogue_completion'})
     nodes += actual_nodes('Inference/app/providers/gateway.py', {'GROQ_PROMPT_TOKEN_LIMIT', 'TOKEN_ESTIMATE_NUM', 'TOKEN_ESTIMATE_DEN'})
     # TASK-REL-052: the imported names the route code reads, extracted as
     # actual source from their own modules (see the fixture comment above).
@@ -189,6 +192,7 @@ def test_nonstream_route_forwards_an_explicit_catalogue_model_verbatim(boundary)
     assert boundary.calls[0]['provider_name'] == 'groq'
     assert boundary.calls[0]['stage_name'] == 'unified_direct'
     assert boundary.calls[0]['request'].max_tokens == 2400
+    assert boundary.c['_CATALOGUE_COMPLETED_AT']['qwen/qwen3.8-27b'] > 0
 
 
 def test_retired_model_is_replaced_by_best_suitable_with_provenance(boundary):
@@ -260,6 +264,7 @@ def test_oai_route_never_turns_truncated_or_unknown_finish_into_stop(boundary, f
     one, two = completion(boundary), completion(boundary)
     assert one['choices'][0]['finish_reason'] == finish
     assert two['choices'][0]['finish_reason'] == finish
+    assert boundary.c['_CATALOGUE_COMPLETED_AT'] == {}
     assert len(boundary.calls) == 1
 
 
@@ -292,7 +297,11 @@ def test_auto_route_delegates_choice_without_fast_lane_clamp(boundary):
 
 
 def test_identical_explicit_model_requests_still_reuse_cache(boundary):
-    one, two = completion(boundary), completion(boundary)
+    one = completion(boundary)
+    observed = boundary.c['_CATALOGUE_COMPLETED_AT']
+    observed[one['model'].lower()] = 123.0  # deterministic prior evidence timestamp
+    two = completion(boundary)
+    assert observed[one['model'].lower()] == 123.0  # cache may not refresh evidence
     assert one['model'] == two['model']
     assert len(boundary.calls) == 1
 
