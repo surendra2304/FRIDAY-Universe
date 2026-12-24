@@ -33,20 +33,37 @@ def check_sandbox_manifest(
 
     if not isinstance(manifest, Mapping):
         return deny("missing_manifest")
-    roots = manifest.get("local_roots")
-    if not roots or not all(isinstance(r, str) and r for r in roots):
+    def _name_list(value):
+        if isinstance(value, (str, bytes)) or value is None:
+            return None
+        try:
+            items = list(value)
+        except TypeError:
+            return None
+        if not items or not all(
+                isinstance(i, str) and i.strip() for i in items):
+            return None
+        return items
+
+    roots = _name_list(manifest.get("local_roots"))
+    if roots is None:
         return deny("missing_local_roots")
-    allowed = set(allowed_roots)
-    if not set(roots) <= allowed:
+    allowed = _name_list(allowed_roots)
+    if allowed is None or not set(roots) <= set(allowed):
         return deny("broader_than_requested_roots")
     if manifest.get("side_effects") != "none":
         return deny("side_effect_boundary_not_noop")
-    files = manifest.get("files")
-    if not files or not all(isinstance(f, str) and f for f in files):
+    files = _name_list(manifest.get("files"))
+    if files is None:
         return deny("missing_file_list")
-    if segments is None:
+    if segments is None or isinstance(segments, (str, bytes)):
         return deny("missing_segments")
-    segments = list(segments)
+    try:
+        segments = list(segments)
+    except TypeError:
+        return deny("missing_segments")
+    if not all(isinstance(seg, bytes) for seg in segments):
+        return deny("invalid_segment")
     if len(segments) != len(files):
         return deny("incomplete_segment_list")
     digest = _digest(segments)
