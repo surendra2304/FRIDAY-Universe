@@ -67,3 +67,8 @@ def test_string_flags_never_deliver():
         out = ch.send(action_id="fixture-action-1",
                       channel_id="fixture-channel")
         assert out["status"] == "unverified"
+
+
+def test_status_unhashable_typed():
+    ch = MockNotificationChannel(channel_id="fixture-channel")
+    assert ch.status([])["status"] == "unverified"
