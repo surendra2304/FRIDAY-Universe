@@ -196,7 +196,7 @@ class MicroBatcher(Generic[T]):
         if timeout_seconds is not None and (
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
-            or not math.isfinite(timeout_seconds)
+            or not _finite(timeout_seconds)
             or timeout_seconds < 0
         ):
             raise ValueError("timeout_seconds must be a finite non-negative number")
