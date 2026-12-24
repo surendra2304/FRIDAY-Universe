@@ -73,3 +73,11 @@ def test_empty_excerpts_typed_limited_no_evidence():
     assert r["status"] == "limited"
     assert r["reason"] == "no_evidence_excerpts"
     assert r["prompt"] is None and r["provenance"] == []
+
+
+def test_non_mapping_row_typed_limited_no_crash():
+    for row in ("alpha", None, 42, ["text", "src"]):
+        r = build_synthesis_prompt([row], configured_limit=100)
+        assert r["status"] == "limited"
+        assert r["reason"] == "malformed_excerpt_row"
+        assert r["prompt"] is None
