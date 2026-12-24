@@ -698,7 +698,16 @@ class ForecastTracker:
         failing the whole sweep on the unique ``forecast_id`` -- and
         never reports the winner's rows as its own. The sweep's
         ``scored`` count is only the rows this run inserted.
+
+        UTP-039: the result reports new versus existing writes
+        separately -- ``new_writes`` is the rows this run inserted and
+        ``existing_writes`` the score rows already persisted before it
+        ran -- so a replay after worker reinitialisation reads as
+        ``new_writes == 0`` with the prior rows counted as existing,
+        never as fresh scoring. Persistence is reported separately
+        from forecast skill: these counts say nothing about accuracy.
         """
+        existing_writes = await self.score_repo.count_scores()
         pairs = await self.score_repo.list_unscored_resolved(limit=limit)
         scored = 0
         skipped_no_numeric_actual = 0
@@ -718,6 +727,8 @@ class ForecastTracker:
         return {
             "considered": len(pairs),
             "scored": scored,
+            "new_writes": scored,
+            "existing_writes": existing_writes,
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
