@@ -1,0 +1,43 @@
+"""UTP-166: syndicated finding to right subscriber, provenance kept."""
+
+from intelx.agents.syndicated_finding import SyndicatedDelivery
+
+FINDING = {"finding_id": "f1", "upstream_id": "up-1",
+           "persisted_id": "db-1", "topic": "threats",
+           "provenance": {"source": "wire", "url": "https://example.test/f1"}}
+
+
+def make():
+    return SyndicatedDelivery({"tenant-a": ["threats"],
+                               "tenant-b": ["threats"],
+                               "tenant-c": ["weather"]})
+
+
+def test_both_copies_same_finding_distinct_traceable():
+    delivery = make()
+    copies = delivery.deliver(FINDING)
+    assert [c["tenant"] for c in copies] == ["tenant-a", "tenant-b"]
+    assert copies[0]["copy_id"] != copies[1]["copy_id"]
+    for copy in copies:
+        assert copy["finding_id"] == "f1"
+        assert copy["upstream_id"] == "up-1"
+        assert copy["persisted_id"] == "db-1"
+        assert copy["provenance"] == FINDING["provenance"]
+    assert delivery.copies_for("tenant-c") == []
+    # Re-delivery is idempotent: still one copy per tenant.
+    assert delivery.deliver(FINDING) == copies
+    assert len(delivery.copies_for("tenant-a")) == 1
+
+
+def test_outbox_one_ack_per_finding_other_tenant_zero():
+    delivery = make()
+    copies = delivery.deliver(FINDING)
+    receipt = delivery.acknowledge("tenant-a", copies[0]["copy_id"])
+    assert receipt["acknowledged"] is True
+    assert receipt["upstream_id"] == "up-1"
+    assert delivery.acknowledge("tenant-a", copies[0]["copy_id"]) == receipt
+    assert len(delivery.ack_receipts("tenant-a")) == 1
+    # Other tenant cannot ack tenant-a's copy: zero receipts.
+    assert delivery.acknowledge("tenant-c", copies[0]["copy_id"]) is None
+    assert delivery.ack_receipts("tenant-c") == []
+    assert delivery.ack_receipts("tenant-b") == []
