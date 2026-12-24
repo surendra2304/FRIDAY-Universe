@@ -73,3 +73,31 @@ def test_empty_result_cache_never_hides_later_add():
     assert fx.add(record_id="later", text="alpha launch monday")["accepted"]
     ids = {r["record_id"] for r in fx.search("alpha launch")["results"]}
     assert ids == {"late", "later"}
+
+
+def test_correction_recomputes_complete_result_not_partial_hit():
+    # Muse 3 sequence: corrected record still matches the warmed
+    # query; a partial-cache hit must not hide it.
+    fx = _fixture()
+    warm = fx.search("alpha launch friday")
+    assert warm["cache"] == "miss"
+    receipt = fx.correct(
+        record_id="target",
+        new_text="project codename beta launch friday")
+    assert receipt["accepted"] and receipt["revision"] == 2
+    again = fx.search("alpha launch friday")
+    assert again["cache"] == "miss"
+    by_id = {r["record_id"]: r for r in again["results"]}
+    assert by_id["target"]["revision"] == 2
+    assert "beta" in by_id["target"]["text"]
+    assert {"near-1", "near-2"} <= set(by_id)
+
+
+def test_padded_ids_and_huge_revision_rejected_or_normalized():
+    fx = _fixture()
+    assert fx.add(record_id=" target ",
+                  text="alpha launch")["accepted"] is False
+    assert fx.correct(record_id=" target ",
+                      new_text="beta launch friday")["accepted"]
+    assert fx.add(record_id="huge", text="alpha",
+                  revision=10 ** 400)["accepted"] is False
