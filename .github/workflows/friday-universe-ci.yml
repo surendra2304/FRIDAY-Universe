@@ -562,6 +562,9 @@ jobs:
         run: |
           python3 -m venv .venv-memora-ci
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          # UTP-234: fixture-identity controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp234_fixture_identity.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
