@@ -1,4 +1,4 @@
-name: Exact live 6f2 voice privacy quarantine review
+name: Exact voice privacy and local admission drain review
 on:
   push:
     branches: [dot/live-6f2-voice-privacy-quarantine-20261224]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -35,18 +35,19 @@ jobs:
           FRIDAY_PROACTIVE_ENABLED: "false"
         run: |
           python -m compileall -q src/friday/voice
-          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_voice_language_profiles.py
-      - name: Seal reviewed worker and exact rollback
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_voice_language_profiles.py tests/test_voice_local_drain.py tests/test_voice_warm_pool.py
+      - name: Seal reviewed worker pair and exact quarantined rollback
         run: |
           mkdir "$RUNNER_TEMP/voice-privacy-review"
           cp FRIDAY/src/friday/voice/livekit_worker.py "$RUNNER_TEMP/voice-privacy-review/livekit_worker.py"
-          cp "$RUNNER_TEMP/live-worker.py" "$RUNNER_TEMP/voice-privacy-review/rollback-livekit_worker.py"
+          cp FRIDAY/src/friday/voice/local_drain.py "$RUNNER_TEMP/voice-privacy-review/local_drain.py"
+          git show 41bf57048bc2ce05bcc7635a9206c5c1b31b781d:FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/voice-privacy-review/rollback-livekit_worker.py"
           git rev-parse HEAD > "$RUNNER_TEMP/voice-privacy-review/revision.txt"
           git hash-object FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/voice-privacy-review/blob.txt"
-          (cd "$RUNNER_TEMP/voice-privacy-review"; sha256sum livekit_worker.py rollback-livekit_worker.py > sha256.txt; cat sha256.txt; sha256sum -c sha256.txt)
+          (cd "$RUNNER_TEMP/voice-privacy-review"; sha256sum livekit_worker.py local_drain.py rollback-livekit_worker.py > sha256.txt; cat sha256.txt; sha256sum -c sha256.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: reviewed-exact-live-6f2-voice-quarantine
+          name: reviewed-voice-local-drain-with-quarantine-rollback
           path: ${{ runner.temp }}/voice-privacy-review/
           if-no-files-found: error
           retention-days: 7

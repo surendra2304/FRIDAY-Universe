@@ -238,6 +238,13 @@ _ = httpx.AsyncClient(base_url="https://generativelanguage.googleapis.com")
 
 STATUS_FILE = FRIDAY_ROOT / "data" / "voice_worker_status.json"
 
+from friday.voice.local_drain import LocalVoiceDrain
+
+_VOICE_DRAIN = LocalVoiceDrain(
+    STATUS_FILE.with_name("voice_drain_request.json"),
+    STATUS_FILE.with_name("voice_drain_status.json"),
+)
+
 
 async def _owner_memory_lines_async() -> str:
     """Memory injection with a hard timeout — never freeze the audio loop.
@@ -3737,6 +3744,7 @@ async def _announce_unavailable(room) -> None:
 
 
 async def entrypoint(ctx: JobContext):
+    _VOICE_DRAIN.entered(ctx)
     # TASK-VOI-014: count this job as active in the process for its
     # whole life, so the executor warm can never start while a call
     # is live (see _start_executor_warm). The shutdown callback
@@ -5660,8 +5668,9 @@ def _worker_options() -> WorkerOptions:
     memory budget (numbers in the TASK-VOI-008 note above
     _prewarm_job_executor).
     """
-    return WorkerOptions(
+    options = WorkerOptions(
         entrypoint_fnc=entrypoint,
+        request_fnc=_VOICE_DRAIN.request,
         agent_name=_agent_name(),
         ws_url=os.getenv("LIVEKIT_URL"),
         api_key=os.getenv("LIVEKIT_API_KEY"),
@@ -5670,6 +5679,8 @@ def _worker_options() -> WorkerOptions:
         job_executor_type=JobExecutorType.THREAD,
         prewarm_fnc=_prewarm_job_executor,
     )
+    options.load_fnc = _VOICE_DRAIN.wrap_default_load(options.load_fnc)
+    return options
 
 
 def _add_health_alias(app) -> bool:
