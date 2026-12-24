@@ -26,8 +26,13 @@ class CallPermissionLedger:
 
     # -- helpers -----------------------------------------------------
     @staticmethod
-    def _key(tenant_id: str, call_id: str) -> tuple[str, str]:
-        if not tenant_id or not call_id:
+    def _norm(value):
+        return value.strip() if isinstance(value, str) else value
+
+    @classmethod
+    def _key(cls, tenant_id: str, call_id: str) -> tuple[str, str]:
+        tenant_id, call_id = cls._norm(tenant_id), cls._norm(call_id)
+        if not isinstance(tenant_id, str) or not isinstance(call_id, str) or not tenant_id or not call_id:
             raise ValueError("tenant_id and call_id are required")
         return (tenant_id, call_id)
 
@@ -35,10 +40,12 @@ class CallPermissionLedger:
     def _permission_ok(permission, tenant_id: str, action: str) -> bool:
         if not isinstance(permission, dict):
             return False
+        norm = CallPermissionLedger._norm
         return (
-            permission.get("status") == "granted"
-            and permission.get("tenant_id") == tenant_id
-            and permission.get("action") == action
+            norm(permission.get("status")) == "granted"
+            and norm(permission.get("tenant_id")) == norm(tenant_id)
+            and norm(permission.get("action")) == norm(action)
+            and bool(norm(tenant_id)) and bool(norm(action))
         )
 
     def _finalize(self, tenant_id, call_id, action, permission, transcript):
@@ -67,10 +74,16 @@ class CallPermissionLedger:
     def submit(self, *, tenant_id, call_id, transcript,
                interpreted_action=None, candidates=(), ambiguous=False,
                permission=None):
+        tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
+        interpreted_action = self._norm(interpreted_action)
+        if interpreted_action is not None and not isinstance(interpreted_action, str):
+            raise ValueError("interpreted_action must be a string")
+        if candidates is not None and not isinstance(candidates, (list, tuple)):
+            raise ValueError("candidates must be a sequence")
         key = self._key(tenant_id, call_id)
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
-        candidates = list(candidates or ())
+        candidates = [self._norm(c) for c in (candidates or ()) if isinstance(c, str) and self._norm(c)]
         is_ambiguous = bool(ambiguous) or len(candidates) > 1 \
             or not interpreted_action
         if is_ambiguous:
@@ -92,6 +105,10 @@ class CallPermissionLedger:
 
     def clarify(self, *, tenant_id, call_id, corrected_action,
                 permission=None):
+        tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
+        corrected_action = self._norm(corrected_action)
+        if not isinstance(corrected_action, str):
+            raise ValueError("corrected_action must be a string")
         key = self._key(tenant_id, call_id)
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
@@ -107,8 +124,8 @@ class CallPermissionLedger:
                               permission, transcript)
 
     def actions_for(self, tenant_id: str) -> list[dict[str, Any]]:
-        return copy.deepcopy(self._actions.get(tenant_id, []))
+        return copy.deepcopy(self._actions.get(self._norm(tenant_id), []))
 
     def outcome_for(self, tenant_id: str, call_id: str):
-        receipt = self._receipts.get((tenant_id, call_id))
+        receipt = self._receipts.get((self._norm(tenant_id), self._norm(call_id)))
         return copy.deepcopy(receipt["outcome"]) if receipt else None
