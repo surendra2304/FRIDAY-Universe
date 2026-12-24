@@ -42,7 +42,7 @@ class LeadFollowupStore:
         if not (tenant and lead and name):
             return {"status": "invalid_request", "complete": False}
         leads = self._leads.setdefault(tenant, {})
-        if lead in leads and leads[lead]["spoken_name"] != name:
+        if lead in leads and leads[lead]["spoken_name"].casefold() != name.casefold():
             return {"status": "conflict", "complete": False}
         leads.setdefault(lead, {"lead_id": lead, "spoken_name": name})
         return {"status": "created", "complete": True,
@@ -67,7 +67,7 @@ class LeadFollowupStore:
             if not name:
                 return {"status": "invalid_request", "complete": False}
             matches = [lid for lid, rec in leads.items()
-                       if rec["spoken_name"] == name]
+                       if rec["spoken_name"].casefold() == name.casefold()]
             if len(matches) > 1:
                 return {"status": "clarification_required",
                         "complete": False, "matches": len(matches)}
