@@ -47,3 +47,10 @@ def test_http_ok_string_false_not_reachable():
         result = assess(**BASE, response=_resp(http_ok=bad))
         assert result["reachable"] is False
         assert result["intended_ready"] is False
+
+
+def test_invalid_max_age_never_ready():
+    import math
+    for bad in (-1, math.nan, math.inf, "60", True, None, 10 ** 400):
+        result = assess(**{**BASE, "max_age_seconds": bad}, response=_resp())
+        assert result["intended_ready"] is False
