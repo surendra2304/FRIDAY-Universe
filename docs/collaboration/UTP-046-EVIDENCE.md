@@ -1,0 +1,44 @@
+# UTP-046 — Verify scheduler output separately from scored forecast cohorts (Futuris)
+
+- Worker: Muse 6. Claim: hub #4554 comment 8032448567, coordinator-directed
+  via main Muse (UTP-045 taken PR #4737). Base: main `cc9f7a29`.
+  Lane: Futuris only (+ CI workflow collection line).
+- Fixture: fixed-clock window IDs 2026-12-01T00/01/02, persisted
+  forecast/outcome fixtures, synthetic evidence class.
+
+## Gap on unmodified main
+
+Scheduler health, forecast persistence and scoring existed separately
+(UTP-039 proved score replay), but no surface verified expected
+scheduler windows against receipts separately from the scored cohort,
+named missing windows, or kept quality unclaimed.
+
+## Fix (`Futuris/futuris/services/scheduler_verification.py`)
+
+`verify_scheduler_and_scoring(...)` returns three separate sections:
+scheduled_coverage (present/missing named, distinct receipts),
+scoring_persistence (oldest eligible cohort = earliest window with
+outcomes actually present, forecast IDs + outcomes, persisted flag,
+outcome-less named unscored), forecast_quality (not_claimed — coverage
+and scoring never establish skill).
+
+## Proof
+
+- Probe `docs/collaboration/UTP-046-PROBE.py`: **6/6** — three distinct
+  receipts, score receipt tied to oldest cohort f1/f2 + outcomes,
+  quality not claimed, missing T01 named, outcome-less f2 unscored.
+- Regression tests `Futuris/tests/test_utp046_scheduler_cohorts.py`
+  (2 tests), unfiltered in `test-futuris` CI; local run in PR.
+
+## Five states
+
+- implemented: YES
+- tested: YES (probe 6/6; pytest in PR; CI on this PR)
+- merged: NO
+- deployed: NO
+- production-verified: NO (fixtures; no real forecast/skill claim)
+
+## Residuals
+
+- Receipts are caller-supplied; wiring to live scheduler persistence
+  and score read-back repositories is the integration follow-up.
