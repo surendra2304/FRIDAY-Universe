@@ -174,3 +174,60 @@ live evidence remain separate. No workload reads or writes in the guard.
    decision. Production acceptance is an independently read-back verified data
    and workload outcome, not a green test, allocation arithmetic, or service
    liveness alone.
+
+
+## IntelX graph split follow-on: explicit session/authorization contract
+
+The separate review #4638 safely stages **case-store** routing, not the full
+async graph. Its durable `investigation_cases` table is separately addressed
+by the actual `ThreatIntelEngine.investigation_engine` constructor. The
+research case route remains opt-in and requires pre-existing destination
+schema; a passed schema shape probe is not data-copy verification.
+
+The current graph is coupled at these source boundaries:
+
+- `IntelX/intelx/core/auth.py`: `get_current_api_key`,
+  `get_friday_api_key`, API-key seeding and role/tenant scope checks use the
+  global sessionmaker to resolve ApiKey. Keep auth on core, preserve revocation,
+  role and tenant semantics; never treat a copied or missing research-side
+  key as authority.
+- `IntelX/intelx/db/session.py`: global sessionmaker + one write mutex,
+  get_db_session transaction and rollback/close lifecycle, readiness query,
+  and release_writer_lock(ResearchRun). Introduce explicitly separate core
+  and research session dependencies rather than changing the default
+  sessionmaker or relying on arbitrary per-model SQLAlchemy bind routing.
+- `IntelX/intelx/api/router.py`: universal task route authenticates through
+  get_friday_api_key, reads/writes ResearchRun, Claim, Finding, Source,
+  Document, Chunk and Evidence, applies created_by == api_key.name for
+  non-admin views/cancel, handles idempotency keys and terminal state.
+  Research-side sessions must retain the same principal ownership filters
+  after auth. Never expose records just because they exist on the second ADB.
+- `IntelX/intelx/api/v1/friday.py`, `futuris.py`, `cortex.py`,
+  `stratex.py`: common get_db_session dependency supplies research queries
+  to authenticated inter-agent APIs (Futuris explicitly imports ApiKey with
+  Claim/Finding/ResearchRun). Separate auth and research repository sessions
+  without changing typed routing, principals or result/receipt contracts.
+- The models graph comprises ResearchRun, Task, Source, Document, Chunk,
+  Entity, EntityAlias, EntityRelation, EntityMerge, Claim, Evidence, Finding,
+  Artifact, Event and ReviewDecision dependencies. Reconcile control/audit,
+  policies, ApiKey and watch/outbox ownership against live constraints.
+  All FK-connected models and writer/recovery/idempotency paths must migrate
+  in one consistency group. No cross-ADB ORM joins, implicit writes to two
+  independent transactions, or untracked dual writes.
+- Read-only Git blob preimages confirm case-store and core engine source on
+  Servers 1 and 6 match reviewed main. Their shared session module differs:
+  server 1 is old blob 513bf608 (6f2a652); server 6 is 87d456589 (main/combined).
+  Reconcile the exact deployed source/version before broader session refactor.
+
+Before enabling the graph route, take a complete call-site dependency
+inventory (including background watch/outbox/ingester routes), establish the
+authoritative schema and independently verify export/restore. Add tests with
+two isolated real database adapters or explicit SQLAlchemy local fixtures:
+authorized/unrevoked core principal + research records scoped to correct
+owner, revoked/unknown/non-admin/other tenant rejected; complete graph
+read/write and rollback remain in one DB; cancellation leaves evidence
+preserved, no duplicate dispatch after retry; research outage cannot silently
+read or write old core or default to local storage, auth outage cannot
+bypass authorization; both readiness receipts reflect actual target state;
+engine count and transaction/cancellation release bounded across workers.
+Use no live sessions in tests when ADB cap is saturated.
