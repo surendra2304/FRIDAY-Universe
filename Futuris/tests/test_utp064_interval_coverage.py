@@ -41,3 +41,30 @@ def test_forecast_never_its_own_observed_outcome():
     )
     assert report["status"] == "insufficient_data"
     assert report["covered"] == 0
+
+
+def test_nan_inf_bool_malformed_oversized_excluded_never_crash():
+    import math
+    bad = [
+        {"lower": 8, "upper": 12, "observed": math.nan},
+        {"lower": 8, "upper": 12, "observed": math.inf},
+        {"lower": 8, "upper": 12, "observed": True},
+        {"lower": 0, "upper": 2, "observed": True},
+        {"lower": "8", "upper": 12, "observed": 11},
+        {"lower": [8], "upper": 12, "observed": 11},
+        {"lower": 8, "upper": 12, "observed": [11]},
+        {"lower": 8, "upper": 12, "observed": "11"},
+        {"lower": 8, "upper": 12, "observed": 10 ** 400},
+        {"lower": -(10 ** 400), "upper": 12, "observed": 11},
+        "not-a-record",
+        None,
+    ]
+    report = interval_coverage_report(bad)
+    assert report["status"] == "insufficient_data"
+    assert report["eligible_observed"] == 0
+    assert report["covered"] == 0
+    assert report["unresolved"] == len(bad)
+    # Valid records still measured alongside invalid ones.
+    mixed = interval_coverage_report(RECORDS + bad)
+    assert mixed["eligible_observed"] == 2
+    assert mixed["covered"] == 1
