@@ -264,3 +264,71 @@ def test_worker_rechecks_grant_after_local_checks_before_external_boundary(scena
     assert "grant changed or is unavailable" in job.error
     assert job.youtube_video_id == ""
     store.commit.assert_called_once()
+
+
+@pytest.mark.parametrize("mode", ["unchanged", "replaced_after_snapshot", "revoked_before",
+    "revoked_during_snapshot", "symlink", "outside"])
+def test_render_review_download_is_exact_and_current_grant(scenario, monkeypatch, mode):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.models import RenderJob
+
+    s = scenario
+    render = _framed_review(s)
+    render.id = 5
+    render_dir = s.settings.data_dir / "renders"
+    render_dir.mkdir()
+    artifact = render_dir / "framed-fixture.mp4"
+    original = b"opaque approved render fixture"
+    artifact.write_bytes(original)
+    render.output_path = str(artifact)
+    s.settings.render_dir = render_dir
+    outside = s.settings.data_dir / "outside.bin"
+    outside.write_bytes(b"outside opaque fixture")
+    if mode == "symlink":
+        artifact.unlink()
+        artifact.symlink_to(outside)
+    elif mode == "outside":
+        render.output_path = str(outside)
+    elif mode == "revoked_before":
+        s.row["owner_reviewed"] = False
+        save(s)
+
+    class FakeSession:
+        def get(self, cls, ident, **kwargs):
+            return render if cls is RenderJob and ident == 5 else s.db.get(cls, ident, **kwargs)
+
+    monkeypatch.setattr(main, "settings", s.settings)
+    actual_snapshot = main._verified_media_snapshot
+    snapshots = []
+    from contextlib import contextmanager
+    @contextmanager
+    def instrumented(*args):
+        with actual_snapshot(*args) as snapshot:
+            snapshots.append(snapshot)
+            if mode == "replaced_after_snapshot":
+                artifact.write_bytes(b"different bytes after snapshot")
+            elif mode == "revoked_during_snapshot":
+                s.row["owner_reviewed"] = False
+                save(s)
+            yield snapshot
+    monkeypatch.setattr(main, "_verified_media_snapshot", instrumented)
+
+    app = FastAPI()
+    @app.get("/review")
+    def review():
+        return main.download_render(5, FakeSession())
+    with TestClient(app) as client:
+        response = client.get("/review")
+    if mode in ("unchanged", "replaced_after_snapshot"):
+        assert response.status_code == 200
+        assert response.content == original
+        assert response.headers["x-render-sha256"] == hashlib.sha256(original).hexdigest()
+        assert response.headers["cache-control"] == "no-store"
+        assert len(snapshots) == 1 and snapshots[0].closed
+    else:
+        assert response.status_code == (403 if mode.startswith("revoked") else 404)
+        assert all(snapshot.closed for snapshot in snapshots)
+        assert original not in response.content
+    s.download.assert_not_called()
