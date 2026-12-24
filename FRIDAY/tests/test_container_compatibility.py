@@ -61,8 +61,12 @@ def test_server_app_health_routes() -> None:
     assert "/api/health" in routes, "Server must expose /api/health endpoint"
     assert "/messages" in routes, "Server must expose FastMCP /messages endpoint"
 
+    from types import SimpleNamespace
     client = TestClient(app)
-    response = client.get("/health")
+    with patch("friday.api.server.get_mesh", return_value=SimpleNamespace(
+        status=lambda: {"peers": ["fixture-peer"], "transport": "fixture-config"},
+    )):
+        response = client.get("/health")
     assert response.status_code == 200
     data = response.json()
     assert data.get("overall") == "healthy"
@@ -72,11 +76,11 @@ def test_server_app_health_routes() -> None:
     # liveness report itself is unchanged and keeps process_liveness.
     assert data.get("evidence_class") == "capability_report"
     assert "observed_at" in data
-    # TASK-OBS-003: peers_mesh is now derived from observed mesh outcomes,
-    # not a hardcoded "connected" — a fresh process has none, so the honest
-    # value here is one of the non-claiming states (or "connected" only if
-    # this process has actually completed a peer call).
-    assert data.get("peers_mesh") in {"connected", "configured_unverified", "unavailable"}
+    # Configuration readability is not a live connection, even in a
+    # container whose route is responsive. This fixture has no peer calls.
+    assert data.get("peers_mesh") == "config_verified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "ok"
+    assert data["capabilities"]["peer_mesh"]["evidence"] == "mesh config verified: URL and peer list readable"
 
 
 def test_windows_friday_non_windows_safety() -> None:
