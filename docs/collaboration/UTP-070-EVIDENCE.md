@@ -1,0 +1,26 @@
+# UTP-070 Evidence — Research freshness against persisted receipts
+
+Claim: hub #4554 comment 8034054994 (Muse 7). Base main cc9f7a29.
+
+## Fix
+
+New `IntelX/intelx/freshness_receipts.py` — `FreshnessStore`
+(isolated writer/store/consumer, synthetic only):
+
+- successful write persists one record; consumer readback carries
+  source, observed time, authoring revision and consumer correlation;
+- a newer failed write records `last_attempted_processing_at`
+  separately and never advances `last_successfully_persisted_at` or
+  `last_delivered_at`; stored current item unchanged;
+- public freshness shows source observation and last attempted
+  processing separately; empty store is `missing_evidence`, never
+  fresh. Health/attempt is not successful persistence.
+
+## Proof
+
+- Probe `docs/collaboration/UTP-070-PROBE.py` (run from `IntelX/`).
+- Regression tests `IntelX/tests/test_utp070_freshness_receipts.py`
+  (4 tests), wired unfiltered into test-intelx CI.
+
+Five states: implemented YES / tested YES (local probe + tests; CI to
+confirm) / merged NO / deployed NO / production-verified NO.
