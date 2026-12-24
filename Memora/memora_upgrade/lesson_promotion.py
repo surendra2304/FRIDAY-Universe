@@ -47,15 +47,15 @@ class LessonPromotionScheduler:
         # Bare strings must not char-split into lineage/visibility.
         valid_lists = (
             isinstance(raw_source_ids, (list, tuple))
-            and all(isinstance(x, str) and x for x in raw_source_ids)
+            and all(isinstance(x, str) and x.strip() for x in raw_source_ids)
             and isinstance(raw_readers, (list, tuple))
-            and all(isinstance(x, str) and x for x in raw_readers)
+            and all(isinstance(x, str) and x.strip() for x in raw_readers)
         )
-        source_ids = list(raw_source_ids) if valid_lists else []
+        source_ids = [x.strip() for x in raw_source_ids] if valid_lists else []
         eligible = candidate.get("eligible") is True
         supported = valid_lists and bool(source_ids) and candidate.get("supported") is True
         scope = candidate.get("intended_scope")
-        readers = tuple(raw_readers) if valid_lists else ()
+        readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
 
         if not (eligible and supported and scope and readers and text):
