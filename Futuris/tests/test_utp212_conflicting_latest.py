@@ -63,3 +63,10 @@ def test_unregistered_target_never_enabled_by_values():
     with pytest.raises(ValueError):
         _resolver().resolve_forecast(
             _forecast("fixture:unknown"), _frame(rows))
+
+
+@pytest.mark.parametrize("bad", [True, "7.0"])
+def test_bool_or_string_latest_defers_not_coerced(bad):
+    rows = [(OLDER, TARGET, 5.0), (LATEST, TARGET, bad)]
+    with pytest.raises(ResolutionNotReadyError):
+        _resolver().resolve_forecast(_forecast(), _frame(rows))
