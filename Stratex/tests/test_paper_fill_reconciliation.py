@@ -458,3 +458,66 @@ def test_direct_reconciliation_cannot_relabel_explicit_nonfill_evidence(changes,
     assert direct["reconciliation_reason"] == reason
     assert batch["reconciled"] == 0
     assert batch["unreconciled_fills"][0]["reconciliation_reason"] == reason
+
+
+@pytest.mark.parametrize(
+    "bad_row,reason",
+    [
+        (b'{"secret-fixture":', "INVALID_LEDGER_RECORD"),
+        (b'["not-object"]', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","pnl":NaN}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","note":"\xff"}', "INVALID_LEDGER_RECORD"),
+        (b'{"signal_id":"s2"}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":27}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":" "}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":"t2","signal_id":false}', "INVALID_SIGNAL_ID"),
+        (b'{"trade_id":"t2","signal_id":[]}', "INVALID_SIGNAL_ID"),
+    ],
+)
+def test_paper_closed_ledger_malformed_row_never_reports_ok(
+    tmp_path, monkeypatch, caplog, bad_row, reason
+):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from paper_forward_runner import run_reconciliation
+
+    ledger = tmp_path / "closed.jsonl"
+    receipt = tmp_path / "reconciliation.jsonl"
+    # Mixed good record, torn/invalid record, good record. Preserve every byte.
+    raw = b'{"trade_id":"t1","signal_id":"s1"}\n' + bad_row + b'\n{"trade_id":"t3"}\n'
+    ledger.write_bytes(raw)
+    monkeypatch.setenv("FORWARD_RECONCILIATION_FILE", str(receipt))
+    health = Mock()
+    assert run_reconciliation(SimpleNamespace(ledger_file=str(ledger)), health) is False
+    health.set.assert_called_once_with("reconciliation", "RECONCILIATION_ERROR")
+    report = json.loads(receipt.read_text())
+    assert report["status"] == "RECONCILIATION_ERROR"
+    assert report["detail"] == f"{reason}: line=2"
+    assert ledger.read_bytes() == raw
+    assert "secret-fixture" not in caplog.text
+    assert "secret-fixture" not in receipt.read_text()
+
+
+@pytest.mark.parametrize(
+    "rows,expected_ok,detail",
+    [
+        (None, True, "OK"),
+        ([], True, "OK"),
+        ([{"trade_id":"t1","signal_id":"s1"},{"trade_id":"t2","signal_id":"s2"}], True, "OK"),
+        ([{"trade_id":"t1","signal_id":None},{"trade_id":"t2","signal_id":None}], True, "OK"),
+        ([{"trade_id":"t1"},{"trade_id":"t1"}], False, "DUPLICATE_TRADE_IDS: count=1"),
+        ([{"trade_id":"t1","signal_id":"s1"},{"trade_id":"t2","signal_id":"s1"}], False, "DUPLICATE_SIGNAL_IDS: count=1"),
+    ],
+)
+def test_paper_closed_ledger_startup_and_identity_checks(tmp_path, rows, expected_ok, detail):
+    from paper_engine.reconciliation import PaperReconciliation
+
+    ledger = tmp_path / "closed.jsonl"
+    receipt = tmp_path / "reconciliation.jsonl"
+    if rows is not None:
+        ledger.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = PaperReconciliation(str(ledger), reconciliation_file=str(receipt)).run()
+    assert result is expected_ok
+    report = json.loads(receipt.read_text())
+    assert report["status"] == ("OK" if expected_ok else "RECONCILIATION_ERROR")
+    assert report["detail"] == detail
