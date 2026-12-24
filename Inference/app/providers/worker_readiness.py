@@ -24,11 +24,14 @@ def assess(*, intended_worker: str, intended_revision: str,
     worker = response.get("worker_id")
     revision = response.get("revision")
     observed_at = response.get("observed_at")
-    numeric = (isinstance(observed_at, (int, float))
-               and not isinstance(observed_at, bool)
-               and math.isfinite(float(observed_at))
-               and isinstance(now, (int, float))
-               and not isinstance(now, bool) and math.isfinite(float(now)))
+    def _finite(v):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            return math.isfinite(float(v))
+        except OverflowError:
+            return False
+    numeric = _finite(observed_at) and _finite(now)
     fresh = numeric and 0 <= now - observed_at <= max_age_seconds
     if not reachable:
         reason = "unreachable"
