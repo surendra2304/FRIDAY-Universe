@@ -1,0 +1,46 @@
+"""UTP-254: audit schema plan validation without migration."""
+
+from sentinel.core.policy.audit_schema_plan import (
+    plan_digest, validate_audit_schema_plan)
+
+PLAN = {"required_tables": ["fixture_audit_events"],
+        "optional_tables": ["fixture_old_metadata"],
+        "version": "v1"}
+
+
+def test_missing_optional_distinct_from_missing_required():
+    result = validate_audit_schema_plan(
+        PLAN, present_tables=["fixture_audit_events"])
+    assert result["status"] == "ready_with_optional_missing"
+    assert result["approved"] is True
+    assert result["missing_optional"] == ["fixture_old_metadata"]
+    assert result["missing_required"] == []
+    assert result["mutations_attempted"] is False
+
+
+def test_missing_required_not_ready_exact_issue():
+    result = validate_audit_schema_plan(
+        PLAN, present_tables=["fixture_old_metadata"])
+    assert result["status"] == "not_ready_missing_required"
+    assert result["approved"] is False
+    assert result["issue"] == "missing_required_table:fixture_audit_events"
+
+
+def test_legacy_mismatch_refuses_without_mutation():
+    result = validate_audit_schema_plan(
+        PLAN,
+        present_tables=["fixture_audit_events", "fixture_old_metadata"],
+        legacy_mismatches=["fixture_audit_events.column_type"])
+    assert result["status"] == "refused_legacy_mismatch"
+    assert result["approved"] is False
+    assert result["ddl_executed"] is False
+    assert result["mutations_attempted"] is False
+
+
+def test_replay_unchanged_plan_exact_digest():
+    first = validate_audit_schema_plan(
+        PLAN, present_tables=["fixture_audit_events"])
+    second = validate_audit_schema_plan(
+        dict(PLAN), present_tables=["fixture_audit_events"])
+    assert first["migration_digest"] == second["migration_digest"]
+    assert first["migration_digest"] == plan_digest(PLAN)
