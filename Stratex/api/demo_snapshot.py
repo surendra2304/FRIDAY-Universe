@@ -103,16 +103,20 @@ def _ledger(now: datetime) -> dict[str, Any]:
         return {"status": "UNAVAILABLE"}
 
 
-def read_demo_snapshot() -> dict[str, Any]:
-    """Project only independently attested risk evidence from local state."""
+def _require_demo_mode() -> None:
     if (getattr(config, "LIVE_TRADING_ENABLED", None) is not False
             or getattr(config, "TRADING_MODE", None) not in {"TESTNET", "FUTURES", "PAPER"}):
         raise DemoSnapshotUnavailable("DEMO_MODE_UNVERIFIED")
-    result = daemon_book.read_daemon_heartbeat(max_age_seconds=60)
-    if result is None:
-        raise DemoSnapshotUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
-    heartbeat, age = result
-    if not 0 <= age <= 60:
+
+
+def validated_demo_wallet_observation(heartbeat: Any, now: datetime) -> tuple[dict[str, Any], datetime, datetime, set[str], int | float, int]:
+    """Pure validation of only the current producer's narrow wallet/count scope.
+
+    Shared by authenticated demo snapshot and generic supervision, without
+    reading another heartbeat, querying a venue, or examining any ledger.
+    """
+    _require_demo_mode()
+    if not isinstance(heartbeat, dict) or heartbeat.get("status") != "RUNNING":
         raise DemoSnapshotUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
     risk = heartbeat.get("demo_risk_observation")
     if not isinstance(risk, dict):
@@ -137,7 +141,6 @@ def read_demo_snapshot() -> dict[str, Any]:
             or len(set(heartbeat_venues)) != len(heartbeat_venues)
             or set(venues) != {VENUE} or set(venues) != set(attested) or set(venues) != set(heartbeat_venues)):
         raise DemoSnapshotUnavailable("DEMO_VENUE_SCOPE_UNVERIFIED")
-    now = datetime.now(timezone.utc)
     try:
         observed = _time(risk.get("observed_at"))
         published = _time(heartbeat.get("timestamp"))
@@ -149,6 +152,20 @@ def read_demo_snapshot() -> dict[str, Any]:
     balance, count = risk.get("balance"), risk.get("open_positions_count")
     if not _balance(balance) or not _count(count):
         raise DemoSnapshotUnavailable("RISK_VALUES_UNVERIFIED")
+    return risk, observed, published, set(venues), balance, count
+
+
+def read_demo_snapshot() -> dict[str, Any]:
+    """Project only independently attested risk evidence from local state."""
+    _require_demo_mode()
+    result = daemon_book.read_daemon_heartbeat(max_age_seconds=60)
+    if result is None:
+        raise DemoSnapshotUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
+    heartbeat, age = result
+    if not 0 <= age <= 60:
+        raise DemoSnapshotUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
+    now = datetime.now(timezone.utc)
+    risk, observed, published, venues, balance, count = validated_demo_wallet_observation(heartbeat, now)
     legacy_count = heartbeat.get("open_positions")
     legacy_count = legacy_count if _count(legacy_count) else None
     scorecard = _scorecard(now, count, set(venues))
@@ -161,7 +178,7 @@ def read_demo_snapshot() -> dict[str, Any]:
         "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
         "evidence_source": risk["evidence_source"],
         "evidence_scope": "single_venue_usdt_wallet_and_open_position_count",
-        "venues": sorted(venues), "demo_venues": sorted(attested),
+        "venues": sorted(venues), "demo_venues": sorted(venues),
         "account_identity_verified": False,
         "demo_attested": True, "live_trading_enabled": False,
         "live_money_permanently_blocked": True, "trading_mode": "DEMO",
