@@ -1,0 +1,50 @@
+"""UTP-167: revocation keeps independent evidence owner-scoped."""
+import hashlib
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from forge.experiment_evidence import EvidenceStore
+
+
+def _store():
+    store = EvidenceStore()
+    store.record(run_id="r1", owner="alice", revision="rev1",
+                 outcome="pass", artifact="artifact-one")
+    store.record(run_id="r2", owner="bob", revision="rev2",
+                 outcome="fail", artifact="artifact-two")
+    store.record(run_id="r3", owner="carol", revision="rev3",
+                 outcome="pass", artifact="uncoupled")
+    store.share_lesson(recipient="dave", summary="allowed summary")
+    return store
+
+
+def test_receipts_owner_only_exact_fields():
+    store = _store()
+    one = store.read_receipt("r1", requester="alice")
+    assert one["revision"] == "rev1" and one["outcome"] == "pass"
+    assert one["digest"] == hashlib.sha256(b"artifact-one").hexdigest()
+    assert store.read_receipt("r1", requester="bob")["status"] \
+        == "not_available"
+    two = store.read_receipt("r2", requester="bob")
+    assert two["revision"] == "rev2" and two["outcome"] == "fail"
+
+
+def test_revocation_hides_summary_and_artifact():
+    store = _store()
+    assert store.read_lesson(requester="dave")["summary"] \
+        == "allowed summary"
+    store.revoke_lesson()
+    after = store.read_lesson(requester="dave")
+    assert after == {"status": "not_available"}
+    assert store.read_receipt("r1", requester="dave")["status"] \
+        == "not_available"
+
+
+def test_uncoupled_unchanged_after_revocation():
+    store = _store()
+    before = store.read_receipt("r3", requester="carol")
+    store.revoke_lesson()
+    assert store.read_receipt("r3", requester="carol") == before
+    assert store.read_receipt("r1", requester="alice")["status"] == "ok"
