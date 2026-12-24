@@ -8,7 +8,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
-API_CANDIDATE = "bc4ad2ae1fbb664b8a93d80830dbf2a0f8ac40d2"
+API_CANDIDATE = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
 UI_SOURCE_REVISION = "5d6f579add7d5e6f2ae33effb26406823074efbf"
 API_ROLLBACK = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
 WORKER_CANDIDATE = "24b903495713736e004904753eb02ea92502ca99"
@@ -158,6 +158,7 @@ def build(api_repo: Path, worker_repo: Path, target: Path) -> dict:
         "signed_reader_activation_authorized": False,
         "futuris_owner_read_requires_explicit_dedicated_client_credential": True,
         "futuris_live_owner_credential_provisioning_verified": False,
+        "futuris_horizon_expiry_consistency": {"consumer_enforced": True, "producer_review_revision": "0af9a8a6d6fd67ab23a127bed11f9cc82fc89f7f", "producer_live_verified": False},
         "forge_stored_summary_required": {"path": "/api/v1/tasks/stored-summary", "producer_review_revision": "bdf871675b71bfc57a8790b4486e6d8d774bdc42", "dedicated_credential": "FORGE_API_KEY", "verified_live": False, "legacy_fallback_allowed": False},
         "worker_install_requires_independently_verified_maintenance_or_drain": True,
         "worker_current_service_revision_unverified_by_this_job": True,
