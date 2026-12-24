@@ -431,3 +431,45 @@ def test_real_chat_intelx_omitted_claims_remain_partial_stored_evidence():
         assert calls == [("GET","/v1/research/latest")]
     finally:
         server.app.dependency_overrides.pop(control,None)
+
+
+def test_real_chat_cortex_historical_counts_not_live_health():
+    from datetime import datetime, timezone
+    from friday.api import server
+    calls=[]
+    real=httpx.AsyncClient
+    class CortexPlan:
+        def generate(self,messages,tools):
+            assert tools==[]
+            return SimpleNamespace(content=json.dumps({"disposition":"read","operations":[
+                {"capability_id":"cortex.historical_counts","arguments":{}}]}),tool_calls=[])
+    def handler(req):
+        calls.append((req.method,req.url.path,req.url.query))
+        return httpx.Response(200,json={"status":"degraded","uptime_indicator":"unknown","active_incidents":None,
+            "active_agents":[{"id":"agent_"+x,"domain":x,"status":"unverified"} for x in ("growth","sales","support","reliability")],
+            "recent_errors_24h":None,"total_events_24h":4,"cognitive_loops_today":1,
+            "last_checked":datetime.now(timezone.utc).isoformat()})
+    fleet=SimpleNamespace(cortex_url="https://cortex.invalid",cortex_key="fixture")
+    control=server._require_control_access
+    server.app.dependency_overrides[control]=lambda:None
+    try:
+        with patch.object(server,"_control_secret",return_value="synthetic-owner-key-123456789"), \
+             patch.object(server,"_origin_allowed",return_value=True), \
+             patch.object(server,"_control_secret_is_usable",return_value=True), \
+             patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server,"_finalize_conversation_entry",AsyncMock()), \
+             patch.object(server,"agent",SimpleNamespace(llm=CortexPlan())), \
+             patch.object(server,"fleet_client",fleet), \
+             patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw)):
+            r=TestClient(server.app).post("/api/chat",headers={"x-friday-api-key":"synthetic-owner-key-123456789"},
+                json={"message":"What does Cortex have recorded about yesterday's recent errors and cognitive loops?"})
+        assert r.status_code==200,r.text
+        body=r.json()
+        assert body["metadata"]["confirmed_read_count"]==0
+        assert body["metadata"]["agent_results"]["cortex.historical_counts"]["partial_evidence"]
+        assert body["metadata"]["action_authorized"] is False
+        assert "unavailable recorded error/incident events, 4 total events" in body["reply"]
+        assert "Current uptime, unresolved incident count, agent liveness" in body["reply"]
+        assert calls==[("GET","/v1/friday/health_summary",b"")]
+    finally:
+        server.app.dependency_overrides.pop(control,None)

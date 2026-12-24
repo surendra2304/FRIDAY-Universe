@@ -21,6 +21,7 @@ class ReadCapability:
     description: str
     query_required: bool = False
     include_latest: bool = False
+    cortex_history: bool = False
 
 
 _CAPABILITIES = (
@@ -34,6 +35,7 @@ _CAPABILITIES = (
     ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success."),
     ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment."),
     ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof."),
+    ReadCapability("cortex.historical_counts", "cortex", "Read historical error/incident and total event counts for the prior 24 hours, and UTC-day cognitive-loop audit counts in the peer-authorized tenant scope. Current uptime, unresolved incidents, agent liveness, repairs and decision execution are unknown; no live probe.", cortex_history=True),
 )
 _BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
 
@@ -107,7 +109,7 @@ def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, 
     separately verify the response body. Partial evidence needs at least one
     successful known read, never an unrelated or mutating receipt.
     """
-    expected = {readers._ENDPOINTS[cap.peer]}
+    expected = {"/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
     if cap.peer == "vyralx":
         expected.add("/api/analytics/channel-current")
         if cap.include_latest:
@@ -162,6 +164,7 @@ async def execute_discovered_read_plan(
         try:
             return await readers.reply_single_read(
                 fleet, cap.peer, True, query=op.query, include_latest=cap.include_latest,
+                **({"cortex_history": True} if cap.cortex_history else {}),
             )
         except Exception:
             # One unavailable specialist must not fabricate or erase another.

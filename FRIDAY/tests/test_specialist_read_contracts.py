@@ -85,7 +85,7 @@ async def test_receipt_without_verified_result_never_counts_as_success(monkeypat
 
 def test_discovery_contracts_are_parameterized_and_do_not_grant_authority():
     catalogue = discover_read_capabilities()
-    assert len(catalogue) == 10
+    assert len(catalogue) == 11
     assert all(x["effect"] == "read_existing" for x in catalogue)
     assert all(x["arguments"]["additionalProperties"] is False for x in catalogue)
     for term in ("Project notes", "release handoff"):
@@ -734,3 +734,75 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
         assert "HTTP 503" in reply
     else:
         assert "https://example.org/fixture" not in reply
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["ok","empty","partial","outage","all_unavailable","legacy","future","naive","bad_count","contradiction","bad_status","live_roster","active_incidents","wrong_receipt"])
+async def test_cortex_authorized_historical_count_receipt(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    data = {"status":"ok","uptime_indicator":"unknown","active_incidents":None,
+            "active_agents":[{"id": "agent_"+x, "domain":x, "status":"unverified"} for x in ("growth","sales","support","reliability")],
+            "recent_errors_24h":3,"total_events_24h":4,"cognitive_loops_today":1,"last_checked":now.isoformat()}
+    if case == "empty":
+        data.update(recent_errors_24h=0,total_events_24h=0,cognitive_loops_today=0)
+    elif case == "partial":
+        data.update(status="degraded",recent_errors_24h=None)
+    elif case == "all_unavailable":
+        data.update(status="degraded",recent_errors_24h=None,total_events_24h=None,cognitive_loops_today=None)
+    elif case == "legacy":
+        data.update(uptime_indicator="healthy",active_incidents=0)
+    elif case == "future":
+        data["last_checked"]=(now+timedelta(minutes=1)).isoformat()
+    elif case == "naive":
+        data["last_checked"]=now.replace(tzinfo=None).isoformat()
+    elif case == "bad_count":
+        data["total_events_24h"]=True
+    elif case == "contradiction":
+        data["recent_errors_24h"]=5
+    elif case == "bad_status":
+        data["status"]="degraded"
+    elif case == "live_roster":
+        data["active_agents"][0]["status"]="active"
+    elif case == "active_incidents":
+        data["active_incidents"]=3
+    calls=[]
+    def handler(request):
+        calls.append((request.method, request.url.path, request.url.query))
+        assert request.headers["X-Friday-Api-Key"]=="fixture"
+        return httpx.Response(503) if case=="outage" else httpx.Response(200,json=data)
+    actual_client=httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx,"AsyncClient",lambda *a,**kw: actual_client(*a,transport=httpx.MockTransport(handler),**kw))
+    if case == "wrong_receipt":
+        actual_read=readers.reply_single_read
+        async def tainted(*a,**kw):
+            result=await actual_read(*a,**kw)
+            result["metadata"]["http_receipts"][0]["endpoint"]="/v1/friday/properties"
+            return result
+        monkeypatch.setattr(readers,"reply_single_read",tainted)
+    result=await execute_discovered_read_plan(SimpleNamespace(cortex_url="https://cortex.test",cortex_key="fixture"),
+        {"operations":[op("cortex.historical_counts")]},owner_read_authorized=True)
+    assert calls==[("GET","/v1/friday/health_summary",b"")]
+    meta=result["metadata"]["agent_results"]["cortex.historical_counts"]
+    assert meta["confirmed"] is (case in {"ok","empty"})
+    assert meta["partial_evidence"] is (case=="partial")
+    if case in {"ok","empty","partial"}:
+        assert "Current uptime, unresolved incident count, agent liveness" in result["reply"]
+        assert "No live health probe or new task" in result["reply"]
+        assert "peer-authorized tenant scope" in result["reply"]
+        assert "recorded error/incident events" in result["reply"]
+    if case=="partial":
+        assert "unavailable recorded error/incident events, 4 total events" in result["reply"]
+    if case=="empty":
+        assert "0 recorded error/incident events, 0 total events" in result["reply"]
+    if case=="wrong_receipt":
+        assert "required GET provenance not verified" in result["reply"]
+    if case=="outage":
+        assert "HTTP 503" in result["reply"]
+
+
+def test_cortex_history_has_no_caller_scope_override_and_no_duplicate_peer():
+    from friday.agent.specialist_read_contracts import InvalidReadPlan
+    assert any(x["capability_id"]=="cortex.historical_counts" for x in discover_read_capabilities())
+    for operations in ([op("cortex.historical_counts", {"tenant_id":"other"})],
+                       [op("cortex.historical_counts"),op("cortex.property_registry")]):
+        with pytest.raises(InvalidReadPlan):
+            validate_read_plan({"operations":operations})

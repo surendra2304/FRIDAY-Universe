@@ -876,12 +876,54 @@ async def _cortex(client, base, headers):
     return f"Cortex registry returned {len(rows)} governed properties (first five below). Registry membership is not owner registration, website ownership, live website health or decision execution.\n" + "\n".join(lines)
 
 
-async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False) -> dict[str, Any]:
+async def _cortex_history(client, base, headers):
+    # #4630 producer: authorized historical aggregates, never a live probe.
+    obj = await _get_json(client, base, "/v1/friday/health_summary", headers)
+    if (not isinstance(obj, dict) or obj.get("status") not in {"ok", "degraded"}
+            or obj.get("uptime_indicator") != "unknown"
+            or "active_incidents" not in obj or obj["active_incidents"] is not None):
+        raise ReadError("historical summary scope unverified")
+    roster = obj.get("active_agents")
+    if (not isinstance(roster, list) or len(roster) != 4
+            or any(not isinstance(row, dict) or row.get("status") != "unverified" for row in roster)
+            or {(row.get("id"), row.get("domain")) for row in roster} != {
+                ("agent_growth", "growth"), ("agent_sales", "sales"),
+                ("agent_support", "support"), ("agent_reliability", "reliability")}):
+        raise ReadError("historical summary roster scope unverified")
+    checked = _strict_observation_time(obj.get("last_checked"))
+    if checked > datetime.now(timezone.utc):
+        raise ReadError("historical summary timestamp is future")
+    fields = ("recent_errors_24h", "total_events_24h", "cognitive_loops_today")
+    if any(field not in obj or (obj[field] is not None and
+           (type(obj[field]) is not int or obj[field] < 0)) for field in fields):
+        raise ReadError("historical counts invalid")
+    errors, events, loops = (obj[field] for field in fields)
+    if errors is not None and events is not None and errors > events:
+        raise ReadError("historical counts contradict each other")
+    complete = all(obj[field] is not None for field in fields)
+    if (obj["status"] == "ok") != complete:
+        raise ReadError("historical summary availability inconsistent")
+    if all(obj[field] is None for field in fields):
+        raise ReadError("historical counts unavailable")
+    value = lambda v: str(v) if v is not None else "unavailable"
+    answer = (f"Cortex historical summary checked {checked.isoformat()} in the peer-authorized tenant scope "
+              "(tenant identity not independently verified). "
+              f"Prior 24 hours: {value(errors)} recorded error/incident events, {value(events)} total events. "
+              f"UTC day through that check: {value(loops)} recorded cognitive-loop audit entries. "
+              "Current uptime, unresolved incident count, agent liveness and repair/decision execution are unknown. "
+              "No live health probe or new task was executed.")
+    if not complete:
+        raise PartialRead(answer)
+    return answer
+
+
+async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False, cortex_history: bool = False) -> dict[str, Any]:
     started = time.perf_counter()
     attempted = False
     partial = False
     if not allowed or peer not in _ENDPOINTS:
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.", "metadata": {"success": False, "fast_path": True, "read_only": True, "agent_id": peer, "specialist_result_confirmed": False}}
+    read_endpoint = "/v1/friday/health_summary" if peer == "cortex" and cortex_history else _ENDPOINTS[peer]
     receipts = []
     token = _read_receipts.set((peer, receipts))
     try:
@@ -903,6 +945,8 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
             headers["X-Agent-Name"] = "friday"
         reader = {"inference": _inference, "vyralx": _vyralx, "intelx": _intelx, "futuris": _futuris,
                   "stratex": _stratex, "memora": _memora, "forge": _forge, "sentinel": _sentinel, "cortex": _cortex}[peer]
+        if peer == "cortex" and cortex_history:
+            reader = _cortex_history
         async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
             attempted = True
             operation = (reader(client, base, headers, query or "FRIDAY deployment runbook") if peer == "memora"
@@ -921,8 +965,8 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     if peer == "vyralx" and include_latest and not success and not partial:
         answer += " Most recent published Short unavailable."
     return {"reply": answer, "metadata": {"success": success, "fast_path": True, "read_only": True, "agent_id": peer,
-            "specialist_result_confirmed": success, "partial_evidence": partial, "read_endpoint": _ENDPOINTS[peer],
-            "read_endpoints": ([_ENDPOINTS[peer], "/api/analytics/channel-current"] + (["/api/analytics/publish-ledger"] if include_latest else [])) if peer == "vyralx" else [_ENDPOINTS[peer]], "method": "GET",
+            "specialist_result_confirmed": success, "partial_evidence": partial, "read_endpoint": read_endpoint,
+            "read_endpoints": ([_ENDPOINTS[peer], "/api/analytics/channel-current"] + (["/api/analytics/publish-ledger"] if include_latest else [])) if peer == "vyralx" else [read_endpoint], "method": "GET",
             "request_attempted": attempted, "http_receipts": receipts, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
 
 
@@ -985,7 +1029,7 @@ def static_interfaces_reply() -> dict[str, Any]:
     return {"reply": (
         "**Forge — software engineering execution.** Read-only client interfaces: GET /api/v1/analytics/summary (aggregate task statistics), GET /api/v1/tasks (task records). These do not build or deploy software.\n"
         "**Sentinel — security oversight and posture.** Read-only client interfaces: GET /api/v1/friday/posture (security posture), GET /api/v1/findings (recorded findings). These do not apply changes or grant approvals.\n"
-        "**Cortex — decision and web-property oversight.** Read-only client interfaces: GET /v1/friday/health_summary (service health report), GET /v1/friday/properties (governed property records). These do not execute decisions.\n"
+        "**Cortex — decision and web-property oversight.** Read-only client interfaces: GET /v1/friday/health_summary (authorized historical event and audit counts; current uptime, incidents and liveness are unknown), GET /v1/friday/properties (governed property records). These do not execute decisions.\n"
         "This is a description of FRIDAY's existing client contracts in fleet_client.py; no peer was invoked and live connectivity or returned results are not verified."
     ), "metadata": {"success": True, "fast_path": True, "read_only": True, "static_contract_inventory": True, "live_connectivity_verified": False}}
 
