@@ -13,7 +13,8 @@ node results carry ``generation_degraded`` + ``provider`` labels.
 ``GET /tasks/{id}`` (``TaskDetailResponse.provider_stamp``), the delegate
 status endpoint (``TaskResultModel.result["provider_stamp"]``), and the
 background completion webhook payload. A clean build reports ``None`` — the
-absence of a stamp IS the clean signal.
+absence of a stamp IS the clean signal. Unavailable evidence returns a
+separate explicit unknown stamp, never a clean signal.
 """
 
 from __future__ import annotations
@@ -27,16 +28,16 @@ logger = get_logger("api.provider_stamp")
 #: Audit event type written by OrchestratorCore._record_provider_degradation.
 PROVIDER_DEGRADED_EVENT = "task.provider_degraded"
 
-#: Label used when a degraded node carries no provider label — the same
-#: default the orchestrator's recorder uses.
-_UNKNOWN_PROVIDER_LABEL = "mock/direct"
+#: A recorded degradation without a valid provider label does not prove
+#: which provider ran.
+_UNKNOWN_PROVIDER_LABEL = "unknown"
 
 
 def _stamp_from_labels(labels: list[str]) -> dict[str, Any] | None:
     """Normalize an ordered provider-label list to a stamp, or None if empty."""
     seen: list[str] = []
     for label in labels:
-        if label and label not in seen:
+        if isinstance(label, str) and label.strip() and label not in seen:
             seen.append(label)
     if not seen:
         return None
@@ -49,57 +50,85 @@ def _stamp_from_labels(labels: list[str]) -> dict[str, Any] | None:
 
 def _stamp_from_event_payload(payload: Any) -> dict[str, Any] | None:
     """Normalize a ``task.provider_degraded`` event payload to a stamp."""
-    if not isinstance(payload, dict):
-        return None
-    providers = payload.get("providers")
-    if isinstance(providers, list):
-        return _stamp_from_labels([str(p) for p in providers])
-    provider = payload.get("provider")
-    if isinstance(provider, str) and provider:
-        return _stamp_from_labels([provider])
-    return None
+    # The event type itself is recorded evidence of degradation, even
+    # when its historical payload cannot identify the provider.
+    if isinstance(payload, dict):
+        providers = payload.get("providers")
+        if isinstance(providers, list):
+            stamp = _stamp_from_labels(providers)
+            if stamp is not None:
+                return stamp
+        provider = payload.get("provider")
+        if isinstance(provider, str) and provider.strip():
+            return _stamp_from_labels([provider])
+    return _stamp_from_labels([_UNKNOWN_PROVIDER_LABEL])
+
+
+def _unavailable_stamp() -> dict[str, Any]:
+    return {
+        "provider": None,
+        "providers": [],
+        "generation_degraded": None,
+        "verification_status": "unavailable",
+    }
 
 
 async def get_provider_stamp(store: Any, task_id: str) -> dict[str, Any] | None:
-    """Return the FRG-009 provider stamp for a task, or None for a clean build.
+    """Return observed degradation, verified clean None, or unknown evidence.
 
-    Primary source: the latest ``task.provider_degraded`` audit event (the
-    orchestrator records it before the COMPLETED transition, so it exists by
-    the time any completion read runs). Fallback: the latest task graph's
-    node results carrying ``generation_degraded`` — the same scan the
-    recorder performs — so tasks that completed before the event existed
-    still disclose. A stamp read must never break status polling: any store
-    failure degrades to None (logged at debug).
+    Attempt both evidence sources as needed. A positive degraded record is
+    sufficient; a clean graph alone cannot rule out a missing audit record
+    if the audit read failed. Never let an unavailable store masquerade as
+    a verified clean build or break task status polling.
     """
+    audit_verified = False
     try:
         get_trail = getattr(store, "get_audit_trail", None)
         if get_trail is not None:
-            stamp: dict[str, Any] | None = None
-            for event in await get_trail(task_id):
-                if getattr(event, "event_type", None) != PROVIDER_DEGRADED_EVENT:
-                    continue
-                candidate = _stamp_from_event_payload(getattr(event, "payload", None))
-                if candidate is not None:
-                    stamp = candidate
-            if stamp is not None:
-                return stamp
-    except Exception as exc:  # noqa: BLE001 - stamp read must not break polling
-        logger.debug(f"Provider-stamp audit read failed for task {task_id}: {exc}")
-        return None
+            events = await get_trail(task_id)
+            if isinstance(events, (list, tuple)):
+                audit_verified = True
+                stamp: dict[str, Any] | None = None
+                for event in events:
+                    event_type = getattr(event, "event_type", None)
+                    if not isinstance(event_type, str):
+                        audit_verified = False
+                        continue
+                    if event_type == PROVIDER_DEGRADED_EVENT:
+                        stamp = _stamp_from_event_payload(getattr(event, "payload", None))
+                if stamp is not None:
+                    return stamp
+    except Exception as exc:  # noqa: BLE001 - status polling remains available
+        logger.debug("Provider-stamp audit read failed (%s)", type(exc).__name__)
 
     try:
         get_graph = getattr(store, "get_latest_task_graph_for_project", None)
         if get_graph is None:
-            return None
+            return _unavailable_stamp()
         graph = await get_graph(task_id)
-        if graph is None:
-            return None
+        nodes = getattr(graph, "nodes", None)
+        if not isinstance(nodes, dict) or not nodes:
+            return _unavailable_stamp()
         labels: list[str] = []
-        for node in (getattr(graph, "nodes", None) or {}).values():
+        graph_verified = True
+        for node in nodes.values():
             result = getattr(node, "result", None)
-            if isinstance(result, dict) and result.get("generation_degraded"):
-                labels.append(result.get("provider") or _UNKNOWN_PROVIDER_LABEL)
-        return _stamp_from_labels(labels)
-    except Exception as exc:  # noqa: BLE001 - stamp read must not break polling
-        logger.debug(f"Provider-stamp graph read failed for task {task_id}: {exc}")
-        return None
+            if not isinstance(result, dict):
+                graph_verified = False
+                continue
+            degraded = result.get("generation_degraded")
+            if degraded is True:
+                provider = result.get("provider")
+                labels.append(provider if isinstance(provider, str) and provider.strip()
+                              else _UNKNOWN_PROVIDER_LABEL)
+            elif degraded is not None and degraded is not False:
+                graph_verified = False
+        stamp = _stamp_from_labels(labels)
+        if stamp is not None:
+            return stamp
+        if audit_verified and graph_verified:
+            return None
+        return _unavailable_stamp()
+    except Exception as exc:  # noqa: BLE001 - status polling remains available
+        logger.debug("Provider-stamp graph read failed (%s)", type(exc).__name__)
+        return _unavailable_stamp()
