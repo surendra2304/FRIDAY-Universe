@@ -889,6 +889,9 @@ class OrchestratorCore:
                             "reason": reason,
                             "module_completeness_gate": True,
                             "missing_modules": completeness.missing,
+                            "repair_rejections": completeness.repair_rejections,
+                            "declared_count": completeness.declared_count,
+                            "present_count": completeness.present_count,
                             "task_state": task.state.value,
                         },
                     )
@@ -907,6 +910,9 @@ class OrchestratorCore:
                             "reason": reason,
                             "module_completeness_gate": True,
                             "missing_modules": completeness.missing,
+                            "repair_rejections": completeness.repair_rejections,
+                            "declared_count": completeness.declared_count,
+                            "present_count": completeness.present_count,
                         },
                     )
                     production_monitor.record_task_event("failed")
