@@ -210,7 +210,7 @@ def test_api_context_preserves_builder_degradation(client, test_db, monkeypatch,
     assert resp.json()["memories_count"] == 0
 
 
-@pytest.mark.parametrize("failure", ["embedding", "qdrant"])
+@pytest.mark.parametrize("failure", ["embedding", "auto_embedding", "qdrant"])
 def test_context_actual_vector_outage_keeps_lexical_evidence_and_marks_degraded(client, test_db, monkeypatch, failure):
     import importlib
     search_module = importlib.import_module("core.memory.search_service")
@@ -239,6 +239,18 @@ def test_context_actual_vector_outage_keeps_lexical_evidence_and_marks_degraded(
             raise RuntimeError("synthetic vector provider unavailable")
         monkeypatch.setattr(EmbeddingGenerator, "generate_embedding", unavailable)
         monkeypatch.setattr(vector_adapter, "search_similarity", lambda *a, **k: pytest.fail("no embedding exists"))
+    elif failure == "auto_embedding":
+        import importlib
+        embedding_module = importlib.import_module("storage.vector.embedding")
+        monkeypatch.setenv("MEMORA_EMBEDDING_MODE", "auto")
+        monkeypatch.setattr(EmbeddingGenerator, "_mode", "auto")
+        monkeypatch.setattr(EmbeddingGenerator, "_get_gemini_api_key", lambda: "synthetic-fixture-key")
+        monkeypatch.setattr(embedding_module, "_GENAI_AVAILABLE", True)
+        monkeypatch.setattr(vector_adapter, "is_production", lambda: True)
+        def provider_error(*a, **kw):
+            raise RuntimeError("synthetic provider outage")
+        monkeypatch.setattr(EmbeddingGenerator, "generate_gemini_embedding", provider_error)
+        monkeypatch.setattr(vector_adapter, "search_similarity", lambda *a, **k: pytest.fail("no compatible semantic embedding exists"))
     else:
         vector = [1.0] + [0.0] * 383
         monkeypatch.setattr(EmbeddingGenerator, "generate_embedding", lambda *a, **k: vector)
