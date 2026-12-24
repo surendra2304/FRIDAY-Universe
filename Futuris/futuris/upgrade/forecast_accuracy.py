@@ -14,6 +14,10 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Mapping
 
+# A skill claim needs more than a lucky outcome: at least this many
+# eligible outcomes in a horizon before delta > 0 may claim skill.
+MIN_SKILL_SAMPLE = 5
+
 
 def _probability(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -55,6 +59,8 @@ def score_holdout(records: Iterable[Any], *,
                 or isinstance(outcome, bool):
             invalid += 1
             continue
+        forecast_id = forecast_id.strip()
+        horizon = horizon.strip()
         signature = (horizon, probability, reference, outcome)
         if forecast_id in seen:
             if seen[forecast_id] == signature:
@@ -95,7 +101,9 @@ def score_holdout(records: Iterable[Any], *,
             "brier_score": brier,
             "reference_brier_score": reference_brier,
             "delta_to_baseline": delta,
-            "skill_claimed": delta > 0,
+            "skill_sample_minimum": MIN_SKILL_SAMPLE,
+            "skill_claimed": delta > 0
+            and len(rows) >= MIN_SKILL_SAMPLE,
         }
     return {"status": "measured", "holdout_version": holdout_version,
             "sample_count": len(eligible),

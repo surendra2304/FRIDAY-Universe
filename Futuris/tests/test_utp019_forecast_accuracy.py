@@ -27,7 +27,9 @@ def test_brier_delta_coverage_and_worse_than_baseline():
     assert abs(one["brier_score"] - 0.04) < 1e-12
     assert abs(one["reference_brier_score"] - 0.25) < 1e-12
     assert abs(one["delta_to_baseline"] - 0.21) < 1e-12
-    assert one["skill_claimed"] is True
+    # Delta > 0 but only 2 outcomes: below the minimum sample, so
+    # no skill is claimed on so little evidence.
+    assert one["skill_claimed"] is False
     seven = report["horizons"]["7d"]
     assert abs(seven["brier_score"] - 0.81) < 1e-12
     assert seven["delta_to_baseline"] < 0
@@ -66,3 +68,36 @@ def test_invalid_and_conflicting_duplicate_never_scored():
     conflict = score_holdout(RECORDS + [dict(RECORDS[0], outcome=0)])
     assert conflict["status"] == "invalid_duplicate"
     assert conflict["skill_claimed"] is False
+
+
+def test_padded_identity_and_horizon_normalized():
+    padded = [dict(RECORDS[0], forecast_id=" a ", horizon=" 1d ")]
+    # Same normalized ID with a conflicting outcome invalidates,
+    # instead of double-counting as a distinct forecast.
+    conflict = score_holdout(RECORDS + padded[:0] + [
+        dict(RECORDS[0], forecast_id=" a ", outcome=0)])
+    assert conflict["status"] == "invalid_duplicate"
+    assert conflict["forecast_id"] == "a"
+    # Padded horizon groups with the unpadded horizon.
+    report = score_holdout(padded + [RECORDS[1]])
+    assert list(report["horizons"]) == ["1d"]
+    assert report["horizons"]["1d"]["sample_count"] == 2
+    # Identical padded duplicate is a duplicate, not a new sample.
+    dup = score_holdout([RECORDS[0], dict(RECORDS[0],
+                                          forecast_id=" a ")])
+    assert dup["duplicate_count"] == 1
+    assert dup["sample_count"] == 1
+
+
+def test_single_outcome_never_claims_skill():
+    one = score_holdout([RECORDS[0]])
+    horizon = one["horizons"]["1d"]
+    assert horizon["sample_count"] == 1
+    assert horizon["delta_to_baseline"] > 0
+    assert horizon["skill_claimed"] is False
+    assert one["skill_claimed"] is False
+    enough = [dict(RECORDS[0], forecast_id=f"f{i}")
+              for i in range(horizon["skill_sample_minimum"])]
+    report = score_holdout(enough)
+    assert report["horizons"]["1d"]["skill_claimed"] is True
+    assert report["skill_claimed"] is True
