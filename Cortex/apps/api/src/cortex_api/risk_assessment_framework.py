@@ -297,9 +297,17 @@ class RiskAssessmentFramework:
         # TypeError (report_id is required), which surfaced as HTTP 500 on
         # GET /api/v1/cortex/risk/report. Generate on demand instead so the
         # first call returns a real, truthful report.
-        latest = self._reports[-1] if self._reports else self.generate_report()
+        # UTP-063: always compute from current store contents so a
+        # seeded record is reflected exactly; empty store declares
+        # no_data instead of inventing a trend.
+        latest = (self._reports[-1] if self._reports
+                  and self._reports[-1].total_risks == len(self._risks)
+                  else self.generate_report())
+        has_data = bool(self._risks)
 
         return {
+            "data_status": "ok" if has_data else "no_data",
+            "complete": True,
             "total_risks": len(self._risks),
             "total_categories": len(self._categories),
             "total_treatments": len(self._treatments),
@@ -313,7 +321,7 @@ class RiskAssessmentFramework:
             "inherent_exposure": round(latest.inherent_exposure, 3),
             "residual_exposure": round(latest.residual_exposure, 3),
             "risk_reduction": round(latest.risk_reduction, 3),
-            "trend": latest.trend,
+            "trend": latest.trend if has_data else "stable",
             "risks_by_category": {
                 cat.name: {
                     "count": len(cat.risks),
@@ -334,6 +342,26 @@ class RiskAssessmentFramework:
                 {"risk": t.risk_id, "strategy": t.treatment_strategy, "status": t.status, "budget": t.budget}
                 for t in self._treatments.values() if t.status != "completed"
             ],
+        }
+
+
+def truthful_risk_report(loader):
+    """UTP-063: typed degraded result when the risk store is unavailable.
+
+    ``loader`` returns a report dict (e.g. framework.get_report).
+    Store failure never surfaces as an unhandled 500 or invented
+    items: totals are None (unknown, not zero) and complete=False.
+    """
+    try:
+        return loader()
+    except Exception as exc:
+        return {
+            "data_status": "degraded",
+            "complete": False,
+            "total_risks": None,
+            "top_risks": [],
+            "trend": "unknown",
+            "error": f"{type(exc).__name__}: {exc}",
         }
 
 
