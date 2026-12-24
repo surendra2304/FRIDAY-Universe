@@ -33,6 +33,11 @@ class LocalWatchOutbox:
 
     def append(self, *, evidence_id: str, content: str,
                acknowledge: bool = True) -> dict[str, Any]:
+        if not isinstance(evidence_id, str) or not evidence_id.strip() \
+                or not isinstance(content, str) or not content.strip():
+            return {"status": "rejected_invalid_identity",
+                    "envelope": None, "effects": self.effects}
+        evidence_id = evidence_id.strip()
         existing = self.envelopes.get(evidence_id)
         if existing is not None:
             if existing["digest"] != _digest(content):
