@@ -430,6 +430,27 @@ async def _forecast_from_series_provider(
         logger.warning("universe_forecast_series_unavailable", target=spec.target, error=str(exc))
         return _insufficient_data_forecast(spec, now, error=exc, intelx_reports=intelx_reports)
 
+    coverage = _series_coverage_metadata(series, now)
+    if coverage["coverage_status"] == "incomplete":
+        # UTP-027: the series ends before yesterday because ingestion
+        # stopped (or never started). Fitting it anyway would present an
+        # upstream outage as fresh measured data, so abstain with the
+        # coverage fields mirrored into the metadata.
+        return _insufficient_data_forecast(
+            spec,
+            now,
+            error=RuntimeError(
+                f"stored series for target '{spec.target}' has incomplete "
+                f"coverage: covered through {coverage['coverage_through']}, "
+                f"expected through {coverage['expected_coverage_through']} "
+                f"(ingestion watermark {coverage['ingestion_watermark']}); "
+                "refusing to present an upstream outage as a measured "
+                "empty window"
+            ),
+            intelx_reports=intelx_reports,
+            extra_metadata=coverage,
+        )
+
     if len(series) < MIN_PROVIDER_POINTS:
         return _insufficient_data_forecast(
             spec,
@@ -439,6 +460,75 @@ async def _forecast_from_series_provider(
                 f"points; {MIN_PROVIDER_POINTS} required before a fit is honest"
             ),
             intelx_reports=intelx_reports,
+            extra_metadata=coverage,
+        )
+
+    if all(float(v) == 0.0 for _, v in series) and getattr(
+        series, "coverage_complete", None
+    ) is True:
+        # UTP-027 quiet window: intake demonstrably ran through yesterday
+        # (provider coverage proof) and the target recorded nothing. That
+        # is a measured zero, reported as such with its coverage fields.
+        evidence_id = uuid4()
+        evidence = EvidenceRef(
+            evidence_id=evidence_id,
+            source=f"stored_series:{spec.series_provider}",
+            source_trust=SourceTrust.HIGH,
+            signal_class=SignalClass.TELEMETRY,
+            as_of=now,
+            snapshot_path=f"inline://universe/{spec.target}/stored-series.json",
+            content_hash=content_hash_of(
+                {
+                    "target": spec.target,
+                    "provider": spec.series_provider,
+                    "points": [(d.isoformat(), v) for d, v in series],
+                }
+            ),
+            evidence_class=EvidenceClass.LIVE,
+        )
+        return Forecast(
+            forecast_id=uuid4(),
+            target=spec.target,
+            as_of=now,
+            horizon=timedelta(hours=24),
+            expires_at=now + timedelta(hours=24),
+            review_at=now + timedelta(hours=6),
+            prediction=0.0,
+            range_lower=0.0,
+            range_upper=0.0,
+            probability=None,
+            confidence=ConfidenceLevel.LOW,
+            drivers=[
+                Driver(
+                    name=(
+                        f"stored_series:{spec.series_provider} measured zero "
+                        f"over {len(series)} covered days"
+                    ),
+                    direction="neutral",
+                    strength=0.5,
+                    leading_or_lagging="leading",
+                    evidence_refs=[evidence_id],
+                )
+            ],
+            evidence=[evidence],
+            assumptions=[
+                "measured zero: ingestion coverage is complete through "
+                f"{coverage['coverage_through']} (watermark "
+                f"{coverage['ingestion_watermark']}) and the target "
+                "recorded no events in the window"
+            ],
+            model_version="measured_zero",
+            status=ForecastStatus.ACTIVE,
+            evidence_class=EvidenceClass.LIVE,
+            evidence_source=f"stored_series:{spec.series_provider}",
+            model_metadata={
+                "source": "stored_series_provider",
+                "provider": spec.series_provider,
+                "measured_zero": True,
+                **coverage,
+                "intelx_context_included": bool(intelx_reports),
+                "prediction_is_not_authorization": True,
+            },
         )
 
     if all(float(v) == 0.0 for _, v in series):
@@ -462,6 +552,7 @@ async def _forecast_from_series_provider(
                 "zero-volume forecast"
             ),
             intelx_reports=intelx_reports,
+            extra_metadata=coverage,
         )
 
     try:
@@ -566,6 +657,7 @@ async def _forecast_from_series_provider(
             "series_start": series[0][0].isoformat(),
             "series_end": series[-1][0].isoformat(),
             "series_last_value": series[-1][1],
+            **coverage,
             **outcome.metadata(),
             "calibration_notes": (
                 "No resolved outcomes back this target; confidence is reported LOW "
@@ -578,12 +670,47 @@ async def _forecast_from_series_provider(
     )
 
 
+def _series_coverage_metadata(series: Any, now: datetime) -> dict[str, Any]:
+    """Coverage fields mirrored into forecast metadata (UTP-027).
+
+    ``coverage_through`` mirrors the series end; ``ingestion_watermark``
+    is the provider's newest observed intake stamp, or ``None`` when the
+    provider cannot prove one -- never the current time.
+    """
+    yesterday = now.astimezone(UTC).date() - timedelta(days=1)
+    series_end = series[-1][0] if series else None
+    watermark = getattr(series, "ingestion_watermark", None)
+    coverage_complete = getattr(series, "coverage_complete", None)
+    return {
+        # Providers that cannot prove coverage report "unknown", never a
+        # fabricated complete/incomplete verdict.
+        "coverage_status": (
+            "complete"
+            if coverage_complete is True
+            else "incomplete"
+            if coverage_complete is False
+            else "unknown"
+        ),
+        "coverage_through": (
+            getattr(series, "coverage_through", None) or series_end
+        ).isoformat()
+        if (getattr(series, "coverage_through", None) or series_end) is not None
+        else None,
+        "expected_coverage_through": yesterday.isoformat(),
+        "ingestion_watermark": watermark.isoformat() if watermark is not None else None,
+        "series_start": series[0][0].isoformat() if series else None,
+        "series_end": series_end.isoformat() if series_end is not None else None,
+        "series_points": len(series),
+    }
+
+
 def _insufficient_data_forecast(
     spec: DomainTargetSpec,
     now: datetime,
     *,
     error: Exception,
     intelx_reports: list[IntelXResearchReport] | None = None,
+    extra_metadata: dict[str, Any] | None = None,
 ) -> Forecast:
     """Return a forecast that states it has no numbers, instead of inventing them."""
     reason = f"{type(error).__name__}: {error}"
@@ -612,6 +739,7 @@ def _insufficient_data_forecast(
             "intelx_context_included": bool(intelx_reports),
             "intelx_report_count": len(intelx_reports or []),
             "prediction_is_not_authorization": True,
+            **(extra_metadata or {}),
         },
         calibration_metrics={"error": "insufficient_data", "detail": reason},
     )
