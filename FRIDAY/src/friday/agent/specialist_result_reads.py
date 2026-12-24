@@ -241,7 +241,72 @@ async def _inference(client, base, headers):
     ids = sorted({r["id"].strip() for r in rows})
     models = [x for x in ids if x != "auto"]
     formatted = ", ".join(_safe_text(x, 160) for x in models)
-    return f"Configured model catalogue: {len(models)} distinct model(s) — {formatted or 'none listed'}. " + ("The auto alias is excluded. " if "auto" in ids else "") + "Catalogue membership is not live provider serving proof."
+    summary = f"Configured model catalogue: {len(models)} distinct model(s) — {formatted or 'none listed'}. " + ("The auto alias is excluded. " if "auto" in ids else "") + "Catalogue membership is not live provider serving proof."
+    meta = obj.get("metadata")
+    unknown = "Current active model count is unknown; no provider probe was run."
+    # The original OpenAI-compatible route has only configured IDs; do not
+    # confuse the absence of a new evidence field with zero completions.
+    if meta is None and not any("completion_evidence" in row or "catalogue_evidence" in row for row in rows):
+        return summary + " Recent completed-response observations are unavailable. " + unknown
+
+    def incomplete():
+        return PartialRead(summary + " Recent completed-response evidence is incomplete, inconsistent or expired; no observed serving count is asserted. " + unknown)
+
+    # Validate the typed producer projection independently of its aggregate.
+    scope = "process_local_nonstream_chat_completion"
+    if (not isinstance(meta, dict) or meta.get("catalogue_evidence") != "local_configuration"
+            or "current_active_model_count" not in meta or meta["current_active_model_count"] is not None
+            or meta.get("observation_scope") != scope or type(meta.get("configured_model_count")) is not int
+            or meta["configured_model_count"] != len(models)
+            or type(meta.get("models_with_recent_completed_response")) is not int
+            or type(meta.get("observation_window_seconds")) is not int):
+        raise incomplete()
+    window = meta["observation_window_seconds"]
+    count = meta["models_with_recent_completed_response"]
+    if not 0 < window <= 86400 or not 0 <= count <= len(models):
+        raise incomplete()
+    now = datetime.now(timezone.utc)
+    observations = []
+    seen = set()
+    for row in rows:
+        ident = row["id"]
+        if ident != ident.strip() or ident.lower() in seen:
+            raise incomplete()
+        seen.add(ident.lower())
+        if ident == "auto":
+            if row.get("kind") != "routing_selector" or "completion_evidence" in row:
+                raise incomplete()
+            continue
+        kind = row.get("catalogue_evidence")
+        evidence = row.get("completion_evidence")
+        if (row.get("kind") != "configured_model" or kind not in {"configured_routing_catalogue", "configured_custom_route"}
+                or not isinstance(evidence, dict) or evidence.get("source") != scope
+                or type(evidence.get("window_seconds")) is not int or evidence["window_seconds"] != window
+                or "current_activity" not in evidence or evidence["current_activity"] is not None
+                or "observed_at" not in evidence):
+            raise incomplete()
+        if evidence.get("status") == "unverified":
+            if evidence["observed_at"] is not None:
+                raise incomplete()
+            continue
+        if evidence.get("status") != "recent_completed_response_observed" or kind != "configured_routing_catalogue":
+            raise incomplete()
+        try:
+            at = _strict_observation_time(evidence["observed_at"])
+        except (ReadError, ValueError, TypeError, OverflowError):
+            raise incomplete() from None
+        if not 0 <= (now - at).total_seconds() <= window:
+            raise incomplete()
+        observations.append((ident, at))
+    if "auto" not in seen or len(observations) != count:
+        raise incomplete()
+    hours = window / 3600
+    summary += f" Inference reported {count} of {len(models)} configured model(s) with recent complete non-streaming chat responses in its own process within the past {hours:g} hour(s)."
+    if observations:
+        summary += " Recorded completion timestamps: " + "; ".join(f"{_safe_text(ident, 160)} at {at.isoformat()}" for ident, at in sorted(observations)) + "."
+    else:
+        summary += " No recent completion observations were reported, which is not evidence of provider outage."
+    return summary + " Models without a recorded completion have unverified recent activity; that is not a live availability verdict. " + unknown
 
 
 async def _vyralx_stored(client, base, headers):

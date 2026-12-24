@@ -1,0 +1,165 @@
+name: Reviewed Unicode, signed voice, wallet and completion evidence API/UI artifacts
+on:
+  push:
+    branches: [dot/e4-text-inference-completion-read-20261224]
+permissions:
+  contents: read
+jobs:
+  typed-specialist-reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Isolated synthetic reader regressions
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+          # Standalone fixtures inject provider and HTTP calls; install the real project import dependencies.
+          python -m pytest --noconftest -q --disable-socket --allow-unix-socket tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+
+  owner-http-ingress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Authenticated text ingress and scoped browser evidence regressions
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_semantic_specialist_ingress.py tests/test_owner_read_session.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py
+
+  reviewed-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Actual room and transcript callback regression
+        working-directory: scripts/verification/runtime_audit
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          node voice_transcript_reconcile.cjs ../../../FRIDAY/ui/components/VoiceCall.tsx
+      - name: Existing UI privacy and voice contracts
+        working-directory: FRIDAY/ui
+        run: |
+          npm ci
+          node --experimental-strip-types lib/historyPrivacy.test.ts
+          node lib/legacyHistoryPrivacy.test.mjs
+          node --experimental-strip-types lib/controlSession.test.ts
+          node --experimental-strip-types lib/wire.test.ts
+          node --experimental-strip-types lib/privateSurfaces.test.ts
+          node --test lib/voice-speaker.test.mjs
+          node --test lib/voicePresentation.test.mjs
+          node --experimental-strip-types --test lib/voiceOwnerIssuance.test.ts
+          npx tsc --noEmit
+      - name: Build exact static export
+        working-directory: FRIDAY/ui
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          npm run build
+          test -f out/index.html
+      - name: Package reviewed UI and manifest
+        working-directory: FRIDAY/ui
+        run: |
+          mkdir "$RUNNER_TEMP/voice-review"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess,zipfile
+          root=pathlib.Path("out"); target=pathlib.Path(os.environ["RUNNER_TEMP"])/"voice-review"
+          archive=target/"friday-ui-export.zip"; rows=[]
+          with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  assert not p.is_symlink()
+                  if not p.is_file():continue
+                  rel=p.relative_to(root).as_posix();data=p.read_bytes();z.writestr(rel,data)
+                  rows.append({"path":rel,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+          def git(*args):return subprocess.check_output(["git",*args],text=True).strip()
+          (target/"ui-manifest.json").write_text(json.dumps({"source_revision":git("rev-parse","HEAD"),"git_tree_sha1":git("rev-parse","HEAD:FRIDAY/ui"),"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows},indent=2))
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None and len(z.namelist())==len(rows)==len(set(z.namelist()))
+              for row in rows:assert hashlib.sha256(z.read(row["path"])).hexdigest()==row["sha256"]
+          print("Verified UI files",len(rows))
+          print("UI manifest summary",json.dumps({k:v for k,v in json.loads((target/"ui-manifest.json").read_text()).items() if k!="files"},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-full-specialist-evidence-ui-export
+          path: ${{ runner.temp }}/voice-review/
+          if-no-files-found: error
+          retention-days: 7
+
+  reviewed-api-source:
+    needs: [typed-specialist-reads, owner-http-ingress, reviewed-ui]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 40
+      - name: Package immutable exact API source and rollback manifest
+        run: |
+          mkdir "$RUNNER_TEMP/semantic-api-review"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess,zipfile
+          root="FRIDAY/src/friday"; target=pathlib.Path(os.environ["RUNNER_TEMP"])/"semantic-api-review"
+          def git(*args):return subprocess.check_output(["git",*args])
+          def package(rev,name):
+              archive=target/f"{name}.zip"; rows=[]
+              with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
+                  for line in git("ls-tree","-r",rev,root).decode().splitlines():
+                      head,path=line.split("\t",1);mode,kind,blob=head.split()
+                      assert mode in ("100644","100755") and kind=="blob" and path.startswith(root+"/")
+                      rel=path[len(root)+1:];assert not rel.startswith("/") and ".." not in rel.split("/")
+                      data=git("cat-file","blob",blob)
+                      assert hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()==blob
+                      z.writestr(rel,data)
+                      rows.append({"path":rel,"git_mode":mode,"git_blob_sha1":blob,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None and len(z.namelist())==len(rows)==len(set(z.namelist()))
+                  for row in rows:assert hashlib.sha256(z.read(row["path"])).hexdigest()==row["sha256"]
+              print(name,"verified",len(rows),"files")
+              return {"revision":git("rev-parse",rev).decode().strip(),"git_tree_sha1":git("rev-parse",rev+":"+root).decode().strip(),"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows}
+          manifest={"candidate":package("HEAD","friday-api-source"),"rollback":package("e4e20ca874f23afa7ecdf46cd3ec766af28e7738","friday-api-rollback")}
+          (target/"api-source-manifest.json").write_text(json.dumps(manifest,indent=2))
+          print("API manifest summary",json.dumps({name:{k:v for k,v in record.items() if k!="files"} for name,record in manifest.items()},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-full-specialist-evidence-api-source
+          path: ${{ runner.temp }}/semantic-api-review/
+          if-no-files-found: error
+          retention-days: 7

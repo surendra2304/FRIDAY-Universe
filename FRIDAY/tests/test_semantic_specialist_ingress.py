@@ -214,3 +214,53 @@ def test_real_chat_profit_question_does_not_convert_demo_wallet_to_pnl():
         assert calls == [("GET", "/v1/friday/supervision/demo-snapshot")]
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_real_chat_current_inference_models_never_claims_live_serving():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    at = (now - timedelta(minutes=2)).isoformat()
+    calls = []
+    real = httpx.AsyncClient
+    class CataloguePlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition": "read", "operations": [{"capability_id": "inference.catalogue", "arguments": {}}],
+            }), tool_calls=[])
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        return httpx.Response(200, json={"object": "list", "data": [
+            {"id": "fixture-model", "kind": "configured_model", "catalogue_evidence": "configured_routing_catalogue",
+             "completion_evidence": {"status": "recent_completed_response_observed", "observed_at": at,
+                                     "source": "process_local_nonstream_chat_completion", "window_seconds": 21600,
+                                     "current_activity": None}},
+            {"id": "auto", "kind": "routing_selector"}],
+            "metadata": {"catalogue_evidence": "local_configuration", "configured_model_count": 1,
+                         "models_with_recent_completed_response": 1, "current_active_model_count": None,
+                         "observation_scope": "process_local_nonstream_chat_completion", "observation_window_seconds": 21600}})
+    fleet = SimpleNamespace(inference_url="https://inference.invalid", inference_key="fixture")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=CataloguePlan())), \
+             patch.object(server, "fleet_client", fleet), \
+             patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+            r = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                            json={"message": "How many Inference models are active now?"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["metadata"]["confirmed_read_count"] == 1
+        assert body["metadata"]["action_authorized"] is False
+        assert "1 of 1 configured" in body["reply"]
+        assert "fixture-model at " + at in body["reply"]
+        assert "Current active model count is unknown" in body["reply"]
+        assert calls == [("GET", "/v1/models")]
+    finally:
+        server.app.dependency_overrides.pop(control, None)

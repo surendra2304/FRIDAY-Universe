@@ -182,3 +182,80 @@ async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
         assert "this compares counts only" in reply
         assert "not position identities or verified ledger reconciliation" in reply
         assert "not a profit or reconciliation calculation" in reply
+
+
+def _inference_catalogue_fixture(now, recent=True):
+    window = 21600
+    def row(ident, kind="configured_routing_catalogue", observed=False):
+        return {"id": ident, "kind": "configured_model", "catalogue_evidence": kind,
+                "completion_evidence": {"status": "recent_completed_response_observed" if observed else "unverified",
+                    "observed_at": (now - timedelta(minutes=2)).isoformat() if observed else None,
+                    "source": "process_local_nonstream_chat_completion",
+                    "window_seconds": window, "current_activity": None}}
+    return {"object": "list", "data": [
+        row("fixture-a", observed=recent), row("fixture-b"),
+        row("custom-fixture", "configured_custom_route"), {"id": "auto", "kind": "routing_selector"}],
+        "metadata": {"catalogue_evidence": "local_configuration", "configured_model_count": 3,
+                     "models_with_recent_completed_response": 1 if recent else 0, "current_active_model_count": None,
+                     "observation_scope": "process_local_nonstream_chat_completion", "observation_window_seconds": window}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["legacy", "recent", "zero", "stale", "future", "naive", "count", "source", "current_activity", "custom_recent", "duplicate", "missing_metadata", "missing_utc"])
+async def test_inference_catalogue_distinguishes_configured_observed_current(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    payload = _inference_catalogue_fixture(now, recent=case != "zero")
+    evidence = payload["data"][0]["completion_evidence"]
+    if case == "legacy":
+        payload = {"data": [{"id": "fixture-a"}, {"id": "fixture-b"}, {"id": "auto"}]}
+    elif case == "stale":
+        evidence["observed_at"] = (now - timedelta(hours=7)).isoformat()
+    elif case == "future":
+        evidence["observed_at"] = (now + timedelta(minutes=2)).isoformat()
+    elif case == "naive":
+        evidence["observed_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "count":
+        payload["metadata"]["models_with_recent_completed_response"] = 2
+    elif case == "source":
+        evidence["source"] = "configured_only"
+    elif case == "current_activity":
+        payload["metadata"]["current_active_model_count"] = 3
+    elif case == "custom_recent":
+        payload["data"][0]["catalogue_evidence"] = "configured_custom_route"
+    elif case == "duplicate":
+        payload["data"][1]["id"] = "fixture-a"
+    elif case == "missing_metadata":
+        payload.pop("metadata")
+    elif case == "missing_utc":
+        evidence["observed_at"] = None
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert req.headers.get("X-INFERENCE-API-KEY") == "fixture"
+        return httpx.Response(200, json=payload)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(inference_url="https://inference.invalid", inference_key="fixture")
+    result = await execute_discovered_read_plan(fleet, {"operations": [op("inference.catalogue")]},
+                                                owner_read_authorized=True)
+    assert calls == [("GET", "/v1/models")]
+    reply = result["reply"]
+    assert "Current active model count is unknown" in reply
+    assert "no provider probe was run" in reply
+    if case not in {"legacy", "recent", "zero"}:
+        assert result["metadata"]["confirmed_read_count"] == 0
+        assert "no observed serving count is asserted" in reply
+        assert "Recorded completion timestamps" not in reply
+        assert result["metadata"]["agent_results"]["inference.catalogue"]["partial_evidence"]
+    else:
+        assert result["metadata"]["confirmed_read_count"] == 1
+        if case == "legacy":
+            assert "Recent completed-response observations are unavailable" in reply
+        elif case == "zero":
+            assert "0 of 3 configured" in reply
+            assert "not evidence of provider outage" in reply
+        else:
+            assert "1 of 3 configured" in reply
+            assert "fixture-a at " + evidence["observed_at"] in reply
+            assert "fixture-b at " not in reply
+            assert "past 6 hour(s)" in reply
