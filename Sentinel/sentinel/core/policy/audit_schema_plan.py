@@ -57,6 +57,8 @@ def validate_audit_schema_plan(
 ) -> dict[str, Any]:
     if not isinstance(plan, Mapping):
         return _invalid("invalid_plan:plan_not_mapping")
+    if isinstance(plan.get("version"), bool):
+        return _invalid("invalid_plan:version_bool")
     try:
         json.dumps(plan, sort_keys=True, allow_nan=False)
     except (TypeError, ValueError):
