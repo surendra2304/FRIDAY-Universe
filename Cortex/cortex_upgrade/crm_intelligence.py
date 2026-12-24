@@ -14,6 +14,7 @@ observed timestamp are preserved exactly as received.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Mapping
 
 
@@ -49,9 +50,19 @@ class SubscriptionStore:
         tenant = str(tenant_id or "").strip()
         if not tenant:
             raise CrmIntelligenceRejected("tenant_id is required")
-        cleaned = frozenset(
-            str(t).strip() for t in (topics or []) if str(t).strip()
-        )
+        if isinstance(topics, (str, bytes)) or topics is None:
+            raise CrmIntelligenceRejected(
+                "topics must be a collection of topic strings, "
+                "not a bare string")
+        try:
+            topic_list = list(topics)
+        except TypeError:
+            raise CrmIntelligenceRejected(
+                "topics must be a collection of topic strings")
+        if any(not isinstance(t, str) or not t.strip() for t in topic_list):
+            raise CrmIntelligenceRejected(
+                "every topic must be a non-empty string")
+        cleaned = frozenset(t.strip() for t in topic_list)
         if not cleaned:
             raise CrmIntelligenceRejected(
                 "subscription must name at least one topic; "
@@ -106,6 +117,11 @@ class CrmIntelligenceIntake:
                 f"cited CRM intelligence requires {missing}; "
                 "uncited or undated items are not delivered"
             )
+        try:
+            datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise CrmIntelligenceRejected(
+                "observed_at must be a valid ISO-8601 timestamp")
         return CrmIntelligenceItem(
             event_id=event_id,
             topic=topic,
