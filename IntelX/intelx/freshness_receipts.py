@@ -30,6 +30,60 @@ class FreshnessStore:
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
         self._last_attempted_at = attempted_at
+        source = source.strip() if isinstance(source, str) else source
+        observed_at = observed_at.strip() if isinstance(observed_at, str) else observed_at
+        revision = revision.strip() if isinstance(revision, str) else revision
+        attempted_at = attempted_at.strip() if isinstance(attempted_at, str) else attempted_at
+        def _parse(v):
+            try:
+                from datetime import datetime, timezone
+                p = datetime.fromisoformat(v.replace("Z", "+00:00"))
+                return p if p.tzinfo and p.utcoffset() is not None else None
+            except Exception:
+                return None
+        _obs = _parse(observed_at) if isinstance(observed_at, str) else None
+        _att = _parse(attempted_at) if isinstance(attempted_at, str) else None
+        def _ok(v):
+            if not isinstance(v, str) or not v.strip():
+                return False
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return False
+            return True
+        if not all(_ok(v) for v in
+                   (source, observed_at, revision, attempted_at)):
+            return {
+                "status": "write_rejected",
+                "reason": "empty_or_invalid_fields",
+                "source": source,
+                "source_observed_at": observed_at,
+                "authoring_revision": revision,
+                "last_attempted_processing_at": attempted_at,
+                "last_successfully_persisted_at": self._last_persisted_at,
+                "last_delivered_at": self._last_delivered_at,
+            }
+        if _obs is None or _att is None:
+            return {"status": "write_rejected", "reason": "invalid_timestamp",
+                    "source": source, "source_observed_at": observed_at,
+                    "authoring_revision": revision,
+                    "last_attempted_processing_at": attempted_at,
+                    "last_successfully_persisted_at": self._last_persisted_at,
+                    "last_delivered_at": self._last_delivered_at}
+        if (self._current is not None
+                and _obs < _parse(self._current["source_observed_at"].strip())):
+            # Stale overwrite must not regress the stored current item
+            # while persisted-at advances.
+            return {
+                "status": "write_rejected",
+                "reason": "stale_observation",
+                "source": source,
+                "source_observed_at": observed_at,
+                "authoring_revision": revision,
+                "last_attempted_processing_at": attempted_at,
+                "last_successfully_persisted_at": self._last_persisted_at,
+                "last_delivered_at": self._last_delivered_at,
+            }
         if fail:
             return {
                 "status": "write_failed",
