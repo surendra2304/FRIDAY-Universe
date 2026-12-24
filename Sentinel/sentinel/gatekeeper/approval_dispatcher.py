@@ -367,6 +367,8 @@ class ApprovalDispatcher:
 
     def decide(self, token: str, approve: bool, reason: str = "") -> PendingApproval | None:
         """Record decision (approve or deny) and awaken waiting agent."""
+        if not isinstance(approve, bool):
+            raise ValueError("approve must be bool")
         self._ensure_restored()
         pending = self._pending.get(token)
         if not pending:
@@ -543,7 +545,7 @@ class ApprovalDispatcher:
                 decided_at=(float(record["decided_at"]) if record.get("decided_at") is not None else None),
                 policy_tier=str(record.get("policy_tier") or "OWNER_PROMPT"),
                 policy_category=record.get("policy_category"),
-                notified=bool(record.get("notified")),
+                notified=record.get("notified") is True,
             )
         except (KeyError, TypeError, ValueError):
             return None
