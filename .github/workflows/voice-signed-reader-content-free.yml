@@ -1,0 +1,54 @@
+name: Voice signed reader and content-free diagnostics
+on:
+  push:
+    branches:
+      - dot/voice-signed-reader-content-free-20261224
+    paths:
+      - FRIDAY/src/friday/voice/livekit_worker.py
+      - FRIDAY/src/friday/voice/owner_session.py
+      - FRIDAY/src/friday/voice/owner_voice_reader.py
+      - FRIDAY/tests/test_voice_unverified_call_privacy.py
+      - FRIDAY/tests/test_owner_voice_reader.py
+      - FRIDAY/tests/test_voice_content_free_diagnostics.py
+      - .github/workflows/voice-signed-reader-content-free.yml
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  offline-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install FRIDAY and exact installed worker SDK
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Worker privacy, greeting, language and end-current-call contracts
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_owner_voice_reader.py tests/test_voice_content_free_diagnostics.py tests/test_voice_casual_greeting_language.py tests/test_voice_language_profiles.py tests/test_voice_current_call_end.py
+      - name: Record exact candidate three-file release digests
+        run: |
+          mkdir "$RUNNER_TEMP/voice-privacy-review"
+          cp FRIDAY/src/friday/voice/{livekit_worker,owner_session,owner_voice_reader}.py "$RUNNER_TEMP/voice-privacy-review/"
+          git rev-parse HEAD > "$RUNNER_TEMP/voice-privacy-review/revision.txt"
+          (cd "$RUNNER_TEMP/voice-privacy-review"; sha256sum *.py > sha256.txt; sha256sum -c sha256.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-voice-signed-reader-content-free
+          path: ${{ runner.temp }}/voice-privacy-review/
+          if-no-files-found: error
+          retention-days: 7
