@@ -61,3 +61,11 @@ def test_out_of_root_refused_creates_nothing():
         assert result["stored"] is False
         assert result["reason"] == "out_of_root"
         assert not (Path(tmp) / "escape.py").exists()
+
+
+def test_empty_dot_root_name_refused_typed():
+    with tempfile.TemporaryDirectory() as tmp:
+        store = ArtifactStore(Path(tmp) / "root")
+        for bad in ("", ".", "   ", "./"):
+            result = store.store(bad, b"x")
+            assert result["stored"] is False, bad
