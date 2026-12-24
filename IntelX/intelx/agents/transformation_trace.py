@@ -20,11 +20,43 @@ def _canonical(steps):
                       default=str)
 
 
+def _value_matches_type(value: Any, declared: str) -> bool:
+    if declared == "text":
+        return isinstance(value, str)
+    if declared == "number":
+        import math
+        return (isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and math.isfinite(float(value)))
+    if declared == "boolean":
+        return isinstance(value, bool)
+    if declared == "record":
+        return isinstance(value, dict)
+    if declared == "list":
+        return isinstance(value, list)
+    if declared == "bytes":
+        return isinstance(value, (bytes, bytearray))
+    return False
+
+
 def trace_transformation(steps: Iterable[Mapping[str, Any]]):
-    steps = list(steps or ())
+    if isinstance(steps, (str, bytes, Mapping)) or steps is None:
+        return {"status": "incomplete", "result": None, "digest": None,
+                "steps": [], "reason": "steps_not_a_sequence"}
+    try:
+        steps = list(steps)
+    except TypeError:
+        return {"status": "incomplete", "result": None, "digest": None,
+                "steps": [], "reason": "steps_not_a_sequence"}
     typed = []
     for i, step in enumerate(steps):
+        if not isinstance(step, Mapping):
+            return {"status": "incomplete", "result": None,
+                    "digest": None, "steps": typed,
+                    "reason": f"step_{i}_not_a_mapping"}
         name = step.get("name")
+        if isinstance(name, str):
+            name = name.strip()
         in_type, out_type = step.get("input_type"), step.get("output_type")
         if not name or in_type not in KNOWN_TYPES \
                 or out_type not in KNOWN_TYPES:
@@ -39,6 +71,10 @@ def trace_transformation(steps: Iterable[Mapping[str, Any]]):
             return {"status": "incomplete", "result": None,
                     "digest": None, "steps": typed,
                     "reason": f"step_{i}_missing_output"}
+        if not _value_matches_type(step["output"], out_type):
+            return {"status": "incomplete", "result": None,
+                    "digest": None, "steps": typed,
+                    "reason": f"step_{i}_output_value_type_mismatch"}
         if typed and typed[-1]["output_type"] != in_type:
             return {"status": "incomplete", "result": None,
                     "digest": None, "steps": typed,
@@ -54,6 +90,8 @@ def trace_transformation(steps: Iterable[Mapping[str, Any]]):
 
 
 def verify_digest(trace: Mapping[str, Any]) -> bool:
+    if not isinstance(trace, Mapping):
+        return False
     if trace.get("status") != "complete" or not trace.get("digest"):
         return False
     expected = hashlib.sha256(
