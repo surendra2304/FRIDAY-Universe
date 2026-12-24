@@ -1,0 +1,47 @@
+"""UTP-129: route outcomes by request class, distinct receipts only."""
+
+from app.providers.route_class_report import route_class_report
+
+RECEIPTS = [
+    {"request_id": "s1", "request_class": "simple",
+     "selected_route": "local", "served_route": "local",
+     "fallback": False, "timeout": False,
+     "hops": [{"name": "gateway", "elapsed_ms": 5},
+              {"name": "provider", "elapsed_ms": 50}]},
+    {"request_id": "c1", "request_class": "complex",
+     "selected_route": "primary", "served_route": "fallback",
+     "fallback": True, "timeout": False,
+     "hops": [{"name": "gateway", "elapsed_ms": 5},
+              {"name": "provider", "elapsed_ms": 900}]},
+    {"request_id": "u1", "request_class": "complex",
+     "selected_route": "primary", "served_route": None,
+     "fallback": False, "timeout": True,
+     "hops": [{"name": "gateway", "elapsed_ms": 5},
+              {"name": "provider", "elapsed_ms": 2000}]},
+]
+
+
+def test_per_class_counts_replay_deduped():
+    report = route_class_report(RECEIPTS + [RECEIPTS[0]],
+                                mandatory_hops=["gateway", "provider"])
+    assert report["status"] == "complete"
+    assert report["distinct_receipts"] == 3
+    simple = report["classes"]["simple"]
+    assert simple["denominator"] == 1
+    assert simple["fallback_rate"] == 0
+    complex_ = report["classes"]["complex"]
+    assert complex_["denominator"] == 2
+    assert complex_["fallback_count"] == 1
+    assert complex_["timeout_count"] == 1
+    assert complex_["hop_request_ids"]["provider"] == ["c1", "u1"]
+
+
+def test_missing_hop_or_class_is_incomplete_not_zero():
+    broken = [dict(RECEIPTS[0], hops=[{"name": "gateway", "elapsed_ms": 5}]),
+              {"request_id": "x1", "selected_route": "local",
+               "served_route": "local", "hops": []}]
+    report = route_class_report(broken, mandatory_hops=["gateway", "provider"])
+    assert report["status"] == "incomplete"
+    assert report["classes"]["simple"]["status"] == "incomplete"
+    assert any("missing_hop" in r for r in report["incomplete_reasons"])
+    assert any("missing_class" in r for r in report["incomplete_reasons"])
