@@ -50,3 +50,12 @@ def test_queued_no_ack_retry_no_duplicate_effect():
     retry = channel.send(action_id="a1", channel_id="fixture-channel")
     assert first["status"] == retry["status"] == "unverified"
     assert channel.effects == 1
+
+
+def test_blank_identity_never_delivered():
+    channel = MockNotificationChannel(channel_id="")
+    out = channel.send(action_id=" ", channel_id="")
+    assert out["status"] == "unverified"
+    assert out["reason"] == "invalid_identity"
+    assert out["receipt"] is None
+    assert out["effects"] == 0
