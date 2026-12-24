@@ -106,15 +106,15 @@ def _locate_span(text: str, quote: str) -> tuple[int, int] | None:
 
 
 def _chunk_for_span(chunks: list, start: int, end: int):
-    """Pick the chunk a claim span belongs to: the smallest chunk fully
-    containing the span, else the chunk containing its start."""
-    containing = [c for c in chunks if c.start_char <= start and c.end_char >= end]
-    if containing:
-        return min(containing, key=lambda c: c.end_char - c.start_char)
-    for c in chunks:
-        if c.start_char <= start < c.end_char:
-            return c
-    return chunks[0] if chunks else None
+    """Pick the smallest chunk containing the entire nonempty claim span."""
+    if type(start) is not int or type(end) is not int or not 0 <= start < end:
+        return None
+    containing = [
+        c for c in chunks
+        if type(c.start_char) is int and type(c.end_char) is int
+        and 0 <= c.start_char <= start < end <= c.end_char
+    ]
+    return min(containing, key=lambda c: c.end_char - c.start_char) if containing else None
 
 
 async def _run_counts(session, run_id: str) -> dict:
@@ -268,7 +268,7 @@ async def project_live_run(
                     chunk = _chunk_for_span(chunks, start, end)
                     if chunk is None:
                         report["degradations"].append(
-                            {"kind": "document_has_no_chunks",
+                            {"kind": "quote_not_contained_in_chunk" if chunks else "document_has_no_chunks",
                              "source_url": str(citation.get("source_url") or "")})
                         continue
                     origin = (ClaimOrigin.EXTRACTED
