@@ -172,14 +172,14 @@ class TestSemanticSpecialistPlanner(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("fixture-result" in result["reply"], expected)
 
     async def test_partial_vyralx_evidence_kept_only_with_known_get_receipts(self):
-        for known in (True, False):
+        for endpoint, known in (("/api/analytics/summary", True), ("/api/analytics", False), ("/other", False)):
             async def partial(*args, **kwargs):
                 return {"reply": "stored fixture", "metadata": {
                     "success": False, "specialist_result_confirmed": False, "partial_evidence": True,
                     "request_attempted": True,
-                    "read_endpoints": ["/api/analytics", "/api/analytics/channel-current"],
+                    "read_endpoints": ["/api/analytics/summary", "/api/analytics/channel-current"],
                     "http_receipts": [
-                        {"method": "GET", "endpoint": "/api/analytics" if known else "/other", "http_status": 200},
+                        {"method": "GET", "endpoint": endpoint, "http_status": 200},
                         {"method": "GET", "endpoint": "/api/analytics/channel-current", "http_status": 404},
                     ],
                 }}
