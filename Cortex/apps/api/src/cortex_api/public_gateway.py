@@ -459,7 +459,7 @@ _MISSING_TENANT_IDS = {"", "default", "tenant_default", "system"}
 
 def _explicit_tenant_id(auth: dict[str, Any]) -> str:
     tenant_id = str(auth.get("tenant_id") or "").strip()
-    if tenant_id in _MISSING_TENANT_IDS:
+    if tenant_id.casefold() in _MISSING_TENANT_IDS:
         raise HTTPException(
             status_code=403,
             detail="An explicit tenant identity is required to record or read a call outcome.",
@@ -529,7 +529,10 @@ async def record_call_outcome(
     if occurred_raw:
         try:
             parsed = datetime.fromisoformat(str(occurred_raw).replace("Z", "+00:00"))
-            occurred_at = parsed.isoformat()
+            if parsed.tzinfo is None or parsed.utcoffset() is None or parsed > _utcnow():
+                occurred_at = None
+            else:
+                occurred_at = parsed.isoformat()
         except ValueError:
             occurred_at = None
     values = {"disposition": disposition, "occurred_at": occurred_at, "follow_up_state": follow_up_state}
