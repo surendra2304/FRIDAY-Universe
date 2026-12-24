@@ -1,0 +1,56 @@
+"""UTP-004 fixture: CRM/AI/demo-market events, CRM replayed once."""
+from intelx.research.cited_delivery import CitedResearchRouter
+
+
+def _router():
+    r = CitedResearchRouter()
+    r.subscribe("friday", ["ai", "crm"])
+    r.subscribe("futuris", ["crm", "ai", "demo-market"])
+    r.subscribe("forge", ["demo-market"])
+    return r
+
+
+def _event(eid, topic, **kw):
+    base = {"event_id": eid, "topic": topic, "source": "fixture-feed",
+            "observed_at": 1766620800.0, "correlation_id": f"corr-{eid}",
+            "source_supported": True, "source_available": True,
+            "payload": {"headline": topic}}
+    base.update(kw)
+    return base
+
+
+def test_exactly_once_relevant_consumers_with_citation():
+    r = _router()
+    assert r.ingest(_event("crm-1", "crm"))["delivered_to"] == ["friday", "futuris"]
+    assert r.ingest(_event("ai-1", "ai"))["delivered_to"] == ["friday", "futuris"]
+    assert r.ingest(_event("mkt-1", "demo-market"))["delivered_to"] == ["forge", "futuris"]
+    replay = r.ingest(_event("crm-1", "crm"))
+    assert replay == {"accepted": True, "duplicate": True, "delivered_to": []}
+    ai = r.retrieve("friday", "ai")
+    assert len(ai) == 1
+    assert ai[0]["source"] == "fixture-feed"
+    assert ai[0]["observed_at"] == 1766620800.0
+    assert ai[0]["correlation_id"] == "corr-ai-1"
+    assert [i["event_id"] for i in r.trace("futuris")] == ["crm-1", "ai-1", "mkt-1"]
+    assert [i["event_id"] for i in r.retrieve("forge")] == ["mkt-1"]
+
+
+def test_unsupported_or_unavailable_source_unverified_never_delivered():
+    r = _router()
+    out = r.ingest(_event("bad-1", "ai", source_supported=False))
+    assert out["verified"] is False and out["label"] == "unverified"
+    out = r.ingest(_event("bad-2", "ai", source_available=False))
+    assert out["verified"] is False and out["delivered_to"] == []
+    assert r.retrieve("friday") == []
+    assert [u["event_id"] for u in r.unverified()] == ["bad-1", "bad-2"]
+
+
+def test_malformed_input_typed_rejection_no_crash():
+    r = _router()
+    assert r.ingest([])["reason"] == "invalid_event"
+    assert r.ingest(_event([], "ai"))["reason"] == "invalid_event_id"
+    assert r.ingest(_event("x-1", {}))["reason"] == "invalid_topic"
+    assert r.ingest(_event("x-2", "ai", observed_at=float("nan")))["reason"] == "invalid_observed_at"
+    assert r.ingest(_event("x-3", "ai", observed_at=10**400))["reason"] == "invalid_observed_at"
+    assert r.subscribe([], ["ai"])["reason"] == "invalid_consumer"
+    assert r.subscribe("friday", [[]])["reason"] == "invalid_topics"
