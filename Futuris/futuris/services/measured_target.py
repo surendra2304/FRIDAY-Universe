@@ -1,42 +1,45 @@
-"""Register a measured target without inventing provenance (UTP-123).
-
-Gap this closes: a target could be marked measured with missing
-source/unit metadata, and unavailable observations generated as if
-real.
-
-Here registration requires source label, cadence, units and coverage;
-incomplete metadata is rejected/abstained, never measured. Valid
-results preserve provenance exactly and only known observations are
-returned. Disposable registry, synthetic fixture only.
-"""
-
+"""Register a measured target without inventing provenance (UTP-123)."""
 from __future__ import annotations
-
+import copy, math
 REQUIRED = ("source", "cadence", "units", "coverage")
-
-
+def _s(v):
+    if not isinstance(v, str) or not v.strip():
+        return None
+    try:
+        v.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return v.strip()
 class MeasuredTargetRegistry:
     def __init__(self):
         self._targets = {}
-
     def register(self, *, target_id: str, source=None, cadence=None,
                  units=None, coverage=None, observations=None) -> dict:
-        meta = {"source": source, "cadence": cadence,
-                "units": units, "coverage": coverage}
+        tid = _s(target_id)
+        meta = {k: _s(v) for k, v in {"source": source, "cadence": cadence, "units": units, "coverage": coverage}.items()}
         missing = [k for k in REQUIRED if not meta[k]]
-        if missing:
-            return {"status": "rejected_incomplete_metadata",
-                    "target_id": target_id, "missing": missing,
-                    "measured": False, "abstained": True}
-        record = {"target_id": target_id, **meta,
-                  "observations": list(observations or []),
-                  "measured": True}
-        self._targets[target_id] = record
-        return {"status": "registered", **record, "abstained": False}
-
+        if tid is None or missing:
+            return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": missing or ["target_id"], "measured": False, "abstained": True}
+        if tid in self._targets:
+            return {"status": "rejected_duplicate", "target_id": tid, "measured": False, "abstained": True}
+        if observations is not None and not isinstance(observations, (list, tuple)):
+            return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
+        obs = []
+        for v in observations or []:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
+            try:
+                if not math.isfinite(float(v)):
+                    return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
+            except OverflowError:
+                return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
+            obs.append(v)
+        record = {"target_id": tid, **meta, "observations": obs, "measured": True}
+        self._targets[tid] = record
+        return {"status": "registered", **copy.deepcopy(record), "abstained": False}
     def request(self, target_id: str) -> dict:
-        record = self._targets.get(target_id)
+        tid = _s(target_id)
+        record = self._targets.get(tid) if tid else None
         if record is None:
-            return {"status": "unavailable", "target_id": target_id,
-                    "measured": False, "observations": []}
-        return {"status": "ok", **record}
+            return {"status": "unavailable", "target_id": tid, "measured": False, "observations": []}
+        return {"status": "ok", **copy.deepcopy(record)}
