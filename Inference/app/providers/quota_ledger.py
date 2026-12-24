@@ -134,8 +134,26 @@ def _new_bucket() -> dict[str, Any]:
 class QuotaLedger:
     """Thread-safe in-memory ledger + append-only JSONL persistence."""
 
-    def __init__(self, ledger_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        ledger_dir: Path | None = None,
+        daily_limits: dict[str, int] | None = None,
+        warn_fraction: float | None = None,
+    ) -> None:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
+        # UTP-034: declared daily caps are configurable per provider so a
+        # fixture (or an operator) can enforce e.g. cap 10 / warn at 80%
+        # without spending real quota. Gemini keeps its declared default;
+        # providers with no entry here have no declared limit and are
+        # never capped by invention.
+        self._daily_limits: dict[str, int] = {"gemini": GEMINI_DAILY_REQUEST_LIMIT}
+        for provider, limit in (daily_limits or {}).items():
+            if limit is not None and int(limit) > 0:
+                self._daily_limits[str(provider).lower().strip()] = int(limit)
+        self._warn_fraction = (
+            WARN_FRACTION if warn_fraction is None
+            else min(1.0, max(0.0, float(warn_fraction)))
+        )
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
         self._daily: dict[tuple[str, str, str, str], dict[str, Any]] = {}
@@ -194,7 +212,7 @@ class QuotaLedger:
             bucket["successes"] += 1
         elif outcome == "rate_limited":
             bucket["rate_limited"] += 1
-            if provider == "gemini":
+            if provider in self._daily_limits:
                 # A 429 against a daily-limited bucket is the provider
                 # declaring the day over for this key+model, whatever our
                 # count says. The provider's verdict outranks the count.
@@ -301,13 +319,89 @@ class QuotaLedger:
     # ------------------------------------------------------------------
     # state computation
     # ------------------------------------------------------------------
-    @staticmethod
-    def _gemini_bucket_state(bucket: dict[str, Any]) -> str:
-        if bucket["exhausted_by_provider_429"] or bucket["requests"] >= GEMINI_DAILY_REQUEST_LIMIT:
+    def _bucket_state(self, provider: str, bucket: dict[str, Any]) -> str:
+        limit = self._daily_limits.get(provider)
+        if limit is None:
+            return "no_declared_limit"
+        if bucket["exhausted_by_provider_429"] or bucket["requests"] >= limit:
             return "exhausted"
-        if bucket["requests"] >= WARN_FRACTION * GEMINI_DAILY_REQUEST_LIMIT:
+        if bucket["requests"] >= self._warn_fraction * limit:
             return "warning"
         return "ok"
+
+    def _gemini_bucket_state(self, bucket: dict[str, Any]) -> str:
+        return self._bucket_state("gemini", bucket)
+
+    def admission(
+        self,
+        *,
+        provider: str,
+        model: str | None = None,
+        api_key: str | None = None,
+        key_fp: str | None = None,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        """Pre-call quota admission for one provider bucket (UTP-034).
+
+        Returns allowed=False with status_code 429 when the configured
+        daily cap for this provider/model/key bucket is already reached,
+        so the caller must not reach the provider at all. Providers with
+        no declared limit are always admitted. The reset boundary is the
+        next Pacific midnight and is never claimed before it arrives.
+        """
+        when = time.time() if now is None else float(now)
+        prov = (provider or "unknown").lower().strip()
+        limit = self._daily_limits.get(prov)
+        reset_ts = next_reset_ts(when)
+        base: dict[str, Any] = {
+            "provider": prov,
+            "model": model or "unknown",
+            "limit_requests_per_day": limit,
+            "warning_fraction": self._warn_fraction,
+            "window_reset_utc": _iso_utc(reset_ts),
+            "seconds_to_reset": int(reset_ts - when),
+        }
+        if limit is None:
+            state = (
+                "unmetered" if prov in UNMETERED_PROVIDERS
+                else "unproven_free_tier" if prov in UNPROVEN_FREE_TIER_PROVIDERS
+                else "no_declared_limit"
+            )
+            return {**base, "allowed": True, "status_code": 200, "state": state,
+                    "used": None, "warning": False}
+        fp = key_fp if key_fp is not None else key_fingerprint(api_key)
+        with self._lock:
+            self._prune(when)
+            if fp is not None:
+                key = (prov, fp, model or "unknown", pacific_date(when))
+                bucket = dict(self._daily.get(key) or _new_bucket())
+            else:
+                # Fleet view (gateway pre-call check, key not yet chosen):
+                # admitted while any key bucket for this provider/model is
+                # under its cap; refused only when every seen bucket is
+                # exhausted. No buckets yet means nothing spent.
+                buckets = [
+                    dict(b) for (p, _fp, m, d), b in self._daily.items()
+                    if p == prov and m == (model or "unknown") and d == pacific_date(when)
+                ]
+                if not buckets:
+                    bucket = _new_bucket()
+                elif all(self._bucket_state(prov, b) == "exhausted" for b in buckets):
+                    bucket = max(buckets, key=lambda b: b["requests"])
+                else:
+                    live = [b for b in buckets if self._bucket_state(prov, b) != "exhausted"]
+                    bucket = max(live, key=lambda b: b["requests"])
+        state = self._bucket_state(prov, bucket)
+        allowed = state != "exhausted"
+        return {
+            **base,
+            "allowed": allowed,
+            "status_code": 200 if allowed else 429,
+            "state": state,
+            "used": bucket["requests"],
+            "warning": state in ("warning", "exhausted"),
+            "exhausted_by_provider_429": bucket["exhausted_by_provider_429"],
+        }
 
     def _groq_rolling(self, now: float) -> dict[str, Any]:
         cutoff = now - 60.0
@@ -315,7 +409,7 @@ class QuotaLedger:
         measured = [tok for _, tok in window if tok is not None]
         tokens = sum(measured)
         fraction = (tokens / GROQ_FLEET_TPM_LIMIT) if GROQ_FLEET_TPM_LIMIT > 0 else 0.0
-        state = "exhausted" if fraction >= 1.0 else "warning" if fraction >= WARN_FRACTION else "ok"
+        state = "exhausted" if fraction >= 1.0 else "warning" if fraction >= self._warn_fraction else "ok"
         return {
             "measured_tokens": tokens,
             "limit_tokens_per_minute": GROQ_FLEET_TPM_LIMIT,
@@ -366,15 +460,16 @@ class QuotaLedger:
                 "first_seen_utc": _iso_utc(b["first_ts"]) if b["first_ts"] else None,
                 "last_seen_utc": _iso_utc(b["last_ts"]) if b["last_ts"] else None,
             }
-            if provider == "gemini":
-                state = self._gemini_bucket_state(b)
-                row["limit_requests_per_day"] = GEMINI_DAILY_REQUEST_LIMIT
-                row["used_fraction"] = round(b["requests"] / GEMINI_DAILY_REQUEST_LIMIT, 4)
+            if provider in self._daily_limits:
+                limit = self._daily_limits[provider]
+                state = self._bucket_state(provider, b)
+                row["limit_requests_per_day"] = limit
+                row["used_fraction"] = round(b["requests"] / limit, 4)
                 row["state"] = state
                 row["exhausted_by_provider_429"] = b["exhausted_by_provider_429"]
                 if state != "ok":
                     warnings.append(
-                        f"gemini key {key_fp} model {model}: {b['requests']}/{GEMINI_DAILY_REQUEST_LIMIT} "
+                        f"{provider} key {key_fp} model {model}: {b['requests']}/{limit} "
                         f"requests today — {state.upper()}"
                         + (" (provider returned 429)" if b["exhausted_by_provider_429"] else "")
                         + f"; window resets {_iso_utc(reset_ts)}"
@@ -383,7 +478,7 @@ class QuotaLedger:
 
         for provider, entry in providers.items():
             entry["daily_buckets"].sort(key=lambda r: -r["requests"])
-            if provider == "gemini":
+            if provider in self._daily_limits:
                 # Fleet state: a model is exhausted when EVERY key bucket
                 # for it is exhausted; the provider is exhausted only when
                 # every model is — FRIDAY goes answerless at that point,
@@ -459,7 +554,8 @@ class QuotaLedger:
                 ),
                 "groq_fleet_tokens_per_minute": GROQ_FLEET_TPM_LIMIT,
                 "groq_basis": "operator-observed fleet-wide ceiling across all Groq keys, rolling 60 seconds",
-                "warning_fraction": WARN_FRACTION,
+                "warning_fraction": self._warn_fraction,
+                "daily_limits": dict(self._daily_limits),
             },
             "providers": providers,
             "warnings": warnings,
