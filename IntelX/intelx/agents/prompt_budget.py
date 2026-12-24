@@ -39,7 +39,14 @@ def build_synthesis_prompt(
     absent, a typed limited result is returned and no evidence is
     silently dropped to make it fit.
     """
-    rows = list(excerpts or ())
+    if excerpts is None or isinstance(excerpts, (str, bytes, Mapping)):
+        return _limited("no_evidence_excerpts",
+                        limit=configured_limit, length=0)
+    try:
+        rows = list(excerpts)
+    except TypeError:
+        return _limited("malformed_excerpts",
+                        limit=configured_limit, length=0)
     if not rows:
         return _limited("no_evidence_excerpts",
                         limit=configured_limit, length=0)
@@ -89,6 +96,9 @@ def synthesis_receipt(result: Mapping[str, Any], *,
     """Answer receipt: failed synthesis is typed, never a success."""
     if result.get("status") != "accepted":
         return {"status": "limited", "reason": result.get("reason"),
+                "provenance": [], "supported_claims_linked": False}
+    if type(synthesis_ok) is not bool:
+        return {"status": "limited", "reason": "invalid_synthesis_ok",
                 "provenance": [], "supported_claims_linked": False}
     if not synthesis_ok:
         return {"status": "synthesis_failed",
