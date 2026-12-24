@@ -42,7 +42,12 @@ def test_forge_v1_task_execute_ping_is_not_404():
     assert body["task_id"] == "task_api_001"
     assert body["target_agent"] == "forge"
     assert body["status"] == "SUCCESS"
-    assert body["result"]["engine_status"] == "ONLINE"
+    # A response to the ping establishes API responsiveness, not a live worker.
+    assert body["result"]["engine_status"] == "API_RESPONDED"
+    assert body["result"]["worker_progress_verified"] is False
+    assert body["result"]["recent_stored_task_count"] == 0
+    assert body["receipt"]["verification_evidence"]["engine_status"] == "API_RESPONDED"
+    assert "not establish progress" in body["summary"]
 
 
 def test_forge_v1_task_execute_accepts_fleet_wire_shape():
@@ -76,4 +81,9 @@ def test_forge_v1_task_execute_accepts_fleet_wire_shape():
     assert body["task_id"] == "task_frg_002_fleet"
     assert body["target_agent"] == "forge"
     assert body["status"] == "SUCCESS"
-    assert body["result"]["engine_status"] == "ONLINE"
+    # A response to the ping establishes API responsiveness, not a live worker.
+    assert body["result"]["engine_status"] == "API_RESPONDED"
+    assert body["result"]["worker_progress_verified"] is False
+    assert body["result"]["recent_stored_task_count"] == 0
+    assert body["receipt"]["verification_evidence"]["engine_status"] == "API_RESPONDED"
+    assert "not establish progress" in body["summary"]
