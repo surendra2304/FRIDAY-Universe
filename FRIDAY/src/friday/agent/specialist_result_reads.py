@@ -913,11 +913,13 @@ async def _forge(client, base, headers):
 
 async def _sentinel(client, base, headers):
     obj = await _get_json(client, base, "/api/v1/findings/summary", headers, {"status":"open"})
-    if (not isinstance(obj,dict) or obj.get("status") != "open" or obj.get("source") not in {"oracle","memory"}
+    fields = {"status", "source", "assessment_run", "count", "task_id", "severity", "observed_at"}
+    if (not isinstance(obj, dict) or set(obj) != fields
+            or obj.get("status") != "open" or obj.get("source") not in {"oracle", "memory"}
             or obj.get("assessment_run") is not False or type(obj.get("count")) is not int or obj["count"] < 0
             or obj.get("task_id") is not None or obj.get("severity") is not None):
         raise ReadError("stored open-finding count evidence invalid")
-    at = _time(obj.get("observed_at"))
+    at = _stored_observation_time(obj.get("observed_at"))
     source = "Oracle stored records" if obj["source"] == "oracle" else "process-local memory (not durable)"
     return f"Sentinel {source}: {obj['count']} stored open finding(s), observed {at.isoformat()}. No assessment was run; a zero count is not proof there are no vulnerabilities."
 
@@ -1013,6 +1015,10 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
         if peer == "forge" and (not isinstance(key, str) or len(key) < 32
                 or not key.isascii() or key.strip() != key):
             raise ReadError("dedicated Forge service credential not configured")
+        if peer == "sentinel" and (not isinstance(key, str) or len(key) < 32
+                or not key.isascii() or key.strip() != key
+                or any(ord(ch) < 33 or ord(ch) > 126 for ch in key)):
+            raise ReadError("dedicated Sentinel service credential not configured")
         headers = {auth[peer]: ("Bearer " + key if peer in {"intelx", "memora", "forge"} else key)} if key else {}
         if peer == "memora":
             headers["X-Agent-Name"] = "friday"

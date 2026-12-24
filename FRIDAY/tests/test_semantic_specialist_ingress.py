@@ -537,3 +537,59 @@ def test_real_chat_futuris_uses_dedicated_owner_read_and_rejects_future_results(
             assert "dedicated-fixture" not in body["reply"] and "generic-fixture" not in body["reply"]
         finally:
             server.app.dependency_overrides.pop(control,None)
+
+
+def test_real_chat_sentinel_requires_verified_unscoped_timestamp_and_credential():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    key = "synthetic-sentinel-service-read-only-123456789"
+    real = httpx.AsyncClient
+    class SentinelPlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition": "read", "operations": [{"capability_id": "sentinel.open_findings", "arguments": {}}],
+            }), tool_calls=[])
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        for case in ("valid", "naive", "future", "missing_selector", "missing_key", "outage"):
+            calls = []
+            payload = {"status":"open","source":"oracle","count":3,"assessment_run":False,
+                       "task_id":None,"severity":None,"observed_at":now.isoformat()}
+            if case == "naive":
+                payload["observed_at"] = now.replace(tzinfo=None).isoformat()
+            elif case == "future":
+                payload["observed_at"] = (now+timedelta(days=1)).isoformat()
+            elif case == "missing_selector":
+                payload.pop("task_id")
+            def handler(req):
+                calls.append((req.method, req.url.path))
+                assert dict(req.url.params) == {"status":"open"}
+                assert req.headers["X-API-Key"] == key
+                return httpx.Response(503 if case=="outage" else 200, json=payload)
+            fleet = SimpleNamespace(sentinel_url="https://sentinel.invalid", sentinel_key="" if case=="missing_key" else key)
+            with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+                 patch.object(server, "_origin_allowed", return_value=True), \
+                 patch.object(server, "_control_secret_is_usable", return_value=True), \
+                 patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+                 patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+                 patch.object(server, "agent", SimpleNamespace(llm=SentinelPlan())), \
+                 patch.object(server, "fleet_client", fleet), \
+                 patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+                r = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                                json={"message":"How many open security findings has Sentinel recorded?"})
+            assert r.status_code == 200, r.text
+            body = r.json()
+            assert body["metadata"]["confirmed_read_count"] == int(case=="valid")
+            assert body["metadata"]["action_authorized"] is False
+            assert calls == ([] if case=="missing_key" else [("GET","/api/v1/findings/summary")])
+            if case=="valid":
+                assert "3 stored open finding(s)" in body["reply"]
+                assert "No assessment was run" in body["reply"]
+            else:
+                assert "stored open finding(s)" not in body["reply"]
+                assert "No new task was dispatched" in body["reply"]
+    finally:
+        server.app.dependency_overrides.pop(control, None)

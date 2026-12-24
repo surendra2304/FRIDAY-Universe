@@ -843,3 +843,82 @@ def test_cortex_history_has_no_caller_scope_override_and_no_duplicate_peer():
                        [op("cortex.historical_counts"),op("cortex.property_registry")]):
         with pytest.raises(InvalidReadPlan):
             validate_read_plan({"operations":operations})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "oracle", "memory", "zero", "offset", "naive", "future", "malformed", "missing_time",
+    "missing_selector", "scoped", "extra_field", "wrong_source", "wrong_status", "bool_count",
+    "negative_count", "assessment", "missing_key", "short_key", "malformed_key",
+    "denied", "unavailable",
+])
+async def test_sentinel_open_findings_contract_exact_timestamp_and_read_scope(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    key = "synthetic-sentinel-service-read-only-123456789"
+    payload = {"status": "open", "source": "oracle", "assessment_run": False, "count": 4,
+               "task_id": None, "severity": None, "observed_at": now.isoformat()}
+    if case == "memory":
+        payload["source"] = "memory"
+    elif case == "zero":
+        payload["count"] = 0
+    elif case == "offset":
+        payload["observed_at"] = now.astimezone(timezone(timedelta(hours=5, minutes=30))).isoformat()
+    elif case == "naive":
+        payload["observed_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "future":
+        payload["observed_at"] = (now+timedelta(days=1)).isoformat()
+    elif case == "malformed":
+        payload["observed_at"] = "not-a-timestamp"
+    elif case == "missing_time":
+        payload.pop("observed_at")
+    elif case == "missing_selector":
+        payload.pop("severity")
+    elif case == "scoped":
+        payload["task_id"] = "fixture-task"
+    elif case == "extra_field":
+        payload["raw_findings"] = ["private synthetic detail"]
+    elif case == "wrong_source":
+        payload["source"] = "live_scan"
+    elif case == "wrong_status":
+        payload["status"] = "all"
+    elif case == "bool_count":
+        payload["count"] = True
+    elif case == "negative_count":
+        payload["count"] = -1
+    elif case == "assessment":
+        payload["assessment_run"] = True
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert dict(req.url.params) == {"status": "open"}
+        assert req.headers["X-API-Key"] == key
+        status = 403 if case == "denied" else 503 if case == "unavailable" else 200
+        return httpx.Response(status, json=payload)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    settings_key = "" if case == "missing_key" else "fixture" if case == "short_key" else key+"\n" if case == "malformed_key" else key
+    fleet = SimpleNamespace(sentinel_url="https://sentinel.invalid", sentinel_key=settings_key)
+    result = await execute_discovered_read_plan(fleet, {"operations": [op("sentinel.open_findings")]}, owner_read_authorized=True)
+    assert calls == ([] if case in {"missing_key", "short_key", "malformed_key"} else [( "GET", "/api/v1/findings/summary")])
+    reply = result["reply"]
+    status = result["metadata"]["agent_results"]["sentinel.open_findings"]
+    confirmed = case in {"oracle", "memory", "zero", "offset"}
+    assert result["metadata"]["confirmed_read_count"] == int(confirmed)
+    assert status["confirmed"] is confirmed and not status["partial_evidence"]
+    assert result["metadata"]["read_only"] is True and result["metadata"]["automatic_retry"] is False
+    assert status["request_attempted"] is bool(calls)
+    assert len(status["http_receipts"]) == len(calls)
+    assert key not in reply and "private synthetic detail" not in reply
+    if confirmed:
+        assert f"{payload['count']} stored open finding(s)" in reply
+        assert now.isoformat() in reply
+        assert "No assessment was run" in reply and "zero count is not proof" in reply
+        if case == "memory":
+            assert "process-local memory (not durable)" in reply
+        else:
+            assert "Oracle stored records" in reply
+    else:
+        assert "No new task was dispatched" in reply
+        assert "stored open finding(s)" not in reply
+        if case in {"denied", "unavailable"}:
+            assert f"HTTP {403 if case=='denied' else 503}" in reply
