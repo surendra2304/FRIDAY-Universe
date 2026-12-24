@@ -694,6 +694,12 @@ async def _futuris(client, base, headers):
     if est == "recorded":
         lines.append(f"Absolute error: {_display_value(evaluation.get('abs_error'))}; interval hit: {_display_value(evaluation.get('interval_hit'))}; score evidence class: {_display_value(evaluation.get('evidence_class'))}.")
     lines.append("Stored prediction only. No forecast was created and this is not authorization for an action.")
+    if rst in {"missing", "inconsistent"} or est == "inconsistent":
+        if rst in {"missing", "inconsistent"}:
+            lines.append("Resolution evidence is unavailable or inconsistent; no recorded outcome is asserted.")
+        if est == "inconsistent":
+            lines.append("Score evidence is inconsistent; no verified score is asserted.")
+        raise PartialRead("\n".join(lines))
     return "\n".join(lines)
 
 
