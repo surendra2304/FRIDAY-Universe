@@ -1,0 +1,25 @@
+name: Stratex stored ledger replay evidence review
+on:
+  push:
+    branches: [dot/stratex-ledger-replay-evidence-review-20261224]
+permissions:
+  contents: read
+jobs:
+  ledger-evidence-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Stratex
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket fastapi
+      - name: Bounded fixture-only owner receipts plus writer/scorecard contract
+        run: python -m pytest -q --disable-socket --allow-unix-socket tests/test_demo_snapshot_read.py tests/test_demo_account_producer.py tests/test_supervision_portfolio_evidence.py tests/test_daemon_scorecard_provenance.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_paper_snapshot_recovery.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead tests/test_fwd003_forward_test_lane.py::test_rd3_additions_do_not_expand_the_executable_lane tests/test_fwd003_forward_test_lane.py::test_non_tradable_lane_registrations_are_nulled_not_counted tests/test_measurement_phase2.py tests/test_snapshot_fill_ledger.py
