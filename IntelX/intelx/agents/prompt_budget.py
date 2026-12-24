@@ -46,6 +46,9 @@ def build_synthesis_prompt(
     parts = []
     provenance = []
     for row in rows:
+        if not isinstance(row, Mapping):
+            return _limited("malformed_excerpt_row",
+                            limit=configured_limit, length=0)
         text = str(row.get("text") or "").strip()
         source = str(row.get("source") or "").strip()
         if not text or not source:
