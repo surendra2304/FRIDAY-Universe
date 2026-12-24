@@ -79,6 +79,57 @@ def _upload_checkpoint_path(publish_job_id: int, *, create_parent: bool = False)
     return path
 
 
+def _upload_recovery_checkpoint_lexical(publish_job_id: int, *, session: bool = False) -> Path:
+    if type(publish_job_id) is not int or publish_job_id < 1:
+        raise ValueError("Invalid publish job identity")
+    settings = get_settings()
+    token_path = Path(
+        getattr(settings, "youtube_token_file", Path("./data/secrets/youtube-token.json"))
+    ).resolve()
+    suffix = ".session.json" if session else ".json"
+    return token_path.parent / "upload-checkpoints" / f"{publish_job_id}{suffix}"
+
+
+def upload_recovery_checkpoint_present(publish_job_id: int, *, session: bool = False) -> bool:
+    """Conservative presence probe for manual reconciliation.
+
+    An unreadable, malformed or symlinked receipt must not be treated as absent.
+    """
+    try:
+        _upload_recovery_checkpoint_lexical(publish_job_id, session=session).lstat()
+        return True
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, RuntimeError):
+        return True
+
+
+def _unique_receipt_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate receipt key")
+        result[key] = value
+    return result
+
+
+def _read_private_success_receipt(publish_job_id: int):
+    path = _upload_recovery_checkpoint_lexical(publish_job_id)
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode) or before.st_size > 8192:
+        raise ValueError("Invalid receipt file")
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(descriptor, "rb") as handle:
+        opened = os.fstat(handle.fileno())
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise ValueError("Changed receipt identity")
+        raw = handle.read(8193)
+        after = os.fstat(handle.fileno())
+        if len(raw) > 8192 or (opened.st_size, opened.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise ValueError("Changed receipt bytes")
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_receipt_object)
+
+
 def _valid_video_id(value: object) -> bool:
     return (
         isinstance(value, str)
@@ -121,10 +172,8 @@ def load_upload_success_checkpoint(publish_job_id: int, upload_attempt: int) -> 
     ):
         return None
     try:
-        payload = json.loads(
-            _upload_checkpoint_path(publish_job_id).read_text(encoding="utf-8")
-        )
-    except (OSError, ValueError, TypeError):
+        payload = _read_private_success_receipt(publish_job_id)
+    except (OSError, ValueError, TypeError, RecursionError, RuntimeError):
         return None
     if not isinstance(payload, dict):
         return None
@@ -137,6 +186,12 @@ def load_upload_success_checkpoint(publish_job_id: int, upload_attempt: int) -> 
         or payload.get("upload_attempt") != upload_attempt
         or not _valid_video_id(payload.get("video_id"))
     ):
+        return None
+    try:
+        recorded = datetime.fromisoformat(payload["recorded_at"])
+        if recorded.tzinfo is None or recorded.utcoffset() is None:
+            return None
+    except (KeyError, TypeError, ValueError):
         return None
     return str(payload["video_id"])
 

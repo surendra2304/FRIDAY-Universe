@@ -51,8 +51,10 @@ from app.services.thumbnail import extract_thumbnail
 from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
-from app.services.youtube import (clear_upload_session_checkpoint, clear_upload_success_checkpoint,
-                                  _hash_render_identity, _verified_media_snapshot)
+from app.services.youtube import (
+    load_upload_success_checkpoint, upload_recovery_checkpoint_present,
+    _hash_render_identity, _verified_media_snapshot,
+)
 from app.services.pexels import import_video_file, search_videos
 from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
@@ -1842,43 +1844,69 @@ def resolve_uncertain_publish(
     payload: PublishResolutionRequest,
     db: Session = Depends(get_db),
 ):
-    """Reconcile a worker crash that occurred during a remote upload."""
+    """Resolve an uncertain upload only from matching evidence or explicit attestation."""
     job = db.get(PublishJob, job_id)
     if job is None:
         raise HTTPException(404, "Publish job not found")
     if job.status != "uncertain":
         raise HTTPException(409, "Only uncertain uploads can be resolved")
+    if type(job.attempts) is not int or job.attempts < 1:
+        raise HTTPException(409, "Upload attempt identity is unconfirmed")
+
+    # A missing or malformed success receipt is not proof of remote failure.
+    receipt_video_id = load_upload_success_checkpoint(job.id, job.attempts)
+    success_present = upload_recovery_checkpoint_present(job.id)
+    existing_video_id = job.youtube_video_id or ""
+    now = utcnow()
     if payload.decision == "uploaded":
-        job.status = "uploaded"
-        job.youtube_video_id = payload.youtube_video_id.strip()
-        job.error = ""
-        job.completed_at = utcnow()
-        job.updated_at = utcnow()
-        db.commit()
-        clear_upload_success_checkpoint(job.id)
-        clear_upload_session_checkpoint(job.id)
-        return {
-            "job_id": job.id,
-            "status": job.status,
-            "youtube_video_id": job.youtube_video_id,
-            "message": "Upload reconciled; metrics can be refreshed later",
+        declared_id = payload.youtube_video_id.strip()
+        if not receipt_video_id or receipt_video_id != declared_id or (
+            existing_video_id and existing_video_id != receipt_video_id
+        ):
+            raise HTTPException(409, "No matching job-and-attempt provider success receipt; upload remains uncertain")
+        values = {
+            "status": "uploaded", "youtube_video_id": receipt_video_id,
+            "error": "", "completed_at": now, "updated_at": now,
         }
-    # The operator has confirmed the remote upload did not create a video.
-    # Require another explicit approval before the worker performs a new upload.
-    job.status = "pending_approval"
-    job.error = ""
-    job.youtube_video_id = ""
-    job.approved_at = None
-    job.completed_at = None
-    job.updated_at = utcnow()
+        basis = "recorded_provider_success_receipt"
+        message = "Upload reconciled from matching recorded provider receipt; not a fresh provider check"
+    else:
+        if receipt_video_id or success_present or existing_video_id:
+            raise HTTPException(409, "Existing or unverified success evidence must be reconciled; upload remains uncertain")
+        if upload_recovery_checkpoint_present(job.id, session=True):
+            raise HTTPException(
+                409, "Prior resumable session evidence retained; retry blocked pending separate reviewed retirement"
+            )
+        values = {
+            "status": "pending_approval", "youtube_video_id": "",
+            "error": "Operator declared not uploaded; provider outcome not independently verified.",
+            "approved_at": None, "completed_at": None, "updated_at": now,
+        }
+        basis = "operator_declared_not_uploaded"
+        message = "Operator declared not uploaded; another explicit review is required before any retry"
+
+    # Bind transition to the exact observed uncertain attempt and provider ID.
+    result = db.execute(
+        update(PublishJob)
+        .where(PublishJob.id == job.id, PublishJob.status == "uncertain",
+               PublishJob.attempts == job.attempts,
+               PublishJob.youtube_video_id == job.youtube_video_id)
+        .values(**values)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "Publish job changed during reconciliation; refresh before retrying")
     db.commit()
-    clear_upload_success_checkpoint(job.id)
-    clear_upload_session_checkpoint(job.id)
+    # Preserve existing receipt/session evidence. No implicit checkpoint deletion.
     return {
         "job_id": job.id,
-        "status": job.status,
-        "message": "Reconciled as not uploaded; review and approve again to retry",
+        "status": values["status"],
+        "youtube_video_id": values["youtube_video_id"],
+        "resolution_basis": basis,
+        "fresh_provider_verification": False,
+        "message": message,
     }
+
 
 
 def _agent_task_summary(task: AgentTask) -> dict:
