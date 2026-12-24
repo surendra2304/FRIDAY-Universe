@@ -78,6 +78,15 @@ class HardenedGateway:
         produced under (TASK-INF-006)."""
         if not request.cacheable or request.stream:
             return None
+        if not str(request.tenant_id or "").strip():
+            # UTP-025: missing tenant context fails closed. Without this,
+            # cacheable requests with no tenant identity would share one
+            # cache namespace and could be served another caller's entry.
+            raise ValueError(
+                "tenant_id is required for cacheable requests: "
+                "missing tenant context fails closed instead of "
+                "selecting a shared cache entry"
+            )
         prompt_text = " ".join(
             m.content for m in request.messages if isinstance(m.content, str)
         )
