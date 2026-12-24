@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from app.api.tasks import (
     _schedule_execution,
     execute_task_cancellation,
+    execution_queue_status,
+    get_execution_evidence,
     get_orchestrator,
     get_state_store,
 )
@@ -195,13 +197,24 @@ async def delegate_task(
         if action in ("status", "health", "ping"):
             tasks = await store.list_tasks(limit=5)
             lat = int((time.time() - t0) * 1000)
-            result_body = {"active_tasks": len(tasks), "engine_status": "ONLINE"}
+            queue = await execution_queue_status()
+            result_body = {
+                "active_tasks": queue["running_count"],
+                "queued_tasks": queue["waiting_count"],
+                "recent_stored_task_count": len(tasks),
+                "engine_status": "API_RESPONDED",
+                "execution_evidence_source": queue["evidence_source"],
+                "worker_progress_verified": False,
+                "observed_at": queue["observed_at"],
+            }
             return TaskResultModel(
                 task_id=envelope.task_id,
                 target_agent="forge",
                 status="SUCCESS",
                 result=result_body,
-                summary=f"Forge SWE engine online, {len(tasks)} recent tasks in queue",
+                summary=(f"Forge API responded; {queue['running_count']} local slot holders, "
+                         f"{queue['waiting_count']} queued runners, {len(tasks)} recent stored records. "
+                         "Local runner evidence does not establish progress."),
                 execution_time_ms=lat,
                 receipt=_forge_receipt(
                     requested_action=action,
@@ -209,8 +222,9 @@ async def delegate_task(
                     verification_evidence={
                         "source": "forge.api.v1.forge.delegate",
                         "task_id": envelope.task_id,
-                        "queue_snapshot_size": len(tasks),
-                        "engine_status": "ONLINE",
+                        "queue_snapshot_size": queue["running_count"] + queue["waiting_count"],
+                        "engine_status": "API_RESPONDED",
+                        "execution_evidence_source": queue["evidence_source"],
                     },
                 ),
             )
@@ -442,6 +456,7 @@ async def get_task_status(
                 manifest_data = None
 
     task_state_str = task.state.value if hasattr(task.state, "value") else str(task.state)
+    execution_evidence = get_execution_evidence(task_id)
 
     status_str = "RUNNING"
     verification_error = None
@@ -574,7 +589,17 @@ async def get_task_status(
     elif task.state == TaskState.BLOCKED:
         status_str = "BLOCKED"
 
-    summary = f"Task '{task_id}' execution state {task_state_str}; verification status {status_str}."
+    # Stored lifecycle is historical data, not proof of a live worker.
+    if task.state in (TaskState.RUNNING, TaskState.VERIFYING):
+        if execution_evidence["state"] == "unverified":
+            status_str = "DEGRADED"
+            verification_error = "Stored in-progress state; current worker execution is unverified."
+        elif execution_evidence["state"] == "queued":
+            status_str = "PENDING"
+    summary = (
+        f"Task '{task_id}' stored state {task_state_str}; reported status {status_str}; "
+        f"local runner evidence {execution_evidence['state']} (not proof of progress)."
+    )
     if verdict_superseded:
         summary += (
             " Superseded in-graph gate verdict(s): "
@@ -595,8 +620,10 @@ async def get_task_status(
             "verdict_reasons": verdict_reasons,
             "verdict_superseded": verdict_superseded,
             "provider_stamp": provider_stamp,
+            "execution_evidence": execution_evidence,
             "artifacts": _task_artifact_paths(task_id),
             "created_at": task.created_at.isoformat() if hasattr(task.created_at, "isoformat") else str(task.created_at),
+            "stored_updated_at": task.updated_at.isoformat() if isinstance(getattr(task, "updated_at", None), datetime) else None,
         },
         summary=summary,
         error=None if status_str == "SUCCESS" else (verification_error or task.error_message),

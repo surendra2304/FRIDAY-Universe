@@ -117,6 +117,7 @@ class TaskDetailResponse(TaskResponse):
     # TASK-P22-379: FRG-009 provider stamp — which provider generated the
     # build (mock/degraded disclosure); None for a clean build.
     provider_stamp: dict[str, Any] | None = None
+    execution_evidence: dict[str, Any] | None = None
 
 
 class TaskActionResponse(BaseModel):

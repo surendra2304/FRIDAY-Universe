@@ -107,6 +107,7 @@ _project_type_cache: dict[str, str] = {}
 _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
+_execution_slot_holders: set[str] = set()
 _running_tasks_guard = asyncio.Lock()
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
@@ -125,7 +126,11 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        _execution_slot_holders.add(task_id)
+        try:
+            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        finally:
+            _execution_slot_holders.discard(task_id)
 
 
 async def _run_task_body(
@@ -244,28 +249,30 @@ async def _run_task_body(
             _running_tasks.pop(task_id, None)
 
 
+def get_execution_evidence(task_id: str) -> dict[str, Any]:
+    """Observe only this process's runner registry and explicit semaphore ownership."""
+    task = _running_tasks.get(task_id)
+    state = "unverified"
+    if task is not None and not task.done():
+        state = "executing" if task_id in _execution_slot_holders else "queued"
+    return {
+        "state": state,
+        "source": "process_local_execution_registry",
+        "observed_at": datetime.now(UTC).isoformat(),
+        "worker_progress_verified": False,
+    }
+
+
 @tasks_router.get("/queue", summary="Background Execution Queue Status")
 async def execution_queue_status() -> dict[str, Any]:
-    """Report what is executing and what is waiting.
-
-    Autonomous pipelines are expensive (each spawns subprocesses), so
-    submissions beyond FORGE_MAX_CONCURRENT_TASKS wait rather than pile onto a
-    single worker. Without this endpoint a user submitting the 20th task had no
-    way to tell whether it was stuck or merely queued.
-    """
+    """Report observed local slot owners and queued runners without claiming progress."""
     running: list[str] = []
     waiting: list[str] = []
-    for tid, task_obj in list(_running_tasks.items()):
-        if task_obj.done():
-            continue
-        # A task holding a slot is "running"; one blocked on the semaphore has
-        # not started its body yet. asyncio cannot tell us which directly, so we
-        # ask the coroutine for its current frame name.
-        coro = task_obj.get_coro()
-        frames = getattr(coro, "cr_frame", None)
-        if frames is not None and frames.f_code.co_name == "_run_task_body":
+    for tid in list(_running_tasks):
+        state = get_execution_evidence(tid)["state"]
+        if state == "executing":
             running.append(tid)
-        else:
+        elif state == "queued":
             waiting.append(tid)
     return {
         "max_concurrent": MAX_CONCURRENT_TASKS,
@@ -273,6 +280,9 @@ async def execution_queue_status() -> dict[str, Any]:
         "waiting": sorted(waiting),
         "running_count": len(running),
         "waiting_count": len(waiting),
+        "evidence_source": "process_local_execution_registry",
+        "observed_at": datetime.now(UTC).isoformat(),
+        "worker_progress_verified": False,
     }
 
 
@@ -297,9 +307,17 @@ def _schedule_execution(
     except RuntimeError:
         logger.warning(f"No running event loop; task {task_id} will not execute")
         return
-    _running_tasks[task_id] = loop.create_task(
+    runner = loop.create_task(
         _run_task_supervised(task_id, webhook_url, require_sentinel, memora_goal)
     )
+    _running_tasks[task_id] = runner
+
+    def _cleanup(completed: asyncio.Task) -> None:
+        # Includes cancellation while waiting for a slot, i.e. before the body.
+        if _running_tasks.get(task_id) is completed:
+            _running_tasks.pop(task_id, None)
+
+    runner.add_done_callback(_cleanup)
 
 
 async def reconcile_stale_tasks(ttl_hours: float | None = None) -> int:
@@ -563,8 +581,9 @@ async def get_task(
             "cache": str(paths.cache),
         }
 
-    # Retrieve progress tracker snapshot if active
-    tracker = ProgressTracker.get_tracker(task_id)
+    # A lingering tracker after a worker restart does not prove live progress.
+    execution_evidence = get_execution_evidence(task_id)
+    tracker = ProgressTracker.get_tracker(task_id) if execution_evidence["state"] == "executing" else None
     current_stage = None
     est_remaining = None
     est_completion = None
@@ -607,6 +626,7 @@ async def get_task(
         estimated_completion_at=est_completion,
         provenance_summary=provenance_summary,
         provider_stamp=provider_stamp,
+        execution_evidence=execution_evidence,
         latest_checkpoint_id=latest_cp,
         checkpoints_count=len(checkpoints),
         created_at=task.created_at,
