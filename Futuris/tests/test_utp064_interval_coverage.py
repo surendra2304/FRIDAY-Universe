@@ -68,3 +68,12 @@ def test_nan_inf_bool_malformed_oversized_excluded_never_crash():
     mixed = interval_coverage_report(RECORDS + bad)
     assert mixed["eligible_observed"] == 2
     assert mixed["covered"] == 1
+
+
+def test_invalid_level_provenance_inverted():
+    rec = [{"lower": 0, "upper": 10, "observed": 5}]
+    assert interval_coverage_report(rec, interval_level_pct=float("nan"))["status"] == "invalid_request"
+    assert interval_coverage_report(rec, interval_level_pct=999)["status"] == "invalid_request"
+    assert interval_coverage_report(rec, provenance="  ")["status"] == "invalid_request"
+    out = interval_coverage_report([{"lower": 10, "upper": 0, "observed": 5}])
+    assert out["status"] == "insufficient_data" and out["unresolved"] == 1
