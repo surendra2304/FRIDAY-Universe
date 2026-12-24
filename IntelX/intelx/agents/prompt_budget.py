@@ -49,8 +49,12 @@ def build_synthesis_prompt(
         if not isinstance(row, Mapping):
             return _limited("malformed_excerpt_row",
                             limit=configured_limit, length=0)
-        text = str(row.get("text") or "").strip()
-        source = str(row.get("source") or "").strip()
+        raw_text, raw_source = row.get("text"), row.get("source")
+        if not isinstance(raw_text, str) or not isinstance(raw_source, str):
+            return _limited("missing_text_or_provenance",
+                            limit=configured_limit, length=0)
+        text = raw_text.strip()
+        source = raw_source.strip()
         if not text or not source:
             return _limited("missing_text_or_provenance",
                             limit=configured_limit, length=0)
