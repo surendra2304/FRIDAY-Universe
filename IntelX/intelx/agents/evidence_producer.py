@@ -92,9 +92,7 @@ def attribute_batch(records: Iterable[Mapping[str, Any]],
             eid = record.get("id")
         candidates = [record.get("declared_producer"), record.get("producer")]
         declarations = record.get("declarations")
-    if declarations is not None and not isinstance(declarations, (list, tuple)):
-        return _unknown(evidence_id, "invalid_declarations")
-    for extra in declarations or ():
+        for extra in declarations if isinstance(declarations, (list, tuple)) else ():
             candidates.append(
                 extra.get("producer") if isinstance(extra, Mapping) else extra)
         try:
