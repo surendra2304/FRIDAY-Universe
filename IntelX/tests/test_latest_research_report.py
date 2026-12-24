@@ -69,7 +69,12 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      report(db,"prior",["priorclaim"])
      seed_claim(db,"other","otherclaim")
      report(db,"other",["otherclaim"])
-     seed_claim(db,"new","good")
+     # Deduplicated source/document may predate this run; the supporting
+     # record is made after the early report but before a second valid report.
+     seed_claim(db,"new","good",retrieved_at=chron_before-timedelta(days=2),
+                document_at=chron_before-timedelta(days=1),evidence_at=chron_before+timedelta(minutes=3))
+     db.add(Finding(id="valid-good-report",run_id="new",conclusion="Synthetic valid later report",confidence=.9,
+                    claim_ids_json=["good"],created_at=chron_before+timedelta(minutes=4)))
      seed_claim(db,"new","badquote",bad_quote=True)
      seed_claim(db,"new","badref",private=True)
      seed_claim(db,"new","credentialref",location="https://example.org/report?X-Amz-Signature=synthetic-private-value")
@@ -84,10 +89,17 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      seed_claim(db,"new","late-doc",document_at=now-timedelta(minutes=5))
      seed_claim(db,"new","late-claim",claim_at=now-timedelta(minutes=5))
      seed_claim(db,"new","late-evidence",evidence_at=now-timedelta(minutes=5))
+     seed_claim(db,"new","source-after-document",retrieved_at=chron_before+timedelta(minutes=1))
+     seed_claim(db,"new","document-after-claim",document_at=chron_before+timedelta(minutes=1))
+     seed_claim(db,"new","evidence-before-claim",claim_at=chron_before+timedelta(minutes=1))
+     seed_claim(db,"new","claim-before-run",retrieved_at=chron_before-timedelta(days=2),
+                document_at=chron_before-timedelta(days=1),claim_at=chron_before-timedelta(minutes=1))
+     seed_claim(db,"new","report-before-evidence",evidence_at=chron_before+timedelta(minutes=1))
      seed_claim(db,"new","late-finding")
      db.add(Finding(id="late-finding-row",run_id="new",conclusion="Synthetic later finding",confidence=.9,
                     claim_ids_json=["late-finding"],created_at=now-timedelta(minutes=5)))
-     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost","future-source","late-source","late-doc","late-claim","late-evidence"])
+     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost","future-source","late-source","late-doc","late-claim","late-evidence","source-after-document",
+                       "document-after-claim","evidence-before-claim","claim-before-run","report-before-evidence"])
      db.commit()
     r,d=read();assert r.status_code==200 and d["status"]=="ok" and d["run_id"]=="new",d
     assert {x["claim_id"] for x in d["findings"]}=={"good","inference"},d
@@ -95,7 +107,11 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     assert {x["status"] for x in d["findings"]}=={"source_excerpt","stored_inference"}
     assert "some_stored_claims_have_no_verified_source_references" in d["reasons"]
     assert "some_stored_evidence_has_invalid_or_postcompletion_timestamp" in d["reasons"]
-    assert not any(label in r.text for label in ("future-source","late-source","late-doc","late-claim","late-evidence","late-finding"))
+    assert "some_stored_evidence_has_inconsistent_causal_order" in d["reasons"]
+    good_result = next(x for x in d["findings"] if x["claim_id"] == "good")
+    assert good_result["report_ids"] == ["valid-good-report"]
+    assert not any(label in r.text for label in ("future-source","late-source","late-doc","late-claim","late-evidence","late-finding",
+          "source-after-document","document-after-claim","evidence-before-claim","claim-before-run","report-before-evidence"))
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
     # A terminal run may have intact supporting spans without being an
     # answered report. Never label these outcomes usable or borrow prior.
@@ -119,11 +135,24 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     with Session(engine) as db:
      db.get(ResearchRun,"new").outcome=RunOutcome.ANSWERED
      original=db.get(Finding,"report-new").claim_ids_json
+     db.get(Finding,"valid-good-report").claim_ids_json=[]
      db.get(Finding,"report-new").claim_ids_json=["future-source","late-doc","late-evidence"]
      db.commit()
     r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and d["run_id"]=="new"
     assert d["reasons"]==["latest_report_has_no_precompletion_evidence"] and not d["findings"]
     with Session(engine) as db:
+     db.get(Finding,"report-new").claim_ids_json=["source-after-document","document-after-claim",
+        "evidence-before-claim","claim-before-run","report-before-evidence"]
+     # Exclude the pre-existing post-completion report to isolate causal failure.
+     db.get(Finding,"late-finding-row").created_at=chron_before
+     db.get(Finding,"late-finding-row").claim_ids_json=[]
+     db.commit()
+    r,d=read();assert r.status_code==200 and d["status"]=="no_evidence" and d["run_id"]=="new"
+    assert d["reasons"]==["latest_report_has_no_causally_consistent_evidence"] and not d["findings"]
+    with Session(engine) as db:
+     db.get(Finding,"valid-good-report").claim_ids_json=["good"]
+     db.get(Finding,"late-finding-row").created_at=now-timedelta(minutes=5)
+     db.get(Finding,"late-finding-row").claim_ids_json=["late-finding"]
      db.get(Finding,"report-new").claim_ids_json=original
      db.commit()
     r,d=read();assert d["status"]=="ok" and d["run_id"]=="new" and len(d["findings"])==2

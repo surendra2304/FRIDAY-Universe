@@ -197,12 +197,18 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
     )).scalars().all())
     truncated = len(reports) > MAX_REPORTS
     claim_to_reports: dict[str, list[str]] = {}
+    report_stamps = {}
     temporal_rejection = False
+    causal_rejection = False
     for report in reports[:MAX_REPORTS]:
         report_stamp = _utc_stamp(report.created_at)
         if report_stamp is None or report_stamp > completed_at:
             temporal_rejection = True
             continue
+        if report_stamp < created_at:
+            causal_rejection = True
+            continue
+        report_stamps[report.id] = report_stamp
         claim_ids = report.claim_ids_json
         if not isinstance(claim_ids, list):
             continue
@@ -218,7 +224,9 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
             claim_to_reports.setdefault(claim_id, []).append(report.id)
 
     if not claim_to_reports:
-        reason = "latest_report_has_no_precompletion_evidence" if temporal_rejection else "latest_report_has_no_stored_claims"
+        reason = ("latest_report_has_no_precompletion_evidence" if temporal_rejection else
+                  "latest_report_has_no_causally_consistent_evidence" if causal_rejection else
+                  "latest_report_has_no_stored_claims")
         return _empty(reason, **metadata, truncated=truncated)
 
     # The selected claim, source, document, chunk and supporting evidence
@@ -240,7 +248,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
             Evidence.span_start == Claim.span_start,
             Evidence.span_end == Claim.span_end,
         )
-        .order_by(Claim.created_at.desc(), Claim.id.desc(), Evidence.id.asc())
+        .order_by(Claim.created_at.desc(), Claim.id.desc(), Evidence.created_at.asc(), Evidence.id.asc())
         .limit(MAX_EVIDENCE_ROWS + 1)
     )).all())
     if len(rows) > MAX_EVIDENCE_ROWS:
@@ -259,6 +267,23 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         ))
         if any(stamp is None or stamp > completed_at for stamp in stamps):
             temporal_rejection = True
+            continue
+        # Canonical projection creates source/document, then claim, supporting
+        # evidence, and finally finding. Reused source/document rows may predate
+        # the run, but a run-specific claim cannot precede its run or document,
+        # and its evidence cannot predate the claim or support an earlier report.
+        source_stamp, document_stamp, claim_stamp, evidence_stamp = stamps
+        if not (source_stamp <= document_stamp <= claim_stamp <= evidence_stamp
+                and created_at <= claim_stamp):
+            causal_rejection = True
+            continue
+        report_ids = [
+            report_id for report_id in claim_to_reports[claim.id]
+            if evidence_stamp <= report_stamps[report_id]
+        ]
+        if len(report_ids) < len(claim_to_reports[claim.id]):
+            causal_rejection = True
+        if not report_ids:
             continue
         if not _public_reference(source.location) or source.injection_risk or _enum_value(source.trust_tier) == "BLOCKED":
             continue
@@ -284,7 +309,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         sources[source.id] = ref
         findings.append({
             "claim_id": claim.id,
-            "report_ids": claim_to_reports[claim.id],
+            "report_ids": report_ids,
             "statement": claim.text[:1500],
             "statement_truncated": len(claim.text) > 1500,
             "status": ("stored_inference" if integrity.is_inference else
@@ -300,7 +325,9 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         })
 
     if not findings:
-        reason = "latest_report_has_no_precompletion_evidence" if temporal_rejection else "latest_report_has_no_verified_source_references"
+        reason = ("latest_report_has_no_precompletion_evidence" if temporal_rejection else
+                  "latest_report_has_no_causally_consistent_evidence" if causal_rejection else
+                  "latest_report_has_no_verified_source_references")
         return _empty(reason, **metadata, truncated=truncated)
     return {
         "status": "stale" if stale else "ok",
@@ -311,7 +338,8 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         "reasons": (["stored_report_older_than_24h"] if stale else [])
         + (["some_stored_claims_have_no_verified_source_references"]
            if len(seen_claims) < len(claim_to_reports) else [])
-        + (["some_stored_evidence_has_invalid_or_postcompletion_timestamp"] if temporal_rejection else []),
+        + (["some_stored_evidence_has_invalid_or_postcompletion_timestamp"] if temporal_rejection else [])
+        + (["some_stored_evidence_has_inconsistent_causal_order"] if causal_rejection else []),
         "truncated": truncated,
     }
 
