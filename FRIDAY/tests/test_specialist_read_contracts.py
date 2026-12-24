@@ -51,7 +51,7 @@ async def test_exact_readers_return_independent_observations_and_failure(monkeyp
         return actual_client(*args, transport=httpx.MockTransport(handler), **kwargs)
     monkeypatch.setattr(readers.httpx, "AsyncClient", mocked_client)
     fleet = SimpleNamespace(inference_url="https://inference.test", inference_key="fixture",
-                            futuris_url="https://futuris.test", futuris_key="fixture")
+                            futuris_url="https://futuris.test", futuris_key="fixture", futuris_owner_read_key="dedicated-fixture")
     result = await execute_discovered_read_plan(fleet, {"operations": [
         op("inference.catalogue"), op("futuris.latest_result"),
     ]}, owner_read_authorized=True)

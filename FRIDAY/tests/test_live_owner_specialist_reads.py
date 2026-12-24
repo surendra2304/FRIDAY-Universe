@@ -19,6 +19,7 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
         self.fleet = SimpleNamespace(**{f"{p}_url": f"https://{p}.invalid" for p in QUERIES},
                                      **{f"{p}_key": "synthetic" for p in QUERIES})
         self.fleet.intelx_owner_read_key = 'synthetic'
+        self.fleet.futuris_owner_read_key = 'dedicated-fixture'
         self.calls = []
 
     async def invoke(self, peer, payload, status=200):
@@ -79,8 +80,8 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
     async def test_futuris_completed_and_resolution_evidence(self):
         payload = {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],
                    "forecast":{"forecast_id":"f1","target":"fixture","as_of":"2026-12-21T00:00:00Z","status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3},
-                   "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4},
-                   "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1}}
+                   "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4,"resolved_at":"2026-12-21T01:00:00Z"},
+                   "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1,"scored_at":"2026-12-21T01:01:00Z"}}
         ans = await self.invoke("futuris", payload)
         self.assertIn("Recorded outcome: 4", ans["reply"])
         self.assertIn("Absolute error: 1", ans["reply"])
