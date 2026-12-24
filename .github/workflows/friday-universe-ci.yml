@@ -1304,6 +1304,7 @@ jobs:
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-sentinel-ci/bin/python -m pytest -q tests/test_utp218_posture_report.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
