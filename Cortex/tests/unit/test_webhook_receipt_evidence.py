@@ -35,9 +35,13 @@ async def test_mounted_webhook_receipt_reports_last_observed_attempt(
 
         monkeypatch.setattr(dispatcher, "dispatch", dispatch_without_network)
         monkeypatch.setattr(operations, "_webhook_dispatcher", dispatcher)
+        # New FastAPI versions may keep included routers lazy in app.routes.
+        # Identify the actual declared APIRoute on its original router.
+        route = next(r for r in operations.router.routes
+                     if getattr(r, "endpoint", None) is operations.dispatch_signed_webhook)
+        assert route.path == "/v1/integrations/webhooks/dispatch"
         app = FastAPI()
         app.include_router(operations.router)
-        route = next(r for r in app.routes if getattr(r, "path", None) == "/v1/integrations/webhooks/dispatch")
         # Override only the role dependency of this in-process fixture; no
         # production auth/session/DB/provider or network calls.
         assert len(route.dependant.dependencies) == 1
