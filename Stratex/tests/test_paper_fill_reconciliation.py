@@ -383,7 +383,7 @@ def test_explicit_failed_reference_may_not_reuse_stored_evidence(reference, reas
 
 def test_corrupt_jsonl_entries_are_visible_as_unreconciled(tmp_path):
     path = tmp_path / "synthetic.jsonl"
-    valid = json.dumps(_evidence_fill("valid"))
+    valid = json.dumps(_evidence_fill("valid", paper_only=True, status="FILLED"))
     duplicate_key = valid.replace('"fill_id": "valid"', '"fill_id": "first", "fill_id": "last"')
     path.write_text("\n".join([valid, "null", "[]", "42", "{", duplicate_key]) + "\n")
     report = reconcile_paper_fills(path=str(path))
@@ -409,3 +409,52 @@ def test_valid_explicit_reference_overrides_stored_price_and_time():
     report = reconcile_paper_fills([_evidence_fill(reference_price=1, reference_time=1)],
                                    reference_prices={"fixture": (100.0, 1000.0)})
     assert report["status"] == "ok" and report["reconciled"] == 1
+
+
+def test_persisted_fill_scope_and_filled_status_cannot_be_inferred_by_reader(tmp_path):
+    path = tmp_path / "synthetic-scope.jsonl"
+    records = [
+        _evidence_fill("missing-scope", status="FILLED"),
+        _evidence_fill("missing-status", paper_only=True),
+        _evidence_fill("cancelled", paper_only=True, status="CANCELLED"),
+        _evidence_fill("rejected", paper_only=True, status="REJECTED"),
+        _evidence_fill("non-paper", paper_only=False, status="FILLED"),
+        _evidence_fill("valid-explicit-paper", paper_only=True, status="FILLED"),
+    ]
+    original = "\n".join(json.dumps(row) for row in records) + "\n"
+    path.write_text(original)
+    loaded = read_paper_fills(str(path))
+    assert loaded[0]["paper_only"] is None
+    assert loaded[1]["status"] is None
+    # Also fail closed if a caller passes loaded rows explicitly.
+    for report in (reconcile_paper_fills(path=str(path)), reconcile_paper_fills(loaded)):
+        assert report["status"] == "unreconciled_fills_present"
+        assert report["reconciled"] == 1 and report["unreconciled"] == 5
+        by_id = {row["fill_id"]: row for row in report["unreconciled_fills"]}
+        assert by_id["missing-scope"]["reconciliation_reason"] == "not_paper_fill"
+        assert by_id["missing-status"]["reconciliation_reason"] == "invalid_fill_status"
+        assert by_id["cancelled"]["reconciliation_reason"] == "invalid_fill_status"
+        assert by_id["rejected"]["reconciliation_reason"] == "invalid_fill_status"
+        assert by_id["non-paper"]["reconciliation_reason"] == "not_paper_fill"
+        assert all(row["price_difference_bps"] is None for row in by_id.values())
+        assert by_id["missing-scope"]["paper_only"] is None
+    assert path.read_text() == original
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({"paper_only": False}, "not_paper_fill"),
+    ({"paper_only": None}, "not_paper_fill"),
+    ({"paper_only": 1}, "not_paper_fill"),
+    ({"status": "CANCELLED"}, "invalid_fill_status"),
+    ({"status": "PENDING"}, "invalid_fill_status"),
+    ({"status": ""}, "invalid_fill_status"),
+    ({"status": None}, "invalid_fill_status"),
+])
+def test_direct_reconciliation_cannot_relabel_explicit_nonfill_evidence(changes, reason):
+    fill = _evidence_fill(**changes)
+    direct = reconcile_fill(fill)
+    batch = reconcile_paper_fills([fill])
+    assert direct["reconciled"] is False and direct["price_difference_bps"] is None
+    assert direct["reconciliation_reason"] == reason
+    assert batch["reconciled"] == 0
+    assert batch["unreconciled_fills"][0]["reconciliation_reason"] == reason
