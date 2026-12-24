@@ -45,3 +45,21 @@ def test_flip_decrease_changes_winner_increase_does_not():
                - abs(30 / 7 - 6.0)) < 1e-9
     assert by_name["c1_decrease"]["original_winner_shift"] == \
         result["largest_original_winner_shift"]
+
+
+def test_invalid_matrix_typed_value_error():
+    cases = [
+        ({"a": {"x": 1}}, {"x": float("nan")}),
+        ({"a": {"x": float("inf")}}, {"x": 1}),
+        ({"a": {"x": 10**400}}, {"x": 1}),
+        ({"a": {"x": True}}, {"x": 1}),
+        ({"a": {"x": "1"}}, {"x": 1}),
+        ({"a": {}}, {"x": 1}),
+        ([], {"x": 1}),
+    ]
+    for options, weights in cases:
+        try:
+            measure_sensitivity(options, weights)
+        except ValueError:
+            continue
+        raise AssertionError((options, weights))
