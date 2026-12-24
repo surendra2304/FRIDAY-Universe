@@ -60,7 +60,10 @@ class CompletionRequest:
     timeout_seconds: float = 60.0
     capabilities: frozenset[Capability] = field(default_factory=lambda: frozenset({Capability.CHAT}))
     response_schema: Mapping[str, Any] | None = None
-    tenant_id: str = "default"
+    # No implicit shared tenant: empty means missing context, and the
+    # gateway fails cacheable requests closed rather than caching them
+    # under a shared identity (UTP-025).
+    tenant_id: str = ""
     request_id: str = ""
     cacheable: bool = False
     stream: bool = False
