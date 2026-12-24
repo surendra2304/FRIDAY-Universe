@@ -62,3 +62,13 @@ def test_huge_int_refused_not_raised():
     assert result["accepted"] is False
     assert result["reason"] == "non_finite_score"
     assert matrix.get_score("fixture-a", "quality") == 8.0
+
+
+def test_large_finite_scores_total_overflow_refused():
+    matrix = DecisionMatrix(choices=["a"], criteria=["x", "y"])
+    matrix.set_score(choice="a", criterion="x", value=1e308)
+    matrix.set_score(choice="a", criterion="y", value=1e308)
+    out = matrix.recommend()
+    assert out["status"] == "incomplete"
+    assert out["choice"] is None
+    assert out["reason"] == "non_finite_total"
