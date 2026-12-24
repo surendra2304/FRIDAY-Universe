@@ -27,12 +27,13 @@ def snapshot_client(monkeypatch):
     before = lambda seconds: (now - timedelta(seconds=seconds)).isoformat()
     risk = {"demo_attested": True, "live_trading_enabled": False,
             "live_money_permanently_blocked": True, "trading_mode": "DEMO",
-            "currency_basis": "USDT", "venues": ["fixture"], "demo_venues": ["fixture"],
-            "observed_at": before(10), "balance": 100.0, "open_positions_count": 1}
+            "currency_basis": "USDT", "venues": ["binance_futures"], "demo_venues": ["binance_futures"],
+            "observed_at": before(10), "balance": 100.0, "open_positions_count": 1,
+            "evidence_source": "binance_demo_authenticated_account"}
     hb = {"status": "RUNNING", "timestamp": before(5), "total_balance": 200.0,
-          "open_positions": 2, "venues": ["fixture"], "demo_risk_observation": risk}
+          "open_positions": 2, "venues": ["binance_futures"], "demo_risk_observation": risk}
     state = {"hb": hb, "age": 5, "card": {"fresh": True, "generated_at": before(15),
-        "card": {"entrants": [{"open_positions": [{"venue": "fixture", "symbol": "DEMO"}]}]}}}
+        "card": {"entrants": [{"open_positions": [{"venue": "binance_futures", "symbol": "DEMO"}]}]}}}
     calls = []
     def read_heartbeat(max_age_seconds):
         calls.append(max_age_seconds)
@@ -62,12 +63,28 @@ def test_demo_snapshot_requires_friday_scope_and_fixed_get(snapshot_client):
     assert data["legacy_headline_count"] == 2
     assert data["scorecard"]["status"] == "MATCHED"
     assert data["ledger"]["status"] == "UNAVAILABLE"
+    assert data["source"] == "daemon_heartbeat"
+    assert data["evidence_source"] == "binance_demo_authenticated_account"
+    assert data["evidence_scope"] == "single_venue_usdt_wallet_and_open_position_count"
+    assert data["venues"] == data["demo_venues"] == ["binance_futures"]
+    assert data["account_identity_verified"] is False
+    assert data["reconciliation"] == {
+        "status": "UNVERIFIED", "scorecard_count_status": "MATCHED",
+        "scorecard_comparison_scope": "POSITION_COUNT_ONLY",
+        "legacy_headline_count_status": "COUNT_MISMATCH",
+        "legacy_same_observation_verified": False, "ledger_status": "UNAVAILABLE",
+        "position_identity_verified": False, "wallet_ledger_reconciled": False,
+    }
 
 
 @pytest.mark.parametrize("case,reason", [
     ("legacy", "DEMO_RISK_OBSERVATION_UNAVAILABLE"),
     ("currency", "CURRENCY_BASIS_UNVERIFIED"),
     ("venue", "DEMO_VENUE_SCOPE_UNVERIFIED"),
+    ("unsupported_exact_scope", "DEMO_VENUE_SCOPE_UNVERIFIED"),
+    ("source_missing", "ACCOUNT_EVIDENCE_SOURCE_UNVERIFIED"),
+    ("source_unknown", "ACCOUNT_EVIDENCE_SOURCE_UNVERIFIED"),
+    ("source_bool", "ACCOUNT_EVIDENCE_SOURCE_UNVERIFIED"),
     ("mode", "DEMO_MODE_UNVERIFIED"),
     ("stale", "RISK_OBSERVATION_STALE"),
     ("future", "RISK_OBSERVATION_STALE"),
@@ -86,6 +103,14 @@ def test_demo_snapshot_fails_closed(snapshot_client, case, reason):
         risk["currency_basis"] = "USD"
     elif case == "venue":
         hb["venues"].append("unattested")
+    elif case == "unsupported_exact_scope":
+        risk["venues"] = risk["demo_venues"] = hb["venues"] = ["other"]
+    elif case == "source_missing":
+        del risk["evidence_source"]
+    elif case == "source_unknown":
+        risk["evidence_source"] = "legacy_aggregate"
+    elif case == "source_bool":
+        risk["evidence_source"] = True
     elif case == "mode":
         risk["demo_attested"] = False
     elif case == "stale":
@@ -112,11 +137,14 @@ def test_demo_snapshot_scorecard_and_ledger_stay_separate(snapshot_client):
     response = client.get(PATH, headers={"X-API-Key": "fixture"})
     data = response.get_json()["data"]
     assert data["scorecard"]["status"] == "COUNT_MISMATCH"
+    assert data["reconciliation"]["scorecard_count_status"] == "COUNT_MISMATCH"
+    assert data["reconciliation"]["status"] == "UNVERIFIED"
     assert data["scorecard"]["position_rows_count"] == 0
     assert data["open_positions_count"] == 1
     state["card"]["generated_at"] = before(-20)
     data = client.get(PATH, headers={"X-API-Key": "fixture"}).get_json()["data"]
     assert data["scorecard"]["status"] == "STALE"
+    assert data["reconciliation"]["scorecard_count_status"] == "STALE"
 
 
 
@@ -140,11 +168,11 @@ def test_demo_snapshot_ledger_count_requires_strict_recorded_timestamp(tmp_path,
 
 
 @pytest.mark.parametrize("rows, expected", [
-    ([{"venue": "fixture", "symbol": "DEMO"}], "MATCHED"),
+    ([{"venue": "binance_futures", "symbol": "DEMO"}], "MATCHED"),
     ([{"venue": "other", "symbol": "DEMO"}], "UNAVAILABLE"),
-    ([{"venue": "fixture", "symbol": "DEMO"}, {"venue": "other", "symbol": "OTHER"}], "UNAVAILABLE"),
-    ([{"venue": "fixture ", "symbol": "DEMO"}], "UNAVAILABLE"),
-    ([{"venue": "fixture", "symbol": "DEMO"}, {"venue": "fixture", "symbol": "OTHER"}], "COUNT_MISMATCH"),
+    ([{"venue": "binance_futures", "symbol": "DEMO"}, {"venue": "other", "symbol": "OTHER"}], "UNAVAILABLE"),
+    ([{ "venue": "binance_futures ", "symbol": "DEMO"}], "UNAVAILABLE"),
+    ([{"venue": "binance_futures", "symbol": "DEMO"}, {"venue": "binance_futures", "symbol": "OTHER"}], "COUNT_MISMATCH"),
 ])
 def test_demo_snapshot_scorecard_must_share_attested_venue_scope(snapshot_client, rows, expected):
     client, state, _, _ = snapshot_client
@@ -180,3 +208,26 @@ def test_integrated_supervision_keeps_raw_headline_separate(snapshot_client):
     raw = friday_supervision._portfolio_status_evidence(hb, datetime.now(timezone.utc))
     assert raw["metrics"] is None
     assert client.get(PATH, headers={"X-API-Key": "fixture"}).status_code == 503
+
+def test_matching_counts_and_available_ledger_do_not_attest_identity_or_reconciliation(snapshot_client, monkeypatch):
+    client, state, before, _ = snapshot_client
+    state["hb"]["open_positions"] = 1
+    monkeypatch.setattr(demo_snapshot, "_ledger", lambda _: {
+        "status": "AVAILABLE", "fill_count": 1, "as_of": before(20),
+    })
+    data = client.get(PATH, headers={"X-API-Key": "fixture"}).get_json()["data"]
+    assert data["scorecard"]["status"] == "MATCHED"
+    assert data["ledger"]["status"] == "AVAILABLE"
+    comparison = data["reconciliation"]
+    assert comparison["legacy_headline_count_status"] == "MATCHED"
+    assert comparison["scorecard_count_status"] == "MATCHED"
+    assert comparison["ledger_status"] == "AVAILABLE"
+    assert comparison["status"] == "UNVERIFIED"
+    assert comparison["legacy_same_observation_verified"] is False
+    assert comparison["position_identity_verified"] is False
+    assert comparison["wallet_ledger_reconciled"] is False
+    assert data["account_identity_verified"] is False
+    state["hb"]["open_positions"] = None
+    data = client.get(PATH, headers={"X-API-Key": "fixture"}).get_json()["data"]
+    assert data["legacy_headline_count"] is None
+    assert data["reconciliation"]["legacy_headline_count_status"] == "UNAVAILABLE"

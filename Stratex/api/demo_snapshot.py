@@ -13,6 +13,7 @@ from typing import Any
 
 import config
 import daemon_book
+from demo_risk_evidence import EVIDENCE_SOURCE, VENUE
 
 
 class DemoSnapshotUnavailable(ValueError):
@@ -121,6 +122,10 @@ def read_demo_snapshot() -> dict[str, Any]:
         raise DemoSnapshotUnavailable("DEMO_MODE_UNVERIFIED")
     if risk.get("currency_basis") != "USDT":
         raise DemoSnapshotUnavailable("CURRENCY_BASIS_UNVERIFIED")
+    # Only the current reviewed signed-account producer can supply this
+    # provenance. Do not infer it from a venue name or the legacy totals.
+    if risk.get("evidence_source") != EVIDENCE_SOURCE:
+        raise DemoSnapshotUnavailable("ACCOUNT_EVIDENCE_SOURCE_UNVERIFIED")
     # The writer must attest the exact nonempty venue scope represented by
     # this observation; names alone (or config labels) do not attest demo.
     venues, attested = risk.get("venues"), risk.get("demo_venues")
@@ -130,7 +135,7 @@ def read_demo_snapshot() -> dict[str, Any]:
             or any(not isinstance(v, str) or not v for v in venues + attested + heartbeat_venues)
             or len(set(venues)) != len(venues) or len(set(attested)) != len(attested)
             or len(set(heartbeat_venues)) != len(heartbeat_venues)
-            or set(venues) != set(attested) or set(venues) != set(heartbeat_venues)):
+            or set(venues) != {VENUE} or set(venues) != set(attested) or set(venues) != set(heartbeat_venues)):
         raise DemoSnapshotUnavailable("DEMO_VENUE_SCOPE_UNVERIFIED")
     now = datetime.now(timezone.utc)
     try:
@@ -145,12 +150,33 @@ def read_demo_snapshot() -> dict[str, Any]:
     if not _balance(balance) or not _count(count):
         raise DemoSnapshotUnavailable("RISK_VALUES_UNVERIFIED")
     legacy_count = heartbeat.get("open_positions")
+    legacy_count = legacy_count if _count(legacy_count) else None
+    scorecard = _scorecard(now, count, set(venues))
+    ledger = _ledger(now)
+    # Separate measurements do not prove a position-identity match or a
+    # ledger-to-wallet reconciliation, even if their counts happen to agree.
+    legacy_comparison = ("UNAVAILABLE" if legacy_count is None else
+                         "MATCHED" if legacy_count == count else "COUNT_MISMATCH")
     return {
         "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
+        "evidence_source": risk["evidence_source"],
+        "evidence_scope": "single_venue_usdt_wallet_and_open_position_count",
+        "venues": sorted(venues), "demo_venues": sorted(attested),
+        "account_identity_verified": False,
         "demo_attested": True, "live_trading_enabled": False,
         "live_money_permanently_blocked": True, "trading_mode": "DEMO",
         "observed_at": observed.isoformat(), "published_at": published.isoformat(),
         "balance": balance, "open_positions_count": count, "currency_basis": "USDT",
-        "legacy_headline_count": legacy_count if _count(legacy_count) else None,
-        "scorecard": _scorecard(now, count, set(venues)), "ledger": _ledger(now),
+        "legacy_headline_count": legacy_count,
+        "scorecard": scorecard, "ledger": ledger,
+        "reconciliation": {
+            "status": "UNVERIFIED",
+            "scorecard_count_status": scorecard["status"],
+            "scorecard_comparison_scope": "POSITION_COUNT_ONLY",
+            "legacy_headline_count_status": legacy_comparison,
+            "legacy_same_observation_verified": False,
+            "ledger_status": ledger["status"],
+            "position_identity_verified": False,
+            "wallet_ledger_reconciled": False,
+        },
     }

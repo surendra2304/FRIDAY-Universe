@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 DEMO_ORIGIN = "https://demo-fapi.binance.com"
 ACCOUNT_PATH = "/fapi/v2/account"
 VENUE = "binance_futures"
+EVIDENCE_SOURCE = "binance_demo_authenticated_account"
 
 
 class ObservedDemoAccount(dict):
@@ -92,7 +93,7 @@ def build_demo_risk_observation(payload, *, config, base_url, environment):
             "currency_basis": "USDT", "venues": [VENUE], "demo_venues": [VENUE],
             "observed_at": payload.observed_at.isoformat(), "balance": balance,
             "open_positions_count": len(active),
-            "evidence_source": "binance_demo_authenticated_account",
+            "evidence_source": EVIDENCE_SOURCE,
         }
     except (KeyError, TypeError, AttributeError, ValueError, OverflowError):
         return None

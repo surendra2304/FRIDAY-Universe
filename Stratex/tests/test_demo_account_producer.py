@@ -109,6 +109,13 @@ class TestDemoAccountProducer(unittest.TestCase):
         self.assertEqual(out["open_positions_count"],1)
         self.assertEqual(out["legacy_headline_count"],7)
         self.assertEqual(hb["demo_risk_observation"]["evidence_source"],"binance_demo_authenticated_account")
+        self.assertEqual(out["evidence_source"],hb["demo_risk_observation"]["evidence_source"])
+        self.assertEqual(out["venues"],out["demo_venues"])
+        self.assertEqual(out["venues"],["binance_futures"])
+        self.assertIs(out["account_identity_verified"],False)
+        self.assertEqual(out["reconciliation"]["status"],"UNVERIFIED")
+        self.assertEqual(out["reconciliation"]["legacy_headline_count_status"],"COUNT_MISMATCH")
+        self.assertIs(out["reconciliation"]["wallet_ledger_reconciled"],False)
 
     def test_pulse_never_refreshes_observation(self):
         hb=self.produce()
