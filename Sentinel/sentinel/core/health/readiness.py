@@ -34,10 +34,19 @@ def dependency_report(
     passed, otherwise unavailable with a typed ``reason_code`` (never a
     bare ``False`` a consumer could read as merely informational).
     """
-    reasons = reasons or {}
+    if not isinstance(checks, dict):
+        return {"invalid": {"state": "unavailable", "required": True,
+                "reason_code": "invalid_checks", "reason": "checks must be a mapping"}}
+    if not isinstance(reasons, dict):
+        reasons = {}
     report: dict[str, dict[str, Any]] = {}
     for name, ok in checks.items():
-        if ok:
+        if not isinstance(name, str) or not name.strip():
+            report[str(name)] = {"state": "unavailable", "required": True,
+                "reason_code": "invalid_dependency_name", "reason": "blank dependency name"}
+            continue
+        name = name.strip()
+        if ok is True:
             report[name] = {
                 "state": "available",
                 "required": True,
@@ -73,7 +82,7 @@ def finding_evidence_class(finding: Any) -> str:
     if (
         origin in _SIMULATED_ORIGINS
         or data_source in _SIMULATED_ORIGINS
-        or _finding_field(finding, "simulated") is True
+        or _finding_field(finding, "simulated") not in (None, False, 0, "false", "False", "")
     ):
         return "simulated"
     status = _finding_field(finding, "status")
@@ -86,7 +95,13 @@ def finding_evidence_class(finding: Any) -> str:
 def finding_counts(findings: Any) -> dict[str, int]:
     """Status-level counts with simulated findings kept out of verified."""
     counts = {"total": 0, "verified": 0, "simulated": 0, "recorded_unverified": 0}
-    for finding in findings or []:
+    if isinstance(findings, (str, bytes, dict)) or findings is None:
+        return counts
+    try:
+        items = list(findings)
+    except TypeError:
+        return counts
+    for finding in items:
         counts["total"] += 1
         counts[finding_evidence_class(finding)] += 1
     return counts
