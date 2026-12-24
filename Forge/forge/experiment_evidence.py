@@ -28,6 +28,10 @@ class EvidenceStore:
         fields = (run_id, owner, revision, outcome, artifact)
         if not all(isinstance(v, str) and v.strip() for v in fields):
             return {"status": "invalid", "run_id": run_id}
+        try:
+            artifact.encode()
+        except UnicodeEncodeError:
+            return {"status": "invalid", "run_id": run_id}
         receipt = {"run_id": run_id.strip(), "owner": owner.strip(),
                    "revision": revision.strip(),
                    "outcome": outcome.strip(),
@@ -55,7 +59,9 @@ class EvidenceStore:
             self._lesson["summary"] = None
 
     def read_receipt(self, run_id: str, *, requester: str) -> dict:
-        receipt = self._receipts.get(run_id)
+        if not isinstance(run_id, str):
+            return {"status": "not_available", "run_id": run_id}
+        receipt = self._receipts.get(run_id.strip())
         if receipt is None or receipt["owner"] != requester:
             return {"status": "not_available", "run_id": run_id}
         return {"status": "ok", **receipt}
