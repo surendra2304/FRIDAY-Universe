@@ -274,7 +274,22 @@ class LocalVoiceDrain:
             accepts_server = False
 
         def load(server):
-            self.observe(server)
+            # LiveKit 1.8.11 invokes the synchronous load callback in a
+            # thread executor. Its initialized server loop owns the SDK
+            # process pool and drain coroutine. Marshal the observation
+            # to that loop, never inspect or mutate the SDK from the worker
+            # thread. Missing/closed loop yields no fresh safe receipt.
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = getattr(server, "_loop", None)
+                try:
+                    if loop is not None and loop.is_running():
+                        loop.call_soon_threadsafe(self.observe, server)
+                except (AttributeError, RuntimeError):
+                    pass
+            else:
+                self.observe(server)
             return default_load(server) if accepts_server else default_load()
 
         return load

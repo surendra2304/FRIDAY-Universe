@@ -192,11 +192,14 @@ def test_exact_sdk_worker_options_preserve_thread_and_supported_hooks():
     assert inspect.signature(AgentServer.drain).bind(object(), timeout=None)
 
 
-def test_load_wrapper_keeps_existing_default_result(tmp_path):
+@pytest.mark.asyncio
+async def test_load_wrapper_keeps_existing_default_result(tmp_path):
     gate = LocalVoiceDrain(tmp_path / "request", tmp_path / "status")
-    server = SimpleNamespace(active_jobs=[], draining=False)
-    assert gate.wrap_default_load(lambda: .42)(server) == .42
-    assert gate.wrap_default_load(lambda actual: .63 if actual is server else 1)(server) == .63
+    server = SimpleNamespace(active_jobs=[], draining=False, _loop=asyncio.get_running_loop())
+    assert await asyncio.to_thread(gate.wrap_default_load(lambda: .42), server) == .42
+    assert await asyncio.to_thread(gate.wrap_default_load(lambda actual: .63 if actual is server else 1), server) == .63
+    await asyncio.sleep(0)
+    assert _read(gate)["sdk_active_jobs"] == 0
 
 
 @pytest.mark.asyncio
@@ -253,7 +256,10 @@ async def test_real_sdk_drain_waits_for_assignment_and_runner_without_timeout(tm
     # Invoke actual SDK load adapter, not direct observer; this also checks
     # that the hook has a usable SDK event loop and retains default policy.
     assert await server._invoke_load_fnc() == .42
-    await asyncio.sleep(0)
+    for _ in range(30):
+        await asyncio.sleep(.01)
+        if server.draining and status_updates:
+            break
     assert server.draining and status_updates == [True]
     assert not _verified(gate, token)
     late = JobRequest(job=agent.Job(id="fixture-sdk-late"), on_accept=accept, on_reject=reject)
