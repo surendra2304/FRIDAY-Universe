@@ -1,0 +1,38 @@
+"""UTP-128: scope-filtered ranking, hidden never included."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from memora_upgrade.ranking_scope import rank_scoped
+
+RECORDS = [
+    {"id": "a", "scope": "team", "relevance": 0.5},
+    {"id": "b", "scope": "team", "relevance": 0.9},
+    {"id": "hidden", "scope": "team", "relevance": 1.0, "hidden": True},
+    {"id": "other", "scope": "private", "relevance": 0.99},
+]
+
+
+def test_hidden_and_out_of_scope_never_included():
+    result = rank_scoped(RECORDS, allowed_scope="team")
+    ids = [r["id"] for r in result["ordering"]]
+    assert ids == ["b", "a"]
+    assert "hidden" not in ids and "other" not in ids
+    assert result["considered"] == 2 and result["excluded"] == 2
+
+
+def test_ordering_records_config_and_provenance():
+    result = rank_scoped(RECORDS, allowed_scope="team",
+                         config={"signal": "relevance", "order": "desc",
+                                 "k": 2})
+    assert result["config"] == {"signal": "relevance", "order": "desc",
+                                "k": 2}
+    assert result["provenance"] == "scope_filtered_before_ranking"
+    assert result["scope"] == "team"
+    assert all(r["scope"] == "team" for r in result["ordering"])
+
+
+def test_empty_scope_is_empty_not_invented():
+    result = rank_scoped(RECORDS, allowed_scope="nonexistent")
+    assert result["ordering"] == [] and result["considered"] == 0
