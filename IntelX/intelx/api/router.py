@@ -7,6 +7,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from intelx.api.v1 import v1_router
+from intelx.api.latest_research import router as latest_research_router
 from routers.universal_crawler import router as universal_crawler_router
 from routers.predictive_threat_analyzer import router as predictive_threat_router
 from routers.dynamic_osint_collector import router as osint_collector_router
@@ -94,6 +95,7 @@ root_api_router.include_router(health_root_router)
 
 # Versioned API routes (/api/v1/...)
 root_api_router.include_router(v1_router)
+root_api_router.include_router(latest_research_router)
 
 # StrateX Direct Route (/v1/intelligence/research)
 root_api_router.include_router(stratex_root_router, prefix="/v1")

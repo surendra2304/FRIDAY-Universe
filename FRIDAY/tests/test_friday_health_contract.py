@@ -3,7 +3,7 @@
 Pins the §3 mapping: orchestration from the import-check report,
 memory_backend + database from the live DB round-trip /ready performs,
 disk from the /ready disk check (>= 50 MB), environment from the runtime
-validator, peer_mesh (optional) from observed in-process mesh outcomes.
+validator, peer_mesh (optional) from readable mesh configuration, not live outcomes.
 Top-level status is derived (ok iff every required capability/dependency
 is ok) and HTTP is 200 iff ok else 503. /ready behaviour is unchanged.
 
@@ -199,9 +199,12 @@ def test_peer_mesh_unknown_does_not_degrade() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
+    # Historic outcomes without readable transport do not establish configuration.
+    assert data["peers_mesh"] == "unavailable"
     assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
+    assert data["capabilities"]["peer_mesh"]["evidence"] == "mesh status not inspectable in-process (no URL or peers)"
     assert (
-        data["capabilities"]["peer_mesh"]["detail"] == "CONFIG_UNVERIFIED"
+        data["capabilities"]["peer_mesh"]["detail"] == "MESH_UNAVAILABLE"
     )
 
 
