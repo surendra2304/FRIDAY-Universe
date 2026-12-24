@@ -1,0 +1,68 @@
+"""UTP-166: deliver one syndicated finding to the right subscriber
+without erasing provenance.
+
+Each subscriber copy is distinct and traceable (own copy id + tenant)
+while retaining the same upstream and persisted finding ids and
+provenance. The outbox holds exactly one ack receipt per distinct
+finding per tenant; a non-subscriber tenant gets zero copies and no
+ack receipt.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any, Iterable, Mapping
+
+
+class SyndicatedDelivery:
+    def __init__(self, subscribers: Mapping[str, Iterable[str]]) -> None:
+        self._subs = {tenant: set(topics)
+                      for tenant, topics in subscribers.items()}
+        self._copies: dict[str, dict[str, Any]] = {}
+        self._acks: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def deliver(self, finding: Mapping[str, Any]) -> list[dict[str, Any]]:
+        topic = finding.get("topic")
+        delivered = []
+        for tenant in sorted(self._subs):
+            if topic not in self._subs[tenant]:
+                continue
+            copy_id = hashlib.sha256(
+                f"{tenant}:{finding['finding_id']}".encode()
+            ).hexdigest()[:16]
+            copy = {
+                "copy_id": copy_id,
+                "tenant": tenant,
+                "finding_id": finding["finding_id"],
+                "upstream_id": finding.get("upstream_id"),
+                "persisted_id": finding.get("persisted_id"),
+                "topic": topic,
+                "provenance": finding.get("provenance"),
+            }
+            self._copies.setdefault(copy_id, copy)
+            delivered.append(dict(self._copies[copy_id]))
+        return delivered
+
+    def copies_for(self, tenant: str) -> list[dict[str, Any]]:
+        return [dict(c) for c in self._copies.values()
+                if c["tenant"] == tenant]
+
+    def acknowledge(self, tenant: str, copy_id: str) -> dict[str, Any] | None:
+        copy = self._copies.get(copy_id)
+        if copy is None or copy["tenant"] != tenant:
+            return None  # other tenant: zero ack receipts
+        key = (tenant, copy["finding_id"])
+        if key not in self._acks:
+            self._acks[key] = {
+                "tenant": tenant,
+                "finding_id": copy["finding_id"],
+                "upstream_id": copy["upstream_id"],
+                "persisted_id": copy["persisted_id"],
+                "copy_id": copy_id,
+                "acknowledged": True,
+            }
+        return dict(self._acks[key])
+
+    def ack_receipts(self, tenant: str) -> list[dict[str, Any]]:
+        return [dict(r) for (t, _), r in sorted(self._acks.items())
+                if t == tenant]
