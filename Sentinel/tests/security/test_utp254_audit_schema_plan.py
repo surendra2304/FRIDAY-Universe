@@ -44,3 +44,20 @@ def test_replay_unchanged_plan_exact_digest():
         dict(PLAN), present_tables=["fixture_audit_events"])
     assert first["migration_digest"] == second["migration_digest"]
     assert first["migration_digest"] == plan_digest(PLAN)
+
+
+def test_invalid_plans_never_approved_no_crash():
+    cases = [
+        ({}, ["fixture_audit_events"]),
+        ({"required_tables": "audit_events"}, ["audit_events"]),
+        ({"required_tables": ["   "]}, ["   "]),
+        ("plan", ["fixture_audit_events"]),
+        ({"required_tables": [["audit"]]}, ["audit"]),
+        ({"required_tables": ["audit"]}, [["audit"]]),
+        ({"required_tables": ["audit"]}, "audit"),
+    ]
+    for plan, present in cases:
+        result = validate_audit_schema_plan(plan, present_tables=present)
+        assert result["status"] == "invalid_plan"
+        assert result["approved"] is False
+        assert result["mutations_attempted"] is False
