@@ -25,9 +25,12 @@ def _value_matches_type(value: Any, declared: str) -> bool:
         return isinstance(value, str)
     if declared == "number":
         import math
-        return (isinstance(value, (int, float))
-                and not isinstance(value, bool)
-                and math.isfinite(float(value)))
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False
+        try:
+            return math.isfinite(float(value))
+        except (OverflowError, ValueError):
+            return False
     if declared == "boolean":
         return isinstance(value, bool)
     if declared == "record":
@@ -55,7 +58,9 @@ def trace_transformation(steps: Iterable[Mapping[str, Any]]):
                     "digest": None, "steps": typed,
                     "reason": f"step_{i}_not_a_mapping"}
         name = step.get("name")
-        if isinstance(name, str):
+        if not isinstance(name, str):
+            name = ""
+        else:
             name = name.strip()
         in_type, out_type = step.get("input_type"), step.get("output_type")
         if not name or in_type not in KNOWN_TYPES \
