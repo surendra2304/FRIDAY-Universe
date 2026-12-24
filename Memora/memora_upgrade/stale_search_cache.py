@@ -53,6 +53,9 @@ class StaleSearchCacheFixture:
             "record_id": record_id, "text": text,
             "scope": scope, "revision": revision,
         }
+        # A new record can match queries whose cached result was empty
+        # (or partial); never let a pre-add snapshot survive the add.
+        self._cache.clear()
         return {"accepted": True, "record_id": record_id,
                 "revision": revision, "scope": scope}
 
@@ -125,6 +128,9 @@ class StaleSearchCacheFixture:
                         "scope": scope}
             del self._cache[key]
         results = self._compute(query, scope)
-        self._cache[key] = [dict(r) for r in results]
+        if results:
+            # Empty results are never cached: all([]) is True, so a
+            # cached [] would read as fresh forever after an add.
+            self._cache[key] = [dict(r) for r in results]
         return {"status": "ok", "cache": "miss",
                 "results": results, "scope": scope}
