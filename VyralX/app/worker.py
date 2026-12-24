@@ -33,6 +33,7 @@ from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
 from app.services.project_pipeline import execute_project_pipeline
 from app.services.renderer import render_video
+from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import (
     append_stock_attribution,
     find_repeat_use_blockers,
@@ -639,6 +640,15 @@ def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
     return True
 
 
+def _block_changed_framed_grant(job, exc: ValueError) -> None:
+    # A resumed attempt can already have a remote session. Never represent
+    # possible prior provider side effects as safely retryable.
+    existing_receipt = (upload_session_checkpoint_exists(job.id)
+                        or bool(load_upload_success_checkpoint(job.id, job.attempts)))
+    job.status = "uncertain" if existing_receipt else "failed"
+    job.error = str(exc)
+
+
 def process_publish_job(job_id: int) -> None:
     """Process an approved publish job with quality verification and Sentinel policy audit."""
     with SessionLocal() as db:
@@ -670,6 +680,14 @@ def process_publish_job(job_id: int) -> None:
         # Safety Invariant 2: Media Rights Verification Gate
         if not asset.rights_verified or not source_is_publishable(source):
             job.status, job.error = "failed", "Verified source license/permission record is required"
+            job.completed_at = utcnow()
+            job.updated_at = utcnow()
+            db.commit()
+            return
+        try:
+            require_current_framed_grant(render, db, settings)
+        except ValueError as exc:
+            _block_changed_framed_grant(job, exc)
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -830,6 +848,13 @@ def process_publish_job(job_id: int) -> None:
                 skip_finalization = True
                 db.rollback()
                 log.warning("Publish approval changed before upload; no external call made job_id=%s", job_id)
+                return
+            # The owner source/audio grant can change during local QA or policy
+            # evaluation without changing the review job approval timestamp.
+            try:
+                require_current_framed_grant(render, db, settings)
+            except ValueError as exc:
+                _block_changed_framed_grant(job, exc)
                 return
             # Resumable YouTube Upload Flow (Objective 3 & Safety Invariant 1)
             video_id = upload_video(

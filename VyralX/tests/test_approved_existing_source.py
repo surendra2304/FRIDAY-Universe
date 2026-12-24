@@ -28,7 +28,7 @@ def scenario(tmp_path, monkeypatch):
                existing_music_bed=dict(base, file_path=str(bed),
                    sha256=hashlib.sha256(bed.read_bytes()).hexdigest()))
     permission = row["permission_reference"]
-    asset = SimpleNamespace(source_id=4, rights_verified=True, file_path=str(clip))
+    asset = SimpleNamespace(id=3, source_id=4, rights_verified=True, file_path=str(clip))
     source = SimpleNamespace(rights_verified=True, status="approved", source_url=URL,
                              platform="manual", license_name="CC BY 4.0",
                              permission_reference=permission)
@@ -138,3 +138,129 @@ def test_exact_grant_changes_even_when_media_bytes_do_not(scenario):
     assert s.db.get.call_args_list[-1].kwargs == {"populate_existing": True}
     s.record.allowed = False
     assert gate.resolve_approved_export(s.candidate, s.db, s.settings, refresh=True) is None
+
+
+def _framed_review(s):
+    save(s)
+    approved = gate.resolve_approved_export(s.candidate, s.db, s.settings)
+    assert approved is not None
+    return SimpleNamespace(id=5, asset_id=3, status="completed", output_path=str(s.clip),
+        options_json=json.dumps({"edit_mode":"subtitle_only","source_video_id":VID,
+            "approved_grant_sha256":approved.grant_sha256,"approved_source_sha256":approved.sha256,
+            "approved_music_sha256":approved.bed_sha256,"source_provenance_record_id":approved.provenance_id}))
+
+
+@pytest.mark.parametrize("change", ["clip_revoked","bed_revoked","same_bytes_changed_grant","missing_manifest"])
+def test_pending_framed_review_rechecks_current_source_and_audio_grant(scenario, change):
+    s = scenario
+    render = _framed_review(s)
+    gate.require_current_framed_grant(render, s.db, s.settings)
+    if change == "clip_revoked":
+        s.row["commercial_remix_authorized"] = False
+    elif change == "bed_revoked":
+        s.row["existing_music_bed"]["owner_reviewed"] = False
+    elif change == "same_bytes_changed_grant":
+        s.row["existing_music_bed"]["permission_reference"] = "revised owner approval fixture 456"
+    if change == "missing_manifest":
+        s.path.unlink()
+    else:
+        save(s)
+    with pytest.raises(ValueError, match="grant changed or is unavailable"):
+        gate.require_current_framed_grant(render, s.db, s.settings)
+    s.download.assert_not_called()
+
+
+def test_legacy_framed_job_without_exact_grant_cannot_be_approved(scenario):
+    render = _framed_review(scenario)
+    options = json.loads(render.options_json)
+    options.pop("approved_grant_sha256")
+    render.options_json = json.dumps(options)
+    with pytest.raises(ValueError, match="grant is missing"):
+        gate.require_current_framed_grant(render, scenario.db, scenario.settings)
+    generic = SimpleNamespace(options_json="{}", output_path="ordinary-render.mp4")
+    gate.require_current_framed_grant(generic, scenario.db, scenario.settings)
+
+
+def test_pending_approval_rejects_revoked_grant_before_status_write(scenario, monkeypatch):
+    from fastapi import HTTPException
+    from app import main
+    from app.models import PublishJob, RenderJob
+
+    s = scenario
+    render = _framed_review(s)
+    s.row["existing_music_bed"]["commercial_remix_authorized"] = False
+    save(s)
+    job = SimpleNamespace(id=6, asset_id=3, render_job_id=5, status="pending_approval")
+    class FakeSession:
+        def get(self, cls, ident, **kwargs):
+            if cls is PublishJob:
+                return job
+            if cls is RenderJob:
+                return render
+            return s.db.get(cls, ident, **kwargs)
+        execute = Mock(side_effect=AssertionError("revoked grant must not approve any job"))
+        commit = Mock(side_effect=AssertionError("revoked grant must not write"))
+    s.settings.youtube_upload_enabled = True
+    monkeypatch.setattr(main, "settings", s.settings)
+    monkeypatch.setattr(main, "source_is_publishable", lambda source: True)
+    store = FakeSession()
+    with pytest.raises(HTTPException) as err:
+        main.execute_publish(job.id, SimpleNamespace(confirm_review=True), store)
+    assert err.value.status_code == 403
+    assert "grant changed or is unavailable" in err.value.detail
+    assert job.status == "pending_approval"
+    store.execute.assert_not_called()
+    store.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("existing_session", [False, True])
+def test_worker_rechecks_grant_after_local_checks_before_external_boundary(scenario, monkeypatch, existing_session):
+    from datetime import datetime, timezone
+    from app import worker
+    from app.models import PublishJob, RenderJob
+
+    s = scenario
+    render = _framed_review(s)
+    job = SimpleNamespace(id=6, asset_id=3, render_job_id=5, status="uploading",
+        approved_at=datetime.now(timezone.utc), attempts=1, youtube_video_id="", title="fixture",
+        description="", privacy_status="unlisted", error="", completed_at=None)
+    class FakeSession:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def get(self, cls, ident, **kwargs):
+            if cls is PublishJob:
+                return job
+            if cls is RenderJob:
+                return render
+            return s.db.get(cls, ident, **kwargs)
+        def execute(self, statement):
+            return SimpleNamespace(first=lambda: (job.status,job.approved_at,job.attempts,job.youtube_video_id))
+        commit = Mock()
+        rollback = Mock()
+    store = FakeSession()
+    monkeypatch.setattr(worker, "SessionLocal", lambda: store)
+    monkeypatch.setattr(worker, "settings", s.settings)
+    s.settings.sentinel_required_for_publish = False
+    monkeypatch.setattr(worker, "source_is_publishable", lambda source: True)
+    monkeypatch.setattr(worker, "verified_render_sources", lambda *a: [])
+    monkeypatch.setattr(worker, "find_repeat_use_blockers", lambda *a, **kw: [])
+    monkeypatch.setattr(worker, "append_stock_attribution", lambda description, sources: description)
+    monkeypatch.setattr(worker, "_heartbeat", lambda *a: None)
+    monkeypatch.setattr(worker, "upload_session_checkpoint_exists", lambda *a: existing_session)
+    monkeypatch.setattr(worker, "load_upload_success_checkpoint", lambda *a: None)
+    forbidden = Mock(side_effect=AssertionError("no external provider operation"))
+    monkeypatch.setattr(worker, "upload_video", forbidden)
+    monkeypatch.setattr(worker, "post_peer_json", forbidden)
+    def revoke_during_probe(*args):
+        s.row["existing_music_bed"]["owner_reviewed"] = False
+        save(s)
+        return {"duration_seconds":0,"audio_stream_count":0}
+    monkeypatch.setattr(worker, "probe_media", revoke_during_probe)
+    worker.process_publish_job(job.id)
+    forbidden.assert_not_called()
+    assert job.status == ("uncertain" if existing_session else "failed")
+    assert "grant changed or is unavailable" in job.error
+    assert job.youtube_video_id == ""
+    store.commit.assert_called_once()
