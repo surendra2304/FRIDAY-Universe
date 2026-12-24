@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from weakref import WeakSet
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
@@ -17,9 +19,13 @@ from storage.relational.session import SessionLocal
 
 logger = logging.getLogger(__name__)
 READ_DEADLINE_SECONDS = 5.0
+READ_MAX_AGE_SECONDS = 15.0
 MAX_CANDIDATES = 50
 MAX_TERMS = 8
 _pending: asyncio.Task | None = None
+_pending_started = 0.0
+_detached: asyncio.Task | None = None
+_abandoned: WeakSet[asyncio.Task] = WeakSet()
 
 
 def _unavailable(reason: str) -> HTTPException:
@@ -86,27 +92,47 @@ def _read(actor_name: str, query: str, limit: int, min_score: float, purpose: st
 
 
 def _finished(task: asyncio.Task) -> None:
-    global _pending
+    global _pending, _pending_started, _detached
     if _pending is task:
         _pending = None
+        _pending_started = 0.0
+    if _detached is task:
+        _detached = None
     if not task.cancelled():
         task.exception()
 
 
 async def owner_lexical_search(actor_name: str, query: str, limit: int, min_score: float, purpose: str | None) -> list[dict]:
-    """Keep at most one read in flight; timeouts/disconnects never cancel checkout."""
-    global _pending
+    """One active and at most one detached stalled read; never cancel checkout."""
+    global _pending, _pending_started, _detached
     # Validate cheap input before reserving the worker or touching the database.
     try:
         _terms(query)
     except HTTPException:
         _receipt("422", "invalid_query")
         raise
+    if _detached is not None and _detached.done():
+        _detached = None
     if _pending is not None and not _pending.done():
-        _receipt("503", "read_in_progress")
-        raise _unavailable("owner_lexical_read_in_progress")
+        if _pending.get_loop() is not asyncio.get_running_loop():
+            _receipt("503", "read_in_progress")
+            raise _unavailable("owner_lexical_read_in_progress")
+        stale = READ_MAX_AGE_SECONDS > 0 and time.monotonic() - _pending_started > READ_MAX_AGE_SECONDS
+        if not stale:
+            _receipt("503", "read_in_progress")
+            raise _unavailable("owner_lexical_read_in_progress")
+        if _detached is not None:
+            # Never create a third checkout, even under sustained polling.
+            _receipt("503", "read_capacity_exhausted")
+            raise _unavailable("owner_lexical_read_capacity_exhausted")
+        _abandoned.add(_pending)
+        _detached = _pending
+        _pending = None
+        _pending_started = 0.0
     task = asyncio.create_task(asyncio.to_thread(_read, actor_name, query, limit, min_score, purpose))
     _pending = task
+    _pending_started = time.monotonic()
+    started = _pending_started
     task.add_done_callback(_finished)
     try:
         done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
@@ -116,6 +142,10 @@ async def owner_lexical_search(actor_name: str, query: str, limit: int, min_scor
     if not done:
         _receipt("503", "read_deadline")
         raise _unavailable("owner_lexical_read_deadline")
+    if task in _abandoned or (READ_MAX_AGE_SECONDS > 0 and time.monotonic() - started > READ_MAX_AGE_SECONDS):
+        # Late results cannot be relabelled as fresh or consumed by any caller.
+        _receipt("503", "stale_read")
+        raise _unavailable("owner_lexical_stale_read")
     try:
         results = task.result()
     except HTTPException as exc:
