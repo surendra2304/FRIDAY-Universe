@@ -49,6 +49,8 @@ class StoredForecastRead(BaseModel):
     confidence: str
     model_version: str
     status: Literal["active", "resolved", "expired"]
+    # Current time relative to the horizon, independent of stored lifecycle.
+    horizon_status: Literal["within_horizon", "past_horizon", "inconsistent"]
     evidence_class: str
     evidence_source: str | None
     evidence_class_recorded: bool
@@ -151,6 +153,10 @@ def _utc(value: Any) -> datetime | None:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> LatestForecastReadResponse:
     selection = "latest_resolved_by_as_of" if resolved_only else "latest_produced_by_as_of"
     if row is None:
@@ -160,7 +166,7 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
             evaluation=EvaluationRead(status="not_applicable", reason="No matching stored forecast."),
         )
 
-    current = _utc(now) if now is not None else datetime.now(timezone.utc)
+    current = _utc(now) if now is not None else _now_utc()
     issued = _utc(row["as_of"])
     expiry = _utc(row["expires_at"])
     resolved_stamp = _utc(row["resolved_at"])
@@ -169,14 +175,26 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
     probability = _number(row["probability"])
     horizon = row["horizon"]
     seconds = _number(horizon.total_seconds()) if hasattr(horizon, "total_seconds") else None
-    valid = (
+    timing_valid = (
         issued is not None and expiry is not None and current is not None
         and issued <= current and issued < expiry
-        and prediction is not None and lower is not None and upper is not None
-        and lower <= prediction <= upper and seconds is not None and seconds > 0
-        # The expiry is the end of this forecast horizon, not an independent
-        # arbitrary timestamp. Inconsistent persisted timing is not evidence.
+        and seconds is not None and seconds > 0
         and math.isclose(seconds, (expiry - issued).total_seconds(), rel_tol=0.0, abs_tol=1e-6)
+    )
+    # Lifecycle expiry is defined by now >= expires_at. Preserve the stored
+    # status, but never describe a lagging active row as a current horizon.
+    # An early RESOLVED outcome can be valid (e.g. an observed event), whereas
+    # an EXPIRED row before its deadline contradicts the expiry rule.
+    if not timing_valid or (row["status"] == ForecastStatus.EXPIRED.value and current < expiry):
+        horizon_status = "inconsistent"
+    elif current >= expiry:
+        horizon_status = "past_horizon"
+    else:
+        horizon_status = "within_horizon"
+    valid = (
+        timing_valid and horizon_status != "inconsistent"
+        and prediction is not None and lower is not None and upper is not None
+        and lower <= prediction <= upper
         and (row["probability"] is None or (probability is not None and 0.0 <= probability <= 1.0))
     )
     if probability is not None and not 0.0 <= probability <= 1.0:
@@ -187,7 +205,7 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         expires_at=expiry or row["expires_at"], horizon_seconds=seconds, prediction=prediction,
         range_lower=lower, range_upper=upper, probability=probability,
         confidence=row["confidence"], model_version=row["model_version"], status=row["status"],
-        evidence_class=evidence, evidence_source=row["evidence_source"],
+        horizon_status=horizon_status, evidence_class=evidence, evidence_source=row["evidence_source"],
         evidence_class_recorded=evidence_recorded, data_status="recorded" if valid else "inconsistent",
     )
 
@@ -198,9 +216,16 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         if outcome_exists:
             resolution = ResolutionRead(status="inconsistent",
                                         reason="Outcome exists for a non-resolved forecast.")
+        elif horizon_status == "inconsistent":
+            resolution = ResolutionRead(status="inconsistent",
+                                        reason="Stored forecast timing or expiry status is inconsistent.")
+        elif forecast.status == "active" and horizon_status == "within_horizon":
+            resolution = ResolutionRead(status="pending", reason="No resolved outcome is stored.")
+        elif forecast.status == "active":
+            resolution = ResolutionRead(status="unresolved",
+                                        reason="Forecast horizon ended while the stored lifecycle remains active; no outcome is recorded.")
         else:
-            resolution = ResolutionRead(status="pending" if forecast.status == "active" else "unresolved",
-                                        reason="No resolved outcome is stored.")
+            resolution = ResolutionRead(status="unresolved", reason="No resolved outcome is stored.")
     elif not outcome_exists:
         resolution = ResolutionRead(status="missing",
                                     reason="Forecast is marked resolved but no outcome row exists.")
