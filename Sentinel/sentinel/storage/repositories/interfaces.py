@@ -67,6 +67,9 @@ class FindingRepository(ABC):
     ) -> list[Finding]: ...
 
     @abstractmethod
+    async def count_open_findings(self) -> int: ...
+
+    @abstractmethod
     async def update_status(
         self,
         finding_id: str,
