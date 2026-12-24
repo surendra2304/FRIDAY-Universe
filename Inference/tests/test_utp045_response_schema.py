@@ -63,3 +63,12 @@ def test_non_finite_and_unknown_union_types_fail_closed():
     assert validate_response_schema('{"x": "a"}', union) == []
     assert validate_response_schema('{"x": null}', union) == []
     assert validate_response_schema('{"x": 3}', union)
+
+
+def test_huge_number_and_malformed_bounds_fail_closed():
+    schema = {"type": "object", "properties": {
+        "score": {"type": "number", "minimum": 0, "maximum": 10}}}
+    assert validate_response_schema('{"score": ' + "9" * 400 + "}", schema)
+    bad_bounds = {"type": "object", "properties": {
+        "score": {"type": "number", "minimum": "x"}}}
+    assert validate_response_schema('{"score": 1}', bad_bounds)
