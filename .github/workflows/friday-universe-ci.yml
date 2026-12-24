@@ -715,6 +715,7 @@ jobs:
       # UTP-196: call-permission tests run unfiltered so testmon
       # selection can never skip the separation gate.
       - name: Run UTP-196 call permission tests
+        if: always()
         working-directory: Cortex
         run: .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp196_call_permission.py
 
