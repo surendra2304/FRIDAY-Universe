@@ -9,6 +9,7 @@ CRITICAL CONTRACT:
 - Any mismatch → RECONCILIATION_ERROR → new trades blocked until investigated.
 """
 import json
+import math
 import os
 import time
 
@@ -53,6 +54,29 @@ class PortfolioReconciler:
         return True
 
 
+def _strict_closed_ledger_json(text: str):
+    """Reject ambiguous object identity and both explicit/overflow nonfinite numbers."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON object key")
+            result[key] = value
+        return result
+
+    def finite_number(raw):
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError("nonfinite JSON number")
+        return value
+
+    def reject_constant(_raw):
+        raise ValueError("nonfinite JSON constant")
+
+    return json.loads(text, object_pairs_hook=unique_object,
+                      parse_float=finite_number, parse_constant=reject_constant)
+
+
 class PaperReconciliation:
     """
     Forward-validation reconciler.
@@ -67,23 +91,51 @@ class PaperReconciliation:
         )
 
     def _read_ledger(self) -> list[dict]:
-        if not os.path.exists(self.ledger_file):
-            return []
         records = []
-        with open(self.ledger_file, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    records.append(json.loads(line))
-                except json.JSONDecodeError:
-                    logger.warning(f"Bad ledger line: {line[:80]}")
+        try:
+            # Binary iteration preserves physical line numbers and lets strict
+            # UTF-8 decoding reject corrupt data rather than replace it.
+            with open(self.ledger_file, "rb") as f:
+                for line_number, raw in enumerate(f, 1):
+                    if not raw.strip():
+                        continue
+                    try:
+                        record = _strict_closed_ledger_json(raw.decode("utf-8"))
+                    except (ValueError, UnicodeError, RecursionError):
+                        raise ValueError(f"INVALID_LEDGER_RECORD: line={line_number}") from None
+                    if not isinstance(record, dict):
+                        raise ValueError(f"INVALID_LEDGER_RECORD: line={line_number}")
+                    trade_id = record.get("trade_id")
+                    if not isinstance(trade_id, str) or not trade_id.strip():
+                        raise ValueError(f"INVALID_TRADE_ID: line={line_number}")
+                    # Older portfolio records may lack an associated signal.
+                    # None means unobserved, not a reusable signal identity.
+                    signal_id = record.get("signal_id")
+                    if signal_id is not None and (
+                        not isinstance(signal_id, str) or not signal_id.strip()
+                    ):
+                        raise ValueError(f"INVALID_SIGNAL_ID: line={line_number}")
+                    records.append(record)
+        except FileNotFoundError:
+            # A new paper experiment may have no closed trades yet.
+            return []
         return records
 
     def run(self) -> bool:
-        records = self._read_ledger()
-        trade_ids = [r.get("trade_id") for r in records if "trade_id" in r]
+        try:
+            records = self._read_ledger()
+        except ValueError as exc:
+            # Error strings above contain only a controlled reason/line number.
+            detail = str(exc)
+            logger.error("RECONCILIATION ERROR: %s", detail)
+            _write_reconciliation_record(False, detail, filename=self.reconciliation_file)
+            return False
+        except OSError:
+            detail = "LEDGER_UNREADABLE"
+            logger.error("RECONCILIATION ERROR: %s", detail)
+            _write_reconciliation_record(False, detail, filename=self.reconciliation_file)
+            return False
+        trade_ids = [r["trade_id"] for r in records]
 
         # 1. Check for duplicate trade IDs
         seen_ids: set = set()
@@ -95,15 +147,15 @@ class PaperReconciliation:
 
         if duplicates:
             logger.error(
-                f"RECONCILIATION ERROR: {len(duplicates)} duplicate trade IDs: {duplicates[:5]}"
+                f"RECONCILIATION ERROR: {len(duplicates)} duplicate trade IDs"
             )
             _write_reconciliation_record(
-                False, f"DUPLICATE_TRADE_IDS: {duplicates[:5]}", filename=self.reconciliation_file
+                False, f"DUPLICATE_TRADE_IDS: count={len(duplicates)}", filename=self.reconciliation_file
             )
             return False
 
         # 2. Check for duplicate signal IDs
-        sig_ids = [r.get("signal_id") for r in records if "signal_id" in r]
+        sig_ids = [r["signal_id"] for r in records if r.get("signal_id") is not None]
         seen_sigs: set = set()
         dup_sigs = []
         for sid in sig_ids:

@@ -27,6 +27,103 @@ async def test_completed_state_does_not_override_saved_verification(tmp_path, mo
     result = await delegate.get_task_status("fixture-completed-task", store=SimpleNamespace(get_task=AsyncMock(return_value=task)))
     assert result.status == expected
     assert result.verification_manifest == manifest
+    assert result.result["state"] == "COMPLETED"
+    assert result.result["build_verdict"] == expected
+    assert result.result["execution_evidence"]["state"] == "unverified"
+    assert result.result["execution_evidence"]["worker_progress_verified"] is False
     if expected != "SUCCESS":
         assert result.error
-        assert "verification status " + expected in result.summary
+        assert "stored state COMPLETED" in result.summary
+        assert "reported status " + expected in result.summary
+        assert "not proof of progress" in result.summary
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case, expected", [
+    ("verified", "SUCCESS"),
+    ("failed_stage", "FAILED"),
+    ("partial", "PARTIAL_FAILURE"),
+    ("contradictory_partial_flag", "PARTIAL_FAILURE"),
+    ("missing_stages", "FAILED"),
+    ("boolean_exit_code", "FAILED"),
+    ("changed_source", "DEGRADED"),
+    ("missing_snapshot", "DEGRADED"),
+    ("recorded_hard_failure", "FAILED"),
+])
+async def test_mounted_status_success_stamp_requires_actual_battery_and_binding(
+    tmp_path, monkeypatch, case, expected
+):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from app.verification.source_integrity import project_snapshot
+
+    task_id = "fixture-stamped-build"
+    project, artifacts, state = (tmp_path / name for name in ("project", "artifacts", "state"))
+    for directory in (project, artifacts, state):
+        directory.mkdir()
+    source = project / "fixture.py"
+    source.write_text("x = 1\n", encoding="utf-8")
+    manifest = {
+        "task_id": task_id,
+        "build_verdict": "SUCCESS",
+        "all_passed": True,
+        "partial_failure": False,
+        "failed_stages": 0,
+        "source_snapshot": project_snapshot(project),
+        "stages": {"test": {"passed": True, "exit_code": 0}},
+    }
+    task = SimpleNamespace(
+        id=task_id, state=TaskState.COMPLETED, goal="Synthetic fixture",
+        progress_percentage=100, created_at=datetime.now(timezone.utc),
+        error_message=None, metadata={"build_verdict": "SUCCESS"},
+    )
+    if case == "failed_stage":
+        manifest["stages"]["test"] = {"passed": False, "exit_code": 1}
+    elif case == "partial":
+        manifest.update(all_passed=False, partial_failure=True, failed_stages=1)
+    elif case == "contradictory_partial_flag":
+        manifest["partial_failure"] = True
+    elif case == "missing_stages":
+        manifest["stages"] = {}
+    elif case == "boolean_exit_code":
+        manifest["stages"]["test"]["exit_code"] = False
+    elif case == "changed_source":
+        source.write_text("x = 2\n", encoding="utf-8")
+    elif case == "missing_snapshot":
+        manifest.pop("source_snapshot")
+    elif case == "recorded_hard_failure":
+        task.state = TaskState.FAILED
+        task.error_message = "Post-verification delivery blocked: fixture hard failure"
+        manifest["stages"]["test"]["exit_code"] = 1
+
+    file = artifacts / "verification_manifest.json"
+    file.write_text(json.dumps(manifest), encoding="utf-8")
+    before = file.read_bytes()
+    monkeypatch.setattr(
+        delegate.workspace_manager, "get_workspace_paths",
+        lambda _: SimpleNamespace(root=tmp_path, project=project, artifacts=artifacts, state=state),
+    )
+    monkeypatch.setattr(delegate, "get_provider_stamp", AsyncMock(return_value=None))
+    monkeypatch.setattr(delegate, "get_execution_evidence", lambda _: {
+        "state": "unverified", "worker_progress_verified": False, "post_verification": "not_observed",
+    })
+    store = SimpleNamespace(get_task=AsyncMock(return_value=task))
+    app = FastAPI()
+    app.include_router(delegate.delegate_router)
+    app.dependency_overrides[delegate.get_state_store] = lambda: store
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture") as client:
+        response = await client.get(f"/forge/tasks/{task_id}/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == expected
+    assert data["result"]["build_verdict"] == expected
+    assert data["result"]["execution_evidence"]["worker_progress_verified"] is False
+    assert data["verification_manifest"] == manifest
+    assert file.read_bytes() == before
+    assert task.metadata["build_verdict"] == "SUCCESS"  # historical stamp retained
+    if case == "recorded_hard_failure":
+        assert "fixture hard failure" in data["error"]
+    elif expected == "SUCCESS":
+        assert data["error"] is None
+    else:
+        assert data["error"]
