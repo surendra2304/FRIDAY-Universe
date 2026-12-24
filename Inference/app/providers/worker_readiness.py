@@ -31,7 +31,7 @@ def assess(*, intended_worker: str, intended_revision: str,
             return math.isfinite(float(v))
         except OverflowError:
             return False
-    numeric = _finite(observed_at) and _finite(now)
+    numeric = _finite(observed_at) and _finite(now) and _finite(max_age_seconds) and max_age_seconds >= 0
     fresh = numeric and 0 <= now - observed_at <= max_age_seconds
     if not reachable:
         reason = "unreachable"
