@@ -73,3 +73,31 @@ def test_invalid_requests_never_complete():
                         deadline_seconds=deadline)
         assert receipt["complete"] is False
         assert receipt["error_code"] == "invalid_request"
+
+
+def test_huge_int_deadline_and_latency_typed_not_overflow():
+    ok = FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)
+    receipt = route("prompt", providers=[ok], deadline_seconds=10**400)
+    assert receipt["complete"] is False
+    assert receipt["error_code"] == "invalid_request"
+    huge = FakeProvider("fixture-huge", "model-huge", "served",
+                        latency=10**400)
+    receipt = route("prompt", providers=[huge, ok], deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-ok"
+    receipt = route("prompt", providers=[ok], deadline_seconds=5,
+                    attempt_deadline_seconds=10**400)
+    assert receipt["error_code"] == "invalid_request"
+
+
+def test_whitespace_provider_or_model_never_completes():
+    for provider, model in [(" ", "model"), ("provider", " "),
+                            ("  ", "  "), ("", "model")]:
+        blank = FakeProvider(provider, model, "served", latency=0.1)
+        receipt = route("prompt", providers=[blank], deadline_seconds=5)
+        assert receipt["complete"] is False
+    padded = FakeProvider(" fixture-ok ", " model-ok ", "served",
+                          latency=0.1)
+    receipt = route("prompt", providers=[padded], deadline_seconds=5)
+    assert receipt["provider"] == "fixture-ok"
+    assert receipt["model"] == "model-ok"
