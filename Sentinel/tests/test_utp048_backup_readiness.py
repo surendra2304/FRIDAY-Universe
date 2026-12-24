@@ -1,0 +1,54 @@
+"""UTP-048: startup readiness separate from a restorable backup."""
+import pytest
+
+from sentinel.core.health.backup_manifest import (
+    build_manifest,
+    restore_fixture,
+    startup_report,
+    verify_backup,
+)
+
+RECORDS = {"policy.json": b'{"policy":"fixture"}', "audit.json": b'{"events":[1,2]}'}
+
+
+def _archive(tmp_path):
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    for name, data in RECORDS.items():
+        (archive / name).write_bytes(data)
+    return archive, build_manifest(archive, sorted(RECORDS))
+
+
+def test_readiness_and_backup_reported_separately(tmp_path):
+    archive, manifest = _archive(tmp_path)
+    report = startup_report(config_ok=True, archive=archive, manifest=manifest,
+                            expected_entries=sorted(RECORDS))
+    assert report["startup_readiness"]["ok"] is True
+    assert report["backup"]["valid"] is True
+    dest = tmp_path / "restore"
+    restored = restore_fixture(archive, manifest, dest,
+                               expected_entries=sorted(RECORDS))
+    assert restored["restored"] == sorted(RECORDS)
+    for name, data in RECORDS.items():
+        assert (dest / name).read_bytes() == data
+
+
+def test_invalid_backup_flagged_and_cannot_replace_state(tmp_path):
+    archive, manifest = _archive(tmp_path)
+    (archive / "policy.json").write_bytes(b'{"policy":"tampered"}')
+    report = startup_report(config_ok=True, archive=archive, manifest=manifest,
+                            expected_entries=sorted(RECORDS))
+    assert report["startup_readiness"]["ok"] is True  # independent
+    assert report["backup"]["valid"] is False
+    assert report["backup"]["digest_mismatch"] == ["policy.json"]
+    dest = tmp_path / "restore"
+    dest.mkdir()
+    (dest / "current.json").write_bytes(b"current")
+    with pytest.raises(ValueError):
+        restore_fixture(archive, manifest, dest, expected_entries=sorted(RECORDS))
+    assert (dest / "current.json").read_bytes() == b"current"
+    assert not (dest / "policy.json").exists()
+    (archive / "policy.json").write_bytes(RECORDS["policy.json"])
+    (archive / "audit.json").unlink()
+    verdict = verify_backup(archive, manifest, expected_entries=sorted(RECORDS))
+    assert verdict["valid"] is False and verdict["missing"] == ["audit.json"]
