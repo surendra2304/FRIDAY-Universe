@@ -172,11 +172,24 @@ def verified_snapshot(path: Path, digest: str, *, directory: Path | None = None)
         snapshot = Path(work_dir) / ("existing" + path.suffix)
         actual = hashlib.sha256()
         size = 0
-        with path.open("rb") as source, snapshot.open("xb") as target:
-            while block := source.read(1024 * 1024):
-                actual.update(block)
-                size += len(block)
-                target.write(block)
+        # Resolution alone cannot protect a subsequent open from path substitution.
+        # Reuse the publication adapter's descriptor-relative, no-follow file guard;
+        # this is a local snapshot, not a provider operation.
+        from app.services.youtube import _open_regular_render, _render_identity
+
+        try:
+            with _open_regular_render(path) as source, snapshot.open("xb") as target:
+                identity = _render_identity(source)
+                while block := source.read(1024 * 1024):
+                    size += len(block)
+                    if size > identity[2]:
+                        raise ValueError("approved asset changed during snapshot")
+                    actual.update(block)
+                    target.write(block)
+                if size != identity[2] or _render_identity(source) != identity:
+                    raise ValueError("approved asset changed during snapshot")
+        except OSError:
+            raise ValueError("approved asset path is unsafe or unreadable") from None
         if not size or actual.hexdigest() != digest:
             raise ValueError("approved asset digest does not match")
         yield snapshot

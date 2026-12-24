@@ -528,3 +528,41 @@ def test_invalid_provenance_never_enters_discovery_candidates_or_download(scenar
             remix_flow.download_media(record, s.settings.media_dir / "must-not-create")
     assert not (s.settings.media_dir / "must-not-create").exists()
     unexpected_network.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["leaf_symlink", "parent_symlink", "fifo", "changed_identity"])
+def test_approved_snapshot_rejects_unsafe_substitution_before_decode(scenario, monkeypatch, mode):
+    import os
+    from app.services import youtube
+
+    s = scenario
+    save(s)
+    approved = gate.resolve_approved_export(s.candidate, s.db, s.settings)
+    assert approved is not None
+    # Resolve first, then change the path before the snapshot opens it.
+    monkeypatch.setattr(gate, "resolve_approved_export", lambda *args, **kwargs: approved)
+    if mode == "leaf_symlink":
+        replacement = s.path.parent / "same-bytes"
+        s.clip.rename(replacement)
+        s.clip.symlink_to(replacement)
+    elif mode == "parent_symlink":
+        replacement = s.path.parent / "relocated"
+        s.settings.media_dir.rename(replacement)
+        s.settings.media_dir.symlink_to(replacement, target_is_directory=True)
+    elif mode == "fifo":
+        s.clip.unlink()
+        os.mkfifo(s.clip)
+    else:
+        identity = youtube._render_identity
+        calls = 0
+        def altered(source):
+            nonlocal calls
+            calls += 1
+            value = identity(source)
+            return value if calls == 1 else (*value[:-1], value[-1] + 1)
+        monkeypatch.setattr(youtube, "_render_identity", altered)
+    with pytest.raises(ValueError, match="unsafe or unreadable|changed during snapshot"):
+        with gate.authorized_audio_probe(s.candidate, s.db, s.settings, s.settings.media_dir):
+            pytest.fail("unsafe source reached decode")
+    s.decode.assert_not_called()
+    s.download.assert_not_called()
