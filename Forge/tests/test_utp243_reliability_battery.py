@@ -21,3 +21,17 @@ def test_five_cases_receipts_no_external_no_extra_permission():
     assert all(r["receipt"] for r in first["results"])
     assert first["external_tools_run"] == 0
     assert first["artifact_permission"] == "unchanged"
+
+
+def test_malformed_cases_explicit_failure_never_crash():
+    bad = [None, "x", {}, {"id": 1, "kind": "valid"},
+           {"id": "m1", "kind": "valid", "input": 3, "expected": "3"},
+           {"id": "m2", "kind": "valid", "input": "a"},
+           {"id": "m3", "kind": "unknown"}]
+    result = run_battery(bad)
+    assert len(result["results"]) == len(bad)
+    assert all(r["status"].startswith(("failed", "refused"))
+               for r in result["results"])
+    assert all(r["receipt"] for r in result["results"])
+    assert result["external_tools_run"] == 0
+    assert run_battery(None)["results"] == []
