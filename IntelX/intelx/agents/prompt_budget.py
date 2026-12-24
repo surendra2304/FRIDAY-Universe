@@ -40,11 +40,14 @@ def build_synthesis_prompt(
     silently dropped to make it fit.
     """
     rows = list(excerpts or ())
+    if not rows:
+        return _limited("no_evidence_excerpts",
+                        limit=configured_limit, length=0)
     parts = []
     provenance = []
     for row in rows:
-        text = str(row.get("text") or "")
-        source = str(row.get("source") or "")
+        text = str(row.get("text") or "").strip()
+        source = str(row.get("source") or "").strip()
         if not text or not source:
             return _limited("missing_text_or_provenance",
                             limit=configured_limit, length=0)
