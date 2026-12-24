@@ -37,6 +37,34 @@ UTC = timezone.utc
 SeriesProvider = Callable[..., Awaitable[list[tuple[date, float]]]]
 
 
+class CoveredSeries(list):
+    """Daily points plus the ingestion coverage that backs them (UTP-027).
+
+    ``ingestion_watermark`` is the newest intake timestamp the provider
+    actually observed (``None`` when intake has never been observed -- it
+    is never replaced by the current time). ``coverage_through`` is the
+    last day the points cover, mirroring the final point's day, and
+    ``coverage_complete`` is True only when coverage reaches yesterday,
+    the last complete UTC day. A quiet window (intake alive, category
+    absent) is a measured zero with complete coverage; an outage window
+    ends at the watermark day with incomplete coverage, so the two can
+    never be confused downstream.
+    """
+
+    def __init__(
+        self,
+        points: list[tuple[date, float]],
+        *,
+        ingestion_watermark: datetime | None,
+        coverage_through: date | None,
+        coverage_complete: bool,
+    ) -> None:
+        super().__init__(points)
+        self.ingestion_watermark = ingestion_watermark
+        self.coverage_through = coverage_through
+        self.coverage_complete = coverage_complete
+
+
 def bucket_daily_counts(
     timestamps: list[datetime], *, days: int, now: datetime
 ) -> list[tuple[date, float]]:
@@ -69,23 +97,63 @@ def bucket_observed_daily_counts(
     observed day avoids feeding pre-intake zeros to the forecasting model.
     ``observed_since`` can be broader than ``timestamps`` for filtered series:
     a missing category is a measured zero after global intake begins.
+
+    UTP-027: coverage also ends at the ingestion watermark. Zero-filling
+    past the newest observed intake stamp would present an upstream
+    outage as measured zero volume with fresh dates, so the series is
+    truncated at the watermark day and carries its coverage explicitly
+    (see :class:`CoveredSeries`).
     """
     observations = [
         ts for ts in (observed_since if observed_since is not None else timestamps) if ts
     ]
     if not observations:
-        return []
+        return CoveredSeries(
+            [],
+            ingestion_watermark=None,
+            coverage_through=None,
+            coverage_complete=False,
+        )
 
     def utc_day(ts: datetime) -> date:
         return ts.astimezone(UTC).date() if ts.tzinfo is not None else ts.date()
 
+    watermark = max(observations)
+    if watermark.tzinfo is None:
+        watermark = watermark.replace(tzinfo=UTC)
     first_complete_day = min(utc_day(ts) for ts in observations) + timedelta(days=1)
-    last_complete_day = now.astimezone(UTC).date() - timedelta(days=1)
+    yesterday = now.astimezone(UTC).date() - timedelta(days=1)
+    # A stamp on the watermark day proves intake ran that day; days after
+    # it are unobserved, not zero. Intake observed today covers yesterday
+    # completely.
+    last_complete_day = min(yesterday, utc_day(watermark))
     if first_complete_day > last_complete_day:
-        return []
+        return CoveredSeries(
+            [],
+            ingestion_watermark=watermark,
+            coverage_through=None,
+            coverage_complete=False,
+        )
 
     observed_days = (last_complete_day - first_complete_day).days + 1
-    return bucket_daily_counts(timestamps, days=min(days, observed_days), now=now)
+    points = bucket_daily_counts(
+        timestamps,
+        days=min(days, observed_days),
+        now=datetime(
+            last_complete_day.year,
+            last_complete_day.month,
+            last_complete_day.day,
+            12,
+            tzinfo=UTC,
+        )
+        + timedelta(days=1),
+    )
+    return CoveredSeries(
+        points,
+        ingestion_watermark=watermark,
+        coverage_through=points[-1][0] if points else None,
+        coverage_complete=last_complete_day >= yesterday,
+    )
 
 
 def notice_domain(payload: Any) -> str | None:
