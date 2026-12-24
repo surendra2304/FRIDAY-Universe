@@ -32,6 +32,7 @@ class ApprovedExport:
     provenance_id: str
     bed_path: Path
     bed_sha256: str
+    grant_sha256: str = ""
 
 
 def candidate_url(video_id: str) -> str | None:
@@ -70,7 +71,7 @@ def _receipt_valid(receipt: dict) -> bool:
     )
 
 
-def resolve_approved_export(candidate, db, settings) -> ApprovedExport | None:
+def resolve_approved_export(candidate, db, settings, *, refresh: bool = False) -> ApprovedExport | None:
     """Resolve exact source and asset identity; no network or generation."""
     try:
         url = candidate_url(str(candidate.video_id))
@@ -88,8 +89,9 @@ def resolve_approved_export(candidate, db, settings) -> ApprovedExport | None:
         receipt = matches[0]
         if not _receipt_valid(receipt) or type(receipt.get("asset_id")) is not int:
             return None
-        asset = db.get(Asset, receipt["asset_id"])
-        source = db.get(Source, asset.source_id) if asset else None
+        fetch_options = {"populate_existing": True} if refresh else {}
+        asset = db.get(Asset, receipt["asset_id"], **fetch_options)
+        source = db.get(Source, asset.source_id, **fetch_options) if asset else None
         if (
             source is None or asset.rights_verified is not True
             or source.rights_verified is not True or source.status != "approved"
@@ -109,8 +111,11 @@ def resolve_approved_export(candidate, db, settings) -> ApprovedExport | None:
             return None
         path = _local_file(Path(settings.media_dir), asset.file_path)
         bed_path = _local_file(Path(settings.media_dir), bed["file_path"])
+        grant = {"receipt": receipt, "source_id": asset.source_id, "provenance": records[0].to_dict()}
+        grant_sha256 = hashlib.sha256(json.dumps(grant, sort_keys=True, separators=(",", ":"),
+                                                 allow_nan=False).encode("utf-8")).hexdigest()
         return ApprovedExport(asset, source, path, receipt["sha256"],
-                              records[0].record_id, bed_path, bed["sha256"])
+                              records[0].record_id, bed_path, bed["sha256"], grant_sha256)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
