@@ -16,7 +16,7 @@ test_vyr045_caption_dedup.py. This file pins the wiring around it:
 from __future__ import annotations
 
 import json
-import subprocess
+import hashlib
 
 import pytest
 from pathlib import Path
@@ -32,17 +32,6 @@ from app.services import viral_remix as vr
 # --------------------------------------------------------------------------- #
 # helpers
 # --------------------------------------------------------------------------- #
-def _make_bed(tmp_path, name="bed.wav", frequency=440, seconds=1.0):
-    bed = tmp_path / name
-    subprocess.run(
-        ["ffmpeg", "-hide_banner", "-nostdin", "-y",
-         "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={seconds}",
-         "-c:a", "pcm_s16le", str(bed)],
-        capture_output=True, check=True,
-    )
-    return bed
-
-
 def _beat(index, start, end, audio, factor=1.0):
     return {
         "index": index,
@@ -475,33 +464,60 @@ def test_legacy_narrated_commentary_producer_is_disabled():
 # --------------------------------------------------------------------------- #
 # framed path: same gate, same placement
 # --------------------------------------------------------------------------- #
-def _drive_framed(monkeypatch, tmp_path, *, gate):
-    monkeypatch.setattr(
-        viral_framing, "_provenance_record_id_for",
-        lambda _candidate: "valid-test-record",
+def _drive_framed(monkeypatch, tmp_path, *, gate, grant_change=None):
+    # This test isolates the caption gate after source authorization. The
+    # exact rights resolver has its own independent fail-closed fixtures.
+    # Preserve actual local digest-copy behavior with non-media bytes only.
+    from app.services import approved_existing_source as approved_source
+
+    src = tmp_path / "approved.mp4"
+    bed = tmp_path / "approved.wav"
+    src.write_bytes(b"opaque locally authorized source fixture")
+    bed.write_bytes(b"opaque locally authorized audio fixture")
+    digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    approved = approved_source.ApprovedExport(
+        asset=SimpleNamespace(id=101), source=SimpleNamespace(id=201, license_name="CC BY 4.0"),
+        path=src, sha256=digest(src), provenance_id="valid-test-record",
+        bed_path=bed, bed_sha256=digest(bed), grant_sha256="a" * 64,
     )
+    def resolve(*args, refresh=False):
+        if not refresh or grant_change is None:
+            return approved
+        if grant_change == "unavailable":
+            raise RuntimeError("fixture refresh unavailable")
+        if grant_change == "same_bytes_changed_grant":
+            from dataclasses import replace
+            return replace(approved, grant_sha256="b" * 64)
+        return None
+    monkeypatch.setattr(approved_source, "resolve_approved_export", resolve)
     monkeypatch.setattr(
         viral_framing, "get_settings", lambda: _fake_settings(tmp_path))
-    monkeypatch.setattr(vr, "download_audio_only",
-                        lambda video_id, dest: tmp_path / "probe.webm")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Caption fixture must not fetch media or generate music")
+
+    monkeypatch.setattr(vr, "download_audio_only", forbidden)
+    monkeypatch.setattr(vr, "download_source_video", forbidden)
+    monkeypatch.setattr(vr, "_decode_to_wav",
+                        lambda source, dest: dest)
     monkeypatch.setattr(vr, "detect_speech", lambda path: SimpleNamespace(
         has_speech=True,
         cues=[{"start": 0.0, "end": 1.0, "text": "go"}],
         text="go go go",
     ))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
-
     def _probe(path):
         name = str(path)
-        duration = 2.0 if name.endswith((".mp3", ".wav")) else 30.0
+        duration = 30.0
         return SimpleNamespace(
             duration=duration, width=1080, height=1920, has_audio=True)
 
     monkeypatch.setattr(vr, "probe_media", _probe)
     monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
-    monkeypatch.setattr(viral_framing, "_cut_excerpt",
-                        lambda *a, **k: tmp_path / "excerpt.mp4")
+    def _fake_excerpt(source, destination, *args):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"opaque excerpt fixture")
+        return destination
+    monkeypatch.setattr(viral_framing, "_cut_excerpt", _fake_excerpt)
     monkeypatch.setattr(viral_framing, "measure_tail_trim",
                         lambda *a, **k: (None, ""))
     monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
@@ -511,17 +527,19 @@ def _drive_framed(monkeypatch, tmp_path, *, gate):
         {"start": 0.0, "end": 2.0, "text": "GO"},
     ])
     monkeypatch.setattr(
-        "app.services.viral_bgm.prepare_music_bed",
-        lambda *a, **k: (_make_bed(tmp_path), "synth-bed"),
+        "app.services.viral_bgm.prepare_music_bed", forbidden,
     )
 
     def _fake_render(*args, **kwargs):
         out = Path(args[1])
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.touch()
+        out.write_bytes(b"opaque render fixture")
+        out.with_suffix(".ass").write_text("fixture captions")
         return out
 
     monkeypatch.setattr(viral_framing, "render_subtitle_only", _fake_render)
+    monkeypatch.setattr("app.services.thumbnail_designer.generate_genre_thumbnail",
+                        lambda **kwargs: kwargs["output_path"].write_bytes(b"opaque thumbnail fixture"))
     monkeypatch.setattr(vr, "check_render_caption_tracks", gate)
     monkeypatch.setattr(vr, "build_metadata", lambda *a, **k: {
         "title": "T", "description": "D", "tags": [], "category_id": "",
@@ -560,4 +578,20 @@ def test_framed_passes_single_track_render(monkeypatch, tmp_path):
     )
     assert result["status"] == "QUEUED_FOR_PUBLISH"
     assert result["publish_job_id"] is not None
-    assert any(isinstance(o, PublishJob) for o in session.added)
+    queued = [o for o in session.added if isinstance(o, PublishJob)]
+    assert len(queued) == 1 and queued[0].status == "pending_approval"
+    assert queued[0].approved_at is None
+
+
+@pytest.mark.parametrize("grant_change", ["revoked", "same_bytes_changed_grant", "unavailable"])
+def test_framed_recheck_revocation_never_persists_or_retains_render(monkeypatch, tmp_path, grant_change):
+    result, session = _drive_framed(
+        monkeypatch, tmp_path, grant_change=grant_change,
+        gate=lambda *a, **k: (True, "single_caption_track", []),
+    )
+    assert result == {"status": "SKIPPED", "reason": "approved_export_changed",
+                      "video_id": _candidate().video_id}
+    assert session.added == []
+    assert list(tmp_path.rglob("framed-*")) == []
+    assert (tmp_path / "approved.mp4").is_file()
+    assert (tmp_path / "approved.wav").is_file()
