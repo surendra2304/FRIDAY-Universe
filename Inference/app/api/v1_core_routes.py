@@ -1572,7 +1572,7 @@ async def chat_completions(req: ChatCompletionRequest):
                         "id": cmpl_id,
                         "object": "chat.completion.chunk",
                         "created": created,
-                        "model": req.model,
+                        "model": stream_model,  # UTP-044: identity of the model actually answering
                         "choices": [{"index": 0, "delta": {"content": chunk}, "finish_reason": None}],
                     }
                     yield f"data: {json.dumps(payload)}\n\n"
@@ -1591,7 +1591,7 @@ async def chat_completions(req: ChatCompletionRequest):
                     "id": cmpl_id,
                     "object": "chat.completion.chunk",
                     "created": created,
-                    "model": req.model,
+                    "model": stream_model,  # UTP-044: identity of the model actually answering
                     "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
                 }
                 yield f"data: {json.dumps(end_payload)}\n\n"
@@ -1829,6 +1829,17 @@ async def chat_completions(req: ChatCompletionRequest):
         attempt_model, attempt_provider, timeout_s=max(_remaining_budget(), 0.1)
     )
     _record_attempt_outcome(attempt_model, res)
+    # UTP-044: typed fallback reason. A fallback serve must say WHY in a
+    # machine-readable code, not only in free text that may be absent.
+    fallback_reason_code: str | None = None
+    if selection is not None and "redirected_from_quarantined" in selection:
+        fallback_reason_code = "model_quarantined"
+    elif selection is not None:
+        fallback_reason_code = "requested_model_not_in_catalogue"
+    if _attempt_failed(res):
+        fallback_reason_code = (
+            "provider_degraded" if res.degraded else "outside_verified_catalogue"
+        )
     if _attempt_failed(res) and req.model != "auto":
         # One bounded policy retry: the best suitable catalogue model
         # that has not been tried yet (for a catalogue request, the
@@ -1881,6 +1892,9 @@ async def chat_completions(req: ChatCompletionRequest):
                 },
                 "requested_model": req.model,
                 "requested_provider": exec_provider,
+                # UTP-044: no eligible catalogue model answered; the
+                # degraded receipt names no fabricated serving model.
+                "fallback_reason_code": "no_eligible_catalogue_model",
                 "retryable": True,
             },
         )
@@ -1936,6 +1950,7 @@ async def chat_completions(req: ChatCompletionRequest):
             "served_by_model": served_model,
             "served_by_policy": bool(res.served_by_policy),
             "fallback_reason": res.fallback_reason,
+            "fallback_reason_code": fallback_reason_code or "provider_fallback",
         }
         if selection is not None:
             # TASK-REL-043: this substitute was CHOSEN by the suitability
