@@ -34,8 +34,9 @@ class LessonPromotionScheduler:
 
     def _consider(self, candidate: dict) -> dict:
         lesson_id = candidate.get("lesson_id")
-        if not lesson_id:
+        if not isinstance(lesson_id, str) or not lesson_id.strip():
             raise ValueError("lesson_id must be non-empty")
+        lesson_id = lesson_id.strip()
         prior = self._promotions.get(lesson_id)
         if prior is not None:
             replay = dict(prior)
@@ -47,16 +48,18 @@ class LessonPromotionScheduler:
         # Bare strings must not char-split into lineage/visibility.
         valid_lists = (
             isinstance(raw_source_ids, (list, tuple))
-            and all(isinstance(x, str) and x for x in raw_source_ids)
+            and all(isinstance(x, str) and x.strip() for x in raw_source_ids)
             and isinstance(raw_readers, (list, tuple))
-            and all(isinstance(x, str) and x for x in raw_readers)
+            and all(isinstance(x, str) and x.strip() for x in raw_readers)
         )
-        source_ids = list(raw_source_ids) if valid_lists else []
+        source_ids = [x.strip() for x in raw_source_ids] if valid_lists else []
         eligible = candidate.get("eligible") is True
         supported = valid_lists and bool(source_ids) and candidate.get("supported") is True
         scope = candidate.get("intended_scope")
-        readers = tuple(raw_readers) if valid_lists else ()
+        scope = scope.strip() if isinstance(scope, str) and scope.strip() else None
+        readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
+        text = text.strip() if isinstance(text, str) and text.strip() else None
 
         if not (eligible and supported and scope and readers and text):
             receipt = {
@@ -88,7 +91,9 @@ class LessonPromotionScheduler:
 
     def allowed_readers(self, lesson_id: str) -> tuple[str, ...]:
         """Readers for a promoted lesson; empty if never promoted."""
-        return self._visibility.get(lesson_id, ())
+        if not isinstance(lesson_id, str):
+            return ()
+        return self._visibility.get(lesson_id.strip(), ())
 
     def snapshot(self) -> dict:
         return {
