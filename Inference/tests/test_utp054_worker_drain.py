@@ -85,3 +85,15 @@ async def test_invalid_shutdown_budget_rejected():
     batcher: MicroBatcher[str] = MicroBatcher()
     with pytest.raises(ValueError, match="timeout_seconds"):
         await batcher.close(timeout_seconds=-1)
+
+
+def test_huge_int_bounds_value_error_not_overflow():
+    with pytest.raises(ValueError):
+        MicroBatcher(max_wait_ms=10**400)
+
+
+@pytest.mark.asyncio
+async def test_huge_int_timeout_value_error_not_overflow():
+    batcher = MicroBatcher(max_batch=1, max_wait_ms=0)
+    with pytest.raises(ValueError):
+        await batcher.close(timeout_seconds=10**400)
