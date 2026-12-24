@@ -19,6 +19,14 @@ the source, never fabricated.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import copy
+
+def _encodable(v):
+    if not isinstance(v,str): return False
+    try:
+        v.encode(); return True
+    except UnicodeEncodeError:
+        return False
 
 
 @dataclass
@@ -30,7 +38,13 @@ class LessonPromotionScheduler:
 
     def sweep(self, candidates: list[dict]) -> list[dict]:
         """Run one automatic sweep; return one receipt per candidate."""
-        return [self._consider(c) for c in candidates]
+        if isinstance(candidates,(str,bytes,dict)) or candidates is None:
+            return [{"lesson_id":None,"status":"not_promoted","reason":"invalid_candidate","source_ids":[],"intended_scope":None,"allowed_readers":[],"visibility_broadened":False,"replayed":False}]
+        try:
+            items=list(candidates)
+        except TypeError:
+            return [{"lesson_id":None,"status":"not_promoted","reason":"invalid_candidate","source_ids":[],"intended_scope":None,"allowed_readers":[],"visibility_broadened":False,"replayed":False}]
+        return [self._consider(c) for c in items]
 
     def _consider(self, candidate: dict) -> dict:
         if not isinstance(candidate, dict):
@@ -47,10 +61,14 @@ class LessonPromotionScheduler:
         lesson_id = candidate.get("lesson_id")
         if not isinstance(lesson_id, str) or not lesson_id.strip():
             raise ValueError("lesson_id must be non-empty")
+        try:
+            lesson_id.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("lesson_id must be valid Unicode")
         lesson_id = lesson_id.strip()
         prior = self._promotions.get(lesson_id)
         if prior is not None:
-            replay = dict(prior)
+            replay = copy.deepcopy(prior)
             replay["replayed"] = True
             return replay
 
@@ -59,18 +77,18 @@ class LessonPromotionScheduler:
         # Bare strings must not char-split into lineage/visibility.
         valid_lists = (
             isinstance(raw_source_ids, (list, tuple))
-            and all(isinstance(x, str) and x.strip() for x in raw_source_ids)
+            and all(_encodable(x) and x.strip() for x in raw_source_ids)
             and isinstance(raw_readers, (list, tuple))
-            and all(isinstance(x, str) and x.strip() for x in raw_readers)
+            and all(_encodable(x) and x.strip() for x in raw_readers)
         )
         source_ids = [x.strip() for x in raw_source_ids] if valid_lists else []
         eligible = candidate.get("eligible") is True
         supported = valid_lists and bool(source_ids) and candidate.get("supported") is True
         scope = candidate.get("intended_scope")
-        scope = scope.strip() if isinstance(scope, str) and scope.strip() else None
+        scope = scope.strip() if _encodable(scope) and scope.strip() else None
         readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
-        text = text.strip() if isinstance(text, str) and text.strip() else None
+        text = text.strip() if _encodable(text) and text.strip() else None
 
         if not (eligible and supported and scope and readers and text):
             receipt = {
@@ -98,7 +116,7 @@ class LessonPromotionScheduler:
         }
         self._promotions[lesson_id] = receipt
         self._visibility[lesson_id] = readers
-        return dict(receipt)
+        return copy.deepcopy(receipt)
 
     def allowed_readers(self, lesson_id: str) -> tuple[str, ...]:
         """Readers for a promoted lesson; empty if never promoted."""
@@ -108,6 +126,6 @@ class LessonPromotionScheduler:
 
     def snapshot(self) -> dict:
         return {
-            "promotions": [dict(r) for r in self._promotions.values()],
+            "promotions": [copy.deepcopy(r) for r in self._promotions.values()],
             "promotion_count": len(self._promotions),
         }
