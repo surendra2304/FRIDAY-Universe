@@ -54,3 +54,13 @@ def test_blank_identity_fields_invalid():
         record = _fc(**over)
         assert record["status"] == "invalid_request"
         assert record["value"] is None
+
+
+def test_huge_int_measured_value_abstains_not_overflow():
+    record = _fc(measured_series={"values": [10**400],
+                                  "source": "fixture-feed",
+                                  "observed_at": "2026-12-24T10:00:00Z"})
+    assert record["status"] == "abstained_missing_measured_data"
+    assert record["value"] is None
+    assert risk_signal({"status": "measured",
+                        "value": 10**400})["kind"] == "abstain"
