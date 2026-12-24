@@ -66,7 +66,9 @@ def route(prompt: Any, *, providers: Sequence[FakeProvider],
     if not isinstance(prompt, str) or not prompt.strip() \
             or not _valid_deadline(deadline_seconds) \
             or not _valid_deadline(attempt_deadline_seconds) \
-            or attempt_deadline_seconds > deadline_seconds or not providers:
+            or attempt_deadline_seconds > deadline_seconds \
+            or not isinstance(providers, (list, tuple)) or not providers \
+            or not all(isinstance(pr, FakeProvider) for pr in providers):
         return {"status": "invalid_request", "complete": False,
                 "provider": None, "model": None, "attempted": [],
                 "error_code": "invalid_request", "elapsed": 0.0}
