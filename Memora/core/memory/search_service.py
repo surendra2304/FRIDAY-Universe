@@ -218,11 +218,16 @@ class SearchService:
         graph_weight: Optional[float] = None,
         entity_boost_weight: Optional[float] = None,
         purpose: Optional[str] = None,
-        rrf_k: Optional[int] = None
+        rrf_k: Optional[int] = None,
+        retrieval_diagnostics: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResultItem]:
         started_at = time.perf_counter()
         retrieval_cfg = get_retrieval_config()
         vector_weight = retrieval_cfg["vector_weight"] if vector_weight is None else vector_weight
+        # Per-request evidence, not global backend readiness or result count.
+        # A completed empty vector search is different from an unavailable one.
+        if retrieval_diagnostics is not None:
+            retrieval_diagnostics["vector_state"] = "not_requested"
         keyword_weight = retrieval_cfg["keyword_weight"] if keyword_weight is None else keyword_weight
         graph_weight = retrieval_cfg["graph_weight"] if graph_weight is None else graph_weight
         entity_boost_weight = (
@@ -600,6 +605,8 @@ class SearchService:
                                 ages_days=fast_ages_days,
                                 latency_ms=(time.perf_counter() - started_at) * 1000,
                             )
+                            if retrieval_diagnostics is not None:
+                                retrieval_diagnostics["vector_state"] = "lexical_decisive"
                             return fast_results
 
         # -------------------------------------------------------------
@@ -625,7 +632,9 @@ class SearchService:
                         limit=limit * 3,
                         tenant_id=resolved_tenant,
                         score_threshold=0.30,
-                        db=db
+                        # Isolate vector query failure from the caller's relational
+                        # unit of work; the authoritative SQL fallback must remain usable.
+                        fail_soft=False,
                     )
                 else:
                     vector_hits = vector_adapter.search_similarity(
@@ -633,11 +642,18 @@ class SearchService:
                         tenant_id=resolved_tenant,
                         limit=limit * 3,
                         score_threshold=0.30,
-                        fail_soft=True
+                        fail_soft=False,
                     )
+                if retrieval_diagnostics is not None:
+                    retrieval_diagnostics["vector_state"] = "completed"
             except Exception as exc:
                 import logging
-                logging.getLogger(__name__).warning("Vector search unavailable (%s); failing soft to relational search.", exc)
+                logging.getLogger(__name__).warning(
+                    "Vector search unavailable (%s); failing soft to relational search.",
+                    type(exc).__name__,
+                )
+                if retrieval_diagnostics is not None:
+                    retrieval_diagnostics["vector_state"] = "unavailable"
                 vector_hits = []
 
         vector_ranks = {hit.memory_id: (rank + 1, hit.score) for rank, hit in enumerate(vector_hits)}
