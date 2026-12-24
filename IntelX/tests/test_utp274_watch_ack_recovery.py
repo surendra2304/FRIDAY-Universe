@@ -49,3 +49,12 @@ def test_acknowledged_record_matches_source():
     assert result["status"] == "acknowledged"
     assert result["envelope"]["evidence_id"] == "fixture-story-1"
     assert result["envelope"]["content"] == "fixture content"
+
+
+def test_blank_identity_or_content_rejected():
+    outbox = LocalWatchOutbox()
+    for eid, content in (("", ""), ("  ", "x"), ("e1", "  ")):
+        out = outbox.append(evidence_id=eid, content=content)
+        assert out["status"] == "rejected_invalid_identity"
+        assert out["envelope"] is None
+    assert outbox.audit(["", "e1"])["envelope_count"] == 0
