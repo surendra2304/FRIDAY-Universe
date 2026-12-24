@@ -65,6 +65,7 @@ def stored_summary(db: Session) -> dict:
         return _meta(now, status="no_data", reason="no_stored_video_snapshots")
 
     latest = {}
+    ambiguous_title_links = set()
     for row in rows:
         video = row.youtube_video_id
         stamp = row.fetched_at
@@ -83,6 +84,8 @@ def stored_summary(db: Session) -> dict:
                 or (old.view_count, old.like_count, old.comment_count) != counters
             ):
                 return _meta(now, status="unavailable", reason="conflicting_latest_snapshots")
+            if old.publish_job_id != row.publish_job_id:
+                ambiguous_title_links.add(video)
             continue
         latest[video] = row
 
@@ -96,22 +99,38 @@ def stored_summary(db: Session) -> dict:
         tier = classify_performance_tier(m.view_count, m.like_count, m.comment_count)
         cohorts[tier] = cohorts.get(tier, 0) + 1
 
-    # Titles are historical display labels; newest job wins if there are
-    # duplicate ledger entries. They are not ownership/availability proof.
-    titles = {
-        job.youtube_video_id: job.title
-        for job in db.scalars(
-            select(PublishJob)
-            .where(PublishJob.youtube_video_id.in_(list(latest)))
-            .order_by(PublishJob.id.asc())
-        ).all()
+    # A title is only a historical display label from the exact upload job
+    # linked by this snapshot, not a later job that happens to share a video
+    # ID. Project only these three fields over the bounded set of job IDs:
+    # never hydrate private descriptions, paths, tags, or unrelated jobs.
+    linked_ids = {
+        m.publish_job_id for m in metrics
+        if type(m.publish_job_id) is int and m.publish_job_id > 0
+        and m.youtube_video_id not in ambiguous_title_links
     }
+    titles = {}
+    if linked_ids:
+        titles = {
+            (job_id, video): title
+            for job_id, video, title in db.execute(
+                select(PublishJob.id, PublishJob.youtube_video_id, PublishJob.title)
+                .where(PublishJob.id.in_(linked_ids), PublishJob.status == "uploaded")
+            ).all()
+            if isinstance(title, str) and title.strip()
+        }
 
     def performer(m: VideoMetric) -> dict:
+        title = ""
+        if (
+            type(m.publish_job_id) is int and m.publish_job_id > 0
+            and m.youtube_video_id not in ambiguous_title_links
+        ):
+            title = titles.get((m.publish_job_id, m.youtube_video_id), "")
         return {
             "youtube_video_id": m.youtube_video_id,
             "publish_job_id": m.publish_job_id,
-            "title": titles.get(m.youtube_video_id, ""),
+            "title": title,
+            "title_basis": "stored_linked_uploaded_job" if title else "unavailable",
             "view_count": m.view_count,
             "like_count": m.like_count,
             "comment_count": m.comment_count,
