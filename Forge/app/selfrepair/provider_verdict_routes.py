@@ -10,6 +10,7 @@ Missing proof never borrows a clean result.
 
 from __future__ import annotations
 
+import copy
 from typing import Any, Mapping
 
 
@@ -20,18 +21,29 @@ def provider_verdict(record: Any) -> dict[str, Any]:
                 "degraded_stamp": "unknown_record",
                 "real_provider": False, "clean": False}
     kind = record.get("provider_kind")
+    stamp = record.get("degraded_stamp")
+    if isinstance(stamp, str):
+        stamp = stamp.strip() or None
+    elif stamp is not None:
+        stamp = "degraded_stamp_present"
     proof = record.get("proof")
     proof = proof if isinstance(proof, Mapping) else {}
     audit_ok = proof.get("audit_event") is True
     graph_ok = proof.get("graph_result") is True
     if kind == "mock":
         return {"provider_verdict": "mock_not_real",
-                "degraded_stamp": "mock_provider",
+                "degraded_stamp": stamp or "mock_provider",
                 "real_provider": False, "clean": False}
     if kind == "fallback":
         return {"provider_verdict": "real_fallback_degraded",
-                "degraded_stamp": "fallback_provider",
+                "degraded_stamp": stamp or "fallback_provider",
                 "real_provider": True, "clean": False}
+    if stamp is not None:
+        # A present degraded stamp blocks clean on every route and
+        # stays marked; it is never omitted or laundered.
+        return {"provider_verdict": "real_degraded_stamped",
+                "degraded_stamp": stamp,
+                "real_provider": kind == "clean", "clean": False}
     if kind == "clean" and audit_ok and graph_ok:
         return {"provider_verdict": "real_clean",
                 "degraded_stamp": None,
@@ -59,13 +71,14 @@ class ProviderVerdictFixture:
         task_id = record.get("task_id") if isinstance(record, Mapping) else None
         if not isinstance(task_id, str) or not task_id.strip():
             return {"accepted": False, "reason": "invalid_task_id"}
+        task_id = task_id.strip()
         if task_id in self._tasks:
             return {"accepted": False, "reason": "duplicate_task"}
-        self._tasks[task_id] = dict(record)
+        self._tasks[task_id] = copy.deepcopy(dict(record))
         return {"accepted": True, "task_id": task_id}
 
     def _view(self, task_id: Any, route: str) -> dict[str, Any]:
-        record = self._tasks.get(task_id) \
+        record = self._tasks.get(task_id.strip()) \
             if isinstance(task_id, str) else None
         if record is None:
             return {"route": route, "task_id": task_id,

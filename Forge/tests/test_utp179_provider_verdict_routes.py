@@ -56,3 +56,35 @@ def test_missing_proof_never_borrows_clean_and_sink_is_local():
     assert fx.detail("string-proof")["clean"] is False
     assert fx.poll("nope")["provider_verdict"] == \
         "unknown_missing_proof"
+
+
+def test_present_degraded_stamp_blocks_clean_every_route():
+    fx = ProviderVerdictFixture()
+    fx.add(dict(CLEAN, task_id="stamped",
+                degraded_stamp="fallback_provider"))
+    assert _verdicts(fx.all_routes("stamped")) == {
+        ("real_degraded_stamped", "fallback_provider", True, False)}
+    # Non-string / padded stamps also stay marked, never clean.
+    fx.add(dict(CLEAN, task_id="stamped2", degraded_stamp=" mock "))
+    assert fx.detail("stamped2")["degraded_stamp"] == "mock"
+    assert fx.poll("stamped2")["clean"] is False
+    fx.add(dict(CLEAN, task_id="stamped3", degraded_stamp=["x"]))
+    assert fx.detail("stamped3")["clean"] is False
+    assert fx.detail("stamped3")["degraded_stamp"] == \
+        "degraded_stamp_present"
+    # Blank stamp is no stamp; clean control still clean.
+    fx.add(dict(CLEAN, task_id="blank", degraded_stamp="  "))
+    assert fx.detail("blank")["clean"] is True
+
+
+def test_proof_mutation_after_add_cannot_flip_to_clean():
+    fx = ProviderVerdictFixture()
+    record = {"task_id": "mut", "provider_kind": "clean",
+              "proof": {"audit_event": False, "graph_result": False}}
+    fx.add(record)
+    record["proof"]["audit_event"] = True
+    record["proof"]["graph_result"] = True
+    assert fx.detail("mut")["clean"] is False
+    # Padded task IDs are the same identity.
+    assert fx.add(dict(CLEAN, task_id=" mut "))["accepted"] is False
+    assert fx.detail(" mut ")["task_id"] == " mut "
