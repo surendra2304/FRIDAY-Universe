@@ -45,3 +45,19 @@ def test_unavailable_no_guess():
     assert r["status"] == "unavailable"
     assert r["result"] is None and r["digest"] is None
     assert verify_digest(r) is False
+
+
+def test_adversarial_steps_never_complete_no_crash():
+    bad = [
+        [{**STEPS[0], "name": "   "}],
+        [{**STEPS[1], "output": "not-a-number"}],
+        [{**STEPS[1], "output": True}],
+        [{**STEPS[1], "output": float("nan")}],
+        ["x"],
+        "abc",
+        None,
+    ]
+    for steps in bad:
+        r = trace_transformation(steps)
+        assert r["status"] == "incomplete"
+        assert r["result"] is None and r["digest"] is None
