@@ -9,6 +9,7 @@ never an invented value.
 from __future__ import annotations
 
 from typing import Any
+import copy
 
 
 class MemoryAdoptionStore:
@@ -17,16 +18,39 @@ class MemoryAdoptionStore:
 
     def put(self, memory_id: str, *, owner: str, scope: str, key: str,
             value: Any, allowed_agents: set[str] | None = None) -> None:
+        def _clean(v):
+            return v.strip() if isinstance(v, str) and v.strip() else None
+        memory_id, owner, key = _clean(memory_id), _clean(owner), _clean(key)
+        scope = scope.strip().upper() if isinstance(scope, str) else None
+        if not memory_id or not owner or not key or scope not in ("PRIVATE", "SHARED", "UNIVERSAL"):
+            raise ValueError("invalid memory record")
+        if memory_id in self._records:
+            raise ValueError("memory_id already exists")
+        if isinstance(allowed_agents, (str, bytes)):
+            raise ValueError("allowed_agents must be a collection of strings")
+        try:
+            agents = {_clean(a) for a in (allowed_agents or set())}
+        except TypeError:
+            raise ValueError("allowed_agents must be a collection of strings")
+        if None in agents:
+            raise ValueError("allowed_agents must be non-blank strings")
         self._records[memory_id] = {
             "memory_id": memory_id, "owner": owner, "scope": scope,
-            "key": key, "value": value,
-            "allowed_agents": set(allowed_agents or set())}
+            "key": key, "value": copy.deepcopy(value),
+            "allowed_agents": agents}
 
     def remove(self, memory_id: str) -> None:
         self._records.pop(memory_id, None)
 
     def adopt(self, *, agent_id: str, key: str) -> dict[str, Any]:
-        for record in self._records.values():
+        agent_id = agent_id.strip() if isinstance(agent_id, str) else agent_id
+        key = key.strip() if isinstance(key, str) else key
+        if not isinstance(agent_id, str) or not agent_id or not isinstance(key, str) or not key:
+            return {"status": "missing_evidence", "value": None,
+                    "receipt": {"consumer": agent_id, "key": key, "memory_id": None}}
+        # exact SHARED grant precedence over UNIVERSAL
+        records = sorted(self._records.values(), key=lambda r: 0 if r["scope"] == "SHARED" else 1)
+        for record in records:
             if record["key"] != key:
                 continue
             permitted = (
@@ -38,7 +62,7 @@ class MemoryAdoptionStore:
                 continue
             return {
                 "status": "adopted",
-                "value": record["value"],
+                "value": copy.deepcopy(record["value"]),
                 "receipt": {"memory_id": record["memory_id"],
                             "consumer": agent_id, "key": key,
                             "scope": record["scope"]},
