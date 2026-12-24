@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 from contextvars import ContextVar
@@ -11,7 +12,7 @@ import time
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 
@@ -410,53 +411,146 @@ async def _vyralx(client, base, headers, include_latest: bool = False):
         raise PartialRead(result)
     return result
 
+def _intelx_public_reference(value: Any) -> bool:
+    """Recheck the producer's syntactic public URL gate; no DNS or fetch."""
+    if (not isinstance(value, str) or not value or len(value) > 2048
+            or any(ord(c) <= 32 or ord(c) == 127 for c in value) or any(c in value for c in ("\\", "<", ">"))):
+        return False
+    sensitive = {"token", "access_token", "refresh_token", "id_token", "api_key", "apikey",
+                 "key", "auth", "authorization", "signature", "sig", "credential", "credentials",
+                 "password", "passwd", "secret", "session", "sessionid", "session_id", "jwt",
+                 "client_secret", "code", "sas", "access_key"}
+    try:
+        url = urlsplit(value)
+        if (url.scheme not in {"http", "https"} or not url.hostname
+                or url.username is not None or url.password is not None):
+            return False
+        _ = url.port
+        for part in (url.query, url.fragment):
+            for key, _ in parse_qsl(part, keep_blank_values=True, max_num_fields=64):
+                name = key.strip().lower().replace("-", "_")
+                if name in sensitive or name.startswith(("x_amz_", "x_goog_", "oauth_", "awsaccesskeyid")):
+                    return False
+        host = url.hostname.rstrip(".").lower()
+        try:
+            address = ipaddress.ip_address(host)
+            return address.is_global and not address.is_multicast and not address.is_unspecified
+        except ValueError:
+            labels = host.split(".")
+            return (len(labels) >= 2 and bool(re.fullmatch(r"[a-z][a-z0-9-]*", labels[-1]))
+                    and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in labels)
+                    and labels[-1] not in {"local","localhost","internal","lan","home","test","invalid"}
+                    and host != "home.arpa" and not host.endswith(".home.arpa"))
+    except (ValueError, UnicodeError):
+        return False
+
+
+def _intelx_display_text(value: Any, limit: int) -> str:
+    # Only the validated explicit citation URL is a source reference. Do not
+    # replay secondary links or Markdown link labels embedded in stored text.
+    if not isinstance(value, str):
+        return ""
+    value = re.sub(r"(?i)\b(?:https?://|www\.)[^\s<>]+", "[link omitted]", value)
+    return _safe_text(value, limit).replace("[", "\\[").replace("]", "\\]").replace("`", "'")
+
+
 async def _intelx(client, base, headers):
-    # This dedicated stored-result contract is implemented by the IntelX lane.
     # A 404 on an older deployment must never fall back to research dispatch.
     obj = await _get_json(client, base, "/v1/research/latest", headers)
     if not isinstance(obj, dict) or obj.get("fresh_research") is not False:
         raise ReadError("invalid stored research contract")
     status = obj.get("status")
-    if status not in {"ok", "stale"}:
-        raise ReadError("no available source-grounded stored research report")
+    if status == "no_evidence" and obj.get("findings") == [] and obj.get("sources") == []:
+        raise ReadError("latest stored research has no source-grounded evidence; no older report substituted")
+    if status not in {"ok", "stale"} or obj.get("outcome") != "ANSWERED":
+        raise ReadError("no available source-grounded answered stored research report")
     run_id = _id(obj.get("run_id"))
-    completed = _time(obj.get("completed_at"))
+    completed = _strict_observation_time(obj.get("completed_at"))
+    age = (datetime.now(timezone.utc) - completed).total_seconds()
+    peer_age, stale = obj.get("age_seconds"), obj.get("stale")
+    if (age < 0 or type(peer_age) is not int or peer_age < 0 or abs(age-peer_age) > 60
+            or type(stale) is not bool or stale != (status == "stale")
+            or (stale and peer_age < 86400) or (not stale and peer_age > 86400)):
+        raise ReadError("stored report completion freshness inconsistent")
+    reasons = obj.get("reasons")
+    omissions_reason = "some_stored_claims_have_no_verified_source_references"
+    stale_reason = "stored_report_older_than_24h"
+    if (not isinstance(reasons, list) or any(not isinstance(r,str) or r not in {omissions_reason, stale_reason} for r in reasons)
+            or len(set(reasons)) != len(reasons) or (stale_reason in reasons) != stale
+            or type(obj.get("truncated")) is not bool):
+        raise ReadError("stored report completeness evidence invalid")
     findings, sources = obj.get("findings"), obj.get("sources")
-    if not isinstance(findings, list) or not findings or not isinstance(sources, list):
-        raise ReadError("stored report has no findings or exact source list")
-    known_sources = {(s.get("id"), s.get("url")) for s in sources if isinstance(s, dict) and isinstance(s.get("id"), str) and isinstance(s.get("url"), str)}
-    lines = [f"Stored IntelX research: {_safe_text(obj.get('objective'))} (run {run_id}, completed {completed.isoformat()}; {'stale/historical' if status == 'stale' else 'historical stored result'}). No fresh research was run."]
-    actual_count = 0
-    for finding in findings[:10]:
+    if (not isinstance(findings, list) or not 1 <= len(findings) <= 10
+            or not isinstance(sources, list) or not 1 <= len(sources) <= 10):
+        raise ReadError("stored report has no bounded findings or exact source list")
+    known_sources = {}
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ReadError("invalid stored source")
+        ident = _id(source.get("id"))
+        loc, tier, title = source.get("url"), source.get("trust_tier"), source.get("title")
+        if (ident in known_sources or not _intelx_public_reference(loc)
+                or tier not in {"QUARANTINE","STANDARD","TRUSTED"} or not isinstance(title,str) or not title.strip()):
+            raise ReadError("stored source identity, URL or trust evidence invalid")
+        known_sources[ident] = (loc, tier, title)
+    lines = [f"Stored IntelX research: {_intelx_display_text(obj.get('objective'), 1000)} (run {run_id}, completed {completed.isoformat()}; {'stale/historical' if stale or age > 86400 else 'historical stored result'}). No fresh research was run."]
+    used_sources, used_claims = set(), set()
+    clipped = obj["truncated"]
+    for finding in findings:
         if not isinstance(finding, dict):
             raise ReadError("invalid stored finding")
-        statement = _safe_text(finding.get("statement"), 500)
+        claim_id = _id(finding.get("claim_id"))
+        report_ids = finding.get("report_ids")
+        raw_statement = finding.get("statement")
         category = finding.get("status")
-        if not statement or category not in {"source_excerpt", "stored_extracted_claim", "stored_inference"} or finding.get("citation_status") != "stored_span_verified":
-            raise ReadError("finding lacks recorded evidence category")
+        if (claim_id in used_claims or not isinstance(report_ids,list) or not 1 <= len(report_ids) <= 600
+                or any(not isinstance(r,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", r) for r in report_ids)
+                or not isinstance(raw_statement,str) or not raw_statement.strip() or len(raw_statement) > 1500
+                or type(finding.get("statement_truncated")) is not bool
+                or (finding["statement_truncated"] and len(raw_statement) != 1500)
+                or category not in {"source_excerpt","stored_extracted_claim","stored_inference"}
+                or finding.get("citation_status") != "stored_span_verified"):
+            raise ReadError("finding lacks exact recorded claim or evidence category")
+        used_claims.add(claim_id)
         citations = finding.get("citations")
-        if not isinstance(citations, list) or not citations:
-            raise ReadError("finding lacks recorded citations")
-        lines.append(f"- {category.replace('_', ' ').capitalize()}: {statement}")
-        for citation in citations[:5]:
-            if not isinstance(citation, dict):
-                raise ReadError("invalid citation")
-            loc = citation.get("url")
-            if not isinstance(loc, str):
-                raise ReadError("citation lacks a URL")
-            if (citation.get("source_id"), loc) not in known_sources:
-                raise ReadError("citation does not match this report's source list")
-            parsed = urlsplit(loc)
-            if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-                raise ReadError("invalid source URL")
-            lines.append("  Source: " + _safe_text(citation.get("title"), 120) + " — " + _safe_text(loc, 500))
-            actual_count += 1
-    if not actual_count:
-        raise ReadError("no verifiable citation references returned")
-    if obj.get("truncated") or len(findings) > 10:
-        lines.append("Stored result preview truncated.")
-    lines.append("These are recorded source references, not independently revalidated links.")
-    return "\n".join(lines)
+        if not isinstance(citations,list) or len(citations) != 1 or not isinstance(citations[0],dict):
+            raise ReadError("finding lacks exact recorded citation")
+        citation = citations[0]
+        loc = citation.get("url")
+        source_id = _id(citation.get("source_id"))
+        source = known_sources.get(source_id)
+        quote = citation.get("quote")
+        if (source is None or loc != source[0] or citation.get("title") != source[2]
+                or not isinstance(quote,str) or not quote.strip() or len(quote) > 1200
+                or type(citation.get("quote_truncated")) is not bool
+                or (citation["quote_truncated"] and len(quote) != 1200)):
+            raise ReadError("citation does not match this report's exact source list or stored evidence")
+        if (category == "source_excerpt" and not finding["statement_truncated"] and not citation["quote_truncated"]
+                and raw_statement.strip() != quote.strip()):
+            raise ReadError("stored excerpt and source quote do not match")
+        statement = _intelx_display_text(raw_statement, 500)
+        if not statement:
+            raise ReadError("stored statement unavailable")
+        label = "Stored inference (not independently verified fact)" if category == "stored_inference" else category.replace("_", " ").capitalize()
+        preview = finding["statement_truncated"] or citation["quote_truncated"] or len(raw_statement) > 500
+        clipped = clipped or preview
+        lines.append(f"- {label}: {statement}" + (" [preview truncated]" if preview else ""))
+        # The quote is used for consistency only, not replayed. The validated
+        # exact URL is not truncated into a different reference.
+        lines.append("  Source: " + _intelx_display_text(source[2], 120) + " — " + loc + f" (recorded trust tier: {source[1]}).")
+        used_sources.add(source_id)
+    if used_sources != set(known_sources):
+        raise ReadError("stored source list does not match cited findings")
+    omitted = omissions_reason in reasons
+    if omitted:
+        lines.append("Some stored claims lacked verified source references and were omitted; this is a partial report.")
+    if clipped:
+        lines.append("Stored result preview truncated; this is not the complete report.")
+    lines.append("IntelX reports stored span verification and limited recognized numeric/wording consistency checks. This does not prove semantic entailment, independent factual correctness, or current source availability; links were not revalidated.")
+    answer = "\n".join(lines)
+    if omitted or clipped:
+        raise PartialRead(answer)
+    return answer
 
 
 def _display_value(value: Any) -> str:

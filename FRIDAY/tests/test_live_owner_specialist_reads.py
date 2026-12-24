@@ -72,10 +72,18 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ans["metadata"]["partial_evidence"])
 
     async def test_intelx_sources_are_actual_stored_references(self):
-        ans = await self.invoke("intelx", {"status":"stale","fresh_research":False,"run_id":"r1","objective":"Fixture report","completed_at":"2026-12-20T10:00:00Z","findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"title":"Fixture source","url":"https://example.invalid/source","source_id":"src"}]}],"sources":[{"id":"src","title":"Fixture source","url":"https://example.invalid/source"}]})
+        from datetime import datetime, timezone, timedelta
+        completed = (datetime.now(timezone.utc)-timedelta(hours=30)).isoformat()
+        ans = await self.invoke("intelx", {"status":"stale","fresh_research":False,"run_id":"r1","objective":"Fixture report",
+            "completed_at":completed,"stale":True,"age_seconds":108000,"outcome":"ANSWERED",
+            "findings":[{"claim_id":"claim","report_ids":["report"],"statement":"Supported fixture","statement_truncated":False,
+                "status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"title":"Fixture source",
+                    "url":"https://example.org/source","source_id":"src","quote":"Synthetic support fixture","quote_truncated":False}]}],
+            "sources":[{"id":"src","title":"Fixture source","url":"https://example.org/source","trust_tier":"STANDARD"}],
+            "reasons":["stored_report_older_than_24h"],"truncated":False})
         self.assertTrue(ans["metadata"]["success"])
         self.assertIn("Supported fixture", ans["reply"])
-        self.assertIn("https://example.invalid/source", ans["reply"])
+        self.assertIn("https://example.org/source", ans["reply"])
         self.assertIn("stale/historical", ans["reply"])
         self.assertEqual(self.calls, [("GET","intelx.invalid","/v1/research/latest")])
 

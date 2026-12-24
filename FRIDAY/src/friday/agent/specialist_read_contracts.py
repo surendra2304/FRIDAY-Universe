@@ -29,7 +29,7 @@ _CAPABILITIES = (
     ReadCapability("stratex.demo_snapshot", "stratex", "Read explicitly scoped single Binance Futures demo USDT wallet and open position count, with peer authenticated-account source but unverified account identity. Scorecard and legacy count comparisons plus historical ledger count are not verified position or wallet reconciliation. No equity, available balance, P&L, or trading."),
     ReadCapability("vyralx.performance", "vyralx", "Read typed stored latest-per-tracked-video summary and current public channel statistics independently. Neither proves ownership or current Shorts count."),
     ReadCapability("vyralx.publish_evidence", "vyralx", "Read historical stored publish ledger, typed tracked-video summary and channel evidence independently. Latest Short specifically remains unverified.", include_latest=True),
-    ReadCapability("intelx.latest_report", "intelx", "Retrieve latest completed stored research with findings and source evidence."),
+    ReadCapability("intelx.latest_report", "intelx", "Read latest answered stored research with verified-span receipts and exact public source references, preserving omitted/truncated evidence and historical freshness. No external verification or new research."),
     ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting."),
     ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success."),
     ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment."),

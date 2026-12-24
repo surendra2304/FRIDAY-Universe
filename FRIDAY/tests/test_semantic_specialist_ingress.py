@@ -380,3 +380,54 @@ def test_real_chat_vyralx_partial_channel_and_historical_ledger_no_latest_short_
         assert set(calls) == {("GET","/api/analytics/summary"),("GET","/api/analytics/channel-current"),("GET","/api/analytics/publish-ledger")}
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_real_chat_intelx_omitted_claims_remain_partial_stored_evidence():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    calls = []
+    real = httpx.AsyncClient
+    class IntelXPlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition":"read","operations":[{"capability_id":"intelx.latest_report","arguments":{}}],
+            }), tool_calls=[])
+    def handler(req):
+        calls.append((req.method,req.url.path))
+        assert req.headers["Authorization"] == "Bearer fixture-owner"
+        return httpx.Response(200,json={"status":"ok","fresh_research":False,"run_id":"fixture-run",
+            "objective":"Synthetic report","completed_at":(now-timedelta(hours=1)).isoformat(),"stale":False,
+            "age_seconds":3600,"outcome":"ANSWERED","findings":[{"claim_id":"fixture-claim","report_ids":["fixture-report"],
+                "statement":"Synthetic claim suggests a trend.","statement_truncated":False,"status":"stored_inference",
+                "citation_status":"stored_span_verified","citations":[{"source_id":"fixture-source","title":"Synthetic source",
+                    "url":"https://example.org/fixture","quote":"Synthetic quote not for display","quote_truncated":False}]}],
+            "sources":[{"id":"fixture-source","title":"Synthetic source","url":"https://example.org/fixture","trust_tier":"STANDARD"}],
+            "reasons":["some_stored_claims_have_no_verified_source_references"],"truncated":False})
+    fleet = SimpleNamespace(intelx_url="https://intelx.invalid",intelx_key="fixture-regular",intelx_owner_read_key="fixture-owner")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server,"_control_secret",return_value="synthetic-owner-key-123456789"), \
+             patch.object(server,"_origin_allowed",return_value=True), \
+             patch.object(server,"_control_secret_is_usable",return_value=True), \
+             patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server,"_finalize_conversation_entry",AsyncMock()), \
+             patch.object(server,"agent",SimpleNamespace(llm=IntelXPlan())), \
+             patch.object(server,"fleet_client",fleet), \
+             patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw)):
+            r = TestClient(server.app).post("/api/chat",headers={"x-friday-api-key":"synthetic-owner-key-123456789"},
+                                           json={"message":"Show IntelX latest research and its sources."})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["metadata"]["confirmed_read_count"] == 0
+        assert body["metadata"]["agent_results"]["intelx.latest_report"]["partial_evidence"]
+        assert body["metadata"]["action_authorized"] is False
+        assert "Stored inference (not independently verified fact)" in body["reply"]
+        assert "this is a partial report" in body["reply"]
+        assert "https://example.org/fixture" in body["reply"]
+        assert "Synthetic quote not for display" not in body["reply"]
+        assert calls == [("GET","/v1/research/latest")]
+    finally:
+        server.app.dependency_overrides.pop(control,None)

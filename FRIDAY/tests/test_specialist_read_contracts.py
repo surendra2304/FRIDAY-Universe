@@ -613,3 +613,124 @@ async def test_memora_owner_lexical_receipt_is_independently_checked(monkeypatch
     else:
         assert "no safe record disclosed" in reply
         assert row["content_text"] not in reply
+
+
+def _intelx_report_fixture(now):
+    return {"status":"ok","fresh_research":False,"run_id":"fixture-run","objective":"Synthetic benchmark",
+            "completed_at":(now-timedelta(hours=1)).isoformat(),"stale":False,"age_seconds":3600,"outcome":"ANSWERED",
+            "findings":[{"claim_id":"fixture-claim","report_ids":["fixture-report"],"statement":"Synthetic benchmark measured 42 points.",
+                         "statement_truncated":False,"status":"source_excerpt","citation_status":"stored_span_verified",
+                         "citations":[{"source_id":"fixture-source","title":"Synthetic source","url":"https://example.org/fixture",
+                                       "quote":"Synthetic benchmark measured 42 points.","quote_truncated":False}]}],
+            "sources":[{"id":"fixture-source","title":"Synthetic source","url":"https://example.org/fixture","trust_tier":"STANDARD"}],
+            "reasons":[],"truncated":False}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "valid","inference","partial_claims","truncated_report","truncated_quote","stale","no_evidence","outage",
+    "wrong_outcome","future","naive","stale_mismatch","age_mismatch","bad_reason","missing_report","bad_span",
+    "quote_mismatch","source_mismatch","duplicate_source","blocked_source","credential_url","private_ip","odd_ip","private_domain",
+    "title_mismatch","unreferenced_source","no_quote","hidden_statement_link",
+])
+async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    payload = _intelx_report_fixture(now)
+    finding = payload["findings"][0]
+    citation = finding["citations"][0]
+    code = 200
+    if case == "inference":
+        finding.update(status="stored_inference",statement="Synthetic benchmark suggests a trend.")
+        citation["quote"] = "Synthetic quoted fixture not for display."
+    elif case == "partial_claims":
+        payload["reasons"] = ["some_stored_claims_have_no_verified_source_references"]
+    elif case == "truncated_report":
+        payload["truncated"] = True
+    elif case == "truncated_quote":
+        finding["status"] = "stored_extracted_claim"
+        citation.update(quote="q"*1200,quote_truncated=True)
+    elif case == "stale":
+        payload.update(status="stale",stale=True,age_seconds=108000,completed_at=(now-timedelta(hours=30)).isoformat(),
+                       reasons=["stored_report_older_than_24h"])
+    elif case == "no_evidence":
+        payload.update(status="no_evidence",findings=[],sources=[],reasons=["latest_report_has_no_verified_source_references"])
+    elif case == "outage":
+        code = 503
+        payload = {"detail":{"status":"unavailable","fresh_research":False,"private":"hidden fixture error"}}
+    elif case == "wrong_outcome":
+        payload["outcome"] = "CONTRADICTION_DETECTED"
+    elif case == "future":
+        payload["completed_at"] = (now+timedelta(hours=1)).isoformat()
+    elif case == "naive":
+        payload["completed_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "stale_mismatch":
+        payload["stale"] = True
+    elif case == "age_mismatch":
+        payload["age_seconds"] = 1
+    elif case == "bad_reason":
+        payload["reasons"] = ["unknown"]
+    elif case == "missing_report":
+        finding["report_ids"] = []
+    elif case == "bad_span":
+        finding["citation_status"] = "unverified"
+    elif case == "quote_mismatch":
+        citation["quote"] = "Synthetic benchmark measured 100 points."
+    elif case == "source_mismatch":
+        citation["source_id"] = "different"
+    elif case == "duplicate_source":
+        payload["sources"].append(dict(payload["sources"][0]))
+    elif case == "blocked_source":
+        payload["sources"][0]["trust_tier"] = "BLOCKED"
+    elif case in {"credential_url","private_ip","odd_ip","private_domain"}:
+        url = {"credential_url":"https://example.org/fixture?X-Amz-Signature=hidden-fixture",
+               "private_ip":"http://127.0.0.1/private","odd_ip":"http://0x7f.0.0.1/private",
+               "private_domain":"https://fixture.internal/path"}[case]
+        payload["sources"][0]["url"] = url
+        citation["url"] = url
+    elif case == "title_mismatch":
+        citation["title"] = "Different title"
+    elif case == "unreferenced_source":
+        payload["sources"].append({"id":"other-source","title":"Other","url":"https://example.org/other","trust_tier":"STANDARD"})
+    elif case == "no_quote":
+        citation.pop("quote")
+    elif case == "hidden_statement_link":
+        finding["status"] = "stored_extracted_claim"
+        finding["statement"] = "Synthetic benchmark 42 points [unsafe](http://127.0.0.1/private)"
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert req.headers["Authorization"] == "Bearer fixture-owner"
+        return httpx.Response(code, json=payload)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(intelx_url="https://intelx.invalid",intelx_key="fixture-regular",intelx_owner_read_key="fixture-owner")
+    result = await execute_discovered_read_plan(fleet, {"operations":[op("intelx.latest_report")]}, owner_read_authorized=True)
+    assert calls == [("GET","/v1/research/latest")]
+    reply = result["reply"]
+    assert "hidden-fixture" not in reply and "hidden fixture error" not in reply
+    assert "127.0.0.1" not in reply and "0x7f.0.0.1" not in reply and "fixture.internal" not in reply
+    assert "Synthetic quoted fixture not for display" not in reply
+    complete = {"valid","inference","stale","hidden_statement_link"}
+    partial = {"partial_claims","truncated_report","truncated_quote"}
+    assert result["metadata"]["confirmed_read_count"] == int(case in complete)
+    if case in complete|partial:
+        assert "https://example.org/fixture" in reply
+        assert "recorded trust tier: STANDARD" in reply
+        assert "does not prove semantic entailment" in reply
+        assert "links were not revalidated" in reply
+        if case == "inference":
+            assert "Stored inference (not independently verified fact)" in reply
+        elif case == "stale":
+            assert "stale/historical" in reply
+        elif case == "partial_claims":
+            assert "this is a partial report" in reply
+        elif case in {"truncated_report","truncated_quote"}:
+            assert "not the complete report" in reply
+        if case in partial:
+            assert result["metadata"]["agent_results"]["intelx.latest_report"]["partial_evidence"]
+    elif case == "no_evidence":
+        assert "no source-grounded evidence" in reply and "no older report substituted" in reply
+    elif case == "outage":
+        assert "HTTP 503" in reply
+    else:
+        assert "https://example.org/fixture" not in reply
