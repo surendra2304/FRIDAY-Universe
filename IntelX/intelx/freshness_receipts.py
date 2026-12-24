@@ -43,7 +43,15 @@ class FreshnessStore:
                 return None
         _obs = _parse(observed_at) if isinstance(observed_at, str) else None
         _att = _parse(attempted_at) if isinstance(attempted_at, str) else None
-        if not all(isinstance(v, str) and v.strip() for v in
+        def _ok(v):
+            if not isinstance(v, str) or not v.strip():
+                return False
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return False
+            return True
+        if not all(_ok(v) for v in
                    (source, observed_at, revision, attempted_at)):
             return {
                 "status": "write_rejected",
