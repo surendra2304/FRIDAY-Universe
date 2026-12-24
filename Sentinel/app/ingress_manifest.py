@@ -32,23 +32,25 @@ def compare_ingress(
             "matching": [],
             "changes_applied": 0,
         }
+    declared = list(declared)  # materialize once; generators exhaust
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
     for entry in declared:
         route = entry.get("route")
         exposure = entry.get("exposure")
-        if not route or exposure not in ("private", "public"):
+        if not isinstance(route, str) or not route or exposure not in ("private", "public"):
             missing_facts.append(str(route or "unnamed_route"))
             continue
         if route in retired:
             obsolete.append(route)
-        elif exposure == "public" and route not in authorized:
+        elif exposure == "public":
+            # Authorized route declared public is still an unexpected
+            # public declaration, never a match.
             unexpected_public.append(route)
-        elif route in authorized and exposure == "private":
+        elif route in authorized:
             matching.append(route)
-        elif route not in authorized:
-            unexpected_public.append(route)
         else:
-            matching.append(route)
+            # Unauthorized private route: flagged, not matching.
+            unexpected_public.append(route)
     missing_facts.extend(sorted(authorized - {e.get("route") for e in declared}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
