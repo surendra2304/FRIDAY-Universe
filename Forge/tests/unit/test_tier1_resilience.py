@@ -24,16 +24,75 @@ def test_client():
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_liveness_probe_contract(test_client: TestClient):
-    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence."""
+def _reset_liveness_probe(monkeypatch, *, available=True):
+    from app.api import health as health_api
+
+    monkeypatch.setattr(health_api.db_manager, "db_available", available)
+    monkeypatch.setattr(health_api, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_api, "_LAST_PROBE", {
+        "state": False, "evidence": "no probe yet", "checked_at": 0.0,
+        "observed_at": None, "detail": "probe_pending", "error": "storage_unavailable",
+    })
+    return health_api
+
+
+def test_health_liveness_probe_contract(test_client: TestClient, monkeypatch):
+    """GET /health returns 200 only with observed database connectivity."""
+    health_api = _reset_liveness_probe(monkeypatch)
+    monkeypatch.setattr(health_api, "_sync_probe_database", lambda _manager: True)
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] in ("ok", "healthy")
+    assert data["status"] == "ok"
     assert data["service"] == "forge"
+    assert data["database_connected"] is True
     assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["database"]["state"] == "ok"
+    assert data["capabilities"]["database"]["checked_at"]
     assert "uptime_seconds" in data
     assert "observed_at" in data
+
+
+def test_health_liveness_unreachable_database_is_degraded(test_client: TestClient, monkeypatch):
+    """Observed DB failure means degraded HTTP 503, not successful health."""
+    health_api = _reset_liveness_probe(monkeypatch)
+
+    def ping_failed(_manager):
+        raise RuntimeError("synthetic database unavailable")
+
+    monkeypatch.setattr(health_api, "_sync_probe_database", ping_failed)
+    resp = test_client.get("/health")
+    assert resp.status_code == 503
+    data = resp.json()
+    assert data["status"] == "degraded"
+    assert data["database_connected"] is False
+    assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["database"]["state"] == "unavailable"
+    assert data["capabilities"]["database"]["detail"] == "DATABASE_UNREACHABLE"
+    assert data["capabilities"]["database"]["checked_at"]
+    assert data["error"] == "RuntimeError"
+    assert data["retry_after"] == 2
+
+
+def test_health_liveness_startup_database_unavailable_no_probe(test_client: TestClient, monkeypatch):
+    health_api = _reset_liveness_probe(monkeypatch, available=False)
+    calls = []
+
+    def unexpected_probe(_manager):
+        calls.append(True)
+        raise AssertionError("startup unavailable must not initiate a foreground probe")
+
+    monkeypatch.setattr(health_api, "_sync_probe_database", unexpected_probe)
+    resp = test_client.get("/health")
+    assert resp.status_code == 503
+    data = resp.json()
+    assert data["status"] == "degraded"
+    assert data["database_connected"] is False
+    assert data["capabilities"]["database"]["state"] == "unavailable"
+    assert data["capabilities"]["database"]["detail"] == "storage_unavailable"
+    assert data["retry_after"] == 2
+    assert calls == []
+
 
 
 def test_ready_probe_contract(test_client: TestClient):
