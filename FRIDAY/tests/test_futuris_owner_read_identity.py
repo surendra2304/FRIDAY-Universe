@@ -172,3 +172,56 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(fresh["metadata"]["success"], fresh)
         self.assertIn("not an independently verified live prediction", fresh["reply"])
         self.assertNotIn("forecast window has elapsed", fresh["reply"])
+
+    async def test_futuris_explicit_horizon_and_receipt_boundary(self):
+        # Exercise actual read entry point; no live peer or database.
+        cases = (
+            ("active", -30, 30, None, "pending", True, "pending"),
+            ("active", -120, -60, None, "pending", True, "unresolved"),
+            ("active", -30, 30, "within_horizon", "pending", True, "pending"),
+            ("active", -120, -60, "past_horizon", "unresolved", True, "unresolved"),
+            ("active", -60, 0, "within_horizon", "pending", True, "unresolved"),
+            ("active", -60, 0, "past_horizon", "unresolved", True, "unresolved"),
+            ("expired", -120, -60, "past_horizon", "unresolved", True, "unresolved"),
+            ("expired", -120, -60, None, "unresolved", True, "unresolved"),
+            ("active", -30, 30, "past_horizon", "unresolved", False, None),
+            ("active", -120, -60, "past_horizon", "pending", False, None),
+            ("active", -30, 30, "within_horizon", "unresolved", False, None),
+            ("expired", -30, 30, None, "unresolved", False, None),
+            ("expired", -120, -60, "within_horizon", "unresolved", False, None),
+            ("expired", -120, -60, "past_horizon", "pending", False, None),
+            ("active", -120, -60, "inconsistent", "unresolved", False, None),
+            ("active", -30, 30, "unknown", "pending", False, None),
+            ("active", -30, 30, [], "pending", False, None),
+        )
+        for lifecycle, start, expiry, freshness, rst, success, display in cases:
+            with self.subTest(lifecycle=lifecycle, freshness=freshness, rst=rst, expiry=expiry):
+                payload = self.forecast()
+                payload["forecast"].update(status=lifecycle, as_of=self.stamp(start),
+                                           expires_at=self.stamp(expiry))
+                if freshness is not None:
+                    payload["forecast"]["horizon_status"] = freshness
+                payload["resolution"] = {"status": rst}
+                payload["evaluation"] = {"status": "not_evaluated"}
+                result = await self.invoke("futuris", payload)
+                self.assertEqual(result["metadata"]["success"], success, result)
+                if success:
+                    self.assertIn(f"Resolution: {display}.", result["reply"])
+                    self.assertIn(f"Stored lifecycle status: {lifecycle}", result["reply"])
+                else:
+                    self.assertIn("No new task was dispatched", result["reply"])
+                    self.assertNotIn("Latest stored Futuris forecast", result["reply"])
+        self.assertEqual(len(self.calls), len(cases))
+        self.assertTrue(all(call[0] == "GET" for call in self.calls))
+
+    async def test_futuris_resolved_horizon_does_not_erase_outcome(self):
+        for start, expiry, freshness in ((-50, 10, "within_horizon"),
+                                         (-60, 0, "past_horizon")):
+            payload = self.forecast()
+            payload["forecast"].update(as_of=self.stamp(start), expires_at=self.stamp(expiry),
+                                       horizon_status=freshness)
+            result = await self.invoke("futuris", payload)
+            self.assertTrue(result["metadata"]["success"], result)
+            self.assertIn("Resolution: recorded.", result["reply"])
+            self.assertIn("Recorded outcome:", result["reply"])
+            self.assertIn("Evaluation: recorded.", result["reply"])
