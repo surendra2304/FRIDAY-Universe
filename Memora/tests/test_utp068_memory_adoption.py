@@ -27,3 +27,10 @@ def test_removed_fact_missing_evidence_not_invented():
     store.remove("mem-shared")
     gone = store.adopt(agent_id="agent-b", key="fixture_colour")
     assert gone["status"] == "missing_evidence" and gone["value"] is None
+
+
+def test_bare_string_allowed_agents_rejected():
+    import pytest
+    store = MemoryAdoptionStore()
+    with pytest.raises(ValueError):
+        store.put("m", owner="o", scope="SHARED", key="k", value=1, allowed_agents="agent-b")
