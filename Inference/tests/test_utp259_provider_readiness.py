@@ -45,3 +45,22 @@ def test_unavailable_state_distinct_from_unknown():
         [{"pool_id": "dummy-pool-b", "configured": 2, "eligible": 0}])
     assert view["pools"][0]["status"] == "unavailable"
     assert view["unknown_pools"] == 0
+
+
+def test_invalid_pools_unknown_never_crash_or_fabricate():
+    bad = [
+        {"pool_id": "a", "configured": "x", "eligible": 1},
+        {"pool_id": "a", "configured": float("nan"), "eligible": 1},
+        "a",
+        {"pool_id": "a", "configured": -3, "eligible": -1},
+        {"pool_id": "a", "configured": 1, "eligible": 99},
+        {"pool_id": "   ", "configured": 1, "eligible": 1},
+        {"pool_id": "a", "configured": True, "eligible": True},
+        {"pool_id": "a", "configured": 10**400, "eligible": 1},
+    ]
+    view = aggregate_readiness(bad)
+    assert all(p["status"] == "unknown" for p in view["pools"])
+    assert all(p["configured"] is None for p in view["pools"])
+    assert view["unknown_pools"] == len(bad)
+    assert view["total_configured"] == 0
+    assert view["total_eligible"] == 0
