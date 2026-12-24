@@ -871,6 +871,7 @@ def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth, *, clas
         if classification_evidence is not None:
             classification_evidence["closed_trade_ids"] = rec.classification_trade_ids
             classification_evidence["closed_trade_times"] = rec.classification_trade_times
+            classification_evidence["closed_trade_signals"] = rec.classification_trade_signals
         return True
     except Exception as e:
         health.set("reconciliation", "RECONCILIATION_ERROR")
@@ -895,6 +896,7 @@ def evaluate_paper_classification_gate(
     reconciled = run_reconciliation(portfolio, health, classification_evidence=evidence)
     ids = evidence.get("closed_trade_ids")
     times = evidence.get("closed_trade_times")
+    signals = evidence.get("closed_trade_signals")
 
     def blocked(message, **detail):
         return {"allowed":False,"verdict":"BLOCKED_EVIDENCE","message":message,
@@ -902,6 +904,8 @@ def evaluate_paper_classification_gate(
 
     if not reconciled or ids is None or times is None or set(times) != ids:
         return blocked("Classification blocked: explicit closed-trade reconciliation chronology unavailable.")
+    if signals is None or set(signals) != ids:
+        return blocked("Classification blocked: explicit closed-trade signal identity unavailable.")
     started = getattr(cfg, "started_at", None)
     if (not classification_timestamp_is_valid(started)
             or not classification_timestamp_is_valid(observed)
@@ -932,6 +936,10 @@ def evaluate_paper_classification_gate(
                        snapshot_closed_count=len(snapshot_ids),ledger_closed_count=len(ids))
     for position_id, (entry_time, exit_time) in times.items():
         position = portfolio.positions[position_id]
+        signal_id = position.get("signal_id")
+        if (not isinstance(signal_id, str) or not signal_id.strip()
+                or signal_id != signals[position_id]):
+            return blocked("Classification blocked: closed-trade signal identity differs from reconciled ledger.")
         snapshot_entry = position.get("open_time", position.get("entry_time"))
         snapshot_exit = position.get("close_time")
         if (not classification_timestamp_is_valid(snapshot_entry)
