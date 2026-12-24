@@ -61,3 +61,10 @@ def test_invalid_plans_never_approved_no_crash():
         assert result["status"] == "invalid_plan"
         assert result["approved"] is False
         assert result["mutations_attempted"] is False
+
+
+def test_non_json_plan_invalid_no_crash():
+    plan = {"required_tables": ["a"], "version": object()}
+    result = validate_audit_schema_plan(plan, present_tables=["a"])
+    assert result["status"] == "invalid_plan"
+    assert result["approved"] is False
