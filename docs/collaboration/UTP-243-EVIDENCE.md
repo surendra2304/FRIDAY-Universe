@@ -10,6 +10,8 @@ Fix: new Forge/app/verification/reliability_battery.py. Valid
 reproducible, missing/forbidden explicit, stable receipts, no
 external tools, permission unchanged. Tests wired into test-forge CI.
 
+Fix: malformed cases explicit failure, never crash.
+
 Five states: implemented YES / tested YES (fixture) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
