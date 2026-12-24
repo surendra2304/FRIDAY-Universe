@@ -160,7 +160,7 @@ class HardenedGateway:
                     # provenance and records cached status; an entry
                     # without provenance is evicted, never relabelled
                     # with the requested model.
-                    if not cached_fields.get("provider") or not cached_fields.get("model"):
+                    if not isinstance(cached_fields.get("provider"),str) or not cached_fields.get("provider").strip() or not isinstance(cached_fields.get("model"),str) or not cached_fields.get("model").strip() or cached_fields.get("model").strip() != request.model:
                         raise ValueError("cached entry missing serving provenance")
                     cached_fields["cached"] = True
                     cached_result = CompletionResult(**cached_fields)
