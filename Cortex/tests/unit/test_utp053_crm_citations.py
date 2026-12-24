@@ -75,3 +75,19 @@ def test_uncited_or_undated_item_rejected():
         intake.deliver({**ITEM_A, "source": ""})
     with pytest.raises(CrmIntelligenceRejected):
         intake.deliver({**ITEM_A, "observed_at": ""})
+
+
+def test_bare_string_topics_rejected_not_shredded():
+    store = SubscriptionStore()
+    with pytest.raises(CrmIntelligenceRejected):
+        store.subscribe("tenant-a", "pipeline")
+    with pytest.raises(CrmIntelligenceRejected):
+        store.subscribe("tenant-a", [True])
+    assert store.allows("tenant-a", "p") is False
+
+
+def test_garbage_observed_at_rejected():
+    intake = _intake()
+    for bad in ("not-a-date", "2026-13-99T99:99:99Z", "yesterday"):
+        with pytest.raises(CrmIntelligenceRejected):
+            intake.deliver({**ITEM_A, "observed_at": bad})
