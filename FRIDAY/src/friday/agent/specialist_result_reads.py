@@ -486,7 +486,8 @@ async def _intelx(client, base, headers):
     reasons = obj.get("reasons")
     omissions_reason = "some_stored_claims_have_no_verified_source_references"
     stale_reason = "stored_report_older_than_24h"
-    if (not isinstance(reasons, list) or any(not isinstance(r,str) or r not in {omissions_reason, stale_reason} for r in reasons)
+    temporal_reason = "some_stored_evidence_has_invalid_or_postcompletion_timestamp"
+    if (not isinstance(reasons, list) or any(not isinstance(r,str) or r not in {omissions_reason, stale_reason, temporal_reason} for r in reasons)
             or len(set(reasons)) != len(reasons) or (stale_reason in reasons) != stale
             or type(obj.get("truncated")) is not bool):
         raise ReadError("stored report completeness evidence invalid")
@@ -553,13 +554,16 @@ async def _intelx(client, base, headers):
     if used_sources != set(known_sources):
         raise ReadError("stored source list does not match cited findings")
     omitted = omissions_reason in reasons
+    temporal_omitted = temporal_reason in reasons
     if omitted:
         lines.append("Some stored claims lacked verified source references and were omitted; this is a partial report.")
+    if temporal_omitted:
+        lines.append("Some stored evidence had invalid or post-completion timestamps and was omitted; this is a partial report.")
     if clipped:
         lines.append("Stored result preview truncated; this is not the complete report.")
     lines.append("IntelX reports stored span verification and limited recognized numeric/wording consistency checks. This does not prove semantic entailment, independent factual correctness, or current source availability; links were not revalidated.")
     answer = "\n".join(lines)
-    if omitted or clipped:
+    if omitted or temporal_omitted or clipped:
         raise PartialRead(answer)
     return answer
 
@@ -570,6 +574,16 @@ def _display_value(value: Any) -> str:
             return "not reported"
         return str(value)
     return _safe_text(value, 120) or "not reported"
+
+
+def _forecast_number(value: Any) -> bool:
+    """The typed JSON forecast contract permits finite numbers, never booleans."""
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 async def _futuris(client, base, headers):
@@ -589,11 +603,32 @@ async def _futuris(client, base, headers):
         raise ReadError("invalid stored forecast status")
     ident = _id(forecast.get("forecast_id"))
     as_of = _stored_observation_time(forecast.get("as_of"))
+    try:
+        expires_at = _strict_observation_time(forecast.get("expires_at"))
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ReadError("invalid forecast expiry timestamp") from exc
+    prediction, lower, upper, horizon = (forecast.get(k) for k in
+                                          ("prediction", "range_lower", "range_upper", "horizon_seconds"))
+    probability = forecast.get("probability")
+    if (not all(_forecast_number(value) for value in (prediction, lower, upper, horizon))
+            or not lower <= prediction <= upper or horizon <= 0 or expires_at <= as_of
+            or "probability" not in forecast
+            or (probability is not None and (not _forecast_number(probability) or not 0 <= probability <= 1))
+            or type(forecast.get("evidence_class_recorded")) is not bool):
+        raise ReadError("stored forecast numerical, range or horizon evidence inconsistent")
     rst, est = resolution.get("status"), evaluation.get("status")
     if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
         raise ReadError("unrecognized resolution/evaluation status")
     resolved_at = None
+    observed = None
     if rst == "recorded":
+        observed = resolution.get("observed_value")
+        event = resolution.get("event_occurred")
+        if (forecast.get("status") != "resolved"
+                or "observed_value" not in resolution or "event_occurred" not in resolution
+                or (observed is not None and not _forecast_number(observed))
+                or (event is not None and type(event) is not bool)):
+            raise ReadError("stored outcome numerical or event evidence inconsistent")
         if resolution.get("forecast_id") != ident:
             raise ReadError("resolution belongs to a different forecast")
         resolved_at = _stored_observation_time(resolution.get("resolved_at"))
@@ -605,6 +640,15 @@ async def _futuris(client, base, headers):
         scored_at = _stored_observation_time(evaluation.get("scored_at"))
         if resolved_at is None or scored_at < resolved_at:
             raise ReadError("evaluation lacks preceding recorded resolution")
+        abs_error, interval_hit = evaluation.get("abs_error"), evaluation.get("interval_hit")
+        if (observed is None or not _forecast_number(abs_error) or abs_error < 0
+                or type(interval_hit) is not bool):
+            raise ReadError("stored evaluation numerical or interval evidence inconsistent")
+        expected_error = abs(observed - prediction)
+        if (not _forecast_number(expected_error)
+                or not math.isclose(abs_error, expected_error, abs_tol=1e-8)
+                or interval_hit != (lower <= observed <= upper)):
+            raise ReadError("stored evaluation does not match forecast and outcome")
     lines = [f"Latest stored Futuris forecast {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
              f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
              f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",

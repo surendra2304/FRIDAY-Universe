@@ -24,9 +24,10 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
     def forecast(self):
         return {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,
                 "executable_commands":[], "forecast":{"forecast_id":"f1","target":"fixture","as_of":self.stamp(-60),
-                "status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3},
-                "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4,"resolved_at":self.stamp(-10)},
-                "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1,"scored_at":self.stamp(-5)}}
+                "status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3,
+                "range_lower":2,"range_upper":4,"probability":0.75,"horizon_seconds":3600,"expires_at":self.stamp(0)},
+                "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4,"event_occurred":True,"resolved_at":self.stamp(-10)},
+                "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1,"interval_hit":True,"scored_at":self.stamp(-5)}}
 
     def report(self):
         # Match the newer consumer's exact stored/provenance envelope; the
@@ -92,3 +93,57 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["metadata"]["success"], result)
         self.assertEqual(len(self.calls), 5)
         self.assertTrue(all(call[0] == "GET" for call in self.calls))
+
+
+    async def test_futuris_typed_numerical_and_boolean_evidence(self):
+        for group, field, bad in (
+            ("forecast", "prediction", 5),
+            ("forecast", "prediction", 1),
+            ("forecast", "prediction", True),
+            ("forecast", "prediction", "3"),
+            ("forecast", "prediction", None),
+            ("forecast", "range_lower", 4),
+            ("forecast", "range_upper", 2),
+            ("forecast", "range_upper", False),
+            ("forecast", "probability", -0.01),
+            ("forecast", "probability", 1.01),
+            ("forecast", "probability", True),
+            ("forecast", "horizon_seconds", 0),
+            ("forecast", "horizon_seconds", "3600"),
+            ("forecast", "expires_at", self.stamp(-61)),
+            ("forecast", "evidence_class_recorded", "true"),
+            ("resolution", "observed_value", True),
+            ("resolution", "event_occurred", 1),
+            ("evaluation", "abs_error", -1),
+            ("evaluation", "abs_error", 2),
+            ("evaluation", "abs_error", False),
+            ("evaluation", "interval_hit", 1),
+            ("evaluation", "interval_hit", False),
+        ):
+            with self.subTest(group=group, field=field, value=bad):
+                payload = self.forecast()
+                payload[group][field] = bad
+                result = await self.invoke("futuris", payload)
+                self.assertFalse(result["metadata"]["success"], result)
+                self.assertIn("No new task was dispatched", result["reply"])
+                self.assertNotIn("Latest stored Futuris forecast", result["reply"])
+        self.assertEqual(len(self.calls), 22)
+        self.assertTrue(all(call[0] == "GET" for call in self.calls))
+
+    async def test_futuris_valid_nullable_probability_and_event_only_outcome(self):
+        payload = self.forecast()
+        payload["forecast"]["probability"] = None
+        payload["resolution"]["observed_value"] = None
+        payload["evaluation"] = {"status":"not_applicable"}
+        result = await self.invoke("futuris", payload)
+        self.assertTrue(result["metadata"]["success"], result)
+        self.assertIn("event occurred: True", result["reply"])
+        self.assertIn("Evaluation: not_applicable", result["reply"])
+
+    async def test_futuris_valid_numeric_outcome_outside_interval(self):
+        payload = self.forecast()
+        payload["resolution"].update(observed_value=5, event_occurred=None)
+        payload["evaluation"].update(abs_error=2, interval_hit=False)
+        result = await self.invoke("futuris", payload)
+        self.assertTrue(result["metadata"]["success"], result)
+        self.assertIn("Absolute error: 2", result["reply"])

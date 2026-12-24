@@ -90,9 +90,10 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
 
     async def test_futuris_completed_and_resolution_evidence(self):
         payload = {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],
-                   "forecast":{"forecast_id":"f1","target":"fixture","as_of":"2026-12-21T00:00:00Z","status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3},
-                   "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4,"resolved_at":"2026-12-21T01:00:00Z"},
-                   "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1,"scored_at":"2026-12-21T01:01:00Z"}}
+                   "forecast":{"forecast_id":"f1","target":"fixture","as_of":"2026-12-21T00:00:00Z","status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3,"range_lower":2,"range_upper":4,"probability":0.75,
+                               "horizon_seconds":3600,"expires_at":"2026-12-21T01:00:00Z"},
+                   "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4,"event_occurred":True,"resolved_at":"2026-12-21T01:00:00Z"},
+                   "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1,"interval_hit":True,"scored_at":"2026-12-21T01:01:00Z"}}
         ans = await self.invoke("futuris", payload)
         self.assertIn("Recorded outcome: 4", ans["reply"])
         self.assertIn("Absolute error: 1", ans["reply"])

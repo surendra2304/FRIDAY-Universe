@@ -118,7 +118,8 @@ def test_actual_chat_greeting_prefix_does_not_swallow_semantic_read(monkeypatch)
         return httpx.Response(200,json={"status":"found","selection":"latest_produced_by_as_of",
             "prediction_is_not_authorization":True,"executable_commands":[],
             "forecast":{"forecast_id":"fixture-f","target":"synthetic forecast","as_of":(now-timedelta(hours=1)).isoformat(),
-                        "status":"active","data_status":"recorded","evidence_class":"synthetic","evidence_class_recorded":True,"prediction":3},
+                        "status":"active","data_status":"recorded","evidence_class":"synthetic","evidence_class_recorded":True,"prediction":3,
+                        "range_lower":2,"range_upper":4,"probability":0.75,"horizon_seconds":3600,"expires_at":now.isoformat()},
             "resolution":{"status":"pending"},"evaluation":{"status":"not_evaluated"}})
     fleet = SimpleNamespace(futuris_url="https://futuris.invalid",futuris_key="generic-fixture",futuris_owner_read_key="owner-fixture")
     control = server._require_control_access

@@ -488,7 +488,7 @@ def test_real_chat_futuris_uses_dedicated_owner_read_and_rejects_future_results(
                 "disposition":"read","operations":[{"capability_id":"futuris.latest_result","arguments":{}}],
             }),tool_calls=[])
 
-    for mode in ("valid", "missing_key", "future_resolution", "evaluation_before_resolution"):
+    for mode in ("valid", "missing_key", "future_resolution", "evaluation_before_resolution", "prediction_outside_range", "boolean_event", "wrong_score"):
         calls = []
         def handler(req):
             calls.append((req.method, req.url.path, req.headers.get("X-API-Key")))
@@ -500,10 +500,14 @@ def test_real_chat_futuris_uses_dedicated_owner_read_and_rejects_future_results(
                 "executable_commands":[],
                 "forecast":{"forecast_id":"fixture-f","target":"synthetic target","as_of":(now-timedelta(hours=1)).isoformat(),
                             "status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,
-                            "data_status":"recorded","prediction":3},
+                            "data_status":"recorded","prediction":5 if mode=="prediction_outside_range" else 3,
+                            "range_lower":2,"range_upper":4,"probability":0.75,
+                            "horizon_seconds":3600,"expires_at":now.isoformat()},
                 "resolution":{"status":"recorded","forecast_id":"fixture-f","observed_value":4,
+                              "event_occurred":1 if mode=="boolean_event" else True,
                               "resolved_at":resolved_at.isoformat()},
-                "evaluation":{"status":"recorded","forecast_id":"fixture-f","abs_error":1,"scored_at":scored_at.isoformat()},
+                "evaluation":{"status":"recorded","forecast_id":"fixture-f",
+                              "abs_error":2 if mode=="wrong_score" else 1,"interval_hit":True,"scored_at":scored_at.isoformat()},
             })
         fleet = SimpleNamespace(futuris_url="https://futuris.invalid", futuris_key="generic-fixture",
                                 futuris_owner_read_key="" if mode=="missing_key" else "dedicated-fixture")
