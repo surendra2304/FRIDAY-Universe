@@ -534,7 +534,7 @@ def test_drill_friday_stream_mid_failure_emits_error_event(client, monkeypatch, 
     _install_route_script(monkeypatch, _all("midfail"), "fristream")
     r = client.post(
         "/v1/friday/stream", headers=auth,
-        json={"question": "drill friday stream q8", "no_cache": True},
+        json={"question": "drill friday stream q8", "no_cache": True, "require_evidence": False},
     )
     assert r.status_code == 200
     assert '"error"' in r.text

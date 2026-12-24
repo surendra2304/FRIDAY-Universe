@@ -77,6 +77,15 @@ def _strict_closed_ledger_json(text: str):
                       parse_float=finite_number, parse_constant=reject_constant)
 
 
+def classification_timestamp_is_valid(value):
+    # Same persisted writer uses numeric epoch seconds; a bool/string or
+    # nonfinite value is not chronology evidence.
+    try:
+        return type(value) in (int,float) and math.isfinite(value) and value > 0
+    except OverflowError:
+        return False
+
+
 class PaperReconciliation:
     """
     Forward-validation reconciler.
@@ -85,6 +94,9 @@ class PaperReconciliation:
 
     def __init__(self, ledger_file: str, reconciliation_file: str | None = None):
         self.ledger_file = ledger_file
+        # Populated only by the same successful, recorded check.
+        self.classification_trade_ids: frozenset[str] | None = None
+        self.classification_trade_times: dict[str, tuple[float, float]] | None = None
         self.reconciliation_file = (
             reconciliation_file
             or os.getenv("FORWARD_RECONCILIATION_FILE", "forward_reconciliation.jsonl")
@@ -122,6 +134,8 @@ class PaperReconciliation:
         return records
 
     def run(self) -> bool:
+        self.classification_trade_ids = None
+        self.classification_trade_times = None
         try:
             records = self._read_ledger()
         except ValueError as exc:
@@ -170,7 +184,16 @@ class PaperReconciliation:
             )
             return False
 
-        _write_reconciliation_record(True, "OK", filename=self.reconciliation_file)
+        receipt_written = _write_reconciliation_record(True, "OK", filename=self.reconciliation_file)
+        # Legacy rows without an explicit CLOSED status can pass the historical
+        # duplicate-ID check, but cannot substantiate classification readiness.
+        if receipt_written and all(record.get("status") == "CLOSED" for record in records):
+            self.classification_trade_ids = frozenset(trade_ids)
+            if all(classification_timestamp_is_valid(record.get("entry_time"))
+                   and classification_timestamp_is_valid(record.get("exit_time"))
+                   and record["entry_time"] <= record["exit_time"] for record in records):
+                self.classification_trade_times = {record["trade_id"]: (record["entry_time"], record["exit_time"])
+                                                   for record in records}
         logger.info(
             f"Reconciliation PASS: {len(records)} ledger records, "
             f"{len(seen_ids)} unique trade IDs, {len(seen_sigs)} unique signal IDs"
@@ -178,7 +201,7 @@ class PaperReconciliation:
         return True
 
 
-def _write_reconciliation_record(ok: bool, detail: str, filename: str | None = None):
+def _write_reconciliation_record(ok: bool, detail: str, filename: str | None = None) -> bool:
     out_file = filename or os.getenv("FORWARD_RECONCILIATION_FILE", "forward_reconciliation.jsonl")
     record = {
         "reconciled_at": time.time(),
@@ -188,5 +211,7 @@ def _write_reconciliation_record(ok: bool, detail: str, filename: str | None = N
     try:
         with open(out_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")
+        return True
     except Exception as e:
-        logger.error(f"Failed to write reconciliation record: {e}")
+        logger.error("Failed to write reconciliation record (error type: %s)", type(e).__name__)
+        return False

@@ -137,6 +137,8 @@ def _call(fetch, **kwargs):
 
 
 def test_latest_produced_does_not_borrow_older_resolution_or_score(monkeypatch):
+    # Freeze the read clock in the fixture's genuine active horizon.
+    monkeypatch.setattr(latest_forecast, "_now_utc", lambda: NOW + timedelta(hours=5))
     def seed(session):
         old = forecast(session, state="resolved", age=1)
         score(session, old, outcome(session, old))
@@ -152,6 +154,7 @@ def test_latest_produced_does_not_borrow_older_resolution_or_score(monkeypatch):
         assert body["selection"] == "latest_produced_by_as_of"
         assert body["forecast"]["forecast_id"] == latest_id
         assert body["forecast"]["status"] == "active"
+        assert body["forecast"]["horizon_status"] == "within_horizon"
         assert body["resolution"]["status"] == "pending"
         assert body["evaluation"]["status"] == "not_evaluated"
         assert body["evaluation"]["score_id"] is None
@@ -575,3 +578,50 @@ def test_latest_forecast_horizon_matches_expiry_and_withholds_inconsistent_score
                 assert body["evaluation"]["status"] == "inconsistent", case
                 assert body["evaluation"]["score_id"] is None
                 assert body["evaluation"]["abs_error"] is None
+
+
+def test_latest_stored_horizon_freshness_is_separate_from_lifecycle(monkeypatch):
+    cases = (
+        ("active", 23.99, "within_horizon", "recorded", "pending"),
+        ("active", 24, "past_horizon", "recorded", "unresolved"),
+        ("active", 25, "past_horizon", "recorded", "unresolved"),
+        ("expired", 23, "inconsistent", "inconsistent", "inconsistent"),
+        ("expired", 24, "past_horizon", "recorded", "unresolved"),
+        ("expired", 25, "past_horizon", "recorded", "unresolved"),
+        ("resolved", 14, "within_horizon", "recorded", "recorded"),
+        ("resolved", 32, "past_horizon", "recorded", "recorded"),
+    )
+    for state, hour, horizon_status, data_status, resolution_status in cases:
+        def seed(session):
+            f = forecast(session, state=state)
+            if state == "resolved":
+                o = outcome(session, f, actual=2.0, event_occurred=True)
+                if hour < 24:
+                    o.resolved_at = NOW + timedelta(hours=12)
+                recorded = score(session, f, o)
+                if hour < 24:
+                    recorded.scored_at = NOW + timedelta(hours=13)
+            return str(f.forecast_id)
+        monkeypatch.setattr(latest_forecast, "_now_utc", lambda: NOW + timedelta(hours=hour))
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, ident):
+            response = _call(fetch)
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["status"] == "found"
+            assert body["forecast"]["forecast_id"] == ident
+            assert body["forecast"]["status"] == state  # do not rewrite persisted lifecycle
+            assert body["forecast"]["horizon_status"] == horizon_status
+            assert body["forecast"]["data_status"] == data_status
+            assert body["resolution"]["status"] == resolution_status
+            if state == "active" and hour >= 24:
+                assert "horizon ended" in body["resolution"]["reason"]
+                assert body["resolution"]["outcome_id"] is None
+            if state == "resolved":
+                assert body["evaluation"]["status"] == "recorded"
+                assert body["evaluation"]["score_id"] is not None
+            else:
+                assert body["evaluation"]["status"] == "not_evaluated"
+                assert body["evaluation"]["score_id"] is None
+            assert body["prediction_is_not_authorization"] is True
+            assert body["executable_commands"] == []
+            assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
