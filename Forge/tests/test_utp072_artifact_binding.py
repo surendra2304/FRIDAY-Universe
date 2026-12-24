@@ -22,3 +22,15 @@ def test_exact_verified_replacement_not_tested_failing_not_passed(tmp_path):
     failing = bind_test_result(artifact=artifact, result_path=str(test), exit_code=1)
     review = review_artifact(artifact=artifact, receipt=failing)
     assert review["verified"] is False and review["status"] == "tests_failed"
+
+
+def test_invalid_result_and_exit_rejected(tmp_path):
+    import pytest
+    a = tmp_path / "a.py"; a.write_text("x=1")
+    r = tmp_path / "r.log"; r.write_text("ok")
+    with pytest.raises(ValueError):
+        bind_test_result(artifact=a, result_path="/nonexistent/result.log", exit_code=0)
+    with pytest.raises(ValueError):
+        bind_test_result(artifact=a, result_path=str(r), exit_code=False)
+    receipt = bind_test_result(artifact=a, result_path=str(r), exit_code=0)
+    assert review_artifact(artifact=a, receipt={**receipt, "result_path": "  "})["verified"] is False
