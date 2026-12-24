@@ -180,8 +180,8 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         probability = None
     evidence, evidence_recorded = _evidence_class(row["evidence_class"])
     forecast = StoredForecastRead(
-        forecast_id=row["forecast_id"], target=row["target"], as_of=row["as_of"],
-        expires_at=row["expires_at"], horizon_seconds=seconds, prediction=prediction,
+        forecast_id=row["forecast_id"], target=row["target"], as_of=issued or row["as_of"],
+        expires_at=expiry or row["expires_at"], horizon_seconds=seconds, prediction=prediction,
         range_lower=lower, range_upper=upper, probability=probability,
         confidence=row["confidence"], model_version=row["model_version"], status=row["status"],
         evidence_class=evidence, evidence_source=row["evidence_source"],
@@ -218,7 +218,7 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
     else:
         resolution = ResolutionRead(
             status="recorded", outcome_id=row["outcome_id"], forecast_id=forecast.forecast_id,
-            resolved_at=row["resolved_at"], observed_value=observed,
+            resolved_at=resolved_stamp, observed_value=observed,
             event_occurred=row["event_occurred"], resolution_method=row["resolution_method"],
             resolution_rule_version=row["resolution_rule_version"],
             reason="No numeric actual is recorded." if observed is None else None,
@@ -263,8 +263,8 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
             and nominal_source == expected_nominal[1]
             and expected_winkler is not None
             and row["score_target"] == forecast.target and row["score_model_version"] == forecast.model_version
-            and row["score_as_of"] == forecast.as_of and row["score_resolved_at"] == resolution.resolved_at
-            and row["score_expires_at"] == forecast.expires_at
+            and _utc(row["score_as_of"]) == issued and _utc(row["score_resolved_at"]) == resolved_stamp
+            and _utc(row["score_expires_at"]) == expiry
             and row["score_confidence"] == forecast.confidence and score_evidence == evidence
             and _number(row["score_horizon_seconds"]) == seconds
             and _number(row["score_prediction"]) == prediction
@@ -287,7 +287,7 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         if consistent:
             evaluation = EvaluationRead(
                 status="recorded", score_id=row["score_id"], forecast_id=forecast.forecast_id,
-                scored_at=row["scored_at"], abs_error=required_metrics[0],
+                scored_at=scored_stamp, abs_error=required_metrics[0],
                 signed_error=required_metrics[1], pct_error=pct_error,
                 interval_hit=row["interval_hit"], interval_width=required_metrics[2],
                 winkler=required_metrics[3], nominal_level=nominal_level,

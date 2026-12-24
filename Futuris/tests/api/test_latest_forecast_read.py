@@ -499,3 +499,45 @@ def test_two_stalled_owner_reads_remain_unavailable_without_retry_storm(monkeypa
             recovered = await fetch()
             assert recovered.status_code == 200 and db.calls == 3
         asyncio.run(scenario())
+
+
+def test_pure_latest_response_normalizes_utc_wire_timestamps_and_score_identity():
+    """Synthetic row only: no database or forecast execution is needed."""
+    ident = uuid4()
+    issued = NOW
+    expiry = NOW + timedelta(hours=2)
+    resolved = NOW + timedelta(hours=1)
+    scored = NOW + timedelta(hours=1, minutes=5)
+    current = NOW + timedelta(hours=3)
+    for zone in (None, timezone(timedelta(hours=5, minutes=30))):
+        def storage_stamp(value):
+            return value.replace(tzinfo=None) if zone is None else value.astimezone(zone)
+        row = {
+            "forecast_id": ident, "target": "fixture", "as_of": storage_stamp(issued),
+            "expires_at": storage_stamp(expiry), "horizon": timedelta(hours=2),
+            "prediction": 2.0, "range_lower": 1.0, "range_upper": 4.0, "probability": 0.2,
+            "confidence": "low", "model_version": "fixture", "status": "resolved",
+            "evidence_class": "synthetic", "evidence_source": "offline fixture", "predictive_distribution": None,
+            "outcome_id": uuid4(), "outcome_forecast_id": ident, "resolved_at": storage_stamp(resolved),
+            "observed_value": 3.0, "event_occurred": True, "resolution_method": "human",
+            "resolution_rule_version": "fixture", "score_id": uuid4(), "score_forecast_id": ident,
+            "score_target": "fixture", "score_model_version": "fixture", "score_as_of": issued,
+            "score_prediction": 2.0, "score_range_lower": 1.0, "score_range_upper": 4.0,
+            "score_horizon_seconds": 7200.0, "score_expires_at": expiry, "score_confidence": "low",
+            "score_observed_value": 3.0, "score_resolved_at": resolved, "scored_at": storage_stamp(scored),
+            "abs_error": 1.0, "signed_error": 1.0, "pct_error": 100.0/3.0, "interval_hit": True,
+            "interval_width": 3.0, "winkler": 3.0, "nominal_level": 0.9,
+            "nominal_level_source": "adapter_default", "score_evidence_class": "synthetic",
+        }
+        result = latest_forecast._response(row, False, now=current)
+        assert result.forecast.data_status == "recorded"
+        assert result.resolution.status == result.evaluation.status == "recorded"
+        assert result.forecast.as_of == issued and result.forecast.as_of.tzinfo == timezone.utc
+        assert result.forecast.expires_at == expiry and result.forecast.expires_at.tzinfo == timezone.utc
+        assert result.resolution.resolved_at == resolved and result.resolution.resolved_at.tzinfo == timezone.utc
+        assert result.evaluation.scored_at == scored and result.evaluation.scored_at.tzinfo == timezone.utc
+        wire = result.model_dump(mode="json")
+        assert all(wire[section][field].endswith(("Z", "+00:00")) for section,field in (
+            ("forecast","as_of"),("forecast","expires_at"),("resolution","resolved_at"),("evaluation","scored_at")))
+        bad = dict(row, scored_at=storage_stamp(current+timedelta(hours=1)))
+        assert latest_forecast._response(bad, False, now=current).evaluation.status == "inconsistent"
