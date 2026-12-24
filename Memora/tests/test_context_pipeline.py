@@ -303,12 +303,15 @@ def test_oracle_strict_schema_unavailable_is_not_completed_empty(monkeypatch):
         adapter.search_similarity(vector, fail_soft=False)
 
 
-def test_context_authoritative_storage_failure_is_503_without_query_details(client, monkeypatch, caplog):
+@pytest.mark.parametrize("oracle", [False, True])
+def test_context_authoritative_storage_failure_is_503_without_query_details(client, monkeypatch, caplog, oracle):
     import importlib
-    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.exc import OperationalError, DatabaseError
     endpoint = importlib.import_module("apps.api.routers.v1_context")
     def unavailable(*a, **kw):
-        raise OperationalError("SYNTHETIC_PRIVATE_SQL", {"query": "SYNTHETIC_SECRET"}, Exception("offline"))
+        error = DatabaseError if oracle else OperationalError
+        raise error("SYNTHETIC_PRIVATE_SQL", {"query": "SYNTHETIC_SECRET"},
+                    Exception("DPY-4011: synthetic closed connection" if oracle else "offline"))
     monkeypatch.setattr(endpoint, "resolve_agent_selector", unavailable)
     response = client.post("/v1/context", json={"task_query": "fixture"}, headers={"X-Agent-Name": "nexus"})
     assert response.status_code == 503
