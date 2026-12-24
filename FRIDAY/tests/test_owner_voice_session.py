@@ -110,7 +110,7 @@ class TestActualVoiceHTTP(unittest.TestCase):
             with patch.object(owner_session, "voice_owner_sessions", registry), \
                  patch.object(server, "_voice_owner_signing_key", return_value=KEY), \
                  patch.object(server, "chat_endpoint", side_effect=chat):
-                client = TestClient(server.app)
+                client = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"})
                 # A caller-supplied owner-looking identity is never authorization.
                 response = client.post("/api/voice/chat", headers={"x-friday-voice-identity": "owner"}, json={"message": MESSAGE})
                 self.assertEqual(response.status_code, 401)
@@ -173,7 +173,7 @@ class TestActualVoiceHTTP(unittest.TestCase):
              patch.object(server, "_control_secret", return_value=OWNER), \
              patch.object(server, "_control_secret_is_usable", return_value=True), \
              patch.object(server, "_origin_allowed", return_value=True):
-            client = TestClient(server.app)
+            client = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"})
             anonymous = client.get("/api/livekit/token?room=friday&identity=owner-forged")
             self.assertEqual(anonymous.status_code, 200)
             self.assertEqual(anonymous.json()["owner_binding_status"], "anonymous")
@@ -224,7 +224,7 @@ class TestActualVoiceHTTP(unittest.TestCase):
                  patch.object(server, "agent", SimpleNamespace(llm=Model())), \
                  patch.object(server, "fleet_client", SimpleNamespace(stratex_url="https://stratex.invalid", stratex_key="fixture")), \
                  patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
-                response = TestClient(server.app).post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session)},
+                response = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"}).post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session)},
                                                        json={"message": MESSAGE})
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(calls, [("GET", "/v1/friday/supervision/demo-snapshot")])
@@ -250,12 +250,71 @@ class TestActualVoiceHTTP(unittest.TestCase):
                  patch.object(server, "_control_secret_is_usable", return_value=True), \
                  patch.object(server, "_origin_allowed", return_value=True), \
                  patch.object(server, "_begin_conversation_entry", side_effect=AssertionError("history key absent; no dispatch")):
-                response = TestClient(server.app).post("/api/voice/chat", headers={
+                response = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"}).post("/api/voice/chat", headers={
                     "x-friday-voice-proof": assertion(session, message=message)}, json={"message": message})
             self.assertEqual(response.status_code, 401)
             self.assertIsNone(owner_voice_binding.get())
         finally:
             server.app.dependency_overrides.pop(control, None)
+
+    def test_dedicated_proof_works_under_hardened_loopback_without_generic_authority(self):
+        from friday.api import server
+        from friday.voice import owner_session
+        registry = VoiceOwnerSessionRegistry()
+        session = issue(registry)
+        seen = []
+        async def chat(req, *, request):
+            seen.append(owner_voice_binding.get())
+            return {"reply": "fixture", "metadata": {"success": True, "action_authorized": False}}
+        local = {"client": ("127.0.0.1", 50000), "headers": {"origin": "http://127.0.0.1:10000"}}
+        with patch.object(owner_session, "voice_owner_sessions", registry), \
+             patch.object(server, "_voice_owner_signing_key", return_value=KEY), \
+             patch.object(server, "_control_secret", return_value=OWNER), \
+             patch.object(server, "_live_settings", return_value=SimpleNamespace(require_api_key_on_loopback=True)), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "chat_endpoint", side_effect=chat):
+            client = TestClient(server.app, **local)
+            proof = assertion(session)
+            for headers in (
+                {"x-friday-voice-proof": proof, "origin": "https://untrusted.invalid"},
+                {"x-friday-voice-proof": proof, "x-friday-control-token": "legacy"},
+                {"x-friday-voice-proof": proof, "x-friday-owner-read-token": "read"},
+                {"x-friday-voice-proof": proof, "x-friday-api-key": OWNER},
+                {"x-friday-voice-proof": proof, "authorization": "Bearer " + OWNER},
+            ):
+                response = client.post("/api/voice/chat", headers=headers, json={"message": MESSAGE})
+                self.assertEqual(response.status_code, 403)
+            remote = TestClient(server.app, client=("192.0.2.1", 50000), headers=local["headers"])
+            response = remote.post("/api/voice/chat", headers={"x-friday-voice-proof": proof},
+                                   json={"message": MESSAGE})
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(seen, [])
+            missing = client.post("/api/voice/chat", json={"message": MESSAGE})
+            self.assertEqual(missing.status_code, 401)
+            wrong = client.post("/api/voice/chat", headers={"x-friday-voice-proof": proof},
+                                  json={"message": "different"})
+            self.assertEqual(wrong.status_code, 401)
+            good = client.post("/api/voice/chat", headers={"x-friday-voice-proof": proof},
+                                 json={"message": MESSAGE})
+            self.assertEqual(good.status_code, 200)
+            self.assertEqual(len(seen), 1)
+            self.assertEqual(seen[0].participant_sid, "PA_fixture")
+            replay = client.post("/api/voice/chat", headers={"x-friday-voice-proof": proof},
+                                   json={"message": MESSAGE})
+            self.assertEqual(replay.status_code, 401)
+            # A signed voice proof is not generic control or browser owner evidence.
+            generic = client.post("/api/chat", headers={"x-friday-voice-proof": assertion(session)},
+                                  json={"message": MESSAGE})
+            self.assertEqual(generic.status_code, 401)
+            revoke = assertion(session, message="revoke voice owner session", operation="revoke")
+            rr = client.post("/api/voice/session/revoke", headers={"x-friday-voice-proof": revoke})
+            self.assertEqual(rr.status_code, 200)
+            self.assertTrue(rr.json()["revoked"])
+            denied = client.post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session)},
+                                 json={"message": MESSAGE})
+            self.assertEqual(denied.status_code, 401)
+            self.assertEqual(len(seen), 1)
+            self.assertIsNone(owner_voice_binding.get())
 
 
 if __name__ == "__main__":
