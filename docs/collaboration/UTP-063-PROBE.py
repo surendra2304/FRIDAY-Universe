@@ -11,7 +11,7 @@ check("empty store well-formed no-data, no invented risks",
       rep.get("data_status")=="no_data" and rep["total_risks"]==0 and rep["top_risks"]==[])
 check("empty trend not declining", rep.get("trend") in ("no_data","stable"))
 fw.identify_risk(name="fixture-risk",description="seeded",category="ops",
-                 likelihood=0.5,impact=100.0,owner="fixture")
+                 likelihood=0.5,impact=1.0,owner="fixture")
 rep2=fw.get_report(); print(rep2)
 check("seeded exactly expected record/totals",
       rep2.get("data_status")=="ok" and rep2["total_risks"]==1
