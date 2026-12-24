@@ -29,11 +29,24 @@ _STALE_ENV_NAMES = (
 
 
 def _finite(value: Any) -> bool:
+    # bool is an int subclass but never a measured price/time/setting.
+    if isinstance(value, bool):
+        return False
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return False
     return math.isfinite(number)
+
+
+def _nonnegative_setting(value: Any) -> float | None:
+    if not _finite(value) or float(value) < 0:
+        return None
+    return float(value)
+
+
+def _positive_price(value: Any) -> bool:
+    return _finite(value) and float(value) > 0
 
 
 def paper_fill_ledger_path() -> str:
@@ -199,29 +212,38 @@ def reconcile_fill(
     price_difference: float | None = None
     price_difference_bps: float | None = None
 
-    if not _finite(fill_price):
+    valid_tolerance = _nonnegative_setting(tolerance_bps)
+    valid_staleness = _nonnegative_setting(stale_seconds)
+    if valid_tolerance is None or valid_staleness is None:
+        reason = "invalid_reconciliation_settings"
+    elif not _finite(fill_price):
         reason = "missing_fill_price"
-    elif not _finite(fill_time):
+    elif not _positive_price(fill_price):
+        reason = "invalid_fill_price"
+    elif not _finite(fill_time) or float(fill_time) < 0:
         reason = "missing_fill_time"
     elif not _finite(reference_price):
         reason = "no fresh reference price"
+    elif not _positive_price(reference_price):
+        reason = "invalid_reference_price"
     else:
         fill_price_f = float(fill_price)
         reference_price_f = float(reference_price)
-        price_difference = fill_price_f - reference_price_f
-        if reference_price_f == 0:
-            price_difference_bps = None
-            reason = "invalid_reference_price"
+        difference = fill_price_f - reference_price_f
+        bps = abs(difference) / reference_price_f * 10000.0
+        if not math.isfinite(bps):
+            reason = "invalid_price_difference"
         else:
-            price_difference_bps = abs(price_difference) / reference_price_f * 10000.0
+            price_difference = difference
+            price_difference_bps = bps
             stale = (
                 not _finite(reference_time)
-                or not _finite(fill_time)
-                or abs(float(reference_time) - float(fill_time)) > stale_seconds
+                or float(reference_time) < 0
+                or abs(float(reference_time) - float(fill_time)) > valid_staleness
             )
             if stale:
                 reason = "no fresh reference price"
-            elif price_difference_bps <= tolerance_bps:
+            elif price_difference_bps <= valid_tolerance:
                 reconciled = True
                 reason = None
             else:
@@ -229,14 +251,14 @@ def reconcile_fill(
 
     result.update(
         {
-            "reference_price": reference_price if _finite(reference_price) else None,
-            "reference_time": reference_time if _finite(reference_time) else None,
+            "reference_price": reference_price if _positive_price(reference_price) else None,
+            "reference_time": reference_time if _finite(reference_time) and float(reference_time) >= 0 else None,
             "price_difference": price_difference,
             "price_difference_bps": price_difference_bps,
             "reconciled": reconciled,
             "reconciliation_reason": reason,
-            "reconciliation_tolerance_bps": tolerance_bps,
-            "reconciliation_stale_seconds": stale_seconds,
+            "reconciliation_tolerance_bps": valid_tolerance,
+            "reconciliation_stale_seconds": valid_staleness,
         }
     )
     return result
@@ -270,8 +292,8 @@ def reconcile_paper_fills(
             "unreconciled_fills": [],
             "average_price_difference_bps": 0.0,
             "worst_price_difference_bps": 0.0,
-            "reconciliation_tolerance_bps": tolerance_bps,
-            "reconciliation_stale_seconds": stale_seconds,
+            "reconciliation_tolerance_bps": _nonnegative_setting(tolerance_bps),
+            "reconciliation_stale_seconds": _nonnegative_setting(stale_seconds),
             "paper_only": PAPER_ONLY,
             "fills": [],
         }
@@ -299,8 +321,13 @@ def reconcile_paper_fills(
         if _finite(reconciled.get("price_difference_bps")):
             differences.append(abs(float(reconciled["price_difference_bps"])))
 
-    average_difference = sum(differences) / len(differences) if differences else 0.0
     worst_difference = max(differences) if differences else 0.0
+    # Scale finite differences before summing, so a batch cannot overflow the
+    # average even when each individual report is representable.
+    average_difference = (
+        worst_difference * (sum(value / worst_difference for value in differences) / len(differences))
+        if worst_difference > 0 else 0.0
+    )
 
     return {
         "status": "ok" if not unreconciled_fills else "unreconciled_fills_present",
@@ -310,8 +337,8 @@ def reconcile_paper_fills(
         "unreconciled_fills": unreconciled_fills,
         "average_price_difference_bps": average_difference,
         "worst_price_difference_bps": worst_difference,
-        "reconciliation_tolerance_bps": tolerance_bps,
-        "reconciliation_stale_seconds": stale_seconds,
+        "reconciliation_tolerance_bps": _nonnegative_setting(tolerance_bps),
+        "reconciliation_stale_seconds": _nonnegative_setting(stale_seconds),
         "paper_only": PAPER_ONLY,
         "fills": reconciled_fills + unreconciled_fills,
     }
