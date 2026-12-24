@@ -33,6 +33,17 @@ class LessonPromotionScheduler:
         return [self._consider(c) for c in candidates]
 
     def _consider(self, candidate: dict) -> dict:
+        if not isinstance(candidate, dict):
+            return {
+                "lesson_id": None,
+                "status": "not_promoted",
+                "reason": "invalid_candidate",
+                "source_ids": [],
+                "intended_scope": None,
+                "allowed_readers": [],
+                "visibility_broadened": False,
+                "replayed": False,
+            }
         lesson_id = candidate.get("lesson_id")
         if not isinstance(lesson_id, str) or not lesson_id.strip():
             raise ValueError("lesson_id must be non-empty")
