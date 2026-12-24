@@ -1,0 +1,80 @@
+"""UTP-007: ship a small tool through an actual consumer path.
+
+Offline fixture only; no deploy, no credentials. The formatter turns
+a permitted source receipt into the consumer contract
+``{source_url, timestamp, artifact_revision}`` and the consumer
+harness invokes it exactly as a downstream consumer would. A
+malformed or missing receipt fails clearly with a typed error and
+never invents a source. Whitespace-only identifiers and non-finite
+or huge-integer timestamps are rejected from the start.
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import datetime
+from typing import Any
+from urllib.parse import urlparse
+
+ARTIFACT_REVISION = "utp007-source-receipt-formatter/1"
+
+
+def _clean(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _valid_timestamp(value: Any) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        try:
+            return math.isfinite(float(value)) and value >= 0
+        except OverflowError:
+            return False
+    text = _clean(value)
+    if not text:
+        return False
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def format_source_receipt(receipt: Any) -> dict:
+    """Format one receipt for the consumer, or fail typed."""
+    if receipt is None:
+        return {"status": "missing_input", "complete": False,
+                "source_url": None, "timestamp": None,
+                "artifact_revision": ARTIFACT_REVISION,
+                "error_code": "missing_input"}
+    if not isinstance(receipt, dict):
+        return {"status": "malformed_receipt", "complete": False,
+                "source_url": None, "timestamp": None,
+                "artifact_revision": ARTIFACT_REVISION,
+                "error_code": "malformed_receipt"}
+    url = _clean(receipt.get("source_url") or receipt.get("url"))
+    parsed = urlparse(url)
+    timestamp = receipt.get("timestamp", receipt.get("observed_at"))
+    if parsed.scheme not in ("http", "https") or not parsed.netloc \
+            or any(ch.isspace() for ch in url) \
+            or not _valid_timestamp(timestamp):
+        return {"status": "malformed_receipt", "complete": False,
+                "source_url": None, "timestamp": None,
+                "artifact_revision": ARTIFACT_REVISION,
+                "error_code": "malformed_receipt"}
+    stamp = _clean(timestamp) if isinstance(timestamp, str) else timestamp
+    return {"status": "formatted", "complete": True,
+            "source_url": url, "timestamp": stamp,
+            "artifact_revision": ARTIFACT_REVISION,
+            "error_code": None}
+
+
+def consume(receipt: Any) -> dict:
+    """Consumer harness: invoke the tool, return its receipt view."""
+    result = format_source_receipt(receipt)
+    return {"consumer_status": result["status"],
+            "source_url": result["source_url"],
+            "timestamp": result["timestamp"],
+            "artifact_revision": result["artifact_revision"],
+            "error_code": result["error_code"]}
