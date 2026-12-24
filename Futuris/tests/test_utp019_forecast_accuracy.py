@@ -101,3 +101,15 @@ def test_single_outcome_never_claims_skill():
     report = score_holdout(enough)
     assert report["horizons"]["1d"]["skill_claimed"] is True
     assert report["skill_claimed"] is True
+
+def test_blank_or_typed_holdout_version_never_measured():
+    enough = [dict(RECORDS[0], forecast_id=f"f{i}") for i in range(5)]
+    for bad_version in ("", "   ", None, 123, True):
+        report = score_holdout(enough, holdout_version=bad_version)
+        assert report["status"] == "invalid_holdout_version"
+        assert report["holdout_version"] is None
+        assert report["skill_claimed"] is False
+        assert report["horizons"] == {}
+    padded = score_holdout(enough, holdout_version=" fixture-v2 ")
+    assert padded["status"] == "measured"
+    assert padded["holdout_version"] == "fixture-v2"
