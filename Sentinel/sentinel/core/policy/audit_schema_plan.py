@@ -58,7 +58,7 @@ def validate_audit_schema_plan(
     if not isinstance(plan, Mapping):
         return _invalid("invalid_plan:plan_not_mapping")
     try:
-        json.dumps(plan, sort_keys=True)
+        json.dumps(plan, sort_keys=True, allow_nan=False)
     except (TypeError, ValueError):
         return _invalid("invalid_plan:not_json_serializable")
     required = _valid_names(plan.get("required_tables"), allow_empty=False)
