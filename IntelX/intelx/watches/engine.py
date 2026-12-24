@@ -1005,6 +1005,12 @@ class WatchService:
                 result.suppressed_budget.append(
                     {"title": item.title, "url": item.url, "score": score}
                 )
+        # UTP-040: persist the observation schedule so "armed" is
+        # positive evidence (watch ID + next due), not silence.
+        section["last_poll_at"] = now.isoformat()
+        section["next_due_at"] = (
+            now + timedelta(seconds=watch.poll_interval_seconds)
+        ).isoformat()
         self.store.save()
         logger.info(
             "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d",
@@ -1017,6 +1023,90 @@ class WatchService:
             result.below_threshold,
         )
         return result
+
+    # -- UTP-040: armed vs delivery-pending vs delivered ------------------
+
+    def status(self, watch: WatchDefinition) -> dict[str, Any]:
+        """Positive watch evidence, with delivery states kept distinct.
+
+        ``armed_waiting`` means the watch is enabled, has a persisted
+        next-due observation, and has zero delivery receipts — silence
+        alone is never reported as armed. An outbox envelope is
+        ``delivery_pending`` until a delivery receipt is recorded for
+        it; only then is it ``delivered``. ``armed`` stays True in the
+        pending/delivered states: delivery does not disarm the watch.
+        """
+        section = self.store.section(watch.id)
+        recorded = section.get("delivery_receipts", {})
+        receipts: list[dict[str, Any]] = []
+        for env in read_outbox_envelopes(self.outbox.path)["envelopes"]:
+            if env.get("watch_id") != watch.id:
+                continue
+            rec = recorded.get(env.get("envelope_id"), {})
+            receipts.append(
+                {
+                    "envelope_id": env.get("envelope_id"),
+                    "dedupe_key": env.get("dedupe_key"),
+                    "url": env.get("url"),
+                    "observed_at": env.get("published_at"),
+                    "fired_at": env.get("fired_at"),
+                    "state": "delivered" if rec else "delivery_pending",
+                    "delivered_at": rec.get("delivered_at"),
+                    "sink": rec.get("sink"),
+                }
+            )
+        if not watch.enabled:
+            state = "disabled"
+        elif any(r["state"] == "delivery_pending" for r in receipts):
+            state = "delivery_pending"
+        elif receipts:
+            state = "delivered"
+        else:
+            state = "armed_waiting"
+        return {
+            "watch_id": watch.id,
+            "armed": bool(watch.enabled),
+            "state": state,
+            "poll_interval_seconds": watch.poll_interval_seconds,
+            "last_poll_at": section.get("last_poll_at"),
+            "next_due_at": section.get("next_due_at"),
+            "delivery_receipts": receipts,
+        }
+
+    def record_delivery(
+        self,
+        watch: WatchDefinition,
+        envelope_id: str,
+        *,
+        delivered_at: datetime | None = None,
+        sink: str = "mock",
+    ) -> dict[str, Any] | None:
+        """Record one delivery receipt for an outbox envelope.
+
+        Idempotent: recording the same envelope again returns the
+        existing receipt and never creates a second one. Returns None
+        for an envelope this watch never produced.
+        """
+        section = self.store.section(watch.id)
+        recorded = section.setdefault("delivery_receipts", {})
+        if envelope_id in recorded:
+            return recorded[envelope_id]
+        known = {
+            env.get("envelope_id")
+            for env in read_outbox_envelopes(self.outbox.path)["envelopes"]
+            if env.get("watch_id") == watch.id
+        }
+        if envelope_id not in known:
+            return None
+        receipt = {
+            "envelope_id": envelope_id,
+            "state": "delivered",
+            "delivered_at": (delivered_at or datetime.now(UTC)).isoformat(),
+            "sink": sink,
+        }
+        recorded[envelope_id] = receipt
+        self.store.save()
+        return receipt
 
     # -- TASK-INT-014: Universe intel feed --------------------------------
 
