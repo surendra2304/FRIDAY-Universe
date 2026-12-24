@@ -21,8 +21,8 @@ class MockNotificationChannel:
                  acknowledge: bool = True) -> None:
         self.channel_id = channel_id.strip() \
             if isinstance(channel_id, str) else ""
-        self.route_available = route_available
-        self.acknowledge = acknowledge
+        self.route_available = route_available is True
+        self.acknowledge = acknowledge is True
         self.effects = 0
         self._delivered: dict[str, dict[str, Any]] = {}
         self._queued: dict[str, dict[str, Any]] = {}
@@ -64,6 +64,7 @@ class MockNotificationChannel:
         return dict(result)
 
     def status(self, action_id: str) -> dict[str, Any]:
+        action_id = action_id.strip() if isinstance(action_id, str) else action_id
         if action_id in self._delivered:
             return dict(self._delivered[action_id])
         return {"status": "unverified", "reason": "no_acknowledgment",
