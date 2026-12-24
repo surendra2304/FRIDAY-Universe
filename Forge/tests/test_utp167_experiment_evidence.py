@@ -73,3 +73,11 @@ def test_whitespace_recipient_and_summary_refused():
     assert store.share_lesson(recipient="   ", summary="sum")["status"] == "invalid"
     assert store.read_lesson(requester="   ")["status"] == "not_available"
     assert store.share_lesson(recipient="r", summary="  ")["status"] == "invalid"
+
+
+def test_surrogate_and_unhashable_typed():
+    store = EvidenceStore()
+    out = store.record(run_id="r", owner="a", revision="v",
+                       outcome="pass", artifact="bad\ud800x")
+    assert out["status"] == "invalid"
+    assert store.read_receipt(["r"], requester="a")["status"] == "not_available"
