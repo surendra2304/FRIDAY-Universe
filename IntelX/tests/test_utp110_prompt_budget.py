@@ -102,3 +102,14 @@ def test_synthesis_ok_must_be_bool_and_excerpts_iterable():
     assert synthesis_receipt(result, synthesis_ok=False)["status"] == "synthesis_failed"
     bad_excerpts = build_synthesis_prompt(123, configured_limit=100)
     assert bad_excerpts["status"] == "limited"
+
+
+def test_whitespace_required_citation_limited():
+    for citation in ("", "   ", " s "):
+        result = build_synthesis_prompt(
+            [{"text": "alpha", "source": "src-a"}],
+            configured_limit=100, required_citation=citation)
+        if citation.strip() == "s":
+            assert result["status"] == "limited"
+        else:
+            assert result["status"] == "limited"
