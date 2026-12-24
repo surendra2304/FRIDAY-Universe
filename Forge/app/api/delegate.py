@@ -596,6 +596,14 @@ async def get_task_status(
             verification_error = "Stored in-progress state; current worker execution is unverified."
         elif execution_evidence["state"] == "queued":
             status_str = "PENDING"
+    post_verification = execution_evidence.get("post_verification")
+    if status_str == "SUCCESS" and post_verification in {"pending", "uncertain"}:
+        status_str = "VERIFYING" if post_verification == "pending" else "DEGRADED"
+        verification_error = (
+            "Required post-run delivery verification is still pending."
+            if post_verification == "pending" else
+            "Required post-run delivery verification could not be confirmed in this process."
+        )
     summary = (
         f"Task '{task_id}' stored state {task_state_str}; reported status {status_str}; "
         f"local runner evidence {execution_evidence['state']} (not proof of progress)."
