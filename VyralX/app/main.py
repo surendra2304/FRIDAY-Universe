@@ -2338,6 +2338,8 @@ app.include_router(translator_router)
 
 # --- Video Analytics Dashboard Integration ---
 app.include_router(analytics_router)
+from app.api.channel_evidence import router as channel_evidence_router
+app.include_router(channel_evidence_router)
 
 # --- Content Calendar Manager Integration ---
 app.include_router(calendar_router)
