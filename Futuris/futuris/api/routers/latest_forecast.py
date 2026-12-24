@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
+from weakref import WeakSet
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
@@ -14,18 +16,24 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
 from futuris.storage import db as storage_db
-from futuris.core.enums import EvidenceClass, ForecastStatus
+from futuris.core.enums import EvidenceClass, ForecastStatus, ResolutionMethod
+from futuris.services.forecast_tracker import derive_nominal_level_from_distribution
 from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeModel
 
 # The FRIDAY router mounts this subrouter with its strict verify_private_friday_read_auth
 # dependency. Do not expose it directly as an anonymous app router.
 latest_forecast_router = APIRouter()
 _READ_TIMEOUT_SECONDS = 5.0
-# One read per process across both selections, even after a request times out.
+# Normally one read per process. After one stale driver call, allow exactly
+# one replacement without cancelling either pooled checkout. Never create a
+# third task while both are blocked.
+_READ_MAX_AGE_SECONDS = 15.0
 _inflight: asyncio.Task[LatestForecastReadResponse] | None = None
 _inflight_selection: bool | None = None
+_inflight_started = 0.0
+_detached_inflight: asyncio.Task[LatestForecastReadResponse] | None = None
+_abandoned_reads: WeakSet[asyncio.Task] = WeakSet()
 
 
 class StoredForecastRead(BaseModel):
@@ -113,7 +121,7 @@ def _statement(resolved_only: bool):
         select(
             f.forecast_id, f.target, f.as_of, f.expires_at, f.horizon, f.prediction,
             f.range_lower, f.range_upper, f.probability, f.confidence, f.model_version,
-            f.status, f.evidence_class, f.evidence_source,
+            f.status, f.evidence_class, f.evidence_source, f.predictive_distribution,
             o.outcome_id, o.forecast_id.label("outcome_forecast_id"), o.resolved_at,
             o.observed_value, o.event_occurred, o.resolution_method, o.resolution_rule_version,
             s.score_id, s.forecast_id.label("score_forecast_id"),
@@ -193,11 +201,20 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
     elif not outcome_exists:
         resolution = ResolutionRead(status="missing",
                                     reason="Forecast is marked resolved but no outcome row exists.")
-    elif row["outcome_forecast_id"] != forecast.forecast_id or (
-        row["observed_value"] is not None and observed is None
-    ) or resolved_stamp is None or issued is None or current is None or not issued <= resolved_stamp <= current:
+    elif (
+        row["outcome_forecast_id"] != forecast.forecast_id
+        or (row["observed_value"] is not None and observed is None)
+        or resolved_stamp is None or issued is None or current is None
+        or not issued <= resolved_stamp <= current
+        or row["resolution_method"] not in {method.value for method in ResolutionMethod}
+        or not isinstance(row["resolution_rule_version"], str)
+        or not row["resolution_rule_version"].strip()
+        or len(row["resolution_rule_version"]) > 64
+        or (observed is None and row["event_occurred"] is None
+            and row["resolution_method"] != ResolutionMethod.AMBIGUOUS.value)
+    ):
         resolution = ResolutionRead(status="inconsistent",
-                                    reason="Outcome identity, chronology or observed value is inconsistent.")
+                                    reason="Outcome identity, chronology, actual or resolution provenance is inconsistent.")
     else:
         resolution = ResolutionRead(
             status="recorded", outcome_id=row["outcome_id"], forecast_id=forecast.forecast_id,
@@ -212,7 +229,7 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
             status="inconsistent" if score_exists else "not_evaluated",
             reason="A consistent resolved outcome is required for evaluation.",
         )
-    elif observed is None:
+    elif observed is None or resolution.resolution_method == ResolutionMethod.AMBIGUOUS.value:
         evaluation = EvaluationRead(
             status="inconsistent" if score_exists else "not_applicable",
             reason="The numeric forecast score tracker does not score event-only or ambiguous outcomes.",
@@ -227,15 +244,23 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         pct_error = _number(row["pct_error"])
         nominal_level = _number(row["nominal_level"])
         nominal_source = row["nominal_level_source"]
+        distribution = row["predictive_distribution"]
+        expected_nominal = (
+            derive_nominal_level_from_distribution(distribution)
+            if distribution is None or isinstance(distribution, dict) else None
+        )
         expected_winkler = None
         if valid and nominal_level is not None and 0.0 < nominal_level < 1.0:
             overshoot = max(lower - observed, observed - upper, 0.0)
             expected_winkler = _number((upper - lower) + 2.0 * overshoot / (1.0 - nominal_level))
         consistent = (
-            valid and score_evidence_recorded and row["score_forecast_id"] == forecast.forecast_id
+            valid and evidence_recorded and score_evidence_recorded
+            and row["score_forecast_id"] == forecast.forecast_id
             and scored_stamp is not None and resolved_stamp is not None and current is not None
             and resolved_stamp <= scored_stamp <= current
-            and isinstance(nominal_source, str) and bool(nominal_source.strip()) and len(nominal_source) <= 64
+            and expected_nominal is not None and nominal_level is not None
+            and math.isclose(nominal_level, expected_nominal[0], abs_tol=1e-8)
+            and nominal_source == expected_nominal[1]
             and expected_winkler is not None
             and row["score_target"] == forecast.target and row["score_model_version"] == forecast.model_version
             and row["score_as_of"] == forecast.as_of and row["score_resolved_at"] == resolution.resolved_at
@@ -284,13 +309,16 @@ async def _read_stored(resolved_only: bool) -> LatestForecastReadResponse:
 
 
 def _read_done(task: asyncio.Task[LatestForecastReadResponse]) -> None:
-    global _inflight, _inflight_selection
+    global _inflight, _inflight_selection, _inflight_started, _detached_inflight
     # Consume errors even when the last waiter has already left.
     if not task.cancelled():
         task.exception()
     if _inflight is task:
         _inflight = None
         _inflight_selection = None
+        _inflight_started = 0.0
+    if _detached_inflight is task:
+        _detached_inflight = None
 
 
 def _unavailable() -> HTTPException:
@@ -308,12 +336,27 @@ async def read_latest_forecast(
     resolved_only: bool = Query(False),
 ) -> LatestForecastReadResponse:
     """Bound the response wait without cancelling a pooled connection checkout."""
-    global _inflight, _inflight_selection
-    # No await between checking and setting, so concurrent ASGI requests
-    # on this event loop cannot create duplicate DB reads.
+    global _inflight, _inflight_selection, _inflight_started, _detached_inflight
+    # No await between checking and setting. One detached stale checkout may
+    # continue, and at most one newer task can recover after connectivity returns.
+    if _detached_inflight is not None and _detached_inflight.done():
+        _detached_inflight = None
+    if _inflight is not None and not _inflight.done():
+        if _inflight.get_loop() is not asyncio.get_running_loop():
+            raise _unavailable()
+        if (
+            _detached_inflight is None and _READ_MAX_AGE_SECONDS > 0
+            and time.monotonic() - _inflight_started > _READ_MAX_AGE_SECONDS
+        ):
+            _abandoned_reads.add(_inflight)
+            _detached_inflight = _inflight
+            _inflight = None
+            _inflight_selection = None
+            _inflight_started = 0.0
     if _inflight is None or _inflight.done():
         _inflight = asyncio.create_task(_read_stored(resolved_only))
         _inflight_selection = resolved_only
+        _inflight_started = time.monotonic()
         _inflight.add_done_callback(_read_done)
     elif _inflight_selection != resolved_only:
         raise _unavailable()
@@ -321,9 +364,11 @@ async def read_latest_forecast(
     # asyncio.wait does NOT cancel pending tasks on timeout or waiter
     # cancellation; cancelling SQLAlchemy checkout previously lost slots.
     done, _ = await asyncio.wait({task}, timeout=_READ_TIMEOUT_SECONDS)
-    if not done:
+    if not done or task in _abandoned_reads:
         raise _unavailable()
     try:
         return task.result()
-    except (TimeoutError, SQLAlchemyError) as exc:
-        raise _unavailable() from exc
+    except Exception:
+        # A malformed stored row or unavailable driver is not a forecast
+        # generation request and must not leak SQL, credentials or raw data.
+        raise _unavailable() from None
