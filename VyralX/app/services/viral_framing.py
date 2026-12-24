@@ -1468,10 +1468,8 @@ def produce_framed_short(
     candidate. Source audio is preserved with subtitles and category BGM;
     this path never synthesizes or mixes narration.
 
-    ``hold_for_review`` has the same meaning as in the commentary
-    path: the publish job is created ``pending_approval`` with no
-    approval timestamp, so nothing can upload it before the owner
-    reviews it.
+    The legacy hold_for_review argument cannot bypass review. Every
+    publish job is now pending approval before any upload.
     """
     from app.services.approved_existing_source import resolve_approved_export, verified_snapshot
 
@@ -1756,6 +1754,9 @@ def _produce_approved_framed_short(candidate, db, approved, source_path, bed_pat
         options_json=json.dumps({
             "montage_asset_ids": [asset.id],
             "source_video_id": candidate.video_id,
+            "approved_source_sha256": approved.sha256,
+            "approved_music_sha256": approved.bed_sha256,
+            "source_provenance_record_id": provenance_record_id,
             "source_views": int(getattr(candidate, "view_count", 0) or 0),
             "edit_mode": "subtitle_only",
             "event_arc": arc_info,

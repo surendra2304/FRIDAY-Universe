@@ -1506,7 +1506,8 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     assert blocked["reason"] == "provenance_missing_or_ineligible"
 
     approved = SimpleNamespace(provenance_id="abc123def456",
-                               source=SimpleNamespace(id=41), asset=SimpleNamespace(id=42))
+                               source=SimpleNamespace(id=41), asset=SimpleNamespace(id=42),
+                               sha256="a"*64, bed_sha256="b"*64)
     db = FakeSession()
     result = viral_framing._produce_approved_framed_short(
         candidate, db, approved, tmp_path / "source.mp4", tmp_path / "bed.wav", publish=False,
