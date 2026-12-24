@@ -91,12 +91,7 @@ async def test_pending_admission_and_active_thread_job_block_restart_until_sdk_d
     await gate.request(second)
     assert second.rejected and not second.accepted
 
-    # The SDK might return before an accepted request enters; the local
-    # pre-assignment reservation must still prohibit restart.
-    server.release.set()
-    await asyncio.sleep(0)
-    assert _read(gate)["sdk_drain_complete"] is True
-    assert not _verified(gate, token)
+    # A real accepted request enters while the SDK is still draining.
     ctx = FakeContext(first.id)
     gate.entered(ctx)
     server.active_jobs = [object()]
@@ -106,6 +101,8 @@ async def test_pending_admission_and_active_thread_job_block_restart_until_sdk_d
     gate.observe(server)
     assert not _verified(gate, token)  # SDK still has a runner
     server.active_jobs = []
+    server.release.set()
+    await asyncio.sleep(0)
     gate.observe(server)
     assert _verified(gate, token)
     assert "synthetic" not in gate.status_path.read_text()
@@ -127,7 +124,7 @@ async def test_pending_admission_and_active_thread_job_block_restart_until_sdk_d
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["sdk", "untracked", "callback", "accept", "unknown_sdk"])
+@pytest.mark.parametrize("failure", ["sdk", "untracked", "callback", "accept", "unknown_sdk", "already_draining"])
 async def test_uncertain_lifecycle_never_certifies_drain(tmp_path, failure):
     gate = LocalVoiceDrain(tmp_path / "request", tmp_path / "status")
     server = SDKFixture()
@@ -147,6 +144,8 @@ async def test_uncertain_lifecycle_never_certifies_drain(tmp_path, failure):
         server.fail = True
     if failure == "unknown_sdk":
         del server.active_jobs
+    if failure == "already_draining":
+        server.draining = True
     token = _marker(gate)
     gate.observe(server)
     await asyncio.sleep(0)
@@ -198,3 +197,107 @@ def test_load_wrapper_keeps_existing_default_result(tmp_path):
     server = SimpleNamespace(active_jobs=[], draining=False)
     assert gate.wrap_default_load(lambda: .42)(server) == .42
     assert gate.wrap_default_load(lambda actual: .63 if actual is server else 1)(server) == .63
+
+
+@pytest.mark.asyncio
+async def test_real_sdk_drain_waits_for_assignment_and_runner_without_timeout(tmp_path):
+    """Execute the installed 1.8.11 AgentServer.drain with synthetic runners.
+
+    The real SDK method waits its availability tasks before joining runners.
+    Only its external status transport and process pool are fixtures. No RTC,
+    process launch, network connection, or provider request is performed.
+    """
+    from livekit.agents import AgentServer, JobExecutorType, WorkerOptions, JobRequest
+    from livekit.protocol import agent
+
+    gate = LocalVoiceDrain(tmp_path / "request", tmp_path / "status")
+    async def entry(_ctx):
+        raise AssertionError("fixture never starts a real job")
+    opts = WorkerOptions(entrypoint_fnc=entry, job_executor_type=JobExecutorType.THREAD,
+                         request_fnc=gate.request)
+    opts.load_fnc = gate.wrap_default_load(lambda: .42)
+    server = AgentServer.from_server_options(opts)
+    server._loop = asyncio.get_running_loop()
+    server._proc_pool = SimpleNamespace(processes=[])
+    status_updates = []
+    async def update():
+        status_updates.append(server.draining)
+    server._update_worker_status = update
+
+    launch = asyncio.Event()
+    finish = asyncio.Event()
+    joined = asyncio.Event()
+    class Runner:
+        running_job = object()
+        async def join(self):
+            joined.set()
+            await finish.wait()
+            self.running_job = None
+    runner = Runner()
+    calls = []
+    async def accept(*_args, **_kwargs):
+        calls.append("accepted")
+    async def reject(*_args, **_kwargs):
+        calls.append("rejected")
+    req = JobRequest(job=agent.Job(id="fixture-sdk-job"), on_accept=accept, on_reject=reject)
+    await opts.request_fnc(req)
+    assert calls == ["accepted"]
+    ctx = FakeContext(req.id)
+    async def lifecycle():
+        await launch.wait()
+        gate.entered(ctx)
+        server._proc_pool.processes.append(runner)
+    assignment = asyncio.create_task(lifecycle())
+    server._job_lifecycle_tasks = {assignment}
+    token = _marker(gate)
+    # Invoke actual SDK load adapter, not direct observer; this also checks
+    # that the hook has a usable SDK event loop and retains default policy.
+    assert await server._invoke_load_fnc() == .42
+    await asyncio.sleep(0)
+    assert server.draining and status_updates == [True]
+    assert not _verified(gate, token)
+    late = JobRequest(job=agent.Job(id="fixture-sdk-late"), on_accept=accept, on_reject=reject)
+    await opts.request_fnc(late)
+    assert calls == ["accepted", "rejected"]
+    launch.set()
+    await asyncio.wait_for(joined.wait(), 1)
+    assert len(server.active_jobs) == 1
+    assert await server._invoke_load_fnc() == .42
+    assert not _verified(gate, token)
+    await ctx.finish()
+    finish.set()
+    for _ in range(30):
+        await asyncio.sleep(.01)
+        if _verified(gate, token):
+            break
+    assert assignment.done() and _verified(gate, token)
+    assert "fixture-sdk" not in gate.status_path.read_text()
+
+
+@pytest.mark.asyncio
+async def test_late_entry_after_drain_invalidates_previous_receipt(tmp_path):
+    gate = LocalVoiceDrain(tmp_path / "request", tmp_path / "status")
+    server = SDKFixture()
+    token = _marker(gate)
+    gate.observe(server)
+    await asyncio.sleep(0)
+    server.release.set()
+    await asyncio.sleep(0)
+    assert _verified(gate, token)
+    gate.entered(FakeContext("untracked-late"))
+    assert not _verified(gate, token)
+
+
+@pytest.mark.asyncio
+async def test_sdk_return_cannot_erase_pending_preassignment_reservation(tmp_path):
+    gate = LocalVoiceDrain(tmp_path / "request", tmp_path / "status")
+    server = SDKFixture()
+    await gate.request(FakeRequest("pending"))
+    token = _marker(gate)
+    gate.observe(server)
+    await asyncio.sleep(0)
+    server.release.set()
+    await asyncio.sleep(0)
+    assert _read(gate)["sdk_drain_complete"] is True
+    assert _read(gate)["pending_jobs"] == 1
+    assert not _verified(gate, token)

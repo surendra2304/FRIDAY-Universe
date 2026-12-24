@@ -152,6 +152,11 @@ class LocalVoiceDrain:
                 self._uncertain = True
             return
         with self._lock:
+            if self._drain_complete:
+                # Any unexpected late entry invalidates a previous receipt immediately.
+                self._uncertain = True
+                self._write({"version": 1, "pid": self.pid, "instance": self.instance,
+                             "observed_monotonic": time.monotonic(), "safe_to_restart": False})
             if job_id not in self._pending:
                 # A bypass/untracked job cannot certify admission completeness.
                 self._uncertain = True
@@ -170,6 +175,10 @@ class LocalVoiceDrain:
 
     async def _drain_sdk(self, server) -> None:
         try:
+            # This SDK's drain returns immediately if already draining. That
+            # is not our completion receipt; don't mistake another drain for ours.
+            if server.draining is not False:
+                raise RuntimeError("SDK drain already active or unknown")
             # No deadline here: never cut off an existing owner call.
             await server.drain(timeout=None)
         except BaseException:
