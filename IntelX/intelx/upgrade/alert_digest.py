@@ -33,15 +33,23 @@ class AlertDigestRouter:
         return {"action": "skipped", **record}
 
     def process(self, item: Mapping[str, Any], *, now: datetime) -> dict[str, Any]:
+        if not isinstance(item, Mapping):
+            return {"action": "skipped", "event_id": None,
+                    "reason": "malformed_item", "rules_version": RULES_VERSION}
         event_id = item.get("event_id")
-        if not event_id:
+        if not isinstance(event_id, str) or not event_id.strip():
             return self._skip(item, "missing_event_id")
+        event_id = event_id.strip()
         if event_id in self._seen:
             return self._skip(item, "replay_duplicate")
         link = item.get("link") or item.get("url") or item.get("source_url")
-        if not link:
+        if not isinstance(link, str) or not link.strip():
             return self._skip(item, "missing_source_link")
+        link = link.strip()
         observed = item.get("observed_at") or item.get("timestamp")
+        if isinstance(observed, datetime) and observed > now:
+            self._seen.add(event_id)
+            return self._skip(item, "future_observation")
         if isinstance(observed, datetime) and now - observed > self.max_age:
             self._seen.add(event_id)
             return self._skip(item, "stale")
@@ -49,7 +57,7 @@ class AlertDigestRouter:
         entry = {"event_id": event_id, "title": item.get("title"),
                  "link": link, "observed_at": observed,
                  "rules_version": RULES_VERSION}
-        if item.get("material") or item.get("priority") == "material":
+        if item.get("material") is True or item.get("priority") == "material":
             self.alerts.append(entry)
             return {"action": "instant_alert", **entry}
         self._digest_queue.append(entry)
