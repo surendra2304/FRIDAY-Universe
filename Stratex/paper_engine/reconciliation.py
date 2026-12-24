@@ -77,6 +77,15 @@ def _strict_closed_ledger_json(text: str):
                       parse_float=finite_number, parse_constant=reject_constant)
 
 
+def classification_timestamp_is_valid(value):
+    # Same persisted writer uses numeric epoch seconds; a bool/string or
+    # nonfinite value is not chronology evidence.
+    try:
+        return type(value) in (int,float) and math.isfinite(value) and value > 0
+    except OverflowError:
+        return False
+
+
 class PaperReconciliation:
     """
     Forward-validation reconciler.
@@ -87,6 +96,7 @@ class PaperReconciliation:
         self.ledger_file = ledger_file
         # Populated only by the same successful, recorded check.
         self.classification_trade_ids: frozenset[str] | None = None
+        self.classification_trade_times: dict[str, tuple[float, float]] | None = None
         self.reconciliation_file = (
             reconciliation_file
             or os.getenv("FORWARD_RECONCILIATION_FILE", "forward_reconciliation.jsonl")
@@ -125,6 +135,7 @@ class PaperReconciliation:
 
     def run(self) -> bool:
         self.classification_trade_ids = None
+        self.classification_trade_times = None
         try:
             records = self._read_ledger()
         except ValueError as exc:
@@ -178,6 +189,11 @@ class PaperReconciliation:
         # duplicate-ID check, but cannot substantiate classification readiness.
         if receipt_written and all(record.get("status") == "CLOSED" for record in records):
             self.classification_trade_ids = frozenset(trade_ids)
+            if all(classification_timestamp_is_valid(record.get("entry_time"))
+                   and classification_timestamp_is_valid(record.get("exit_time"))
+                   and record["entry_time"] <= record["exit_time"] for record in records):
+                self.classification_trade_times = {record["trade_id"]: (record["entry_time"], record["exit_time"])
+                                                   for record in records}
         logger.info(
             f"Reconciliation PASS: {len(records)} ledger records, "
             f"{len(seen_ids)} unique trade IDs, {len(seen_sigs)} unique signal IDs"

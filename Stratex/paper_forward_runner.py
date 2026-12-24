@@ -60,6 +60,7 @@ DO NOT:
   - Stop early because results look bad
 """
 import datetime
+import math
 import json
 import os
 import sys
@@ -131,7 +132,7 @@ from paper_engine.experiment_config import (
 )
 from paper_engine.kill_switch import is_kill_switch_active
 from paper_engine.portfolio import PaperPortfolio
-from paper_engine.reconciliation import PaperReconciliation
+from paper_engine.reconciliation import PaperReconciliation, classification_timestamp_is_valid
 from paper_engine.signal_logger import SignalLogger
 from paper_engine.statistical_report import can_classify
 from research_phase9.cost_engine import CostEngine
@@ -869,6 +870,7 @@ def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth, *, clas
         health.set("reconciliation", "OK")
         if classification_evidence is not None:
             classification_evidence["closed_trade_ids"] = rec.classification_trade_ids
+            classification_evidence["closed_trade_times"] = rec.classification_trade_times
         return True
     except Exception as e:
         health.set("reconciliation", "RECONCILIATION_ERROR")
@@ -877,47 +879,67 @@ def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth, *, clas
 
 
 
-def evaluate_paper_classification_gate(portfolio: PaperPortfolio, health: ForwardHealth, cfg, elapsed_days: float) -> dict:
-    """A paper experiment's classification gate needs reconciled closed trade evidence.
+def evaluate_paper_classification_gate(
+    portfolio: PaperPortfolio, health: ForwardHealth, cfg, elapsed_days: float | None = None,
+    *, observed_at: float | None = None,
+) -> dict:
+    """Classification only: require the same reconciled closed identities and chronology.
 
-    This does not alter any trade/risk gate or classify profitability. The
-    snapshot and exact ledger IDs must agree before using the existing duration
-    and sample-size thresholds.
+    No trading/health/risk gates change. Reconciliation still runs exactly once.
+    Duration comes from the frozen experiment start and the observation time;
+    optional caller duration is checked rather than trusted.
     """
+    clock_now = time.time()
+    observed = clock_now if observed_at is None else observed_at
     evidence = {}
     reconciled = run_reconciliation(portfolio, health, classification_evidence=evidence)
     ids = evidence.get("closed_trade_ids")
-    if not reconciled or ids is None:
-        return {
-            "allowed": False, "verdict": "BLOCKED_EVIDENCE",
-            "message": "Classification blocked: explicit closed-trade reconciliation evidence unavailable.",
-            "n_closed_trades": None,
-        }
+    times = evidence.get("closed_trade_times")
+
+    def blocked(message, **detail):
+        return {"allowed":False,"verdict":"BLOCKED_EVIDENCE","message":message,
+                "n_closed_trades":None,**detail}
+
+    if not reconciled or ids is None or times is None or set(times) != ids:
+        return blocked("Classification blocked: explicit closed-trade reconciliation chronology unavailable.")
+    started = getattr(cfg, "started_at", None)
+    if (not classification_timestamp_is_valid(started)
+            or not classification_timestamp_is_valid(observed)
+            or not started <= observed <= clock_now):
+        return blocked("Classification blocked: frozen experiment start or observation time unverified.")
+    actual_elapsed = (observed - started) / 86400.0
+    if elapsed_days is not None:
+        try:
+            valid_elapsed = (type(elapsed_days) in (int, float) and math.isfinite(elapsed_days)
+                             and elapsed_days >= 0
+                             and math.isclose(elapsed_days, actual_elapsed, rel_tol=0.0, abs_tol=1e-8))
+        except OverflowError:
+            valid_elapsed = False
+        if not valid_elapsed:
+            return blocked("Classification blocked: supplied duration conflicts with the observed experiment window.")
+    if not isinstance(portfolio.positions, dict):
+        return blocked("Classification blocked: invalid portfolio snapshot.")
     snapshot_ids = set()
     for position_id, position in portfolio.positions.items():
         if not isinstance(position, dict):
-            return {
-                "allowed": False, "verdict": "BLOCKED_EVIDENCE",
-                "message": "Classification blocked: invalid portfolio snapshot.",
-                "n_closed_trades": None,
-            }
+            return blocked("Classification blocked: invalid portfolio snapshot.")
         if position.get("status") == "CLOSED":
             if not isinstance(position_id, str) or not position_id.strip():
-                return {
-                    "allowed": False, "verdict": "BLOCKED_EVIDENCE",
-                    "message": "Classification blocked: closed position identity unavailable.",
-                    "n_closed_trades": None,
-                }
+                return blocked("Classification blocked: closed position identity unavailable.")
             snapshot_ids.add(position_id)
     if snapshot_ids != ids:
-        return {
-            "allowed": False, "verdict": "BLOCKED_EVIDENCE",
-            "message": "Classification blocked: closed ledger and portfolio snapshot identities differ.",
-            "n_closed_trades": None,
-            "snapshot_closed_count": len(snapshot_ids),
-            "ledger_closed_count": len(ids),
-        }
-    return can_classify(cfg, elapsed_days, len(ids))
+        return blocked("Classification blocked: closed ledger and portfolio snapshot identities differ.",
+                       snapshot_closed_count=len(snapshot_ids),ledger_closed_count=len(ids))
+    for position_id, (entry_time, exit_time) in times.items():
+        position = portfolio.positions[position_id]
+        snapshot_entry = position.get("open_time", position.get("entry_time"))
+        snapshot_exit = position.get("close_time")
+        if (not classification_timestamp_is_valid(snapshot_entry)
+                or not classification_timestamp_is_valid(snapshot_exit)
+                or snapshot_entry != entry_time or snapshot_exit != exit_time
+                or not started <= entry_time <= exit_time <= observed):
+            return blocked("Classification blocked: closed trade chronology differs from snapshot or experiment window.")
+    return can_classify(cfg, actual_elapsed, len(ids))
 
 
 def _verify_json_file(path):
@@ -1063,8 +1085,8 @@ def run():
                         last_day_str, daily_signals, daily_trades, data_events,
                     )
                     # ── Classification gate (reconciled dual condition check) ────
-                    elapsed_days = (time.time() - cfg.started_at) / 86400.0
-                    gate = evaluate_paper_classification_gate(portfolio, health, cfg, elapsed_days)
+                    gate = evaluate_paper_classification_gate(portfolio, health, cfg)
+                    elapsed_days = gate.get("elapsed_days")
                     n_closed = gate["n_closed_trades"]
                     if gate["verdict"] == "BLOCKED_EVIDENCE":
                         logger.warning("CLASSIFICATION GATE: %s", gate["message"])
