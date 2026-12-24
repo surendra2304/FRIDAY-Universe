@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 ARTIFACT_REVISION = "utp007-source-receipt-formatter/1"
 
@@ -63,6 +63,12 @@ def format_source_receipt(receipt: Any) -> dict:
                 "source_url": None, "timestamp": None,
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
+    if parsed.username or parsed.password:
+        host = parsed.hostname or ""
+        if parsed.port:
+            host = f"{host}:{parsed.port}"
+        url = urlunparse((parsed.scheme, host, parsed.path,
+                          parsed.params, parsed.query, parsed.fragment))
     stamp = _clean(timestamp) if isinstance(timestamp, str) else timestamp
     return {"status": "formatted", "complete": True,
             "source_url": url, "timestamp": stamp,
