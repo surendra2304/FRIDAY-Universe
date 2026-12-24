@@ -256,3 +256,85 @@ async def test_actual_gemini_adapter_retry_never_splices_answer(monkeypatch, aft
     else:
         assert terminal[0]["answer_status"] == "transport_ended"
     assert "fixture interrupted" not in str(events)
+
+
+@pytest.mark.parametrize("primary,fallback,calls,answer,status,provider", [
+    (["one", " two"], [], ["groq"], "one two", "transport_ended", "groq"),
+    (["one", _error()], ["second"], ["groq"], "one", "partial", "groq"),
+    ([_error()], ["second"], ["groq", "gemini"], "second", "transport_ended", "gemini"),
+    ([], ["second"], ["groq", "gemini"], "second", "transport_ended", "gemini"),
+    (["", " ", _error()], ["second"], ["groq", "gemini"], "second", "transport_ended", "gemini"),
+    ([], [" ", ""], ["groq", "gemini"], "", "unavailable", None),
+    ([_error()], ["second", _error()], ["groq", "gemini"], "second", "partial", "gemini"),
+])
+def test_peer_agent_stream_truthful_terminal(monkeypatch, caplog, primary, fallback, calls, answer, status, provider):
+    from app.api import agent_routes as peer
+
+    gateway = _Gateway({"groq": primary, "gemini": fallback})
+    monkeypatch.setattr(peer, "model_gateway", gateway)
+
+    async def consume():
+        response = await peer.agent_stream_endpoint(peer.AgentAssistRequest(
+            prompt="synthetic", caller_agent="forge", task_type="code",
+        ))
+        return [json.loads(part.removeprefix("data: ").strip()) async for part in response.body_iterator]
+
+    events = asyncio.run(consume())
+    terminal = [event for event in events if event.get("done")]
+    assert len(terminal) == 1 and terminal[0] == events[-1]
+    assert terminal[0]["answer_status"] == status
+    assert terminal[0]["provider"] == provider
+    assert bool(terminal[0].get("partial")) is (status == "partial")
+    assert bool(terminal[0].get("error")) is (status != "transport_ended")
+    assert terminal[0]["evidence_class"] == ("unavailable" if status == "unavailable" else "generated_answer_unverified")
+    assert gateway.calls == gateway.closed == calls
+    assert "".join(event.get("token", "") for event in events) == answer
+    assert "SYNTHETIC_PRIVATE_SENTINEL" not in str(events)
+    assert "SYNTHETIC_PRIVATE_SENTINEL" not in caplog.text
+
+
+def test_peer_agent_disconnect_closes_active_stream_without_fallback(monkeypatch):
+    from app.api import agent_routes as peer
+
+    gateway = _Gateway({"groq": ["one", "two"]})
+    monkeypatch.setattr(peer, "model_gateway", gateway)
+
+    async def consume_first():
+        response = await peer.agent_stream_endpoint(peer.AgentAssistRequest(prompt="synthetic"))
+        iterator = response.body_iterator
+        assert json.loads((await anext(iterator)).removeprefix("data: ").strip())["token"] == "one"
+        await iterator.aclose()
+        assert gateway.closed == ["groq"]  # must already be released, not eventual GC
+
+    asyncio.run(consume_first())
+    assert gateway.calls == ["groq"]
+
+
+@pytest.mark.asyncio
+async def test_actual_peer_stream_fallback_isolates_request_and_reports_serving_provider(auth, monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from app.api import agent_routes as peer
+    from app.main import app
+
+    calls = []
+
+    async def stream(provider, request, stage_name):
+        calls.append((provider, request.model, request.messages[0].content))
+        if provider == "groq":
+            request.messages[0].content = "changed fixture"
+            yield " "
+            raise RuntimeError("empty fixture")
+        yield "fresh reply"
+
+    monkeypatch.setattr(peer, "model_gateway", type("Fixture", (), {"stream": staticmethod(stream)})())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver", headers=auth) as client:
+        response = await client.post("/v1/agent/stream", json={"prompt": "synthetic", "caller_agent": "forge"})
+    assert response.status_code == 200
+    events = [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert calls == [
+        ("groq", "openai/gpt-oss-120b", "synthetic"),
+        ("gemini", "gemini-3.6-flash", "synthetic"),
+    ]
+    assert events[-1]["provider"] == "gemini"
+    assert events[-1]["answer_status"] == "transport_ended"
+    assert "".join(event.get("token", "") for event in events) == "fresh reply"
