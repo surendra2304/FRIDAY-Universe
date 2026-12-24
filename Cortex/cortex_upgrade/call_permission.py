@@ -26,7 +26,13 @@ class CallPermissionLedger:
 
     # -- helpers -----------------------------------------------------
     @staticmethod
+    def _clean(v):
+        return v.strip() if isinstance(v, str) and v.strip() else None
+
+    @staticmethod
     def _key(tenant_id: str, call_id: str) -> tuple[str, str]:
+        tenant_id = CallPermissionLedger._clean(tenant_id)
+        call_id = CallPermissionLedger._clean(call_id)
         if not tenant_id or not call_id:
             raise ValueError("tenant_id and call_id are required")
         return (tenant_id, call_id)
@@ -37,8 +43,8 @@ class CallPermissionLedger:
             return False
         return (
             permission.get("status") == "granted"
-            and permission.get("tenant_id") == tenant_id
-            and permission.get("action") == action
+            and CallPermissionLedger._clean(permission.get("tenant_id")) == tenant_id
+            and CallPermissionLedger._clean(permission.get("action")) == action
         )
 
     def _finalize(self, tenant_id, call_id, action, permission, transcript):
@@ -68,9 +74,17 @@ class CallPermissionLedger:
                interpreted_action=None, candidates=(), ambiguous=False,
                permission=None):
         key = self._key(tenant_id, call_id)
+        tenant_id, call_id = key
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
-        candidates = list(candidates or ())
+        if isinstance(candidates, (str, bytes)):
+            candidates = []
+        try:
+            candidates = [c.strip() for c in (candidates or ())
+                          if isinstance(c, str) and c.strip()]
+        except TypeError:
+            candidates = []
+        interpreted_action = self._clean(interpreted_action)
         is_ambiguous = bool(ambiguous) or len(candidates) > 1 \
             or not interpreted_action
         if is_ambiguous:
@@ -93,6 +107,8 @@ class CallPermissionLedger:
     def clarify(self, *, tenant_id, call_id, corrected_action,
                 permission=None):
         key = self._key(tenant_id, call_id)
+        tenant_id, call_id = key
+        corrected_action = self._clean(corrected_action)
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
         if key not in self._pending:
@@ -107,8 +123,10 @@ class CallPermissionLedger:
                               permission, transcript)
 
     def actions_for(self, tenant_id: str) -> list[dict[str, Any]]:
-        return copy.deepcopy(self._actions.get(tenant_id, []))
+        tenant_id = self._clean(tenant_id)
+        return copy.deepcopy(self._actions.get(tenant_id, [])) if tenant_id else []
 
     def outcome_for(self, tenant_id: str, call_id: str):
-        receipt = self._receipts.get((tenant_id, call_id))
+        tenant_id, call_id = self._clean(tenant_id), self._clean(call_id)
+        receipt = self._receipts.get((tenant_id, call_id)) if tenant_id and call_id else None
         return copy.deepcopy(receipt["outcome"]) if receipt else None
