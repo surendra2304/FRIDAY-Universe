@@ -11,7 +11,17 @@ tenant's opt-out.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping, Sequence
+
+
+def _key(field: str, value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    if field == "email":
+        return f"email:{value.strip().casefold()}"
+    digits = re.sub(r"\D", "", value)
+    return f"phone:{digits}" if digits else None
 
 
 def plan_drafts(contacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -20,13 +30,14 @@ def plan_drafts(contacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         if contact.get("opted_out"):
             keys = opted_out.setdefault(contact.get("tenant_id"), set())
             for field in ("email", "phone"):
-                if contact.get(field):
-                    keys.add(f"{field}:{contact[field]}")
+                key = _key(field, contact.get(field))
+                if key:
+                    keys.add(key)
     drafts, suppressed = [], []
     for contact in contacts:
         keys = opted_out.get(contact.get("tenant_id"), set())
         matched = bool(contact.get("opted_out")) or any(
-            contact.get(field) and f"{field}:{contact[field]}" in keys
+            _key(field, contact.get(field)) in keys
             for field in ("email", "phone"))
         if matched:
             suppressed.append(contact.get("contact_id"))
