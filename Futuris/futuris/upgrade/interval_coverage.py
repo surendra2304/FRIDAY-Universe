@@ -6,11 +6,31 @@ scored; the forecast value is never substituted as its own observed
 outcome. With zero eligible observations the report is
 ``insufficient_data`` — unknown coverage is never labelled as zero
 observed misses or 0% coverage.
+
+Validation (TP3 fix): lower/upper/observed must be finite real
+numbers. Bool, NaN, inf, malformed (str/list/dict/etc.) and
+oversized values are invalid: the record is unresolved/excluded,
+never eligible, and never crashes the report.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable, Mapping
+
+_MAX_ABS = 1e308
+
+
+def _finite_real(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    if not math.isfinite(number) or abs(number) > _MAX_ABS:
+        return None
+    return number
 
 
 def interval_coverage_report(
@@ -23,23 +43,29 @@ def interval_coverage_report(
 
     Each record: ``lower``, ``upper``, optional ``prediction``, and
     ``observed`` (None/missing = unresolved, excluded). Replay of the
-    same inputs yields an identical report (pure function).
+    same inputs yields an identical report (pure function). Invalid
+    records are unresolved/excluded and never crash the report.
     """
     eligible = 0
     covered = 0
     unresolved = 0
-    for record in records or []:
-        observed = record.get("observed", record.get("observed_value"))
-        if observed is None:
+    try:
+        iterator = iter(records) if records is not None else iter(())
+    except TypeError:
+        iterator = iter(())
+    for record in iterator:
+        if not isinstance(record, Mapping):
             unresolved += 1
             continue
-        lower = record.get("lower", record.get("range_lower"))
-        upper = record.get("upper", record.get("range_upper"))
-        if lower is None or upper is None:
+        observed = _finite_real(
+            record.get("observed", record.get("observed_value")))
+        lower = _finite_real(record.get("lower", record.get("range_lower")))
+        upper = _finite_real(record.get("upper", record.get("range_upper")))
+        if observed is None or lower is None or upper is None:
             unresolved += 1
             continue
         eligible += 1
-        if float(lower) <= float(observed) <= float(upper):
+        if lower <= observed <= upper:
             covered += 1
     if eligible == 0:
         return {
