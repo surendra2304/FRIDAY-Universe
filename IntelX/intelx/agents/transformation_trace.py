@@ -17,7 +17,7 @@ KNOWN_TYPES = {"text", "number", "boolean", "record", "list", "bytes"}
 
 def _canonical(steps):
     return json.dumps(steps, sort_keys=True, separators=(",", ":"),
-                      default=str)
+                      default=str, allow_nan=False)
 
 
 def _value_matches_type(value: Any, declared: str) -> bool:
@@ -89,7 +89,11 @@ def trace_transformation(steps: Iterable[Mapping[str, Any]]):
     if not typed:
         return {"status": "incomplete", "result": None, "digest": None,
                 "steps": [], "reason": "no_steps"}
-    digest = hashlib.sha256(_canonical(typed).encode()).hexdigest()
+    try:
+        digest = hashlib.sha256(_canonical(typed).encode()).hexdigest()
+    except (TypeError, ValueError):
+        return {"status": "incomplete", "result": None, "digest": None,
+                "steps": [], "reason": "non_finite_or_unserializable_output"}
     return {"status": "complete", "result": typed[-1]["output"],
             "digest": digest, "steps": typed, "reason": "typed_and_complete"}
 
