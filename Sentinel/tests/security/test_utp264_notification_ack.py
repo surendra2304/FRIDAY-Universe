@@ -59,3 +59,11 @@ def test_blank_identity_never_delivered():
     assert out["reason"] == "invalid_identity"
     assert out["receipt"] is None
     assert out["effects"] == 0
+
+
+def test_string_flags_never_deliver():
+    for kwargs in ({"route_available": "false"}, {"acknowledge": "false"}):
+        ch = MockNotificationChannel(channel_id="fixture-channel", **kwargs)
+        out = ch.send(action_id="fixture-action-1",
+                      channel_id="fixture-channel")
+        assert out["status"] == "unverified"
