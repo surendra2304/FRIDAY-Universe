@@ -58,3 +58,19 @@ def test_opted_out_without_identifiers_suppressed():
          "email": "a@x.invalid", "opted_out": False}])
     assert plan["suppressed"] == ["o"]
     assert [d["contact_id"] for d in plan["drafts"]] == ["a"]
+
+
+def test_alias_case_whitespace_phone_separators_suppressed():
+    contacts = [
+        {"contact_id": "o", "tenant_id": "t",
+         "email": "alias@example.invalid", "phone": "+1 555 0100",
+         "opted_out": True},
+        {"contact_id": "a", "tenant_id": "t",
+         "email": " ALIAS@example.invalid "},
+        {"contact_id": "b", "tenant_id": "t", "phone": "+1-555-0100"},
+        {"contact_id": "c", "tenant_id": "u",
+         "email": "alias@example.invalid"},
+    ]
+    out = plan_drafts(contacts)
+    assert set(out["suppressed"]) == {"o", "a", "b"}
+    assert [d["contact_id"] for d in out["drafts"]] == ["c"]
