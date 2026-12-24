@@ -26,7 +26,15 @@ def compare_ingress(
             items = list(v)
         except TypeError:
             return None
-        if not all(isinstance(x, str) and x.strip() for x in items):
+        def _ok(x):
+            if not isinstance(x, str) or not x.strip():
+                return False
+            try:
+                x.encode()
+            except UnicodeEncodeError:
+                return False
+            return True
+        if not all(_ok(x) for x in items):
             return None
         return {x.strip() for x in items}
     authorized = _routes(authorized_routes)
@@ -36,7 +44,7 @@ def compare_ingress(
                 "external_test": False, "unexpected_public": [],
                 "obsolete_entries": [], "missing_facts": ["authorized_routes"],
                 "matching": [], "changes_applied": 0}
-    if not manifest_present or declared is None:
+    if manifest_present is not True or declared is None:
         return {
             "status": "missing_evidence",
             "secure": False,
@@ -65,7 +73,11 @@ def compare_ingress(
             route = route.strip()
         if isinstance(exposure, str):
             exposure = exposure.strip()
-        if not isinstance(route, str) or not route or exposure not in ("private", "public"):
+        try:
+            route_ok = isinstance(route, str) and bool(route) and bool(route.encode())
+        except UnicodeEncodeError:
+            route_ok = False
+        if not route_ok or exposure not in ("private", "public"):
             missing_facts.append(str(route or "unnamed_route"))
             continue
         if route in retired:
