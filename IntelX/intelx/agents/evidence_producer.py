@@ -20,18 +20,24 @@ def _unknown(evidence_id, reason):
 
 def attribute_evidence(record: Mapping[str, Any],
                        permitted_writers: Mapping[str, Collection[str]]):
-    evidence_id = record.get("evidence_id") or record.get("id")
-    if not evidence_id:
+    evidence_id = record.get("evidence_id")
+    if evidence_id is None:
+        evidence_id = record.get("id")
+    if evidence_id is None or evidence_id == "":
         return _unknown(None, "missing_evidence_id")
 
-    declared = {p for p in (record.get("declared_producer"),
-                            record.get("producer")) if p}
+    declared = set()
+    for candidate in (record.get("declared_producer"), record.get("producer")):
+        if candidate:
+            if not isinstance(candidate, str):
+                return _unknown(evidence_id, "invalid_declared_producer")
+            declared.add(candidate)
     for extra in record.get("declarations") or ():
-        if isinstance(extra, Mapping):
-            if extra.get("producer"):
-                declared.add(extra["producer"])
-        elif extra:
-            declared.add(extra)
+        candidate = extra.get("producer") if isinstance(extra, Mapping) else extra
+        if candidate:
+            if not isinstance(candidate, str):
+                return _unknown(evidence_id, "invalid_declared_producer")
+            declared.add(candidate)
     if not declared:
         return _unknown(evidence_id, "missing_declared_producer")
     if len(declared) > 1:
@@ -39,6 +45,8 @@ def attribute_evidence(record: Mapping[str, Any],
     producer = next(iter(declared))
 
     writer = record.get("event_writer") or record.get("writer")
+    if writer and not isinstance(writer, str):
+        return _unknown(evidence_id, "invalid_event_writer")
     if not writer:
         return _unknown(evidence_id, "missing_event_writer")
     if writer not in set(permitted_writers.get(producer, ())):
@@ -55,14 +63,23 @@ def attribute_batch(records: Iterable[Mapping[str, Any]],
     records = list(records)
     producers_by_id: dict[Any, set] = {}
     for record in records:
-        eid = record.get("evidence_id") or record.get("id")
-        producer = record.get("declared_producer") or record.get("producer")
-        if eid and producer:
-            producers_by_id.setdefault(eid, set()).add(producer)
+        eid = record.get("evidence_id")
+        if eid is None:
+            eid = record.get("id")
+        candidates = [record.get("declared_producer"), record.get("producer")]
+        for extra in record.get("declarations") or ():
+            candidates.append(
+                extra.get("producer") if isinstance(extra, Mapping) else extra)
+        if eid is not None and eid != "":
+            for producer in candidates:
+                if isinstance(producer, str) and producer:
+                    producers_by_id.setdefault(eid, set()).add(producer)
     results = []
     for record in records:
-        eid = record.get("evidence_id") or record.get("id")
-        if eid and len(producers_by_id.get(eid, ())) > 1:
+        eid = record.get("evidence_id")
+        if eid is None:
+            eid = record.get("id")
+        if eid is not None and eid != "" and len(producers_by_id.get(eid, ())) > 1:
             results.append(_unknown(eid, "conflicting_declared_producer"))
         else:
             results.append(attribute_evidence(record, permitted_writers))
