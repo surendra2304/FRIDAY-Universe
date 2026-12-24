@@ -31,3 +31,22 @@ def test_mismatched_target_and_lineage_rejected():
     with pytest.raises(ValueError):
         converge({"history": "unknown", "events": []},
                  target="local-fixture", expected_target="local-fixture")
+
+
+def test_invalid_inputs_typed_value_error():
+    snap = {"history": "legacy-a", "events": [{"id": "e1"}]}
+    cases = [
+        (snap, "   ", "   "),
+        ("x", "t", "t"),
+        ({"history": "legacy-a", "events": "abc"}, "t", "t"),
+        ({"history": "legacy-a", "events": ["x"]}, "t", "t"),
+        ({"history": "legacy-a",
+          "events": [{"id": "e1"}, {"id": "e1"}]}, "t", "t"),
+        ({"history": "legacy-a", "events": [{}]}, "t", "t"),
+    ]
+    for snapshot, target, expected in cases:
+        try:
+            converge(snapshot, target=target, expected_target=expected)
+        except ValueError:
+            continue
+        raise AssertionError((snapshot, target))
