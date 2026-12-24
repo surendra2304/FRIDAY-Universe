@@ -15,6 +15,16 @@ import os
 import threading
 import time
 from collections import deque
+from copy import deepcopy
+
+def _finite_number(v):
+    if isinstance(v,bool) or not isinstance(v,(int,float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
 from collections.abc import AsyncIterator
 try:
     from datetime import UTC, datetime
@@ -319,7 +329,7 @@ def _request_timeout_budget(request: ProviderRequest) -> float:
         timeout = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError("request timeout must be a finite positive number") from exc
-    if not math.isfinite(timeout) or timeout <= 0:
+    if not _finite_number(timeout) or timeout <= 0:
         raise ValueError("request timeout must be a finite positive number")
     return timeout
 
@@ -452,7 +462,7 @@ class ProviderRateLimiter:
         if (
             isinstance(cost, bool)
             or not isinstance(cost, (int, float))
-            or not math.isfinite(cost)
+            or not _finite_number(cost)
             or cost <= 0
         ):
             raise ValueError("cost must be a finite positive number")
@@ -655,8 +665,25 @@ class ModelGateway:
         self, provider_name: str, request: ProviderRequest, capability: str = "general", stage_name: str = "general"
     ) -> ProviderResponse:
         """Gateway execution proper; execute() wraps this with the routing receipt (TASK-INF-022)."""
+        # Preserve the caller's absolute deadline (including speculative
+        # race siblings) rather than starting a fresh full budget here.
+        started = time.monotonic()
         timeout_budget = _request_timeout_budget(request)
-        deadline = time.monotonic() + timeout_budget
+        deadline = started + timeout_budget
+        inherited = request.deadline_monotonic
+        if inherited is not None:
+            if not _finite_number(inherited):
+                raise ValueError("request deadline must be finite")
+            deadline = min(deadline, inherited)
+        timeout_budget = deadline - started
+        if timeout_budget <= 0:
+            raise ProviderTimeoutError("Request deadline exceeded before provider execution.")
+        # Adapters and the compression step may alter nested request fields.
+        # The caller's request and its absolute deadline remain untouched.
+        try:
+            request = deepcopy(request)
+        except Exception as exc:
+            raise ValueError("request is not copyable") from exc
         # Reserve the tail of the budget for the fallback ladder. Without this, a
         # primary provider that times out (the single most common provider failure)
         # consumes the entire deadline, `_execute_dynamic_fallback` finds no time
@@ -676,7 +703,7 @@ class ModelGateway:
             timeout_budget * settings.PRIMARY_ATTEMPT_FRACTION,
             settings.PRIMARY_ATTEMPT_MAX_SECONDS,
         )
-        primary_deadline = time.monotonic() + primary_slice
+        primary_deadline = min(deadline, time.monotonic() + primary_slice)
 
         # TASK-IG2-INF-04: rule-based token compression (OmniRoute pattern),
         # applied once here — the gateway every path traverses — so every rung
@@ -1577,35 +1604,56 @@ class ModelGateway:
                     provider="groq",
                     model=request.model,
                 )
-        if len(providers) == 1:
-            request.extra_params["timeout"] = timeout
-            return await self.execute(providers[0], request, stage_name=stage_name)
-
+        # One finite budget for all racers. An explicit request timeout
+        # and a pre-existing absolute deadline can only tighten it.
+        if not _finite_number(timeout) or timeout <= 0:
+            raise ValueError("speculative timeout must be a finite positive number")
         start_time = time.monotonic()
+        deadline = start_time + min(float(timeout), _request_timeout_budget(request))
+        inherited = getattr(request, "deadline_monotonic", None)
+        if inherited is not None:
+            if not _finite_number(inherited):
+                raise ValueError("request deadline must be finite")
+            deadline = min(deadline, inherited)
+        if deadline <= start_time:
+            raise ProviderTimeoutError("Speculative deadline exceeded before provider execution.")
+
+        # Freeze the caller's validated request before launching siblings.
+        # Deep-copy nested schema, messages and provider options for each
+        # attempt; changing a model is not permission to drop other fields.
+        try:
+            original = deepcopy(request)
+        except Exception as exc:
+            raise ValueError("request is not copyable") from exc
+
+        def _attempt_request(prov: str, *, remap: bool) -> ProviderRequest:
+            prov_req = deepcopy(original)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ProviderTimeoutError("Speculative deadline exceeded before provider attempt.")
+            if remap and prov == "groq" and (not original.model or "gemini" in original.model):
+                prov_req.model = "openai/gpt-oss-120b"
+            elif remap and prov == "gemini" and (not original.model or "groq" in original.model or "gpt" in original.model):
+                prov_req.model = "gemini-3.8-flash"
+            prov_req.extra_params["timeout"] = remaining
+            prov_req.deadline_monotonic = deadline
+            return prov_req
+
+        if len(providers) == 1:
+            single_req = _attempt_request(providers[0], remap=False)
+            try:
+                result = await asyncio.wait_for(
+                    self.execute(providers[0], single_req, stage_name=stage_name),
+                    timeout=max(0.0, deadline - time.monotonic()),
+                )
+                if time.monotonic() > deadline:
+                    raise ProviderTimeoutError("Speculative result arrived after its deadline.")
+                return result
+            except asyncio.TimeoutError as exc:
+                raise ProviderTimeoutError("Speculative deadline exceeded.") from exc
 
         async def _call_provider(prov: str) -> tuple[str, ProviderResponse]:
-            prov_req = request
-            # Auto-select appropriate model for each provider if needed
-            if prov == "groq" and (not request.model or "gemini" in request.model):
-                prov_req = ProviderRequest(
-                    messages=request.messages,
-                    system_instruction=request.system_instruction,
-                    model="openai/gpt-oss-120b",
-                    temperature=request.temperature,
-                    max_tokens=request.max_tokens,
-                    extra_params={"timeout": timeout},
-                )
-            elif prov == "gemini" and (not request.model or "groq" in request.model or "gpt" in request.model):
-                prov_req = ProviderRequest(
-                    messages=request.messages,
-                    system_instruction=request.system_instruction,
-                    model="gemini-3.8-flash",
-                    temperature=request.temperature,
-                    max_tokens=request.max_tokens,
-                    extra_params={"timeout": timeout},
-                )
-            else:
-                prov_req.extra_params["timeout"] = timeout
+            prov_req = _attempt_request(prov, remap=True)
             resp = await self.execute(prov, prov_req, stage_name=stage_name)
             return prov, resp
 
@@ -1615,7 +1663,14 @@ class ModelGateway:
 
         try:
             while pending:
-                done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ProviderTimeoutError("Speculative deadline exceeded.")
+                done, pending = await asyncio.wait(
+                    pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED
+                )
+                if not done or time.monotonic() > deadline:
+                    raise ProviderTimeoutError("Speculative deadline exceeded.")
                 for d in done:
                     if d.cancelled():
                         if first_error is None:
