@@ -3,6 +3,7 @@
 import os
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from uuid import uuid4
 
 os.environ.setdefault(
     "DATABASE_URL", "oracle+oracledb://dummy:dummy@localhost:1521/dummy"
@@ -19,7 +20,7 @@ TARGET = "fixture:utp212:measured_24h"
 
 
 def _forecast(target=TARGET):
-    return SimpleNamespace(target=target, as_of=AS_OF, expires_at=EXPIRES,
+    return SimpleNamespace(forecast_id=uuid4(), target=target, as_of=AS_OF, expires_at=EXPIRES,
                            evidence=[])
 
 
