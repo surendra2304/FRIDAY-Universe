@@ -59,8 +59,8 @@ token route.
      route cleared; no key material touched). Bounds only: 48h at
      a 30s tick is at most 5,760 cycles; current PID has run
      32.48h since 2026-12-23 14:26 IST (~3,897 ticks if
-     uninterrupted). Messages/fires is at most 13/5,760 = ~0.23%
-     on the full-window bound. This is an upper bound only, NOT a
+     uninterrupted). Messages/fires is at least 13/5,760 ≈ 0.23% (lower bound; exact ratio still outstanding)
+     on the full-window bound. This is an lower bound only, NOT a
      filed exact ratio. AC-01 exact ratio: OUTSTANDING.
 5. independent_verdict: OUTSTANDING. This PR is opened so an
    independent non-author verdict can be assigned. AC-03 not met.
