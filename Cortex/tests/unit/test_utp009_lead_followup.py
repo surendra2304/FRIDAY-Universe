@@ -60,3 +60,15 @@ def test_whitespace_and_huge_int_rejected_typed():
     assert store.create_lead(tenant_id=" ", lead_id="x",
                              spoken_name="y")["complete"] is False
     assert store.read_back(tenant_id="tenant-a")["followups"] == []
+
+
+def test_spoken_name_case_insensitive_and_ambiguous_case():
+    store = _store()
+    out = store.schedule_followup(tenant_id="tenant-a", event_id="evt-case",
+                                  spoken_name="asha", due_at=1000)
+    assert out["complete"] is True
+    store.create_lead(tenant_id="tenant-a", lead_id="lead-2",
+                      spoken_name="ASHA")
+    amb = store.schedule_followup(tenant_id="tenant-a", event_id="evt-amb",
+                                  spoken_name="Asha", due_at=1000)
+    assert amb["status"] == "clarification_required"
