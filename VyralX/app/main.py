@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -51,7 +51,8 @@ from app.services.thumbnail import extract_thumbnail
 from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
-from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
+from app.services.youtube import (clear_upload_session_checkpoint, clear_upload_success_checkpoint,
+                                  _hash_render_identity, _verified_media_snapshot)
 from app.services.pexels import import_video_file, search_videos
 from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
@@ -1167,15 +1168,63 @@ def create_render(payload: RenderRequest, db: Session = Depends(get_db)):
     }
 
 
+class _RenderReviewResponse(StreamingResponse):
+    """Stream the exact private snapshot, not a later reopen of the render path."""
+
+    def __init__(self, snapshot_context, snapshot, *, job_id, digest, size):
+        self._snapshot_context = snapshot_context
+
+        def chunks():
+            while block := snapshot.read(1024 * 1024):
+                yield block
+
+        super().__init__(chunks(), media_type="video/mp4", headers={
+            "Content-Disposition": f'attachment; filename="vyralx-render-{job_id}.mp4"',
+            "Content-Length": str(size),
+            "X-Render-SHA256": digest,
+            "Cache-Control": "no-store",
+        })
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._snapshot_context.__exit__(None, None, None)
+
+
 @app.get("/api/render/{job_id}/download", dependencies=[Depends(require_api_key)])
 def download_render(job_id: int, db: Session = Depends(get_db)):
     job = db.get(RenderJob, job_id)
     if job is None or job.status != "completed" or not job.output_path:
         raise HTTPException(404, "Completed render is unavailable")
-    path = Path(job.output_path).resolve()
-    if settings.render_dir.resolve() not in path.parents or not path.is_file():
+    path = Path(job.output_path).absolute()
+    root = settings.render_dir.absolute()
+    if ".." in path.parts or root not in path.parents:
         raise HTTPException(404, "Rendered video file is unavailable")
-    return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
+    try:
+        require_current_framed_grant(job, db, settings)
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from None
+    try:
+        digest, identity = _hash_render_identity(path)
+        size = identity[2]
+        if size <= 0:
+            raise PermissionError("Empty render")
+        snapshot_context = _verified_media_snapshot(path, digest, size, identity)
+        snapshot = snapshot_context.__enter__()
+    except (OSError, ValueError):
+        raise HTTPException(404, "Rendered video file is unavailable or changed") from None
+    try:
+        # A framed grant can be revoked while the local snapshot is prepared.
+        require_current_framed_grant(job, db, settings)
+        return _RenderReviewResponse(snapshot_context, snapshot, job_id=job.id,
+                                     digest=digest, size=size)
+    except ValueError as exc:
+        snapshot_context.__exit__(None, None, None)
+        raise HTTPException(403, str(exc)) from None
+    except BaseException:
+        snapshot_context.__exit__(None, None, None)
+        raise
 
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
 def list_renders(db: Session = Depends(get_db)):
