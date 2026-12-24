@@ -24,21 +24,27 @@ class MockNotificationChannel:
         self.acknowledge = acknowledge
         self.effects = 0
         self._delivered: dict[str, dict[str, Any]] = {}
+        self._queued: dict[str, dict[str, Any]] = {}
 
     def send(self, *, action_id: str,
              channel_id: str) -> dict[str, Any]:
         if action_id in self._delivered:
             return dict(self._delivered[action_id])
+        if action_id in self._queued and not self.acknowledge:
+            return dict(self._queued[action_id])
         if channel_id != self.channel_id or not self.route_available:
             return {"status": "unverified", "reason": "missing_route",
                     "action_id": action_id, "channel_id": channel_id,
                     "receipt": None, "effects": self.effects}
-        self.effects += 1
+        if action_id not in self._queued:
+            self.effects += 1
         if not self.acknowledge:
-            return {"status": "unverified",
-                    "reason": "queued_no_recipient_receipt",
-                    "action_id": action_id, "channel_id": channel_id,
-                    "receipt": None, "effects": self.effects}
+            queued = {"status": "unverified",
+                      "reason": "queued_no_recipient_receipt",
+                      "action_id": action_id, "channel_id": channel_id,
+                      "receipt": None, "effects": self.effects}
+            self._queued[action_id] = queued
+            return dict(queued)
         receipt = {"receipt_id": f"fixture-receipt-{action_id}",
                    "action_id": action_id, "channel_id": channel_id,
                    "accepted": True}
