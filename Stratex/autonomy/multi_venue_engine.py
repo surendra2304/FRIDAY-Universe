@@ -1115,9 +1115,16 @@ class MultiVenueEngine:
         total_balance = 0.0
         unrealized = 0.0
         venue_alerts: List[str] = []
+        demo_risk_observation = None
         for venue_name, venue in self.venues.items():
             try:
                 summary, equity, healthy = self._venue_account(venue_name, venue)
+                # Preserve the actual account response observation, not the
+                # aggregate wallet/equity fallback or later position read.
+                if set(self.venues) == {"binance_futures"}:
+                    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+                    if type(venue) is BinanceFuturesAdapter:
+                        demo_risk_observation = summary.get("demo_risk_observation")
                 if not healthy:
                     # Unauthenticated/unreachable venue: contributes 0 and
                     # is flagged — never represented by a cached figure.
@@ -1150,6 +1157,8 @@ class MultiVenueEngine:
             "venues": {v: self.get_position_count(v) for v in self.venues},
             "venue_health": {v: bool(h.get("ok")) for v, h in self.venue_health.items()},
             "venue_alerts": venue_alerts,
+            **({"demo_risk_observation": demo_risk_observation}
+               if isinstance(demo_risk_observation, dict) else {}),
         }
 
     # ------------------------------------------------------------------------
