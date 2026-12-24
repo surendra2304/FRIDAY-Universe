@@ -37,3 +37,12 @@ def test_wrong_and_missing_identity_denied():
     with pytest.raises(IdentityDenied):
         feed2.acknowledge("agent-a", "fake-key-a", "e1")
     assert feed.cursor("agent-a") == 0
+
+
+def test_typed_identity_and_duplicate_events():
+    feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1"}, {"event_id": "e1"}]}})
+    assert feed.access(" agent-a ", "k", "e1")["event_id"] == "e1"
+    with pytest.raises(IdentityDenied):
+        feed.access(True, True, True)
+    with pytest.raises(IdentityDenied):
+        feed.access([], "k", [])
