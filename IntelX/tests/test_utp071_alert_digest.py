@@ -42,3 +42,15 @@ def test_missing_link_never_invented():
         {"event_id": "x1", "material": True, "observed_at": NOW}, now=NOW)
     assert result["reason"] == "missing_source_link"
     assert router.alerts == []
+
+
+def test_whitespace_and_material_yes_and_future_skipped():
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+    router = AlertDigestRouter()
+    assert router.process({"event_id": " ", "link": "https://x", "material": True}, now=now)["action"] == "skipped"
+    out = router.process({"event_id": "e1", "link": "https://x", "material": "yes"}, now=now)
+    assert out["action"] == "queued_for_digest"
+    out2 = router.process({"event_id": "e2", "link": "https://x", "material": True,
+                           "observed_at": now + timedelta(hours=1)}, now=now)
+    assert out2["action"] == "skipped" and out2["reason"] == "future_observation"
