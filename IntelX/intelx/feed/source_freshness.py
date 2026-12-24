@@ -43,7 +43,8 @@ def synthesize_with_freshness(
             and stale_after_seconds > 0
     except OverflowError:
         threshold_ok = False
-    if now_dt is None or not threshold_ok:
+    if now_dt is None or not threshold_ok \
+            or isinstance(items, (str, bytes, Mapping)):
         return {"status": "invalid_request", "items": [],
                 "mixed_freshness": False, "missing_corroboration": [],
                 "verified_claims": []}
@@ -76,7 +77,9 @@ def synthesize_with_freshness(
         observed = _parse_time(observed_raw)
         retrieved_raw = item.get("retrieved_at")
         supported = item.get("supported") is True
-        refresh = item.get("refresh_status")
+        refresh_raw = item.get("refresh_status")
+        refresh = refresh_raw.strip() if isinstance(refresh_raw, str) \
+            else refresh_raw
         if observed is None:
             freshness = "unknown"
             age = None

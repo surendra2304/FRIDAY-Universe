@@ -105,3 +105,23 @@ def test_whitespace_claim_never_verified():
     assert report["items"][0]["reliability"] == "unsupported"
     assert report["items"][0]["verified"] is False
     assert report["verified_claims"] == []
+
+
+def test_bare_string_items_rejected_not_char_split():
+    for bad_items in ("abc", b"abc", {"item_id": "x"}):
+        report = synthesize_with_freshness(
+            bad_items, now=NOW, stale_after_seconds=3600)
+        assert report["status"] == "invalid_request"
+        assert report["items"] == []
+        assert report["verified_claims"] == []
+
+
+def test_padded_unavailable_refresh_is_missing_corroboration():
+    item = {"item_id": "stale", "claim": "old", "source": "b",
+            "observed_at": "2026-12-20T12:00:00Z",
+            "retrieved_at": "2026-12-20T12:05:00Z",
+            "supported": True, "refresh_status": " unavailable "}
+    report = _report([item])
+    assert report["items"][0]["refresh_status"] == "unavailable"
+    assert report["items"][0]["corroboration"] == "missing"
+    assert report["missing_corroboration"] == ["stale"]

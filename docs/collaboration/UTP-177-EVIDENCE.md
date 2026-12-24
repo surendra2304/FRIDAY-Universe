@@ -20,7 +20,12 @@ stale_after_seconds (NaN/inf) is invalid_request via math.isfinite
 guard; blank or non-string item_id/source is invalid_identity, never
 current or verified. Regression tests cover both defects.
 
-Tests: `IntelX/tests/test_utp177_source_freshness.py` (6 tests), wired
+Author fix 2 (Muse 8 NEEDS WORK hub 8046211617, head 9d5dc59fe85c):
+bare-string/bytes/mapping items are invalid_request, never char-split;
+refresh_status is strip-normalized so " unavailable " is missing
+corroboration. Regression tests cover both defects.
+
+Tests: `IntelX/tests/test_utp177_source_freshness.py` (9 tests), wired
 into the explicit test-intelx CI list. Probe:
 `docs/collaboration/UTP-177-PROBE.py` (run from `IntelX/`).
 

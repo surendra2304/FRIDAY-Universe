@@ -51,6 +51,15 @@ if synthesize_with_freshness:
               [dict(items[0], item_id=" ")],
               now="2026-12-24T12:00:00Z",
               stale_after_seconds=86_400)["verified_claims"] == [])
+    check("bare string items and padded unavailable rejected/normalized",
+          synthesize_with_freshness(
+              "abc", now="2026-12-24T12:00:00Z",
+              stale_after_seconds=86_400)["status"] == "invalid_request"
+          and synthesize_with_freshness(
+              [dict(items[1], refresh_status=" unavailable ")],
+              now="2026-12-24T12:00:00Z",
+              stale_after_seconds=86_400)["missing_corroboration"]
+          == ["stale"])
 
 print(f"\n{sum(RESULTS)}/{len(RESULTS)} PASS")
 sys.exit(0 if all(RESULTS) else 1)
