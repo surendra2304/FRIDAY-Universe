@@ -118,3 +118,43 @@ def test_invalid_inputs_are_typed_and_never_crash_or_call_remote():
     assert engine.run(None, "x").status == "invalid_input"
     assert engine.run("", "x").status == "invalid_input"
     assert remote.calls == 0
+
+
+def test_allow_mock_string_does_not_bypass_permission():
+    calls = []
+
+    def mock(operation, payload):
+        calls.append(operation)
+        return {"mocked": operation}
+
+    for bad_value in ("false", "true", "yes", 1, 0, None):
+        try:
+            OfflineCapabilityEngine(allow_mock=bad_value, mock_handler=mock)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"allow_mock={bad_value!r} must be rejected")
+    assert calls == []
+
+
+def test_cached_mutable_output_cannot_be_poisoned_by_caller():
+    engine = OfflineCapabilityEngine(memory_budget_bytes=4096)
+    first = engine.run("estimate_tokens", "one two three")
+    first.output["words"] = 999
+    first.output["injected"] = True
+    second = engine.run("estimate_tokens", "one two three")
+    assert second.cache_hit is True
+    assert second.output == {
+        "estimated_tokens": 4,
+        "characters": 13,
+        "words": 3,
+    }
+    keywords_first = engine.run(
+        "extract_keywords", {"text": "offline memory offline", "limit": 2}
+    )
+    keywords_first.output.append("poisoned")
+    keywords_second = engine.run(
+        "extract_keywords", {"text": "offline memory offline", "limit": 2}
+    )
+    assert keywords_second.cache_hit is True
+    assert keywords_second.output == ["offline", "memory"]
