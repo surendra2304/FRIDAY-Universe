@@ -97,3 +97,24 @@ async def test_missing_tenant_context_fails_closed_for_cacheable_requests(tenant
     with pytest.raises(ValueError, match="tenant_id is required for cacheable requests"):
         await gateway.complete(_request(tenant_id, "MISSING", "m1"))
     assert transport.calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tenant_id", ["default", " System ", "DEFAULT"])
+async def test_reserved_tenant_fails_closed(tenant_id):
+    transport = _Transport()
+    gateway = _gateway(transport)
+    with pytest.raises(ValueError, match="tenant_id is required"):
+        await gateway.complete(_request(tenant_id, "RESERVED", "r1"))
+    assert transport.calls == []
+
+
+@pytest.mark.asyncio
+async def test_cacheable_string_false_not_cached():
+    transport = _Transport()
+    gateway = _gateway(transport)
+    req = _request("tenant-alpha", "ALPHA-ONLY", "s1")
+    object.__setattr__(req, "cacheable", "false")
+    result = await gateway.complete(req)
+    assert not result.cached
+    assert transport.calls == ["tenant-alpha"]
