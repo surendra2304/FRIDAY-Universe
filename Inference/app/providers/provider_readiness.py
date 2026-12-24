@@ -13,27 +13,45 @@ provider.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping, Optional, Sequence
 
 
 def aggregate_readiness(
     pools: Sequence[Optional[Mapping[str, Any]]],
 ) -> dict[str, Any]:
+    def _count(value: Any) -> Optional[int]:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        try:
+            if not math.isfinite(float(value)) or value < 0 \
+                    or int(value) != value:
+                return None
+        except OverflowError:
+            return None
+        return int(value)
+
     views = []
+    if not isinstance(pools, (list, tuple)):
+        pools = [pools]
     for pool in pools:
-        if not pool or pool.get("configured") is None \
-                or pool.get("eligible") is None:
+        pool_id = pool.get("pool_id") if isinstance(pool, Mapping) else None
+        pool_id = pool_id.strip() if isinstance(pool_id, str) else None
+        configured = _count(pool.get("configured")) \
+            if isinstance(pool, Mapping) else None
+        eligible = _count(pool.get("eligible")) \
+            if isinstance(pool, Mapping) else None
+        if not pool_id or configured is None or eligible is None \
+                or eligible > configured:
             views.append({
-                "pool_id": (pool or {}).get("pool_id"),
+                "pool_id": pool_id or None,
                 "status": "unknown",
                 "configured": None,
                 "eligible": None,
             })
             continue
-        configured = int(pool["configured"])
-        eligible = int(pool["eligible"])
         views.append({
-            "pool_id": pool.get("pool_id"),
+            "pool_id": pool_id,
             "status": "available" if eligible > 0 else "unavailable",
             "configured": configured,
             "eligible": eligible,
