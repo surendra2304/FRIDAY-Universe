@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import stat
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -195,6 +196,58 @@ def _is_sha256(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
+@contextmanager
+def _open_regular_render(path: Path):
+    """Open a regular render without following symlinks in any path component."""
+    path = path.absolute()
+    if ".." in path.parts or len(path.parts) < 2:
+        raise PermissionError("Render path must not contain traversal")
+    # VyralX's Linux runtime provides descriptor-relative O_NOFOLLOW; do
+    # not fall back to a resolve/open race on other platforms.
+    if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise PermissionError("Safe render open is unavailable")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    directory = os.open(path.anchor, flags)
+    try:
+        for part in path.parts[1:-1]:
+            child = os.open(part, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     dir_fd=directory)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise PermissionError("Render must be a regular file")
+            with os.fdopen(fd, "rb", closefd=False) as source:
+                yield source
+        finally:
+            os.close(fd)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise PermissionError("Render path is unsafe or unreadable") from exc
+    finally:
+        os.close(directory)
+
+
+def _render_identity(source):
+    info = os.fstat(source.fileno())
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _hash_render_identity(path: Path):
+    with _open_regular_render(path) as source:
+        identity = _render_identity(source)
+        digest = hashlib.sha256()
+        count = 0
+        while chunk := source.read(1024 * 1024):
+            count += len(chunk)
+            digest.update(chunk)
+        if count != identity[2] or _render_identity(source) != identity:
+            raise PermissionError("Render changed while hashing")
+        return digest.hexdigest(), identity
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -244,7 +297,7 @@ def write_upload_session_checkpoint(
         "publish_job_id": publish_job_id,
         "upload_attempt": upload_attempt,
         "session_uri": session_uri,
-        "file_path": str(Path(file_path).resolve()),
+        "file_path": str(Path(file_path).absolute()),
         "file_size": file_size,
         "file_sha256": file_sha256,
         "metadata_sha256": metadata_sha256,
@@ -517,16 +570,20 @@ def _start_upload_session(
 
 
 @contextmanager
-def _verified_media_snapshot(path: Path, digest: str, size: int):
+def _verified_media_snapshot(path: Path, digest: str, size: int, identity):
     """Stream a private snapshot and reject source changes before external calls."""
     with tempfile.TemporaryFile(mode="w+b") as snapshot:
         check = hashlib.sha256()
-        with path.open("rb") as source:
+        with _open_regular_render(path) as source:
+            if _render_identity(source) != identity:
+                raise PermissionError("Render identity changed before snapshot")
             while chunk := source.read(1024 * 1024):
                 if snapshot.tell() + len(chunk) > size:
                     raise PermissionError("Render grew after hashing")
                 check.update(chunk)
                 snapshot.write(chunk)
+            if _render_identity(source) != identity:
+                raise PermissionError("Render identity changed during snapshot")
         if snapshot.tell() != size or not hmac.compare_digest(check.hexdigest(), digest):
             raise PermissionError("Render changed after hashing")
         snapshot.seek(0)
@@ -551,12 +608,7 @@ def upload_video(
         raise RuntimeError("Publishing disabled; enable only after OAuth verification")
     if (publish_job_id is None) != (upload_attempt is None):
         raise ValueError("publish_job_id and upload_attempt must be supplied together")
-    path = Path(file_path).resolve()
-    if not path.is_file():
-        raise FileNotFoundError("Rendered video does not exist")
-    file_size = path.stat().st_size
-    if file_size <= 0:
-        raise ValueError("Rendered video is empty")
+    path = Path(file_path).absolute()
     if privacy_status not in {"private", "unlisted", "public"}:
         raise ValueError("Invalid privacy status")
     if not title.strip() or len(title) > 100:
@@ -595,7 +647,10 @@ def upload_video(
 
     # Hash the exact input before initiating/reusing a remote session. A changed render
     # or metadata must never be appended to a session created for different content.
-    file_sha256 = _file_sha256(path)
+    file_sha256, file_identity = _hash_render_identity(path)
+    file_size = file_identity[2]
+    if file_size <= 0:
+        raise ValueError("Rendered video is empty")
     metadata_sha256 = _metadata_sha256(body)
     session_state = None
     if publish_job_id is not None and upload_attempt is not None:
@@ -618,7 +673,7 @@ def upload_video(
                 )
 
     with (
-        _verified_media_snapshot(path, file_sha256, file_size) as media_file,
+        _verified_media_snapshot(path, file_sha256, file_size, file_identity) as media_file,
         AuthorizedSession(youtube_credentials()) as session,
     ):
         if session_state is None:

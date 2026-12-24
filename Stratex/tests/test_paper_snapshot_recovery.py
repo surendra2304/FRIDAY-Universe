@@ -96,3 +96,58 @@ def test_actual_atomic_writer_roundtrip_is_accepted(tmp_path):
     restored = PaperPortfolio(filename=str(path))
     assert restored.cash == portfolio.cash and restored.realized_pnl == portfolio.realized_pnl
     assert restored.processed_event_ids == portfolio.processed_event_ids
+
+
+def _active_position(**changes):
+    return {
+        "status": "OPEN", "symbol": "FIXTURE", "direction": "LONG",
+        "entry_price": 100.0, "quantity": 2.0,
+        **changes,
+    }
+
+
+@pytest.mark.parametrize("patch,missing", [
+    ({}, "status"), ({"status": "UNKNOWN"}, None), ({"status": True}, None),
+    ({}, "symbol"), ({"symbol": ""}, None), ({"symbol": " padded "}, None),
+    ({}, "direction"), ({"direction": "unknown"}, None), ({"direction": "long"}, None),
+    ({}, "entry_price"), ({"entry_price": "100"}, None),
+    ({"entry_price": True}, None), ({"entry_price": -100.0}, None),
+    ({"entry_price": 0}, None), ({"entry_price": float("inf")}, None),
+    ({}, "quantity"), ({"quantity": "2"}, None), ({"quantity": True}, None),
+    ({"quantity": -2}, None), ({"quantity": 0}, None),
+    ({"quantity": float("nan")}, None),
+])
+def test_corrupt_nested_active_position_never_restores_as_valid_state(tmp_path, patch, missing):
+    position = _active_position(**patch)
+    if missing is not None:
+        position.pop(missing)
+    data = _fixture()
+    data["positions"] = {"open-fixture": position}
+    path = tmp_path / "paper.json"
+    raw = json.dumps(data)
+    path.write_text(raw)
+    with pytest.raises(StateCorruptionError):
+        PaperPortfolio(filename=str(path))
+    assert path.read_text() == raw  # do not rewrite or reset corrupted evidence
+
+
+def test_active_position_controls_restore_nonempty_accounting_without_inventing_direction(tmp_path):
+    data = _fixture()
+    data["positions"] = {
+        "long": _active_position(status="OPEN", symbol="A", direction="LONG"),
+        "short": _active_position(status="OPENING", symbol="B", direction="SHORT", quantity=1),
+        "reducing": _active_position(status="REDUCING", symbol="C", direction="SELL", quantity=1),
+        "historical-closed": {"status": "CLOSED"},  # inactive history is not active equity
+        "historical-stale": {"status": "STALE"},
+    }
+    data["used_margin"] = 100.0
+    path = tmp_path / "paper.json"
+    raw = json.dumps(data)
+    path.write_text(raw)
+    restored = PaperPortfolio(filename=str(path))
+    assert restored.positions == data["positions"]
+    assert restored.processed_event_ids == {"recorded-fixture"}
+    # Synthetic price map: +20 (long), +5 (short), -3 (reducing sell).
+    assert restored.get_unrealized_pnl({"A": 110.0, "B": 95.0, "C": 103.0}) == pytest.approx(22.0)
+    assert restored.get_equity({"A": 110.0, "B": 95.0, "C": 103.0}) == pytest.approx(11372.0)
+    assert path.read_text() == raw

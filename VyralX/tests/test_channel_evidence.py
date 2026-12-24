@@ -216,3 +216,66 @@ def test_mounted_entrypoint_friday_header_and_readonly_scope(harness, monkeypatc
         assert len(calls) == 1
     finally:
         full.close()
+
+
+def test_mounted_stored_summary_titles_require_exact_linked_upload_and_bounded_projection(monkeypatch):
+    from datetime import timedelta
+    from app.database import get_db
+
+    fetched = datetime.now(timezone.utc) - timedelta(minutes=1)
+    video_c, video_d = "c" * 11, "d" * 11
+    def metric(mid, job, video, views):
+        return SimpleNamespace(id=mid, publish_job_id=job, youtube_video_id=video,
+                               view_count=views, like_count=1, comment_count=0, fetched_at=fetched)
+    rows = [
+        metric(6, 5, video_d, 2), metric(5, 4, video_d, 2),  # same counters, ambiguous title link
+        metric(4, 0, video_c, 3),                            # no linked job
+        metric(3, 3, B, 4),                                  # pending job cannot label
+        metric(2, 2, A, 9),                                  # overwritten newest metric for A points to wrong video
+    ]
+    # Use a fifth distinct fixture with a verified historical linked title.
+    video_e = "e" * 11
+    rows.append(metric(1, 1, video_e, 1))
+    queries = []
+
+    class FixtureSession:
+        def scalars(self, stmt):
+            queries.append("metrics")
+            assert "dense_rank" in str(stmt).lower()
+            return SimpleNamespace(all=lambda: rows)
+
+        def execute(self, stmt):
+            queries.append("titles")
+            assert list(stmt.selected_columns.keys()) == ["id", "youtube_video_id", "title"]
+            params = stmt.compile().params
+            assert "uploaded" in params.values()
+            ids = [v for v in params.values() if isinstance(v, (list, tuple, set))]
+            assert len(ids) == 1 and set(ids[0]) == {1, 2, 3}
+            # Job 3 pending is not returned; job 2 exists but refers to a
+            # different video. A newer unrelated job is outside bounded IDs.
+            return SimpleNamespace(all=lambda: [(1, video_e, "Historical linked title"),
+                                                (2, B, "Mismatched title")])
+
+    monkeypatch.setattr(security, "get_settings", lambda: SimpleNamespace(
+        app_env="production", api_key="fixture-auth"
+    ))
+    monkeypatch.setitem(mounted_app.dependency_overrides, get_db, lambda: FixtureSession())
+    full = TestClient(mounted_app)
+    try:
+        response = full.get("/api/analytics/summary", headers={"X-FRIDAY-API-Key": "fixture-auth"})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["data_status"] == "ok" and body["source"] == "stored_video_metrics"
+        assert body["channel_totals_verified"] is False and body["channel_totals"] is None
+        assert body["total_videos_tracked"] == 5 and body["total_views"] == 19
+        assert body["observation_start"] == body["observation_end"] == fetched.isoformat()
+        by_video = {row["youtube_video_id"]: row for row in body["top_performers"]}
+        assert by_video[video_e]["title"] == "Historical linked title"
+        assert by_video[video_e]["title_basis"] == "stored_linked_uploaded_job"
+        for video in (A, B, video_c, video_d):
+            assert by_video[video]["title"] == ""
+            assert by_video[video]["title_basis"] == "unavailable"
+        assert "Mismatched title" not in response.text
+        assert queries == ["metrics", "titles"]
+    finally:
+        full.close()
