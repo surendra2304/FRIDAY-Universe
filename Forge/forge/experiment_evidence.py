@@ -25,10 +25,20 @@ class EvidenceStore:
 
     def record(self, *, run_id: str, owner: str, revision: str,
                outcome: str, artifact: str) -> dict:
-        receipt = {"run_id": run_id, "owner": owner,
-                   "revision": revision, "outcome": outcome,
+        fields = (run_id, owner, revision, outcome, artifact)
+        if not all(isinstance(v, str) and v.strip() for v in fields):
+            return {"status": "invalid", "run_id": run_id}
+        receipt = {"run_id": run_id.strip(), "owner": owner.strip(),
+                   "revision": revision.strip(),
+                   "outcome": outcome.strip(),
                    "digest": _digest(artifact), "artifact": artifact}
-        self._receipts[run_id] = receipt
+        existing = self._receipts.get(receipt["run_id"])
+        if existing is not None:
+            if existing == receipt:
+                return {k: v for k, v in existing.items()
+                        if k != "artifact"}
+            return {"status": "conflict", "run_id": receipt["run_id"]}
+        self._receipts[receipt["run_id"]] = receipt
         return {k: v for k, v in receipt.items() if k != "artifact"}
 
     def share_lesson(self, *, recipient: str, summary: str):
