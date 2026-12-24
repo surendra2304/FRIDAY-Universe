@@ -1,0 +1,118 @@
+"""UTP-066: readiness and simulated findings separated from verified.
+
+Liveness is not readiness, an absent required dependency carries a
+typed reason, a simulated finding stays simulated with zero verified
+contribution, and a healthy response is not security assurance.
+Disposable fixtures only; no network scanning.
+"""
+
+import pytest
+
+from sentinel.core.health.readiness import (
+    FailClosedHealth,
+    dependency_report,
+    finding_counts,
+    finding_evidence_class,
+)
+from sentinel.core.models import Finding, SeverityLevel
+from sentinel.monitoring.docker_telemetry import DockerTelemetryCollector
+
+
+def test_all_dependencies_available_ready_with_typed_reasons():
+    rep = FailClosedHealth().check(
+        audit_ok=True, persistence_ok=True, signing_key_ok=True, policy_loaded=True
+    )
+    assert rep.ok is True
+    assert rep.security_assurance == "not_claimed"
+    assert all(
+        v["state"] == "available" and v["reason_code"] == "ok" and v["required"]
+        for v in rep.dependency_reasons.values()
+    )
+
+
+def test_failed_required_dependency_not_ready_typed_reason():
+    rep = FailClosedHealth().check(
+        audit_ok=True, persistence_ok=False, signing_key_ok=True, policy_loaded=True
+    )
+    assert rep.ok is False
+    reason = rep.dependency_reasons["persistence"]
+    assert reason["state"] == "unavailable"
+    assert reason["required"] is True
+    assert reason["reason_code"] == "dependency_unavailable"
+    stub = dependency_report({"stub_connector": False})["stub_connector"]
+    assert stub["reason_code"] == "dependency_unavailable"
+    assert "stub_connector" in stub["reason"]
+
+
+def _finding(origin, status="open"):
+    return Finding(
+        id=f"f-{origin}-{status}",
+        task_id="utp066",
+        title="fixture",
+        description="disposable fixture",
+        target_ref="fixture.invalid",
+        severity=SeverityLevel.CRITICAL,
+        evidence_refs=["fixture-evidence"],
+        evidence_origin=origin,
+        status=status,
+    )
+
+
+def test_simulated_finding_stays_simulated_zero_verified():
+    simulated = _finding("simulated", status="verified")
+    assert finding_evidence_class(simulated) == "simulated"
+    counts = finding_counts([simulated])
+    assert counts == {
+        "total": 1,
+        "verified": 0,
+        "simulated": 1,
+        "recorded_unverified": 0,
+    }
+
+
+def test_only_observed_verified_counts_verified():
+    counts = finding_counts(
+        [
+            _finding("observed", status="verified"),
+            _finding("unclassified", status="verified"),
+            _finding("synthetic", status="verified"),
+            _finding("observed", status="open"),
+        ]
+    )
+    assert counts == {
+        "total": 4,
+        "verified": 1,
+        "simulated": 1,
+        "recorded_unverified": 2,
+    }
+
+
+def test_finding_origin_defaults_unclassified_and_validates():
+    finding = Finding(
+        id="f-default",
+        task_id="utp066",
+        title="fixture",
+        description="disposable fixture",
+        target_ref="fixture.invalid",
+        severity=SeverityLevel.LOW,
+        evidence_refs=["fixture-evidence"],
+    )
+    assert finding.evidence_origin == "unclassified"
+    assert _finding("synthetic").evidence_origin == "simulated"
+    with pytest.raises(ValueError):
+        _finding("guessed")
+
+
+@pytest.mark.asyncio
+async def test_synthetic_telemetry_zero_verified_not_healthy():
+    collector = DockerTelemetryCollector(socket_path="/nonexistent/docker.sock")
+    report = await collector.audit_containers()
+    assert report.mode == "synthetic_fallback"
+    assert report.evidence_class == "simulated_fallback"
+    assert report.passed_containers == 0
+    assert report.verified_containers == 0
+    assert report.simulated_containers == report.total_containers == 10
+    assert report.security_assurance == "not_claimed"
+    assert report.dependency_reason["reason_code"] == "dependency_unavailable"
+    assert all(s["status"] == "simulated" for s in report.container_statuses)
+    assert all(s["health"] == "not_observed" for s in report.container_statuses)
