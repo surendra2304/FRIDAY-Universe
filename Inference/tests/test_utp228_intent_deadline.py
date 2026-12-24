@@ -49,3 +49,12 @@ def test_provider_outage_is_typed_timeout_not_success():
     assert out["outcome"] == "timeout"
     assert out["reason"] == "provider_unavailable"
     assert out["dispatch"] is False
+
+
+def test_invalid_timing_no_dispatch():
+    import math
+    for bad in (math.nan, math.inf, -100.0):
+        out = classify_intent(**BASE, result={"intent": "x"},
+                              elapsed_ms=bad)
+        assert out["dispatch"] is False
+        assert out["reason"] == "invalid_timing"
