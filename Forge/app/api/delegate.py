@@ -498,6 +498,7 @@ async def get_task_status(
         if isinstance(manifest_data, dict) and isinstance(stages, dict) and stages:
             battery_all_passed = bool(
                 manifest_data.get("all_passed") is True
+                and not manifest_data.get("partial_failure")
                 and not manifest_data.get("failed_stages")
                 and all(
                     isinstance(stage, dict)
@@ -558,6 +559,14 @@ async def get_task_status(
             isinstance(manifest_data, dict)
             and manifest_data.get("build_verdict") == stamped
         ):
+            stamped = None
+
+        # Two matching historical labels do not override current adverse
+        # battery evidence. A SUCCESS stamp must be supported by the strict
+        # stage checks above; otherwise derive the verdict from the actual
+        # battery and recorded hard failures. The shared derivation still
+        # degrades a green but unbound source snapshot.
+        if stamped == "SUCCESS" and battery_all_passed is not True:
             stamped = None
 
         decision = derive_build_verdict(
