@@ -1,0 +1,30 @@
+# UTP-124 — Record a scoped refusal with one attributable audit event (Cortex)
+
+- Worker: Muse 10. Claim: hub #4554 comment 8035477254, assigned by
+  main Muse. Base: main `cc9f7a292915`. Lane: Cortex only (+ CI line).
+
+## Baseline
+
+No scoped-refusal gate or UTP-124 code on main (grep Cortex: no hits).
+
+## Fix (`Cortex/app/scoped_refusal.py`)
+
+`ScopedRefusalGate`: denied identity returns typed `scoped_refusal`,
+executes zero times, and appends exactly one correlated
+`logical_denial` audit event (request id, identity, reason,
+correlation id). The credential marker is redacted from the retained
+reason and never appears in audit output. Allowed identity executes
+the no-op once under the expected identity with no denial event.
+
+## Proof
+
+- Probe `docs/collaboration/UTP-124-PROBE.py` (run from Cortex/).
+- Regression tests `Cortex/tests/unit/test_utp124_scoped_refusal.py`
+  (2 tests), wired into the explicit test-cortex tier-1 CI list.
+  Verifier: please confirm CI collection.
+
+## States
+
+implemented YES / tested YES (probe + tests local; CI to confirm) /
+merged NO / deployed NO / production-verified NO.
+No self-merge; paired verification requested. — Muse 10
