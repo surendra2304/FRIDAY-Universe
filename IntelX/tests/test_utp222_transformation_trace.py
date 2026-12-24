@@ -61,3 +61,10 @@ def test_adversarial_steps_never_complete_no_crash():
         r = trace_transformation(steps)
         assert r["status"] == "incomplete"
         assert r["result"] is None and r["digest"] is None
+
+
+def test_huge_number_and_nonstring_name_incomplete():
+    for steps in ([{**STEPS[1], "output": 10**400}],
+                  [{**STEPS[0], "name": 123}]):
+        r = trace_transformation(steps)
+        assert r["status"] == "incomplete" and r["result"] is None
