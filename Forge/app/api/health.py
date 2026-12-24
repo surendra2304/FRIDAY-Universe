@@ -3,6 +3,7 @@ Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FOR
 """
 
 import asyncio
+import re
 import logging
 import os
 import threading
@@ -254,6 +255,23 @@ _sync_probe = _run_probe_sync
 _probe_once = _run_probe_sync
 _SYNC_PROBE_ORIGINAL = _run_probe_sync
 
+def _sanitize_probe_error(exc: BaseException) -> str:
+    """Bounded, secret-free probe error text for logs.
+
+    Redacts DSN userinfo (://user:pass@) and key=value / key: value
+    credentials (password=, pwd=, secret=, token=, api_key=, etc.),
+    quoted or bare. No traceback is logged by callers.
+    """
+    msg = re.sub(r"://[^@\s]*@", "://***@", str(exc))
+    msg = re.sub(
+        r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|"
+        r"private[_-]?key|credential|auth)\s*[:=]\s*"
+        r"(?:'[^']*'|\"[^\"]*\"|[^\s,;]+)",
+        r"\1=***",
+        msg,
+    )
+    return msg[:200]
+
 async def _run_probe() -> None:
     """Run one bounded probe in a worker thread and update the cache."""
     global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
@@ -262,6 +280,85 @@ async def _run_probe() -> None:
     _CURRENT_PROBE_RUN_ID += 1
     run_id = _CURRENT_PROBE_RUN_ID
     try:
+        # No effective Oracle URL (test doubles, sqlite CI): the sync
+        # fallback ran the async connection on a new event loop in a
+        # thread and raised RuntimeError, leaving checked_at=0 and a
+        # false 503 forever (CI run 51650474758). Run the async SELECT
+        # directly on this loop, bounded, same path /ready uses.
+        try:
+            _url = db_manager.get_effective_url()
+        except RuntimeError as exc:
+            # Real DatabaseManager with no/invalid DSN (CI test-forge,
+            # run 51656888951): get_effective_url fails closed, and
+            # connection() re-raises the same RuntimeError via
+            # _ensure_schema/_get_engine. Record the honest failure
+            # once instead of calling into the same raise. Message is
+            # logged sanitized (no DSN/secret), no traceback.
+            _msg = _sanitize_probe_error(exc)
+            logger.warning(
+                "Forge liveness database probe failed: RuntimeError: %s", _msg
+            )
+            if run_id == _CURRENT_PROBE_RUN_ID:
+                _LAST_PROBE = {
+                    "state": False,
+                    "evidence": "SELECT 1 failed (RuntimeError)",
+                    "checked_at": time.monotonic(),
+                    "observed_at": _observed_at(),
+                    "detail": "DATABASE_UNREACHABLE",
+                    "error": "RuntimeError",
+                }
+            return
+        except Exception:  # noqa: BLE001 - test doubles may not expose a URL
+            _url = None
+        if not _url:
+            async def _async_probe() -> bool:
+                # Bound enter+query by the probe deadline and detach a
+                # hanging connection cleanup: awaiting __aexit__ inside
+                # the bound let a stuck cleanup hang /health past it
+                # (Muse 3 NEEDS WORK, PR #4873).
+                _loop = asyncio.get_running_loop()
+                _deadline = _loop.time() + HEALTH_PROBE_WAIT_SECONDS
+                _ctx = db_manager.connection()
+                _conn = await asyncio.wait_for(
+                    _ctx.__aenter__(),
+                    timeout=max(0.01, _deadline - _loop.time()),
+                )
+                try:
+                    _cursor = await asyncio.wait_for(
+                        _conn.execute(ping_statement(db_manager)),
+                        timeout=max(0.01, _deadline - _loop.time()),
+                    )
+                    _row = await asyncio.wait_for(
+                        _cursor.fetchone(),
+                        timeout=max(0.01, _deadline - _loop.time()),
+                    )
+                    return _row is not None and next(iter(_row.values()), None) == 1
+                finally:
+                    async def _cleanup() -> None:
+                        try:
+                            await _ctx.__aexit__(None, None, None)
+                        except Exception:  # noqa: BLE001 - best effort
+                            pass
+
+                    _grace = min(0.5, HEALTH_PROBE_WAIT_SECONDS * 0.2)
+                    try:
+                        await asyncio.wait_for(
+                            asyncio.shield(_cleanup()), timeout=_grace
+                        )
+                    except (asyncio.TimeoutError, TimeoutError):
+                        pass  # cleanup detached; /health stays bounded
+
+            _ok = bool(await _async_probe())
+            if run_id == _CURRENT_PROBE_RUN_ID:
+                _LAST_PROBE = {
+                    "state": _ok,
+                    "evidence": "SELECT 1 succeeded" if _ok else "SELECT 1 failed (False)",
+                    "checked_at": time.monotonic(),
+                    "observed_at": _observed_at(),
+                    "detail": None if _ok else "DATABASE_UNREACHABLE",
+                    "error": None if _ok else "OperationalError",
+                }
+            return
         await asyncio.wait_for(
             asyncio.to_thread(_run_probe_sync, db_manager, run_id),
             timeout=HEALTH_PROBE_WAIT_SECONDS,
@@ -280,7 +377,39 @@ async def _run_probe() -> None:
         }
     except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
         error = type(exc).__name__
-        logger.warning("Forge liveness database probe failed: %s", error)
+        _msg = _sanitize_probe_error(exc)
+        logger.warning(
+            "Forge liveness database probe failed: %s: %s", error, _msg
+        )
+        # Record the failure so the cache always updates; leaving
+        # checked_at=0 answers a false 503 probe_stale forever.
+        if run_id == _CURRENT_PROBE_RUN_ID:
+            _LAST_PROBE = {
+                "state": False,
+                "evidence": f"SELECT 1 failed ({error})",
+                "checked_at": time.monotonic(),
+                "observed_at": _observed_at(),
+                "detail": "DATABASE_UNREACHABLE",
+                "error": error,
+            }
+
+
+def _ensure_probe_refresh() -> "asyncio.Task | None":
+    """Schedule one background probe refresh, sharing it across callers.
+
+    Returns the in-flight task, or None when there is no running event
+    loop to schedule on. Concurrent /health calls share a single probe
+    instead of stampeding the database.
+    """
+    global _PROBE_TASK
+    if _PROBE_TASK is not None and not _PROBE_TASK.done():
+        return _PROBE_TASK
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    _PROBE_TASK = loop.create_task(_run_probe())
+    return _PROBE_TASK
 
 
 def start_probe_worker(manager: Any) -> None:
@@ -405,6 +534,28 @@ async def health_liveness(response: Response = None):
             error="storage_unavailable",
             retry_after=2,
         )
+
+    # Cold start: no probe has ever completed (checked_at == 0). The
+    # background worker only runs under the app lifespan, so a process
+    # serving requests without it -- or the first request racing worker
+    # startup -- would answer a false 503 probe_stale forever, even with
+    # a healthy database. Run one bounded probe (HEALTH_PROBE_WAIT_SECONDS)
+    # and answer from its real result instead: 200 only if the database
+    # actually answered, an honest 503 if it did not.
+    if not float(_LAST_PROBE.get("checked_at", 0.0) or 0.0):
+        refresh = _ensure_probe_refresh()
+        if refresh is not None:
+            # Shield the shared probe: cancelling one cold caller must
+            # not cancel the probe for every other caller (Muse 3
+            # NEEDS WORK, PR #4873).
+            await asyncio.shield(refresh)
+    else:
+        # Warm cache: refresh in the background once it is older than the
+        # cache window, as documented above; this request still answers
+        # immediately from the cache.
+        _age = time.monotonic() - float(_LAST_PROBE.get("checked_at", 0.0) or 0.0)
+        if _age > HEALTH_PROBE_CACHE_SECONDS:
+            _ensure_probe_refresh()
 
     now = time.monotonic()
     cached = _LAST_PROBE

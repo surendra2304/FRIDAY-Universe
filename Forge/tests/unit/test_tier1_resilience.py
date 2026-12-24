@@ -24,8 +24,55 @@ def test_client():
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_liveness_probe_contract(test_client: TestClient):
-    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence."""
+def test_health_liveness_probe_contract(test_client: TestClient, monkeypatch):
+    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence.
+
+    TASK-P22-661: CI has no usable Oracle DSN and get_database_url
+    fails closed, so arrange a reachable-DB precondition: a fake
+    manager whose connection/ping genuinely succeed through the real
+    health_liveness cold-probe path (cache reset to cold, probe task
+    cleared). The 200 is earned by the real probe; honest 503 with
+    no DSN is covered by
+    test_probe_no_dsn_runtime_error_records_failure_without_connection.
+    """
+    from contextlib import asynccontextmanager
+
+    from app.api import health as health_module
+
+    class _Cursor:
+        async def fetchone(self):
+            return {1: 1}
+
+    class _Conn:
+        async def execute(self, statement):
+            assert statement == "SELECT 1"
+            return _Cursor()
+
+    class _FakeDbManager:
+        db_available = True
+        ping_sql = "SELECT 1"
+
+        def get_effective_url(self):
+            return None
+
+        @asynccontextmanager
+        async def connection(self):
+            yield _Conn()
+
+    monkeypatch.setattr(health_module, "db_manager", _FakeDbManager())
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
@@ -36,8 +83,40 @@ def test_health_liveness_probe_contract(test_client: TestClient):
     assert "observed_at" in data
 
 
-def test_ready_probe_contract(test_client: TestClient):
-    """GET /ready and /health/ready must return 200 with status=ready, service=forge, and dependency_readiness."""
+def test_ready_probe_contract(test_client: TestClient, monkeypatch):
+    """GET /ready and /health/ready must return 200 with status=ready, service=forge, and dependency_readiness.
+
+    TASK-P22-661: same reachable-DB precondition arrangement as the
+    liveness contract (CI has no usable Oracle DSN, get_database_url
+    fails closed): fake manager whose connection/ping genuinely
+    succeed through the real readiness path.
+    """
+    from contextlib import asynccontextmanager
+
+    from app.api import health as health_module
+
+    class _Cursor:
+        async def fetchone(self):
+            return {1: 1}
+
+    class _Conn:
+        async def execute(self, statement):
+            assert statement == "SELECT 1"
+            return _Cursor()
+
+    class _FakeDbManager:
+        db_available = True
+        ping_sql = "SELECT 1"
+        dialect_name = "oracle"
+
+        def get_effective_url(self):
+            return None
+
+        @asynccontextmanager
+        async def connection(self):
+            yield _Conn()
+
+    monkeypatch.setattr(health_module, "db_manager", _FakeDbManager())
     for path in ("/health/ready", "/ready"):
         resp = test_client.get(path)
         assert resp.status_code == 200, f"{path} returned {resp.status_code}: {resp.text}"
@@ -157,3 +236,357 @@ def test_port_configuration_from_env(monkeypatch):
     monkeypatch.setenv("PORT", "9090")
     s2 = Settings()
     assert s2.port == 9090
+
+
+@pytest.mark.asyncio
+async def test_health_cold_start_probes_once_and_answers_ok(monkeypatch):
+    """TASK-P22-661: with no completed probe, /health must probe once
+    (bounded) and answer from the real result, not a false 503.
+
+    Regression: the probe worker only runs under the app lifespan, so a
+    process serving without it answered 503 probe_stale forever even
+    with a healthy database (test-forge run 51636632305).
+    """
+    from fastapi import Response
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_module.db_manager, "db_available", True, raising=False)
+
+    calls = 0
+
+    async def fake_probe():
+        nonlocal calls
+        calls += 1
+        health_module._LAST_PROBE = {
+            "state": True,
+            "evidence": "SELECT 1 succeeded",
+            "checked_at": time.monotonic(),
+            "observed_at": health_module._observed_at(),
+            "detail": None,
+            "error": None,
+        }
+
+    monkeypatch.setattr(health_module, "_run_probe", fake_probe)
+
+    response = Response()
+    result = await health_module.health_liveness(response)
+
+    assert calls == 1
+    assert response.status_code == 200
+    assert result.status == "ok"
+    assert result.database_connected is True
+    assert result.evidence_class == "capability_report"
+
+
+@pytest.mark.asyncio
+async def test_health_cold_start_failed_probe_answers_honest_503(monkeypatch):
+    """TASK-P22-661: a cold-start probe that fails still answers an
+    honest degraded 503 -- the fix must not fake an ok."""
+    from fastapi import Response
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_module.db_manager, "db_available", True, raising=False)
+
+    async def fake_probe():
+        health_module._LAST_PROBE = {
+            "state": False,
+            "evidence": "SELECT 1 failed (OperationalError)",
+            "checked_at": time.monotonic(),
+            "observed_at": health_module._observed_at(),
+            "detail": "DATABASE_UNREACHABLE",
+            "error": "OperationalError",
+        }
+
+    monkeypatch.setattr(health_module, "_run_probe", fake_probe)
+
+    response = Response()
+    result = await health_module.health_liveness(response)
+
+    assert response.status_code == 503
+    assert result.status == "degraded"
+    assert result.database_connected is False
+    assert result.error == "OperationalError"
+
+
+@pytest.mark.asyncio
+async def test_health_cold_start_no_url_async_fallback(monkeypatch):
+    """TASK-P22-661 CI fix: no effective Oracle URL (sqlite/test double)
+    cold start answers from the real async SELECT on the event loop,
+    not the thread/new-loop fallback that raised RuntimeError in CI
+    run 51650474758 and left checked_at=0."""
+    from contextlib import asynccontextmanager
+
+    from fastapi import Response
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_module.db_manager, "db_available", True, raising=False)
+    monkeypatch.setattr(
+        health_module.db_manager, "get_effective_url", lambda: None, raising=False
+    )
+
+    class _Cursor:
+        async def fetchone(self):
+            return {1: 1}
+
+    class _Conn:
+        async def execute(self, _sql):
+            return _Cursor()
+
+    @asynccontextmanager
+    async def fake_connection():
+        yield _Conn()
+
+    monkeypatch.setattr(
+        health_module.db_manager, "connection", fake_connection, raising=False
+    )
+
+    response = Response()
+    result = await health_module.health_liveness(response)
+    assert response.status_code in (None, 200)
+    assert result.status == "ok"
+    assert result.database_connected is True
+    assert health_module._LAST_PROBE["checked_at"] > 0
+
+
+@pytest.mark.asyncio
+async def test_probe_generic_exception_records_failure(monkeypatch):
+    """TASK-P22-661 CI fix: a generic probe exception records a failure
+    with checked_at updated instead of leaving 0 / false probe_stale."""
+    from contextlib import asynccontextmanager
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(
+        health_module.db_manager, "get_effective_url", lambda: None, raising=False
+    )
+
+    @asynccontextmanager
+    async def failing_connection():
+        raise RuntimeError("boom")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(
+        health_module.db_manager, "connection", failing_connection, raising=False
+    )
+
+    await health_module._run_probe()
+    assert health_module._LAST_PROBE["state"] is False
+    assert health_module._LAST_PROBE["detail"] == "DATABASE_UNREACHABLE"
+    assert health_module._LAST_PROBE["error"] == "RuntimeError"
+    assert health_module._LAST_PROBE["checked_at"] > 0
+
+
+@pytest.mark.asyncio
+async def test_health_cold_cancel_one_caller_other_succeeds(monkeypatch):
+    """Muse 3 NEEDS WORK: cancelling one cold caller must not cancel
+    the shared probe for the other caller."""
+    import asyncio
+
+    from fastapi import Response
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(health_module, "_PROBE_TASK", None)
+    monkeypatch.setattr(health_module.db_manager, "db_available", True, raising=False)
+
+    async def slow_probe():
+        await asyncio.sleep(0.05)
+        health_module._LAST_PROBE = {
+            "state": True,
+            "evidence": "SELECT 1 succeeded",
+            "checked_at": time.monotonic(),
+            "observed_at": health_module._observed_at(),
+            "detail": None,
+            "error": None,
+        }
+
+    monkeypatch.setattr(health_module, "_run_probe", slow_probe)
+
+    first = asyncio.create_task(health_module.health_liveness(Response()))
+    second = asyncio.create_task(health_module.health_liveness(Response()))
+    await asyncio.sleep(0.01)
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    result = await second
+    assert result.status == "ok"
+    assert health_module._LAST_PROBE["checked_at"] > 0
+
+
+@pytest.mark.asyncio
+async def test_health_no_url_cleanup_hang_bounded(monkeypatch):
+    """Muse 3 NEEDS WORK: hanging connection cleanup must not hang
+    /health past the probe bound."""
+    import asyncio
+
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+    monkeypatch.setattr(
+        health_module.db_manager, "get_effective_url", lambda: None, raising=False
+    )
+    monkeypatch.setattr(health_module, "HEALTH_PROBE_WAIT_SECONDS", 0.2)
+
+    class _Cursor:
+        async def fetchone(self):
+            return {1: 1}
+
+    class _Conn:
+        async def execute(self, _sql):
+            return _Cursor()
+
+    class _Ctx:
+        async def __aenter__(self):
+            return _Conn()
+
+        async def __aexit__(self, *exc):
+            await asyncio.sleep(10)
+            return False
+
+    monkeypatch.setattr(
+        health_module.db_manager, "connection", lambda: _Ctx(), raising=False
+    )
+
+    start = time.monotonic()
+    await asyncio.wait_for(health_module._run_probe(), timeout=2.0)
+    assert time.monotonic() - start < 1.0
+    assert health_module._LAST_PROBE["state"] is True
+
+
+@pytest.mark.asyncio
+async def test_probe_no_dsn_runtime_error_records_failure_without_connection(
+    monkeypatch,
+):
+    """TASK-P22-661 CI run 51656888951: get_effective_url RuntimeError
+    (no/invalid DSN, fail-closed) must record an honest failure once
+    and must not call connection(), which re-raises the same error."""
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": False,
+            "evidence": "no probe yet",
+            "checked_at": 0.0,
+            "observed_at": None,
+            "detail": "probe_pending",
+            "error": "storage_unavailable",
+        },
+    )
+
+    def _no_url():
+        raise RuntimeError("No database URL configured.")
+
+    def _connection_must_not_be_called():
+        raise AssertionError("connection() called into the same raise")
+
+    monkeypatch.setattr(
+        health_module.db_manager, "get_effective_url", _no_url, raising=False
+    )
+    monkeypatch.setattr(
+        health_module.db_manager,
+        "connection",
+        _connection_must_not_be_called,
+        raising=False,
+    )
+    await health_module._run_probe()
+    assert health_module._LAST_PROBE["state"] is False
+    assert health_module._LAST_PROBE["checked_at"] > 0
+    assert health_module._LAST_PROBE["detail"] == "DATABASE_UNREACHABLE"
+    assert health_module._LAST_PROBE["error"] == "RuntimeError"
+
+
+def test_sanitize_probe_error_masks_key_value_secrets():
+    """Muse 17 NEEDS WORK 8048162767: key=value credentials in probe
+    exception text must be redacted, not only DSN userinfo."""
+    from app.api.health import _sanitize_probe_error
+
+    msg = _sanitize_probe_error(
+        RuntimeError(
+            "connect failed password=hunter2 pwd='s3cret' token=abc123 "
+            "api_key: xyz secret=\"shh\" "
+            "oracle+oracledb://USER:pw@host:1522/?service_name=X"
+        )
+    )
+    for leaked in ("hunter2", "s3cret", "abc123", "xyz", "shh", "USER:pw"):
+        assert leaked not in msg
+    assert "password=***" in msg
+    assert len(msg) <= 200
