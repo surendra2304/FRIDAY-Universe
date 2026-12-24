@@ -10,6 +10,7 @@ changed, and quantifies the original winner's largest score shift.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 
 
@@ -33,12 +34,31 @@ def measure_sensitivity(
     *,
     factor: float = 0.5,
 ) -> dict[str, Any]:
-    if not options or not weights:
+    def _finite(value):
+        if isinstance(value, bool) \
+                or not isinstance(value, (int, float)):
+            return False
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
+
+    if not isinstance(options, Mapping) or not options \
+            or not isinstance(weights, Mapping) or not weights:
         raise ValueError("options and weights required")
-    if any(w <= 0 for w in weights.values()):
-        raise ValueError("weights must be positive")
-    if not 0 < factor < 1:
+    if any(not isinstance(k, str) or not k.strip() or not _finite(w)
+           or w <= 0 for k, w in weights.items()):
+        raise ValueError("weights must be positive finite")
+    if not _finite(factor) or not 0 < factor < 1:
         raise ValueError("factor must be between 0 and 1")
+    for name, scores in options.items():
+        if not isinstance(name, str) or not name.strip() \
+                or not isinstance(scores, Mapping):
+            raise ValueError("invalid option")
+        if set(scores) != set(weights):
+            raise ValueError("incomplete matrix")
+        if any(not _finite(v) for v in scores.values()):
+            raise ValueError("scores must be finite")
     base_scores = _scores(options, weights)
     original_winner = _winner(base_scores)
     scenarios = []
