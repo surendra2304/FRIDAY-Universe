@@ -26,7 +26,12 @@ class CallPermissionLedger:
 
     # -- helpers -----------------------------------------------------
     @staticmethod
-    def _key(tenant_id: str, call_id: str) -> tuple[str, str]:
+    def _norm(value):
+        return value.strip() if isinstance(value, str) else value
+
+    @classmethod
+    def _key(cls, tenant_id: str, call_id: str) -> tuple[str, str]:
+        tenant_id, call_id = cls._norm(tenant_id), cls._norm(call_id)
         if not tenant_id or not call_id:
             raise ValueError("tenant_id and call_id are required")
         return (tenant_id, call_id)
@@ -35,10 +40,12 @@ class CallPermissionLedger:
     def _permission_ok(permission, tenant_id: str, action: str) -> bool:
         if not isinstance(permission, dict):
             return False
+        norm = CallPermissionLedger._norm
         return (
-            permission.get("status") == "granted"
-            and permission.get("tenant_id") == tenant_id
-            and permission.get("action") == action
+            norm(permission.get("status")) == "granted"
+            and norm(permission.get("tenant_id")) == norm(tenant_id)
+            and norm(permission.get("action")) == norm(action)
+            and bool(norm(tenant_id)) and bool(norm(action))
         )
 
     def _finalize(self, tenant_id, call_id, action, permission, transcript):
@@ -67,10 +74,12 @@ class CallPermissionLedger:
     def submit(self, *, tenant_id, call_id, transcript,
                interpreted_action=None, candidates=(), ambiguous=False,
                permission=None):
+        tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
+        interpreted_action = self._norm(interpreted_action)
         key = self._key(tenant_id, call_id)
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
-        candidates = list(candidates or ())
+        candidates = [self._norm(c) for c in (candidates or ()) if self._norm(c)]
         is_ambiguous = bool(ambiguous) or len(candidates) > 1 \
             or not interpreted_action
         if is_ambiguous:
@@ -92,6 +101,8 @@ class CallPermissionLedger:
 
     def clarify(self, *, tenant_id, call_id, corrected_action,
                 permission=None):
+        tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
+        corrected_action = self._norm(corrected_action)
         key = self._key(tenant_id, call_id)
         if key in self._receipts:
             return copy.deepcopy(self._receipts[key])
