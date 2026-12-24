@@ -66,7 +66,7 @@ def validate_audit_schema_plan(
     required = _valid_names(plan.get("required_tables"), allow_empty=False)
     if required is None:
         return _invalid("invalid_plan:required_tables")
-    optional = _valid_names(plan.get("optional_tables") or [],
+    optional = _valid_names(plan.get("optional_tables") if plan.get("optional_tables") is not None else [],
                             allow_empty=True)
     if optional is None:
         return _invalid("invalid_plan:optional_tables")
