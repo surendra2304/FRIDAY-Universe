@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import math
+import time
 from dataclasses import dataclass, field
 
 
@@ -22,12 +23,14 @@ class CitedResearchRouter:
     _unverified: list = field(default_factory=list)
 
     def subscribe(self, consumer, topics):
-        if not isinstance(consumer, str) or not consumer:
+        if not isinstance(consumer, str) or not consumer.strip():
             return {"accepted": False, "reason": "invalid_consumer"}
         if not isinstance(topics, (list, tuple, set)) or not all(
-            isinstance(t, str) and t for t in topics
+            isinstance(t, str) and t.strip() for t in topics
         ):
             return {"accepted": False, "reason": "invalid_topics"}
+        consumer = consumer.strip()
+        topics = [t.strip() for t in topics]
         self.subscriptions.setdefault(consumer, set()).update(topics)
         self._sinks.setdefault(consumer, [])
         return {"accepted": True, "consumer": consumer,
@@ -41,19 +44,25 @@ class CitedResearchRouter:
         source = event.get("source")
         observed = event.get("observed_at")
         correlation = event.get("correlation_id")
-        if not isinstance(event_id, str) or not event_id:
+        if not isinstance(event_id, str) or not event_id.strip():
             return {"accepted": False, "reason": "invalid_event_id"}
+        event_id, topic, source, correlation = (event_id.strip(),
+            topic.strip() if isinstance(topic, str) else topic,
+            source.strip() if isinstance(source, str) else source,
+            correlation.strip() if isinstance(correlation, str) else correlation)
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
-        if not isinstance(topic, str) or not topic:
+        if not isinstance(topic, str) or not topic.strip():
             return {"accepted": False, "reason": "invalid_topic"}
-        if not isinstance(source, str) or not source:
+        if not isinstance(source, str) or not source.strip():
             return {"accepted": False, "reason": "invalid_source"}
         if isinstance(observed, bool) or not isinstance(observed, (int, float)) \
                 or (isinstance(observed, float) and not math.isfinite(observed)) \
                 or (isinstance(observed, int) and abs(observed) > 10**15):
             return {"accepted": False, "reason": "invalid_observed_at"}
-        if not isinstance(correlation, str) or not correlation:
+        if observed < 0 or observed > time.time() + 300:
+            return {"accepted": False, "reason": "invalid_observed_at"}
+        if not isinstance(correlation, str) or not correlation.strip():
             return {"accepted": False, "reason": "invalid_correlation_id"}
         supported = event.get("source_supported") is True
         available = event.get("source_available") is True
@@ -78,8 +87,11 @@ class CitedResearchRouter:
                 "delivered_to": sorted(delivered)}
 
     def retrieve(self, consumer, topic=None):
-        if not isinstance(consumer, str):
+        if not isinstance(consumer, str) or not consumer.strip():
             return []
+        consumer = consumer.strip()
+        if isinstance(topic, str):
+            topic = topic.strip()
         items = self._sinks.get(consumer, [])
         if topic is not None:
             items = [i for i in items if i["topic"] == topic]

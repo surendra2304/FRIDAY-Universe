@@ -54,3 +54,13 @@ def test_malformed_input_typed_rejection_no_crash():
     assert r.ingest(_event("x-3", "ai", observed_at=10**400))["reason"] == "invalid_observed_at"
     assert r.subscribe([], ["ai"])["reason"] == "invalid_consumer"
     assert r.subscribe("friday", [[]])["reason"] == "invalid_topics"
+
+def test_whitespace_ids_and_observed_bounds_rejected():
+    r = _router()
+    assert r.ingest(_event(" ", "ai"))["reason"] == "invalid_event_id"
+    assert r.ingest(_event("w-1", "ai", source=" "))["reason"] == "invalid_source"
+    assert r.ingest(_event("w-2", "ai", correlation_id=" "))["reason"] == "invalid_correlation_id"
+    assert r.ingest(_event("w-3", " "))["reason"] == "invalid_topic"
+    assert r.ingest(_event("w-4", "ai", observed_at=-5))["reason"] == "invalid_observed_at"
+    assert r.ingest(_event("w-5", "ai", observed_at=9999999999))["reason"] == "invalid_observed_at"
+    assert r.retrieve("friday") == []
