@@ -45,3 +45,13 @@ def test_healthy_fresh_samples():
     status = probe.status(now_s=10, process_alive=True,
                           dependency_state="ok")
     assert status["responsiveness"] == "healthy"
+
+
+def test_future_nan_negative_huge_lag_never_healthy():
+    for at, lag in ((200, 1), (100, float("nan")), (100, -5),
+                    (100, 10**400), (100, float("inf"))):
+        m = LoopResponsiveness(threshold_ms=50, stale_after_s=10)
+        m.record(at_s=at, lag_ms=lag)
+        out = m.status(now_s=100, process_alive=True,
+                       dependency_state="ok")
+        assert out["responsiveness"] != "healthy", (at, lag, out)
