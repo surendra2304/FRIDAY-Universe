@@ -284,7 +284,7 @@ def _valid_fill_id(fill):
 def _failed_evidence(fill, reason, tolerance_bps, stale_seconds):
     return {
         **fill,
-        "paper_only": PAPER_ONLY,
+        "paper_only": fill.get("paper_only", PAPER_ONLY),
         "reconciled": False,
         "reconciliation_reason": reason,
         "price_difference": None,

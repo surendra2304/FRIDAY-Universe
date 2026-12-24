@@ -400,6 +400,9 @@ def test_not_paper_and_nonobject_records_cannot_become_verified():
     assert {x["reconciliation_reason"] for x in report["unreconciled_fills"]} == {
         "not_paper_fill", "corrupt_fill_record"
     }
+    rejected = next(x for x in report["unreconciled_fills"]
+                    if x["reconciliation_reason"] == "not_paper_fill")
+    assert rejected["paper_only"] is False
 
 
 def test_valid_explicit_reference_overrides_stored_price_and_time():
