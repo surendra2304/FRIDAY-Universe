@@ -628,7 +628,7 @@ def _intelx_report_fixture(now):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", [
-    "valid","inference","partial_claims","truncated_report","truncated_quote","stale","no_evidence","outage",
+    "valid","inference","partial_claims","partial_temporal","partial_both","truncated_report","truncated_quote","stale","no_evidence","outage",
     "wrong_outcome","future","naive","stale_mismatch","age_mismatch","bad_reason","missing_report","bad_span",
     "quote_mismatch","source_mismatch","duplicate_source","blocked_source","credential_url","private_ip","odd_ip","private_domain",
     "title_mismatch","unreferenced_source","no_quote","hidden_statement_link",
@@ -644,6 +644,10 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
         citation["quote"] = "Synthetic quoted fixture not for display."
     elif case == "partial_claims":
         payload["reasons"] = ["some_stored_claims_have_no_verified_source_references"]
+    elif case in {"partial_temporal","partial_both"}:
+        payload["reasons"] = ["some_stored_evidence_has_invalid_or_postcompletion_timestamp"]
+        if case == "partial_both":
+            payload["reasons"].insert(0,"some_stored_claims_have_no_verified_source_references")
     elif case == "truncated_report":
         payload["truncated"] = True
     elif case == "truncated_quote":
@@ -711,7 +715,7 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
     assert "127.0.0.1" not in reply and "0x7f.0.0.1" not in reply and "fixture.internal" not in reply
     assert "Synthetic quoted fixture not for display" not in reply
     complete = {"valid","inference","stale","hidden_statement_link"}
-    partial = {"partial_claims","truncated_report","truncated_quote"}
+    partial = {"partial_claims","partial_temporal","partial_both","truncated_report","truncated_quote"}
     assert result["metadata"]["confirmed_read_count"] == int(case in complete)
     if case in complete|partial:
         assert "https://example.org/fixture" in reply
@@ -722,8 +726,10 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
             assert "Stored inference (not independently verified fact)" in reply
         elif case == "stale":
             assert "stale/historical" in reply
-        elif case == "partial_claims":
+        elif case in {"partial_claims","partial_temporal","partial_both"}:
             assert "this is a partial report" in reply
+            if case in {"partial_temporal","partial_both"}:
+                assert "invalid or post-completion timestamps" in reply
         elif case in {"truncated_report","truncated_quote"}:
             assert "not the complete report" in reply
         if case in partial:
