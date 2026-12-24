@@ -49,3 +49,17 @@ def test_no_schema_means_no_enforcement():
     request = SimpleNamespace(response_schema=None)
     resp = SimpleNamespace(content="plain text answer")
     _enforce_response_schema(resp, request, "stub", "m1")
+
+
+def test_non_finite_and_unknown_union_types_fail_closed():
+    schema = {"type": "object", "properties": {
+        "score": {"type": "number", "minimum": 0, "maximum": 10}}}
+    assert validate_response_schema('{"score": NaN}', schema)
+    assert validate_response_schema('{"score": Infinity}', schema)
+    unknown = {"type": "object", "properties": {"x": {"type": "mystery"}}}
+    assert validate_response_schema('{"x": 1}', unknown)
+    union = {"type": "object", "properties": {
+        "x": {"type": ["string", "null"]}}}
+    assert validate_response_schema('{"x": "a"}', union) == []
+    assert validate_response_schema('{"x": null}', union) == []
+    assert validate_response_schema('{"x": 3}', union)
