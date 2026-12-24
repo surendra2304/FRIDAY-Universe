@@ -191,7 +191,8 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
     """Describe the persisted publication separately from attested money data."""
     unavailable = {"status": "UNAVAILABLE", "observed_at": None, "source": "daemon_heartbeat",
                    "currency_basis": None, "demo_attested": False, "reconciliation_status": "UNKNOWN",
-                   "measurement_alerts": None, "raw_observation": None, "metrics": None}
+                   "measurement_alerts": None, "raw_observation": None, "metrics": None,
+                   "wallet_scope_evidence": None}
     if not isinstance(heartbeat, dict) or heartbeat.get("status") != "RUNNING":
         return unavailable
 
@@ -230,35 +231,32 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
                 "observed_at": published.isoformat(), "raw_observation": raw,
                 "measurement_alerts": alerts if valid_alerts else None,
                 "reconciliation_status": reconciliation}
-    risk = heartbeat.get("demo_risk_observation")
-    if not isinstance(risk, dict) or not valid_alerts:
+    if not valid_alerts:
         return evidence
-    observed = stamp(risk.get("observed_at"))
-    venues, attested, hb_venues = risk.get("venues"), risk.get("demo_venues"), heartbeat.get("venues")
-    def valid_venues(value):
-        return (isinstance(value, list) and bool(value) and
-                all(isinstance(v, str) and bool(v.strip()) for v in value) and len(set(value)) == len(value))
-    if (risk.get("demo_attested") is not True or risk.get("live_trading_enabled") is not False
-            or risk.get("live_money_permanently_blocked") is not True or risk.get("trading_mode") != "DEMO"
-            or risk.get("currency_basis") != "USDT"
-            or not all(valid_venues(v) for v in (venues, attested, hb_venues))
-            or set(venues) != set(attested) or set(venues) != set(hb_venues)
-            or observed is None or observed > published
-            or not 0 <= (now - observed).total_seconds() <= MAX_TELEMETRY_STALENESS_SECONDS):
+    from api.demo_snapshot import DemoSnapshotUnavailable, validated_demo_wallet_observation
+
+    try:
+        risk, observed, published, _, _, _ = validated_demo_wallet_observation(heartbeat, now)
+    except DemoSnapshotUnavailable:
         return evidence
-    # Attestation covers the exact values, not a separate aggregate merely called demo.
-    aliases = {"total_balance": "balance", "total_equity": "equity", "unrealized_pnl": "unrealized_pnl",
-               "realized_pnl": "realized_pnl", "open_positions": "open_positions_count"}
-    for key, field in aliases.items():
-        val = risk.get(field)
-        if (raw[key] is None or val != raw[key]
-                or (type(val) is not int if key == "open_positions" else not finite(val))):
-            return {**evidence, "status": "ATTESTED_METRICS_UNVERIFIED"}
-    # An empty alert list is not positive reconciliation evidence. Publisher
-    # does not attest reconciliation completion; retain UNKNOWN unless alerts demand stronger warning.
-    return {**evidence, "status": "ATTESTED_DEMO" if reconciliation == "UNKNOWN" else "ATTESTED_DEMO_RECONCILIATION_FAILED",
-            "currency_basis": "USDT", "demo_attested": True, "observed_at": observed.isoformat(),
-            "metrics": raw if reconciliation == "UNKNOWN" else None}
+    # The current exact producer attests only a single USDT wallet and
+    # position count. Even extra heartbeat keys equal to legacy aggregates
+    # cannot attest all-venue equity, P&L, identities or reconciliation.
+    # The scoped authenticated demo-snapshot route is the only projection of
+    # the wallet/count themselves; generic operational status retains scope
+    # metadata and explicitly unverified raw values, never promotes them.
+    return {
+        **evidence, "status": "ATTESTED_METRICS_UNVERIFIED",
+        "observed_at": observed.isoformat(),
+        "wallet_scope_evidence": {
+            "source": risk["evidence_source"],
+            "scope": "single_venue_usdt_wallet_and_open_position_count",
+            "currency_basis": "USDT", "demo_attested": True,
+            "observed_at": observed.isoformat(), "published_at": published.isoformat(),
+            "account_identity_verified": False, "position_identity_verified": False,
+            "wallet_ledger_reconciled": False,
+        },
+    }
 
 
 def _refresh_portfolio_freshness(summary: dict[str, Any]) -> dict[str, Any]:
@@ -276,7 +274,8 @@ def _refresh_portfolio_freshness(summary: dict[str, Any]) -> dict[str, Any]:
         return summary
     result = dict(summary)
     result["portfolio_evidence"] = {**evidence, "status": "STALE" if age is not None and age > 0 else "UNAVAILABLE",
-        "raw_observation": None, "metrics": None, "demo_attested": False, "currency_basis": None}
+        "raw_observation": None, "metrics": None, "demo_attested": False, "currency_basis": None,
+        "wallet_scope_evidence": None}
     result["telemetry_freshness"] = {"status": result["portfolio_evidence"]["status"], "observed_at": stamp,
         "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS}
     result["portfolio"] = {**summary["portfolio"], "equity": None, "cash": None, "open_positions_count": None}
