@@ -35,7 +35,7 @@ _ENDPOINTS = {
     "inference": "/v1/models", "memora": "/v1/memories/owner-search",
     "stratex": "/v1/friday/supervision/demo-snapshot", "vyralx": "/api/analytics/summary",
     "intelx": "/v1/research/latest", "futuris": "/v1/friday/forecasts/latest",
-    "forge": "/api/v1/tasks", "sentinel": "/api/v1/findings/summary", "cortex": "/v1/friday/properties",
+    "forge": "/api/v1/tasks/stored-summary", "sentinel": "/api/v1/findings/summary", "cortex": "/v1/friday/properties",
 }
 _EXPLICIT_READ = re.compile(r"\b(?:read[- ]only|stored results?|recorded results?|existing results?)\b", re.I)
 _ALL_NINE = re.compile(r"\ball\s+(?:nine|9)\s+(?:specialists?|agents?|peers?)\b", re.I)
@@ -843,64 +843,69 @@ async def _stratex(client, base, headers):
 
 
 async def _forge(client, base, headers):
-    rows = await _get_json(client, base, "/api/v1/tasks", headers, {"limit": 5, "include_archived": "false"})
-    if not isinstance(rows, list) or len(rows) > 5:
-        raise ReadError("invalid stored Forge task records")
+    # This route is independently authenticated and drops goals/progress/provider
+    # labels at source. An older deployment's 404 is unavailable, never a fallback.
+    obj = await _get_json(client, base, "/api/v1/tasks/stored-summary", headers, {"limit": 5})
+    fields = {"evidence_scope", "source", "observed_at", "limit", "complete_inventory",
+              "live_execution_verified", "records"}
+    if (not isinstance(obj, dict) or set(obj) != fields
+            or obj.get("evidence_scope") != "bounded_stored_task_lifecycle"
+            or obj.get("source") != "stored_task_records"
+            or type(obj.get("limit")) is not int or obj["limit"] != 5
+            or obj.get("complete_inventory") is not False
+            or obj.get("live_execution_verified") is not False):
+        raise ReadError("invalid bounded stored Forge summary contract")
+    observed = _stored_observation_time(obj.get("observed_at"))
+    rows = obj.get("records")
+    if not isinstance(rows, list) or len(rows) > obj["limit"]:
+        raise ReadError("invalid bounded stored Forge record count")
+    prefix = (f"Forge bounded stored task records (up to five), summary observed {observed.isoformat()}; "
+              "not a complete inventory or live execution proof. No new task was dispatched.")
     if not rows:
-        return "Forge returned an empty stored task list; no new engineering task was created."
+        return prefix + " No records were returned by this bounded read."
     lines = []
     partial = False
-    now = datetime.now(timezone.utc)
     states = {"PENDING", "READY", "RUNNING", "BLOCKED", "FAILED", "VERIFYING", "COMPLETED", "CANCELLED"}
-    seen_ids = set()
+    seen = set()
+    row_fields = {"id", "state", "archived", "updated_at", "timestamp_status", "provider_degradation_status"}
     for row in rows:
-        if not isinstance(row, dict) or row.get("archived") is True:
-            raise ReadError("invalid or archived stored task record")
+        if not isinstance(row, dict) or set(row) != row_fields or row.get("archived") is not False:
+            raise ReadError("invalid metadata-only stored Forge record")
         ident = _id(row.get("id"))
         state = row.get("state")
-        if not isinstance(state, str) or state not in states or ident in seen_ids:
+        if (not isinstance(state, str) or state not in states or ident in seen
+                or ident.lower().startswith(("sk-", "ghp_", "github_pat_"))):
             raise ReadError("stored task state or identifier invalid")
-        seen_ids.add(ident)
-        # A lifecycle timestamp is historical, not a heartbeat. A future or
-        # timezone-less value never becomes evidence of current execution.
-        try:
-            at = _strict_observation_time(row.get("updated_at"))
-            if at > now:
-                raise ReadError("future update timestamp")
-            updated = at.isoformat()
-        except (ReadError, ValueError, TypeError, OverflowError):
+        seen.add(ident)
+        status, raw_at = row.get("timestamp_status"), row.get("updated_at")
+        if status == "unverified" and raw_at is None:
             updated = "timestamp unverified"
             partial = True
-        # Only the detail/queue routes of the reviewed Forge implementation
-        # have process-local execution evidence. This bounded list has none.
+        elif status == "recorded":
+            at = _stored_observation_time(raw_at)
+            if at > observed:
+                raise ReadError("task update postdates summary observation")
+            updated = at.isoformat()
+            if (datetime.now(timezone.utc) - at).total_seconds() > 86400:
+                updated += " (historical; older than 24h)"
+        else:
+            raise ReadError("stored task timestamp evidence inconsistent")
+        degradation = row.get("provider_degradation_status")
         line = f"- Task {ident}: stored {state}, updated {updated}; live worker and progress unverified (stored state is not execution evidence)."
-        if any(key in row for key in ("worker_observation", "worker_observed_at", "worker_observation_scope", "execution_evidence")):
-            line += " Unsupported worker fields were not used as proof."
         if state == "COMPLETED":
-            stamp = row.get("provider_stamp")
-            if stamp is None:
-                line += " No degraded provider stamp returned; artifact quality or successful real execution is not independently verified."
-            elif (isinstance(stamp, dict) and stamp.get("verification_status") == "unavailable"
-                  and stamp.get("generation_degraded") is None and stamp.get("provider") is None
-                  and stamp.get("providers") == []):
+            if degradation == "recorded":
+                line += " Stored generation degradation recorded; completed lifecycle is not proof of artifact quality or successful real execution."
+            elif degradation == "not_recorded":
+                line += " No generation degradation was recorded; artifact quality and real execution are not independently verified."
+            elif degradation == "unavailable":
                 line += " Stored provider-degradation evidence unavailable; not a verified clean build."
-            elif isinstance(stamp, dict) and stamp.get("generation_degraded") is True:
-                labels = stamp.get("providers")
-                if (not isinstance(labels, list) or not 1 <= len(labels) <= 16
-                        or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,64}", v)
-                               or _SECRET_INTENT.search(v) or _SECRET_LITERAL.search(v) for v in labels)
-                        or len(set(labels)) != len(labels) or stamp.get("provider") != labels[0]
-                        or "verification_status" in stamp):
-                    line += " Peer reports generation degradation, but provider labels are unverified."
-                    partial = True
-                else:
-                    rendered = ", ".join(_safe_text(v, 64) for v in labels)
-                    line += f" Stored generation degradation recorded (provider labels: {rendered}); completed lifecycle is not proof of artifact quality or successful real execution."
-            else:
-                line += " Provider-degradation evidence malformed; not a verified clean build."
                 partial = True
+            else:
+                raise ReadError("stored completion degradation status invalid")
+        elif degradation != "not_applicable":
+            raise ReadError("stored non-completion degradation status inconsistent")
         lines.append(line)
-    answer = "Forge stored task records (up to five, no new task):\n" + "\n".join(lines)
+    answer = prefix + "\n" + "\n".join(lines)
     if partial:
         raise PartialRead(answer)
     return answer
@@ -1005,6 +1010,9 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
                 "forge": "Authorization", "sentinel": "X-API-Key", "cortex": "X-Friday-Api-Key"}
         if hasattr(key, "get_secret_value"):
             key = key.get_secret_value()
+        if peer == "forge" and (not isinstance(key, str) or len(key) < 32
+                or not key.isascii() or key.strip() != key):
+            raise ReadError("dedicated Forge service credential not configured")
         headers = {auth[peer]: ("Bearer " + key if peer in {"intelx", "memora", "forge"} else key)} if key else {}
         if peer == "memora":
             headers["X-Agent-Name"] = "friday"
@@ -1092,7 +1100,7 @@ def match_static_interfaces(text: str) -> bool:
 def static_interfaces_reply() -> dict[str, Any]:
     # Documented client interfaces, not assertions of online state.
     return {"reply": (
-        "**Forge — software engineering execution.** Read-only client interfaces: GET /api/v1/analytics/summary (aggregate task statistics), GET /api/v1/tasks (task records). These do not build or deploy software.\n"
+        "**Forge — software engineering execution.** Read-only client interfaces: GET /api/v1/analytics/summary (aggregate task statistics), GET /api/v1/tasks/stored-summary (bounded metadata-only task records; dedicated Forge service credential). These do not build or deploy software.\n"
         "**Sentinel — security oversight and posture.** Read-only client interfaces: GET /api/v1/friday/posture (security posture), GET /api/v1/findings (recorded findings). These do not apply changes or grant approvals.\n"
         "**Cortex — decision and web-property oversight.** Read-only client interfaces: GET /v1/friday/health_summary (authorized historical event and audit counts; current uptime, incidents and liveness are unknown), GET /v1/friday/properties (governed property records). These do not execute decisions.\n"
         "This is a description of FRIDAY's existing client contracts in fleet_client.py; no peer was invoked and live connectivity or returned results are not verified."

@@ -318,76 +318,107 @@ async def test_inference_catalogue_distinguishes_configured_observed_current(mon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("case", ["degraded", "unknown_provider", "unavailable", "null", "missing", "malformed", "secret_label", "future", "naive", "stale_running", "unsupported_worker"])
+@pytest.mark.parametrize("case", ["degraded", "unavailable", "not_recorded", "unverified", "stale_running",
+    "empty", "future", "naive", "postdates_summary", "bad_envelope_time", "future_envelope", "legacy",
+    "raw_field", "unsupported_worker", "secret_id", "bad_state", "archived", "duplicate", "overflow",
+    "bad_scope", "complete_inventory", "live_proof", "bad_limit", "missing_field", "bad_degradation",
+    "contradictory_timestamp", "missing_key", "short_key", "outage"])
 async def test_forge_list_distinguishes_stored_lifecycle_and_provider_evidence(monkeypatch, case):
     now = datetime.now(timezone.utc)
-    row = {"id": "fixture-task", "goal": "Do not echo this task goal", "state": "COMPLETED",
-           "progress_percentage": 100, "project_type": "default", "priority": "normal",
-           "created_at": (now - timedelta(days=1)).isoformat(), "updated_at": now.isoformat(),
-           "archived": False, "provider_stamp": {"provider": "mock/direct", "providers": ["mock/direct"],
-                                                 "generation_degraded": True}}
-    if case == "unknown_provider":
-        row["provider_stamp"].update(provider="unknown", providers=["unknown"])
-    elif case == "unavailable":
-        row["provider_stamp"] = {"provider": None, "providers": [], "generation_degraded": None,
-                                 "verification_status": "unavailable"}
-    elif case == "null":
-        row["provider_stamp"] = None
-    elif case == "missing":
-        row.pop("provider_stamp")
-    elif case == "malformed":
-        row["provider_stamp"]["providers"] = ["wrong-provider"]
-    elif case == "secret_label":
-        row["provider_stamp"].update(provider="sk-ABCDEFGHIJKLMNOPQRST", providers=["sk-ABCDEFGHIJKLMNOPQRST"])
+    row = {"id": "fixture-task", "state": "COMPLETED", "archived": False,
+           "updated_at": (now-timedelta(minutes=1)).isoformat(), "timestamp_status": "recorded",
+           "provider_degradation_status": "recorded"}
+    payload = {"evidence_scope": "bounded_stored_task_lifecycle", "source": "stored_task_records",
+        "observed_at": now.isoformat(), "limit": 5, "complete_inventory": False,
+        "live_execution_verified": False, "records": [row]}
+    if case in {"unavailable", "not_recorded"}:
+        row["provider_degradation_status"] = case
+    elif case == "unverified":
+        row.update(timestamp_status="unverified", updated_at=None)
+    elif case == "stale_running":
+        row.update(state="RUNNING", updated_at=(now-timedelta(days=2)).isoformat(), provider_degradation_status="not_applicable")
+    elif case == "empty":
+        payload["records"] = []
     elif case == "future":
-        row["updated_at"] = (now + timedelta(days=1)).isoformat()
+        row["updated_at"] = (now+timedelta(days=1)).isoformat()
     elif case == "naive":
         row["updated_at"] = now.replace(tzinfo=None).isoformat()
-    elif case in {"stale_running", "unsupported_worker"}:
-        row.update(state="RUNNING", updated_at=(now - timedelta(days=2)).isoformat(), provider_stamp=None)
-        if case == "unsupported_worker":
-            row.update(worker_observation="local_runner_active",
-                       worker_observation_scope="this_process_only",
-                       worker_observed_at=(now + timedelta(days=1)).isoformat(),
-                       execution_evidence={"state": "executing", "source": "process_local_execution_registry"})
+    elif case == "postdates_summary":
+        payload["observed_at"] = (now-timedelta(hours=1)).isoformat()
+    elif case == "bad_envelope_time":
+        payload["observed_at"] = now.replace(tzinfo=None).isoformat()
+    elif case == "future_envelope":
+        payload["observed_at"] = (now+timedelta(days=1)).isoformat()
+    elif case == "legacy":
+        payload = [{"id":"fixture-task", "state":"COMPLETED", "goal":"Do not echo this task goal"}]
+    elif case == "raw_field":
+        row["goal"] = "Do not echo this task goal"
+    elif case == "unsupported_worker":
+        row["worker_observation"] = "local runner active"
+    elif case == "secret_id":
+        row["id"] = "sk-ABCDEFGHIJKLMNOPQRST"
+    elif case == "bad_state":
+        row["state"] = "VERIFIED_SUCCESS"
+    elif case == "archived":
+        row["archived"] = True
+    elif case == "duplicate":
+        payload["records"] = [row, row]
+    elif case == "overflow":
+        payload["records"] = [{**row, "id":f"task-{i}"} for i in range(6)]
+    elif case == "bad_scope":
+        payload["evidence_scope"] = "live"
+    elif case == "complete_inventory":
+        payload["complete_inventory"] = True
+    elif case == "live_proof":
+        payload["live_execution_verified"] = True
+    elif case == "bad_limit":
+        payload["limit"] = True
+    elif case == "missing_field":
+        row.pop("provider_degradation_status")
+    elif case == "bad_degradation":
+        row["provider_degradation_status"] = "not_applicable"
+    elif case == "contradictory_timestamp":
+        row["timestamp_status"] = "unverified"
     calls = []
+    key = "synthetic-forge-service-key-only-123456789"
     def handler(req):
         calls.append((req.method, req.url.path))
-        assert req.url.params.get("limit") == "5"
-        assert req.url.params.get("include_archived") == "false"
-        return httpx.Response(200, json=[row])
+        assert dict(req.url.params) == {"limit":"5"}
+        assert req.headers["Authorization"] == "Bearer "+key
+        return httpx.Response(404 if case == "outage" else 200, json=payload)
     real = httpx.AsyncClient
     monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
-    fleet = SimpleNamespace(forge_url="https://forge.invalid", forge_key="fixture")
+    fleet = SimpleNamespace(forge_url="https://forge.invalid",
+                            forge_key="" if case=="missing_key" else "fixture" if case=="short_key" else key)
     result = await execute_discovered_read_plan(fleet, {"operations": [op("forge.stored_tasks")]}, owner_read_authorized=True)
-    assert calls == [("GET", "/api/v1/tasks")]
+    assert calls == ([] if case in {"missing_key","short_key"} else [("GET", "/api/v1/tasks/stored-summary")])
     reply = result["reply"]
-    assert "Do not echo" not in reply
-    assert "live worker and progress unverified" in reply
-    assert "stored " + row["state"] in reply
-    assert "sk-ABCDEFGHIJKLMNOPQRST" not in reply
-    if case in {"malformed", "secret_label", "future", "naive"}:
-        assert result["metadata"]["confirmed_read_count"] == 0
-        assert result["metadata"]["agent_results"]["forge.stored_tasks"]["partial_evidence"]
-        if case in {"future", "naive"}:
+    assert "Do not echo" not in reply and key not in reply
+    assert "sk-ABCDEFGHIJKLMNOPQRST" not in reply and "local runner active" not in reply
+    complete = {"degraded", "not_recorded", "stale_running", "empty"}
+    partial = {"unavailable", "unverified"}
+    assert result["metadata"]["confirmed_read_count"] == int(case in complete)
+    assert result["metadata"]["agent_results"]["forge.stored_tasks"]["partial_evidence"] == (case in partial)
+    if case in complete | partial:
+        assert "not a complete inventory or live execution proof" in reply
+        if case != "empty":
+            assert "live worker and progress unverified" in reply
+        if case == "degraded":
+            assert "generation degradation recorded" in reply
+            assert "not proof of artifact quality or successful real execution" in reply
+        elif case == "not_recorded":
+            assert "not independently verified" in reply
+        elif case == "unavailable":
+            assert "not a verified clean build" in reply
+        elif case == "unverified":
             assert "timestamp unverified" in reply
-        else:
-            assert "provider labels are unverified" in reply
+        elif case == "stale_running":
+            assert "historical; older than 24h" in reply
+        elif case == "empty":
+            assert "No records were returned by this bounded read" in reply
     else:
-        assert result["metadata"]["confirmed_read_count"] == 1
-    if case == "degraded":
-        assert "generation degradation recorded (provider labels: mock/direct)" in reply
-        assert "not proof of artifact quality or successful real execution" in reply
-    elif case == "unknown_provider":
-        assert "provider labels: unknown" in reply
-    elif case == "unavailable":
-        assert "evidence unavailable; not a verified clean build" in reply
-    elif case in {"null", "missing"}:
-        assert "No degraded provider stamp returned" in reply
-        assert "not independently verified" in reply
-    elif case == "unsupported_worker":
-        assert "Unsupported worker fields were not used as proof" in reply
-        assert "local runner active" not in reply
+        assert "No new task was dispatched" in reply
+        assert "Task fixture-task" not in reply
 
 
 def _vyralx_producer_fixture(now):

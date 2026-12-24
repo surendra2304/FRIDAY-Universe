@@ -298,12 +298,11 @@ def test_real_chat_forge_completed_mock_is_not_successful_real_execution():
             }), tool_calls=[])
     def handler(req):
         calls.append((req.method, req.url.path))
-        return httpx.Response(200, json=[{"id": "fixture-task", "state": "COMPLETED",
-                                         "goal": "Synthetic task not for output", "progress_percentage": 100,
-                                         "created_at": now, "updated_at": now, "archived": False,
-                                         "provider_stamp": {"provider": "mock/direct", "providers": ["mock/direct"],
-                                                            "generation_degraded": True}}])
-    fleet = SimpleNamespace(forge_url="https://forge.invalid", forge_key="fixture")
+        return httpx.Response(200, json={"evidence_scope":"bounded_stored_task_lifecycle",
+            "source":"stored_task_records","observed_at":now,"limit":5,"complete_inventory":False,
+            "live_execution_verified":False,"records":[{"id":"fixture-task","state":"COMPLETED",
+                "archived":False,"updated_at":now,"timestamp_status":"recorded","provider_degradation_status":"recorded"}]})
+    fleet = SimpleNamespace(forge_url="https://forge.invalid", forge_key="synthetic-forge-service-key-only-123456789")
     control = server._require_control_access
     server.app.dependency_overrides[control] = lambda: None
     try:
@@ -322,9 +321,10 @@ def test_real_chat_forge_completed_mock_is_not_successful_real_execution():
         assert body["metadata"]["confirmed_read_count"] == 1
         assert body["metadata"]["action_authorized"] is False
         assert "stored COMPLETED" in body["reply"]
-        assert "provider labels: mock/direct" in body["reply"]
+        assert "Stored generation degradation recorded" in body["reply"]
+        assert "not a complete inventory or live execution proof" in body["reply"]
         assert "not proof of artifact quality or successful real execution" in body["reply"]
-        assert calls == [("GET", "/api/v1/tasks")]
+        assert calls == [("GET", "/api/v1/tasks/stored-summary")]
     finally:
         server.app.dependency_overrides.pop(control, None)
 

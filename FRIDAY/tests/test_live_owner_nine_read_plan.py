@@ -37,7 +37,7 @@ def payload(peer):
         "vyralx": [{"youtube_video_id":"one","view_count":5,"like_count":2,"comment_count":0,"fetched_at":now}],
         "intelx": {"status":"ok","fresh_research":False,"run_id":"r1","objective":"Fixture research","completed_at":now,"findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"source_id":"src","title":"Fixture","url":"https://example.invalid/source"}]}],"sources":[{"id":"src","title":"Fixture","url":"https://example.invalid/source"}]},
         "futuris": {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],"forecast":{"forecast_id":"f1","target":"fixture","as_of":now,"status":"active","evidence_class":"synthetic","data_status":"recorded","evidence_class_recorded":True,"prediction":3,"range_lower":2,"range_upper":4,"probability":0.75,"horizon_seconds":3600,"expires_at":(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat()},"resolution":{"status":"pending"},"evaluation":{"status":"not_evaluated"}},
-        "forge": [{"id":"t1","state":"COMPLETED","updated_at":now,"goal":"raw goal must not leak"}],
+        "forge": {"evidence_scope":"bounded_stored_task_lifecycle","source":"stored_task_records","observed_at":now,"limit":5,"complete_inventory":False,"live_execution_verified":False,"records":[{"id":"t1","state":"COMPLETED","archived":False,"updated_at":now,"timestamp_status":"recorded","provider_degradation_status":"not_recorded"}]},
         "sentinel": {"status":"open","source":"oracle","count":1,"assessment_run":False,"observed_at":now,"task_id":None,"severity":None},
         "cortex": {"evidence_scope":"registry_only","total_properties":1,"properties":[{"property_id":"p1","name":"fixture site","registry_source":"placeholder_seed","target_environment":"demo","approval_policy":{"secret":"do not leak"}}]},
     }[peer]
@@ -46,6 +46,7 @@ def payload(peer):
 class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.fleet = SimpleNamespace(**{p+"_url":f"https://{p}.invalid" for p in PROMPTS},**{p+"_key":"test-key" for p in PROMPTS})
+        self.fleet.forge_key = "synthetic-forge-service-key-only-123456789"
         self.fleet.intelx_owner_read_key = "test-key"
         self.fleet.futuris_owner_read_key = "dedicated-fixture"
         self.calls = []
@@ -76,7 +77,7 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
     async def test_individual_actual_get_contracts_and_evidence(self):
         expected = {"inference":"alpha, beta","memora":"deployment runbook fixture","stratex":"123.45",
                     "vyralx":"5 views","intelx":"https://example.invalid/source","futuris":"Resolution: pending",
-                    "forge":"Task t1: COMPLETED","sentinel":"1 stored open finding(s)","cortex":"fixture site"}
+                    "forge":"Task t1: stored COMPLETED","sentinel":"1 stored open finding(s)","cortex":"fixture site"}
         for peer, prompt in PROMPTS.items():
             with self.transport():
                 plan=reads.match_read_plan(prompt)
