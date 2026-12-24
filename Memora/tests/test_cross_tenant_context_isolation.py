@@ -153,3 +153,49 @@ def test_policy_is_evaluated_against_the_right_tenant_actor(two_tenants):
     )
     assert hits[0].record.tenant_id == "globex"
     assert sentinel.id != globex.id
+
+
+@pytest.mark.parametrize("query, expected", [("deploy?", True), (" deploy", True), ("the?", False), ("?!", False), ("deploy", True)])
+def test_predictive_prefetch_ignores_empty_boundary_token(test_db, monkeypatch, query, expected):
+    actor = IdentityService.register_agent(test_db, "forge", tenant_id="acme")
+
+    def add(text, importance):
+        result = MemoryWriteService.execute_pipeline(
+            test_db, caller_name="forge", tenant_id="acme", content_text=text,
+            memory_type=MemoryType.EXPERIENCE, importance=importance,
+        )
+        return result.record
+
+    unrelated = add("buy apples.", 0.4)
+    relevant = add("deploy safely.", 0.4)
+    critical = add("inspect safeguards.", 0.95)
+    monkeypatch.setattr(builder_module.SearchService, "hybrid_search", lambda **kwargs: [])
+    bundle = ContextBuilderService.build_context_bundle(
+        test_db, agent_id_or_name=actor.id, task_query=query,
+        tenant_id="acme", token_budget=4000,
+    )
+    ids = {m["id"] for m in bundle.memories}
+    assert unrelated.id not in ids
+    assert (relevant.id in ids) is expected
+    assert critical.id in ids
+
+
+@pytest.mark.parametrize("weight, limit, expected_calls", [(0.0, 10, 0), (0.5, 10, 1), (0.5, 0, 0)])
+def test_disabled_vector_leg_never_attempts_embedding(two_tenants, monkeypatch, weight, limit, expected_calls):
+    from core.memory import search_service as module
+    db, acme, _globex = two_tenants
+    config = dict(module.get_retrieval_config())
+    config["lexical_fast_lane"] = False
+    monkeypatch.setattr(module, "get_retrieval_config", lambda: config)
+    calls = []
+    def unavailable(query):
+        calls.append(query)
+        raise RuntimeError("synthetic embedding outage")
+    monkeypatch.setattr(module.EmbeddingGenerator, "generate_embedding", unavailable)
+    hits = SearchService.hybrid_search(db, query_text=SECRET_TEXT, actor_name=acme.name, tenant_id="acme", vector_weight=weight, limit=limit)
+    assert len(calls) == expected_calls
+    if limit:
+        assert hits and all(hit.record.tenant_id == "acme" for hit in hits)
+        assert all(hit.semantic_score == 0.0 for hit in hits)
+    else:
+        assert hits == []
