@@ -37,13 +37,18 @@ class ArtifactStore:
         self._metadata: dict[str, ArtifactMetadata] = {}
 
     def _confined(self, name: str) -> Optional[Path]:
+        if not isinstance(name, str) or not name.strip() \
+                or name.strip() in (".", "./"):
+            return None
+        root = self.root.resolve()
         candidate = (self.root / name).resolve()
-        if self.root.resolve() not in candidate.parents \
-                and candidate != self.root.resolve():
+        if candidate == root or root not in candidate.parents:
             return None
         return candidate
 
     def store(self, name: str, content: bytes) -> dict[str, Any]:
+        if not isinstance(content, (bytes, bytearray)):
+            return {"stored": False, "reason": "invalid_content"}
         path = self._confined(name)
         if path is None:
             return {"stored": False, "reason": "out_of_root"}
