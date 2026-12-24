@@ -9,6 +9,13 @@ from typing import Awaitable, Callable, Generic, TypeVar
 T = TypeVar("T")
 
 
+def _finite(value) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
 class BatcherShutdownTimeout(RuntimeError):
     """UTP-054: typed terminal outcome when drain exceeds its budget.
 
@@ -40,7 +47,7 @@ class MicroBatcher(Generic[T]):
         if (
             isinstance(max_wait_ms, bool)
             or not isinstance(max_wait_ms, (int, float))
-            or not math.isfinite(max_wait_ms)
+            or not _finite(max_wait_ms)
             or max_wait_ms < 0
         ):
             raise ValueError("max_wait_ms must be a finite non-negative number")
