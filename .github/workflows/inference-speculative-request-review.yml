@@ -1,0 +1,22 @@
+name: Inference speculative request isolation review
+on:
+  push:
+    branches: [dot/inference-speculative-request-isolation-20261224]
+permissions:
+  contents: read
+jobs:
+  synthetic-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Actual typed synthetic requests and inherited cancellation checks
+        working-directory: Inference
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+          python -m pytest -o addopts='' -q --disable-socket --allow-unix-socket tests/test_speculative_race_drain.py tests/test_speculative_request_isolation.py

@@ -3,6 +3,8 @@ import ast
 import asyncio
 import logging
 import gc
+import math
+from copy import deepcopy
 import time
 import unittest
 from pathlib import Path
@@ -23,7 +25,10 @@ def _method(source):
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ModelGateway")
     method = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "execute_speculative")
     ns = {
-        "asyncio": asyncio, "time": time, "logger": logging.getLogger(__name__),
+        "asyncio": asyncio, "time": time, "math": math, "deepcopy": deepcopy,
+        "logger": logging.getLogger(__name__),
+        "_request_timeout_budget": lambda request: float(request.extra_params.get("timeout", 60)),
+        "ProviderTimeoutError": TimeoutError,
         "ProviderRequest": object, "ProviderResponse": object,
         "GatewayError": GatewayError, "TemporaryUnavailableError": TemporaryUnavailableError,
         "_is_empty_completion": lambda resp: not resp.content,
@@ -157,10 +162,12 @@ class SpeculativeDrainTests(unittest.IsolatedAsyncioTestCase):
     async def test_single_provider_passthrough(self):
         async def execute(provider, request, **kwargs):
             self.assertEqual(provider, "only")
-            self.assertEqual(request.extra_params["timeout"], 3)
+            self.assertGreater(request.extra_params["timeout"], 0)
+            self.assertLessEqual(request.extra_params["timeout"], 3)
             return response("single")
 
         gateway, req = self.setup_gateway(execute)
         result = await race(gateway, ["only"], req, timeout=3)
         self.assertEqual(result.content, "single")
         self.assertIsNone(result.raw_response)
+        self.assertEqual(req.extra_params, {})
