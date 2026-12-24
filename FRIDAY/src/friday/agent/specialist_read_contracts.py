@@ -31,7 +31,7 @@ _CAPABILITIES = (
     ReadCapability("vyralx.publish_evidence", "vyralx", "Read stored publish ledger and channel evidence; latest Short may remain unavailable.", include_latest=True),
     ReadCapability("intelx.latest_report", "intelx", "Retrieve latest completed stored research with findings and source evidence."),
     ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting."),
-    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task records and worker observation evidence."),
+    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success."),
     ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment."),
     ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof."),
 )

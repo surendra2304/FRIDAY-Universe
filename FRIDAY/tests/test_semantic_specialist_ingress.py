@@ -264,3 +264,48 @@ def test_real_chat_current_inference_models_never_claims_live_serving():
         assert calls == [("GET", "/v1/models")]
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_real_chat_forge_completed_mock_is_not_successful_real_execution():
+    from datetime import datetime, timezone
+    from friday.api import server
+    now = datetime.now(timezone.utc).isoformat()
+    calls = []
+    real = httpx.AsyncClient
+    class ForgePlan:
+        def generate(self, messages, tools):
+            assert tools == []
+            return SimpleNamespace(content=json.dumps({
+                "disposition": "read", "operations": [{"capability_id": "forge.stored_tasks", "arguments": {}}],
+            }), tool_calls=[])
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        return httpx.Response(200, json=[{"id": "fixture-task", "state": "COMPLETED",
+                                         "goal": "Synthetic task not for output", "progress_percentage": 100,
+                                         "created_at": now, "updated_at": now, "archived": False,
+                                         "provider_stamp": {"provider": "mock/direct", "providers": ["mock/direct"],
+                                                            "generation_degraded": True}}])
+    fleet = SimpleNamespace(forge_url="https://forge.invalid", forge_key="fixture")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=ForgePlan())), \
+             patch.object(server, "fleet_client", fleet), \
+             patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+            r = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                            json={"message": "Has Forge completed its latest task?"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["metadata"]["confirmed_read_count"] == 1
+        assert body["metadata"]["action_authorized"] is False
+        assert "stored COMPLETED" in body["reply"]
+        assert "provider labels: mock/direct" in body["reply"]
+        assert "not proof of artifact quality or successful real execution" in body["reply"]
+        assert calls == [("GET", "/api/v1/tasks")]
+    finally:
+        server.app.dependency_overrides.pop(control, None)

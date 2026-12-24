@@ -259,3 +259,76 @@ async def test_inference_catalogue_distinguishes_configured_observed_current(mon
             assert "fixture-a at " + evidence["observed_at"] in reply
             assert "fixture-b at " not in reply
             assert "past 6 hour(s)" in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["degraded", "unknown_provider", "unavailable", "null", "missing", "malformed", "secret_label", "future", "naive", "stale_running", "unsupported_worker"])
+async def test_forge_list_distinguishes_stored_lifecycle_and_provider_evidence(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    row = {"id": "fixture-task", "goal": "Do not echo this task goal", "state": "COMPLETED",
+           "progress_percentage": 100, "project_type": "default", "priority": "normal",
+           "created_at": (now - timedelta(days=1)).isoformat(), "updated_at": now.isoformat(),
+           "archived": False, "provider_stamp": {"provider": "mock/direct", "providers": ["mock/direct"],
+                                                 "generation_degraded": True}}
+    if case == "unknown_provider":
+        row["provider_stamp"].update(provider="unknown", providers=["unknown"])
+    elif case == "unavailable":
+        row["provider_stamp"] = {"provider": None, "providers": [], "generation_degraded": None,
+                                 "verification_status": "unavailable"}
+    elif case == "null":
+        row["provider_stamp"] = None
+    elif case == "missing":
+        row.pop("provider_stamp")
+    elif case == "malformed":
+        row["provider_stamp"]["providers"] = ["wrong-provider"]
+    elif case == "secret_label":
+        row["provider_stamp"].update(provider="sk-ABCDEFGHIJKLMNOPQRST", providers=["sk-ABCDEFGHIJKLMNOPQRST"])
+    elif case == "future":
+        row["updated_at"] = (now + timedelta(days=1)).isoformat()
+    elif case == "naive":
+        row["updated_at"] = now.replace(tzinfo=None).isoformat()
+    elif case in {"stale_running", "unsupported_worker"}:
+        row.update(state="RUNNING", updated_at=(now - timedelta(days=2)).isoformat(), provider_stamp=None)
+        if case == "unsupported_worker":
+            row.update(worker_observation="local_runner_active",
+                       worker_observation_scope="this_process_only",
+                       worker_observed_at=(now + timedelta(days=1)).isoformat(),
+                       execution_evidence={"state": "executing", "source": "process_local_execution_registry"})
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert req.url.params.get("limit") == "5"
+        assert req.url.params.get("include_archived") == "false"
+        return httpx.Response(200, json=[row])
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(forge_url="https://forge.invalid", forge_key="fixture")
+    result = await execute_discovered_read_plan(fleet, {"operations": [op("forge.stored_tasks")]}, owner_read_authorized=True)
+    assert calls == [("GET", "/api/v1/tasks")]
+    reply = result["reply"]
+    assert "Do not echo" not in reply
+    assert "live worker and progress unverified" in reply
+    assert "stored " + row["state"] in reply
+    assert "sk-ABCDEFGHIJKLMNOPQRST" not in reply
+    if case in {"malformed", "secret_label", "future", "naive"}:
+        assert result["metadata"]["confirmed_read_count"] == 0
+        assert result["metadata"]["agent_results"]["forge.stored_tasks"]["partial_evidence"]
+        if case in {"future", "naive"}:
+            assert "timestamp unverified" in reply
+        else:
+            assert "provider labels are unverified" in reply
+    else:
+        assert result["metadata"]["confirmed_read_count"] == 1
+    if case == "degraded":
+        assert "generation degradation recorded (provider labels: mock/direct)" in reply
+        assert "not proof of artifact quality or successful real execution" in reply
+    elif case == "unknown_provider":
+        assert "provider labels: unknown" in reply
+    elif case == "unavailable":
+        assert "evidence unavailable; not a verified clean build" in reply
+    elif case in {"null", "missing"}:
+        assert "No degraded provider stamp returned" in reply
+        assert "not independently verified" in reply
+    elif case == "unsupported_worker":
+        assert "Unsupported worker fields were not used as proof" in reply
+        assert "local runner active" not in reply

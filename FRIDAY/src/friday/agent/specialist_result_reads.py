@@ -576,24 +576,61 @@ async def _forge(client, base, headers):
     if not rows:
         return "Forge returned an empty stored task list; no new engineering task was created."
     lines = []
+    partial = False
+    now = datetime.now(timezone.utc)
+    states = {"PENDING", "READY", "RUNNING", "BLOCKED", "FAILED", "VERIFYING", "COMPLETED", "CANCELLED"}
+    seen_ids = set()
     for row in rows:
-        if not isinstance(row, dict):
-            raise ReadError("invalid stored task record")
+        if not isinstance(row, dict) or row.get("archived") is True:
+            raise ReadError("invalid or archived stored task record")
         ident = _id(row.get("id"))
         state = row.get("state")
-        if not isinstance(state, str) or not re.fullmatch(r"[A-Za-z_]{1,40}", state):
-            raise ReadError("stored task state missing")
-        # IDs/state/provenance are retained; raw code, workspace paths,
-        # task prompts and artifacts are not echoed.
-        observation = row.get("worker_observation")
-        if (observation in {"local_runner_active","local_runner_waiting","stored_active_unverified","no_local_runner_observed"}
-                and row.get("worker_observation_scope") == "this_process_only"):
-            seen = _time(row.get("worker_observed_at"))
-            scope = f"{observation.replace('_',' ')} in this process only at {seen.isoformat()}"
-        else:
-            scope = "live worker unverified (stored state is not execution evidence)"
-        lines.append(f"- Task {ident}: {state}, updated {_display_value(row.get('updated_at'))}; {scope}.")
-    return "Forge stored task records (up to five, no new task):\n" + "\n".join(lines)
+        if not isinstance(state, str) or state not in states or ident in seen_ids:
+            raise ReadError("stored task state or identifier invalid")
+        seen_ids.add(ident)
+        # A lifecycle timestamp is historical, not a heartbeat. A future or
+        # timezone-less value never becomes evidence of current execution.
+        try:
+            at = _strict_observation_time(row.get("updated_at"))
+            if at > now:
+                raise ReadError("future update timestamp")
+            updated = at.isoformat()
+        except (ReadError, ValueError, TypeError, OverflowError):
+            updated = "timestamp unverified"
+            partial = True
+        # Only the detail/queue routes of the reviewed Forge implementation
+        # have process-local execution evidence. This bounded list has none.
+        line = f"- Task {ident}: stored {state}, updated {updated}; live worker and progress unverified (stored state is not execution evidence)."
+        if any(key in row for key in ("worker_observation", "worker_observed_at", "worker_observation_scope", "execution_evidence")):
+            line += " Unsupported worker fields were not used as proof."
+        if state == "COMPLETED":
+            stamp = row.get("provider_stamp")
+            if stamp is None:
+                line += " No degraded provider stamp returned; artifact quality or successful real execution is not independently verified."
+            elif (isinstance(stamp, dict) and stamp.get("verification_status") == "unavailable"
+                  and stamp.get("generation_degraded") is None and stamp.get("provider") is None
+                  and stamp.get("providers") == []):
+                line += " Stored provider-degradation evidence unavailable; not a verified clean build."
+            elif isinstance(stamp, dict) and stamp.get("generation_degraded") is True:
+                labels = stamp.get("providers")
+                if (not isinstance(labels, list) or not 1 <= len(labels) <= 16
+                        or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,64}", v)
+                               or _SECRET_INTENT.search(v) or _SECRET_LITERAL.search(v) for v in labels)
+                        or len(set(labels)) != len(labels) or stamp.get("provider") != labels[0]
+                        or "verification_status" in stamp):
+                    line += " Peer reports generation degradation, but provider labels are unverified."
+                    partial = True
+                else:
+                    rendered = ", ".join(_safe_text(v, 64) for v in labels)
+                    line += f" Stored generation degradation recorded (provider labels: {rendered}); completed lifecycle is not proof of artifact quality or successful real execution."
+            else:
+                line += " Provider-degradation evidence malformed; not a verified clean build."
+                partial = True
+        lines.append(line)
+    answer = "Forge stored task records (up to five, no new task):\n" + "\n".join(lines)
+    if partial:
+        raise PartialRead(answer)
+    return answer
 
 
 async def _sentinel(client, base, headers):
