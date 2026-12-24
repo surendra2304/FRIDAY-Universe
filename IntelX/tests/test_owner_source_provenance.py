@@ -12,7 +12,7 @@ def fixture(quote="Revenue changed -5 percent.", text=None):
     claim={"id":"c","source_id":"s","document_id":"d","chunk_id":"ch",
            "text":text or quote,"quote":quote,"span_start":0,"span_end":len(quote),
            "origin":"EXTRACTED","status":"ACTIVE"}
-    return (claim, {"id":"s","retrieved_at":"fixture"}, {"id":"d","source_id":"s","text":quote+" tail"},
+    return (claim, {"id":"s","retrieved_at":"2020-01-01T00:00:00Z"}, {"id":"d","source_id":"s","text":quote+" tail"},
             {"id":"ch","document_id":"d","start_char":0,"end_char":len(quote),"text":quote})
 
 

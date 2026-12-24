@@ -541,3 +541,37 @@ def test_pure_latest_response_normalizes_utc_wire_timestamps_and_score_identity(
             ("forecast","as_of"),("forecast","expires_at"),("resolution","resolved_at"),("evaluation","scored_at")))
         bad = dict(row, scored_at=storage_stamp(current+timedelta(hours=1)))
         assert latest_forecast._response(bad, False, now=current).evaluation.status == "inconsistent"
+
+
+def test_latest_forecast_horizon_matches_expiry_and_withholds_inconsistent_score(monkeypatch):
+    cases = ("consistent", "horizon_short", "horizon_long", "expiry_short", "expiry_long")
+    for case in cases:
+        def seed(session):
+            f = forecast(session, state="resolved")
+            o = outcome(session, f, actual=2.0)
+            s = score(session, f, o)
+            # Mutate both forecast and the score's copied timing consistently;
+            # matching stored copies cannot establish an impossible horizon.
+            if case in {"horizon_short", "horizon_long"}:
+                f.horizon = timedelta(hours=1 if case == "horizon_short" else 48)
+                s.horizon_seconds = f.horizon.total_seconds()
+            elif case in {"expiry_short", "expiry_long"}:
+                f.expires_at = f.as_of + timedelta(hours=1 if case == "expiry_short" else 48)
+                s.expires_at = f.expires_at
+            return str(f.forecast_id)
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, ident):
+            response = _call(fetch)
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["forecast"]["forecast_id"] == ident
+            assert body["prediction_is_not_authorization"] is True
+            assert body["executable_commands"] == []
+            assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
+            if case == "consistent":
+                assert body["forecast"]["data_status"] == "recorded"
+                assert body["evaluation"]["status"] == "recorded"
+            else:
+                assert body["forecast"]["data_status"] == "inconsistent", case
+                assert body["evaluation"]["status"] == "inconsistent", case
+                assert body["evaluation"]["score_id"] is None
+                assert body["evaluation"]["abs_error"] is None
