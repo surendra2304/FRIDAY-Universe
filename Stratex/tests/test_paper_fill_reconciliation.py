@@ -284,3 +284,128 @@ def test_exit_fill_without_fresh_reference_is_not_false_reconciled():
 
     assert result["reconciled"] is False
     assert result["reconciliation_reason"] == "no fresh reference price"
+
+
+@pytest.mark.parametrize("fill_price,reference_price,reason", [
+    (100.0, -100.0, "invalid_reference_price"),
+    (-100.0, 100.0, "invalid_fill_price"),
+    (-100.0, -100.0, "invalid_fill_price"),
+    (0.0, 0.001, "invalid_fill_price"),
+    (100.0, 0.0, "invalid_reference_price"),
+    (True, 1.0, "missing_fill_price"),
+    (1.0, True, "no fresh reference price"),
+    (float("inf"), 100.0, "missing_fill_price"),
+    (100.0, float("nan"), "no fresh reference price"),
+    (10 ** 1000, 100.0, "missing_fill_price"),
+    (1e308, 1e-308, "invalid_price_difference"),
+])
+def test_invalid_paper_prices_never_reconcile(fill_price, reference_price, reason):
+    fill = {"fill_id": "invalid-price-fixture", "fill_price": fill_price, "fill_time": 1000.0}
+    report = reconcile_paper_fills([fill], reference_prices={"invalid-price-fixture": (reference_price, 1000.0)})
+    assert report["status"] == "unreconciled_fills_present"
+    assert report["reconciled"] == 0 and report["unreconciled"] == 1
+    assert report["fills"][0]["reconciliation_reason"] == reason
+    assert report["fills"][0]["price_difference_bps"] is None
+    assert report["average_price_difference_bps"] == 0.0
+
+
+@pytest.mark.parametrize("tolerance_bps,stale_seconds", [
+    (-1.0, 300.0), (float("inf"), 300.0), (True, 300.0),
+    (20.0, -1.0), (20.0, float("nan")), (20.0, False),
+])
+def test_invalid_reconciliation_settings_never_reconcile(tolerance_bps, stale_seconds):
+    fill = {"fill_id": "settings-fixture", "fill_price": 100.0, "fill_time": 1000.0}
+    report = reconcile_paper_fills(
+        [fill], reference_prices={"settings-fixture": (100.0, 1000.0)},
+        tolerance_bps=tolerance_bps, stale_seconds=stale_seconds,
+    )
+    assert report["status"] == "unreconciled_fills_present"
+    assert report["reconciled"] == 0 and report["unreconciled"] == 1
+    assert report["fills"][0]["reconciliation_reason"] == "invalid_reconciliation_settings"
+    assert report["reconciliation_tolerance_bps"] is None or report["reconciliation_stale_seconds"] is None
+
+
+def test_zero_valid_settings_allow_exact_match_only():
+    fill = {"fill_id": "exact-fixture", "fill_price": 100.0, "fill_time": 1000.0}
+    assert reconcile_fill(fill, reference_price=100.0, reference_time=1000.0,
+                          tolerance_bps=0.0, stale_seconds=0.0)["reconciled"] is True
+    assert reconcile_fill(fill, reference_price=100.0, reference_time=1001.0,
+                          tolerance_bps=0.0, stale_seconds=0.0)["reconciled"] is False
+    assert reconcile_fill(fill, reference_price=101.0, reference_time=1000.0,
+                          tolerance_bps=0.0, stale_seconds=0.0)["reconciled"] is False
+
+
+def test_large_finite_differences_have_finite_batch_average():
+    fills = [{"fill_id": str(i), "fill_price": 1e304, "fill_time": 1000.0} for i in range(3)]
+    report = reconcile_paper_fills(fills, reference_prices={str(i): (1.0, 1000.0) for i in range(3)})
+    assert report["reconciled"] == 0 and report["unreconciled"] == 3
+    assert report["average_price_difference_bps"] == pytest.approx(1e308)
+    assert report["worst_price_difference_bps"] == pytest.approx(1e308)
+
+
+def _evidence_fill(fill_id="fixture", **changes):
+    return dict({"fill_id": fill_id, "fill_price": 100.0, "fill_time": 1000.0,
+                 "reference_price": 100.0, "reference_time": 1000.0}, **changes)
+
+
+def test_duplicate_fill_ids_never_inflate_verified_count():
+    report = reconcile_paper_fills([
+        _evidence_fill("duplicate"), _evidence_fill("duplicate", fill_price=101.0),
+        _evidence_fill("unique")
+    ])
+    assert report["status"] == "unreconciled_fills_present"
+    assert report["total_paper_fills"] == 3
+    assert report["reconciled"] == 1 and report["unreconciled"] == 2
+    assert all(x["reconciliation_reason"] == "duplicate_fill_id"
+               and x["price_difference_bps"] is None for x in report["unreconciled_fills"])
+
+
+@pytest.mark.parametrize("fill_id", [None, "", "  ", " padded ", 123, True, []])
+def test_missing_or_malformed_fill_identity_is_unreconciled(fill_id):
+    report = reconcile_paper_fills([_evidence_fill(fill_id)])
+    assert report["reconciled"] == 0
+    assert report["unreconciled_fills"][0]["reconciliation_reason"] == "invalid_fill_id"
+
+
+@pytest.mark.parametrize("reference,reason", [
+    ((None, None), "no fresh reference price"),
+    ((100.0, None), "no fresh reference price"),
+    ((None, 1000.0), "no fresh reference price"),
+    (None, "invalid_reference_evidence"),
+    ((100.0,), "invalid_reference_evidence"),
+    ("100", "invalid_reference_evidence"),
+])
+def test_explicit_failed_reference_may_not_reuse_stored_evidence(reference, reason):
+    report = reconcile_paper_fills([_evidence_fill()], reference_prices={"fixture": reference})
+    assert report["reconciled"] == 0
+    assert report["unreconciled_fills"][0]["reconciliation_reason"] == reason
+
+
+def test_corrupt_jsonl_entries_are_visible_as_unreconciled(tmp_path):
+    path = tmp_path / "synthetic.jsonl"
+    valid = json.dumps(_evidence_fill("valid"))
+    duplicate_key = valid.replace('"fill_id": "valid"', '"fill_id": "first", "fill_id": "last"')
+    path.write_text("\n".join([valid, "null", "[]", "42", "{", duplicate_key]) + "\n")
+    report = reconcile_paper_fills(path=str(path))
+    assert report["total_paper_fills"] == 6
+    assert report["reconciled"] == 1 and report["unreconciled"] == 5
+    assert all(x["reconciliation_reason"] == "corrupt_fill_record"
+               for x in report["unreconciled_fills"])
+    assert path.read_text().endswith(duplicate_key + "\n")
+
+
+def test_not_paper_and_nonobject_records_cannot_become_verified():
+    report = reconcile_paper_fills([_evidence_fill(paper_only=False), None])
+    assert report["reconciled"] == 0 and report["unreconciled"] == 2
+    assert {x["reconciliation_reason"] for x in report["unreconciled_fills"]} == {
+        "not_paper_fill", "corrupt_fill_record"
+    }
+    rejected = next(x for x in report["unreconciled_fills"]
+                    if x["reconciliation_reason"] == "not_paper_fill")
+    assert rejected["paper_only"] is False
+
+
+def test_valid_explicit_reference_overrides_stored_price_and_time():
+    report = reconcile_paper_fills([_evidence_fill(reference_price=1, reference_time=1)],
+                                   reference_prices={"fixture": (100.0, 1000.0)})
+    assert report["status"] == "ok" and report["reconciled"] == 1
