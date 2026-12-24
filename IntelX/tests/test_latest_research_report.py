@@ -18,21 +18,21 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
     now=datetime.now(timezone.utc)
-    before=now-timedelta(hours=72)
+    chron_before=now-timedelta(hours=72)
     def seed_run(db,id,owner,hours,status=RunStatus.COMPLETED):
-     db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,created_at=before,started_at=before,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
+     db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,created_at=chron_before,started_at=chron_before,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
     def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None,source_text=None,claim_text=None,chunk_end=None,retrieved_at=None,document_at=None,claim_at=None,evidence_at=None):
      text=source_text or "The synthetic benchmark achieved 42 points."
      source="src-"+id;doc="doc-"+id;chunk="chunk-"+id
-     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source",retrieved_at=retrieved_at or before))
-     db.add(Document(id=doc,source_id=source,text=text,created_at=document_at or before))
+     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source",retrieved_at=retrieved_at or chron_before))
+     db.add(Document(id=doc,source_id=source,text=text,created_at=document_at or chron_before))
      end=len(text) if chunk_end is None else chunk_end
      db.add(Chunk(id=chunk,document_id=doc,idx=0,start_char=0,end_char=end,text=text[:end]))
      quote=("forged" if bad_quote else text)
-     db.add(Claim(id=id,run_id=run,source_id=source,document_id=doc,chunk_id=chunk,text=claim_text or text,quote=quote,span_start=0,span_end=len(text),claim_type=ClaimType.FACT,origin=origin,created_by_agent="fixture",created_at=claim_at or before))
-     db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture",created_at=evidence_at or before))
+     db.add(Claim(id=id,run_id=run,source_id=source,document_id=doc,chunk_id=chunk,text=claim_text or text,quote=quote,span_start=0,span_end=len(text),claim_type=ClaimType.FACT,origin=origin,created_by_agent="fixture",created_at=claim_at or chron_before))
+     db.add(Evidence(id="ev-"+id,claim_id=id,source_id=source,document_id=doc,chunk_id=chunk,span_start=0,span_end=len(text),quote=("forged" if bad_evidence else quote),support_type=EvidenceSupportType.SUPPORTS,created_by_run_id=run,created_by_agent="fixture",created_at=evidence_at or chron_before))
     def report(db,run,ids):
-     db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids,created_at=before))
+     db.add(Finding(id="report-"+run,run_id=run,conclusion="Synthetic summary",confidence=0.9,claim_ids_json=ids,created_at=chron_before))
     read_queries=[]
     class AsyncAdapter:
      async def __aenter__(self):self.db=Session(engine);return self
