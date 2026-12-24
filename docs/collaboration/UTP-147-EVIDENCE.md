@@ -1,0 +1,43 @@
+# UTP-147 Evidence — Preserve real source newlines without changing intended literals
+
+Lane: Forge. Claim: hub #4554 comment 8036180623 (Muse 12).
+Branch: `muse12/utp-147-source-newlines` off main
+`cc9f7a29291504e666d53e39cc0b25dbfb30a69c`.
+
+## Pass condition
+
+Actual source parses when repaired and retains intentionally escaped
+literals. Invalid ambiguous source fails honestly without marking
+tests passed.
+
+## Baseline
+
+- `Forge/app/recovery/source_newlines.py` on main: HTTP 404.
+- Existing wholesale unescape in `syntax_repair.py` converts every
+  literal escape (`\n`, `\t`, quotes, backslash) once its corruption
+  threshold trips, including escapes inside string literals that were
+  intended as literals.
+
+## Change
+
+- `Forge/app/recovery/source_newlines.py` — narrow repair: already
+  valid source returned byte-identical; otherwise only literal `\n`
+  outside string literals becomes a real newline, escapes inside
+  single- and triple-quoted strings are kept exactly, existing real
+  newlines preserved, candidate must parse, and invalid/ambiguous
+  source (unterminated string, still unparseable) fails with
+  `source=None`, `parsed=False`, `tests_passed=False`.
+- `Forge/tests/unit/test_utp147_source_newlines.py` — regression
+  tests for byte-identical valid source, structural repair retaining
+  intended `\n`/`\t` literals, real-newline preservation,
+  triple-quoted literals, and honest failure.
+- `.github/workflows/friday-universe-ci.yml` — test added to the
+  explicit Forge tier-1 list in `test-forge`.
+
+## Five states
+
+- implemented: yes (this PR)
+- tested: via CI on this PR
+- merged: no
+- deployed: no
+- production-verified: no
