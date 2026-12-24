@@ -15,9 +15,9 @@ VyralX's deterministic scoring in ``shorts_generator``.
 
 Failure cases handled here, not silently:
 
-* missing BGM — ``select_bgm_track_for_tone`` returns None, so the plan
-  falls back to ``synthesize_ambient_pad_bgm`` and records the fallback
-  instead of failing or rendering silent;
+* missing rights or BGM — metadata planning remains possible, but execution
+  requires a unique owner-reviewed pair of exact local source and existing
+  music assets; never synthesizes or substitutes audio;
 * doubled captions — ``dedupe_cues`` removes exact duplicate cues
   (same start, end and text) and records how many were removed, because
   ``captions.write_srt`` raises on overlapping cues;
@@ -28,10 +28,13 @@ Failure cases handled here, not silently:
 from __future__ import annotations
 
 import math
+import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.services import audio_mixer, captions, renderer, shorts_factory, shorts_generator
+from app.config import get_settings
+from app.services import captions, renderer, shorts_factory, shorts_generator
+from app.services.approved_existing_source import _local_file, _receipt_valid, verified_snapshot
 
 
 class LivePathError(ValueError):
@@ -63,20 +66,44 @@ def dedupe_cues(cues: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], i
     return cleaned, removed
 
 
+def _approved_factory_pair(source_path: str | Path, tone: str, settings):
+    """Resolve exact previously imported source and existing music from the
+    owner-managed factory receipt manifest, never from an unchecked library."""
+    if not isinstance(tone, str) or not tone.strip():
+        return None
+    try:
+        source = _local_file(Path(settings.media_dir), str(source_path))
+        manifest = Path(settings.data_dir) / "approved_factory_exports.json"
+        entries = json.loads(manifest.read_text(encoding="utf-8"))
+        matches = [row for row in entries if isinstance(row, dict)
+                   and row.get("source_path") == str(source)
+                   and row.get("tone") == tone]
+        if len(matches) != 1:
+            return None
+        receipt = matches[0]
+        bed = receipt.get("existing_music_bed")
+        if not _receipt_valid(receipt) or not isinstance(bed, dict) or not _receipt_valid(bed):
+            return None
+        bed_path = _local_file(Path(settings.media_dir), bed["file_path"])
+        return source, receipt["sha256"], bed_path, bed["sha256"]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
 def resolve_bgm(
     tone: str,
     music_dir: Path | str | None = None,
+    *,
+    source_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Resolve a BGM track, or name the ambient-pad fallback.
+    """Metadata plan only; no library guessing, download or generated fallback.
 
-    Returns ``{"bgm_path": <str or None>, "fallback": "ambient_pad" or None}``.
-    A missing library or an empty library is a planned fallback, never a
-    silent render without music and never an exception.
+    `music_dir` remains a compatibility argument, never an authorization.
     """
-    track = audio_mixer.select_bgm_track_for_tone(tone, music_dir)
-    if track is None:
-        return {"bgm_path": None, "fallback": "ambient_pad"}
-    return {"bgm_path": str(track), "fallback": None}
+    pair = _approved_factory_pair(source_path, tone, get_settings()) if source_path else None
+    if pair is None:
+        return {"bgm_path": None, "fallback": "authorization_required"}
+    return {"bgm_path": str(pair[2]), "fallback": None}
 
 
 def clip_subtitles(
@@ -150,8 +177,7 @@ def build_factory_render_plan(
 ) -> dict[str, Any]:
     """Render plan for one ``shorts_factory`` job spec.
 
-    The job's subtitle cues are deduped, BGM is resolved (ambient-pad
-    fallback when the library has nothing), and the plan names the exact
+    The job's subtitle cues are deduped, BGM is resolved only from an authorized imported pair, and the plan names the exact
     ``renderer.render_video`` call. Voiceover is EdgeTTS per the job's
     voice plan; this module does not synthesise it — the plan records
     ``voiceover_path`` as None with ``voiceover_note`` saying so.
@@ -164,7 +190,7 @@ def build_factory_render_plan(
     cues, removed = dedupe_cues(job.get("subtitle_cues") or [])
     if not cues:
         raise LivePathError("factory job has no subtitle cues")
-    bgm = resolve_bgm(tone, music_dir)
+    bgm = resolve_bgm(tone, music_dir, source_path=source_path)
     plan = _base_plan(kind="vyralx.shorts_factory_render_plan",
                       topic=str(job["topic"]), duration=duration)
     plan.update({
@@ -179,6 +205,7 @@ def build_factory_render_plan(
         "voiceover_note": "disabled: VyralX is subtitles-only",
         "bgm_path": bgm["bgm_path"],
         "bgm_fallback": bgm["fallback"],
+        "bgm_tone": tone,
         "mix_plan": job.get("mix_plan"),
         "render": "renderer.render_video",
         "fit_mode": "pad",
@@ -199,8 +226,7 @@ def build_clip_render_plan(
 
     Subtitles come from the transcript's timed words inside the clip
     window. The crop filter comes from the clip's own ``crop`` plan
-    (face-tracked vertical crop). BGM resolves with the ambient-pad
-    fallback when the library has nothing.
+    (face-tracked vertical crop). BGM requires an authorized existing local track.
     """
     if clip.get("publish") is not False:
         raise LivePathError("clip must not publish")
@@ -210,7 +236,7 @@ def build_clip_render_plan(
     end = float(clip["end"])
     duration = float(clip["duration"])
     cues, removed = dedupe_cues(clip_subtitles(timed_words, start, end))
-    bgm = resolve_bgm(tone, music_dir)
+    bgm = resolve_bgm(tone, music_dir, source_path=source_path)
     plan = _base_plan(kind="vyralx.shorts_clip_render_plan",
                       topic=str(clip.get("hook", "short")),
                       duration=duration)
@@ -227,6 +253,7 @@ def build_clip_render_plan(
         "viral_score": clip.get("viral_score"),
         "bgm_path": bgm["bgm_path"],
         "bgm_fallback": bgm["fallback"],
+        "bgm_tone": tone,
         "render": "renderer.render_video",
         "fit_mode": "crop",
     })
@@ -249,14 +276,14 @@ def execute_render_plan(
     the SRT ``subtitles`` filter path needs materially more address
     space than the ``ass`` path (live-trial finding 2026-11-26: SRT
     renders died mid-encode at a 1024MB cap; ASS renders completed).
-    plan's BGM fallback is ``ambient_pad``, a pad is synthesised with
-    ``audio_mixer.synthesize_ambient_pad_bgm`` before rendering.
+    Rights and byte digests of both existing media inputs are revalidated
+    before any subtitle writing or render; no original music is synthesized.
     Renders with ``renderer.render_video`` (preset ``shorts``).
     Returns the render result with the output path. Nothing is uploaded
     and nothing is published by this function.
 
-    ``data_root`` must sit inside the VyralX media directory when the
-    ambient-pad fallback can fire: the renderer refuses BGM outside it.
+    ``data_root`` is retained for API compatibility; authorization is read
+    only from the configured data directory, not caller-selected paths.
     ``max_memory_mb`` / ``cpu_threads`` pass through to the renderer;
     None keeps the fleet settings. (Live-trial finding 2026-11-26: the
     fleet cap RENDER_MAX_MEMORY_MB=320 starves libx264 at 1080x1920 —
@@ -268,38 +295,46 @@ def execute_render_plan(
         raise LivePathError("plan must not publish")
     if plan.get("voiceover_path") or plan.get("narration"):
         raise LivePathError("VyralX render plans must not include narration")
+    if plan.get("bgm_fallback") is not None:
+        raise LivePathError("no synthesized or unauthorized BGM fallback permitted")
+    settings = get_settings()
+    pair = _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings)
+    if pair is None or plan.get("bgm_path") != str(pair[2]):
+        raise LivePathError("source and existing music require exact owner-authorized local export")
+    source, source_digest, bed, bed_digest = pair
     destination = Path(plan["destination"])
     subtitle_file = Path(plan["subtitle_file"])
-    captions.write_srt(plan["subtitle_cues"], subtitle_file)
-    captions.write_ass(plan["subtitle_cues"], subtitle_file.with_suffix(".ass"))
-    bgm_path = plan.get("bgm_path")
-    if plan.get("bgm_fallback") == "ambient_pad":
-        # .m4a, not .wav: synthesize_ambient_pad_bgm encodes AAC, and an
-        # AAC stream inside a WAV container is undecodable downstream
-        # (live-trial finding 2026-11-26: "Decode error rate 1").
-        pad_path = Path(data_root) / "ambient_pad.m4a"
-        audio_mixer.synthesize_ambient_pad_bgm(
-            pad_path, float(plan["duration_seconds"]), "ambient_explainer")
-        bgm_path = str(pad_path)
-    kwargs: dict[str, Any] = {
-        "subtitle_file": subtitle_file,
-        "bgm_path": bgm_path,
-        "voiceover_path": plan.get("voiceover_path"),
-        "fit_mode": plan.get("fit_mode", "pad"),
-        "max_memory_mb": max_memory_mb,
-        "cpu_threads": cpu_threads,
-    }
-    if plan.get("clip_start") is not None:
-        kwargs["trim_start_seconds"] = float(plan["clip_start"])
-        kwargs["trim_end_seconds"] = float(plan["clip_end"])
-    out = renderer.render_video(
-        plan["source_path"], destination, plan["preset"], **kwargs)
+    # Verify both byte streams before any rendering or output work. The
+    # renderer requires BGM below media_dir; snapshots are private there.
+    try:
+        with verified_snapshot(source, source_digest, directory=Path(settings.media_dir)) as source_copy, \
+             verified_snapshot(bed, bed_digest, directory=Path(settings.media_dir)) as bed_copy:
+            captions.write_srt(plan["subtitle_cues"], subtitle_file)
+            captions.write_ass(plan["subtitle_cues"], subtitle_file.with_suffix(".ass"))
+            kwargs: dict[str, Any] = {
+                "subtitle_file": subtitle_file,
+                "bgm_path": str(bed_copy),
+                "voiceover_path": None,
+                "fit_mode": plan.get("fit_mode", "pad"),
+                "max_memory_mb": max_memory_mb,
+                "cpu_threads": cpu_threads,
+            }
+            if plan.get("clip_start") is not None:
+                kwargs["trim_start_seconds"] = float(plan["clip_start"])
+                kwargs["trim_end_seconds"] = float(plan["clip_end"])
+            out = renderer.render_video(
+                str(source_copy), destination, plan["preset"], **kwargs)
+    except (OSError, ValueError) as exc:
+        raise LivePathError(f"authorized local export rejected: {exc}") from exc
+    bgm_path = str(bed)
     return {
         "status": "rendered",
         "output": out,
         "destination": str(destination),
         "subtitle_file": str(subtitle_file),
         "bgm_path": bgm_path,
+        "approved_source_sha256": source_digest,
+        "approved_music_sha256": bed_digest,
         "bgm_fallback": plan.get("bgm_fallback"),
         "duplicated_cues_removed": plan.get("duplicated_cues_removed", 0),
         "publish": False,

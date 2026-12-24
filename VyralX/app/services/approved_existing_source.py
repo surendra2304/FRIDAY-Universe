@@ -116,10 +116,10 @@ def resolve_approved_export(candidate, db, settings) -> ApprovedExport | None:
 
 
 @contextmanager
-def verified_snapshot(path: Path, digest: str):
+def verified_snapshot(path: Path, digest: str, *, directory: Path | None = None):
     """Copy only existing authorized bytes and compare before any media use."""
-    with tempfile.TemporaryDirectory(prefix="vyr-approved-") as directory:
-        snapshot = Path(directory) / ("existing" + path.suffix)
+    with tempfile.TemporaryDirectory(prefix="vyr-approved-", dir=directory) as work_dir:
+        snapshot = Path(work_dir) / ("existing" + path.suffix)
         actual = hashlib.sha256()
         size = 0
         with path.open("rb") as source, snapshot.open("xb") as target:
