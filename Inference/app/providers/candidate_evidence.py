@@ -1,0 +1,156 @@
+"""UTP-098: comparable-evidence gate for candidate model admission.
+
+A candidate model may only be *presented for approval* when its
+measurement evidence is complete and comparable with the baseline:
+
+- every result names the model id,
+- every result names the fixture version, and it matches the baseline
+  fixture version (a different fixture is not comparable evidence),
+- every result names the number of graded examples, at or above the
+  required minimum, and
+- every result names the actual serve status, and the candidate itself
+  actually served (``served``); a substituted, failed, or unknown
+  outcome is not evidence about this candidate.
+
+Anything incomplete stays *unqualified*: it is reported with explicit
+reasons, it is never eligible for approval, and evaluating it never
+mutates the catalogue.  Admission remains a separate, explicit
+approval step; this gate only decides what may be presented for it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Mapping, Sequence
+
+SERVED = "served"
+
+
+@dataclass(frozen=True)
+class CandidateEvidence:
+    """Per-candidate verdict.  Every field is always named, even when
+    the underlying measurement omitted it (then it is ``None`` and the
+    omission is listed in ``reasons``)."""
+
+    model_id: str | None
+    fixture_version: str | None
+    graded_examples: int | None
+    serve_status: str | None
+    qualified: bool
+    eligible_for_approval: bool
+    reasons: tuple[str, ...] = field(default_factory=tuple)
+    catalogue_changed: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "model_id": self.model_id,
+            "fixture_version": self.fixture_version,
+            "graded_examples": self.graded_examples,
+            "serve_status": self.serve_status,
+            "qualified": self.qualified,
+            "eligible_for_approval": self.eligible_for_approval,
+            "reasons": list(self.reasons),
+            "catalogue_changed": self.catalogue_changed,
+        }
+
+
+def _clean_str(value: Any) -> str | None:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _clean_count(value: Any) -> int | None:
+    # bool is an int subclass; True is not a graded-example count.
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def evaluate_candidate(
+    measurement: Mapping[str, Any],
+    *,
+    baseline_fixture_version: str,
+    minimum_graded_examples: int,
+) -> CandidateEvidence:
+    """Judge one measurement result against the comparable-evidence bar."""
+    if not _clean_str(baseline_fixture_version):
+        raise ValueError("baseline_fixture_version must be named")
+    if (
+        isinstance(minimum_graded_examples, bool)
+        or not isinstance(minimum_graded_examples, int)
+        or minimum_graded_examples <= 0
+    ):
+        raise ValueError("minimum_graded_examples must be a positive int")
+
+    model_id = _clean_str(measurement.get("model_id"))
+    fixture_version = _clean_str(measurement.get("fixture_version"))
+    graded_examples = _clean_count(measurement.get("graded_examples"))
+    serve_status = _clean_str(measurement.get("serve_status"))
+
+    reasons: list[str] = []
+    if model_id is None:
+        reasons.append("model_id missing")
+    if fixture_version is None:
+        reasons.append("fixture_version missing")
+    elif fixture_version != baseline_fixture_version.strip():
+        reasons.append(
+            f"fixture_version {fixture_version!r} is not the baseline "
+            f"{baseline_fixture_version.strip()!r}; evidence is not comparable"
+        )
+    if graded_examples is None:
+        reasons.append("graded_examples missing or not an integer count")
+    elif graded_examples < minimum_graded_examples:
+        reasons.append(
+            f"graded_examples {graded_examples} below required "
+            f"minimum {minimum_graded_examples}"
+        )
+    if serve_status is None:
+        reasons.append("serve_status missing")
+    elif serve_status != SERVED:
+        reasons.append(
+            f"serve_status {serve_status!r} is not 'served'; the candidate "
+            "itself did not serve, so this is not evidence about it"
+        )
+
+    qualified = not reasons
+    return CandidateEvidence(
+        model_id=model_id,
+        fixture_version=fixture_version,
+        graded_examples=graded_examples,
+        serve_status=serve_status,
+        qualified=qualified,
+        eligible_for_approval=qualified,
+        reasons=tuple(reasons),
+        catalogue_changed=False,
+    )
+
+
+def evaluate_candidates(
+    measurements: Iterable[Mapping[str, Any]],
+    *,
+    baseline_fixture_version: str,
+    minimum_graded_examples: int,
+    catalogue: Sequence[Any] | None = None,
+) -> list[CandidateEvidence]:
+    """Judge every result.  The catalogue is read-only here: incomplete
+    or complete evidence alike never silently changes it.  Only a
+    fully supported candidate comes back eligible for approval."""
+    # Deliberately never mutated; accepted so callers can pass the live
+    # catalogue and verify by identity/equality that it is untouched.
+    _ = catalogue
+    return [
+        evaluate_candidate(
+            measurement,
+            baseline_fixture_version=baseline_fixture_version,
+            minimum_graded_examples=minimum_graded_examples,
+        )
+        for measurement in measurements
+    ]
+
+
+def present_for_approval(
+    results: Iterable[CandidateEvidence],
+) -> list[CandidateEvidence]:
+    """Only fully supported candidates may be presented for approval."""
+    return [r for r in results if r.eligible_for_approval]
