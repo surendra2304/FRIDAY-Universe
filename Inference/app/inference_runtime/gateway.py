@@ -67,7 +67,7 @@ class HardenedGateway:
     def _estimate_cost(self, request: CompletionRequest, endpoint: ProviderEndpoint) -> float:
         chars = sum(len(m.content) if isinstance(m.content, str) else len(str(m.content)) for m in request.messages)
         prompt = max(1, chars // 4)
-        out = request.max_tokens or 512
+        out = request.max_tokens or self.config.default_max_tokens
         return (prompt / 1000) * endpoint.cost_per_1k_input + (out / 1000) * endpoint.cost_per_1k_output
 
     def _cache_plan(self, request: CompletionRequest) -> dict | None:
@@ -118,6 +118,23 @@ class HardenedGateway:
         if not inferred.issubset(request.capabilities):
             request = replace(request, capabilities=request.capabilities | inferred)
 
+        # UTP-076: the provider always receives an actual bounded limit.
+        # A caller-set limit passes through unchanged; an unset limit is
+        # replaced by the configured default and reported, never silently
+        # invented downstream.
+        if request.max_tokens is None:
+            if self.config.default_max_tokens <= 0:
+                raise ValueError("default_max_tokens must be positive")
+            request = replace(request, max_tokens=self.config.default_max_tokens)
+            self.trace.emit(
+                "token_budget_defaulted",
+                request.request_id,
+                model=request.model,
+                tenant=request.tenant_id,
+                max_tokens=request.max_tokens,
+            )
+        elif isinstance(request.max_tokens, bool) or not isinstance(request.max_tokens, int) or request.max_tokens <= 0:
+            raise ValueError("max_tokens must be a positive integer")
         self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")
@@ -139,6 +156,12 @@ class HardenedGateway:
             if lookup.hit:
                 try:
                     cached_fields = dict(lookup.value)
+                    # UTP-076: a true hit retains original serving
+                    # provenance and records cached status; an entry
+                    # without provenance is evicted, never relabelled
+                    # with the requested model.
+                    if not cached_fields.get("provider") or not cached_fields.get("model"):
+                        raise ValueError("cached entry missing serving provenance")
                     cached_fields["cached"] = True
                     cached_result = CompletionResult(**cached_fields)
                     if request.response_schema is not None:

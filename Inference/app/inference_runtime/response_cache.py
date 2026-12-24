@@ -324,6 +324,7 @@ class SafeResponseCache:
         slots: Mapping[str, Any],
         context_class: ContextClass,
         context_fingerprint: str,
+        payload: Mapping[str, Any] | None = None,
     ) -> str | None:
         if context_class is ContextClass.PERSONALISED:
             return None
@@ -331,6 +332,14 @@ class SafeResponseCache:
             return None
         semantic_slots = {
             k: v for k, v in dict(slots).items() if k not in spec.invariant_slots
+        }
+        # UTP-076: model identity and caller token budget are part of a
+        # cached answer's identity, never template-invariant. A template
+        # hit must not silently serve an output produced for a different
+        # model or a different bounded limit.
+        identity = {
+            "model": (payload or {}).get("model"),
+            "max_tokens": (payload or {}).get("max_tokens"),
         }
         ctx_part = "-" if context_class is ContextClass.PUBLIC else context_fingerprint
         return "|".join(
@@ -342,6 +351,7 @@ class SafeResponseCache:
                 f"ctx={ctx_part}",
                 f"tpl={spec.template_id}@{spec.version}",
                 f"tgen={self._template_generations.get(spec.template_id, 0)}",
+                f"identity={_sha(identity)}",
                 f"slots={_sha(semantic_slots)}",
             )
         )
@@ -386,6 +396,7 @@ class SafeResponseCache:
                         slots=template_slots or {},
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
+                        payload=payload,
                     )
                     if tpl_key is not None:
                         entry = self._read_locked(tpl_key)
@@ -455,6 +466,7 @@ class SafeResponseCache:
                         slots=template_slots or {},
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
+                        payload=payload,
                     )
                     if tpl_key is not None:
                         self._write_locked(
