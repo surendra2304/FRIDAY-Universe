@@ -225,3 +225,34 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Resolution: recorded.", result["reply"])
             self.assertIn("Recorded outcome:", result["reply"])
             self.assertIn("Evaluation: recorded.", result["reply"])
+
+    async def test_futuris_partial_resolution_or_score_is_not_confirmed(self):
+        cases = (
+            ("inconsistent", "inconsistent", True),
+            ("missing", "not_evaluated", True),
+            ("recorded", "inconsistent", True),
+            ("recorded", "recorded", False),
+            ("recorded", "not_evaluated", False),
+        )
+        for rst, est, partial in cases:
+            with self.subTest(resolution=rst, evaluation=est):
+                payload = self.forecast()
+                payload["forecast"]["horizon_status"] = "past_horizon"
+                if rst != "recorded":
+                    payload["resolution"] = {"status": rst}
+                if est != "recorded":
+                    payload["evaluation"] = {"status": est}
+                result = await self.invoke("futuris", payload)
+                meta = result["metadata"]
+                assert meta["success"] is (not partial), result
+                assert meta["specialist_result_confirmed"] is (not partial), result
+                assert meta["partial_evidence"] is partial, result
+                assert "Latest stored Futuris forecast" in result["reply"]
+                assert ("Recorded outcome:" in result["reply"]) is (rst == "recorded")
+                assert ("Absolute error:" in result["reply"]) is (est == "recorded")
+                if rst != "recorded":
+                    assert "no recorded outcome is asserted" in result["reply"]
+                if est == "inconsistent":
+                    assert "no verified score is asserted" in result["reply"]
+        assert len(self.calls) == len(cases)
+        assert all(call[0] == "GET" for call in self.calls)
