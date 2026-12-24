@@ -136,3 +136,9 @@ async def test_race_deadline_bounds_hung_siblings_and_drains_them(providers):
     assert time.monotonic() - start < 2.0
     assert active == cleaned == set(providers)
     assert request.model_dump() == original
+
+
+def test_huge_deadline_typed():
+    from app.providers.gateway import _finite_number
+    assert _finite_number(10**400) is False
+    assert _finite_number(1.0) is True
