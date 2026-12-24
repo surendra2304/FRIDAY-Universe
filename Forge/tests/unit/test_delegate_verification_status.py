@@ -49,6 +49,13 @@ async def test_completed_state_does_not_override_saved_verification(tmp_path, mo
     ("changed_source", "DEGRADED"),
     ("missing_snapshot", "DEGRADED"),
     ("recorded_hard_failure", "FAILED"),
+    ("foreign_manifest", "DEGRADED"),
+    ("foreign_red_manifest", "DEGRADED"),
+    ("foreign_failed_task", "FAILED"),
+    ("missing_task_id", "DEGRADED"),
+    ("missing_task_id_unstamped", "DEGRADED"),
+    ("null_task_id", "DEGRADED"),
+    ("numeric_task_id", "DEGRADED"),
 ])
 async def test_mounted_status_success_stamp_requires_actual_battery_and_binding(
     tmp_path, monkeypatch, case, expected
@@ -96,6 +103,25 @@ async def test_mounted_status_success_stamp_requires_actual_battery_and_binding(
         task.error_message = "Post-verification delivery blocked: fixture hard failure"
         manifest["stages"]["test"]["exit_code"] = 1
 
+    elif case.startswith("foreign_"):
+        manifest["task_id"] = "another-fixture-task"
+        manifest["failure_summary"] = "foreign fixture evidence must not be disclosed"
+        if case == "foreign_red_manifest":
+            manifest["stages"]["test"]["passed"] = False
+            manifest["stages"]["test"]["exit_code"] = 1
+        elif case == "foreign_failed_task":
+            task.state = TaskState.FAILED
+            task.error_message = "own task failed independently"
+    elif case.startswith("missing_task_id"):
+        manifest.pop("task_id")
+        if case.endswith("unstamped"):
+            task.metadata = {}
+            manifest.pop("build_verdict")
+    elif case == "null_task_id":
+        manifest["task_id"] = None
+    elif case == "numeric_task_id":
+        manifest["task_id"] = 123
+
     file = artifacts / "verification_manifest.json"
     file.write_text(json.dumps(manifest), encoding="utf-8")
     before = file.read_bytes()
@@ -118,11 +144,22 @@ async def test_mounted_status_success_stamp_requires_actual_battery_and_binding(
     assert data["status"] == expected
     assert data["result"]["build_verdict"] == expected
     assert data["result"]["execution_evidence"]["worker_progress_verified"] is False
-    assert data["verification_manifest"] == manifest
+    foreign = case.startswith("foreign_") or case in {"null_task_id", "numeric_task_id"}
+    legacy = case.startswith("missing_task_id")
+    assert data["verification_manifest"] == (None if foreign else manifest)
+    assert data["result"]["verification_manifest_identity"] == (
+        "mismatch" if foreign else "legacy_unverified" if legacy else "recorded"
+    )
+    if foreign:
+        assert "foreign fixture evidence" not in response.text
     assert file.read_bytes() == before
-    assert task.metadata["build_verdict"] == "SUCCESS"  # historical stamp retained
+    assert task.metadata == ({} if case.endswith("unstamped") else {"build_verdict": "SUCCESS"})
     if case == "recorded_hard_failure":
         assert "fixture hard failure" in data["error"]
+    elif case == "foreign_failed_task":
+        assert "own task failed independently" in data["error"]
+    elif (foreign or legacy) and expected == "DEGRADED":
+        assert "task identity" in data["error"]
     elif expected == "SUCCESS":
         assert data["error"] is None
     else:
