@@ -72,3 +72,67 @@ def test_invalid_and_all_down_never_complete():
     assert receipt["status"] == "missing_fallback"
     assert receipt["complete"] is False
     assert cache == {}
+
+
+def test_wrong_contract_primary_continues_to_exact_fallback():
+    primary = FakeProvider("fixture-primary", {"answer": "v1 only"})
+    fallback = FakeProvider(
+        "fixture-fallback",
+        {"answer": "exact v2", "citations": "fixture-source"})
+    cache = {}
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[primary, fallback], cache=cache)
+    assert receipt["status"] == "completed"
+    assert receipt["provider"] == "fixture-fallback"
+    assert receipt["attempted"] == ["fixture-primary", "fixture-fallback"]
+
+
+def test_malformed_inputs_typed_never_raise():
+    good = FakeProvider("fixture-a", {"answer": "a", "citations": "c"})
+    for providers, cache in [(123, {}), ("abc", {}), ([None], {}),
+                             ([good], []), (None, {}), ([], {})]:
+        receipt = route_with_contract(
+            "synthetic request", contract=V2,
+            providers=providers, cache=cache)
+        assert receipt["status"] == "invalid_request"
+        assert receipt["complete"] is False
+
+    class Boom(FakeProvider):
+        def complete(self, prompt):
+            raise RuntimeError("internal detail must not leak")
+
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[Boom("fixture-boom")], cache={})
+    assert receipt["status"] == "provider_error"
+    assert receipt["complete"] is False
+    assert "internal detail" not in str(receipt)
+
+
+def test_blank_contract_identity_and_string_fields_invalid():
+    good = FakeProvider("fixture-a", {"answer": "a", "citations": "c"})
+    for contract in [Contract(" ", "answer-contract", ["answer"]),
+                     Contract("answer-contract:v2", "answer-contract",
+                              "answer"),
+                     Contract("answer-contract:v2", " ", ["answer"]),
+                     Contract("answer-contract:v2", "answer-contract",
+                              ["answer", " "])]:
+        cache = {}
+        receipt = route_with_contract(
+            "synthetic request", contract=contract,
+            providers=[good], cache=cache)
+        assert receipt["status"] == "invalid_request"
+        assert receipt["complete"] is False
+        assert cache == {}
+
+
+def test_receipt_payload_mutation_does_not_corrupt_cache():
+    provider = FakeProvider(
+        "fixture-a", {"answer": "exact v2", "citations": "src"})
+    cache = {}
+    receipt = route_with_contract(
+        "synthetic request", contract=V2,
+        providers=[provider], cache=cache)
+    receipt["payload"]["answer"] = "tampered"
+    assert cache["answer-contract:v2"]["payload"]["answer"] == "exact v2"
