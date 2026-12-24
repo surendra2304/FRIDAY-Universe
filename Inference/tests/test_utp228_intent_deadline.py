@@ -58,3 +58,15 @@ def test_invalid_timing_no_dispatch():
                               elapsed_ms=bad)
         assert out["dispatch"] is False
         assert out["reason"] == "invalid_timing"
+
+
+def test_blank_intent_and_invalid_confidence_never_dispatch():
+    base = dict(request_id="r", provider_id="p", model_id="m",
+                elapsed_ms=1, deadline_ms=10)
+    for result in ({"intent": "  ", "confidence": 0.9},
+                   {"intent": "x", "confidence": float("nan")}):
+        out = classify_intent(**base, result=result)
+        assert out["dispatch"] is False
+    out = classify_intent(**base, result={"intent": "x", "confidence": 0.9},
+                          provider_available="false")
+    assert out["dispatch"] is False
