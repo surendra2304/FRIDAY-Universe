@@ -64,7 +64,11 @@ class MockNotificationChannel:
         return dict(result)
 
     def status(self, action_id: str) -> dict[str, Any]:
-        action_id = action_id.strip() if isinstance(action_id, str) else action_id
+        if not isinstance(action_id, str) or not action_id.strip():
+            return {"status": "unverified", "reason": "invalid_identity",
+                    "action_id": action_id, "receipt": None,
+                    "effects": self.effects}
+        action_id = action_id.strip()
         if action_id in self._delivered:
             return dict(self._delivered[action_id])
         return {"status": "unverified", "reason": "no_acknowledgment",
