@@ -116,3 +116,11 @@ async def test_synthetic_telemetry_zero_verified_not_healthy():
     assert report.dependency_reason["reason_code"] == "dependency_unavailable"
     assert all(s["status"] == "simulated" for s in report.container_statuses)
     assert all(s["health"] == "not_observed" for s in report.container_statuses)
+
+
+def test_strict_bool_and_malformed():
+    from sentinel.core.health.readiness import dependency_report, finding_counts, finding_evidence_class
+    assert dependency_report({"db": "false"})["db"]["state"] == "unavailable"
+    assert dependency_report(None)["invalid"]["state"] == "unavailable"
+    assert finding_evidence_class({"evidence_origin": "observed", "status": "verified", "simulated": "true"}) == "simulated"
+    assert finding_counts("abc")["total"] == 0
