@@ -42,11 +42,20 @@ class LessonPromotionScheduler:
             replay["replayed"] = True
             return replay
 
-        source_ids = candidate.get("source_ids") or []
+        raw_source_ids = candidate.get("source_ids")
+        raw_readers = candidate.get("allowed_readers")
+        # Bare strings must not char-split into lineage/visibility.
+        valid_lists = (
+            isinstance(raw_source_ids, (list, tuple))
+            and all(isinstance(x, str) and x for x in raw_source_ids)
+            and isinstance(raw_readers, (list, tuple))
+            and all(isinstance(x, str) and x for x in raw_readers)
+        )
+        source_ids = list(raw_source_ids) if valid_lists else []
         eligible = candidate.get("eligible") is True
-        supported = bool(source_ids) and candidate.get("supported") is True
+        supported = valid_lists and bool(source_ids) and candidate.get("supported") is True
         scope = candidate.get("intended_scope")
-        readers = tuple(candidate.get("allowed_readers") or ())
+        readers = tuple(raw_readers) if valid_lists else ()
         text = candidate.get("text")
 
         if not (eligible and supported and scope and readers and text):
