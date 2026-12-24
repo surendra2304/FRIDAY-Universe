@@ -455,6 +455,20 @@ async def get_task_status(
             except Exception:
                 manifest_data = None
 
+    # The canonical manifest is scoped to one task, even when two projects
+    # happen to share identical source bytes. Never disclose or use an
+    # explicitly foreign manifest; a legacy manifest without identity may
+    # retain adverse checks, but cannot certify successful completion.
+    manifest_identity = "unavailable"
+    if isinstance(manifest_data, dict):
+        if "task_id" not in manifest_data:
+            manifest_identity = "legacy_unverified"
+        elif type(manifest_data["task_id"]) is str and manifest_data["task_id"] == task_id:
+            manifest_identity = "recorded"
+        else:
+            manifest_identity = "mismatch"
+            manifest_data = None
+
     task_state_str = task.state.value if hasattr(task.state, "value") else str(task.state)
     execution_evidence = get_execution_evidence(task_id)
 
@@ -530,7 +544,8 @@ async def get_task_status(
         if battery_all_passed:
             project = getattr(paths, "project", None) if paths else None
             snapshot_bound = bool(
-                project is not None
+                manifest_identity == "recorded"
+                and project is not None
                 and snapshot_matches(project, manifest_data.get("source_snapshot"))
             )
 
@@ -593,6 +608,10 @@ async def get_task_status(
             verdict_superseded = list(decision.superseded)
             if decision.reasons:
                 verification_error = "; ".join(decision.reasons)
+            if status_str == "DEGRADED" and manifest_identity in {"mismatch", "legacy_unverified"}:
+                identity_reason = "Saved verification task identity is inconsistent or unverified; no successful completion is certified."
+                verdict_reasons = [identity_reason]
+                verification_error = identity_reason
     elif task.state == TaskState.CANCELLED:
         status_str = "CANCELLED"
     elif task.state == TaskState.BLOCKED:
@@ -636,6 +655,7 @@ async def get_task_status(
             "build_verdict": status_str,
             "verdict_reasons": verdict_reasons,
             "verdict_superseded": verdict_superseded,
+            "verification_manifest_identity": manifest_identity,
             "provider_stamp": provider_stamp,
             "execution_evidence": execution_evidence,
             "artifacts": _task_artifact_paths(task_id),
