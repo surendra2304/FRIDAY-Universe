@@ -19,6 +19,7 @@ the source, never fabricated.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Mapping
 
 
 @dataclass
@@ -30,9 +31,20 @@ class LessonPromotionScheduler:
 
     def sweep(self, candidates: list[dict]) -> list[dict]:
         """Run one automatic sweep; return one receipt per candidate."""
-        return [self._consider(c) for c in candidates]
+        if isinstance(candidates, (str, bytes, Mapping)) or candidates is None:
+            candidates = [candidates]
+        try:
+            items = list(candidates)
+        except TypeError:
+            items = [candidates]
+        return [self._consider(c) for c in items]
 
     def _consider(self, candidate: dict) -> dict:
+        if not isinstance(candidate, Mapping):
+            return {"lesson_id": None, "status": "not_promoted",
+                    "reason": "malformed_candidate", "source_ids": [],
+                    "intended_scope": None, "allowed_readers": [],
+                    "visibility_broadened": False, "replayed": False}
         lesson_id = candidate.get("lesson_id")
         if not lesson_id:
             raise ValueError("lesson_id must be non-empty")
