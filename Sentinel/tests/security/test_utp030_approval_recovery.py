@@ -92,9 +92,9 @@ def test_expired_and_unknown_are_non_executable(sink):
     assert d.decide("utp030-unknown-token", approve=True) is None
 
 
-def test_approve_string_rejected():
-    import pytest
-    d = _dispatcher()
-    p = d.request_approval("act", "x")
+def test_approve_string_rejected(sink):
+    sink["up"] = True
+    d = _fresh()
+    p = d.submit_approval("UTP030", "guarded_noop", {}, risk_level="HIGH", timeout_sec=3600)
     with pytest.raises(ValueError):
         d.decide(p.token, approve="false")
