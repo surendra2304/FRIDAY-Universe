@@ -163,6 +163,11 @@ class CryptographicWebhookDispatcher:
         try:
             for attempt in range(1, max_retries + 1):
                 attempts = attempt
+                # The receipt describes the last attempt, not the last HTTP
+                # response from some earlier retry. A later transport failure
+                # has no observed HTTP status or response body.
+                last_status_code = None
+                response_snippet = None
                 try:
                     resp = await client.post(endpoint_url, content=body_bytes, headers=headers)
                     last_status_code = resp.status_code
@@ -183,7 +188,9 @@ class CryptographicWebhookDispatcher:
                         break
                 except (httpx.TimeoutException, httpx.NetworkError, httpx.TransportError) as exc:
                     status = WebhookDeliveryStatus.RETRYING
-                    last_error = f"{type(exc).__name__}: {str(exc)}"
+                    # Transport exception text can contain request details.
+                    # The typed failure is sufficient for the receipt.
+                    last_error = type(exc).__name__
 
                 # Exponential backoff with jitter if another attempt remains
                 if attempt < max_retries and status == WebhookDeliveryStatus.RETRYING:

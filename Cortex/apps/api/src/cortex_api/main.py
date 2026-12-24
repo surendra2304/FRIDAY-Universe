@@ -157,18 +157,20 @@ async def _bootstrap_development_key() -> None:
                 plaintext,
             )
     except Exception as exc:  # pragma: no cover - bootstrap must never block boot
-        logger.warning("Development API key bootstrap skipped: %s", exc)
+        logger.warning("Development API key bootstrap skipped (error_type=%s)", type(exc).__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting %s (env=%s, dsn=%s)", settings.app_name, settings.app_env, settings.postgres_dsn)
+    # Never render the configured DSN: credentials can appear in userinfo,
+    # query parameters or opaque connection descriptors.
+    logger.info("Starting %s (env=%s)", settings.app_name, settings.app_env)
     try:
         result = await ensure_schema(engine)
         if result.get("missing"):
             logger.error("Schema is incomplete after startup check: %s", result["missing"])
     except Exception as exc:
-        logger.error("Schema bootstrap failed: %s", exc)
+        logger.error("Schema bootstrap failed (error_type=%s)", type(exc).__name__)
     await _bootstrap_development_key()
     healing_loop = None
     try:
@@ -189,7 +191,7 @@ async def lifespan(app: FastAPI):
             knobs.get("self_healing_interval_seconds", 30),
         )
     except Exception as exc:  # pragma: no cover - healing must never block boot
-        logger.warning("Background self-healing not started: %s", exc)
+        logger.warning("Background self-healing not started (error_type=%s)", type(exc).__name__)
     try:
         yield
     finally:
@@ -213,7 +215,7 @@ async def lifespan(app: FastAPI):
         except TimeoutError:
             logger.warning("Shutdown cleanup exceeded 5-second deadline; forcing termination")
         except Exception as exc:
-            logger.error("Error during shutdown cleanup: %s", exc)
+            logger.error("Error during shutdown cleanup (error_type=%s)", type(exc).__name__)
 
 
 app = FastAPI(

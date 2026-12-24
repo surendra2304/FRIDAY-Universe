@@ -190,30 +190,32 @@ class WorkflowStateMachine:
         # Step 1: Planning
         await self.transition(ctx, WorkflowState.PLANNING, "PLAN_FOLLOWUP", {"action": "draft_email"})
 
-        # Step 2: Consent Check
-        consent = ctx.context_data.get("consent", True)
-        if not consent:
+        # Consent must be explicit, not inferred from a missing input.
+        if ctx.context_data.get("consent") is not True:
             await self.transition(ctx, WorkflowState.CANCELLED, "CONSENT_CHECK", {"reason": "Consent not granted"})
             return ctx
 
-        # Step 3: Execute Action
-        await self.transition(ctx, WorkflowState.EXECUTING, "SEND_EMAIL", {"to": ctx.context_data.get("email")})
-
-        # Step 4: Verify
-        await self.transition(ctx, WorkflowState.VERIFYING, "VERIFY_DELIVERY", {"status": "delivered"})
-
-        # Step 5: Complete
-        await self.transition(ctx, WorkflowState.COMPLETED, "COMPLETE", {"outcome_window_hours": 48})
+        # There is no authenticated dispatch/delivery receipt consumer wired into
+        # this workflow yet. A dependency object alone is not execution evidence.
+        reason = "Email dispatch and delivery verification are not implemented"
+        ctx.error = reason
+        await self.transition(
+            ctx, WorkflowState.FAILED, "EXECUTION_UNAVAILABLE",
+            {"reason": reason, "delivery_verified": False},
+        )
         return ctx
 
     async def execute_conversion_drop_diagnosis(self, ctx: WorkflowContext, ai_client: Any) -> WorkflowContext:
         """4. CONVERSION_DROP_DIAGNOSIS Workflow (Debate Mode)"""
         await self.transition(ctx, WorkflowState.PLANNING, "DIAGNOSE_DROP", {"mode": "debate"})
-        await self.transition(ctx, WorkflowState.EXECUTING, "FORM_HYPOTHESIS", {"hypotheses_count": 3})
+        # The current runner has no verified diagnosis or remediation receipt
+        # path. Do not invent hypotheses, a resolved incident, or alert delivery.
+        reason = "Diagnosis and resolution verification are not implemented"
+        ctx.error = reason
         await self.transition(
-            ctx, WorkflowState.VERIFYING, "VERIFY_TOP_HYPOTHESIS", {"selected": "checkout_api_latency"}
+            ctx, WorkflowState.FAILED, "EXECUTION_UNAVAILABLE",
+            {"reason": reason, "resolution_verified": False},
         )
-        await self.transition(ctx, WorkflowState.COMPLETED, "RESOLVE_INCIDENT", {"alert_dispatched": True})
         return ctx
 
 
