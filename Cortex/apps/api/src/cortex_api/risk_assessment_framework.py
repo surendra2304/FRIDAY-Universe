@@ -313,7 +313,7 @@ class RiskAssessmentFramework:
 
         report.trend = "improving" if report.risk_reduction > 0.3 else "stable" if report.risk_reduction > 0.1 else "declining"
 
-        self._reports.append(report)
+        self._reports.append(report); self._reports = self._reports[-50:]
         return report
 
     def get_report(self) -> dict:
