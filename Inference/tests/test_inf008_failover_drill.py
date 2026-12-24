@@ -57,6 +57,21 @@ from app.providers.gateway import KeyPool, ModelGateway
 
 PROVIDERS = ["gemini", "groq", "cerebras", "mistral", "openrouter", "cohere", "huggingface", "nvidia", "apinex"]
 
+@pytest.fixture(autouse=True)
+def isolate_scripted_provider_observations():
+    """Synthetic failures must not quarantine models for later routing tests."""
+    from app.providers.health import provider_health_tracker
+    from app.providers.model_servability import model_servability_tracker
+
+    provider_health_tracker.reset()
+    model_servability_tracker.reset()
+    try:
+        yield
+    finally:
+        provider_health_tracker.reset()
+        model_servability_tracker.reset()
+
+
 
 class _Limiter:
     async def acquire(self, cost=1.0):
@@ -128,6 +143,13 @@ class _FakeProvider:
         raise AssertionError(b)
 
     async def stream(self, request):
+        if self.behaviour == "empty":
+            return
+        if self.behaviour == "blank":
+            yield ""
+            yield "  "
+            yield "\n"
+            return
         if self.behaviour == "ok":
             yield "chunk-1"
             yield "chunk-2"
@@ -517,3 +539,44 @@ def test_drill_friday_stream_mid_failure_emits_error_event(client, monkeypatch, 
     assert r.status_code == 200
     assert '"error"' in r.text
     assert '"done": true' in r.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("behaviour", ["empty", "blank"])
+async def test_gateway_stream_without_content_is_not_success(monkeypatch, behaviour):
+    gateway = _gateway(monkeypatch, _all(behaviour))
+    outcomes = []
+    monkeypatch.setattr(gateway_module, "_quota_record", lambda *args, **kwargs: outcomes.append(args[3]))
+    with pytest.raises(GatewayError, match="without answer content"):
+        async for _chunk in gateway.stream("groq", _request()):
+            pass
+    assert not gateway.health_tracker.successes
+    assert gateway.health_tracker.failures[0][0] == "groq"
+    assert outcomes == ["error"]
+
+
+def test_drill_chat_stream_empty_has_error_not_success(client, monkeypatch, auth):
+    _install_route_script(monkeypatch, _all("empty"), "chatstreamempty")
+    r = client.post(
+        "/v1/chat/completions", headers=auth,
+        json={
+            "model": "auto", "stream": True,
+            "messages": [{"role": "user", "content": "drill chat stream empty q9"}],
+        },
+    )
+    assert r.status_code == 200
+    assert '"code": "provider_error"' in r.text
+    assert '"finish_reason": "stop"' not in r.text
+    assert "data: [DONE]" in r.text
+
+
+@pytest.mark.asyncio
+async def test_gateway_stream_with_answer_preserves_chunks_and_success(monkeypatch):
+    gateway = _gateway(monkeypatch, _all("ok"))
+    outcomes = []
+    monkeypatch.setattr(gateway_module, "_quota_record", lambda *args, **kwargs: outcomes.append(args[3]))
+    chunks = [chunk async for chunk in gateway.stream("groq", _request())]
+    assert chunks == ["chunk-1", "chunk-2"]
+    assert gateway.health_tracker.successes == ["groq"]
+    assert not gateway.health_tracker.failures
+    assert outcomes == ["success"]
