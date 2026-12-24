@@ -1073,6 +1073,7 @@ jobs:
             tests/unit/test_test_generation_engine.py \
             tests/test_utp029_tool_rollback.py \
             tests/test_utp267_disposable_test_state.py \
+            tests/unit/test_utp116_bounded_build_queue.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \

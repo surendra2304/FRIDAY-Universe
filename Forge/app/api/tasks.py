@@ -108,6 +108,11 @@ _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
 _running_tasks_guard = asyncio.Lock()
+# UTP-116: ids whose worker body actually holds an execution slot.
+# Queue status reads this set; coroutine-frame inspection cannot
+# distinguish running from semaphore-waiting (the supervised frame
+# name never changes), so it reported every task as waiting.
+_executing_tasks: set[str] = set()
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
 # Excess submissions wait on this semaphore instead of an unbounded worker pool.
@@ -125,7 +130,11 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        _executing_tasks.add(task_id)
+        try:
+            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        finally:
+            _executing_tasks.discard(task_id)
 
 
 async def _run_task_body(
@@ -258,12 +267,9 @@ async def execution_queue_status() -> dict[str, Any]:
     for tid, task_obj in list(_running_tasks.items()):
         if task_obj.done():
             continue
-        # A task holding a slot is "running"; one blocked on the semaphore has
-        # not started its body yet. asyncio cannot tell us which directly, so we
-        # ask the coroutine for its current frame name.
-        coro = task_obj.get_coro()
-        frames = getattr(coro, "cr_frame", None)
-        if frames is not None and frames.f_code.co_name == "_run_task_body":
+        # A task holding a slot is "running"; one blocked on the
+        # semaphore has not started its body yet (UTP-116 explicit set).
+        if tid in _executing_tasks:
             running.append(tid)
         else:
             waiting.append(tid)
