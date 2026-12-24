@@ -46,6 +46,16 @@ def interval_coverage_report(
     same inputs yields an identical report (pure function). Invalid
     records are unresolved/excluded and never crash the report.
     """
+    level = _finite_real(interval_level_pct)
+    if level is None or not 0 < level < 100 \
+            or not isinstance(provenance, str) or not provenance.strip():
+        return {"status": "invalid_request", "eligible_observed": 0,
+                "covered": 0, "unresolved": 0, "coverage_fraction": None,
+                "coverage_pct": None, "interval_level_pct": None,
+                "provenance": None,
+                "summary": "Invalid interval level or provenance."}
+    interval_level_pct = level
+    provenance = provenance.strip()
     eligible = 0
     covered = 0
     unresolved = 0
@@ -61,7 +71,7 @@ def interval_coverage_report(
             record.get("observed", record.get("observed_value")))
         lower = _finite_real(record.get("lower", record.get("range_lower")))
         upper = _finite_real(record.get("upper", record.get("range_upper")))
-        if observed is None or lower is None or upper is None:
+        if observed is None or lower is None or upper is None or lower > upper:
             unresolved += 1
             continue
         eligible += 1
