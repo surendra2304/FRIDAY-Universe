@@ -3718,10 +3718,12 @@ def api_positions():
     data_age = 0.0
 
     if status_filter in ("OPEN", "ALL"):
+        data_age = None
         scorecard = daemon_book.read_forward_scorecard()
         if scorecard is not None:
             positions_generated_at = scorecard["generated_at"]
-            data_age = round(float(scorecard["age_seconds"]), 1)
+            age = scorecard["age_seconds"]
+            data_age = round(float(age), 1) if age is not None else None
         if scorecard is not None and scorecard["fresh"]:
             positions_source = "forward_scorecard"
             for row in daemon_book.scorecard_position_rows(scorecard["card"]):
