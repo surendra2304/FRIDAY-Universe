@@ -965,6 +965,31 @@ class ModelGateway:
                 # No active key available
                 break
 
+            # UTP-034: pre-call quota admission. A configured daily cap
+            # already reached for this provider/model/key bucket fails
+            # closed with 429 before the provider is reached at all, so
+            # no real quota is spent and no stub/provider call is recorded.
+            _admission = quota_ledger.admission(
+                provider=prov_name, model=request.model, api_key=current_key
+            )
+            if not _admission["allowed"]:
+                last_error = RateLimitError(
+                    f"Provider '{prov_name}' daily quota exhausted "
+                    f"({_admission['used']}/{_admission['limit_requests_per_day']} "
+                    f"requests today); window resets {_admission['window_reset_utc']}.",
+                    provider=prov_name,
+                    model=request.model,
+                )
+                logger.warning(
+                    "GATEWAY: Quota admission refused '%s' before provider call "
+                    "(%s/%s today, resets %s).",
+                    prov_name,
+                    _admission["used"],
+                    _admission["limit_requests_per_day"],
+                    _admission["window_reset_utc"],
+                )
+                break
+
             start_time = time.perf_counter()
 
             try:
