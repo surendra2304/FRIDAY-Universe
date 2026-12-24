@@ -208,3 +208,99 @@ def test_api_context_preserves_builder_degradation(client, test_db, monkeypatch,
     assert resp.status_code == 200
     assert resp.json()["is_degraded"] is degraded
     assert resp.json()["memories_count"] == 0
+
+
+@pytest.mark.parametrize("failure", ["embedding", "qdrant"])
+def test_context_actual_vector_outage_keeps_lexical_evidence_and_marks_degraded(client, test_db, monkeypatch, failure):
+    import importlib
+    search_module = importlib.import_module("core.memory.search_service")
+    from storage.vector.oracle_vector_adapter import oracle_vector_adapter
+    from storage.vector.qdrant_adapter import VectorUnavailableError
+    actor = IdentityService.register_agent(test_db, "nexus")
+    ns = IdentityService.get_namespace_by_path(test_db, "memora://nexus/private")
+    lexical = MemoryRecord(
+        namespace_id=ns.id, owner_id=actor.id, memory_type=MemoryType.SEMANTIC,
+        content_text="Synthetic cache architecture evidence", confidence=0.99,
+        importance=0.90, lifecycle_state=LifecycleState.ACTIVE,
+    )
+    stale = MemoryRecord(
+        namespace_id=ns.id, owner_id=actor.id, memory_type=MemoryType.SEMANTIC,
+        content_text="Unrelated synthetic obsolete record", confidence=0.99,
+        importance=0.90, lifecycle_state=LifecycleState.ACTIVE,
+    )
+    test_db.add_all([lexical, stale])
+    test_db.commit()
+    lexical_id, stale_id = lexical.id, stale.id
+    cfg = dict(search_module.get_retrieval_config())
+    cfg.update(lexical_fast_lane=False, vector_weight=0.6, keyword_weight=0.4)
+    monkeypatch.setattr(search_module, "get_retrieval_config", lambda: cfg)
+    monkeypatch.setattr(oracle_vector_adapter, "is_oracle_backend", lambda: False)
+    if failure == "embedding":
+        def unavailable(*args, **kwargs):
+            raise RuntimeError("synthetic vector provider unavailable")
+        monkeypatch.setattr(EmbeddingGenerator, "generate_embedding", unavailable)
+        monkeypatch.setattr(vector_adapter, "search_similarity", lambda *a, **k: pytest.fail("no embedding exists"))
+    else:
+        vector = [1.0] + [0.0] * 383
+        monkeypatch.setattr(EmbeddingGenerator, "generate_embedding", lambda *a, **k: vector)
+        monkeypatch.setattr(vector_adapter, "_initialized", False)
+        monkeypatch.setattr(vector_adapter, "is_production", lambda: True)
+        # A production outage must not use an in-process mock vector as evidence.
+        monkeypatch.setattr(vector_adapter, "_mock_store", {
+            stale_id: {"vector": vector, "payload": {"tenant_id": "default"}}
+        })
+    response = client.post("/v1/context", json={"task_query": "cache absent qualifier", "token_budget": 3000},
+                           headers={"X-Agent-Name": "nexus"})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["is_degraded"] is True
+    assert "degraded vector store fallback" in data["summary"]
+    ids = [item["id"] for item in data["memories"]]
+    assert lexical_id in ids
+    assert stale_id not in ids
+
+
+def test_completed_empty_vector_is_not_an_outage(client, test_db, monkeypatch):
+    import importlib
+    search_module = importlib.import_module("core.memory.search_service")
+    from storage.vector.oracle_vector_adapter import oracle_vector_adapter
+    IdentityService.register_agent(test_db, "nexus")
+    cfg = dict(search_module.get_retrieval_config())
+    cfg.update(lexical_fast_lane=False, vector_weight=0.6)
+    monkeypatch.setattr(search_module, "get_retrieval_config", lambda: cfg)
+    monkeypatch.setattr(oracle_vector_adapter, "is_oracle_backend", lambda: False)
+    monkeypatch.setattr(EmbeddingGenerator, "generate_embedding", lambda *a, **k: [1.0] + [0.0] * 383)
+    calls = []
+    def completed(*a, **kw):
+        calls.append(kw)
+        assert kw["fail_soft"] is False
+        return []
+    monkeypatch.setattr(vector_adapter, "search_similarity", completed)
+    response = client.post("/v1/context", json={"task_query": "empty fixture"}, headers={"X-Agent-Name": "nexus"})
+    assert response.status_code == 200
+    assert response.json()["is_degraded"] is False and len(calls) == 1
+
+
+def test_oracle_strict_schema_unavailable_is_not_completed_empty(monkeypatch):
+    from storage.vector.oracle_vector_adapter import OracleVectorAdapter
+    from storage.vector.qdrant_adapter import VectorUnavailableError
+    adapter = OracleVectorAdapter()
+    monkeypatch.setattr(adapter, "ensure_schema", lambda *args: False)
+    vector = [1.0] + [0.0] * 383
+    assert adapter.search_similarity(vector) == []
+    with pytest.raises(VectorUnavailableError):
+        adapter.search_similarity(vector, fail_soft=False)
+
+
+def test_context_authoritative_storage_failure_is_503_without_query_details(client, monkeypatch, caplog):
+    import importlib
+    from sqlalchemy.exc import OperationalError
+    endpoint = importlib.import_module("apps.api.routers.v1_context")
+    def unavailable(*a, **kw):
+        raise OperationalError("SYNTHETIC_PRIVATE_SQL", {"query": "SYNTHETIC_SECRET"}, Exception("offline"))
+    monkeypatch.setattr(endpoint, "resolve_agent_selector", unavailable)
+    response = client.post("/v1/context", json={"task_query": "fixture"}, headers={"X-Agent-Name": "nexus"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Context storage unavailable."
+    assert "SYNTHETIC_PRIVATE_SQL" not in caplog.text
+    assert "SYNTHETIC_SECRET" not in response.text
