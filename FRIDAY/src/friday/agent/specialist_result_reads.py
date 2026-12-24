@@ -472,6 +472,9 @@ async def _intelx(client, base, headers):
         raise ReadError("invalid stored research contract")
     status = obj.get("status")
     if status == "no_evidence" and obj.get("findings") == [] and obj.get("sources") == []:
+        if (obj.get("reasons") == ["latest_report_has_no_causally_consistent_evidence"]
+                and obj.get("outcome") == "ANSWERED"):
+            raise ReadError("latest stored research reports no causally consistent evidence; no older report substituted")
         raise ReadError("latest stored research has no source-grounded evidence; no older report substituted")
     if status not in {"ok", "stale"} or obj.get("outcome") != "ANSWERED":
         raise ReadError("no available source-grounded answered stored research report")
@@ -487,7 +490,8 @@ async def _intelx(client, base, headers):
     omissions_reason = "some_stored_claims_have_no_verified_source_references"
     stale_reason = "stored_report_older_than_24h"
     temporal_reason = "some_stored_evidence_has_invalid_or_postcompletion_timestamp"
-    if (not isinstance(reasons, list) or any(not isinstance(r,str) or r not in {omissions_reason, stale_reason, temporal_reason} for r in reasons)
+    causal_reason = "some_stored_evidence_has_inconsistent_causal_order"
+    if (not isinstance(reasons, list) or any(not isinstance(r,str) or r not in {omissions_reason, stale_reason, temporal_reason, causal_reason} for r in reasons)
             or len(set(reasons)) != len(reasons) or (stale_reason in reasons) != stale
             or type(obj.get("truncated")) is not bool):
         raise ReadError("stored report completeness evidence invalid")
@@ -555,15 +559,18 @@ async def _intelx(client, base, headers):
         raise ReadError("stored source list does not match cited findings")
     omitted = omissions_reason in reasons
     temporal_omitted = temporal_reason in reasons
+    causal_omitted = causal_reason in reasons
     if omitted:
         lines.append("Some stored claims lacked verified source references and were omitted; this is a partial report.")
     if temporal_omitted:
         lines.append("Some stored evidence had invalid or post-completion timestamps and was omitted; this is a partial report.")
+    if causal_omitted:
+        lines.append("IntelX reports some stored evidence or report associations had inconsistent causal order and were omitted; this is a partial report.")
     if clipped:
         lines.append("Stored result preview truncated; this is not the complete report.")
     lines.append("IntelX reports stored span verification and limited recognized numeric/wording consistency checks. This does not prove semantic entailment, independent factual correctness, or current source availability; links were not revalidated.")
     answer = "\n".join(lines)
-    if omitted or temporal_omitted or clipped:
+    if omitted or temporal_omitted or causal_omitted or clipped:
         raise PartialRead(answer)
     return answer
 

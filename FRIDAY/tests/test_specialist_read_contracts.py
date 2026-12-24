@@ -659,8 +659,8 @@ def _intelx_report_fixture(now):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", [
-    "valid","inference","partial_claims","partial_temporal","partial_both","truncated_report","truncated_quote","stale","no_evidence","outage",
-    "wrong_outcome","future","naive","stale_mismatch","age_mismatch","bad_reason","missing_report","bad_span",
+    "valid","inference","partial_claims","partial_temporal","partial_both","partial_causal","partial_all","partial_causal_stale","truncated_report","truncated_quote","stale","no_evidence","no_causal_evidence","outage",
+    "wrong_outcome","future","naive","stale_mismatch","age_mismatch","bad_reason","bad_causal_reason","duplicate_causal_reason","missing_report","bad_span",
     "quote_mismatch","source_mismatch","duplicate_source","blocked_source","credential_url","private_ip","odd_ip","private_domain",
     "title_mismatch","unreferenced_source","no_quote","hidden_statement_link",
 ])
@@ -679,6 +679,14 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
         payload["reasons"] = ["some_stored_evidence_has_invalid_or_postcompletion_timestamp"]
         if case == "partial_both":
             payload["reasons"].insert(0,"some_stored_claims_have_no_verified_source_references")
+    elif case in {"partial_causal","partial_all","partial_causal_stale"}:
+        payload["reasons"] = ["some_stored_evidence_has_inconsistent_causal_order"]
+        if case == "partial_all":
+            payload["reasons"][:0] = ["some_stored_claims_have_no_verified_source_references",
+                                      "some_stored_evidence_has_invalid_or_postcompletion_timestamp"]
+        elif case == "partial_causal_stale":
+            payload.update(status="stale",stale=True,age_seconds=108000,completed_at=(now-timedelta(hours=30)).isoformat(),
+                           reasons=["stored_report_older_than_24h","some_stored_evidence_has_inconsistent_causal_order"])
     elif case == "truncated_report":
         payload["truncated"] = True
     elif case == "truncated_quote":
@@ -687,8 +695,9 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
     elif case == "stale":
         payload.update(status="stale",stale=True,age_seconds=108000,completed_at=(now-timedelta(hours=30)).isoformat(),
                        reasons=["stored_report_older_than_24h"])
-    elif case == "no_evidence":
-        payload.update(status="no_evidence",findings=[],sources=[],reasons=["latest_report_has_no_verified_source_references"])
+    elif case in {"no_evidence","no_causal_evidence"}:
+        reason = "latest_report_has_no_causally_consistent_evidence" if case=="no_causal_evidence" else "latest_report_has_no_verified_source_references"
+        payload.update(status="no_evidence",findings=[],sources=[],reasons=[reason])
     elif case == "outage":
         code = 503
         payload = {"detail":{"status":"unavailable","fresh_research":False,"private":"hidden fixture error"}}
@@ -704,6 +713,10 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
         payload["age_seconds"] = 1
     elif case == "bad_reason":
         payload["reasons"] = ["unknown"]
+    elif case == "bad_causal_reason":
+        payload["reasons"] = ["some_stored_evidence_has_inconsistent_causal_order","unrecognized"]
+    elif case == "duplicate_causal_reason":
+        payload["reasons"] = ["some_stored_evidence_has_inconsistent_causal_order"]*2
     elif case == "missing_report":
         finding["report_ids"] = []
     elif case == "bad_span":
@@ -746,7 +759,7 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
     assert "127.0.0.1" not in reply and "0x7f.0.0.1" not in reply and "fixture.internal" not in reply
     assert "Synthetic quoted fixture not for display" not in reply
     complete = {"valid","inference","stale","hidden_statement_link"}
-    partial = {"partial_claims","partial_temporal","partial_both","truncated_report","truncated_quote"}
+    partial = {"partial_claims","partial_temporal","partial_both","partial_causal","partial_all","partial_causal_stale","truncated_report","truncated_quote"}
     assert result["metadata"]["confirmed_read_count"] == int(case in complete)
     if case in complete|partial:
         assert "https://example.org/fixture" in reply
@@ -757,16 +770,23 @@ async def test_intelx_typed_report_scope_and_public_source_receipts(monkeypatch,
             assert "Stored inference (not independently verified fact)" in reply
         elif case == "stale":
             assert "stale/historical" in reply
-        elif case in {"partial_claims","partial_temporal","partial_both"}:
+        elif case in {"partial_claims","partial_temporal","partial_both","partial_causal","partial_all","partial_causal_stale"}:
             assert "this is a partial report" in reply
-            if case in {"partial_temporal","partial_both"}:
+            if case in {"partial_temporal","partial_both","partial_all"}:
                 assert "invalid or post-completion timestamps" in reply
+            if case in {"partial_causal","partial_all","partial_causal_stale"}:
+                assert "inconsistent causal order and were omitted" in reply
+            if case == "partial_causal_stale":
+                assert "stale/historical" in reply
         elif case in {"truncated_report","truncated_quote"}:
             assert "not the complete report" in reply
         if case in partial:
             assert result["metadata"]["agent_results"]["intelx.latest_report"]["partial_evidence"]
     elif case == "no_evidence":
         assert "no source-grounded evidence" in reply and "no older report substituted" in reply
+    elif case == "no_causal_evidence":
+        assert "reports no causally consistent evidence" in reply and "no older report substituted" in reply
+        assert "No new task was dispatched" in reply
     elif case == "outage":
         assert "HTTP 503" in reply
     else:
