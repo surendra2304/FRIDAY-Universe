@@ -1,0 +1,13 @@
+# Scoped voice device action (review only)
+
+This candidate is not mounted by the production API, not enabled by default, and does not pair or control a device by itself.
+
+1. The laptop owner explicitly selects a short-lived scoped device session. The existing pairing code is single use, and device token authenticates only one scoped WebSocket connection. Local app and browser scopes intersect the server's owner-approved scopes.
+2. A distinct, explicit owner-key-authenticated enrollment binds a separate action-only voice room registry to that exact active device connection. Its worker signing key must be distinct from the existing read-only voice room key. Enrollment expires at the earliest of the room or device expiry. Revoke or disconnect invalidates the scope.
+3. A trusted worker must obtain a real owner voice room token and observe the bound participant. After verifying explicit spoken action intent, the worker may sign one exact typed request: `open_app {app_id}`, `open_url {url}`, or `search_web {query}`. The latter preserves a literal query in the spoken transcript and converts it to an approved HTTPS search URL. There are no shell, file, screen, click, typing, ambient browser-credential or generic action capabilities. Do not expose the signature helper to a model: a model proposal cannot grant authority.
+4. Unmounted `/api/laptop/scoped/voice/action` consumes the distinct signed assertion, checks the exact transcript hash and typed operation, verifies current enrollment and paired binding, and delegates to the existing one-use per-operation grant. The authority checks DNS and the client repeats checks before launch. The device may still report failure; acknowledgement is not independent verification that a window opened or page loaded.
+5. The old read-only voice room and text evidence tokens cannot invoke this route. No broad legacy API key fallback. A failed or timed-out device action must not automatically be repeated.
+
+## Remaining integration gates
+
+This review provides factories and fixtures, not a deployed action path. Actual LiveKit action-room issuance, dedicated worker key provisioning and real spoken-intent policy must be integrated separately with current owner authentication and exact media participant binding. A real same-process mounted server and user-started scoped client session must be verified, including actual actions and local stop/revoke controls. Do not claim that a genuine spoken request has caused a laptop effect based on fixture results. DNS preflight does not prevent a browser's later redirect or DNS changes; scope and user control remain essential.
