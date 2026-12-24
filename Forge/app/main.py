@@ -77,7 +77,17 @@ def _database_init_loop_sync(manager: Any) -> None:
     attempt = 0
     while (not getattr(manager, "db_available", False)) and not _DB_INIT_STOP:
         try:
-            asyncio.run(manager.init_db())
+            # Run init_db on the application event loop when it is running, so
+            # the SQLAlchemy engine and its pool are owned by that loop. The old
+            # throwaway asyncio.run() loop left the engine bound to a closed loop
+            # and caused "Future attached to a different loop" / "Event loop is
+            # closed" when the reaper and health tasks touched the database.
+            loop = _EVENT_LOOP
+            if loop is not None and loop.is_running():
+                future = asyncio.run_coroutine_threadsafe(manager.init_db(), loop)
+                future.result(timeout=120)
+            else:
+                asyncio.run(manager.init_db())
             try:
                 manager.db_available = True
             except Exception:  # noqa: BLE001
@@ -125,6 +135,19 @@ def _schedule_post_recovery_tasks() -> None:
             await reconcile_stale_tasks()
         except Exception as exc:  # noqa: BLE001 - startup work must not crash
             logger.warning("Stale-task reconciliation not started: %s", exc)
+
+        try:
+            from app.api import health as health_module
+
+            try:
+                await asyncio.to_thread(health_module._run_probe_sync, db_manager)
+            except Exception as exc:  # noqa: BLE001 - startup work must not crash
+                logger.warning("First health probe failed: %s", exc)
+            # Start the worker even when the first probe failed: a transient
+            # refused logon must not leave /health without a cache forever.
+            health_module.start_probe_worker(db_manager)
+        except Exception as exc:  # noqa: BLE001 - startup work must not crash
+            logger.warning("Health probe worker not started: %s", exc)
 
         async def _reaper_loop() -> None:
             while True:
@@ -247,6 +270,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 await task
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
+
+    try:
+        from app.api import health as health_module
+
+        health_module.stop_probe_worker()
+        health_module.close_probe_connection()
+    except Exception:  # noqa: BLE001
+        pass
 
     logger.info(f"Shutting down {settings.app_name}...")
     # Safe cleanup of in-flight execution sandboxes within 5 seconds
