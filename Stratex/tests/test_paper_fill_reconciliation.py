@@ -539,6 +539,13 @@ def test_paper_closed_ledger_startup_and_identity_checks(tmp_path, rows, expecte
     ("missing_row", 30.0, "BLOCKED_EVIDENCE"),
     ("duplicate", 30.0, "BLOCKED_EVIDENCE"),
     ("duplicate_signal", 30.0, "BLOCKED_EVIDENCE"),
+    ("ledger_signal_missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("ledger_signal_null", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_null", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_mismatch", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_duplicate", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_blank", 30.0, "BLOCKED_EVIDENCE"),
     ("malformed", 30.0, "BLOCKED_EVIDENCE"),
     ("nonclosed_ledger", 30.0, "BLOCKED_EVIDENCE"),
     ("status_absent", 30.0, "BLOCKED_EVIDENCE"),
@@ -580,7 +587,8 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
         observed = started + 30 * 86400.0
     rows = [{"trade_id":f"t{i}", "signal_id":f"s{i}", "status":"CLOSED",
              "entry_time":started+100+i, "exit_time":started+200+i} for i in range(count)]
-    positions = {row["trade_id"]:{"status":"CLOSED","open_time":row["entry_time"],"close_time":row["exit_time"]}
+    positions = {row["trade_id"]:{"status":"CLOSED","open_time":row["entry_time"],"close_time":row["exit_time"],
+                                    "signal_id":row["signal_id"]}
                  for row in rows}
     positions["open-fixture"] = {"status":"OPEN"}
     if mode == "wrong_identity":
@@ -591,6 +599,20 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
         rows[-1]["trade_id"] = rows[0]["trade_id"]
     elif mode == "duplicate_signal":
         rows[-1]["signal_id"] = rows[0]["signal_id"]
+    elif mode == "ledger_signal_missing":
+        rows[-1].pop("signal_id")
+    elif mode == "ledger_signal_null":
+        rows[-1]["signal_id"] = None
+    elif mode == "snapshot_signal_missing":
+        positions["t29"].pop("signal_id")
+    elif mode == "snapshot_signal_null":
+        positions["t29"]["signal_id"] = None
+    elif mode == "snapshot_signal_mismatch":
+        positions["t29"]["signal_id"] = "other-signal"
+    elif mode == "snapshot_signal_duplicate":
+        positions["t29"]["signal_id"] = positions["t0"]["signal_id"]
+    elif mode == "snapshot_signal_blank":
+        positions["t29"]["signal_id"] = " "
     elif mode == "nonclosed_ledger":
         rows[-1]["status"] = "OPEN"
     elif mode == "status_absent":

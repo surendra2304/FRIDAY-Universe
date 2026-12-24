@@ -18,7 +18,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from futuris.storage import db as storage_db
 from futuris.core.enums import EvidenceClass, ForecastStatus, ResolutionMethod
-from futuris.services.forecast_tracker import derive_nominal_level_from_distribution
+from futuris.services.forecast_tracker import (
+    _resolution_rule_matches_target,
+    derive_nominal_level_from_distribution,
+)
 from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeModel
 
 # The FRIDAY router mounts this subrouter with its strict verify_private_friday_read_auth
@@ -238,6 +241,9 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         or not isinstance(row["resolution_rule_version"], str)
         or not row["resolution_rule_version"].strip()
         or len(row["resolution_rule_version"]) > 64
+        # Known target-specific rules cannot certify ground truth for another
+        # forecast, even when every copied score field agrees numerically.
+        or not _resolution_rule_matches_target(row["resolution_rule_version"], forecast.target)
         or (observed is None and row["event_occurred"] is None
             and row["resolution_method"] != ResolutionMethod.AMBIGUOUS.value)
     ):

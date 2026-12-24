@@ -625,3 +625,52 @@ def test_latest_stored_horizon_freshness_is_separate_from_lifecycle(monkeypatch)
             assert body["prediction_is_not_authorization"] is True
             assert body["executable_commands"] == []
             assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
+
+
+
+def test_latest_read_known_resolution_rule_must_apply_to_target(monkeypatch):
+    # TASK-FUT-043: a capacity rule once produced outcomes for the fleet
+    # demand target. Matching IDs, timestamps and numeric score copies do
+    # not establish that those outcomes represent the requested quantity.
+    capacity = "service:gateway:capacity_exceedance_24h"
+    fleet = "friday:fleet:forecast_demand_24h"
+    topic = "vyralx:trends:topic_volume_24h"
+    cases = (
+        (capacity, "rule:capacity_exceedance:v1.0", True),
+        (fleet, "rule:fleet_forecast_demand:v1.1", True),
+        (topic, "rule:intelx_topic_volume:v1.0", True),
+        (fleet, "rule:capacity_exceedance:v1.0", False),
+        (capacity, "rule:fleet_forecast_demand:v1.1", False),
+        (fleet, "rule:intelx_topic_volume:v1.0", False),
+        ("fixture:manual", "fixture-human-rule", True),
+    )
+    monkeypatch.setattr(latest_forecast, "_now_utc", lambda: NOW + timedelta(hours=32))
+    for target, rule, valid in cases:
+        def seed(session):
+            f = forecast(session, state="resolved")
+            f.target = target
+            o = outcome(session, f, actual=3.0, event_occurred=True)
+            o.resolution_rule_version = rule
+            o.resolution_method = "human" if rule.startswith("fixture") else "automatic"
+            s = score(session, f, o)
+            return str(f.forecast_id), str(o.outcome_id), str(s.score_id)
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, ids):
+            response = _call(fetch)
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["forecast"]["forecast_id"] == ids[0]
+            assert body["forecast"]["data_status"] == "recorded"
+            expected = "recorded" if valid else "inconsistent"
+            assert body["resolution"]["status"] == expected, (target, rule)
+            assert body["evaluation"]["status"] == expected, (target, rule)
+            if valid:
+                assert body["resolution"]["outcome_id"] == ids[1]
+                assert body["evaluation"]["score_id"] == ids[2]
+            else:
+                assert body["resolution"]["outcome_id"] is None
+                assert body["resolution"]["observed_value"] is None
+                assert body["evaluation"]["score_id"] is None
+                assert body["evaluation"]["abs_error"] is None
+            assert body["prediction_is_not_authorization"] is True
+            assert body["executable_commands"] == []
+            assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
