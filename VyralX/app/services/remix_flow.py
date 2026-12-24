@@ -247,15 +247,22 @@ class ProvenanceRecord:
             raise ValueError(
                 f"provenance incomplete for {self.source_page_url!r}: missing {missing}"
             )
-        _, metadata_allowed, metadata_reason = classify_license(
+        metadata_class, metadata_allowed, metadata_reason = classify_license(
             self.license_name, self.license_url, self.platform
         )
         if not metadata_allowed:
             raise ValueError(f"source licence metadata is not reusable: {metadata_reason}")
-        if not self.allowed or self.license_class not in ALLOWED_LICENSE_CLASSES:
-            raise ValueError(
-                f"source is not a reuse candidate: {self.decision_reason}"
-            )
+        # Persisted classification is a claim to validate, not independent
+        # authority. In particular CC BY-SA and CC BY/public domain are not
+        # interchangeable: a mismatched class can omit required obligations.
+        if self.allowed is not True:
+            raise ValueError("source is not an explicitly approved reuse candidate")
+        if (
+            not isinstance(self.license_class, str)
+            or self.license_class not in ALLOWED_LICENSE_CLASSES
+            or self.license_class != metadata_class
+        ):
+            raise ValueError("stored source licence class disagrees with licence metadata")
 
 
 def default_registry_path() -> Path:
@@ -547,7 +554,14 @@ def discover_candidates(
         unique.append(rec)
     if record and unique:
         record_provenance(unique, registry_path)
-    return [rec for rec in unique if rec.allowed]
+    candidates: list[ProvenanceRecord] = []
+    for rec in unique:
+        try:
+            rec.require_candidate()
+        except (ValueError, TypeError):
+            continue
+        candidates.append(rec)
+    return candidates
 
 
 # --------------------------------------------------------------------------- #

@@ -461,3 +461,70 @@ def test_uncertain_upload_resolution_requires_exact_receipt_and_preserves_eviden
             db.execute.assert_not_called()
     if mode == "resumable":
         assert "retry blocked" in response.text
+
+
+@pytest.mark.parametrize("field,value", [
+    ("allowed", "false"),
+    ("allowed", 1),
+    ("license_class", "cc_by_sa"),
+    ("license_class", "public_domain"),
+    ("license_class", "owner"),
+    ("license_class", ["cc_by"]),
+])
+def test_exact_provenance_class_required_before_approved_existing_source_use(
+    scenario, monkeypatch, field, value
+):
+    s = scenario
+    save(s)
+    # The valid existing-byte grant is usable before the stale/corrupt
+    # provenance claim; no actual media decoding or rendering is performed.
+    assert gate.resolve_approved_export(s.candidate, s.db, s.settings) is not None
+    setattr(s.record, field, value)
+    assert gate.resolve_approved_export(s.candidate, s.db, s.settings) is None
+    with gate.authorized_audio_probe(s.candidate, s.db, s.settings, s.settings.media_dir) as result:
+        assert result is None
+    render = Mock()
+    monkeypatch.setattr(viral_framing, "_produce_approved_framed_short", render)
+    assert viral_framing.produce_framed_short(s.candidate, s.db)["status"] == "SKIPPED"
+    render.assert_not_called()
+    s.decode.assert_not_called()
+    s.download.assert_not_called()
+
+
+def test_later_share_alike_metadata_cannot_be_used_as_non_share_alike_source(scenario):
+    s = scenario
+    save(s)
+    s.record.license_name = "CC BY-SA 4.0"
+    s.record.license_url = "https://creativecommons.org/licenses/by-sa/4.0/"
+    # The stored cc_by label is stale, regardless of the permitted licence.
+    with pytest.raises(ValueError, match="licence class disagrees"):
+        s.record.require_candidate()
+    s.record.license_class = "cc_by_sa"
+    s.record.require_candidate()
+    # The old owner approval still names CC BY, not the changed licence.
+    assert gate.resolve_approved_export(s.candidate, s.db, s.settings) is None
+    s.download.assert_not_called()
+
+
+def test_invalid_provenance_never_enters_discovery_candidates_or_download(scenario, monkeypatch):
+    from dataclasses import replace
+    from app.services import remix_flow
+
+    s = scenario
+    good = s.record
+    wrong = replace(good, source_page_url=URL + "-wrong", license_class="public_domain")
+    malformed = replace(good, source_page_url=URL + "-malformed", allowed="false")
+    registry = s.settings.data_dir / "fixture-provenance.jsonl"
+    monkeypatch.setitem(remix_flow._ADAPTERS, "fixture", lambda _q, _n: [good, wrong, malformed])
+    assert remix_flow.discover_candidates("synthetic", sources=("fixture",), registry_path=registry) == [good]
+    records = [json.loads(line) for line in registry.read_text(encoding="utf-8").splitlines()]
+    assert len(records) == 3
+    assert records[1]["license_class"] == "public_domain"  # preserve adverse evidence unchanged
+    assert records[2]["allowed"] == "false"
+    unexpected_network = Mock(side_effect=AssertionError("network must not be reached"))
+    monkeypatch.setattr(remix_flow.httpx, "Client", unexpected_network)
+    for record in (wrong, malformed):
+        with pytest.raises(ValueError):
+            remix_flow.download_media(record, s.settings.media_dir / "must-not-create")
+    assert not (s.settings.media_dir / "must-not-create").exists()
+    unexpected_network.assert_not_called()
