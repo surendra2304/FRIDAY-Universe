@@ -17,7 +17,10 @@ def _finite_probability(v):
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return False
     try:
-        return math.isfinite(v) and 0 <= v <= 1
+        try:
+            return math.isfinite(float(v)) and 0 <= v <= 1
+        except OverflowError:
+            return False
     except OverflowError:
         return False
 
