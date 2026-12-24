@@ -26,7 +26,7 @@ class ReadCapability:
 _CAPABILITIES = (
     ReadCapability("inference.catalogue", "inference", "Configured model catalogue; not live serving proof."),
     ReadCapability("memora.owner_search", "memora", "Search existing owner-visible memory using an explicit short non-sensitive term.", query_required=True),
-    ReadCapability("stratex.demo_snapshot", "stratex", "Read verified demo-only balance, open positions and reconciliation evidence; no trading."),
+    ReadCapability("stratex.demo_snapshot", "stratex", "Read attested demo wallet balance and open position count. Separate scorecard count and historical ledger evidence are not verified reconciliation. No equity, available balance, P&L, or trading."),
     ReadCapability("vyralx.performance", "vyralx", "Read stored video performance and current public channel statistics separately."),
     ReadCapability("vyralx.publish_evidence", "vyralx", "Read stored publish ledger and channel evidence; latest Short may remain unavailable.", include_latest=True),
     ReadCapability("intelx.latest_report", "intelx", "Retrieve latest completed stored research with findings and source evidence."),

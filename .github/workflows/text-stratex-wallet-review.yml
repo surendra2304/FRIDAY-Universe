@@ -1,0 +1,32 @@
+name: Review Stratex wallet read compatibility
+on:
+  push:
+    branches: [dot/e4-text-stratex-wallet-read-20261224]
+permissions:
+  contents: read
+jobs:
+  text-read-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Synthetic planner and authenticated text ingress
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio
+          python -m pytest --noconftest -q tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+          python -m pytest -q tests/test_semantic_specialist_ingress.py tests/test_owner_read_session.py

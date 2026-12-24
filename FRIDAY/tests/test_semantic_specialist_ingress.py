@@ -169,3 +169,48 @@ def test_owner_chat_ingress_preserves_telugu_memory_terms_and_exact_peer_read():
         assert owner_specialist_read_authorized.get() is False
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+def test_real_chat_profit_question_does_not_convert_demo_wallet_to_pnl():
+    from datetime import datetime, timezone, timedelta
+    from friday.api import server
+    now = datetime.now(timezone.utc)
+    calls = []
+    real = httpx.AsyncClient
+
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        return httpx.Response(200, json={"status": "SUCCESS", "data": {
+            "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
+            "demo_attested": True, "live_trading_enabled": False,
+            "live_money_permanently_blocked": True, "trading_mode": "DEMO",
+            "observed_at": (now - timedelta(seconds=5)).isoformat(),
+            "published_at": now.isoformat(), "balance": 100.25,
+            "open_positions_count": 1, "currency_basis": "USDT",
+            "legacy_headline_count": 7, "scorecard": {"status": "UNAVAILABLE"},
+            "ledger": {"status": "UNAVAILABLE"},
+        }})
+
+    fleet = SimpleNamespace(stratex_url="https://stratex.invalid", stratex_key="fixture")
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
+             patch.object(server, "_origin_allowed", return_value=True), \
+             patch.object(server, "_control_secret_is_usable", return_value=True), \
+             patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
+             patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "agent", SimpleNamespace(llm=Model())), \
+             patch.object(server, "fleet_client", fleet), \
+             patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
+            r = TestClient(server.app).post("/api/chat", headers={"x-friday-api-key": "synthetic-owner-key-123456789"},
+                                            json={"message": "How much profit has Stratex made?"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["metadata"]["confirmed_read_count"] == 1
+        assert body["metadata"]["action_authorized"] is False
+        assert "wallet balance 100.25 USDT" in body["reply"]
+        assert "profit cannot be determined from wallet balance" in body["reply"]
+        assert calls == [("GET", "/v1/friday/supervision/demo-snapshot")]
+    finally:
+        server.app.dependency_overrides.pop(control, None)

@@ -474,7 +474,7 @@ async def _stratex(client, base, headers):
     currency = data.get("currency_basis")
     if currency != "USDT":
         raise ReadError("demo wallet currency basis unverified")
-    result = f"Stratex peer demo risk snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): balance {balance:,.2f} USDT, {count} open position(s). Live money blocked."
+    result = f"Stratex attested demo wallet snapshot (observed {observed.isoformat()}, published {published.isoformat()}, age {age:.1f}s): wallet balance {balance:,} USDT, {count} open position(s). Live money blocked. The peer verified scope, but this response does not identify its venues. Equity, available balance, realized and unrealized P&L are not supplied by this read; profit cannot be determined from wallet balance."
     legacy = data.get("legacy_headline_count")
     if legacy is not None:
         if type(legacy) is not int or legacy < 0:
@@ -491,7 +491,7 @@ async def _stratex(client, base, headers):
         card_at = _strict_observation_time(card.get("observed_at"))
         if not 0 <= (now-card_at).total_seconds() <= 1800:
             raise ReadError("scorecard observation invalid or stale")
-        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; daemon risk count is authoritative."
+        result += f" Separate scorecard {card['status']}: {card_count} position row(s) at {card_at.isoformat()}; this compares counts only, not position identities or verified ledger reconciliation."
     else:
         result += f" Separate scorecard {card['status'].lower()}; no position detail inferred."
     ledger = data.get("ledger")
@@ -499,7 +499,7 @@ async def _stratex(client, base, headers):
         ledger_at = _strict_observation_time(ledger.get("as_of"))
         if ledger_at > now:
             raise ReadError("ledger timestamp invalid")
-        result += f" Recorded historical ledger fill count: {ledger['fill_count']} as of {ledger_at.isoformat()}."
+        result += f" Recorded historical ledger fill count: {ledger['fill_count']} as of {ledger_at.isoformat()}; this is not a profit or reconciliation calculation."
     else:
         result += " Recorded ledger fill count unavailable."
     return result + " No order, strategy, or trade action requested."

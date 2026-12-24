@@ -1,4 +1,5 @@
 """General planner proposals cannot choose arbitrary execution or invent evidence."""
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -111,3 +112,73 @@ def test_malformed_or_sensitive_unicode_query_is_rejected(term):
     assert not readers._valid_memory_query(term)
     with pytest.raises(InvalidReadPlan):
         validate_read_plan({"operations": [op("memora.owner_search", {"query": term})]})
+
+
+def _stratex_snapshot_fixture(now):
+    return {"status": "SUCCESS", "data": {
+        "schema": "stratex.demo_snapshot.v1", "source": "daemon_heartbeat",
+        "demo_attested": True, "live_trading_enabled": False,
+        "live_money_permanently_blocked": True, "trading_mode": "DEMO",
+        "observed_at": (now - timedelta(seconds=5)).isoformat(),
+        "published_at": now.isoformat(), "balance": 100.25,
+        "open_positions_count": 1, "currency_basis": "USDT",
+        "legacy_headline_count": 7, "scorecard": {"status": "UNAVAILABLE"},
+        "ledger": {"status": "UNAVAILABLE"},
+    }}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["producer", "matched", "mismatch", "tiny_wallet", "wrong_currency", "stale", "future", "wrong_source", "live_money", "bad_scorecard", "missing_observation"])
+async def test_stratex_typed_snapshot_scope_and_freshness(monkeypatch, case):
+    now = datetime.now(timezone.utc)
+    payload = _stratex_snapshot_fixture(now)
+    data = payload["data"]
+    if case in {"matched", "mismatch", "bad_scorecard"}:
+        data["scorecard"] = {"status": "MATCHED" if case != "mismatch" else "COUNT_MISMATCH",
+                             "position_rows_count": 2 if case != "matched" else 1,
+                             "observed_at": now.isoformat()}
+        data["ledger"] = {"status": "AVAILABLE", "fill_count": 4, "as_of": now.isoformat()}
+    elif case == "tiny_wallet":
+        data["balance"] = 0.000001
+    elif case == "wrong_currency":
+        data["currency_basis"] = "USD"
+    elif case == "stale":
+        data["observed_at"] = (now - timedelta(seconds=61)).isoformat()
+    elif case == "future":
+        data["published_at"] = (now + timedelta(seconds=60)).isoformat()
+    elif case == "wrong_source":
+        data["source"] = "unverified_cache"
+    elif case == "live_money":
+        data["live_money_permanently_blocked"] = False
+    elif case == "missing_observation":
+        data.pop("observed_at")
+
+    calls = []
+    def handler(req):
+        calls.append((req.method, req.url.path))
+        assert req.headers["X-API-Key"] == "fixture"
+        return httpx.Response(200, json=payload)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    fleet = SimpleNamespace(stratex_url="https://stratex.invalid", stratex_key="fixture")
+    result = await execute_discovered_read_plan(fleet, {"operations": [op("stratex.demo_snapshot")]},
+                                                owner_read_authorized=True)
+    assert calls == [("GET", "/v1/friday/supervision/demo-snapshot")]
+    if case not in {"producer", "matched", "mismatch", "tiny_wallet"}:
+        assert result["metadata"]["confirmed_read_count"] == 0
+        assert "wallet balance 100.25" not in result["reply"]
+        return
+    assert result["metadata"]["confirmed_read_count"] == 1
+    reply = result["reply"]
+    assert "wallet balance" in reply and "USDT" in reply
+    if case == "tiny_wallet":
+        assert "wallet balance 1e-06 USDT" in reply
+    else:
+        assert "wallet balance 100.25 USDT" in reply
+    assert "Legacy headline count 7 differs" in reply
+    assert "profit cannot be determined from wallet balance" in reply
+    assert "does not identify its venues" in reply
+    if case in {"matched", "mismatch"}:
+        assert "this compares counts only" in reply
+        assert "not position identities or verified ledger reconciliation" in reply
+        assert "not a profit or reconciliation calculation" in reply
