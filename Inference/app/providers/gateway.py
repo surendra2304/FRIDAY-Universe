@@ -16,6 +16,15 @@ import threading
 import time
 from collections import deque
 from copy import deepcopy
+
+def _finite_number(v):
+    if isinstance(v,bool) or not isinstance(v,(int,float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
 from collections.abc import AsyncIterator
 try:
     from datetime import UTC, datetime
@@ -320,7 +329,7 @@ def _request_timeout_budget(request: ProviderRequest) -> float:
         timeout = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError("request timeout must be a finite positive number") from exc
-    if not math.isfinite(timeout) or timeout <= 0:
+    if not _finite_number(timeout) or timeout <= 0:
         raise ValueError("request timeout must be a finite positive number")
     return timeout
 
@@ -453,7 +462,7 @@ class ProviderRateLimiter:
         if (
             isinstance(cost, bool)
             or not isinstance(cost, (int, float))
-            or not math.isfinite(cost)
+            or not _finite_number(cost)
             or cost <= 0
         ):
             raise ValueError("cost must be a finite positive number")
@@ -663,7 +672,7 @@ class ModelGateway:
         deadline = started + timeout_budget
         inherited = request.deadline_monotonic
         if inherited is not None:
-            if isinstance(inherited, bool) or not math.isfinite(inherited):
+            if not _finite_number(inherited):
                 raise ValueError("request deadline must be finite")
             deadline = min(deadline, inherited)
         timeout_budget = deadline - started
@@ -671,7 +680,10 @@ class ModelGateway:
             raise ProviderTimeoutError("Request deadline exceeded before provider execution.")
         # Adapters and the compression step may alter nested request fields.
         # The caller's request and its absolute deadline remain untouched.
-        request = deepcopy(request)
+        try:
+            request = deepcopy(request)
+        except Exception as exc:
+            raise ValueError("request is not copyable") from exc
         # Reserve the tail of the budget for the fallback ladder. Without this, a
         # primary provider that times out (the single most common provider failure)
         # consumes the entire deadline, `_execute_dynamic_fallback` finds no time
@@ -1594,13 +1606,13 @@ class ModelGateway:
                 )
         # One finite budget for all racers. An explicit request timeout
         # and a pre-existing absolute deadline can only tighten it.
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        if not _finite_number(timeout) or timeout <= 0:
             raise ValueError("speculative timeout must be a finite positive number")
         start_time = time.monotonic()
         deadline = start_time + min(float(timeout), _request_timeout_budget(request))
         inherited = getattr(request, "deadline_monotonic", None)
         if inherited is not None:
-            if isinstance(inherited, bool) or not math.isfinite(inherited):
+            if not _finite_number(inherited):
                 raise ValueError("request deadline must be finite")
             deadline = min(deadline, inherited)
         if deadline <= start_time:
@@ -1609,7 +1621,10 @@ class ModelGateway:
         # Freeze the caller's validated request before launching siblings.
         # Deep-copy nested schema, messages and provider options for each
         # attempt; changing a model is not permission to drop other fields.
-        original = deepcopy(request)
+        try:
+            original = deepcopy(request)
+        except Exception as exc:
+            raise ValueError("request is not copyable") from exc
 
         def _attempt_request(prov: str, *, remap: bool) -> ProviderRequest:
             prov_req = deepcopy(original)
