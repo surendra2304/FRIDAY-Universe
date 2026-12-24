@@ -1,0 +1,51 @@
+"""UTP-274: lost watch ack recovery without duplicate note."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from intelx.watch.ack_recovery import LocalWatchOutbox
+
+
+def test_lost_ack_reopen_retry_no_duplicate():
+    outbox = LocalWatchOutbox()
+    first = outbox.append(evidence_id="fixture-story-1",
+                          content="fixture content",
+                          acknowledge=False)
+    assert first["status"] == "appended_ack_lost"
+    reopened = outbox.reopen()
+    retry = reopened.append(evidence_id="fixture-story-1",
+                            content="fixture content")
+    assert retry["status"] == "acknowledged_existing"
+    assert retry["envelope"]["content"] == "fixture content"
+    assert reopened.effects == 1
+    assert reopened.audit(["fixture-story-1"])["missing_ids"] == []
+
+
+def test_conflicting_id_rejected_bytes_unchanged():
+    outbox = LocalWatchOutbox()
+    outbox.append(evidence_id="fixture-story-1", content="original")
+    result = outbox.append(evidence_id="fixture-story-1",
+                           content="changed")
+    assert result["status"] == "rejected_conflicting_id"
+    assert outbox.envelopes["fixture-story-1"]["content"] == "original"
+    assert outbox.effects == 1
+
+
+def test_incomplete_tail_rejected_no_append():
+    outbox = LocalWatchOutbox(tail_complete=False)
+    result = outbox.append(evidence_id="fixture-story-1",
+                           content="fixture content")
+    assert result["status"] == "rejected_incomplete_tail"
+    assert outbox.envelopes == {}
+    assert outbox.effects == 0
+
+
+def test_acknowledged_record_matches_source():
+    outbox = LocalWatchOutbox()
+    result = outbox.append(evidence_id="fixture-story-1",
+                           content="fixture content")
+    assert result["status"] == "acknowledged"
+    assert result["envelope"]["evidence_id"] == "fixture-story-1"
+    assert result["envelope"]["content"] == "fixture content"
