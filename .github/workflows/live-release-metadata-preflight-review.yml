@@ -1,0 +1,21 @@
+name: Offline FRIDAY live release evidence review
+on:
+  push:
+    branches: [dot/friday-live-preimage-review-20261224]
+permissions:
+  contents: read
+jobs:
+  structural-evidence-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Exact review SHA and synthetic immutable manifest / maintenance gate tests
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          python FRIDAY/scripts/test_release_worker_separation.py -v
