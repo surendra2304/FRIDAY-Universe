@@ -1,8 +1,8 @@
 schema_version: 1
-snapshot_at: "2026-12-17T21:19:16+05:30"  # claim hub moved to #4415 (hub #4401 hit comment cap 17 Dec; pointer posted); task states unchanged from 2026-12-15 snapshot.
+snapshot_at: "2026-12-25T00:50:00+05:30"  # claim hub moved #4554 -> #4876 (approaching 2,500 cap); task states unchanged.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
-claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4415"
+claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4876"
 main_head_at_snapshot: 387a0c64043e7f00fbde6633d5c9a6b7d6c0c9df
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
