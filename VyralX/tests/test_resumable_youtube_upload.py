@@ -709,6 +709,7 @@ def test_resumable_upload_stall_limit_exceeded(
 
 @pytest.mark.parametrize("mode", [
     "unchanged", "same_size_before", "grow_before", "short_before", "missing_before",
+    "initial_symlink", "parent_symlink", "symlink_before", "inode_before",
     "mutate_after_snapshot", "unlink_after_snapshot", "mutate_during", "renew_after_first",
 ])
 def test_upload_uses_verified_snapshot_not_reopened_render(tmp_path, monkeypatch, mode):
@@ -719,6 +720,15 @@ def test_upload_uses_verified_snapshot_not_reopened_render(tmp_path, monkeypatch
     original = b"AAAABBBBCCCC"
     changed = b"XXXXYYYYZZZZ"
     video.write_bytes(original)
+    replacement = tmp_path / "replacement.mp4"
+    replacement.write_bytes(original)
+    if mode == "initial_symlink":
+        video.unlink()
+        video.symlink_to(replacement)
+    elif mode == "parent_symlink":
+        alias = tmp_path / "alias"
+        alias.symlink_to(tmp_path, target_is_directory=True)
+        video = alias / video.name
     effects, sent = [], []
 
     def checkpoint(*args):
@@ -730,6 +740,11 @@ def test_upload_uses_verified_snapshot_not_reopened_render(tmp_path, monkeypatch
             video.write_bytes(b"x")
         elif mode == "missing_before":
             video.unlink()
+        elif mode == "symlink_before":
+            video.unlink()
+            video.symlink_to(replacement)
+        elif mode == "inode_before":
+            replacement.replace(video)
         return None
 
     def credentials():
@@ -778,7 +793,8 @@ def test_upload_uses_verified_snapshot_not_reopened_render(tmp_path, monkeypatch
 
     kwargs = dict(title="Test", description="", tags=[], privacy_status="private",
                   category_id="22", publish_job_id=1, upload_attempt=1)
-    before_snapshot = mode in ("same_size_before", "grow_before", "short_before", "missing_before")
+    before_snapshot = mode in ("same_size_before", "grow_before", "short_before", "missing_before",
+                               "initial_symlink", "parent_symlink", "symlink_before", "inode_before")
     if before_snapshot:
         with pytest.raises((PermissionError, FileNotFoundError)):
             yt.upload_video(str(video), **kwargs)
