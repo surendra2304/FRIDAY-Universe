@@ -664,6 +664,9 @@ class SelfHealingSupervisor:
                 # outage is a new incident and may escalate again
                 # (TASK-COR-013).
                 self._escalated_streaks.discard(status.name)
+                # Verified recovery starts a distinct incident and a fresh bounded budget.
+                self._attempts[status.name] = 0
+                self._repairs.pop(status.name, None)
             if healthy and circuit.state is CircuitState.CLOSED:
                 continue
             run.unhealthy.append(status.name)
@@ -721,6 +724,7 @@ class SelfHealingSupervisor:
                 await circuit.reset("self-healing repair verified")
                 await circuit.record_success()  # the verifying probe is evidence of health
                 self._attempts[status.name] = 0
+                self._repairs.pop(status.name, None)
                 self._escalated_streaks.discard(status.name)
                 run.repairs.append(RepairOutcome(status.name, "repair+probe", True, False, "repair verified by probe"))
             else:

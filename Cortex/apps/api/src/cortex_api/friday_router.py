@@ -36,6 +36,8 @@ Design note: The /v1/friday/* namespace is intentionally separate from the
 without breaking regular operator clients.
 """
 
+import asyncio
+import copy
 import logging
 import os
 import sys
@@ -45,6 +47,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,7 +93,7 @@ def _utcnow() -> datetime:
 
 
 from cortex_api.agent_budgets import ledger as agent_budget_ledger
-from cortex_api.auth import verify_friday_token
+from cortex_api.auth import Role, security, verify_friday_token, verify_jwt_token
 from cortex_api.config import get_db_session
 from cortex_api.db_models import AuditRecordModel, EventModel, LeadModel, ProfileModel
 from cortex_api.tracing import get_current_trace_id
@@ -1589,12 +1592,98 @@ async def self_healing_status(friday_auth: dict[str, Any] = Depends(verify_frida
     return snapshot
 
 
+_self_control_lock = asyncio.Lock()
+
+
+class SelfHealingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    apply: bool = Field(default=False, strict=True)
+    scope: str | None = None
+
+
+async def _authorize_self_control(
+    scope: str | None,
+    friday_auth: dict[str, Any],
+    credentials: HTTPAuthorizationCredentials | None,
+) -> dict[str, Any]:
+    # Existing platform-admin JWT validation, never the development mock or
+    # shared FRIDAY key alone. This is global process state, not tenant state.
+    if scope != "system" or friday_auth.get("tenant_id") != "system":
+        raise HTTPException(status_code=403, detail="Explicit system scope required.")
+    if friday_auth.get("role") != Role.FRIDAY_SYSTEM.value or "system" not in _allowed_friday_tenants():
+        raise HTTPException(status_code=403, detail="FRIDAY system control is not authorized.")
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Platform administrator authorization required.")
+    actor = await verify_jwt_token(credentials)
+    if actor.get("role") != Role.CORTEX_PLATFORM_ADMIN.value or not actor.get("sub"):
+        raise HTTPException(status_code=403, detail="Platform administrator authorization required.")
+    return actor
+
+
+async def _write_self_control_audit(
+    db: AsyncSession, actor: dict[str, Any], action: str, target: str,
+    changes: dict[str, Any],
+) -> str:
+    audit_id = f"aud_self_{uuid.uuid4().hex[:20]}"
+    try:
+        db.add(AuditRecordModel(
+            id=audit_id,
+            tenant_id="system",
+            actor_id=str(actor["sub"]),
+            action=action,
+            target_resource=target,
+            changes=redact(changes),
+            verification_status="unverified" if action.endswith("_authorized") else "verified",
+            trace_id=get_current_trace_id() or "",
+            timestamp=datetime.now(UTC),
+        ))
+        await db.commit()
+    except Exception as exc:
+        try:
+            await db.rollback()
+        except Exception:
+            pass
+        logger.warning("self-control audit unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Durable self-control audit unavailable.") from exc
+    return audit_id
+
+
 @router.post("/self_healing/run", summary="Run one self-healing cycle")
-async def self_healing_run(friday_auth: dict[str, Any] = Depends(verify_friday_token)):
-    """Probe every subsystem, attempt bounded repairs, escalate what cannot be verified."""
-    _knobs, supervisor, _model = _self_state()
-    run = await supervisor.run_cycle()
-    return run.as_dict()
+async def self_healing_run(
+    body: SelfHealingRequest | None = None,
+    friday_auth: dict[str, Any] = Depends(verify_friday_token),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: AsyncSession = Depends(get_db_session),
+):
+    """Default dry-run; manual mutations require separately authorized system scope."""
+    request = body or SelfHealingRequest()
+    knobs, supervisor, _model = _self_state()
+    if not request.apply:
+        return {"mode": "dry_run", "executed": False,
+                "self_healing_enabled": knobs.get("self_healing_enabled") is True}
+    actor = await _authorize_self_control(request.scope, friday_auth, credentials)
+    async with _self_control_lock:
+        if knobs.get("self_healing_enabled") is not True:
+            raise HTTPException(status_code=409, detail="Self-healing is disabled.")
+        audit_id = await _write_self_control_audit(
+            db, actor, "self_healing_authorized", "self_healing", {"scope": "system"},
+        )
+        # No repair before durable intent. Actual repairs may be irreversible;
+        # the intent is retained if the cycle fails or the response is lost.
+        try:
+            run = await supervisor.run_cycle()
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Repair outcome unknown; authorization audit recorded.") from exc
+        try:
+            completed_audit_id = await _write_self_control_audit(
+                db, actor, "self_healing_observed", "self_healing",
+                {"authorization_audit_id": audit_id, "checked_count": len(run.checked),
+                 "repaired_count": len(run.repaired), "escalated_count": len(run.escalated)},
+            )
+        except HTTPException as exc:
+            raise HTTPException(status_code=503, detail="Repair outcome audit unavailable; completion unverified.") from exc
+        return {**run.as_dict(), "mode": "applied", "authorization_audit_id": audit_id,
+                "completion_audit_id": completed_audit_id}
 
 
 @router.get("/self_model", summary="Honest self-model of this process")
@@ -1626,10 +1715,11 @@ class SelfModificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     proposals: list[dict[str, Any]] = Field(default_factory=list, description="[{knob, value, rationale}]")
-    apply: bool = Field(default=False, description="False = dry run (evaluate only)")
+    apply: bool = Field(default=False, strict=True, description="False = dry run (evaluate only)")
+    scope: str | None = None
     rollback: list[str] = Field(
         default_factory=list,
-        description="Knob names to restore from defaults before applying proposals (reversibility)",
+        description="Knob names to restore to recorded prior values (reversibility)",
     )
 
 
@@ -1637,71 +1727,50 @@ class SelfModificationRequest(BaseModel):
 async def self_modify_endpoint(
     body: SelfModificationRequest,
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db_session),
 ):
-    """Allow-listed, reversible, low-impact changes only; everything else is refused.
-
-    A proposal that is not on the allow-list (or is out of range) is refused with the reason.
-    Applying is explicit (``apply=true``) and irreversible changes are never on the list, so
-    the worst case is a knob the operator can reset.
-    """
-    _knobs, _supervisor, model = _self_state()
-    rolled_back: list[dict[str, Any]] = []
-    for knob_name in body.rollback:
+    """Stage reversible runtime changes; publish only after durable authorization audit."""
+    knobs, _supervisor, model = _self_state()
+    actor = None
+    if body.apply:
+        actor = await _authorize_self_control(body.scope, friday_auth, credentials)
+    async with _self_control_lock:
+        staged = copy.deepcopy(model.engine)
+        rollback_preview: list[dict[str, Any]] = []
         try:
-            rolled_back.append(model.engine.rollback(knob_name))
+            for knob_name in body.rollback:
+                rollback_preview.append(staged.rollback(knob_name, staged=True))
+            accepted, refused = staged.evaluate(body.proposals)
+            changes = [p.as_dict() for p in staged.apply(accepted, staged=True)] if body.apply else []
         except KeyError as exc:
-            raise HTTPException(status_code=400, detail=f"unknown knob '{knob_name}'") from exc
-    accepted, refused = model.engine.evaluate(body.proposals)
-    applied: list[dict[str, Any]] = []
-    if body.apply and accepted:
-        try:
-            applied = [p.as_dict() for p in model.engine.apply(accepted, db=db)]
+            raise HTTPException(status_code=400, detail="Unknown or unapplied rollback knob.") from exc
         except Exception as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        try:
-            db.add(
-                AuditRecordModel(
-                    id=f"aud_selfmod_{uuid.uuid4().hex[:10]}",
-                    tenant_id="system",
-                    actor_id="self_model",
-                    action="self_modification",
-                    target_resource="runtime_knobs",
-                    changes=redact({"applied": applied, "refused": refused}),
-                    trace_id=get_current_trace_id() or "",
-                    timestamp=datetime.now(UTC),
-                )
-            )
-            await db.commit()
-        except Exception as exc:
-            await db.rollback()
-            logger.warning("self-modification audit write failed: %s", exc)
+            raise HTTPException(status_code=409, detail="Self-modification plan could not be staged.") from exc
 
-    if rolled_back:
-        try:
-            db.add(
-                AuditRecordModel(
-                    id=f"aud_selfrollback_{uuid.uuid4().hex[:10]}",
-                    tenant_id="system",
-                    actor_id="self_model",
-                    action="self_modification_rollback",
-                    target_resource="runtime_knobs",
-                    changes=redact({"rolled_back": rolled_back}),
-                    trace_id=get_current_trace_id() or "",
-                    timestamp=datetime.now(UTC),
-                )
+        audit_id = None
+        rolled_back: list[dict[str, Any]] = []
+        if body.apply and (changes or rollback_preview):
+            # Commit the authorized planned change BEFORE mutating global state.
+            # No completion is claimed in this durable record because the process
+            # could crash between this commit and in-memory publication.
+            audit_id = await _write_self_control_audit(
+                db, actor, "self_modification_authorized", "runtime_knobs",
+                {"scope": "system", "plan_status": "authorized_not_yet_applied",
+                 "planned_changes": [{k: v for k, v in change.items() if k not in {"applied", "applied_at"}} for change in changes],
+                 "planned_rollbacks": rollback_preview},
             )
-            await db.commit()
-        except Exception as exc:  # noqa: BLE001 - audit failure must not block the rollback
-            await db.rollback()
-            logger.warning("self-modification rollback audit write failed: %s", exc)
+            model.engine.publish_staged(staged)
+            rolled_back = rollback_preview
 
-    return {
-        "mode": "applied" if body.apply else "dry_run",
-        "accepted": [p.as_dict() for p in accepted],
-        "refused": refused,
-        "applied": applied,
-        "rolled_back": rolled_back,
-        "knobs": _knobs.snapshot(),
-        "trace_id": get_current_trace_id(),
-    }
+        return {
+            "mode": "applied" if body.apply else "dry_run",
+            "accepted": [p.as_dict() for p in accepted],
+            "refused": refused,
+            "applied": changes,
+            "rolled_back": rolled_back,
+            "rollback_preview": rollback_preview,
+            "authorization_audit_id": audit_id,
+            "knobs": knobs.snapshot(),
+            "trace_id": get_current_trace_id(),
+        }
