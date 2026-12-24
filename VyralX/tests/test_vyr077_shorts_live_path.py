@@ -202,6 +202,7 @@ def test_execute_authorized_existing_pair_writes_ass_passes_resources(approved_f
     assert output == Path(s.plan["destination"]) and output.read_bytes() == b"opaque local review fixture"
     assert receipt["artifact"] == result["artifact"] == {"sha256": hashlib.sha256(output.read_bytes()).hexdigest(), "bytes": output.stat().st_size}
     assert receipt["status"] == "pending_review" and receipt["published"] is False and receipt["quality_verified"] is False
+    assert lp.verify_factory_review_artifact(result["review_receipt"], expected_receipt_sha256=result["review_receipt_sha256"])["artifact"] == result["artifact"]
     assert result["review_status"] == "pending_review" and result["publish"] is False
     assert not list(s.renders.glob(".vyralx-review-*"))
     assert result["bgm_path"] == str(s.bed)
@@ -364,3 +365,19 @@ def test_failed_or_conflicting_render_never_issues_review_receipt(approved_facto
         assert not final.exists()
     assert s.source.read_bytes() == b"opaque source bytes"
     assert s.bed.read_bytes() == b"opaque existing music bytes"
+
+
+@pytest.mark.parametrize("changed", ["artifact", "subtitle", "receipt"])
+def test_review_recheck_rejects_changed_bytes_against_original_receipt(approved_factory, changed):
+    from pathlib import Path
+    s = approved_factory
+    result = lp.execute_render_plan(s.plan, data_root=s.root)
+    if changed == "artifact":
+        target = Path(result["output"])
+    elif changed == "subtitle":
+        target = Path(result["subtitle_file"])
+    else:
+        target = Path(result["review_receipt"])
+    target.write_bytes(b"changed synthetic review data")
+    with pytest.raises(lp.LivePathError):
+        lp.verify_factory_review_artifact(result["review_receipt"], expected_receipt_sha256=result["review_receipt_sha256"])

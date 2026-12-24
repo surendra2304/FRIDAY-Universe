@@ -345,6 +345,60 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...]) -> N
         os.close(directory)
 
 
+def verify_factory_review_artifact(
+    receipt_path: str | Path, *, expected_receipt_sha256: str,
+) -> dict[str, Any]:
+    """Recheck a previously returned byte receipt before human review.
+
+    This is local byte integrity only, not visual/audio quality, approval
+    or publish authorization. The expected receipt digest must come from
+    the original render result rather than the mutable receipt itself.
+    """
+    try:
+        root = Path(get_settings().render_dir).resolve()
+        path = Path(receipt_path).absolute()
+        if (
+            root not in path.resolve().parents or path != path.resolve()
+            or not path.name.endswith(".review.json")
+            or not isinstance(expected_receipt_sha256, str)
+            or len(expected_receipt_sha256) != 64
+            or any(ch not in "0123456789abcdef" for ch in expected_receipt_sha256)
+        ):
+            raise ValueError("invalid review receipt")
+        # Read once via a non-following descriptor, hash the exact bounded
+        # bytes that will be parsed, never reopen a mutable receipt.
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 8192:
+                raise ValueError("invalid receipt file")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                raw = stream.read(8193)
+            if (len(raw) != info.st_size or len(raw) > 8192
+                    or hashlib.sha256(raw).hexdigest() != expected_receipt_sha256):
+                raise ValueError("receipt bytes changed")
+            data = json.loads(raw)
+        finally:
+            os.close(fd)
+        if (
+            not isinstance(data, dict) or data.get("version") != 1
+            or data.get("status") != "pending_review"
+            or data.get("published") is not False or data.get("quality_verified") is not False
+        ):
+            raise ValueError("invalid review receipt")
+        stem = path.name[:-len(".review.json")]
+        for key, extension in (("artifact", ".mp4"), ("subtitle_srt", ".srt"), ("subtitle_ass", ".ass")):
+            payload = path.with_name(stem + extension)
+            if root not in payload.resolve().parents or payload != payload.resolve():
+                raise ValueError("review artifact path changed")
+            if _file_receipt(payload) != data.get(key):
+                raise ValueError("review artifact changed")
+        return {"status": "pending_review", "artifact": data["artifact"],
+                "quality_verified": False, "published": False}
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
+        raise LivePathError("review receipt or local artifact bytes are unavailable or changed") from exc
+
+
 def execute_render_plan(
     plan: dict[str, Any],
     *,
@@ -431,6 +485,7 @@ def execute_render_plan(
                     "published": False,
                 }
                 staged_receipt.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+                receipt_sha256 = _file_receipt(staged_receipt)["sha256"]
                 for staged_file in (staged_srt, staged_ass, staged_video, staged_receipt):
                     staged_file.chmod(0o600)
                     with staged_file.open("rb") as persisted:
@@ -447,6 +502,7 @@ def execute_render_plan(
         "output": str(destination),
         "artifact": artifact,
         "review_receipt": str(receipt_file),
+        "review_receipt_sha256": receipt_sha256,
         "review_status": "pending_review",
         "quality_verified": False,
         "destination": str(destination),
