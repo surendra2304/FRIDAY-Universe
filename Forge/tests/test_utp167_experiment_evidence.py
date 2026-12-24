@@ -48,3 +48,21 @@ def test_uncoupled_unchanged_after_revocation():
     store.revoke_lesson()
     assert store.read_receipt("r3", requester="carol") == before
     assert store.read_receipt("r1", requester="alice")["status"] == "ok"
+
+
+def test_duplicate_run_id_conflict_rejected_exact_replay_only():
+    store = EvidenceStore()
+    store.record(run_id="r1", owner="a", revision="rev1",
+                 outcome="pass", artifact="one")
+    conflict = store.record(run_id="r1", owner="b", revision="rev9",
+                            outcome="fail", artifact="two")
+    assert conflict["status"] == "conflict"
+    assert store.read_receipt("r1", requester="a")["revision"] == "rev1"
+    assert store.read_receipt("r1", requester="b")["status"] \
+        == "not_available"
+    replay = store.record(run_id="r1", owner="a", revision="rev1",
+                          outcome="pass", artifact="one")
+    assert replay["revision"] == "rev1"
+    bad = store.record(run_id="  ", owner="a", revision="r",
+                       outcome="p", artifact="x")
+    assert bad["status"] == "invalid"
