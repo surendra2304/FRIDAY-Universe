@@ -74,3 +74,9 @@ def test_alias_case_whitespace_phone_separators_suppressed():
     out = plan_drafts(contacts)
     assert set(out["suppressed"]) == {"o", "a", "b"}
     assert [d["contact_id"] for d in out["drafts"]] == ["c"]
+
+
+def test_padded_tenant_and_malformed_suppressed():
+    out = plan_drafts([OPTED, {"contact_id": "x", "tenant_id": " tenant-a ", "email": "alias@example.invalid"}, None, {"tenant_id": "t"}, {"contact_id": "y", "tenant_id": "t", "opted_out": "false"}])
+    assert "x" in out["suppressed"]
+    assert [d["contact_id"] for d in out["drafts"]] == ["y"]
