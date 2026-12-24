@@ -308,3 +308,126 @@ def test_run_once_cycles_through_queues(monkeypatch: pytest.MonkeyPatch):
             if item:
                 db.delete(item)
                 db.commit()
+
+
+
+# Stored analytics is a read-only DB evidence endpoint, like /ready. Exercise
+# the actual mounted route against an isolated DB, never an external provider.
+@pytest.fixture
+def analytics_db(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from sqlalchemy.pool import StaticPool
+    from app.config import get_settings
+    from app.database import get_db
+    from app.models import VideoMetric
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
+                           poolclass=StaticPool)
+    VideoMetric.__table__.create(engine)
+    PublishJob.__table__.create(engine)
+
+    def isolated_db():
+        with Session(engine) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, isolated_db)
+    try:
+        with Session(engine) as db:
+            yield db, {"Authorization": f"Bearer {get_settings().api_key}"}
+    finally:
+        engine.dispose()
+
+
+def _metric(video, views, stamp, *, likes=0, comments=0):
+    from app.models import VideoMetric
+    return VideoMetric(publish_job_id=0, youtube_video_id=video,
+                       view_count=views, like_count=likes, comment_count=comments,
+                       fetched_at=stamp)
+
+
+def test_stored_analytics_latest_distinct_scope_and_observation(analytics_db):
+    from datetime import timedelta
+
+    db, headers = analytics_db
+    now = datetime.now(timezone.utc)
+    older = now - timedelta(hours=2)
+    recent = now - timedelta(minutes=20)
+    db.add_all([_metric(f"tracked-{i}", 1, older) for i in range(104)])
+    db.add(_metric("repeated", 17, recent, likes=2, comments=3))
+    db.flush()
+    # Later insertion, older observation and larger count. Do not pick it.
+    db.add(_metric("repeated", 50000, older, likes=500, comments=50))
+    # Identical same-time rows neither conflict nor double-count.
+    db.add(_metric("repeated", 17, recent, likes=2, comments=3))
+    db.commit()
+
+    res = client.get("/api/analytics/summary", headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["data_status"] == "ok"
+    assert data["source"] == "stored_video_metrics"
+    assert data["scope"] == "latest_snapshot_per_distinct_tracked_video_id"
+    assert data["channel_totals_verified"] is False
+    assert data["channel_totals"] is None
+    assert data["total_videos_tracked"] == 105
+    assert (data["total_views"], data["total_likes"], data["total_comments"]) == (121, 2, 3)
+    assert sum(data["cohorts"].values()) == 105
+    assert data["observation_start"] == older.isoformat()
+    assert data["observation_end"] == recent.isoformat()
+    assert data["top_performers"][0]["youtube_video_id"] == "repeated"
+    assert data["top_performers"][0]["fetched_at"] == recent.isoformat()
+    # Existing FRIDAY clients keep the original raw historical list contract.
+    raw = client.get("/api/analytics", headers=headers)
+    assert raw.status_code == 200 and isinstance(raw.json(), list)
+    assert len(raw.json()) == 107
+
+
+def test_stored_analytics_empty_is_not_zero_channel(analytics_db):
+    _, headers = analytics_db
+    data = client.get("/api/analytics/summary", headers=headers).json()
+    assert data["data_status"] == "no_data"
+    assert data["total_videos_tracked"] == 0
+    assert data["total_views"] is None
+    assert data["observation_start"] is None and data["observation_end"] is None
+    assert data["channel_totals"] is None and data["channel_totals_verified"] is False
+
+
+@pytest.mark.parametrize("kind", ["conflict", "future", "negative", "blank_id"])
+def test_stored_analytics_invalid_latest_fails_closed(analytics_db, kind):
+    from datetime import timedelta
+
+    db, headers = analytics_db
+    stamp = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.add(_metric("valid", 10, stamp))
+    if kind == "conflict":
+        db.add_all([_metric("same", 2, stamp), _metric("same", 3, stamp)])
+    elif kind == "future":
+        db.add(_metric("future", 20, stamp + timedelta(days=1)))
+    elif kind == "negative":
+        db.add(_metric("negative", -1, stamp))
+    else:
+        db.add(_metric("", 3, stamp))
+    db.commit()
+    data = client.get("/api/analytics/summary", headers=headers).json()
+    assert data["data_status"] == "unavailable"
+    assert data["reason"] == ("conflicting_latest_snapshots" if kind == "conflict"
+                              else "invalid_stored_snapshot")
+    assert data["total_views"] is None and data["total_videos_tracked"] is None
+    assert data["channel_totals"] is None and data["channel_totals_verified"] is False
+
+
+def test_stored_analytics_bound_never_claims_truncated_total(analytics_db, monkeypatch):
+    from datetime import timedelta
+    from app.services import tracked_analytics
+
+    db, headers = analytics_db
+    stamp = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.add_all([_metric(f"tracked-{i}", i, stamp) for i in range(3)])
+    db.commit()
+    monkeypatch.setattr(tracked_analytics, "MAX_LATEST_ROWS", 2)
+    data = client.get("/api/analytics/summary", headers=headers).json()
+    assert data["data_status"] == "unavailable"
+    assert data["reason"] == "latest_row_limit_exceeded"
+    assert data["total_views"] is None and data["total_videos_tracked"] is None
+    assert data["latest_row_limit"] == 2
