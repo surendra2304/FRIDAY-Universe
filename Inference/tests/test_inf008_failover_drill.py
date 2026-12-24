@@ -57,6 +57,21 @@ from app.providers.gateway import KeyPool, ModelGateway
 
 PROVIDERS = ["gemini", "groq", "cerebras", "mistral", "openrouter", "cohere", "huggingface", "nvidia", "apinex"]
 
+@pytest.fixture(autouse=True)
+def isolate_scripted_provider_observations():
+    """Synthetic failures must not quarantine models for later routing tests."""
+    from app.providers.health import provider_health_tracker
+    from app.providers.model_servability import model_servability_tracker
+
+    provider_health_tracker.reset()
+    model_servability_tracker.reset()
+    try:
+        yield
+    finally:
+        provider_health_tracker.reset()
+        model_servability_tracker.reset()
+
+
 
 class _Limiter:
     async def acquire(self, cost=1.0):
