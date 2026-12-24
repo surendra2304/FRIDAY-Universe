@@ -40,3 +40,10 @@ def test_future_and_non_numeric_observed_never_ready():
         result = assess(**BASE, response=_resp(observed_at=bad))
         assert result["intended_ready"] is False
         assert result["reason"] == "invalid_observation"
+
+
+def test_http_ok_string_false_not_reachable():
+    for bad in ("false", "true", 1, "yes"):
+        result = assess(**BASE, response=_resp(http_ok=bad))
+        assert result["reachable"] is False
+        assert result["intended_ready"] is False
