@@ -110,6 +110,10 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
             ("forecast", "probability", True),
             ("forecast", "horizon_seconds", 0),
             ("forecast", "horizon_seconds", "3600"),
+            ("forecast", "horizon_seconds", 1800),
+            ("forecast", "horizon_seconds", 7200),
+            ("forecast", "expires_at", self.stamp(30)),
+            ("forecast", "expires_at", self.stamp(-30)),
             ("forecast", "expires_at", self.stamp(-61)),
             ("forecast", "evidence_class_recorded", "true"),
             ("resolution", "observed_value", True),
@@ -127,7 +131,7 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result["metadata"]["success"], result)
                 self.assertIn("No new task was dispatched", result["reply"])
                 self.assertNotIn("Latest stored Futuris forecast", result["reply"])
-        self.assertEqual(len(self.calls), 22)
+        self.assertEqual(len(self.calls), 26)
         self.assertTrue(all(call[0] == "GET" for call in self.calls))
 
     async def test_futuris_valid_nullable_probability_and_event_only_outcome(self):
@@ -147,3 +151,24 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
         result = await self.invoke("futuris", payload)
         self.assertTrue(result["metadata"]["success"], result)
         self.assertIn("Absolute error: 2", result["reply"])
+
+
+    async def test_futuris_horizon_expiry_is_exact_across_offsets_and_historical_state(self):
+        payload = self.forecast()
+        payload["forecast"].update(status="active",
+            as_of=(self.now-timedelta(hours=2)).astimezone(timezone(timedelta(hours=5,minutes=30))).isoformat(),
+            expires_at=(self.now-timedelta(hours=1)).isoformat(),
+            horizon_seconds=3600)
+        payload["resolution"] = {"status":"pending"}
+        payload["evaluation"] = {"status":"not_evaluated"}
+        result = await self.invoke("futuris", payload)
+        self.assertTrue(result["metadata"]["success"], result)
+        self.assertIn("Stored lifecycle status: active", result["reply"])
+        self.assertIn("forecast window has elapsed", result["reply"])
+        self.assertIn("not evidence of a currently active prediction", result["reply"])
+        self.assertIn("Forecast horizon: 3600 seconds", result["reply"])
+        payload["forecast"].update(as_of=self.stamp(-30),expires_at=self.stamp(30))
+        fresh = await self.invoke("futuris", payload)
+        self.assertTrue(fresh["metadata"]["success"], fresh)
+        self.assertIn("not an independently verified live prediction", fresh["reply"])
+        self.assertNotIn("forecast window has elapsed", fresh["reply"])

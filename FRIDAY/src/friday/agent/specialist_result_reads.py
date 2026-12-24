@@ -612,6 +612,7 @@ async def _futuris(client, base, headers):
     probability = forecast.get("probability")
     if (not all(_forecast_number(value) for value in (prediction, lower, upper, horizon))
             or not lower <= prediction <= upper or horizon <= 0 or expires_at <= as_of
+            or not math.isclose(horizon, (expires_at - as_of).total_seconds(), rel_tol=0.0, abs_tol=1e-6)
             or "probability" not in forecast
             or (probability is not None and (not _forecast_number(probability) or not 0 <= probability <= 1))
             or type(forecast.get("evidence_class_recorded")) is not bool):
@@ -650,11 +651,16 @@ async def _futuris(client, base, headers):
                 or interval_hit != (lower <= observed <= upper)):
             raise ReadError("stored evaluation does not match forecast and outcome")
     lines = [f"Latest stored Futuris forecast {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
-             f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
+             f"Stored lifecycle status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
              f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",
              f"Resolution: {rst}."]
     if rst == "recorded":
         lines.append(f"Recorded outcome: {_display_value(resolution.get('observed_value'))}; event occurred: {_display_value(resolution.get('event_occurred'))}; resolved at {_display_value(resolution.get('resolved_at'))}.")
+    lines.append(f"Forecast horizon: {horizon} seconds; expires at {expires_at.isoformat()}.")
+    if expires_at <= datetime.now(timezone.utc):
+        lines.append("The forecast window has elapsed; stored lifecycle status is historical, not evidence of a currently active prediction.")
+    else:
+        lines.append("This is a stored forecast window, not an independently verified live prediction.")
     lines.append(f"Evaluation: {est}.")
     if est == "recorded":
         lines.append(f"Absolute error: {_display_value(evaluation.get('abs_error'))}; interval hit: {_display_value(evaluation.get('interval_hit'))}; score evidence class: {_display_value(evaluation.get('evidence_class'))}.")
