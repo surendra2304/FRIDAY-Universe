@@ -90,3 +90,11 @@ def test_expired_and_unknown_are_non_executable(sink):
     # Replay cannot resurrect an expired approval.
     assert d.decide(p.token, approve=True).status.value == "EXPIRED"
     assert d.decide("utp030-unknown-token", approve=True) is None
+
+
+def test_approve_string_rejected():
+    import pytest
+    d = _dispatcher()
+    p = d.request_approval("act", "x")
+    with pytest.raises(ValueError):
+        d.decide(p.token, approve="false")
