@@ -323,9 +323,12 @@ def _schema_type_ok(value, expected: str) -> bool:
         return isinstance(value, str)
     if expected == "number":
         import math as _math
-        return (isinstance(value, (int, float))
-                and not isinstance(value, bool)
-                and _math.isfinite(float(value)))
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            return _math.isfinite(float(value))
+        except OverflowError:
+            return False
     if expected == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if expected == "boolean":
@@ -376,13 +379,33 @@ def validate_response_schema(content: str, schema) -> list[str]:
             if not _math.isfinite(val):
                 errors.append(f"{path}: non-finite number not allowed")
                 return
+        if isinstance(val, int) and not isinstance(val, bool):
+            try:
+                float(val)
+            except OverflowError:
+                errors.append(f"{path}: number out of range")
+                return
         if "enum" in sch and val not in sch["enum"]:
             errors.append(f"{path}: value not in declared enum")
         if isinstance(val, (int, float)) and not isinstance(val, bool):
-            if "minimum" in sch and val < sch["minimum"]:
-                errors.append(f"{path}: below minimum {sch['minimum']}")
-            if "maximum" in sch and val > sch["maximum"]:
-                errors.append(f"{path}: above maximum {sch['maximum']}")
+            import math as _math
+            for _bound in ("minimum", "maximum"):
+                if _bound in sch:
+                    _b = sch[_bound]
+                    if isinstance(_b, bool) or not isinstance(_b, (int, float)):
+                        errors.append(f"{path}: malformed schema {_bound}")
+                        continue
+                    try:
+                        _bf = float(_b)
+                    except OverflowError:
+                        errors.append(f"{path}: malformed schema {_bound}")
+                        continue
+                    if not _math.isfinite(_bf):
+                        errors.append(f"{path}: malformed schema {_bound}")
+                    elif _bound == "minimum" and val < _b:
+                        errors.append(f"{path}: below minimum {_b}")
+                    elif _bound == "maximum" and val > _b:
+                        errors.append(f"{path}: above maximum {_b}")
         if isinstance(val, dict):
             for req in sch.get("required") or []:
                 if req not in val:
