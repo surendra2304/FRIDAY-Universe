@@ -46,13 +46,35 @@ def classify_intent(
     if not _valid(elapsed_ms) or not _valid(deadline_ms):
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "invalid_timing"}
+    if type(provider_available) is not bool:
+        return {**evidence, "outcome": "timeout", "intent": None,
+                "dispatch": False, "reason": "invalid_provider_available"}
+    if not all(isinstance(v, str) and v.strip()
+               for v in (request_id, provider_id, model_id)):
+        return {**evidence, "outcome": "timeout", "intent": None,
+                "dispatch": False, "reason": "invalid_identity"}
     if not provider_available:
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "provider_unavailable"}
     if elapsed_ms > deadline_ms:
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "deadline_exceeded"}
-    if not result or not result.get("intent"):
+    intent = result.get("intent") if isinstance(result, Mapping) else None
+    confidence = result.get("confidence") if isinstance(result, Mapping) else None
+    if not isinstance(intent, str) or not intent.strip():
+        return {**evidence, "outcome": "clarification", "intent": None,
+                "dispatch": False, "reason": "no_intent_classified"}
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        return {**evidence, "outcome": "clarification", "intent": None,
+                "dispatch": False, "reason": "invalid_confidence"}
+    try:
+        if not math.isfinite(float(confidence)) or not 0 <= confidence <= 1:
+            return {**evidence, "outcome": "clarification", "intent": None,
+                    "dispatch": False, "reason": "invalid_confidence"}
+    except OverflowError:
+        return {**evidence, "outcome": "clarification", "intent": None,
+                "dispatch": False, "reason": "invalid_confidence"}
+    if False:
         return {**evidence, "outcome": "clarification", "intent": None,
                 "dispatch": False, "reason": "no_intent_classified"}
     if result.get("ambiguous"):
