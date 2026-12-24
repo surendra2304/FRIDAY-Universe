@@ -19,9 +19,32 @@ def compare_ingress(
     retired_routes: Iterable[str] = (),
     manifest_present: bool = True,
 ) -> dict[str, Any]:
-    authorized = set(authorized_routes)
-    retired = set(retired_routes)
-    if not manifest_present or declared is None:
+    def _routes(v):
+        if isinstance(v, (str, bytes)) or v is None:
+            return None
+        try:
+            items = list(v)
+        except TypeError:
+            return None
+        def _ok(x):
+            if not isinstance(x, str) or not x.strip():
+                return False
+            try:
+                x.encode()
+            except UnicodeEncodeError:
+                return False
+            return True
+        if not all(_ok(x) for x in items):
+            return None
+        return {x.strip() for x in items}
+    authorized = _routes(authorized_routes)
+    retired = _routes(retired_routes)
+    if authorized is None or retired is None:
+        return {"status": "missing_evidence", "secure": False,
+                "external_test": False, "unexpected_public": [],
+                "obsolete_entries": [], "missing_facts": ["authorized_routes"],
+                "matching": [], "changes_applied": 0}
+    if manifest_present is not True or declared is None:
         return {
             "status": "missing_evidence",
             "secure": False,
@@ -32,12 +55,29 @@ def compare_ingress(
             "matching": [],
             "changes_applied": 0,
         }
-    declared = list(declared)  # materialize once; generators exhaust
+    if isinstance(declared, (str, bytes, Mapping)):
+        declared = [declared]
+    else:
+        try:
+            declared = list(declared)
+        except TypeError:
+            declared = [declared]
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
     for entry in declared:
+        if not isinstance(entry, Mapping):
+            missing_facts.append("malformed_entry")
+            continue
         route = entry.get("route")
         exposure = entry.get("exposure")
-        if not isinstance(route, str) or not route or exposure not in ("private", "public"):
+        if isinstance(route, str):
+            route = route.strip()
+        if isinstance(exposure, str):
+            exposure = exposure.strip()
+        try:
+            route_ok = isinstance(route, str) and bool(route) and bool(route.encode())
+        except UnicodeEncodeError:
+            route_ok = False
+        if not route_ok or exposure not in ("private", "public"):
             missing_facts.append(str(route or "unnamed_route"))
             continue
         if route in retired:
@@ -51,7 +91,9 @@ def compare_ingress(
         else:
             # Unauthorized private route: flagged, not matching.
             unexpected_public.append(route)
-    missing_facts.extend(sorted(authorized - {e.get("route") for e in declared}))
+    missing_facts.extend(sorted(authorized - {
+        e.get("route").strip() for e in declared
+        if isinstance(e, Mapping) and isinstance(e.get("route"), str)}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
     return {

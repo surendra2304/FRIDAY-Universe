@@ -38,3 +38,16 @@ def test_missing_manifest_never_secure():
     assert r["status"] == "missing_evidence"
     assert r["secure"] is False
     assert r["missing_facts"] == ["configuration_manifest"]
+
+def test_bare_string_authorized_and_malformed_entry():
+    out = compare_ingress(authorized_routes="ab", declared=[{"route": "a", "exposure": "private"}])
+    assert out["status"] == "missing_evidence"
+    out2 = compare_ingress(authorized_routes=["a"], declared=["route"])
+    assert "malformed_entry" in out2["missing_facts"]
+
+
+def test_manifest_present_string_and_surrogate():
+    out = compare_ingress(authorized_routes=["a"], declared=[{"route": "a", "exposure": "private"}], manifest_present="false")
+    assert out["status"] == "missing_evidence"
+    out2 = compare_ingress(authorized_routes=["bad\ud800"], declared=[])
+    assert out2["status"] == "missing_evidence"
