@@ -92,6 +92,7 @@ def test_demo_snapshot_requires_friday_scope_and_fixed_get(snapshot_client):
     ("balance", "RISK_VALUES_UNVERIFIED"),
     ("count", "RISK_VALUES_UNVERIFIED"),
     ("heartbeat", "DAEMON_HEARTBEAT_UNAVAILABLE"),
+    ("heartbeat_status", "DAEMON_HEARTBEAT_UNAVAILABLE"),
 ])
 def test_demo_snapshot_fails_closed(snapshot_client, case, reason):
     client, state, before, _ = snapshot_client
@@ -125,6 +126,8 @@ def test_demo_snapshot_fails_closed(snapshot_client, case, reason):
         risk["open_positions_count"] = -1
     elif case == "heartbeat":
         state["age"] = -1
+    elif case == "heartbeat_status":
+        hb["status"] = "ERROR"
     response = client.get(PATH, headers={"X-API-Key": "fixture"})
     assert response.status_code == 503
     assert response.get_json() == {"status": "UNAVAILABLE", "reason": reason, "data": None}
@@ -197,6 +200,9 @@ def test_integrated_supervision_keeps_raw_headline_separate(snapshot_client):
     raw = friday_supervision._portfolio_status_evidence(hb, datetime.now(timezone.utc))
     assert raw["status"] == "ATTESTED_METRICS_UNVERIFIED"
     assert raw["metrics"] is None
+    assert raw["demo_attested"] is False and raw["currency_basis"] is None
+    assert raw["wallet_scope_evidence"]["demo_attested"] is True
+    assert "balance" not in raw["wallet_scope_evidence"]
     assert raw["raw_observation"]["total_balance"] == 200.0
     result = client.get(PATH, headers={"X-API-Key": "fixture"})
     assert result.status_code == 200
@@ -207,6 +213,7 @@ def test_integrated_supervision_keeps_raw_headline_separate(snapshot_client):
     risk["currency_basis"] = "USD"
     raw = friday_supervision._portfolio_status_evidence(hb, datetime.now(timezone.utc))
     assert raw["metrics"] is None
+    assert raw["wallet_scope_evidence"] is None
     assert client.get(PATH, headers={"X-API-Key": "fixture"}).status_code == 503
 
 def test_matching_counts_and_available_ledger_do_not_attest_identity_or_reconciliation(snapshot_client, monkeypatch):
