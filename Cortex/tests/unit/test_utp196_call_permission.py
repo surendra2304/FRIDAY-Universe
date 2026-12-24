@@ -90,3 +90,11 @@ def test_transcript_is_not_result():
     assert r["outcome"] is None
     assert r["transcript_is_result"] is False
     assert led.actions_for("tenant-a") == []
+
+
+def test_whitespace_identity_normalized():
+    ledger = CallPermissionLedger()
+    receipt = ledger.submit(tenant_id=" t ", call_id=" c ", transcript="x",
+                            interpreted_action=" act ",
+                            permission={"status": "granted", "tenant_id": "t", "action": "act"})
+    assert receipt["status"] == "action_recorded" and receipt["tenant_id"] == "t"
