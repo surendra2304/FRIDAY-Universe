@@ -6,6 +6,10 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
+from intelx.core.citation_integrity import (
+    explicit_negation_matches,
+    numeric_assertions as _numeric_assertions,
+)
 from intelx.core.owner_briefing import (
     assess_stored_briefing,
     render_change_conditions,
@@ -109,6 +113,8 @@ def validate_citations(
     return CITATION_PATTERN.sub(replace_token, markdown_text)
 
 
+
+
 def filter_and_ground_findings(
     findings: list[dict[str, Any]],
     claims_by_id: dict[str, Any],
@@ -134,6 +140,7 @@ def filter_and_ground_findings(
     for f in findings:
         claim_ids = f.get("claim_ids") or f.get("claim_ids_json") or []
         valid_supporting_claims = []
+        valid_supporting_ids: list[str] = []
         integrity_reason: str | None = None
         saw_inference_only = bool(claim_ids)
         for cid in claim_ids:
@@ -153,6 +160,7 @@ def filter_and_ground_findings(
                 integrity = integrity_by_claim.get(claim_id)
                 if integrity is not None and integrity.grounding_ok:
                     valid_supporting_claims.append(claim)
+                    valid_supporting_ids.append(claim_id)
                 elif integrity is not None:
                     if not (integrity.is_inference and integrity.exists and integrity.span_verified):
                         saw_inference_only = False
@@ -172,8 +180,42 @@ def filter_and_ground_findings(
             if status == ClaimStatus.ACTIVE or str(status).upper() in ("ACTIVE", "VERIFIED"):
                 valid_supporting_claims.append(claim)
 
+        if valid_supporting_claims and integrity_by_claim is not None:
+            finding_text = f.get("statement") or f.get("conclusion") or ""
+            if isinstance(finding_text, str) and finding_text.strip():
+                polarity_support = [
+                    (claim, cid)
+                    for claim, cid in zip(valid_supporting_claims, valid_supporting_ids)
+                    if explicit_negation_matches(finding_text, _get_val(claim, "text", ""))
+                    and explicit_negation_matches(finding_text, _get_val(claim, "quote", ""))
+                ]
+                if not polarity_support:
+                    integrity_reason = (
+                        "Citation integrity check failed: finding changes explicit negation "
+                        "in verified claim wording or quote"
+                    )
+                valid_supporting_claims = [claim for claim, _ in polarity_support]
+                valid_supporting_ids = [cid for _, cid in polarity_support]
+            finding_numbers = _numeric_assertions(finding_text)
+            supported_numbers = set()
+            for claim in valid_supporting_claims:
+                supported_numbers.update(
+                    _numeric_assertions(_get_val(claim, "text", "")) &
+                    _numeric_assertions(_get_val(claim, "quote", ""))
+                )
+            if valid_supporting_claims and finding_numbers - supported_numbers:
+                integrity_reason = "Citation integrity check failed: finding states numeric values absent from verified claim wording or quote"
+                valid_supporting_claims.clear()
+
         if valid_supporting_claims:
-            grounded.append(f)
+            if integrity_by_claim is None:
+                grounded.append(f)
+            else:
+                f_copy = dict(f)
+                f_copy["claim_ids"] = list(dict.fromkeys(valid_supporting_ids))
+                if "claim_ids_json" in f_copy:
+                    f_copy["claim_ids_json"] = f_copy["claim_ids"]
+                grounded.append(f_copy)
         else:
             f_copy = dict(f)
             if integrity_by_claim is not None and claim_ids:

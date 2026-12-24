@@ -28,7 +28,7 @@ def client() -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_endpoint_contract(client: TestClient) -> None:
+def test_health_endpoint_contract(client: TestClient, monkeypatch) -> None:
     """Verify /health returns HTTP 200 with service, version, and health status.
 
     TASK-REL-067 (REL-004 §2.2/§3): the payload is a capability report —
@@ -37,6 +37,13 @@ def test_health_endpoint_contract(client: TestClient) -> None:
     in the hermetic test environment. `overall` keeps the report's own
     "healthy" value (the friday_deep liveness report is unchanged).
     """
+    # Configuration readability is not a live peer connection. Pin the
+    # exact current source behavior with an explicit synthetic mesh.
+    from types import SimpleNamespace
+    from friday.api import server
+    monkeypatch.setattr(server, "get_mesh", lambda: SimpleNamespace(
+        status=lambda: {"peers": ["fixture-peer"], "transport": "fixture-config"},
+    ))
     response = client.get("/health")
     assert response.status_code == 200
     data = response.json()
@@ -62,9 +69,32 @@ def test_health_endpoint_contract(client: TestClient) -> None:
     assert data["dependencies"]["database"]["state"] == "ok"
     assert data["dependencies"]["disk"]["state"] == "ok"
     assert data["dependencies"]["environment"]["state"] == "ok"
-    # TASK-OBS-003: peers_mesh is derived from observed mesh outcomes, not
-    # hardcoded "connected"; a fresh test process has observed none.
-    assert data["peers_mesh"] in {"connected", "configured_unverified", "unavailable"}
+    # Current main deliberately reports configuration verification only.
+    # No observed peer response has been fabricated or called.
+    assert data["peers_mesh"] == "config_verified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "ok"
+    assert data["capabilities"]["peer_mesh"]["evidence"] == "mesh config verified: URL and peer list readable"
+
+
+@pytest.mark.parametrize("mesh_status", [None, {}, {"peers": ["fixture-peer"]}, {"transport": "fixture-config"}])
+def test_health_mesh_unavailable_is_not_live_connectivity(client: TestClient, monkeypatch, mesh_status) -> None:
+    from types import SimpleNamespace
+    from friday.api import server
+
+    def status():
+        if mesh_status is None:
+            raise RuntimeError("synthetic mesh inspection failure")
+        return mesh_status
+
+    monkeypatch.setattr(server, "get_mesh", lambda: SimpleNamespace(status=status))
+    response = client.get("/health")
+    assert response.status_code == 200  # optional mesh capability
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["peers_mesh"] == "unavailable"
+    assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
+    assert data["capabilities"]["peer_mesh"]["detail"] == "MESH_UNAVAILABLE"
+    assert data["capabilities"]["peer_mesh"]["evidence"] == "mesh status not inspectable in-process (no URL or peers)"
 
 
 def test_ready_endpoint_contract(client: TestClient, tmp_path: Path) -> None:
