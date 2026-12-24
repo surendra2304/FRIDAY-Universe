@@ -77,6 +77,32 @@ def _parse_portfolio_snapshot(raw: str) -> dict:
         not isinstance(position, dict) for position in positions.values()
     ):
         raise ValueError("missing or invalid portfolio snapshot positions")
+    # The writer stores real position fields. Accepting an arbitrary nested
+    # object can hide an open position, or make a missing/unknown direction
+    # count as a short in subsequent accounting. Withhold recovery rather
+    # than infer a status, symbol, direction, price or size from defaults.
+    known_states = {*OPEN_POSITION_STATUSES, "CLOSED", "STALE"}
+    for position_id, position in positions.items():
+        if not isinstance(position_id, str) or not position_id.strip():
+            raise ValueError("missing or invalid portfolio snapshot position ID")
+        status = position.get("status")
+        if not isinstance(status, str) or status not in known_states:
+            raise ValueError("missing or invalid portfolio snapshot position status")
+        if status not in OPEN_POSITION_STATUSES:
+            # Historical closed/stale entries are not part of active equity.
+            continue
+        symbol = position.get("symbol")
+        if not isinstance(symbol, str) or not symbol or symbol != symbol.strip():
+            raise ValueError("missing or invalid portfolio snapshot position symbol")
+        # Both open-position valuation and the existing close path need the
+        # writer's direction field. Do not guess from an absent/unknown value.
+        direction = position.get("direction")
+        if not isinstance(direction, str) or direction not in {"LONG", "SHORT", "BUY", "SELL"}:
+            raise ValueError("missing or invalid portfolio snapshot position direction")
+        for key in ("entry_price", "quantity"):
+            value = position.get(key)
+            if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"missing or invalid portfolio snapshot position {key}")
     ids = data.get("processed_event_ids")
     if (not isinstance(ids, list)
             or any(not isinstance(event_id, str) or not event_id.strip() for event_id in ids)
