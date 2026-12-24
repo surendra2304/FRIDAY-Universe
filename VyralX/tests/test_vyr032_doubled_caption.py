@@ -201,15 +201,13 @@ def test_framed_path_skips_single_beat_captioned_source(monkeypatch, tmp_path):
         viral_quality_gates_enabled=True,
         viral_max_source_seconds=58.0,
     ))
-    monkeypatch.setattr(vr, "download_audio_only",
+    monkeypatch.setattr(vr, "_decode_to_wav",
                         lambda video_id, dest: tmp_path / "probe.webm")
     monkeypatch.setattr(vr, "detect_speech", lambda path: SimpleNamespace(
         has_speech=True,
         cues=[{"start": 0.0, "end": 1.0, "text": "go"}],
         text="go go go",
     ))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
     monkeypatch.setattr(vr, "probe_media", lambda path: SimpleNamespace(
         duration=30.0, width=1080, height=1920, has_audio=True))
     monkeypatch.setattr(viral_framing, "_cut_excerpt",
@@ -227,8 +225,10 @@ def test_framed_path_skips_single_beat_captioned_source(monkeypatch, tmp_path):
         video_id="Pfxp6mysc90", title="Can You Beat The Fastest Mascot?",
         channel="BoltMotivation", duration=30.0, category="SPORTS",
     )
-    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: "valid-test-record")
-    result = viral_framing.produce_framed_short(candidate, None, publish=False)
+    result = viral_framing._produce_approved_framed_short(
+        candidate, None, SimpleNamespace(provenance_id="valid-test-record"),
+        tmp_path / "source.mp4", tmp_path / "bed.wav", publish=False,
+    )
     assert result["status"] == "SKIPPED"
     assert result["reason"] == "source_captioned"
     assert result["visual_defects"] == ["source_captioned"]

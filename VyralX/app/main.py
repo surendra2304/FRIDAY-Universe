@@ -53,6 +53,7 @@ from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
 from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
 from app.services.pexels import import_video_file, search_videos
+from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
 from app.services.viral_predictor import router as viral_predictor_router
 from app.services.channel_growth_strategy import router as channel_growth_strategy_router
@@ -843,53 +844,15 @@ def sync_analytics_route(payload: dict | None = None, db: Session = Depends(get_
 
 @app.get("/api/analytics/summary", dependencies=[Depends(require_api_key)])
 def analytics_summary_route(db: Session = Depends(get_db)):
-    """Aggregate channel performance, engagement cohorts, and top video metrics."""
-    from app.services.youtube_analytics import calculate_engagement_rate, classify_performance_tier
+    """Aggregate stored latest-per-video evidence, not the live channel."""
+    from sqlalchemy.exc import SQLAlchemyError
+    from app.services.tracked_analytics import stored_summary
 
-    metrics = db.scalars(select(VideoMetric).order_by(VideoMetric.view_count.desc()).limit(100)).all()
-    total_views = sum(m.view_count for m in metrics)
-    total_likes = sum(m.like_count for m in metrics)
-    total_comments = sum(m.comment_count for m in metrics)
-
-    cohorts = {"breakout": 0, "strong": 0, "healthy": 0, "underperforming": 0}
-    for m in metrics:
-        tier = classify_performance_tier(m.view_count, m.like_count, m.comment_count)
-        cohorts[tier] = cohorts.get(tier, 0) + 1
-
-    avg_engagement = calculate_engagement_rate(total_views, total_likes, total_comments)
-
-    titles = {
-        job.youtube_video_id: job.title
-        for job in db.scalars(
-            select(PublishJob).where(
-                PublishJob.youtube_video_id.in_([m.youtube_video_id for m in metrics])
-            )
-        ).all()
-    }
-
-    def _performer(m: VideoMetric) -> dict:
-        return {
-            "youtube_video_id": m.youtube_video_id,
-            "publish_job_id": m.publish_job_id,
-            "title": titles.get(m.youtube_video_id, ""),
-            "view_count": m.view_count,
-            "like_count": m.like_count,
-            "comment_count": m.comment_count,
-            "engagement_rate": calculate_engagement_rate(m.view_count, m.like_count, m.comment_count),
-            "performance_tier": classify_performance_tier(m.view_count, m.like_count, m.comment_count),
-        }
-
-    # metrics is already ordered by views desc: head = top, tail = bottom.
-    return {
-        "total_videos_tracked": len(metrics),
-        "total_views": total_views,
-        "total_likes": total_likes,
-        "total_comments": total_comments,
-        "aggregate_engagement_rate": avg_engagement,
-        "cohorts": cohorts,
-        "top_performers": [_performer(m) for m in metrics[:5]],
-        "bottom_performers": [_performer(m) for m in reversed(metrics[5:][-5:])],
-    }
+    try:
+        return stored_summary(db)
+    except SQLAlchemyError:
+        log.warning("Stored video analytics summary unavailable")
+        raise HTTPException(503, "Stored video analytics unavailable") from None
 
 
 @app.post("/api/audio/synthesize-ambient", dependencies=[Depends(require_api_key)])
@@ -1246,6 +1209,7 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from None
@@ -1297,6 +1261,7 @@ def execute_publish(
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
     try:
+        require_current_framed_grant(render, db, settings)
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)
     except ValueError as exc:
@@ -2376,6 +2341,8 @@ app.include_router(translator_router)
 
 # --- Video Analytics Dashboard Integration ---
 app.include_router(analytics_router)
+from app.api.channel_evidence import router as channel_evidence_router
+app.include_router(channel_evidence_router)
 
 # --- Content Calendar Manager Integration ---
 app.include_router(calendar_router)
