@@ -543,6 +543,8 @@ async def _health_payload() -> dict[str, Any]:
         if storage.get("pending"):
             detail = "STORAGE_CHECK_PENDING"
             evidence = (
+                "bounded schema probe capacity is exhausted; readiness is unknown, not down"
+                if storage.get("probe_capacity_exhausted") is True else
                 "live schema inspection did not finish within the health budget; "
                 "it continues in the background and the state is unknown, not down"
             )
@@ -802,6 +804,8 @@ async def readiness_check() -> JSONResponse:
         payload["database"] = "check_pending"
         payload["storage_status"] = "unknown"
         payload["pending"] = True
+        if storage.get("probe_capacity_exhausted") is True:
+            payload["probe_capacity_exhausted"] = True
     elif error:
         payload["database"] = "disconnected"
         # verify_schema returns a stable exception type, not a raw message.
