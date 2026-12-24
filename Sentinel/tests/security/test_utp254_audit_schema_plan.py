@@ -83,3 +83,9 @@ def test_bool_version_invalid():
         plan = {"required_tables": ["a"], "version": version}
         result = validate_audit_schema_plan(plan, present_tables=["a"])
         assert result["status"] == "invalid_plan"
+
+
+def test_falsey_optional_invalid():
+    for opt in (False, 0, "", {}):
+        plan = {"required_tables": ["a"], "optional_tables": opt, "version": 1}
+        assert validate_audit_schema_plan(plan, present_tables=["a"])["status"] == "invalid_plan"
