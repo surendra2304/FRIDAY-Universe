@@ -62,3 +62,13 @@ def test_backend_outage_is_not_green():
     empty = scoped_vector_recall(_backend([]), authorized_ids={"mem-1"})
     assert empty.ok is True
     assert empty.ids == ()
+
+
+def test_whitespace_and_string_ids_rejected():
+    backend = lambda: [{"id": "   "}, {"id": " a "}]
+    result = scoped_vector_recall(
+        backend, authorized_ids=["   ", " a "], hidden_ids=["a"])
+    assert result.ok is False or result.ids == ()
+    result = scoped_vector_recall(
+        lambda: [{"id": "a"}], authorized_ids="a")
+    assert result.ok is False
