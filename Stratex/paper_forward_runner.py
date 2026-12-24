@@ -852,11 +852,13 @@ def generate_daily_report(
 # RECONCILIATION
 # ══════════════════════════════════════════════════════════════════════════════
 
-def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth) -> bool:
+def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth, *, classification_evidence=None) -> bool:
     """
-    Verify ledger ↔ portfolio consistency.
-    Returns True if reconciled. Sets health.reconciliation = RECONCILIATION_ERROR if not.
+    Check closed-ledger consistency using the existing health semantics.
+    Returns True if reconciled; optional classification evidence is stronger.
     """
+    if classification_evidence is not None:
+        classification_evidence.clear()
     try:
         rec = PaperReconciliation(portfolio.ledger_file)
         ok = rec.run()
@@ -865,11 +867,57 @@ def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth) -> bool
             logger.error("RECONCILIATION FAILED — stopping new trades until investigated")
             return False
         health.set("reconciliation", "OK")
+        if classification_evidence is not None:
+            classification_evidence["closed_trade_ids"] = rec.classification_trade_ids
         return True
     except Exception as e:
         health.set("reconciliation", "RECONCILIATION_ERROR")
         logger.error(f"Reconciliation exception: {e}")
         return False
+
+
+
+def evaluate_paper_classification_gate(portfolio: PaperPortfolio, health: ForwardHealth, cfg, elapsed_days: float) -> dict:
+    """A paper experiment's classification gate needs reconciled closed trade evidence.
+
+    This does not alter any trade/risk gate or classify profitability. The
+    snapshot and exact ledger IDs must agree before using the existing duration
+    and sample-size thresholds.
+    """
+    evidence = {}
+    reconciled = run_reconciliation(portfolio, health, classification_evidence=evidence)
+    ids = evidence.get("closed_trade_ids")
+    if not reconciled or ids is None:
+        return {
+            "allowed": False, "verdict": "BLOCKED_EVIDENCE",
+            "message": "Classification blocked: explicit closed-trade reconciliation evidence unavailable.",
+            "n_closed_trades": None,
+        }
+    snapshot_ids = set()
+    for position_id, position in portfolio.positions.items():
+        if not isinstance(position, dict):
+            return {
+                "allowed": False, "verdict": "BLOCKED_EVIDENCE",
+                "message": "Classification blocked: invalid portfolio snapshot.",
+                "n_closed_trades": None,
+            }
+        if position.get("status") == "CLOSED":
+            if not isinstance(position_id, str) or not position_id.strip():
+                return {
+                    "allowed": False, "verdict": "BLOCKED_EVIDENCE",
+                    "message": "Classification blocked: closed position identity unavailable.",
+                    "n_closed_trades": None,
+                }
+            snapshot_ids.add(position_id)
+    if snapshot_ids != ids:
+        return {
+            "allowed": False, "verdict": "BLOCKED_EVIDENCE",
+            "message": "Classification blocked: closed ledger and portfolio snapshot identities differ.",
+            "n_closed_trades": None,
+            "snapshot_closed_count": len(snapshot_ids),
+            "ledger_closed_count": len(ids),
+        }
+    return can_classify(cfg, elapsed_days, len(ids))
 
 
 def _verify_json_file(path):
@@ -1014,14 +1062,13 @@ def run():
                         portfolio, cfg, dict(last_known_prices),
                         last_day_str, daily_signals, daily_trades, data_events,
                     )
-                    run_reconciliation(portfolio, health)
-
-                    # ── Classification gate (dual condition check) ────────
+                    # ── Classification gate (reconciled dual condition check) ────
                     elapsed_days = (time.time() - cfg.started_at) / 86400.0
-                    n_closed = len([p for p in portfolio.positions.values()
-                                    if p.get("status") == "CLOSED"])
-                    gate = can_classify(cfg, elapsed_days, n_closed)
-                    if gate["verdict"] == "BLOCKED_DURATION":
+                    gate = evaluate_paper_classification_gate(portfolio, health, cfg, elapsed_days)
+                    n_closed = gate["n_closed_trades"]
+                    if gate["verdict"] == "BLOCKED_EVIDENCE":
+                        logger.warning("CLASSIFICATION GATE: %s", gate["message"])
+                    elif gate["verdict"] == "BLOCKED_DURATION":
                         # Trade count met but duration not — CONTINUE RUNNING
                         logger.info(
                             f"CLASSIFICATION GATE: {gate['message']} "
