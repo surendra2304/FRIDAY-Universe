@@ -4307,6 +4307,12 @@ class StratexTradingEngine:
                 else [],
             }
             payload.update(market_data_flags)
+            # The observation was recorded on the authenticated account read;
+            # neither cycle publication nor pulse may refresh its timestamp.
+            observation = risk.get("demo_risk_observation")
+            if (status == "RUNNING" and error is None and isinstance(observation, dict)
+                    and observation.get("venues") == payload["venues"]):
+                payload["demo_risk_observation"] = copy.deepcopy(observation)
             if error is not None:
                 payload["last_error"] = str(error)[:500]
             return payload
