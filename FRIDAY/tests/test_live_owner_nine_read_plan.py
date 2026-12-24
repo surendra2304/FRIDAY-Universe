@@ -47,6 +47,7 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.fleet = SimpleNamespace(**{p+"_url":f"https://{p}.invalid" for p in PROMPTS},**{p+"_key":"test-key" for p in PROMPTS})
         self.fleet.intelx_owner_read_key = "test-key"
+        self.fleet.futuris_owner_read_key = "dedicated-fixture"
         self.calls = []
 
     def transport(self, errors=None, delay=None):
