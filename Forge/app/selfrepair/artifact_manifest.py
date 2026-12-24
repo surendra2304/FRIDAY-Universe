@@ -37,8 +37,8 @@ class ArtifactStore:
         self._metadata: dict[str, ArtifactMetadata] = {}
 
     def _confined(self, name: str) -> Optional[Path]:
-        if not isinstance(name, str) or not name.strip() \
-                or name.strip() in (".", "./"):
+        if not isinstance(name, str) or not name.strip() or name != name.strip() \
+                or "\x00" in name or len(name) > 255 or name.strip() in (".", "./"):
             return None
         root = self.root.resolve()
         candidate = (self.root / name).resolve()
@@ -52,8 +52,13 @@ class ArtifactStore:
         path = self._confined(name)
         if path is None:
             return {"stored": False, "reason": "out_of_root"}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.is_dir():
+                return {"stored": False, "reason": "invalid_name"}
+            path.write_bytes(content)
+        except OSError:
+            return {"stored": False, "reason": "invalid_name"}
         meta = ArtifactMetadata(
             name=name,
             digest=hashlib.sha256(content).hexdigest(),
@@ -62,12 +67,17 @@ class ArtifactStore:
         return {"stored": True, "manifest": meta.serialize()}
 
     def read_manifest(self, name: str) -> dict[str, Any]:
+        if not isinstance(name, str):
+            return {"valid": False, "manifest": None, "reason": "missing_file"}
         meta = self._metadata.get(name)
         path = self._confined(name)
         if meta is None or path is None or not path.exists():
             return {"valid": False, "manifest": None,
                     "reason": "missing_file"}
-        current = path.read_bytes()
+        try:
+            current = path.read_bytes()
+        except OSError:
+            return {"valid": False, "manifest": None, "reason": "missing_file"}
         if hashlib.sha256(current).hexdigest() != meta.digest:
             return {"valid": False, "manifest": None,
                     "reason": "changed_bytes"}
