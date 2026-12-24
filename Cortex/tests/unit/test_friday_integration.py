@@ -835,3 +835,83 @@ def test_friday_incidents_malformed_payload_does_not_hide_other_records(monkeypa
         assert "memory pressure" in rows[1]["root_cause_hypothesis"].lower()
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["none", "schema", "dev-bootstrap", "healing", "cleanup"])
+async def test_cortex_startup_log_redaction(monkeypatch, caplog, failure):
+    """Exercise the actual app lifespan without connecting or starting workers."""
+    import importlib
+    from types import SimpleNamespace
+
+    main = importlib.import_module("cortex_api.main")
+    schema = importlib.import_module("cortex_api.schema")
+    friday_routes = importlib.import_module("cortex_api.friday_router")
+    healing = importlib.import_module("cortex_core.resilience")
+    healing_settings = importlib.import_module("cortex_api.self_healing")
+    transport = importlib.import_module("cortex_integrations.peer_transport")
+
+    # Synthetic userinfo, URL-encoded value, query parameter and opaque driver text.
+    synthetic_dsn = "oracle+oracledb://" + "fixture_user" + ":" + "fixture%40password" + "@fixture-host/service?token=fixture-query"
+    raw_error = RuntimeError(f"driver connection diagnostic {synthetic_dsn}; fixture-driver-private")
+    monkeypatch.setattr(main, "settings", SimpleNamespace(
+        app_name="CORTEX-FIXTURE", app_env="test", postgres_dsn=synthetic_dsn,
+        bootstrap_dev_api_key=failure == "dev-bootstrap"
+    ))
+    fake_engine = object()
+    monkeypatch.setattr(main, "engine", fake_engine)
+    if failure == "dev-bootstrap":
+        monkeypatch.setattr(main, "AsyncSessionLocal", MagicMock(side_effect=raw_error))
+        bootstrap = AsyncMock(wraps=main._bootstrap_development_key)
+    else:
+        bootstrap = AsyncMock()
+    monkeypatch.setattr(main, "_bootstrap_development_key", bootstrap)
+    create_schema = AsyncMock(side_effect=raw_error)
+    monkeypatch.setattr(schema, "create_schema", create_schema)
+    monkeypatch.setattr(schema, "missing_tables", AsyncMock(return_value=["fixture_table"]))
+
+    if failure == "schema":
+        # Real schema helper executes only mocked functions: no database.
+        async def ensure(candidate):
+            assert candidate is fake_engine
+            return await schema.ensure_schema(candidate, allow_create=True)
+    else:
+        async def ensure(candidate):
+            assert candidate is fake_engine
+            return {"missing": []}
+    monkeypatch.setattr(main, "ensure_schema", ensure)
+
+    loop = MagicMock()
+    loop.stop = AsyncMock()
+    if failure == "healing":
+        loop.start.side_effect = raw_error
+    monkeypatch.setattr(healing, "SelfHealingLoop", lambda *a, **k: loop)
+    monkeypatch.setattr(friday_routes, "_self_state", lambda: ({}, object(), object()))
+    monkeypatch.setattr(friday_routes, "set_healing_loop", MagicMock())
+    monkeypatch.setattr(healing_settings, "build_settings_provider", lambda *_: None)
+    close = AsyncMock(side_effect=raw_error if failure == "cleanup" else None)
+    monkeypatch.setattr(main, "close_resources", close)
+    monkeypatch.setattr(transport, "close_shared_client", AsyncMock())
+
+    caplog.set_level("INFO", logger=main.logger.name)
+    caplog.set_level("INFO", logger=schema.logger.name)
+    async with main.lifespan(main.app):
+        pass
+    assert bootstrap.await_count == 1
+    assert close.await_count == 1
+    assert "Starting CORTEX-FIXTURE (env=test)" in caplog.text
+    if failure == "schema":
+        assert create_schema.await_count == 1
+        assert "Schema creation failed (error_type=RuntimeError)" in caplog.text
+        assert "Schema bootstrap failed (error_type=RuntimeError)" in caplog.text
+    elif failure == "dev-bootstrap":
+        assert "Development API key bootstrap skipped (error_type=RuntimeError)" in caplog.text
+    elif failure == "healing":
+        assert "Background self-healing not started (error_type=RuntimeError)" in caplog.text
+    elif failure == "cleanup":
+        assert "Error during shutdown cleanup (error_type=RuntimeError)" in caplog.text
+    else:
+        assert "Background self-healing started" in caplog.text
+        assert "Graceful shutdown completed within 5s" in caplog.text
+    for private in (synthetic_dsn, "fixture_user", "fixture%40password", "fixture-query", "fixture-driver-private"):
+        assert private not in caplog.text

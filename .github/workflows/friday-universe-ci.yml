@@ -687,7 +687,7 @@ jobs:
           python3 -m venv .venv-cortex-ci
           .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
           # Exact unfiltered evidence acceptance: scope, malformed incident history, root liveness, recovery.
-          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_friday_integration.py -k 'friday_health_summary or friday_incidents_malformed_payload'
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_friday_integration.py -k 'friday_health_summary or friday_incidents_malformed_payload or cortex_startup_log_redaction'
           .venv-cortex-ci/bin/python -m pytest -q -rA tests/unit/test_property_registry_provenance.py
           # Unfiltered workflow result and consent regression fixtures (no provider or DB connection).
           .venv-cortex-ci/bin/python -m pytest -q -rA tests/unit/test_act_and_learn_layers.py tests/integration/test_high_intent_workflow.py tests/integration/test_conversion_drop_diagnosis.py
