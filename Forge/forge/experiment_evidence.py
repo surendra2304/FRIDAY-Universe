@@ -41,9 +41,13 @@ class EvidenceStore:
         self._receipts[receipt["run_id"]] = receipt
         return {k: v for k, v in receipt.items() if k != "artifact"}
 
-    def share_lesson(self, *, recipient: str, summary: str):
-        self._lesson = {"recipient": recipient, "summary": summary,
-                        "revoked": False}
+    def share_lesson(self, *, recipient: str, summary: str) -> dict:
+        if not all(isinstance(v, str) and v.strip()
+                   for v in (recipient, summary)):
+            return {"status": "invalid"}
+        self._lesson = {"recipient": recipient.strip(),
+                        "summary": summary.strip(), "revoked": False}
+        return {"status": "ok"}
 
     def revoke_lesson(self):
         if self._lesson:
@@ -58,6 +62,7 @@ class EvidenceStore:
 
     def read_lesson(self, *, requester: str) -> dict:
         if (self._lesson is None or self._lesson["revoked"]
-                or self._lesson["recipient"] != requester):
+                or not isinstance(requester, str)
+                or self._lesson["recipient"] != requester.strip()):
             return {"status": "not_available"}
         return {"status": "ok", "summary": self._lesson["summary"]}
