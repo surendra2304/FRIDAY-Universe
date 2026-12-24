@@ -54,7 +54,9 @@ def forecast(*, target: Any, horizon: Any, units: Any,
             and source and observed_at):
         return {**base, "status": "abstained_missing_measured_data",
                 "value": None, "provenance": None, "signal": "abstain"}
-    value = sum(float(v) for v in values) / len(values)
+    value = sum(float(v) / len(values) for v in values)
+    if not __import__('math').isfinite(value):
+        return {'status': 'unavailable', 'reason': 'non_finite_mean', 'value': None}
     return {**base, "status": "measured", "value": value,
             "provenance": {"source": source, "observed_at": observed_at,
                            "observations": len(values)},
