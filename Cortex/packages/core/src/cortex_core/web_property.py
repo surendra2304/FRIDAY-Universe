@@ -2,12 +2,63 @@ from __future__ import annotations
 
 import copy
 import logging
+import ipaddress
+import re
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 logger = logging.getLogger("cortex-web-property")
+
+_HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+_IPV6_AUTHORITY_RE = re.compile(r"\[[0-9a-fA-F:.]+\](?::[0-9]+)?")
+_HOST_AUTHORITY_RE = re.compile(r"[a-zA-Z0-9.-]+(?::[0-9]+)?")
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _canonical_authority(value: Any, *, configured: bool = False) -> tuple[str, int | None, str | None] | None:
+    """Parse only unambiguous HTTP(S) URLs or bare host[:port] values.
+
+    No DNS lookup is performed: registry membership is not connectivity,
+    ownership, or an authorization to follow redirects.
+    """
+    if not isinstance(value, str) or not value or any(
+        c.isspace() or ord(c) < 32 or ord(c) == 127 or c == "\\" for c in value
+    ):
+        return None
+    explicit_url = "://" in value
+    try:
+        parsed = urlsplit(value if explicit_url else "//" + value)
+        scheme = parsed.scheme if explicit_url else None
+        if explicit_url and scheme not in _DEFAULT_PORTS:
+            return None
+        authority = parsed.netloc
+        if not (_HOST_AUTHORITY_RE.fullmatch(authority) or _IPV6_AUTHORITY_RE.fullmatch(authority)):
+            return None
+        if configured or not explicit_url:
+            if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+                return None
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return None
+    if not host or (port is not None and port <= 0):
+        return None
+    if host.endswith("."):
+        host = host[:-1]
+    try:
+        host = ipaddress.ip_address(host).compressed
+    except ValueError:
+        labels = host.split(".")
+        if (len(host) > 253 or not all(_HOST_LABEL_RE.fullmatch(label) for label in labels)
+                or all(label.isdigit() for label in labels)):
+            return None
+    if port is None and scheme is not None:
+        port = _DEFAULT_PORTS[scheme]
+    return host, port, scheme
+
 
 
 class PropertyGovernanceError(Exception):
@@ -71,11 +122,29 @@ class WebProperty:
         return op_norm in [o.lower().strip() for o in self.allowed_operations]
 
     def is_domain_allowed(self, domain_or_url: str) -> bool:
-        """Checks if domain or URL matches allowed domains for this property."""
-        target = domain_or_url.lower().strip()
+        """Match only the explicitly allowed canonical host and port."""
+        target = _canonical_authority(domain_or_url)
+        if target is None:
+            return False
+        target_host, target_port, target_scheme = target
         for allowed in self.allowed_domains:
-            allowed_clean = allowed.lower().strip().replace("https://", "").replace("http://", "").rstrip("/")
-            if allowed_clean in target:
+            entry = _canonical_authority(allowed, configured=True)
+            if entry is None:
+                continue
+            allowed_host, allowed_port, allowed_scheme = entry
+            if target_host != allowed_host:
+                continue
+            if target_scheme and allowed_scheme and target_scheme != allowed_scheme:
+                continue
+            if target_port is None:
+                # A host-only query can match a default web authority, never
+                # an explicitly configured non-default service port.
+                if allowed_port in (None, 80, 443):
+                    return True
+            elif allowed_port is None:
+                if target_port in (80, 443):
+                    return True
+            elif target_port == allowed_port:
                 return True
         return False
 
