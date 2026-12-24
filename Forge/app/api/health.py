@@ -46,9 +46,12 @@ _PROBE_TASK: "asyncio.Task | None" = None
 
 
 _PROBE_CONNECTION: Any = None
-_PROBE_CONNECTION_GUARD = threading.Lock()
+_PROBE_CONNECTION_GUARD = threading.RLock()
+#: Separate cache generation lock; held only for publication, never DB I/O.
+_PROBE_RESULT_GUARD = threading.Lock()
 _PROBE_WORKER_TASK: "asyncio.Task | None" = None
-_CURRENT_PROBE_RUN_ID = 0
+_CURRENT_PROBE_RUN_ID: int | None = None
+_NEXT_PROBE_RUN_ID = 0
 
 _DEAD_CONNECTION_MARKERS = (
     "ora-03113",
@@ -103,13 +106,23 @@ def _close_probe_connection() -> None:
             pass
 
 
+def _publish_probe_result(result: dict[str, Any], run_id: int | None) -> bool:
+    """Late workers cannot overwrite the current or timed-out probe."""
+    global _LAST_PROBE
+    with _PROBE_RESULT_GUARD:
+        if run_id is not None and run_id != _CURRENT_PROBE_RUN_ID:
+            return False
+        _LAST_PROBE = result
+        return True
+
+
 def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
     """Run one probe, reusing the dedicated connection when possible.
 
     The connection is opened once and reused. On a dead-connection error it
     is closed here and reopened by the next probe, never inside this one.
     """
-    global _LAST_PROBE, _PROBE_CONNECTION, _CURRENT_PROBE_RUN_ID
+    global _PROBE_CONNECTION
 
     acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
     if not acquired:
@@ -158,8 +171,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "detail": "DATABASE_UNREACHABLE",
                     "error": "OperationalError",
                 }
-            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+            _publish_probe_result(result, run_id)
             return
 
         probe_started = time.monotonic()
@@ -190,8 +202,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "detail": "DATABASE_UNREACHABLE",
                     "error": error,
                 }
-                if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                    _LAST_PROBE = result
+                _publish_probe_result(result, run_id)
                 return
             _PROBE_CONNECTION = conn
 
@@ -225,8 +236,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "detail": "DATABASE_UNREACHABLE",
                     "error": "OperationalError",
                 }
-            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+            _publish_probe_result(result, run_id)
         except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
             error = type(exc).__name__
             logger.warning("Forge liveness database probe failed: %s", error)
@@ -240,8 +250,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 "detail": "DATABASE_UNREACHABLE",
                 "error": error,
             }
-            if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+            _publish_probe_result(result, run_id)
     finally:
         _PROBE_CONNECTION_GUARD.release()
 
@@ -255,12 +264,12 @@ _probe_once = _run_probe_sync
 _SYNC_PROBE_ORIGINAL = _run_probe_sync
 
 async def _run_probe() -> None:
-    """Run one bounded probe in a worker thread and update the cache."""
-    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
-    if _CURRENT_PROBE_RUN_ID is None:
-        _CURRENT_PROBE_RUN_ID = 0
-    _CURRENT_PROBE_RUN_ID += 1
-    run_id = _CURRENT_PROBE_RUN_ID
+    """Run one bounded worker probe; publish failures and reject stale generations."""
+    global _LAST_PROBE, _CURRENT_PROBE_RUN_ID, _NEXT_PROBE_RUN_ID
+    with _PROBE_RESULT_GUARD:
+        _NEXT_PROBE_RUN_ID += 1
+        run_id = _NEXT_PROBE_RUN_ID
+        _CURRENT_PROBE_RUN_ID = run_id
     try:
         await asyncio.wait_for(
             asyncio.to_thread(_run_probe_sync, db_manager, run_id),
@@ -268,19 +277,29 @@ async def _run_probe() -> None:
         )
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning("Forge liveness database probe timed out")
-        if _CURRENT_PROBE_RUN_ID == run_id:
-            _CURRENT_PROBE_RUN_ID = None
-        _LAST_PROBE = {
-            "state": False,
-            "evidence": "SELECT 1 failed (TimeoutError)",
-            "checked_at": time.monotonic(),
-            "observed_at": _observed_at(),
-            "detail": "probe_timeout",
-            "error": "storage_unavailable",
-        }
-    except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
+        with _PROBE_RESULT_GUARD:
+            if _CURRENT_PROBE_RUN_ID == run_id:
+                _CURRENT_PROBE_RUN_ID = None
+                _LAST_PROBE = {
+                    "state": False,
+                    "evidence": "SELECT 1 failed (TimeoutError)",
+                    "checked_at": time.monotonic(),
+                    "observed_at": _observed_at(),
+                    "detail": "probe_timeout",
+                    "error": "storage_unavailable",
+                }
+    except Exception as exc:  # noqa: BLE001 - failure must be evidence, never stale success
         error = type(exc).__name__
         logger.warning("Forge liveness database probe failed: %s", error)
+        _publish_probe_result({
+            "state": False,
+            "evidence": f"SELECT 1 failed ({error})",
+            "checked_at": time.monotonic(),
+            "observed_at": _observed_at(),
+            "detail": "DATABASE_UNREACHABLE",
+            "error": error,
+        }, run_id)
+
 
 
 def start_probe_worker(manager: Any) -> None:

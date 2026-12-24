@@ -1048,6 +1048,10 @@ jobs:
           # with this recipe + PYTHONPATH: 19 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
+          # Non-testmon acceptance: independently exercise probe recovery, exact
+          # provider provenance, runner queue/status, and current cache-only health.
+          .venv-forge-ci/bin/python -m pytest -q tests/test_frg011_verdict_consistency.py
+          .venv-forge-ci/bin/python -m pytest -q tests/test_health_probe_recovery.py tests/test_provider_stamp_evidence.py tests/test_runner_execution_evidence.py tests/unit/test_delegate_mode_truthfulness.py::test_status_endpoint_reports_actual_state tests/unit/test_tier1_resilience.py::test_health_liveness_probe_contract
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \

@@ -24,14 +24,32 @@ def test_client():
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_liveness_probe_contract(test_client: TestClient):
-    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence."""
+def test_health_liveness_probe_contract(test_client: TestClient, monkeypatch):
+    """A fresh observed-success cache yields 200; no foreground I/O."""
+    from app.api import health as health_api
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(health_api, "db_manager", SimpleNamespace(db_available=True))
+    monkeypatch.setattr(health_api, "_LAST_PROBE", {
+        "state": True, "evidence": "SELECT 1 succeeded",
+        "checked_at": time.monotonic(), "observed_at": health_api._observed_at(),
+        "detail": None, "error": None,
+    })
+
+    def unexpected_io(*_args):
+        raise AssertionError("health must return cached evidence without foreground I/O")
+
+    monkeypatch.setattr(health_api, "_run_probe_sync", unexpected_io)
+    monkeypatch.setattr(health_api.production_monitor, "get_system_metrics", unexpected_io)
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] in ("ok", "healthy")
+    assert data["status"] == "ok"
     assert data["service"] == "forge"
+    assert data["database_connected"] is True
     assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["database"]["state"] == "ok"
+    assert data["capabilities"]["database"]["checked_at"]
     assert "uptime_seconds" in data
     assert "observed_at" in data
 
