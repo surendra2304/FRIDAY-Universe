@@ -66,3 +66,10 @@ def test_duplicate_run_id_conflict_rejected_exact_replay_only():
     bad = store.record(run_id="  ", owner="a", revision="r",
                        outcome="p", artifact="x")
     assert bad["status"] == "invalid"
+
+
+def test_whitespace_recipient_and_summary_refused():
+    store = EvidenceStore()
+    assert store.share_lesson(recipient="   ", summary="sum")["status"] == "invalid"
+    assert store.read_lesson(requester="   ")["status"] == "not_available"
+    assert store.share_lesson(recipient="r", summary="  ")["status"] == "invalid"
