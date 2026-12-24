@@ -134,7 +134,7 @@ def _new_bucket() -> dict[str, Any]:
 class QuotaLedger:
     """Thread-safe in-memory ledger + append-only JSONL persistence."""
 
-    def __init__(self, ledger_dir: Path | None = None) -> None:
+    def __init__(self, ledger_dir: Path | None = None, now: float | None = None) -> None:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
@@ -144,7 +144,7 @@ class QuotaLedger:
         self._events_recorded = 0
         self._events_replayed = 0
         self._persist_failures = 0
-        self._load_today()
+        self._load_today(time.time() if now is None else float(now))
 
     # ------------------------------------------------------------------
     # persistence
@@ -152,13 +152,22 @@ class QuotaLedger:
     def _path_for(self, date_iso: str) -> Path:
         return self._dir / f"quota_ledger-{date_iso}.jsonl"
 
-    def _load_today(self) -> None:
-        """Replay today's JSONL events (post-restart continuity)."""
-        path = self._path_for(pacific_date(time.time()))
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return
+    def _load_today(self, now: float) -> None:
+        """Replay yesterday + today JSONL events (post-restart continuity).
+
+        UTP-156: a restart just after Pacific midnight must preserve
+        rolling-window attempts from before midnight. Yesterday's
+        events rebuild the rolling window; their daily buckets keep
+        yesterday's date and snapshot/prune exclude them from today.
+        """
+        lines: list[str] = []
+        for ts in (now - 86400.0, now):
+            try:
+                lines.extend(
+                    self._path_for(pacific_date(ts))
+                    .read_text(encoding="utf-8").splitlines())
+            except OSError:
+                continue
         for line in lines:
             line = line.strip()
             if not line:
