@@ -8,6 +8,7 @@ like NIST, ISO 27001, and custom risk matrices.
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -156,6 +157,18 @@ class RiskAssessmentFramework:
         owner: str = "",
     ) -> Risk:
         """Identify a new risk."""
+        for v in (likelihood, impact):
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise ValueError("likelihood/impact must be finite in [0,1]")
+            try:
+                if not math.isfinite(float(v)) or not 0 <= v <= 1:
+                    raise ValueError("likelihood/impact must be finite in [0,1]")
+            except OverflowError:
+                raise ValueError("likelihood/impact must be finite in [0,1]")
+        if not isinstance(name, str) or not name.strip() \
+                or not isinstance(category, str) or not category.strip():
+            raise ValueError("name/category must be non-blank")
+        name, category = name.strip(), category.strip()
         risk = Risk(
             risk_id=hashlib.md5(
                 f"risk:{name}:{time.time()}".encode()
@@ -300,9 +313,7 @@ class RiskAssessmentFramework:
         # UTP-063: always compute from current store contents so a
         # seeded record is reflected exactly; empty store declares
         # no_data instead of inventing a trend.
-        latest = (self._reports[-1] if self._reports
-                  and self._reports[-1].total_risks == len(self._risks)
-                  else self.generate_report())
+        latest = self.generate_report()
         has_data = bool(self._risks)
 
         return {
@@ -361,7 +372,7 @@ def truthful_risk_report(loader):
             "total_risks": None,
             "top_risks": [],
             "trend": "unknown",
-            "error": f"{type(exc).__name__}: {exc}",
+            "error": type(exc).__name__,
         }
 
 
