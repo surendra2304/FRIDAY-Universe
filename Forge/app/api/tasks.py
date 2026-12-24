@@ -4,14 +4,16 @@ Provides full task lifecycle, inspection, logging, artifact download, cancellati
 """
 
 import asyncio
+import hmac
 import json
 import mimetypes
 import os
+import re
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
 from app.agents.project_types import detect_project_type
@@ -537,6 +539,77 @@ async def list_tasks(
             summary.provider_stamp = stamp
 
     return summaries
+
+
+def require_stored_summary_auth(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> None:
+    """Require the existing Forge service key, even when generic API auth is off."""
+    from app.config.production import production_settings
+
+    expected = production_settings.forge_api_key or ""
+    if (len(expected) < 32 or not expected.isascii() or expected.strip() != expected
+            or expected.lower() in {"forge_api", "change-me", "changeme", "password", "secret"}
+            or expected == production_settings.friday_api_key):
+        raise HTTPException(status_code=503, detail="Stored task summary credential unavailable.")
+    supplied = x_api_key
+    if not supplied and authorization and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied:
+        raise HTTPException(status_code=401, detail="Forge service key required.")
+    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="Invalid Forge service key.")
+
+
+@tasks_router.get("/stored-summary", summary="Read bounded stored task metadata only")
+async def list_stored_task_summary(
+    limit: int = Query(default=5, ge=1, le=5),
+    _: None = Depends(require_stored_summary_auth),
+    store: StateStore = Depends(get_state_store),
+) -> dict[str, Any]:
+    """No goals, progress, provider labels, task actions, or live worker claims."""
+    fetch_limit = max(limit * 5, limit + 50)
+    try:
+        tasks = await store.list_tasks(state=None, limit=fetch_limit, since_timestamp=None)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Stored task summary unavailable.") from None
+    if not isinstance(tasks, (list, tuple)) or len(tasks) > fetch_limit:
+        raise HTTPException(status_code=503, detail="Stored task summary unavailable.")
+    now = datetime.now(UTC)
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for task in tasks:
+        if not isinstance(task.metadata, dict):
+            raise HTTPException(status_code=503, detail="Stored task summary unavailable.")
+        if task.metadata.get("archived", False) is not False:
+            continue
+        if len(rows) >= limit:
+            break
+        if (not isinstance(task.id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", task.id)
+                or task.id.lower().startswith(("sk-", "ghp_", "github_pat_"))
+                or task.id in seen or not isinstance(task.state, TaskState)):
+            raise HTTPException(status_code=503, detail="Stored task summary unavailable.")
+        seen.add(task.id)
+        observed = task.updated_at
+        valid_time = (isinstance(observed, datetime) and observed.tzinfo is not None
+                      and observed.utcoffset() is not None and observed <= now)
+        timestamp = observed.astimezone(UTC).isoformat() if valid_time else None
+        degradation = "not_applicable"
+        if task.state == TaskState.COMPLETED:
+            stamp = await get_provider_stamp(store, task.id)
+            if isinstance(stamp, dict) and stamp.get("generation_degraded") is True:
+                degradation = "recorded"
+            elif stamp is None:
+                degradation = "not_recorded"
+            else:
+                degradation = "unavailable"
+        rows.append({"id": task.id, "state": task.state.value, "archived": False,
+                     "updated_at": timestamp, "timestamp_status": "recorded" if valid_time else "unverified",
+                     "provider_degradation_status": degradation})
+    return {"evidence_scope": "bounded_stored_task_lifecycle", "source": "stored_task_records",
+            "observed_at": now.isoformat(), "limit": limit, "complete_inventory": False,
+            "live_execution_verified": False, "records": rows}
 
 
 @tasks_router.get("/{task_id}", response_model=TaskDetailResponse, summary="Get Task Details & ETA")
