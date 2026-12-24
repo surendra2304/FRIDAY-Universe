@@ -397,7 +397,7 @@ async def test_agent_stream_falls_back_before_first_token(monkeypatch):
 
     assert any('"token": "fallback answer"' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
-    assert terminal_events == ['data: {"token": "", "done": true}\n\n']
+    assert terminal_events == ['data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n']
     assert all('"error"' not in event for event in events)
     assert providers == ["groq", "gemini"]
 
@@ -426,7 +426,7 @@ async def test_agent_stream_fallback_failure_emits_single_safe_terminal_error(mo
     assert not any('"token":' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n'
     ]
     assert "secret" not in "".join(events)
     assert providers == ["groq", "gemini"]
@@ -453,7 +453,7 @@ async def test_agent_stream_fallback_provider_failure_emits_single_safe_terminal
     assert not any('"token":' in event for event in events)
     terminal_events = [event for event in events if '"done": true' in event]
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n'
     ]
     assert "secret" not in "".join(events)
     assert providers == ["groq", "gemini"]
@@ -482,7 +482,7 @@ async def test_agent_stream_fallback_provider_error_preserves_partial_content(mo
 
     assert any('"token": "partial fallback answer"' in event for event in events)
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "partial"}\n\n'
     ]
     assert all('"token": "", "done": true' not in event for event in events)
     assert "secret" not in "".join(events)
@@ -513,7 +513,7 @@ async def test_agent_stream_fallback_timeout_preserves_partial_content(monkeypat
 
     assert any('"token": "partial fallback answer"' in event for event in events)
     assert terminal_events == [
-        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true}\n\n'
+        'data: {"error": "The provider could not complete the stream.", "code": "provider_timeout", "done": true, "partial": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "partial"}\n\n'
     ]
     assert all('"token": "", "done": true' not in event for event in events)
     assert "secret fallback provider detail" not in "".join(events)
@@ -582,7 +582,7 @@ async def test_agent_stream_fallback_cancellation_before_first_token_preserves_c
 
 
 @pytest.mark.asyncio
-async def test_agent_stream_empty_primary_completion_does_not_start_fallback(monkeypatch):
+async def test_agent_stream_empty_primary_completion_starts_fallback(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_stream_endpoint
     from app.providers.gateway import ModelGateway
 
@@ -591,18 +591,21 @@ async def test_agent_stream_empty_primary_completion_does_not_start_fallback(mon
     async def mock_stream(_gateway, provider, *args, **kwargs):
         providers.append(provider)
         if provider == "gemini":
-            yield "unexpected fallback answer"
+            yield "fallback answer"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
     response = await agent_stream_endpoint(AgentAssistRequest(prompt="Empty primary completion regression"))
     events = [event async for event in response.body_iterator]
 
-    assert events == ['data: {"token": "", "done": true}\n\n']
-    assert providers == ["groq"]
+    assert events == [
+        'data: {"token": "fallback answer", "done": false, "provider": "gemini", "evidence_class": "generated_answer_unverified"}\n\n',
+        'data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n',
+    ]
+    assert providers == ["groq", "gemini"]
 
 
 @pytest.mark.asyncio
-async def test_agent_stream_empty_fallback_completion_emits_normal_terminal_event(monkeypatch):
+async def test_agent_stream_empty_fallback_completion_reports_unavailable(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_stream_endpoint
     from app.providers.errors import GatewayError
     from app.providers.gateway import ModelGateway
@@ -619,7 +622,7 @@ async def test_agent_stream_empty_fallback_completion_emits_normal_terminal_even
     response = await agent_stream_endpoint(AgentAssistRequest(prompt="Empty fallback completion regression"))
     events = [event async for event in response.body_iterator]
 
-    assert events == ['data: {"token": "", "done": true}\n\n']
+    assert events == ['data: {"error": "The provider could not complete the stream.", "code": "provider_error", "done": true, "partial": false, "provider": null, "evidence_class": "unavailable", "answer_status": "unavailable"}\n\n']
     assert providers == ["groq", "gemini"]
 
 
@@ -1046,11 +1049,11 @@ async def test_agent_stream_forwards_request_and_streams_tokens(auth, monkeypatc
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.text.splitlines() == [
-        'data: {"token": "First token", "done": false}',
+        'data: {"token": "First token", "done": false, "provider": "groq", "evidence_class": "generated_answer_unverified"}',
         "",
-        'data: {"token": " second token", "done": false}',
+        'data: {"token": " second token", "done": false, "provider": "groq", "evidence_class": "generated_answer_unverified"}',
         "",
-        'data: {"token": "", "done": true}',
+        'data: {"token": "", "done": true, "provider": "groq", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}',
         "",
     ]
     assert len(stream_calls) == 1
@@ -1095,7 +1098,7 @@ async def test_agent_stream_falls_back_before_first_chunk(auth, monkeypatch):
     assert response.status_code == 200
     assert 'fallback answer' in response.text
     assert ' continues' in response.text
-    assert response.text.endswith('data: {"token": "", "done": true}\n\n')
+    assert response.text.endswith('data: {"token": "", "done": true, "provider": "gemini", "evidence_class": "generated_answer_unverified", "answer_status": "transport_ended"}\n\n')
     assert "private provider transport detail" not in response.text
     assert stream_calls == [
         ("groq", "openai/gpt-oss-120b", prompt, 0.4, 222, "agent_stream_forge"),
