@@ -322,7 +322,10 @@ def _schema_type_ok(value, expected: str) -> bool:
     if expected == "string":
         return isinstance(value, str)
     if expected == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        import math as _math
+        return (isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and _math.isfinite(float(value)))
     if expected == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if expected == "boolean":
@@ -333,7 +336,7 @@ def _schema_type_ok(value, expected: str) -> bool:
         return isinstance(value, list)
     if expected == "null":
         return value is None
-    return True
+    return False
 
 
 def validate_response_schema(content: str, schema) -> list[str]:
@@ -359,9 +362,20 @@ def validate_response_schema(content: str, schema) -> list[str]:
         if not isinstance(sch, dict):
             return
         expected = sch.get("type")
-        if expected and not _schema_type_ok(val, str(expected)):
-            errors.append(f"{path}: expected {expected}, got {type(val).__name__}")
-            return
+        if isinstance(expected, list):
+            if not expected or not all(isinstance(e, str) for e in expected) \
+                    or not any(_schema_type_ok(val, e) for e in expected):
+                errors.append(f"{path}: expected one of {expected}, got {type(val).__name__}")
+                return
+        elif expected is not None:
+            if not isinstance(expected, str) or not _schema_type_ok(val, expected):
+                errors.append(f"{path}: expected {expected}, got {type(val).__name__}")
+                return
+        if isinstance(val, float):
+            import math as _math
+            if not _math.isfinite(val):
+                errors.append(f"{path}: non-finite number not allowed")
+                return
         if "enum" in sch and val not in sch["enum"]:
             errors.append(f"{path}: value not in declared enum")
         if isinstance(val, (int, float)) and not isinstance(val, bool):
