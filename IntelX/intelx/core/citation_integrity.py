@@ -297,15 +297,22 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
                 )
         wording_supported = not missing_numbers and containment >= WORDING_MIN_CONTAINMENT
 
-    is_inference = _enum_str(_get(claim, "origin", "EXTRACTED")) == "INFERRED"
-    status_ok = _enum_str(_get(claim, "status", "ACTIVE")) in _GROUNDING_STATUSES
+    origin = _enum_str(_get(claim, "origin"))
+    is_inference = origin == "INFERRED"
+    # A missing or unknown origin is not proof of an extraction. A missing
+    # status is likewise not evidence that a claim is active or verified.
+    if origin not in {"EXTRACTED", "INFERRED"}:
+        failures.append("claim origin is missing or unrecognized")
+    status_ok = _enum_str(_get(claim, "status")) in _GROUNDING_STATUSES
+    if not status_ok:
+        failures.append("claim status is missing or not active/verified")
 
     grounding_ok = (
         exists
         and retrieved
         and span_verified
         and wording_supported
-        and not is_inference
+        and origin == "EXTRACTED"
         and status_ok
     )
     return ClaimIntegrity(
