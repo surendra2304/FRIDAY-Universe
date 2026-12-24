@@ -33,6 +33,7 @@ from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
 from app.services.project_pipeline import execute_project_pipeline
 from app.services.renderer import render_video
+from app.services.approved_existing_source import require_current_framed_grant
 from app.services.rights import (
     append_stock_attribution,
     find_repeat_use_blockers,
@@ -202,23 +203,30 @@ def claim_render_job(db: Session) -> int | None:
     return int(candidate) if result.rowcount == 1 else None
 
 
+def _publish_claim_eligible(resume_before):
+    """Queue membership is not authorization; claim only the reviewed attempt."""
+    return and_(
+        PublishJob.approved_at.is_not(None),
+        or_(PublishJob.youtube_video_id.is_(None), PublishJob.youtube_video_id == ""),
+        or_(
+            PublishJob.status == "queued",
+            and_(
+                PublishJob.status == "resumable",
+                or_(
+                    PublishJob.updated_at.is_(None),
+                    PublishJob.updated_at <= resume_before,
+                ),
+            ),
+        ),
+    )
+
+
 def claim_publish_job(db: Session) -> int | None:
     now = utcnow()
     resume_before = now - timedelta(seconds=UPLOAD_RESUME_BACKOFF_SECONDS)
-    candidate = db.scalar(
-        select(PublishJob.id)
-        .where(
-            or_(
-                PublishJob.status == "queued",
-                and_(
-                    PublishJob.status == "resumable",
-                    or_(
-                        PublishJob.updated_at.is_(None),
-                        PublishJob.updated_at <= resume_before,
-                    ),
-                ),
-            )
-        )
+    candidate = db.execute(
+        select(PublishJob.id, PublishJob.status, PublishJob.approved_at)
+        .where(_publish_claim_eligible(resume_before))
         .order_by(
             case(
                 (PublishJob.status == "resumable", 0),
@@ -228,18 +236,18 @@ def claim_publish_job(db: Session) -> int | None:
             PublishJob.id.asc(),
         )
         .limit(1)
-    )
+    ).first()
     if candidate is None:
         return None
-    candidate_status = db.scalar(
-        select(PublishJob.status).where(PublishJob.id == candidate)
-    )
+    candidate_id, candidate_status, approved_at = candidate
     now = utcnow()
     result = db.execute(
         update(PublishJob)
         .where(
-            PublishJob.id == candidate,
-            PublishJob.status.in_(("queued", "resumable")),
+            PublishJob.id == candidate_id,
+            PublishJob.status == candidate_status,
+            PublishJob.approved_at == approved_at,
+            _publish_claim_eligible(resume_before),
         )
         .values(
             status="uploading",
@@ -259,7 +267,7 @@ def claim_publish_job(db: Session) -> int | None:
     db.commit()
     if result.rowcount != 1:
         return None
-    claimed_id = int(candidate)
+    claimed_id = int(candidate_id)
     if candidate_status == "queued":
         # A queued job is a new attempt. Stale receipts from a previous failed or
         # manually resolved attempt must not block session initialization.
@@ -632,12 +640,30 @@ def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
     return True
 
 
+def _block_changed_framed_grant(job, exc: ValueError) -> None:
+    # A resumed attempt can already have a remote session. Never represent
+    # possible prior provider side effects as safely retryable.
+    existing_receipt = (upload_session_checkpoint_exists(job.id)
+                        or bool(load_upload_success_checkpoint(job.id, job.attempts)))
+    job.status = "uncertain" if existing_receipt else "failed"
+    job.error = str(exc)
+
+
 def process_publish_job(job_id: int) -> None:
     """Process an approved publish job with quality verification and Sentinel policy audit."""
     with SessionLocal() as db:
         job = db.get(PublishJob, job_id)
-        if job is None:
+        if job is None or job.status != "uploading":
             return
+        if job.approved_at is None or job.youtube_video_id:
+            # A legacy/uploading row may already have remote side effects.
+            # Keep receipts, attempts and identifiers for reconciliation.
+            job.status = "uncertain"
+            job.error = "Upload authorization or existing provider outcome is unconfirmed; review before retry."
+            job.updated_at = utcnow()
+            db.commit()
+            return
+        approved_at, approved_attempt = job.approved_at, job.attempts
         asset = db.get(Asset, job.asset_id)
         render = db.get(RenderJob, job.render_job_id)
         source = db.get(Source, asset.source_id) if asset and asset.source_id else None
@@ -654,6 +680,14 @@ def process_publish_job(job_id: int) -> None:
         # Safety Invariant 2: Media Rights Verification Gate
         if not asset.rights_verified or not source_is_publishable(source):
             job.status, job.error = "failed", "Verified source license/permission record is required"
+            job.completed_at = utcnow()
+            job.updated_at = utcnow()
+            db.commit()
+            return
+        try:
+            require_current_framed_grant(render, db, settings)
+        except ValueError as exc:
+            _block_changed_framed_grant(job, exc)
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -694,6 +728,7 @@ def process_publish_job(job_id: int) -> None:
             return
 
         _heartbeat("busy", f"publish:{job.id}")
+        skip_finalization = False
         try:
             # Safety Invariant 3: Audio Loudness & Quality Standard
             signal_analysis = None
@@ -802,6 +837,25 @@ def process_publish_job(job_id: int) -> None:
                     reason = policy.get("reason") or "Sentinel policy did not explicitly allow this publish request"
                     raise RuntimeError(f"Sentinel policy audit denied publishing: {reason}")
 
+            # Recheck the original claimed approval immediately before the
+            # external boundary. A scalar projection avoids the ORM identity
+            # map's stale copy after a concurrent revoke/reapproval.
+            current = db.execute(select(
+                PublishJob.status, PublishJob.approved_at, PublishJob.attempts, PublishJob.youtube_video_id,
+            ).where(PublishJob.id == job.id)).first()
+            if (current is None or current[0] != "uploading" or current[1] != approved_at
+                    or current[2] != approved_attempt or current[3]):
+                skip_finalization = True
+                db.rollback()
+                log.warning("Publish approval changed before upload; no external call made job_id=%s", job_id)
+                return
+            # The owner source/audio grant can change during local QA or policy
+            # evaluation without changing the review job approval timestamp.
+            try:
+                require_current_framed_grant(render, db, settings)
+            except ValueError as exc:
+                _block_changed_framed_grant(job, exc)
+                return
             # Resumable YouTube Upload Flow (Objective 3 & Safety Invariant 1)
             video_id = upload_video(
                 render.output_path,
@@ -897,12 +951,13 @@ def process_publish_job(job_id: int) -> None:
             except Exception:
                 pass
         finally:
-            job.completed_at = utcnow()
-            job.updated_at = utcnow()
-            db.commit()
-            if job.status == "uploaded":
-                clear_upload_success_checkpoint(job.id)
-                clear_upload_session_checkpoint(job.id)
+            if not skip_finalization:
+                job.completed_at = utcnow()
+                job.updated_at = utcnow()
+                db.commit()
+                if job.status == "uploaded":
+                    clear_upload_success_checkpoint(job.id)
+                    clear_upload_session_checkpoint(job.id)
             _heartbeat("idle")
 
 
@@ -964,6 +1019,16 @@ def recover_interrupted_jobs() -> dict[str, int]:
                         status="published",
                         checksum=False,
                     )
+                continue
+
+            if job.approved_at is None or job.youtube_video_id:
+                job.status = "uncertain"
+                job.error = (
+                    "Worker restarted without current upload approval or with a provider identifier; "
+                    "Check YouTube Studio/API state before manual reconciliation. Automatic resume is prohibited."
+                )
+                job.updated_at = now
+                counts["uploads_uncertain"] += 1
                 continue
 
             session_state = load_upload_session_checkpoint(job.id, job.attempts)

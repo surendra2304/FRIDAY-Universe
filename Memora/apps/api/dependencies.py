@@ -80,6 +80,8 @@ def delegation_scope_for(method: str, path: str) -> Optional[str]:
                 if method == "POST":
                     return "write"
                 return None
+            if rest == "/owner-search":
+                return None
             if rest in ("/search", "/experience") and method == "GET":
                 return "read"
             if rest == "/query" and method == "POST":
@@ -194,6 +196,35 @@ def get_actor_header(
     return authenticate_agent(
         x_agent_name, x_api_key, authorization, x_on_behalf_of, request
     )
+
+def get_owner_search_actor(
+    x_agent_name: Optional[str] = Header(default=None, alias="X-Agent-Name"),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_on_behalf_of: Optional[str] = Header(default=None, alias="X-On-Behalf-Of"),
+) -> str:
+    """Owner-only stored reads require a distinct named credential, even in dev."""
+    if x_on_behalf_of is not None:
+        raise HTTPException(status_code=403, detail="Delegated owner-search is not permitted")
+    agent = (x_agent_name or "").strip().lower()
+    supplied = x_api_key
+    if not supplied and authorization and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not agent or not supplied:
+        raise HTTPException(status_code=401, detail="Missing owner-search credentials")
+    expected = os.getenv(AGENT_API_KEY_ENV_VARS[agent], "") if agent in AGENT_API_KEY_ENV_VARS else ""
+    if not expected:
+        raise HTTPException(status_code=503, detail="Owner-search credential not configured")
+    master = os.getenv("MEMORA_MASTER_KEY", "")
+    supplied_bytes = supplied.encode("utf-8")
+    if (master and hmac.compare_digest(master.encode("utf-8"), supplied_bytes)) or not hmac.compare_digest(expected.encode("utf-8"), supplied_bytes):
+        raise HTTPException(status_code=401, detail="Invalid owner-search credentials")
+    if any(other != agent and (other_key := os.getenv(other_env, ""))
+           and hmac.compare_digest(other_key.encode("utf-8"), supplied_bytes)
+           for other, other_env in AGENT_API_KEY_ENV_VARS.items()):
+        raise HTTPException(status_code=401, detail="Ambiguous owner-search credential")
+    return agent
+
 
 def get_purpose_header(
     x_access_purpose: Optional[str] = Header(default=None, alias="X-Access-Purpose")
