@@ -1,0 +1,40 @@
+"""UTP-073: hung checker typed timeout, never marked passed."""
+
+import asyncio
+
+from app.verification.checker_deadline import battery_verdict, run_checker_with_deadline
+
+
+def test_passing_control_executed_receipt():
+    async def control():
+        return {"passed": True, "tests_executed": 3}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(control, stage="tests", deadline_seconds=1.0))
+    assert receipt["status"] == "passed"
+    assert receipt["executed"] is True
+    assert receipt["stage"] == "tests"
+
+
+def test_hung_checker_typed_timeout_with_cleanup():
+    async def hung():
+        await asyncio.sleep(60)
+        return {"passed": True}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(hung, stage="tests", deadline_seconds=0.05))
+    assert receipt["status"] == "timeout"
+    assert receipt["passed"] is False
+    assert receipt["executed"] is False
+    assert receipt["cleanup"] == "cancelled"
+    assert receipt["elapsed_seconds"] < 5.0
+    verdict = battery_verdict([receipt])
+    assert verdict["all_passed"] is False
+    assert verdict["verified"] is False
+
+
+def test_zero_executed_never_verified():
+    verdict = battery_verdict([])
+    assert verdict["executed_count"] == 0
+    assert verdict["all_passed"] is False
+    assert verdict["verified"] is False
