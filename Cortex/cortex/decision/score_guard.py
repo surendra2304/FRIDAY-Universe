@@ -52,6 +52,9 @@ class DecisionMatrix:
                     "missing": missing}
         totals = {c: sum(self.cells[(c, k)] for k in self.criteria)
                   for c in self.choices}
+        if not all(math.isfinite(t) for t in totals.values()):
+            return {"status": "incomplete", "choice": None,
+                    "reason": "non_finite_total", "totals": None}
         best = min(totals, key=lambda c: (-totals[c], c))
         return {"status": "recommended", "choice": best,
                 "totals": totals}
