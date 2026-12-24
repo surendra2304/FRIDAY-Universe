@@ -97,3 +97,9 @@ async def test_calibration_rejects_malformed_and_mismatched_pairs():
     result = await get_calibration(None, "target:literal", FixtureRepo())
     assert result.sample_count == sum(result.bin_counts) == 1
     assert sum(result.observed_frequencies) == 1
+
+
+def test_huge_probability_guard():
+    from futuris.api.routers.evaluation import _finite_probability
+    assert _finite_probability(10**400) is False
+    assert _finite_probability(0.5) is True
