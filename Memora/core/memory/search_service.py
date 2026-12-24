@@ -616,7 +616,14 @@ class SearchService:
         # Explicitly disabled vector retrieval must not call embedding or storage.
         if vector_weight > 0 and limit > 0:
             try:
-                query_vector = EmbeddingGenerator.generate_embedding(query_text)
+                # Auto hashing is not an interchangeable semantic index in
+                # production. Explicit hashing mode remains a supported config.
+                if vector_adapter.is_production():
+                    query_vector = EmbeddingGenerator.generate_embedding(
+                        query_text, allow_auto_hash_fallback=False
+                    )
+                else:
+                    query_vector = EmbeddingGenerator.generate_embedding(query_text)
                 # The vector leg must query the same store the write pipeline
                 # upserts into (TASK-REL-013). On the Oracle backend the write
                 # path stores embeddings in the native 23ai vector table via the
