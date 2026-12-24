@@ -93,3 +93,15 @@ def test_blank_or_unhashable_identity_never_verified():
     assert all(i["freshness"] == "unknown" for i in report["items"])
     assert all(i["verified"] is False for i in report["items"])
     assert report["verified_claims"] == []
+
+
+def test_whitespace_claim_never_verified():
+    item = {"item_id": "fresh", "claim": "   ", "source": "a",
+            "observed_at": "2026-12-24T11:30:00Z",
+            "supported": True, "refresh_status": "available"}
+    report = synthesize_with_freshness(
+        [item], now=NOW, stale_after_seconds=3600)
+    assert report["items"][0]["freshness"] == "unknown"
+    assert report["items"][0]["reliability"] == "unsupported"
+    assert report["items"][0]["verified"] is False
+    assert report["verified_claims"] == []
