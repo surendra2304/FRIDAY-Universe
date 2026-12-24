@@ -55,6 +55,11 @@ def _gateway(transport: _Transport) -> HardenedGateway:
                          capabilities=frozenset({Capability.CHAT})),
         transport,
     )
+    gateway.register(
+        ProviderEndpoint(provider="stub-provider", model="other-model",
+                         capabilities=frozenset({Capability.CHAT})),
+        transport,
+    )
     gateway.response_cache.register_template(
         TemplateSpec(template_id="summary", version="1",
                      invariant_slots=frozenset({"request_id"}))
