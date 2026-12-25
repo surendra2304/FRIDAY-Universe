@@ -20,7 +20,7 @@ ARTIFACT_REVISION = "utp007-source-receipt-formatter/1"
 
 
 def _clean(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
+    return value.strip() if type(value) is str else ""
 
 
 def _valid_timestamp(value: Any) -> bool:
@@ -34,11 +34,13 @@ def _valid_timestamp(value: Any) -> bool:
     text = _clean(value)
     if not text:
         return False
+    if "T" not in text:
+        return False
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return False
-    return parsed.year <= 2100
+    return parsed.tzinfo is not None and parsed.year <= 2100
 
 
 def format_source_receipt(receipt: Any) -> dict:
@@ -48,7 +50,7 @@ def format_source_receipt(receipt: Any) -> dict:
                 "source_url": None, "timestamp": None,
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "missing_input"}
-    if not isinstance(receipt, dict):
+    if type(receipt) is not dict:
         return {"status": "malformed_receipt", "complete": False,
                 "source_url": None, "timestamp": None,
                 "artifact_revision": ARTIFACT_REVISION,
@@ -69,14 +71,17 @@ def format_source_receipt(receipt: Any) -> dict:
                 "error_code": "malformed_receipt"}
     timestamp = receipt.get("timestamp", receipt.get("observed_at"))
     if parsed.scheme not in ("http", "https") or not hostname \
-            or any(ch.isspace() for ch in url) \
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in url) \
+            or any(ch.isspace() for ch in url) or len(url) > 2048 \
+            or "@" in parsed.netloc and not (parsed.username or parsed.password) \
+            or parsed.query or parsed.fragment \
             or not _valid_timestamp(timestamp):
         return {"status": "malformed_receipt", "complete": False,
                 "source_url": None, "timestamp": None,
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
     if parsed.username or parsed.password:
-        host = hostname
+        host = f"[{hostname}]" if ":" in hostname else hostname
         if port:
             host = f"{host}:{port}"
         url = urlunparse((parsed.scheme, host, parsed.path,
