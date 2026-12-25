@@ -194,11 +194,11 @@ class PromptRegistry:
         """Explicit operator action; comparisons never call this."""
         self.get(name, version)
         with self._lock:
-            self._live_default[name] = version
+            self._live_default[name.strip()] = version.strip()
 
     def live_default(self, name: str) -> str:
         with self._lock:
-            return self._live_default.get(name, "")
+            return self._live_default.get(name.strip() if isinstance(name,str) else name, "")
 
     def compare(
         self,
