@@ -1,7 +1,7 @@
-name: Exact API and quarantined worker separated release preflight
+name: Exact Memora receipt safety API successor and separated worker preflight
 on:
   push:
-    branches: [dot/friday-futuris-horizon-release-20261224]
+    branches: [dot/friday-memora-receipt-safety-successor-20261225]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a8d4699ba7aa853d34d75eb67fd0917bf4da6f13
+          ref: 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -29,10 +29,12 @@ jobs:
           FRIDAY_FULL_ACCESS_MODE: "false"
           FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
         run: |
-          test "$(git rev-parse HEAD)" = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
+          test "$(git rev-parse HEAD)" = "5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e"
           python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
-          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_futuris_owner_read_identity.py tests/test_contact_ingress.py tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_sources_are_actual_stored_references tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_unverified_span_not_presented_as_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_completed_and_resolution_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_inconsistent_forecast_is_unavailable
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_futuris_owner_read_identity.py tests/test_contact_ingress.py tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_sources_are_actual_stored_references tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_unverified_span_not_presented_as_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_completed_and_resolution_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_inconsistent_forecast_is_unavailable tests/test_memora_interaction_partial_receipts.py
           python -m pytest --noconftest -q --disable-socket --allow-unix-socket tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_memora_hardening.py tests/test_mem029_production_callers.py -k interaction
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_obs003_health_honesty.py tests/test_friday_health_contract.py tests/test_tier1_resilience_and_contracts.py tests/test_container_compatibility.py -k 'mesh or health'
 
   worker-privacy-drain:
     runs-on: ubuntu-latest
@@ -81,14 +83,16 @@ jobs:
           python-version: '3.11'
       - name: Pure separation contract tests and exact archive sealing
         run: |
-          test "$(git rev-parse HEAD^)" = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
+          test "$(git rev-parse HEAD^)" = "5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e"
+          git merge-base --is-ancestor 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e HEAD
+          test "$(git diff --name-only 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e HEAD | sort)" = "$(printf '%s\n' '.github/workflows/worker-separated-release-preflight.yml' 'FRIDAY/scripts/release_worker_separation.py' | sort)"
           python FRIDAY/scripts/test_release_worker_separation.py -v
           python FRIDAY/scripts/release_worker_separation.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/worker-review" "$RUNNER_TEMP/separated-review"
           python -m json.tool "$RUNNER_TEMP/separated-review/release-plan.json" >/dev/null
           sha256sum "$RUNNER_TEMP/separated-review/"*.zip "$RUNNER_TEMP/separated-review/release-plan.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: reviewed-api-worker-separation-preflight
+          name: reviewed-memora-receipt-safety-api-worker-separation-preflight
           path: ${{ runner.temp }}/separated-review/
           if-no-files-found: error
           retention-days: 7
