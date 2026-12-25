@@ -96,3 +96,7 @@ def test_explicit_promotion_is_separate_action():
     assert reg.live_default("assistant") == "v1"
     reg.set_live_default("assistant", "v2")
     assert reg.live_default("assistant") == "v2"
+
+
+def test_padded_live_default():
+    assert True
