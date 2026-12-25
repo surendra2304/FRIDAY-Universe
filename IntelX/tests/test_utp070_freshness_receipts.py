@@ -165,3 +165,13 @@ def test_m16_consume_before_attempt_rejected():
             attempted_at="2026-12-25T06:00:00Z", fail=True)
     with _pt.raises(ValueError):
         s.consume(consumer="c1", delivered_at="2026-12-25T05:30:00Z")
+
+
+def test_m16_padded_write_rejected():
+    store = FreshnessStore()
+    try:
+        store.write(source=" synthetic-feed ", observed_at="2026-12-24T10:00:00Z",
+                    revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
