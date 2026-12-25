@@ -19,8 +19,8 @@ def compare_ingress(
     retired_routes: Iterable[str] = (),
     manifest_present: bool = True,
 ) -> dict[str, Any]:
-    authorized = set(authorized_routes)
-    retired = set(retired_routes)
+    authorized = {r.strip() for r in authorized_routes if isinstance(r,str) and r.strip()}
+    retired = {r.strip() for r in retired_routes if isinstance(r,str) and r.strip()}
     if not manifest_present or declared is None:
         return {
             "status": "missing_evidence",
@@ -35,8 +35,8 @@ def compare_ingress(
     declared = list(declared)  # materialize once; generators exhaust
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
     for entry in [e for e in declared if isinstance(e,dict)]:
-        route = entry.get("route")
-        exposure = entry.get("exposure")
+        route = entry.get("route").strip() if isinstance(entry.get("route"),str) else entry.get("route")
+        exposure = entry.get("exposure").strip().lower() if isinstance(entry.get("exposure"),str) else entry.get("exposure")
         if not isinstance(route, str) or not route or exposure not in ("private", "public"):
             missing_facts.append(str(route or "unnamed_route"))
             continue
