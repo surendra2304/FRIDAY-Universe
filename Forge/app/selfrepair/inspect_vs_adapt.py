@@ -24,6 +24,8 @@ _PERMITTED_LICENSES = {"MIT", "Apache-2.0", "BSD-3-Clause"}
 def _clean_str(v):
     if type(v) is not str or not v.strip() or v != v.strip() or len(v) > 512:
         return None
+    if any(marker in v.lower() for marker in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
+        return None
     try:
         v.encode("utf-8")
     except UnicodeEncodeError:
