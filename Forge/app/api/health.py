@@ -773,11 +773,14 @@ async def health_detailed():
     db_start = time.time()
     db_ok = True
     try:
-        async with db_manager.connection() as conn:
-            cursor = await conn.execute("SELECT COUNT(*) FROM tasks")
-            row = await cursor.fetchone()
-            task_count = row[0] if row else 0
-    except Exception:
+        async def _count_tasks():
+            async with db_manager.connection() as conn:
+                cursor = await conn.execute("SELECT COUNT(*) FROM tasks")
+                row = await cursor.fetchone()
+                return int(row[0]) if row and isinstance(row[0],int) and not isinstance(row[0],bool) and row[0]>=0 else 0
+        task_count = await asyncio.wait_for(_count_tasks(), timeout=HEALTH_PROBE_WAIT_SECONDS)
+    except Exception as exc:
+        logger.warning("Forge detailed health DB check failed: %s", type(exc).__name__)
         db_ok = False
         task_count = 0
     db_latency_ms = round((time.time() - db_start) * 1000.0, 2)
