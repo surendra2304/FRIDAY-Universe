@@ -315,6 +315,7 @@ jobs:
           python3 -m venv .venv-friday-ci
           .venv-friday-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           .venv-friday-ci/bin/python -m pytest -q tests/test_tier1_resilience_and_contracts.py::test_health_endpoint_contract tests/test_tier1_resilience_and_contracts.py::test_health_mesh_unavailable_is_not_live_connectivity
+          .venv-friday-ci/bin/python -m pytest -q tests/test_memora_interaction_partial_receipts.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-FRD-006-FIX-01: test_reliability.py is collected here so
@@ -567,6 +568,7 @@ jobs:
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           .venv-memora-ci/bin/python -m pytest -q tests/test_owner_lexical_search.py tests/test_unicode_lexical_evidence.py tests/test_ig2_mem01_bm25_capture.py::test_bm25_equal_relevance_tie_and_rare_term_wins tests/test_ig2_mem01_bm25_capture.py::test_tokenize_keeps_meaningful_single_character_terms tests/test_ig2_mem01_bm25_capture.py::test_bm25_ranks_single_character_identifier_matches
           .venv-memora-ci/bin/python -m pytest -q tests/test_context_pipeline.py tests/test_cross_tenant_context_isolation.py
+          .venv-memora-ci/bin/python -m pytest -q tests/test_record_interaction_partial_receipts.py
           .venv-memora-ci/bin/python -m pytest -q tests/test_viking_context_durability.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
