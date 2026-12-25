@@ -89,3 +89,9 @@ def test_falsey_optional_invalid():
     for opt in (False, 0, "", {}):
         plan = {"required_tables": ["a"], "optional_tables": opt, "version": 1}
         assert validate_audit_schema_plan(plan, present_tables=["a"])["status"] == "invalid_plan"
+
+
+def test_m16_surrogate_and_extra_field_invalid():
+    assert validate_audit_schema_plan({"version": 1, "required_tables": ["a\ud800"]}, present_tables=[])["approved"] is False
+    assert validate_audit_schema_plan({**PLAN, "ddl": "x"}, present_tables=["fixture_audit_events"])["approved"] is False
+    assert validate_audit_schema_plan({"version": None, "required_tables": ["a"]}, present_tables=["a"])["approved"] is False
