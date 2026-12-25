@@ -17,7 +17,7 @@ class CurrentCallEnd:
     """
 
     def __init__(self, job: Any, current_session: Callable[[], Any],
-                 final_turn: Callable[[], tuple[str, int, float]],
+                 final_turn: Callable[[], tuple[str, int, float, Any]],
                  clock: Callable[[], float] = time.monotonic):
         self.job = job
         self.room = job.room
@@ -42,10 +42,12 @@ class CurrentCallEnd:
         participants = list(self.room.remote_participants.values())
         return len(participants) == 1 and getattr(participants[0], "identity", None) == f"owner-{suffix}"
 
-    def _matching_turn(self, request: str) -> tuple[str, int, float] | None:
+    def _matching_turn(self, request: str, session: Any) -> tuple[str, int, float] | None:
         if not isinstance(request, str) or not request or len(request) > 400:
             return None
-        text, seq, stamp = self.final_turn()
+        text, seq, stamp, heard_session = self.final_turn()
+        if heard_session is not session:
+            return None
         if not isinstance(text, str) or not text.strip() or type(seq) is not int or seq <= 0:
             return None
         if not isinstance(stamp, (int, float)) or not 0 <= self.clock() - stamp <= 30:
@@ -64,7 +66,7 @@ class CurrentCallEnd:
             return "The previous close was not confirmed; do not retry automatically."
         try:
             session = context.session
-            observed = self._matching_turn(request)
+            observed = self._matching_turn(request, session)
             valid = observed is not None and self._scope_valid(session)
         except Exception:
             valid = False
@@ -79,7 +81,7 @@ class CurrentCallEnd:
                 await asyncio.wait_for(context.wait_for_playout(), timeout=5)
             except Exception:
                 return "Call not ended: farewell playout was not confirmed."
-            if not self._scope_valid(session) or self._matching_turn(request) != observed:
+            if not self._scope_valid(session) or self._matching_turn(request, session) != observed:
                 return "Call not ended: the session or latest user turn changed."
             try:
                 # No room parameter: LiveKit binds deletion to this job's room.

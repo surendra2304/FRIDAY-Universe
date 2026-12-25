@@ -148,7 +148,7 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
         old.emit("conversation_item_added", item=SimpleNamespace(role="user", text_content="stale"))
         old.emit("agent_state_changed", new_state="speaking")
         assert not state["user_spoke"]
-        assert not turn.get("last_control_text")
+        assert not turn.get("last_control_turn")
         assert not turn["spoke"]
         assert not captured
 
@@ -172,3 +172,23 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
         assert len(session.prompts) == 1 and not played
     if case == "stale":
         assert not published and not captured
+        session.emit("user_input_transcribed", transcript="end the call", is_final=True)
+        evidence = turn["last_control_turn"]
+        assert evidence[:2] == ("end the call", 1)
+        assert evidence[3] is session
+        await asyncio.sleep(0)
+
+
+def test_worker_final_authority_uses_atomic_session_tuple():
+    source = Path(__file__).resolve().parents[1] / "src/friday/voice/livekit_worker.py"
+    nodes = ast.parse(source.read_text(encoding="utf-8"))
+    call = next(node for node in ast.walk(nodes) if isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name) and node.func.id == "CurrentCallEnd")
+    callback = call.args[2]
+    turn = {}
+    get_final = eval(compile(ast.Expression(body=callback), "worker-final-authority", "eval"),
+                     {"turn": turn})
+    assert get_final() == ("", 0, 0.0, None)
+    session = object()
+    turn["last_control_turn"] = ("end the call", 1, 50.0, session)
+    assert get_final()[3] is session

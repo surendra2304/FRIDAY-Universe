@@ -3991,8 +3991,7 @@ async def entrypoint(ctx: JobContext):
         if call_end is None:
             call_end = CurrentCallEnd(
                 ctx, lambda: live.get("session"),
-                lambda: (turn.get("last_control_text", ""), turn.get("user_final_seq", 0),
-                         turn.get("last_control_at", 0.0)),
+                lambda: turn.get("last_control_turn", ("", 0, 0.0, None)),
             )
         artifacts = artifacts or {}
         # No legacy bridge or cached results: the new per-job tool checks
@@ -4415,8 +4414,11 @@ async def entrypoint(ctx: JobContext):
                 # re-asks and what a rebuilt session is briefed with —
                 # Store corrected text in memory, not in diagnostic logs.
                 raw_text = getattr(ev, "transcript", "") or ""
-                turn["last_control_text"] = raw_text
-                turn["last_control_at"] = time.monotonic()
+                # Authority belongs to this exact session, not the shared
+                # recovery transcript. Keep the finalized evidence atomic.
+                turn["last_control_turn"] = (
+                    raw_text, turn["user_final_seq"], time.monotonic(), sess,
+                )
                 owner_reader.capture_final(raw_text, turn["user_final_seq"], sess)
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:
@@ -4518,6 +4520,8 @@ async def entrypoint(ctx: JobContext):
 
     async def _start(sess, ag) -> None:
         _wire_session(sess)
+        # A rebuilt session must hear a fresh final before any call-end tool.
+        turn.pop("last_control_turn", None)
         live["session"] = sess
         live["agent"] = ag
         await sess.start(
