@@ -55,6 +55,15 @@ class SourceNewlineRepair:
             raise ValueError("unknown repair status")
         if type(self.parsed) is not bool:
             raise ValueError("parsed must be bool")
+        if type(self.structural_newlines_restored) is not int or not 0 <= self.structural_newlines_restored <= 1000000:
+            raise ValueError("restored count invalid")
+        if self.status == "already_valid" and self.structural_newlines_restored != 0:
+            raise ValueError("already_valid cannot claim restorations")
+        if self.status == "failed":
+            if type(self.error) is not str or not self.error:
+                raise ValueError("failed receipt requires error text")
+        elif self.error is not None:
+            raise ValueError("successful receipt cannot carry error")
         if self.status == "failed":
             if self.parsed or self.source is not None:
                 raise ValueError("failed receipt cannot claim parsed source")
@@ -158,7 +167,7 @@ def _segment_is_code(segment: str) -> bool:
         return False
     if text.startswith("@"):
         return True
-    if re.match(r"(?:async\s+def|with|if|for|while|try|class|def)\b", text):
+    if re.match(r"(?:async\s+def|with|if|elif|else|except|finally|for|while|try|class|def|match|case)\b", text):
         return True
     try:
         tree = ast.parse(text)
@@ -168,13 +177,22 @@ def _segment_is_code(segment: str) -> bool:
         return bool(_CODE_LIKE.search(text)) or "=" in text
     for node in tree.body:
         if isinstance(node, ast.Expr):
-            # Bare prose parses as Name/Compare/BoolOp of names
-            # ("escape in strings"); only call/yield/await/walrus
-            # expressions are code.
-            if isinstance(node.value, (ast.Call, ast.Yield, ast.YieldFrom,
-                                       ast.Await, ast.NamedExpr)):
-                return True
-            continue
+            # Every Expr form is code except bare prose: a lone name
+            # ("escape") or >=3 bare names joined by in/and/or
+            # ("escape in strings"). x and y, x==1, x[0], lambda,
+            # comprehensions, constants all count as swallowed code.
+            value = node.value
+            if isinstance(value, ast.Name):
+                continue
+            if isinstance(value, (ast.Compare, ast.BoolOp)):
+                names = [n for n in ast.walk(value)
+                         if isinstance(n, ast.Name)]
+                others = [n for n in ast.walk(value)
+                          if isinstance(n, (ast.Constant, ast.Call,
+                                            ast.Attribute, ast.Subscript))]
+                if len(text.split()) >= 3 and all(len(n.id) >= 3 for n in names) and not others:
+                    continue
+            return True
         return True
     return False
 
@@ -210,7 +228,12 @@ def _repair_swallowed(source: str):
             restored = 0
             for segment in segments[1:]:
                 if _segment_is_code(segment):
-                    rebuilt.append(segment.strip())
+                    indent = " " * tok.start[1]
+                    stripped = segment.strip()
+                    leading = segment[:len(segment) - len(segment.lstrip())]
+                    rebuilt.append(
+                        segment.rstrip() if len(leading) > len(indent)
+                        else indent + stripped)
                     restored += 1
                 else:
                     rebuilt.append("#" + segment)
