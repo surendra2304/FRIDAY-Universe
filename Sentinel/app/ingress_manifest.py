@@ -37,7 +37,9 @@ def compare_ingress(
     except Exception:
         declared = []
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
-    for entry in [e for e in declared if isinstance(e,dict)]:
+    for entry in [e for e in declared if type(e) is dict]:
+        if type(entry.get("route")) is str and len(entry.get("route")) > 512:
+            missing_facts.append("unnamed_route"); continue
         route = entry.get("route").strip() if isinstance(entry.get("route"),str) else entry.get("route")
         exposure = entry.get("exposure").strip().lower() if isinstance(entry.get("exposure"),str) else entry.get("exposure")
         _route_ok = type(route) is str and bool(route) and len(route) <= 512
@@ -60,7 +62,7 @@ def compare_ingress(
         else:
             # Unauthorized private route: flagged, not matching.
             unexpected_public.append(route)
-    missing_facts.extend(sorted(authorized - {(e.get("route").strip() if type(e.get("route")) is str else e.get("route")) for e in declared if isinstance(e,dict)}))
+    missing_facts.extend(sorted(authorized - {(e.get("route").strip() if type(e.get("route")) is str else e.get("route")) for e in declared if type(e) is dict}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
     return {
