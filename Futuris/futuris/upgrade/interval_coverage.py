@@ -49,7 +49,7 @@ def interval_coverage_report(
     records are unresolved/excluded and never crash the report.
     """
     level = _finite_real(interval_level_pct)
-    prov_ok = isinstance(provenance, str) and provenance.strip() and len(provenance) <= 512 and not re.search(r"(secret|token|password|api[_-]?key)", provenance, re.I) and not any(unicodedata.category(ch).startswith("C") for ch in provenance)
+    prov_ok = type(provenance) is str and provenance == provenance.strip() and provenance.strip() and len(provenance) <= 512 and not any(marker in provenance.lower() for marker in ("sk_live_", "eyj")) and not re.search(r"(secret|token|password|api[_-]?key)", provenance, re.I) and not any(unicodedata.category(ch).startswith("C") for ch in provenance)
     if prov_ok:
         try:
             provenance.encode("utf-8")
@@ -72,7 +72,7 @@ def interval_coverage_report(
                 "coverage_pct": None, "interval_level_pct": None,
                 "provenance": None, "summary": "Invalid records."}
     for record in records:
-        if not isinstance(record, Mapping):
+        if type(record) is not dict:
             unresolved += 1
             continue
         try:
