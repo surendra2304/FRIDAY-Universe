@@ -17,7 +17,7 @@ from typing import Any, Iterable
 def _receipt(case_id: str, status: str, output: Any) -> str:
     payload = json.dumps({"case": case_id, "status": status,
                           "output": output}, sort_keys=True, default=str)
-    return hashlib.sha256(payload.encode()).hexdigest()
+    return hashlib.sha256(payload.encode("utf-8","surrogatepass")).hexdigest()
 
 
 def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -30,8 +30,10 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
         if not isinstance(case, dict):
             case = {}
         case_id = case.get("id")
-        if not isinstance(case_id, str) or not case_id:
+        if not isinstance(case_id, str) or not case_id.strip():
             case_id = f"case-{index}"
+        else:
+            case_id = case_id.strip()
         kind = case.get("kind")
         if kind == "valid":
             raw = case.get("input")
