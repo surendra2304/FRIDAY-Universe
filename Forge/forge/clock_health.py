@@ -15,14 +15,17 @@ import math
 
 
 def _valid(value) -> bool:
-    return (isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(value) and value >= 0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value)) and value >= 0
+    except OverflowError:
+        return False
 
 
 class ClockHealth:
     def __init__(self, *, stall_threshold_ms: float):
-        if isinstance(stall_threshold_ms,bool) or not isinstance(stall_threshold_ms,(int,float)) or not math.isfinite(float(stall_threshold_ms)) or stall_threshold_ms<0:
+        if not _valid(stall_threshold_ms):
             raise ValueError("stall_threshold_ms must be finite")
         self.stall_threshold_ms = float(stall_threshold_ms)
         self._last_valid_ms = None
