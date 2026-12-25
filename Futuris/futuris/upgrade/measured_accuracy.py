@@ -27,12 +27,15 @@ def census(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         seen.setdefault(row["id"].strip(), row)
     measured = [row for row in seen.values()
                 if isinstance(row.get("provenance"),str) and row["provenance"].strip()=="verified_observed"]
-    excluded = [{"id": row["id"], "category": row.get("provenance"),
-                 "reason": REASONS.get(row.get("provenance"),
-                                       "not_independently_measured"),
-                 "score": None}
-                for row in seen.values()
-                if not (isinstance(row.get("provenance"),str) and row["provenance"].strip()=="verified_observed")]
+    excluded = []
+    for row in seen.values():
+        provenance = row.get("provenance")
+        if isinstance(provenance, str) and provenance.strip() == "verified_observed":
+            continue
+        category = provenance.strip() if isinstance(provenance, str) else None
+        excluded.append({"id": row["id"].strip(), "category": category,
+                         "reason": REASONS.get(category, "not_independently_measured"),
+                         "score": None})
     if not measured:
         return {"status": "insufficient_data", "measured_accuracy": None,
                 "measured_count": 0, "excluded": excluded}
