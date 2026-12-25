@@ -265,3 +265,50 @@ def test_label_unbacked_findings():
     assert "- No verifiable key findings established" in labelled
     assert "- A bullet outside the findings section without citations" in labelled
     assert labelled.count("[Inference]") == 2
+
+# --- Finding text must be supported by the verified citation itself ---
+
+@pytest.mark.parametrize("statement,expected", [
+    ("Acme revenue was 250 million dollars.", True),
+    ("Acme Corp reported revenue of 250 million dollars in 2024", True),
+    ("Globex revenue was 250 million dollars.", False),
+    ("Acme profit was 250 million dollars.", False),
+    ("Acme revenue and profit were 250 million dollars.", False),
+    ("Acme revenue was 250 million dollars and acquired a rival.", False),
+    ("", False),
+])
+def test_finding_cannot_launder_new_material_words_through_valid_citation(statement, expected):
+    claim, source, document, chunk = make_corpus()
+    by_claim, by_source, by_doc, by_chunk = corpus_maps(claim, source, document, chunk)
+    integrity = check_claims([claim], by_source, by_doc, by_chunk)
+    assert integrity[claim["id"]].grounding_ok
+    findings = [{"statement":statement, "claim_ids":[claim["id"]]}]
+    grounded, unverified = filter_and_ground_findings(findings, by_claim, integrity_by_claim=integrity)
+    assert bool(grounded) is expected
+    assert bool(unverified) is (not expected)
+    if not expected and statement:
+        from intelx.core.report import render_report_markdown
+        report = render_report_markdown(
+            objective="Synthetic report", executive_answer="Fixture only.",
+            grounded_findings=grounded, unverified_findings=unverified,
+            claims=[claim], sources=[source], execution_mode="MOCK",
+        )
+        assert statement not in report.split("## Key Findings", 1)[1].split("## Evidence Map",1)[0]
+        assert f"[Inference] {statement}" in report
+
+
+def test_mixed_verified_and_unverified_claims_cannot_ground_unrelated_finding():
+    claim, source, document, chunk = make_corpus()
+    bad = {**claim, "id":"clm-2", "text":"Acme profit was 250 million dollars.",
+        "quote":"fabricated quote"}
+    by_claim = {claim["id"]:claim,bad["id"]:bad}
+    integrity = check_claims([claim,bad], {source["id"]:source},
+        {document["id"]:document}, {chunk["id"]:chunk})
+    assert integrity[claim["id"]].grounding_ok and not integrity[bad["id"]].grounding_ok
+    findings = [
+        {"statement":"Acme profit was 250 million dollars.", "claim_ids":[claim["id"],bad["id"]]},
+        {"statement":"Acme revenue was 250 million dollars.", "claim_ids":[bad["id"],claim["id"]]},
+    ]
+    grounded, unverified = filter_and_ground_findings(findings, by_claim, integrity_by_claim=integrity)
+    assert [f["statement"] for f in grounded] == [findings[1]["statement"]]
+    assert [f["statement"] for f in unverified] == [findings[0]["statement"]]
