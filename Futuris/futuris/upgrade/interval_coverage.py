@@ -66,7 +66,7 @@ def interval_coverage_report(
     eligible = 0
     covered = 0
     unresolved = 0
-    if type(records) not in (list, tuple) or len(records) > 100000:
+    if type(records) is not list or len(records) > 100000:
         return {"status": "invalid_request", "eligible_observed": 0,
                 "covered": 0, "unresolved": 0, "coverage_fraction": None,
                 "coverage_pct": None, "interval_level_pct": None,
