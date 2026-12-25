@@ -70,7 +70,7 @@ def format_source_receipt(receipt: Any) -> dict:
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
     timestamp = receipt.get("timestamp", receipt.get("observed_at"))
-    if parsed.scheme not in ("http", "https") or not hostname \
+    if parsed.scheme not in ("http", "https") or url != url.strip() or not hostname \
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in url) \
             or any(ch.isspace() for ch in url) or len(url) > 2048 \
             or "@" in parsed.netloc and not (parsed.username or parsed.password) \
