@@ -1,57 +1,63 @@
-"""Bounded execution result through the local task route (UTP-115).
-
-Gap this closes: a malformed request could receive a fake success, or
-a result could be reported without a real artifact/test receipt tied
-to the same bounded request.
-
-Here the local route validates shape first: malformed requests get a
-typed rejection with zero executions. A valid fixture executes once,
-produces a real artifact in the sandboxed output directory, runs its
-test, and returns one terminal result binding request id, artifact
-digest and test exit code. Disposable/local only.
-"""
-
+"""Bounded execution result through the local task route (UTP-115)."""
 from __future__ import annotations
-
 import hashlib
 import os
-
+import re
 
 class BoundedTaskRoute:
     """Local Forge task route with counted execution."""
-
     def __init__(self, output_dir: str):
         self.output_dir = output_dir
         self.executions = 0
-
+        self._seen = {}
     def submit(self, request) -> dict:
-        if (not isinstance(request, dict)
-                or not isinstance(request.get("request_id"), str)
-                or not request["request_id"].strip() or "/" in request["request_id"] or "\\" in request["request_id"] or ".." in request["request_id"]
-                or not isinstance(request.get("text"), str)
-                or not request["text"].strip()):
-            return {
-                "status": "rejected",
-                "error_type": "malformed_request",
-                "executions": self.executions,
-                "artifact": None,
-            }
-        self.executions += 1
-        os.makedirs(self.output_dir, exist_ok=True)
-        artifact_name = f"{request['request_id']}.txt"
+        def rejected(error="malformed_request"):
+            return {"status": "rejected", "error_type": error,
+                    "executions": self.executions, "artifact": None}
+        if not isinstance(request, dict):
+            return rejected()
+        request_id = request.get("request_id")
+        text = request.get("text")
+        if not isinstance(request_id, str) or not isinstance(text, str):
+            return rejected()
+        request_id = request_id.strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", request_id):
+            return rejected()
+        if not text.strip() or len(text) > 100000:
+            return rejected()
+        try:
+            content = text.encode("utf-8")
+        except UnicodeEncodeError:
+            return rejected()
+        if request_id in self._seen:
+            prior_text, prior = self._seen[request_id]
+            if prior_text == text:
+                return dict(prior)
+            return rejected("duplicate_request_id")
+        try:
+            os.makedirs(self.output_dir, exist_ok=True)
+        except OSError:
+            return rejected("output_unavailable")
+        artifact_name = f"{request_id}.txt"
         artifact_path = os.path.join(self.output_dir, artifact_name)
-        content = request["text"].encode(errors="surrogatepass")
-        with open(artifact_path, "wb") as fh:
-            fh.write(content)
-        with open(artifact_path, "rb") as fh:
-            read_back = fh.read()
-        test_exit_code = 0 if read_back == content else 1
-        return {
-            "status": "completed",
-            "request_id": request["request_id"],
-            "executions": self.executions,
-            "artifact": artifact_name,
-            "artifact_digest": hashlib.sha256(read_back).hexdigest(),
-            "test_exit_code": test_exit_code,
-            "terminal": True,
-        }
+        try:
+            fd = os.open(artifact_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        except FileExistsError:
+            return rejected("artifact_exists")
+        except OSError:
+            return rejected("output_unavailable")
+        self.executions += 1
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(content)
+            with open(artifact_path, "rb") as fh:
+                read_back = fh.read()
+        except OSError:
+            return rejected("output_unavailable")
+        result = {"status": "completed", "request_id": request_id,
+                  "executions": self.executions, "artifact": artifact_name,
+                  "artifact_digest": hashlib.sha256(read_back).hexdigest(),
+                  "test_exit_code": 0 if read_back == content else 1,
+                  "terminal": True}
+        self._seen[request_id] = (text, dict(result))
+        return result
