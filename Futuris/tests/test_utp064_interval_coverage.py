@@ -91,3 +91,8 @@ def test_m16_provenance_records_and_decimal():
 def test_m16_padded_provenance_invalid():
     report = interval_coverage_report(RECORDS, provenance=" observed ")
     assert report["status"] == "invalid_request"
+
+
+def test_m16_exact_numeric():
+    report = interval_coverage_report(RECORDS, interval_level_pct=True)
+    assert report["status"] == "invalid_request"
