@@ -45,7 +45,9 @@ class LoopResponsiveness:
     def status(self, *, now_s: float, process_alive: bool,
                dependency_state: str) -> dict:
         lags = [lag for _, lag in self._samples]
-        last_at = self._samples[-1][0] if self._samples else None
+        last_sample = max(self._samples, key=lambda sample: sample[0]) if self._samples else None
+        last_at = last_sample[0] if last_sample else None
+        last_ms = last_sample[1] if last_sample else None
         if not _finite(now_s) or self.threshold_ms is None \
                 or self.stale_after_s is None \
                 or (last_at is not None and last_at > now_s):
@@ -54,7 +56,7 @@ class LoopResponsiveness:
                 "process_alive": process_alive is True,
                 "responsiveness": "unknown_invalid",
                 "sample_count": len(lags),
-                "last_ms": lags[-1] if lags else None,
+                "last_ms": last_ms,
                 "max_ms": max(lags) if lags else None,
                 "p95_ms": _p95(lags) if lags else None,
                 "threshold_ms": self.threshold_ms,
@@ -74,7 +76,7 @@ class LoopResponsiveness:
             "process_alive": process_alive is True,
             "responsiveness": responsiveness,
             "sample_count": len(lags),
-            "last_ms": lags[-1] if lags else None,
+            "last_ms": last_ms,
             "max_ms": max(lags) if lags else None,
             "p95_ms": _p95(lags) if lags else None,
             "threshold_ms": self.threshold_ms,
