@@ -129,3 +129,22 @@ def test_m16_candidate_dropping_fields_and_mutation_blocked():
     reg2 = registry()
     assert reg2.compare("assistant", "v1", "v2", EXAMPLES, mutate).decision == "evidence_candidate"
     assert EXAMPLES[0].payload["text"] == "secret-marker"
+
+
+def test_m16_registry_mutation_and_forged_result_blocked():
+    from app.inference_runtime.prompt_versions import ComparisonResult
+    reg = registry()
+
+    def clear(prompt, example):
+        reg._versions.clear()
+        return dict(example.expected)
+
+    assert reg.compare("assistant", "v1", "v2", EXAMPLES, clear).decision == "blocked"
+    assert reg.versions("assistant")
+    forged = ComparisonResult("evidence_candidate", "x", "v1", "v2")
+    assert forged.promotable is False
+    with pytest.raises(PromptVersionError):
+        PromptExample("f", "v1", "k", {}, {"x": 1, " x ": 2})
+    with pytest.raises(PromptVersionError):
+        PromptExample("f", "v1", "k", {1: "a"}, {"x": 1})
+    assert reg.get(" assistant ", " v1 ").version == "v1"
