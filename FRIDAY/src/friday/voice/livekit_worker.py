@@ -3972,6 +3972,10 @@ async def entrypoint(ctx: JobContext):
     from friday.voice.owner_voice_reader import OwnerVoiceReader, make_owner_read_tool
     call_end = None
     owner_reader = None
+    device_action = None
+    from friday.voice.device_action_worker import (
+        WorkerDeviceActionSession, LoopbackDeviceActionTransport, build_scoped_voice_tools,
+    )
 
     async def _make_session(instr: str, artifacts: "dict | None" = None):
         """Build (not start) a Gemini Live AgentSession on the pin.
@@ -4004,9 +4008,19 @@ async def entrypoint(ctx: JobContext):
         artifacts = artifacts or {}
         # No legacy bridge or cached results: the new per-job tool checks
         # observed RTC participant + finalized speech at every invocation.
-        agent = Agent(instructions=instr,
-                      tools=[make_end_current_call_tool(call_end),
-                             make_owner_read_tool(owner_reader)])
+        tools = build_scoped_voice_tools(
+            [make_end_current_call_tool(call_end), make_owner_read_tool(owner_reader)],
+            device_action,
+        )
+        if len(tools) == 3:
+            instr += (
+                " This separately admitted action room permits only the scoped "
+                "perform_scoped_device_action tool for one explicit current spoken "
+                "literal app, URL or web search. Use no inferred target or other device "
+                "control. Report client acknowledgement, never verified effect. "
+                "This does not authorize private records or other actions."
+            )
+        agent = Agent(instructions=instr, tools=tools)
         await asyncio.sleep(0)  # TASK-VOI-028: yield so the greeting task's gate timer can fire on wall-clock time while the build runs.
         model = artifacts.get("model")
         if model is None:
@@ -4062,8 +4076,27 @@ async def entrypoint(ctx: JobContext):
     owner_reader = OwnerVoiceReader(ctx.room, lambda: live.get("session"),
                                     _private_voice_disconnect, key=owner_key)
 
+    # Separate opt-in action scope; no generic owner/read/API key may be reused.
+    action_key = os.getenv("FRIDAY_VOICE_DEVICE_SIGNING_KEY", "")
+    action_transport_key = os.getenv("FRIDAY_VOICE_DEVICE_WORKER_TOKEN", "")
+    reader_key = os.getenv("FRIDAY_VOICE_BRIDGE_SIGNING_KEY", "")
+    action_enabled = (
+        os.getenv("FRIDAY_VOICE_DEVICE_ACTION_ENABLED") == "1"
+        and action_key != action_transport_key
+        and action_key != reader_key and action_transport_key != reader_key
+    )
+    device_transport = LoopbackDeviceActionTransport(
+        enabled=action_enabled, worker_token=action_transport_key,
+    )
+    device_action = WorkerDeviceActionSession(
+        ctx.room, lambda: live.get("session"), device_transport,
+        enabled=action_enabled and device_transport.enabled, key=action_key,
+    )
+    device_action.attach_room()
+
     async def _private_voice_shutdown():
         owner_reader.close()
+        device_action.close()
 
     ctx.add_shutdown_callback(_private_voice_shutdown)
     _t_connected = time.time()  # TASK-VOI-010: greeting-timing evidence base
@@ -4532,6 +4565,8 @@ async def entrypoint(ctx: JobContext):
         turn.pop("last_control_turn", None)
         live["session"] = sess
         live["agent"] = ag
+        if device_action is not None:
+            device_action.attach_session(sess)
         await sess.start(
             ag,
             room=ctx.room,
@@ -4914,6 +4949,10 @@ async def entrypoint(ctx: JobContext):
         if owner_reader.bound is not None:
             owner_reader.invalidate()
             return
+        if device_action is not None and device_action.bound is not None:
+            device_action.close()
+            await ctx.room.disconnect()
+            return
         """Run the TASK-VOI-004 ladder once for one wedged/dead turn."""
         live["recovering"] = True
         live["recoveries"] = int(live.get("recoveries") or 0) + 1
@@ -5252,7 +5291,7 @@ async def entrypoint(ctx: JobContext):
         while not live["closing"]:
             await asyncio.sleep(5.0)
             try:
-                if live["closing"] or live.get("recovering") or call_end.pending:
+                if live["closing"] or live.get("recovering") or call_end.pending or (device_action is not None and device_action.pending):
                     continue
                 # TASK-FRD-012: delivery watch — late brain results are
                 # delivered into the session and settled results the
@@ -5439,6 +5478,8 @@ async def entrypoint(ctx: JobContext):
             # no live session left to close (TASK-VOI-003).
             live["closing"] = True
             owner_reader.close()
+            if device_action is not None:
+                device_action.close()
             # Journal the watch's pending records + fragment suspects
             # BEFORE the watchdog task is cancelled below — a record
             # still pending at session end must not vanish silently.

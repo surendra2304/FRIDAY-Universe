@@ -1,0 +1,61 @@
+name: Sealed voice worker scoped-action lifecycle review
+on:
+  push:
+    branches:
+      - dot/voice-sealed-scoped-action-worker-20261225
+permissions:
+  contents: read
+jobs:
+  offline-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Assert exact sealed worker and observed live preimages
+        run: |
+          git show 6f2a652671ec43dab4876d1a0b17e0c0e702bb60:FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/live-worker.py"
+          echo "3ace29511ee1caa2e39a6d2d844217580b2b0b33ce1f3a59496c90f6dba4e87e  $RUNNER_TEMP/live-worker.py" | sha256sum -c -
+          git show 24b903495713736e004904753eb02ea92502ca99:FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/sealed-worker.py"
+          echo "ce62f1717a5300e3838f864174fda62675c778303b33e229878e7d4e430a2f13  $RUNNER_TEMP/sealed-worker.py" | sha256sum -c -
+          git show 72e298f33ef7278ab450a6211e56fefe6efdecce:FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/combined-worker.py"
+          echo "01cdd1c3bc11346b4ca066e7695c86f0cd252148a140f8903f4db1ab3b6eb633  $RUNNER_TEMP/combined-worker.py" | sha256sum -c -
+          test "$(git hash-object FRIDAY/src/friday/voice/local_drain.py)" = "60483dbfaba1256c776bda297f9482062912916c"
+      - name: Install FRIDAY and exact runtime SDK
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Actual local drain, guarded owner read, greeting, call ending and diagnostics
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+          FRIDAY_VOICE_SIGNED_READER_ENABLED: "0"
+          FRIDAY_VOICE_DEVICE_ACTION_ENABLED: "0"
+        run: |
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_owner_voice_reader.py tests/test_voice_content_free_diagnostics.py tests/test_voice_casual_greeting_language.py tests/test_voice_language_profiles.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_voice_warm_pool.py tests/test_livekit_scoped_action_worker.py
+      - name: Seal reviewed worker dependency set and exact quarantined rollback
+        run: |
+          mkdir "$RUNNER_TEMP/voice-privacy-review"
+          cp FRIDAY/src/friday/voice/{livekit_worker,local_drain,owner_session,owner_voice_reader,call_control,language_profiles,device_action_worker}.py "$RUNNER_TEMP/voice-privacy-review/"
+          cp FRIDAY/src/friday/remote/{device_pairing,scoped_device_transport,voice_device_actions,device_action_admission}.py "$RUNNER_TEMP/voice-privacy-review/"
+          cp "$RUNNER_TEMP/combined-worker.py" "$RUNNER_TEMP/voice-privacy-review/rollback-combined-livekit_worker.py"
+          cp "$RUNNER_TEMP/sealed-worker.py" "$RUNNER_TEMP/voice-privacy-review/rollback-sealed-livekit_worker.py"
+          git show 41bf57048bc2ce05bcc7635a9206c5c1b31b781d:FRIDAY/src/friday/voice/livekit_worker.py > "$RUNNER_TEMP/voice-privacy-review/rollback-livekit_worker.py"
+          git rev-parse HEAD > "$RUNNER_TEMP/voice-privacy-review/revision.txt"
+          (cd "$RUNNER_TEMP/voice-privacy-review"; sha256sum *.py > sha256.txt; cat sha256.txt; sha256sum -c sha256.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-sealed-scoped-action-worker
+          path: ${{ runner.temp }}/voice-privacy-review/
+          if-no-files-found: error
+          retention-days: 7

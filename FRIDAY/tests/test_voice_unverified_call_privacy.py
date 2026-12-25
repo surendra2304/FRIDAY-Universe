@@ -38,8 +38,15 @@ def test_initial_and_rebuilt_sessions_have_only_guarded_reader_and_current_call_
     constructors = [node for node in ast.walk(job) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Agent"]
     assert len(constructors) == 1
     tools = next(kw.value for kw in constructors[0].keywords if kw.arg == "tools")
-    assert isinstance(tools, ast.List) and len(tools.elts) == 2
-    assert set(_calls(tools)) == {"make_end_current_call_tool", "make_owner_read_tool"}
+    assert isinstance(tools, ast.Name) and tools.id == "tools"
+    builder = next(node.value for node in ast.walk(job) if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == "tools"
+                           for target in node.targets))
+    assert isinstance(builder, ast.Call) and builder.func.id == "build_scoped_voice_tools"
+    base = builder.args[0]
+    assert isinstance(base, ast.List) and len(base.elts) == 2
+    assert set(_calls(base)) == {"make_end_current_call_tool", "make_owner_read_tool"}
+    assert isinstance(builder.args[1], ast.Name) and builder.args[1].id == "device_action"
 
 
 def test_no_cross_session_private_results_or_recovery_dispatch():
