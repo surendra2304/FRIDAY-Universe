@@ -36,3 +36,8 @@ def test_ordering_records_config_and_provenance():
 def test_empty_scope_is_empty_not_invented():
     result = rank_scoped(RECORDS, allowed_scope="nonexistent")
     assert result["ordering"] == [] and result["considered"] == 0
+
+
+def test_nan_relevance_excluded():
+    result = rank_scoped([{"id":"a","scope":"team","relevance":float("nan")},{"id":"b","scope":"team","relevance":0.5}], allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["b"]
