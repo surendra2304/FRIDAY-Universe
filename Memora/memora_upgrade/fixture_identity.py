@@ -35,7 +35,7 @@ class FixtureMemoryDispatcher:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("approved_binding invalid") from None
-            self._approved[f] = v.strip()
+            self._approved[f] = v
         self.memory: dict[str, Any] = {}
         self._seq = 0
 
@@ -56,7 +56,7 @@ class FixtureMemoryDispatcher:
         if type(memory_key) is not str or not memory_key.strip() or len(memory_key) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", memory_key), re.I) or any(unicodedata.category(ch).startswith("C") for ch in memory_key):
             return {"dispatched": False, "receipt": None,
                     "reason": "invalid_memory_key", "memory_changed": False}
-        memory_key = memory_key.strip()
+        pass  # memory_key exact, no strip-normalization
         try:
             presented = dict(presented_binding.items()) if isinstance(presented_binding, Mapping) else {}
         except Exception:
