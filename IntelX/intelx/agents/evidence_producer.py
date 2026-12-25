@@ -25,8 +25,12 @@ def attribute_evidence(record: Mapping[str, Any],
     evidence_id = record.get("evidence_id")
     if evidence_id is None:
         evidence_id = record.get("id")
+    if isinstance(evidence_id, bool) or (isinstance(evidence_id, float) and evidence_id != evidence_id):
+        return _unknown(None, "invalid_evidence_id")
     if isinstance(evidence_id, str):
         evidence_id = evidence_id.strip()
+        if len(evidence_id) > 512:
+            return _unknown(None, "invalid_evidence_id")
         try:
             evidence_id.encode()
         except UnicodeEncodeError:
@@ -44,6 +48,12 @@ def attribute_evidence(record: Mapping[str, Any],
             if not isinstance(candidate, str):
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
+                if len(candidate) > 512:
+                    return _unknown(evidence_id, "invalid_declared_producer")
+                try:
+                    candidate.encode()
+                except UnicodeEncodeError:
+                    return _unknown(evidence_id, "invalid_declared_producer")
                 declared.add(candidate.strip())
     for extra in record.get("declarations") or ():
         candidate = extra.get("producer") if isinstance(extra, Mapping) else extra
@@ -51,6 +61,12 @@ def attribute_evidence(record: Mapping[str, Any],
             if not isinstance(candidate, str):
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
+                if len(candidate) > 512:
+                    return _unknown(evidence_id, "invalid_declared_producer")
+                try:
+                    candidate.encode()
+                except UnicodeEncodeError:
+                    return _unknown(evidence_id, "invalid_declared_producer")
                 declared.add(candidate.strip())
     if not declared:
         return _unknown(evidence_id, "missing_declared_producer")
@@ -61,6 +77,12 @@ def attribute_evidence(record: Mapping[str, Any],
     writer = record.get("event_writer") or record.get("writer")
     if isinstance(writer, str):
         writer = writer.strip()
+        if len(writer) > 512:
+            return _unknown(evidence_id, "invalid_event_writer")
+        try:
+            writer.encode()
+        except UnicodeEncodeError:
+            return _unknown(evidence_id, "invalid_event_writer")
     if writer and not isinstance(writer, str):
         return _unknown(evidence_id, "invalid_event_writer")
     if not writer:
