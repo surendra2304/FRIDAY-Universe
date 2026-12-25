@@ -61,3 +61,12 @@ def test_m16_alive_truthy():
     from forge.loop_responsiveness import LoopResponsiveness
     r=LoopResponsiveness(threshold_ms=10,stale_after_s=10); r.record(at_s=1,lag_ms=1)
     assert r.status(now_s=2,process_alive="false",dependency_state="ok")["process_alive"] is False
+
+
+def test_m16_out_of_order_last_by_timestamp():
+    probe = LoopResponsiveness(threshold_ms=50, stale_after_s=10)
+    probe.record(at_s=100, lag_ms=5)
+    probe.record(at_s=90, lag_ms=5)
+    status = probe.status(now_s=101, process_alive=True, dependency_state="ok")
+    assert status["responsiveness"] == "healthy"
+    assert status["last_ms"] == 5 and status["stale"] is False
