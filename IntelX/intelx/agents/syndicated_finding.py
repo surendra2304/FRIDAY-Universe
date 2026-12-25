@@ -10,8 +10,18 @@ ack receipt.
 
 from __future__ import annotations
 
+import copy as _copy
 import hashlib
 from typing import Any, Iterable, Mapping
+
+
+def _valid_provenance(value) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, Mapping):
+        return all(isinstance(value.get(k), str) and value[k].strip()
+                   for k in ("source", "url"))
+    return False
 
 
 class SyndicatedDelivery:
@@ -33,7 +43,7 @@ class SyndicatedDelivery:
         self._acks: dict[tuple[str, str], dict[str, Any]] = {}
 
     def deliver(self, finding: Mapping[str, Any]) -> list[dict[str, Any]]:
-        if not isinstance(finding, Mapping) or not isinstance(finding.get("finding_id"),str) or not finding["finding_id"].strip() or not isinstance(finding.get("topic"),str) or not finding["topic"].strip() or not isinstance(finding.get("provenance"),str) or not finding["provenance"].strip() or not isinstance(finding.get("upstream_id"),str) or not finding["upstream_id"].strip() or not isinstance(finding.get("persisted_id"),str) or not finding["persisted_id"].strip():
+        if not isinstance(finding, Mapping) or not isinstance(finding.get("finding_id"),str) or not finding["finding_id"].strip() or not isinstance(finding.get("topic"),str) or not finding["topic"].strip() or not _valid_provenance(finding.get("provenance")) or not isinstance(finding.get("upstream_id"),str) or not finding["upstream_id"].strip() or not isinstance(finding.get("persisted_id"),str) or not finding["persisted_id"].strip():
             return []
         topic = finding["topic"].strip()
         delivered = []
@@ -41,7 +51,7 @@ class SyndicatedDelivery:
             if topic not in self._subs[tenant]:
                 continue
             copy_id = hashlib.sha256(
-                f"{tenant}:{finding['finding_id']}".encode()
+                f"{tenant}:{finding['finding_id'].strip()}".encode()
             ).hexdigest()[:16]
             copy = {
                 "copy_id": copy_id,
@@ -50,10 +60,10 @@ class SyndicatedDelivery:
                 "upstream_id": finding["upstream_id"].strip(),
                 "persisted_id": finding["persisted_id"].strip(),
                 "topic": topic,
-                "provenance": finding["provenance"].strip(),
+                "provenance": _copy.deepcopy(finding["provenance"].strip() if isinstance(finding["provenance"], str) else finding["provenance"]),
             }
             self._copies.setdefault(copy_id, copy)
-            delivered.append(dict(self._copies[copy_id]))
+            delivered.append(_copy.deepcopy(self._copies[copy_id]))
         return delivered
 
     def copies_for(self, tenant: str) -> list[dict[str, Any]]:
