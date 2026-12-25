@@ -38,3 +38,10 @@ def test_zero_executed_never_verified():
     assert verdict["executed_count"] == 0
     assert verdict["all_passed"] is False
     assert verdict["verified"] is False
+
+
+def test_nan_deadline_invalid():
+    import asyncio
+    async def ok(): return {"passed": True}
+    out = asyncio.run(run_checker_with_deadline(ok, stage="x", deadline_seconds=float("nan")))
+    assert out["passed"] is False
