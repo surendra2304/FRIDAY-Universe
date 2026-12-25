@@ -194,6 +194,17 @@ class ABExperimentFramework:
         significance_level: float = 0.05,
     ) -> Experiment:
         """Create an A/B experiment."""
+        for _v in (name, description, metric):
+            if type(_v) is not str or len(_v) > 512:
+                raise ValueError("text invalid")
+            try:
+                _v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("text invalid") from None
+        if variants:
+            _names = [v.get("name") for v in variants if isinstance(v, dict)]
+            if len(_names) != len(set(_names)):
+                raise ValueError("duplicate variant names")
         experiment = Experiment(
             experiment_id=hashlib.md5(
                 f"experiment:{name}:{time.time()}".encode()
