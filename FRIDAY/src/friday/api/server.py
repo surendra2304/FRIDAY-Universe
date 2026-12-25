@@ -5974,6 +5974,8 @@ async def _execute_signed_voice_read(message: str, request: Request):
     if (meta.get("action_authorized") is not False or meta.get("read_only") is not True
             or meta.get("semantic_disposition") not in {"read", "clarify", "conversation", "action", "denied", "unavailable"}):
         return refusal("The specialist read did not return a valid read-only receipt. No task was dispatched.", "unavailable")
+    from friday.voice.acceptance_metadata import signed_read_receipt_kind
+    logger.info("VOICE_ACCEPTANCE_API signed_result=%s", signed_read_receipt_kind(meta))
     return JSONResponse(content=result, headers=_PRIVATE_HISTORY_HEADERS)
 
 

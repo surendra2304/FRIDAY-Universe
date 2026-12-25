@@ -1,0 +1,33 @@
+name: Signed owner voice content-free receipt acceptance
+on:
+  push:
+    branches: [dot/friday-voice-content-free-acceptance-api-20261225]
+permissions:
+  contents: read
+jobs:
+  paired-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a9a46e356775f6784b92d56523758a222ec5f368
+          path: paired-voice-worker
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Exact API/worker source helper parity
+        run: |
+          test "$(git -C paired-voice-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
+          cmp FRIDAY/src/friday/voice/acceptance_metadata.py paired-voice-worker/FRIDAY/src/friday/voice/acceptance_metadata.py
+      - name: Install synthetic dependencies
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
+      - name: Actual signed API and separate worker, isolated fixtures, no network
+        working-directory: FRIDAY
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-voice-worker" python -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_voice_acceptance_metadata.py tests/test_stratex_systemd_receiver_credentials.py tests/test_stratex_sealed_receipt.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_semantic_specialist_ingress.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
