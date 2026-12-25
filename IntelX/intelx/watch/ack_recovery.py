@@ -21,20 +21,25 @@ def _digest(content: str) -> str:
 
 class LocalWatchOutbox:
     def __init__(self, *, tail_complete: bool = True) -> None:
-        self.tail_complete = tail_complete
+        self.tail_complete = tail_complete if type(tail_complete) is bool else False
         self.envelopes: dict[str, dict[str, Any]] = {}
         self.effects = 0
 
     def reopen(self) -> "LocalWatchOutbox":
         clone = LocalWatchOutbox(tail_complete=self.tail_complete)
-        clone.envelopes = self.envelopes
+        clone.envelopes = {k: dict(v) for k, v in self.envelopes.items()}
         clone.effects = self.effects
         return clone
 
     def append(self, *, evidence_id: str, content: str,
                acknowledge: bool = True) -> dict[str, Any]:
-        if not isinstance(evidence_id, str) or not evidence_id.strip() \
-                or not isinstance(content, str) or not content.strip():
+        if type(evidence_id) is not str or not evidence_id.strip() or len(evidence_id) > 512 \
+                or type(content) is not str or not content.strip() or type(acknowledge) is not bool:
+            return {"status": "rejected_invalid_identity",
+                    "envelope": None, "effects": self.effects}
+        try:
+            evidence_id.encode("utf-8"); content.encode("utf-8")
+        except UnicodeEncodeError:
             return {"status": "rejected_invalid_identity",
                     "envelope": None, "effects": self.effects}
         evidence_id = evidence_id.strip()
@@ -59,5 +64,7 @@ class LocalWatchOutbox:
                 "effects": self.effects}
 
     def audit(self, expected_ids: list[str]) -> dict[str, Any]:
-        missing = [i for i in expected_ids if i not in self.envelopes]
+        if type(expected_ids) is not list:
+            return {"missing_ids": [], "envelope_count": len(self.envelopes)}
+        missing = [i.strip() for i in expected_ids if type(i) is str and i.strip() not in self.envelopes]
         return {"missing_ids": missing, "envelope_count": len(self.envelopes)}
