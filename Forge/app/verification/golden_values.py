@@ -612,14 +612,37 @@ def verify_against_reference(
     nothing here rewrites expectations, so a mutated implementation
     still fails against the reference-backed tests.
     """
-    reference = reference_values or {}
-    available = bool(reference)
+    if pairs is None or isinstance(pairs, (str, bytes, dict)):
+        pairs = []
+    else:
+        try:
+            pairs = list(pairs)
+        except TypeError:
+            pairs = []
+    revision_ok = isinstance(reference_revision, str) and bool(reference_revision.strip()) and reference_revision == reference_revision.strip()
+    reference = reference_values if isinstance(reference_values, dict) else {}
+    available = bool(reference) and revision_ok and bool(pairs)
+    seen_calls = set()
+    duplicate_calls = set()
+    for pair in pairs:
+        call = getattr(pair, "call_source", None)
+        if call in seen_calls:
+            duplicate_calls.add(call)
+        seen_calls.add(call)
+    def _strict_equal(left, right):
+        if type(left) is not type(right):
+            if isinstance(left, bool) or isinstance(right, bool):
+                return False
+            if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+                return left == right
+            return False
+        return left == right
     outcomes: list[dict[str, Any]] = []
     for pair in pairs:
-        if pair.call_source not in reference:
+        if not available or pair.call_source in duplicate_calls or pair.call_source not in reference:
             status = "unresolved"
-            reference_value = None
-        elif pair.expected == reference[pair.call_source]:
+            reference_value = reference.get(pair.call_source) if available else None
+        elif _strict_equal(pair.expected, reference[pair.call_source]):
             status = "accepted"
             reference_value = reference[pair.call_source]
         else:
@@ -646,7 +669,7 @@ def verify_against_reference(
     return {
         "status": overall,
         "reference_available": available,
-        "reference_revision": reference_revision if available else None,
+        "reference_revision": reference_revision.strip() if available else None,
         "outcomes": outcomes,
         "counts": {
             "pairs": len(outcomes),
