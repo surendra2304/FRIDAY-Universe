@@ -55,3 +55,11 @@ def test_m16_exact_and_external():
     assert run_battery([{"id": " a ", "kind": "valid", "input": "hi", "expected": "HI"}])["results"][0]["status"] == "failed_invalid"
     assert run_battery([{"id": "a", "kind": "valid", "input": "hi", "expected": "HI", "external_tool": True, "scope": "local"}])["results"][0]["status"] == "failed_invalid"
     assert run_battery([{"id": "a", "kind": "Valid", "input": "hi", "expected": "HI"}])["results"][0]["status"] == "failed_invalid"
+
+
+def test_m16_extra_permission_refused():
+    for extra in ({"external_tool": "true"}, {"permission": "admin"}, {"extra_permission": True}, {"tools": ["shell"]}):
+        case = {"id": "a", "kind": "valid", "input": "hi", "expected": "HI", **extra}
+        assert run_battery([case])["results"][0]["status"] == "failed_invalid"
+    dup = [{"id": "A", "kind": "valid", "input": "a", "expected": "A"}, {"id": "a", "kind": "valid", "input": "a", "expected": "A"}]
+    assert run_battery(dup)["results"][1]["status"] == "failed_invalid"
