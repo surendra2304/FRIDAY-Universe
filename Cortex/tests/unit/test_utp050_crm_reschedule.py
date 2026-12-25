@@ -43,3 +43,13 @@ def test_m16_padded_name():
     from cortex_api.crm_reschedule import CrmRescheduleStore
     s=CrmRescheduleStore(); s.add_lead("t","1","Ann","x")
     assert s.request_reschedule(tenant_id="t",name=" Ann ",new_time="y",request_id="r")["status"]=="updated"
+
+
+def test_m16_syntax_and_validation():
+    import pytest
+    s = _store()
+    with pytest.raises(ValueError):
+        s.add_lead("tenant-a", "lead-1", "Asha", "x")
+    r = s.request_reschedule(tenant_id="tenant-a", name="Asha", lead_id="lead-1",
+                             new_time=None, request_id="req-x")
+    assert r["status"] == "unresolved" and s.write_count == 0
