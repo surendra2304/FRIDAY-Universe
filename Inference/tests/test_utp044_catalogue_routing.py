@@ -147,3 +147,10 @@ async def test_stream_chunks_name_the_model_that_answers(auth, monkeypatch):
     assert seen["model"] == FAST
     assert all(chunk["model"] == FAST for chunk in chunks)
     assert all(chunk["model"] != RETIRED for chunk in chunks)
+
+
+def test_m16_fallback_cause_source_contract():
+    import pathlib
+    src = pathlib.Path("Inference/app/api/v1_core_routes.py").read_text()
+    assert "fallback_reason_code is None" in src
+    assert '"attempt_failed"' in src
