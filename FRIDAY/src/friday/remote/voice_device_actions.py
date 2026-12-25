@@ -54,6 +54,47 @@ def _typed_intent(intent):
     raise DevicePairingDenied("invalid typed voice arguments")
 
 
+# This is an authorization check, not a general conversational planner.
+# Accept only one explicitly spoken literal operation. No model-inferred aliases,
+# pronouns, remembered URLs, extra tool steps or quoted / negated commands.
+_APP_UTTERANCE = re.compile(r"(?i)^(?:please +)?(?:open|launch) +(?:the +)?(?:app +)?([a-z][a-z0-9_-]{0,31})(?: +please)?[.!]?$", re.ASCII)
+_URL_UTTERANCE = re.compile(r"(?i)^(?:please +)?(?:open|visit|navigate to) +(?:the website +)?(https://[^\s]+)(?: +please)?$", re.ASCII)
+_SEARCH_UTTERANCE = re.compile(r"(?i)^(?:please +)?search(?: +the web)? +for +(.+)$")
+_COMPOSITE = re.compile(r"(?i)\b(?:and|then|also|after|before) +(?:please +)?(?:open|launch|visit|navigate|search|run|execute|read|write|send|click|type|download|delete)\b")
+_NEGATED = re.compile(r"(?i)\b(?:don['’]t|do not|never|not|instead of) +(?:open|launch|visit|navigate|search)\b")
+
+
+def verify_literal_spoken_action(transcript: str, intent: dict) -> None:
+    """Fail closed if the exact proposed target is not the sole spoken action.
+
+    Only the trusted worker's finalized observed participant transcript may
+    reach this gate. It also runs on the server to defend against an erroneous
+    signer. Unsupported natural-language phrasing remains ordinary chat;
+    absence of authorization must never fall back to broad desktop control.
+    """
+    _typed_intent(intent)
+    text = unicodedata.normalize("NFC", transcript).strip()
+    if _COMPOSITE.search(text) or _NEGATED.search(text):
+        raise DevicePairingDenied("multiple or negated voice actions denied")
+    action, args = intent["action"], intent["arguments"]
+    if action == "open_app":
+        match = _APP_UTTERANCE.fullmatch(text)
+        if match and match.group(1).lower() == args["app_id"]:
+            return
+    elif action == "open_url":
+        match = _URL_UTTERANCE.fullmatch(text)
+        # Do not rewrite, strip suffix punctuation, or case-fold a URL.
+        if match and match.group(1) == args["url"]:
+            return
+    elif action == "search_web":
+        match = _SEARCH_UTTERANCE.fullmatch(text)
+        # NFC and case-fold are allowed for linguistic matching only; no
+        # inferred terms or substring match. The literal query stays intact.
+        if match and match.group(1).casefold() == unicodedata.normalize("NFC", args["query"]).casefold():
+            return
+    raise DevicePairingDenied("typed action does not match an explicit spoken target")
+
+
 def exact_voice_action_message(transcript, device_id, intent):
     """Worker/server canonical request; no model-generated authority bit."""
     if (not isinstance(transcript,str) or not 1<=len(transcript)<=1000
@@ -61,10 +102,7 @@ def exact_voice_action_message(transcript, device_id, intent):
             or _SECRET.search(transcript) or not isinstance(device_id,str)
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}",device_id)):
         raise DevicePairingDenied("invalid or sensitive owner utterance")
-    _typed_intent(intent)
-    # Preserve the user's actual query, not a model-expanded search query.
-    if intent["action"]=="search_web" and unicodedata.normalize("NFC",intent["arguments"]["query"]).casefold() not in unicodedata.normalize("NFC",transcript).casefold():
-        raise DevicePairingDenied("search query is not present in owner utterance")
+    verify_literal_spoken_action(transcript, intent)
     return json.dumps({"transcript":transcript,"device_id":device_id,"intent":intent},
                       sort_keys=True,separators=(",",":"),ensure_ascii=False)
 
