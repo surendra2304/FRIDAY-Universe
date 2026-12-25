@@ -93,3 +93,7 @@ def test_m16_adapt_requires_inspect_and_nonempty_artifact():
     assert adapt_utility({**OWNED, "inspect_authorized": False}, artifact_text=ARTIFACT)["adapted"] is False
     assert adapt_utility(OWNED, artifact_text="")["adapted"] is False
     assert adapt_utility({**OWNED, "license": " MIT "}, artifact_text=ARTIFACT)["adapted"] is False
+
+
+def test_m16_credential_id_not_permitted():
+    assert adapt_utility({**OWNED, "utility_id": "token-abc"}, artifact_text=ARTIFACT)["adapted"] is False
