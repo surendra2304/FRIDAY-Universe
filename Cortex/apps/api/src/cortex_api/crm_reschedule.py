@@ -35,7 +35,7 @@ class CrmRescheduleStore:
             prior = self._processed[request_id]
             return {**prior, "status": "duplicate"}
         candidates = [lead for (tid, _), lead in self._leads.items()
-                      if tid == tenant_id and lead["name"] == name]
+                      if tid == tenant_id and lead["name"].strip() == name.strip() if isinstance(name,str) else False]
         if lead_id is None:
             if len(candidates) > 1:
                 return {"status": "clarification_required",
@@ -46,7 +46,7 @@ class CrmRescheduleStore:
                 return {"status": "unresolved", "writes": 0}
             lead_id = candidates[0]["lead_id"]
         lead = self._leads.get((tenant_id, lead_id))
-        if lead is None or lead["name"] != name:
+        if lead is None or not (isinstance(name,str) and lead["name"].strip()==name.strip()):
             return {"status": "unresolved", "writes": 0}
         lead["follow_up_at"] = new_time
         self.write_count += 1
