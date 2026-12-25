@@ -33,6 +33,9 @@ class DurableOutbox:
                 events = raw["events"]
                 if not isinstance(events, dict):
                     raise ValueError("events not a mapping")
+                for k, e in events.items():
+                    if not isinstance(e, dict) or e.get("source_id") != k or e.get("status") not in ("pending", "acked") or not isinstance(e.get("consumer"), str):
+                        raise ValueError("stored event shape invalid")
                 self._events = events
             except Exception as exc:
                 # A corrupt store must never reload as empty: pending
@@ -117,9 +120,9 @@ class DurableOutbox:
                 ack = None
                 reason = f"sink_failed:{type(exc).__name__}"
             else:
-                valid_ack = ack is True or (isinstance(ack, str) and ack.strip())
+                valid_ack = ack is True or (isinstance(ack, str) and ack.strip() and (not ack.startswith("receipt:") or ack.split(":")[1:2] == [event["consumer"]]))
                 reason = "acknowledged" if valid_ack else "not_acknowledged"
-            if ack is True or (isinstance(ack, str) and ack.strip()):
+            if valid_ack:
                 attempt["status"] = "acked"
                 attempt["acked_at"] = self._clock()
                 attempt["receipt_id"] = ack if isinstance(ack, str) \
