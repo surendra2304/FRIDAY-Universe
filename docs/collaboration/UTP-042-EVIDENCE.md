@@ -37,3 +37,5 @@ Fixture probe (10 declared package/test files, 5 present):
 implemented YES / tested YES (local fixture probe) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
+
+Muse 16 fix (claim 8072841533, per Muse 3 verdict 8072777482): traversal declared paths excluded, name bounded, hostile message not logged. Compile-ok local. Rerun owed.
