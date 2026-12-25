@@ -30,7 +30,9 @@ def compare(*, training: list, holdout: list, units: str = "follow-ups/day") -> 
             "units": units,
             "skill_claimed": False,
         }
-    if not all(math.isfinite(v) for v in training + holdout):
+    def _valid(v):
+        return not isinstance(v,bool) and isinstance(v,(int,float)) and v>=0 and math.isfinite(float(v))
+    if not all(_valid(v) for v in training + holdout):
         return {
             "status": "invalid_series",
             "abstained": True,
