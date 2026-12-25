@@ -1,3 +1,4 @@
+import pytest
 """UTP-115: bounded execution result through local task route."""
 import hashlib
 import os
@@ -91,3 +92,13 @@ def test_m16_hostile_str_subclass_and_nul_typed(tmp_path):
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+
+
+def test_m16_executions_readonly_and_artifact_terminal(tmp_path):
+    route = BoundedTaskRoute(str(tmp_path))
+    with pytest.raises(ValueError):
+        route.executions = 999999
+    (tmp_path / "r1.txt").write_text("old")
+    first = route.submit({"request_id": "r1", "text": "new"})
+    assert first["error_type"] == "artifact_exists" and first["terminal"] is True
+    assert route.submit({"request_id": "r1", "text": "new"}) == first
