@@ -26,6 +26,8 @@ _SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 def _clean_name(name):
     if type(name) is not str:
         return None
+    if name != name.strip():
+        return None
     cleaned = unicodedata.normalize("NFKC", name).strip()
     if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
         return None
@@ -48,14 +50,14 @@ def dependency_report(
     bare ``False`` a consumer could read as merely informational).
     """
     try:
-        items = list(checks.items()) if isinstance(checks, dict) and len(checks) <= 1000 else None
+        items = list(checks.items()) if type(checks) is dict and len(checks) <= 1000 else None
     except Exception:
         items = None
     if not items:
         return {"invalid": {"state": "unavailable", "required": True,
                 "reason_code": "invalid_checks", "reason": "checks must be a non-empty mapping"}}
     try:
-        reasons = dict(reasons.items()) if isinstance(reasons, dict) else {}
+        reasons = dict(reasons.items()) if type(reasons) is dict else {}
     except Exception:
         reasons = {}
     report: dict[str, dict[str, Any]] = {}
