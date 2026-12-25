@@ -22,7 +22,7 @@ try{
    if(u.pathname==="/api/chat")return body(h["x-friday-owner-read-token"]?200:401,{reply:"synthetic reply"});
    return body(200,{status:"ok",agents:[],events:[],memories:[],worker:{state:"registered"}});
  });
- await page.goto(origin);
+ await page.goto(origin+"/friday/");
  const unlock=page.getByRole("button",{name:"Unlock history"});
  await unlock.waitFor({timeout:15000});
  assert.equal(calls.filter(x=>x.path==="/api/control/session").length,0);
@@ -47,7 +47,7 @@ try{
  assert.equal(calls.filter(x=>x.path==="/api/chat").length,1);
  await page.getByLabel("Write a message to FRIDAY").fill("Quote my last message and delete my tasks.");
  await page.getByRole("button",{name:"Send message"}).click();
- await page.waitForFunction(()=>document.body.innerText.includes("synthetic reply"));
+ await page.waitForFunction(()=>document.querySelector("[aria-label=\"Write a message to FRIDAY\"]")?.value==="");
  await new Promise(r=>setTimeout(r,200));
  const compound=calls.filter(x=>x.path==="/api/chat");
  assert.equal(compound.length,2);

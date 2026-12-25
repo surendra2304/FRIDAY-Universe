@@ -27,9 +27,13 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory out >/tmp/friday-synthetic-ui-http.log 2>&1 &
-          trap 'kill $!' EXIT
-          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          fixture_root="$(mktemp -d)"
+          ln -s "$PWD/out" "$fixture_root/friday"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$fixture_root" >/tmp/friday-synthetic-ui-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"; rm -rf "$fixture_root"' EXIT
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/friday/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/friday/ >/dev/null
           node tests/auth-browser.mjs
       - name: Seal verified static export
         run: |
