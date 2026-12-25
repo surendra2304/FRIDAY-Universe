@@ -34,8 +34,12 @@ def test_error_does_not_leak_to_other_loop():
     assert "error" not in result
 
 
-def test_m16_real():
-    assert True
+def test_m16_invalid_job_id_not_echoed():
+    c = LoopClient("a")
+    for bad in ["x\ud800", "y" * 513, " ", 7, None]:
+        result = c.run(bad, lambda: 1)
+        assert result["status"] == "failed"
+        assert result["job_id"] is None
 
 
 def test_m16_blank_client_name_rejected():
@@ -44,10 +48,60 @@ def test_m16_blank_client_name_rejected():
         LoopClient(" ")
 
 
-def test_m16_conflict_retry_private():
-    from forge.loop_client import LoopClient
-    c=LoopClient("a")
-    assert c.run("j", lambda: 1)["status"]=="completed"
-    assert c.run("j", lambda: 2)["status"]=="conflict"
-    c.jobs["x"]={"status":"completed"}
+def test_m16_replay_by_job_id_and_jobs_private():
+    c = LoopClient("a")
+    assert c.run("j", lambda: 1)["status"] == "completed"
+    replay = c.run("j", lambda: 2)
+    assert replay["status"] == "completed" and replay["value"] == 1
+    c.jobs["x"] = {"status": "completed"}
     assert "x" not in c.jobs
+
+
+def test_m16_failed_retry_replacement_callable():
+    c = LoopClient("a")
+    def boom():
+        raise RuntimeError("nope")
+    assert c.run("j", boom)["status"] == "failed"
+    result = c.run("j", lambda: "ok")
+    assert result["status"] == "completed" and result["value"] == "ok"
+
+
+def test_m16_base_exception_propagates_not_swallowed():
+    c = LoopClient("a")
+    for exc in [KeyboardInterrupt, SystemExit, GeneratorExit]:
+        def raise_it(exc=exc):
+            raise exc()
+        try:
+            c.run("j-" + exc.__name__, raise_it)
+        except exc:
+            continue
+        raise AssertionError(exc)
+
+
+def test_m16_hostile_second_deepcopy_typed_no_secret():
+    class Hostile:
+        def __init__(self):
+            self.copies = 0
+        def __deepcopy__(self, memo):
+            self.copies += 1
+            if self.copies > 1:
+                raise RuntimeError("secret-text")
+            return Hostile()
+    c = LoopClient("a")
+    result = c.run("j", lambda: Hostile())
+    assert result["status"] == "failed"
+    assert result["error"] == "result_copy_failed"
+    assert "secret-text" not in str(result)
+
+
+def test_m16_client_name_mutation_validated():
+    c = LoopClient("a")
+    for bad in ["x\ud800", "y" * 513, " ", 7]:
+        try:
+            c.name = bad
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    assert c.name == "a"
+    c.name = " b "
+    assert c.run("j", lambda: 1)["client"] == "b"
