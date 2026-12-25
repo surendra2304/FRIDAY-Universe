@@ -51,3 +51,9 @@ def test_nonfinite_series_abstains():
 def test_negative_count_invalid():
     out = compare(training=[1,2,-1], holdout=[2])
     assert out["status"] == "invalid_series"
+
+
+def test_m16_overflow_series_and_min_holdout():
+    assert compare(training=[1e308, 1e308, 1e308], holdout=[1])["status"] == "invalid_series"
+    assert compare(training="abc", holdout=[1])["status"] == "invalid_request"
+    assert compare(training=[1, 2, 10], holdout=[4])["skill_claimed"] is False
