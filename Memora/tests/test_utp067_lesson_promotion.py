@@ -89,3 +89,8 @@ def test_m16_aliasing_verbatim_and_conflict_replay():
     replay = sched.sweep([dict(ELIGIBLE, eligible=False)])[0]
     assert replay["replayed"] is True and replay["conflict"] is True
     assert sched.sweep([dict(ELIGIBLE, lesson_id="x9", source_ids={"s": 1})])[0]["status"] == "not_promoted"
+
+
+def test_m16_secret_text_not_promoted():
+    bad = dict(ELIGIBLE, lesson_id="sec1", text="api_key=abc123")
+    assert LessonPromotionScheduler().sweep([bad])[0]["status"] == "not_promoted"
