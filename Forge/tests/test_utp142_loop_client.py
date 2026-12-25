@@ -164,3 +164,26 @@ def test_m16_error_label_bounded():
     result = c.run("j", boom)
     assert result["error"] == "work_failed"
     assert "secret" not in str(result)
+
+
+def test_m16_secret_shaped_error_class_generic_label():
+    secret_cls = type("SECRETTOKEN", (Exception,), {})
+    c = LoopClient("a")
+    def boom():
+        raise secret_cls("x")
+    result = c.run("j", boom)
+    assert result["error"] == "work_failed"
+    assert "SECRETTOKEN" not in str(result)
+    def boom2():
+        raise RuntimeError("x")
+    assert c.run("k", boom2)["error"] == "RuntimeError"
+
+
+def test_m16_retained_jobs_bounded_eviction():
+    from forge.loop_client import MAX_RETAINED_JOBS
+    c = LoopClient("a")
+    for i in range(MAX_RETAINED_JOBS + 5):
+        assert c.run(f"j{i}", lambda: 1)["status"] == "completed"
+    assert len(c.jobs) == MAX_RETAINED_JOBS
+    assert "j0" not in c.jobs
+    assert f"j{MAX_RETAINED_JOBS + 4}" in c.jobs
