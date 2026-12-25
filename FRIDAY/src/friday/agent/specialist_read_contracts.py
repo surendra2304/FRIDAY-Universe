@@ -352,6 +352,40 @@ _VOICE_AGGREGATE_EXCLUDED_ACTION = re.compile(
 )
 
 
+# General evidence-category markers are not a question matcher. They
+# independently prevent a mistaken model selection from exposing amounts
+# on unrelated signed utterances; the model still decides meaning.
+_VOICE_AGGREGATE_EVIDENCE = re.compile(
+    r"\b(?:balance|equity|aggregate|headline|cash|funds|amount|total)\b|"
+    r"బ్యాలెన్స్|బాలన్స్|బ్యాలన్స్|ఈక్విటీ|మొత్తం|డబ్బు|నిధులు", re.I,
+)
+
+
+def _signed_stratex_read_veto(request: Any) -> bool:
+    """Independent action/secret/no-call veto on the exact signed words."""
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return True
+    from friday.security.scrubber import redact_secrets
+    if redact_secrets(request) != request or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I):
+        return True
+    return any(pattern.search(request) is not None for pattern in (
+        readers._WRITE_TERMS, readers._SECRET_INTENT, readers._SECRET_LITERAL,
+        readers._NO_CALL, _VOICE_AGGREGATE_EXCLUDED_ACTION,
+    ))
+
+
+def signed_voice_stratex_grammar_deferred(request: str, legacy: Any) -> bool:
+    """A missing English topic is not an authorization denial.
+
+    Only the Stratex lexical classifier's single-peer unresolved read may
+    defer; actual intent classification and typed evidence scope remain
+    independent. No fallback to actions or arbitrary tools is possible.
+    """
+    return (isinstance(legacy, dict) and legacy.get("peers") == ["stratex"]
+            and legacy.get("allowed") is False
+            and not _signed_stratex_read_veto(request))
+
+
 def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
     """Reject incompatible plans before touching the sealed owner receipt."""
     try:
@@ -362,19 +396,7 @@ def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
     demo = any(op.capability.capability_id == "stratex.demo_snapshot" for op in ops)
     if not selected and not demo:
         return True
-    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
-        return False
-    if readers._NO_CALL.search(request):
-        return False
-    from friday.security.scrubber import redact_secrets
-    if redact_secrets(request) != request or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I):
-        return False
-    # Inspect the complete utterance rather than strip negative clauses that
-    # may hide a positive action; conservative denial on ambiguity is safe.
-    if any(pattern.search(request) for pattern in (
-        readers._WRITE_TERMS, readers._SECRET_INTENT, readers._SECRET_LITERAL,
-        _VOICE_AGGREGATE_EXCLUDED_ACTION,
-    )):
+    if _signed_stratex_read_veto(request):
         return False
     if demo:
         # Do not silently convert an unqualified or unsupported venue question
@@ -382,7 +404,8 @@ def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
         return bool(re.search(r"\b(?:demo|paper)\b|డెమో|పేపర్", request, re.I)
                     and not re.search(r"\b(?:live|real|profit|pnl|p&l|equity|available|"
                                       r"all accounts|all venues)\b|లైవ్|లాభం|నష్టం", request, re.I))
-    return _TEXT_AGGREGATE_EXCLUDED_SCOPE.search(request) is None
+    return (_TEXT_AGGREGATE_EXCLUDED_SCOPE.search(request) is None
+            and _VOICE_AGGREGATE_EVIDENCE.search(request) is not None)
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:

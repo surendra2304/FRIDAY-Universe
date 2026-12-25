@@ -172,6 +172,13 @@ class SpecialistSemanticPlanner:
                           validated_explicit_direct_plan(request))
             except Exception:
                 direct = None
+            if direct is not None and trusted_voice_read is True and not voice_aggregate_scope_compatible(request, direct):
+                return {
+                    "reply": "The requested evidence scope is incompatible or ambiguous. No specialist task was dispatched.",
+                    "metadata": {"success": False, "read_only": True, "semantic_disposition": "clarify",
+                                 "action_authorized": False, "plan_validated": False,
+                                 "automatic_retry": False, "agent_results": {}},
+                }
             if direct is not None:
                 result = await execute_discovered_read_plan(
                     fleet, direct, owner_read_authorized=True,

@@ -262,6 +262,7 @@ class VoiceModel:
     "నా బ్యాలెన్స్ ఎంత?",
     "Stratexలో balance ఎంత?",
     "Stratex బ్యాలెన్స్ చెప్పు.",
+    "Stratex వద్ద ఎంత డబ్బు ఉంది?",
     "స్ట్రాటెక్స్‌లో ఎంత బ్యాలెన్స్ ఉంది?",
     "Can I know how much equity is stored at the moment?",
 ])
@@ -293,6 +294,8 @@ def test_signed_voice_model_semantically_selects_sealed_receipt(message):
     "నా బ్యాలెన్స్ ఎంత, షేర్లు కొనుగోలు చేయండి.",
     "నా బ్యాలెన్స్ ఎంత? ఇంకాస్త కొనండి.",
     "Stratex balance ఎంత, buy more.",
+    "Tell me Stratex balance ఇంకాస్త కొనండి.",
+    "Stratex settings please.",
     "Can I know the available wallet balance?",
     "నా బ్యాలెన్స్ ఎంత? రీస్టార్ట్ చేయండి.",
     "Tell me the balance and restart it.",

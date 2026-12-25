@@ -29,13 +29,13 @@ jobs:
       - name: Verify exact current API ancestry and worker scope
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "6ee12735e1f04682de1c4ff58eb2a3c4381385df"
+          test "$(git rev-parse HEAD^)" = "ff1efa93e43af65ac6544bb3ad53a247c4c639f4"
           git merge-base --is-ancestor 92e93defcfa211d9cef22e4ae20e6c8310152f05 HEAD
           test "$(git -C paired-live-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
           test "$(git -C paired-previous-worker rev-parse HEAD)" = "317325b62090f1c2f87d88b3471b4e772a750355"
           test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
           test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "8e7d079f98d49465f8d3210bde6b19f9dd2092aa"
-          git diff --exit-code 6ee12735e1f04682de1c4ff58eb2a3c4381385df HEAD -- . ':!FRIDAY/src/friday/agent/specialist_read_contracts.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!.github/workflows/friday-owner-text-stored-aggregate-review.yml'
+          git diff --exit-code 6ee12735e1f04682de1c4ff58eb2a3c4381385df HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/agent/specialist_read_contracts.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!.github/workflows/friday-owner-text-stored-aggregate-review.yml'
       - name: Install isolated synthetic fixture dependencies
         working-directory: FRIDAY
         run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
@@ -74,7 +74,7 @@ jobs:
           old=tree(old_ref);new=tree(current)
           assert len(old)==590
           delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
-          assert delta=={"agent/specialist_read_contracts.py","routing/specialist_semantic_planner.py"}
+          assert delta=={"api/server.py","agent/specialist_read_contracts.py","routing/specialist_semantic_planner.py"}
           assert len(new)==590
           out=pathlib.Path("signed-voice-aggregate-package");out.mkdir()
           def seal(name,files):

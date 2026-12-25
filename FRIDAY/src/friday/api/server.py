@@ -6048,7 +6048,13 @@ async def _execute_signed_voice_read(message: str, request: Request):
     marker = message if re.match(r"^\s*read[- ]only\s*[:.,]\s*", message, re.I) else "Read-only: " + message
     proposed = match_read_plan(marker)
     if proposed is not None and proposed.get("allowed") is not True:
-        return refusal("The voice request is ambiguous or conflicts with a read-only request. No task was dispatched.")
+        from friday.agent.specialist_read_contracts import signed_voice_stratex_grammar_deferred
+        # Legacy English lexical routing must not turn a missing topic into
+        # an authority decision for safe signed Stratex voice requests.
+        # Real action/secret/no-call vetoes remain independent; typed scope
+        # is checked again after semantic selection and before any read.
+        if not signed_voice_stratex_grammar_deferred(message, proposed):
+            return refusal("The voice request is ambiguous or conflicts with a read-only request. No task was dispatched.")
     try:
         result = await run_bounded(
             SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
