@@ -220,3 +220,9 @@ def test_m16_lowercase_consumer():
 def test_m16_freshness_lowercase_state():
     store, _ = _seeded()
     assert store.freshness()["record"]["source"].islower()
+
+
+def test_m16_consume_delivered_bounded():
+    store, _ = _seeded()
+    with pytest.raises(ValueError):
+        store.consume(consumer="intelx", delivered_at="2026-01-01T00:00:00+00:00" + "0" * 600)
