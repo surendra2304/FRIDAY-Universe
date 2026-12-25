@@ -10,6 +10,7 @@ observation references. SQLite fixture only; not Oracle proof.
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from typing import Any, Callable, Mapping, Sequence
 
@@ -40,6 +41,15 @@ class AtomicCalibrationStore:
         *,
         fail_between_writes: Callable[[], None] | None = None,
     ) -> dict[str, Any]:
+        if not isinstance(cohort,str) or not cohort.strip() or not calibrations:
+            raise ValueError("cohort and calibrations required")
+        cohort=cohort.strip()
+        for row in calibrations:
+            if not isinstance(row.get("observation_ref"),str) or not row["observation_ref"].strip():
+                raise ValueError("observation_ref required")
+            score=row.get("score")
+            if isinstance(score,bool) or not isinstance(score,(int,float)) or not math.isfinite(float(score)):
+                raise ValueError("score must be finite")
         existing = self._db.execute(
             "SELECT id, status FROM evaluations WHERE cohort = ?", (cohort,)
         ).fetchone()
