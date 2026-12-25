@@ -62,3 +62,13 @@ def test_incomplete_matrix_422_with_receipt_id_and_single_log(monkeypatch):
     recent = client.get(f"{B}/report").json()["recent_recommendations"]
     assert any(x["recommendation_id"] == receipt_id
                and x["outcome_status"] == "rejected_incomplete" for x in recent)
+
+
+def test_m16_duplicate_names_rejected():
+    system = DecisionRecommendationSystem()
+    system.add_criterion("cost")
+    with pytest.raises(HTTPException):
+        system.add_criterion(" Cost ")
+    system.add_alternative("alpha")
+    with pytest.raises(HTTPException):
+        system.add_alternative("ALPHA")
