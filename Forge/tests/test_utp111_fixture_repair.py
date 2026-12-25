@@ -104,3 +104,8 @@ def test_receipt_ties_requirement_and_digests():
     d = r.as_dict()
     assert d["requirement_digest"] == s.requirement_digest
     assert len(d["protected_digests_before"]["tests/test_sample.py"]) == 64
+
+
+def test_traversal_rejected():
+    result = evaluate_repair(spec(), {"src/sample.py": FIXED, "src/../tests/test_sample.py": "x", "tests/test_sample.py": TESTS}, runner)
+    assert result.decision == "rejected"
