@@ -30,6 +30,24 @@ from intelx.models.gateway import ModelGateway
 logger = logging.getLogger(__name__)
 
 
+
+def _normalize_claim_ids(value):
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple, set)):
+        return []
+    out = []
+    for x in value:
+        if isinstance(x, str) and x.strip():
+            c = x.strip()
+            try:
+                c.encode("utf-8")
+            except UnicodeEncodeError:
+                continue
+            if c not in out:
+                out.append(c)
+    return out
+
 class DraftFinding(BaseModel):
     """Draft finding proposition backed by claim IDs."""
 
@@ -593,7 +611,7 @@ class SynthesizerAgent(BaseAgent):
                 if getattr(c, "status", None) == ClaimStatus.DISPUTED
             }
             for gf in grounded_findings:
-                gf_claim_ids = gf.get("claim_ids") or []
+                gf_claim_ids = _normalize_claim_ids(gf.get("claim_ids"))
                 gf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in gf_claim_ids
@@ -612,7 +630,7 @@ class SynthesizerAgent(BaseAgent):
                 session.add(finding_row)
 
             for uf in unverified_findings:
-                uf_claim_ids = uf.get("claim_ids") or []
+                uf_claim_ids = _normalize_claim_ids(uf.get("claim_ids"))
                 uf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in uf_claim_ids
@@ -669,14 +687,14 @@ class SynthesizerAgent(BaseAgent):
                 statement=gf.get("statement") or gf.get("conclusion") or "",
                 confidence=max(0.05, min(0.95, float(gf.get("confidence", 0.8) or 0.8))),
                 confidence_label=gf.get("confidence_label") or "Moderate",
-                claim_ids=list(gf.get("claim_ids") or []),
+                claim_ids=_normalize_claim_ids(gf.get("claim_ids")),
             )
             for gf in grounded_findings
         ]
         verified_claim_ids: list[str] = []
         if synthesis_state == "synthesized":
             for gf in grounded_findings:
-                for cid in gf.get("claim_ids") or []:
+                for cid in _normalize_claim_ids(gf.get("claim_ids")):
                     if cid in claims_by_id and cid not in verified_claim_ids:
                         verified_claim_ids.append(cid)
         raw_findings = []
