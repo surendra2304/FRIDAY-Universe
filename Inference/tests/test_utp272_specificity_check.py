@@ -36,3 +36,7 @@ def test_m16_word_boundary_and_typed_input():
     assert classify("write  code")["category"] == "build"
     assert classify(None)["status"] == "clarification_needed"
     assert classify("do not remember this")["status"] == "clarification_needed"
+
+
+def test_m16_surrogate_input_clarification():
+    assert classify("fleet\ud800 status")["status"] == "clarification_needed"
