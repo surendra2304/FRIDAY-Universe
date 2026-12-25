@@ -9,6 +9,7 @@ hop evidence marks the report incomplete — never a normal zero.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import math
 from typing import Any, Iterable, Mapping
 
 
@@ -41,8 +42,8 @@ def route_class_report(
 
     for request_class, rows in sorted(by_class.items()):
         denominator = len(rows)
-        fallback = sum(1 for r in rows if r.get("fallback"))
-        timeouts = sum(1 for r in rows if r.get("timeout"))
+        fallback = sum(1 for r in rows if r.get("fallback") is True)
+        timeouts = sum(1 for r in rows if r.get("timeout") is True)
         hop_totals: Counter[str] = Counter()
         hop_requests: dict[str, list[str]] = defaultdict(list)
         class_incomplete = []
@@ -57,7 +58,17 @@ def route_class_report(
                 class_incomplete.append(
                     f"missing_hop:{row['request_id']}:{','.join(sorted(missing))}")
             for hop in hops:
-                hop_totals[hop["name"]] += float(hop.get("elapsed_ms", 0))
+                if not isinstance(hop, Mapping) or not isinstance(hop.get("name"), str):
+                    class_incomplete.append("malformed_hop"); continue
+                elapsed = hop.get("elapsed_ms", 0)
+                if isinstance(elapsed,bool) or not isinstance(elapsed,(int,float)):
+                    class_incomplete.append("invalid_elapsed"); continue
+                try: elapsed=float(elapsed)
+                except OverflowError:
+                    class_incomplete.append("invalid_elapsed"); continue
+                if not math.isfinite(elapsed) or elapsed < 0:
+                    class_incomplete.append("invalid_elapsed"); continue
+                hop_totals[hop["name"]] += elapsed
                 hop_requests[hop["name"]].append(row["request_id"])
         classes[request_class] = {
             "denominator": denominator,
