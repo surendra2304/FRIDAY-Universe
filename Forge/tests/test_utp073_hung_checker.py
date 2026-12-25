@@ -54,3 +54,27 @@ def test_m16_hung_timeout_status():
     out = asyncio.run(run_checker_with_deadline(hung, stage="s", deadline_seconds=0.01))
     assert out["status"] == "timeout" and out["passed"] is False
     assert battery_verdict("x")["verified"] is False
+
+
+def test_m16_cleanup_hang_deadline_enforced_and_forged_rows():
+    async def stubborn():
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            await asyncio.sleep(0.6)
+        return {"passed": True}
+
+    receipt = asyncio.run(run_checker_with_deadline(
+        stubborn, stage="tests", deadline_seconds=0.05))
+    assert receipt["status"] == "timeout" and receipt["passed"] is False
+    assert receipt["elapsed_seconds"] < 0.4
+    forged = {"executed": True, "status": "failed", "passed": True}
+    assert battery_verdict([forged])["verified"] is False
+    assert battery_verdict([{"junk": 1}, None])["failed_count"] == 2
+
+    async def self_timeout():
+        raise TimeoutError("mine")
+
+    out = asyncio.run(run_checker_with_deadline(
+        self_timeout, stage="x" * 1000000, deadline_seconds=1.0))
+    assert out["status"] == "invalid" and out["stage"] is None
