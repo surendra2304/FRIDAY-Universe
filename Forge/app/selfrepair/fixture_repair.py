@@ -15,6 +15,7 @@ credential is ever touched here.
 from __future__ import annotations
 
 import hashlib
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional
 
@@ -32,15 +33,23 @@ def _digest(content) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def _valid_text(value, limit):
+    return (isinstance(value, str) and 0 < len(value) <= limit
+            and all(unicodedata.category(ch)[0] != "C" or ch in "\n\t\r"
+                    for ch in value))
+
+
+def _valid_path(path, prefix=False) -> bool:
+    if not _valid_text(path, 512) or path != path.strip() or "\\" in path:
+        return False
+    body = path[:-1] if prefix and path.endswith("/") else path
+    if not body or body.startswith("/") or body.endswith("/"):
+        return False
+    return all(seg not in ("", ".", "..") for seg in body.split("/"))
+
+
 def _norm(path: str) -> str:
-    if not isinstance(path, str) or not path.strip():
-        return "__invalid__"
-    p = path.replace("\\", "/").strip()
-    while p.startswith("./"):
-        p = p[2:]
-    if p.startswith("/") or ".." in p.split("/"):
-        return "__traversal__/" + p
-    return p
+    return path if _valid_path(path) else "__invalid__"
 
 
 @dataclass(frozen=True)
@@ -61,8 +70,11 @@ class FixtureSpec:
         return _digest(self.requirement if isinstance(self.requirement, str) else "")
 
     def _allowed(self, path: str) -> bool:
+        if not isinstance(self.allowed_source_paths, (tuple, list)):
+            return False
         for a in self.allowed_source_paths:
-            a = _norm(a)
+            if not _valid_path(a, prefix=True):
+                continue
             if a.endswith("/") and path.startswith(a):
                 return True
             if path == a:
@@ -113,7 +125,10 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
         result = {}
         duplicate = False
         for p, c in files.items():
-            key = _norm(p)
+            if not _valid_path(p):
+                duplicate = True
+                continue
+            key = p
             if key in result:
                 duplicate = True
             result[key] = c
@@ -122,7 +137,13 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
         return result, duplicate
     original, original_bad = _canonical(spec.files)
     proposed, proposed_bad = _canonical(proposed_files)
-    protected = {_norm(p) for p in spec.protected_paths}
+    protected_raw = spec.protected_paths
+    protected_valid = (isinstance(protected_raw, (tuple, list))
+                       and all(_valid_path(p) for p in protected_raw))
+    protected = set(protected_raw) if protected_valid else set()
+    allowed_valid = (isinstance(spec.allowed_source_paths, (tuple, list))
+                     and all(_valid_path(a, prefix=True)
+                             for a in spec.allowed_source_paths))
     before = {p: _digest(original[p]) for p in sorted(protected) if p in original}
     after = {p: _digest(proposed[p]) for p in sorted(protected) if p in proposed}
     preserved = before == after and set(before) == protected
@@ -148,7 +169,7 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
 
     if original_bad or proposed_bad:
         return receipt("rejected", "duplicate_or_invalid_files")
-    if not isinstance(spec.requirement, str) or not spec.requirement.strip() or not protected or set(before) != protected:
+    if not _valid_text(spec.requirement, 10000) or not spec.requirement.strip() or not protected_valid or not allowed_valid or not protected or set(before) != protected:
         return receipt("unverified", "invalid_fixture_spec")
     # Protected tests are immutable: any change, addition shadow or
     # deletion is rejected before the proposal is ever executed, so a
