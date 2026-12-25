@@ -85,3 +85,10 @@ def test_m16_fabricated_persisted_and_bad_bounds_rejected(tmp_path):
         "output_count": 999, "run_started_at": 1000, "run_finished_at": 1001}}}))
     with pytest.raises(mod.WindowLedgerUnavailableError):
         mod.WindowLedger(path)
+
+
+def test_m16_huge_window_bounds_typed(tmp_path):
+    import pytest
+    ledger = WindowLedger(tmp_path / "ledger.json")
+    with pytest.raises(ValueError):
+        ledger.expect("w-huge", 10**400, 10**400 + 1)
