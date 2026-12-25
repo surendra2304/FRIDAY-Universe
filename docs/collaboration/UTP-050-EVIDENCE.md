@@ -35,3 +35,5 @@ no additional write; unknown name → unresolved. Tenant-scoped.
 
 - Persistence/HTTP wiring to live CRM records is follow-up; this locks
   clarification + idempotency semantics.
+
+Muse 16 fix (claim 8072052726, per Muse 3 verdict 8071975739): SyntaxError fixed; replay tenant-scoped; new_time/blank/unhashable validated; duplicate add_lead rejected. 4/4 direct local. Rerun owed.
