@@ -1,0 +1,35 @@
+name: Forge live-preimage stored summary proof
+on:
+  push:
+    branches:
+      - 'dot/forge-live-preimage-stored-summary-proof-20261225'
+permissions:
+  contents: read
+jobs:
+  forge-live-preimage-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify immutable forward and fixture source identities
+        run: |
+          set -euo pipefail
+          test "$(git hash-object Forge/app/api/tasks.py)" = "4a7ed569ecbf9671cb9ef7725cf73eaf3246e61e"
+          test "$(git hash-object Forge/app/api/provider_stamp.py)" = "30797d02a08f26b9dd706e4933bdbcd2d2dc6973"
+          test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
+          test "$(git hash-object Forge/tests/test_live_preimage_stored_summary.py)" = "b59dc7637ed8598a9f850002cc7ea013011c6a02"
+      - name: Install isolated proof dependencies
+        working-directory: Forge
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite
+      - name: Real mounted path proof, no network or secrets
+        working-directory: Forge
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FORGE_ROLE_PROVIDER=direct PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -vv --noconftest -p no:cacheprovider tests/test_live_preimage_stored_summary.py

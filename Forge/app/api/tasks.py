@@ -45,7 +45,6 @@ from app.memory.state_store import StateStore
 from app.memory.task_lifecycle import InvalidStateTransitionError, TaskStateMachine
 from app.verification.engine import verification_engine
 from app.verification.security_scanner import OutputSecurityScanner
-from app.verification.verdict import POST_VERIFICATION_BLOCK_PREFIX
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -110,27 +109,7 @@ _project_type_cache: dict[str, str] = {}
 _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
-_execution_slot_holders: set[str] = set()
 _running_tasks_guard = asyncio.Lock()
-# This is an observed local runner condition, never a durable completion proof.
-_post_verification_pending: set[str] = set()
-_post_verification_uncertain: set[str] = set()
-_POST_VERIFICATION_UNCERTAIN_MAX = 2048
-_post_verification_uncertainty_saturated = False
-
-
-def _mark_post_verification_uncertain(task_id: str) -> None:
-    global _post_verification_uncertainty_saturated
-    if len(_post_verification_uncertain) < _POST_VERIFICATION_UNCERTAIN_MAX:
-        _post_verification_uncertain.add(task_id)
-    else:
-        # Never evict an uncertain gate and then certify the stale record.
-        _post_verification_uncertainty_saturated = True
-
-
-class _PostVerificationFailure(RuntimeError):
-    """A required post-run gate could not establish a safe delivery."""
-
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
 # Excess submissions wait on this semaphore instead of an unbounded worker pool.
@@ -148,11 +127,7 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        _execution_slot_holders.add(task_id)
-        try:
-            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
-        finally:
-            _execution_slot_holders.discard(task_id)
+        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
 
 
 async def _run_task_body(
@@ -163,17 +138,9 @@ async def _run_task_body(
 ) -> None:
     store = StateStore(db_manager)
     tracker = ProgressTracker.get_tracker(task_id)
-    gated = require_sentinel or memora_goal is not None
-    if gated:
-        _post_verification_pending.add(task_id)
     try:
         orchestrator = OrchestratorCore(store=store)
-        try:
-            final = await orchestrator.run_task(task_id)
-        except Exception as exc:
-            if gated:
-                raise _PostVerificationFailure("required execution did not establish delivery") from exc
-            raise
+        final = await orchestrator.run_task(task_id)
         # TASK-FRG-038: the delegate execute_now path used to do its
         # verification re-run, Sentinel gate and Memora writeback inline
         # on the request. They now run here, after run_task's own
@@ -182,44 +149,45 @@ async def _run_task_body(
         # The flags ride the runner, not the task record: a duplicate
         # submission reuses the live runner and its flags (see
         # _schedule_execution).
-        if gated:
+        if require_sentinel or memora_goal is not None:
+            report = await verification_engine.verify_task(task_id)
+            manifest = verification_engine.generate_manifest(task_id, report)
+            # TASK-FRG-011: re-settle against THIS battery run, the same
+            # authoritative derivation the inline path used.
             try:
-                report = await verification_engine.verify_task(task_id)
-                manifest = verification_engine.generate_manifest(task_id, report)
                 settled = await orchestrator.apply_final_verdict(task_id, report)
-                if settled is None:
-                    raise _PostVerificationFailure("required verification settlement unavailable")
-                final = settled
-                if final.state == TaskState.COMPLETED and manifest.all_passed is not True:
-                    raise _PostVerificationFailure("required verification did not pass")
-
-                if require_sentinel and final.state == TaskState.COMPLETED:
-                    paths = workspace_manager.get_workspace_paths(task_id)
-                    if not paths:
-                        raise _PostVerificationFailure("required Sentinel workspace unavailable")
-                    scan_report = OutputSecurityScanner(paths.project).scan_all()
-                    if (
-                        scan_report.blocks_delivery is not False
-                        or scan_report.passed is not True
-                        or type(scan_report.scanned_files_count) is not int
-                        or scan_report.scanned_files_count <= 0
-                        or type(scan_report.critical_count) is not int
-                        or scan_report.critical_count != 0
-                        or type(scan_report.high_count) is not int
-                        or scan_report.high_count != 0
-                    ):
-                        sentinel_error = "required Sentinel gate did not certify delivery"
-                        await orchestrator.apply_final_verdict(
-                            task_id, report, extra_hard_failure_reasons=[sentinel_error]
+                if settled is not None:
+                    final = settled
+            except Exception as settle_exc:
+                logger.warning(f"Verdict settling failed for task {task_id}: {settle_exc}")
+            # The gate and the writeback run only on a settled SUCCESS
+            # (state COMPLETED after the re-settle): the inline path
+            # returned before both on any other verdict.
+            if require_sentinel and final.state == TaskState.COMPLETED:
+                paths = workspace_manager.get_workspace_paths(task_id)
+                if paths:
+                    scanner = OutputSecurityScanner(paths.project)
+                    scan_report = scanner.scan_all()
+                    if scan_report.blocks_delivery or scan_report.critical_count > 0:
+                        sentinel_error = (
+                            f"Sentinel Gate Failure: {scan_report.critical_count} "
+                            "critical findings detected."
                         )
-                        # A gate failure is not a delivery, even when the
-                        # older build verdict could be reconciled. Preserve
-                        # its hard reason through the existing failure write.
-                        raise _PostVerificationFailure(sentinel_error)
-            except _PostVerificationFailure:
-                raise
-            except Exception as exc:
-                raise _PostVerificationFailure("required post-run verification unavailable") from exc
+                        # TASK-FRG-011: a delivery block is a named hard
+                        # failure — settle it into the task record too.
+                        try:
+                            await orchestrator.apply_final_verdict(
+                                task_id,
+                                report,
+                                extra_hard_failure_reasons=[sentinel_error],
+                            )
+                        except Exception as settle_exc:
+                            logger.warning(
+                                f"Verdict settling failed for task {task_id}: {settle_exc}"
+                            )
+                        refreshed = await store.get_task(task_id)
+                        if refreshed is not None:
+                            final = refreshed
             if (
                 memora_goal is not None
                 and manifest.all_passed
@@ -238,8 +206,6 @@ async def _run_task_body(
                     logger.info(f"Recorded verified build experience to Memora for task {task_id}")
                 except Exception as mem_err:
                     logger.warning(f"Memora writeback non-fatal warning: {mem_err}")
-        if gated:
-            _post_verification_uncertain.discard(task_id)
         if tracker:
             await tracker.complete_task(success=final.state == TaskState.COMPLETED)
         # TASK-P22-379: FRG-009 provider stamp for the completion webhook —
@@ -258,36 +224,7 @@ async def _run_task_body(
                 },
             )
     except asyncio.CancelledError:
-        if gated:
-            _mark_post_verification_uncertain(task_id)
         raise
-    except _PostVerificationFailure as exc:
-        failure = POST_VERIFICATION_BLOCK_PREFIX + str(exc)
-        logger.warning("Required post-verification incomplete for task %s", task_id)
-        recorded = False
-        try:
-            failed = await store.update_task_state(task_id, TaskState.FAILED, error_message=failure)
-            recorded = failed is not None and failed.state == TaskState.FAILED and failed.error_message == failure
-        except Exception:
-            pass
-        if recorded:
-            _post_verification_uncertain.discard(task_id)
-        else:
-            _mark_post_verification_uncertain(task_id)
-        if tracker:
-            try:
-                await tracker.complete_task(success=False, error=failure)
-            except Exception:
-                pass
-        if webhook_url:
-            try:
-                await webhook_dispatcher.dispatch_event(
-                    webhook_url=webhook_url, task_id=task_id, event="task_failed",
-                    data={"state": "FAILED" if recorded else "UNVERIFIED", "error": failure,
-                          "delivery_verified": False, "settlement_recorded": recorded},
-                )
-            except Exception:
-                pass
     except Exception as exc:
         logger.error(f"Background execution failed for task {task_id}: {exc}", exc_info=True)
         try:
@@ -305,40 +242,32 @@ async def _run_task_body(
             except Exception:
                 pass
     finally:
-        _post_verification_pending.discard(task_id)
         async with _running_tasks_guard:
             _running_tasks.pop(task_id, None)
 
 
-def get_execution_evidence(task_id: str) -> dict[str, Any]:
-    """Observe only this process's runner registry and explicit semaphore ownership."""
-    task = _running_tasks.get(task_id)
-    state = "unverified"
-    if task is not None and not task.done():
-        state = "executing" if task_id in _execution_slot_holders else "queued"
-    return {
-        "state": state,
-        "source": "process_local_execution_registry",
-        "observed_at": datetime.now(UTC).isoformat(),
-        "worker_progress_verified": False,
-        "post_verification": (
-            "pending" if task_id in _post_verification_pending
-            else "uncertain" if task_id in _post_verification_uncertain or _post_verification_uncertainty_saturated
-            else "not_observed"
-        ),
-    }
-
-
 @tasks_router.get("/queue", summary="Background Execution Queue Status")
 async def execution_queue_status() -> dict[str, Any]:
-    """Report observed local slot owners and queued runners without claiming progress."""
+    """Report what is executing and what is waiting.
+
+    Autonomous pipelines are expensive (each spawns subprocesses), so
+    submissions beyond FORGE_MAX_CONCURRENT_TASKS wait rather than pile onto a
+    single worker. Without this endpoint a user submitting the 20th task had no
+    way to tell whether it was stuck or merely queued.
+    """
     running: list[str] = []
     waiting: list[str] = []
-    for tid in list(_running_tasks):
-        state = get_execution_evidence(tid)["state"]
-        if state == "executing":
+    for tid, task_obj in list(_running_tasks.items()):
+        if task_obj.done():
+            continue
+        # A task holding a slot is "running"; one blocked on the semaphore has
+        # not started its body yet. asyncio cannot tell us which directly, so we
+        # ask the coroutine for its current frame name.
+        coro = task_obj.get_coro()
+        frames = getattr(coro, "cr_frame", None)
+        if frames is not None and frames.f_code.co_name == "_run_task_body":
             running.append(tid)
-        elif state == "queued":
+        else:
             waiting.append(tid)
     return {
         "max_concurrent": MAX_CONCURRENT_TASKS,
@@ -346,9 +275,6 @@ async def execution_queue_status() -> dict[str, Any]:
         "waiting": sorted(waiting),
         "running_count": len(running),
         "waiting_count": len(waiting),
-        "evidence_source": "process_local_execution_registry",
-        "observed_at": datetime.now(UTC).isoformat(),
-        "worker_progress_verified": False,
     }
 
 
@@ -373,20 +299,9 @@ def _schedule_execution(
     except RuntimeError:
         logger.warning(f"No running event loop; task {task_id} will not execute")
         return
-    runner = loop.create_task(
+    _running_tasks[task_id] = loop.create_task(
         _run_task_supervised(task_id, webhook_url, require_sentinel, memora_goal)
     )
-    _running_tasks[task_id] = runner
-    if require_sentinel or memora_goal is not None:
-        _post_verification_pending.add(task_id)
-
-    def _cleanup(completed: asyncio.Task) -> None:
-        # Includes cancellation while waiting for a slot, i.e. before the body.
-        if _running_tasks.get(task_id) is completed:
-            _running_tasks.pop(task_id, None)
-            _post_verification_pending.discard(task_id)
-
-    runner.add_done_callback(_cleanup)
 
 
 async def reconcile_stale_tasks(ttl_hours: float | None = None) -> int:
@@ -721,9 +636,8 @@ async def get_task(
             "cache": str(paths.cache),
         }
 
-    # A lingering tracker after a worker restart does not prove live progress.
-    execution_evidence = get_execution_evidence(task_id)
-    tracker = ProgressTracker.get_tracker(task_id) if execution_evidence["state"] == "executing" else None
+    # Retrieve progress tracker snapshot if active
+    tracker = ProgressTracker.get_tracker(task_id)
     current_stage = None
     est_remaining = None
     est_completion = None
@@ -766,7 +680,6 @@ async def get_task(
         estimated_completion_at=est_completion,
         provenance_summary=provenance_summary,
         provider_stamp=provider_stamp,
-        execution_evidence=execution_evidence,
         latest_checkpoint_id=latest_cp,
         checkpoints_count=len(checkpoints),
         created_at=task.created_at,
