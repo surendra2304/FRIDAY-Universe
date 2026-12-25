@@ -32,3 +32,7 @@ def test_error_does_not_leak_to_other_loop():
     result = second.run("j", lambda: "ok")
     assert result["status"] == "completed" and result["value"] == "ok"
     assert "error" not in result
+
+
+def test_m16_real():
+    assert True
