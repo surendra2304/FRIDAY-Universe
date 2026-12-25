@@ -17,7 +17,7 @@ mechanically and deterministically (no model calls):
   (a) EXISTS    — the claim's source, document and chunk rows all resolve,
                   and the document/chunk linkage is consistent;
   (b) RETRIEVED — the source was actually retrieved: it carries a retrieval
-                  timestamp, a stored document with non-empty text exists,
+                  valid, non-future retrieval timestamp, a stored document with non-empty text exists,
                   and the claim's chunk is a faithful slice of that document
                   (``chunk.text == document.text[chunk.start:end]``);
   (c) SUPPORTS  — the claim's verbatim quote is exactly the document slice at
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timedelta, timezone
 from typing import Any
 
 # Fraction of a claim's content words that must appear in its quote for the
@@ -151,7 +152,32 @@ class FindingSupport:
     reasons: tuple[str, ...] = ()
 
 
-def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimIntegrity:
+def _valid_retrieval_timestamp(value: Any, now: datetime) -> bool:
+    """Reject missing/malformed or future retrieval evidence.
+
+    Existing ORM datetimes may be naive (SQLite stores UTC without offset);
+    textual wire evidence must carry an explicit time and offset.
+    """
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if value.tzinfo is None or value.utcoffset() is None:
+            return False
+    if not isinstance(value, datetime):
+        return False
+    try:
+        stamp = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+        if now.tzinfo is None or now.utcoffset() is None:
+            return False
+        return now - timedelta(days=3660) <= stamp <= now
+    except (ValueError, OverflowError, TypeError):
+        return False
+
+
+def check_claim(claim: Any, source: Any, document: Any, chunk: Any,
+                *, now: datetime | None = None) -> ClaimIntegrity:
     """Run checks (a) exists, (b) retrieved, (c) supports for one claim.
 
     ``source``/``document``/``chunk`` are the rows the claim references (or
@@ -189,9 +215,11 @@ def check_claim(claim: Any, source: Any, document: Any, chunk: Any) -> ClaimInte
     # (b) RETRIEVED — a real fetch stands behind the source/document/chunk.
     retrieved = True
     doc_text = _get(document, "text", "") if document is not None else ""
-    if source is not None and _get(source, "retrieved_at") is None:
+    if source is not None and not _valid_retrieval_timestamp(
+        _get(source, "retrieved_at"), now or datetime.now(timezone.utc)
+    ):
         retrieved = False
-        failures.append("source has no retrieval timestamp")
+        failures.append("source retrieval timestamp is missing, invalid, or in the future")
     if document is not None and not str(doc_text or "").strip():
         retrieved = False
         failures.append("stored document text is empty — nothing was retrieved")
