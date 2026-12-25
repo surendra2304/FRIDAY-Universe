@@ -98,3 +98,11 @@ def test_m16_secret_text_not_promoted():
 
 def test_m16_exact_candidate_and_padded_text():
     assert LessonPromotionScheduler().sweep([{**ELIGIBLE, "text": " padded "}])[0]["status"] == "not_promoted"
+
+
+def test_m16_padded_lesson_id_not_promoted():
+    try:
+        LessonPromotionScheduler().sweep([{**ELIGIBLE, "lesson_id": " lesson-1 "}])
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
