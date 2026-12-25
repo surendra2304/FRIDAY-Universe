@@ -1,3 +1,5 @@
+import pytest
+from fastapi import HTTPException
 """UTP-037: incomplete recommendation inputs rejected with a receipt ID."""
 import re
 
