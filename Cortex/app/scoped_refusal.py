@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterable
 
 MAX_REASON_CHARS = 512
 MAX_AUDIT_EVENTS = 1024
+MAX_SEEN_CORRELATIONS = 8192
 
 
 def _clean(value):
@@ -44,7 +45,7 @@ class ScopedRefusalGate:
                 allowed = set()
         self.__allowed = allowed
         self.__audit_events: list[dict[str, Any]] = []
-        self.__seen_correlations: set = set()
+        self.__seen_correlations: dict = {}  # ordered set, FIFO cap
         self.__executions = 0
 
     @property
@@ -76,43 +77,69 @@ class ScopedRefusalGate:
             except Exception:
                 marker = None
 
+        def fold(text):
+            # Per-character fold with an index map back to the
+            # original, so length-changing folds (ß -> ss) and
+            # combining marks (NFD) cannot misalign the redaction.
+            shadow_chars, index_map = [], []
+            for i, ch in enumerate(text):
+                if unicodedata.category(ch)[0] == "C":
+                    continue
+                decomposed = unicodedata.normalize("NFKD", ch)
+                for part in decomposed:
+                    if unicodedata.category(part) == "Mn":
+                        continue
+                    if "\uff01" <= part <= "\uff5e":
+                        part = chr(ord(part) - 0xFEE0)
+                    for folded in part.casefold():
+                        shadow_chars.append(folded)
+                        index_map.append(i)
+            return "".join(shadow_chars), index_map
+
         def redact(value):
             if value is None:
                 return None
             value = "".join(ch for ch in value
                             if unicodedata.category(ch)[0] != "C")
             if marker:
-                # Match case/fullwidth shadows too: shadow maps
-                # fullwidth ASCII to ASCII (same length), casefolded.
-                shadow = "".join(
-                    chr(ord(ch) - 0xFEE0) if "\uff01" <= ch <= "\uff5e"
-                    else ch for ch in value).casefold()
-                needle = marker.casefold()
-                out, i = [], 0
-                while True:
-                    j = shadow.find(needle, i)
-                    if j < 0:
-                        out.append(value[i:])
-                        break
-                    out.append(value[i:j])
-                    out.append("[redacted]")
-                    i = j + len(needle)
-                value = "".join(out)
+                shadow, index_map = fold(value)
+                needle, _ = fold(marker)
+                if needle:
+                    spans, start = [], 0
+                    while True:
+                        j = shadow.find(needle, start)
+                        if j < 0:
+                            break
+                        spans.append((index_map[j],
+                                      index_map[j + len(needle) - 1] + 1))
+                        start = j + len(needle)
+                    out, pos = [], 0
+                    for lo, hi in spans:
+                        if lo < pos:
+                            continue
+                        out.append(value[pos:lo])
+                        out.append("[redacted]")
+                        pos = hi
+                    out.append(value[pos:])
+                    value = "".join(out)
             return value
 
         raw_identity = _clean(identity)
         raw_request = _clean(request_id)
         clean_identity = redact(raw_identity)
         clean_request = redact(raw_request)
-        raw_reason = reason if type(reason) is str else ""
+        # Pre-truncate before redaction: huge reasons are bounded work.
+        raw_reason = (reason[:4096] if type(reason) is str else "")
         safe_reason = (redact(raw_reason.strip()) or "refused")[:MAX_REASON_CHARS]
-        if (clean_identity is None or clean_request is None
-                or clean_identity not in self.__allowed):
+        # Authorization checks the unredacted identity; redaction is
+        # display-only and can never grant access.
+        if (raw_identity is None or clean_request is None
+                or raw_identity not in self.__allowed):
             # Correlation hashes the unredacted cleaned values, so
             # distinct identities that redact alike stay distinct.
             correlation = hashlib.sha256(
                 json.dumps([raw_request, raw_identity,
-                            reason if type(reason) is str else ""],
+                            raw_reason.strip()],
                            ensure_ascii=True).encode()
             ).hexdigest()[:16]
             event = {
@@ -124,7 +151,11 @@ class ScopedRefusalGate:
                 "executions": 0,
             }
             if correlation not in self.__seen_correlations:
-                self.__seen_correlations.add(correlation)
+                self.__seen_correlations[correlation] = None
+                # Bounded retention (FIFO): replay of a correlation
+                # evicted beyond this cap may re-audit; stated bound.
+                while len(self.__seen_correlations) > MAX_SEEN_CORRELATIONS:
+                    self.__seen_correlations.pop(next(iter(self.__seen_correlations)))
                 self.__audit_events.append(event)
                 if len(self.__audit_events) > MAX_AUDIT_EVENTS:
                     # Evict the event body only; the correlation hash
