@@ -8,7 +8,7 @@ _CONFIG_KEYS = {"signal", "order", "k"}
 
 
 def _clean(value):
-    if not isinstance(value, str):
+    if type(value) is not str:
         return None
     value = value.strip()
     if not value or len(value) > 512:
@@ -22,7 +22,7 @@ def rank_scoped(records: list, *, allowed_scope: str, config: dict | None = None
     allowed_scope = _clean(allowed_scope)
     if allowed_scope is None:
         raise ValueError("allowed_scope must be non-empty")
-    if config is not None and not isinstance(config, Mapping):
+    if config is not None and type(config) is not dict:
         raise ValueError("config must be mapping")
     try:
         raw_config = dict(config) if config is not None else {}
@@ -36,12 +36,12 @@ def rank_scoped(records: list, *, allowed_scope: str, config: dict | None = None
     k = config.get("k")
     if k is not None and (isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= MAX_K):
         raise ValueError("k invalid")
-    if not isinstance(records, (list, tuple)):
+    if type(records) not in (list, tuple) or len(records) > 10000:
         raise ValueError("records must be list")
     candidates = {}
     duplicates = set()
     for r in records:
-        if not isinstance(r, Mapping):
+        if type(r) is not dict:
             continue
         try:
             record = dict(r.items())
@@ -61,7 +61,7 @@ def rank_scoped(records: list, *, allowed_scope: str, config: dict | None = None
         if "relevance" not in record:
             continue
         rel = record["relevance"]
-        if isinstance(rel, bool) or not isinstance(rel, (int, float)):
+        if type(rel) not in (int, float):
             continue
         try:
             rel = float(rel)
