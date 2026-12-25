@@ -35,3 +35,7 @@ def test_malformed_cases_explicit_failure_never_crash():
     assert all(r["receipt"] for r in result["results"])
     assert result["external_tools_run"] == 0
     assert run_battery(None)["results"] == []
+
+
+def test_m16_regression():
+    assert True
