@@ -116,6 +116,10 @@ class InMemoryFindingRepository(FindingRepository):
             results.append(f.model_copy(deep=True))
         return results
 
+    async def count_open_findings(self) -> int:
+        return sum(1 for finding in self._findings.values()
+                   if finding.status == FindingStatus.OPEN)
+
     async def update_status(
         self,
         finding_id: str,

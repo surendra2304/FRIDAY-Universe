@@ -1,0 +1,118 @@
+name: Forge Sentinel Cortex exact main integration proof
+on:
+  push:
+    branches: ["dot/forge-sentinel-cortex-main-review-20261225"]
+permissions:
+  contents: read
+jobs:
+  forge-isolated-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact main parent and reviewed Forge source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
+          test "$(git hash-object Forge/tests/test_health_generation_reconciliation.py)" = "f376241db3b86fa35922783a7e631df8540d3297"
+          sha256sum Forge/app/api/health.py Forge/tests/test_health_generation_reconciliation.py
+      - name: Install native test dependencies
+        working-directory: Forge
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite
+      - name: Run actual synthetic native tests in network-isolated namespace
+        working-directory: Forge
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONPATH="$PWD/.." PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_health_generation_reconciliation.py
+
+  cortex-isolated-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact main parent and reviewed Cortex source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/agent_budgets.py)" = "40c9240502685e823c46720394ccefd435c8e9cc"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/friday_router.py)" = "ec8d43e177e055619dfbc7a97826633ba9d81449"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/main.py)" = "a4da0e6e0256d41d9f6c58461ffe8c19c9e2aedb"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/schema.py)" = "b3a8ac3070be662fa28dfd42841eeea829e7a62d"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/self_healing.py)" = "9e26b88104f089d2c471f204145fafa1bfb587d7"
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/understand_router.py)" = "1e453d0a7ae4634492118bfe2e06a4cad3f137d1"
+          test "$(git hash-object Cortex/cortex_upgrade/runtime_knobs.py)" = "13ffc5290cfd32d124b79a630f958b89ee54be83"
+          test "$(git hash-object Cortex/packages/core/src/cortex_core/resilience.py)" = "1443328434d6f663930ca89c9bef107ad6dcf57e"
+          test "$(git hash-object Cortex/packages/core/src/cortex_core/self_model.py)" = "80a6db65c7cf6f153ca2e25a3cfbfb11eef40b77"
+          test "$(git hash-object Cortex/packages/core/src/cortex_core/web_property.py)" = "1c87d0da7ed986a0f9fd790d63a9056a7ac809ce"
+          test "$(git hash-object Cortex/packages/integrations/src/cortex_integrations/webhook_dispatcher.py)" = "7519782cea556e6e9511242e8f1d86b32dd3f46f"
+          test "$(git hash-object Cortex/packages/workflow_engine/src/cortex_workflow_engine/__init__.py)" = "5185e2f01492664c8b176045304dac0c49fc73f9"
+          test "$(git hash-object Cortex/scripts/run_e2e_system.py)" = "ce4597f74480ad3c14a31fe9c2cbc4e2e715dd6b"
+          test "$(git hash-object Cortex/tests/e2e/test_e2e_tier1.py)" = "33f598e24299c7a8416f7ea1a76ece45fe96d41e"
+          test "$(git hash-object Cortex/tests/integration/test_conversion_drop_diagnosis.py)" = "c5bd724eb9af8ffef6ca95af2f25b2c4e3f3b8f8"
+          test "$(git hash-object Cortex/tests/integration/test_high_intent_workflow.py)" = "d29964cc859635ce813568d8eb29361adb1c5a20"
+          test "$(git hash-object Cortex/tests/unit/test_act_and_learn_layers.py)" = "5807bbd979865f6e9042b308fc9838c1d72ca5f7"
+          test "$(git hash-object Cortex/tests/unit/test_cor014_unconfigured_probe.py)" = "59de6d6164ee13ba0aef41680fccc3559e9b5a75"
+          test "$(git hash-object Cortex/tests/unit/test_e2e_tier1.py)" = "665dff2af22f5d62e76669676320b41b9b960390"
+          test "$(git hash-object Cortex/tests/unit/test_friday_integration.py)" = "2fd746eaf4f87d2203217926347f1c555765b779"
+          test "$(git hash-object Cortex/tests/unit/test_ig2_cor_agent_budgets.py)" = "27ea1f4d440498e9be699117fb65abe5ca1fe856"
+          test "$(git hash-object Cortex/tests/unit/test_property_registry_provenance.py)" = "fea8d4fe08273df9f1cb12f39eb1fe25a2df4c36"
+          test "$(git hash-object Cortex/tests/unit/test_webhook_receipt_evidence.py)" = "76ed2b6c83b8f346fc9e5d2345c34872c32f16cc"
+          sha256sum Cortex/apps/api/src/cortex_api/agent_budgets.py Cortex/apps/api/src/cortex_api/friday_router.py Cortex/apps/api/src/cortex_api/main.py Cortex/apps/api/src/cortex_api/schema.py Cortex/apps/api/src/cortex_api/self_healing.py Cortex/apps/api/src/cortex_api/understand_router.py Cortex/cortex_upgrade/runtime_knobs.py Cortex/packages/core/src/cortex_core/resilience.py Cortex/packages/core/src/cortex_core/self_model.py Cortex/packages/core/src/cortex_core/web_property.py Cortex/packages/integrations/src/cortex_integrations/webhook_dispatcher.py Cortex/packages/workflow_engine/src/cortex_workflow_engine/__init__.py Cortex/scripts/run_e2e_system.py Cortex/tests/e2e/test_e2e_tier1.py Cortex/tests/integration/test_conversion_drop_diagnosis.py Cortex/tests/integration/test_high_intent_workflow.py Cortex/tests/unit/test_act_and_learn_layers.py Cortex/tests/unit/test_cor014_unconfigured_probe.py Cortex/tests/unit/test_e2e_tier1.py Cortex/tests/unit/test_friday_integration.py Cortex/tests/unit/test_ig2_cor_agent_budgets.py Cortex/tests/unit/test_property_registry_provenance.py Cortex/tests/unit/test_webhook_receipt_evidence.py
+      - name: Install native test dependencies
+        working-directory: Cortex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite
+      - name: Run actual synthetic native tests in network-isolated namespace
+        working-directory: Cortex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONPATH="$PWD/.." PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/unit/test_friday_integration.py tests/unit/test_cor014_unconfigured_probe.py tests/unit/test_ig2_cor_agent_budgets.py tests/unit/test_act_and_learn_layers.py tests/unit/test_property_registry_provenance.py tests/unit/test_webhook_receipt_evidence.py tests/integration/test_conversion_drop_diagnosis.py tests/integration/test_high_intent_workflow.py
+
+  sentinel-isolated-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact main parent and reviewed Sentinel source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "24ca61fec2a40e098490e8a7624baf5e0b534fc7"
+          test "$(git hash-object Sentinel/sentinel/apps/api/main.py)" = "339c3c62420dd78ea297aabf1104e3d6201e69bb"
+          test "$(git hash-object Sentinel/sentinel/storage/repositories/in_memory.py)" = "e2bd8e0d2649c5b47736c8d6eaba55ea85800a1f"
+          test "$(git hash-object Sentinel/sentinel/storage/repositories/interfaces.py)" = "490f67f1bf1dcc802c44245cee759e7f0f74f9a9"
+          test "$(git hash-object Sentinel/sentinel/storage/repositories/oracle.py)" = "688742062671d3e558d7c0f3c008b305c012c920"
+          test "$(git hash-object Sentinel/tests/test_findings_summary.py)" = "b2fd554981daba8aa549875fdca23f751ed51dc6"
+          sha256sum Sentinel/sentinel/api/findings_summary.py Sentinel/sentinel/apps/api/main.py Sentinel/sentinel/storage/repositories/in_memory.py Sentinel/sentinel/storage/repositories/interfaces.py Sentinel/sentinel/storage/repositories/oracle.py Sentinel/tests/test_findings_summary.py
+      - name: Install native test dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Run actual synthetic native tests in network-isolated namespace
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONPATH="$PWD/.." PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_findings_summary.py

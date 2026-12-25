@@ -344,9 +344,10 @@ async def run_e2e_tests():
     await wf_machine.execute_high_intent_followup(wf_ctx, orchestrator)
     tracker.record(
         "6. Workflows",
-        "Execute HIGH_INTENT_FOLLOWUP Workflow",
-        wf_ctx.current_state.value == "COMPLETED",
-        f"Final State: {wf_ctx.current_state.value}",
+        "Unimplemented HIGH_INTENT_FOLLOWUP refuses unverified delivery",
+        wf_ctx.current_state.value == "FAILED"
+        and wf_ctx.steps[-1]["result"].get("delivery_verified") is False,
+        f"Final State: {wf_ctx.current_state.value}; no actual dispatch tested",
     )
 
     # ── PHASE 7: Eight-System Ecosystem Integrations ──
