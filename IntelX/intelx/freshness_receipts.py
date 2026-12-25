@@ -37,7 +37,7 @@ class FreshnessStore:
             raise ValueError("timestamp must be ISO")
         if parsed.tzinfo is None:
             raise ValueError("timestamp must be timezone-aware")
-        if parsed > datetime(2027,1,1,tzinfo=timezone.utc):
+        if parsed > datetime(2027,1,1,tzinfo=timezone.utc) or parsed < datetime(2020,1,1,tzinfo=timezone.utc):
             raise ValueError("timestamp implausibly in future")
         return parsed
 
@@ -55,7 +55,7 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if any(re.search(r"(secret|token|password|api[_-]?key)", v, re.I) for v in (source, revision)):
+        if any(re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
             raise ValueError("fields invalid")
         source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
         observed_dt = self._parse_ts(observed_at)
@@ -106,7 +106,7 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
-        if re.search(r"(secret|token|password|api[_-]?key)", consumer, re.I):
+        if re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
         consumer,delivered_at=consumer.strip(),delivered_at.strip()
         delivered_dt = self._parse_ts(delivered_at)
@@ -141,8 +141,16 @@ class FreshnessStore:
 
     def freshness(self) -> dict:
         """Public freshness metadata, observation vs attempt separate."""
-        if self._current is not None and (not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None):
-            raise ValueError("state invalid")
+        if self._current is not None:
+            if not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
+                raise ValueError("state invalid")
+            for v in (self._current["source"], self._current["authoring_revision"]):
+                if type(v) is not str or not v.strip() or len(v) > 512 or ":" in v or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I):
+                    raise ValueError("state invalid")
+            self._parse_ts(self._current["source_observed_at"])
+            self._parse_ts(self._last_persisted_at)
+            if self._last_delivered_at is not None:
+                self._parse_ts(self._last_delivered_at)
         return {
             "record": dict(self._current) if self._current else None,
             "source_observed_at": (
