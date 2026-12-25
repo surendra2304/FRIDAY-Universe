@@ -28,7 +28,7 @@ def _valid_id(value) -> str:
         raise ValueError("ids must be non-blank strings")
     cleaned = value.strip()
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
-    if any(t in _low for t in ("apikey", "password", "secret", "token=")):
+    if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk-", "ghp_", "bearer")) or "=" in cleaned:
         raise ValueError("ids must not be secret-shaped")
     if any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
         raise ValueError("ids must not contain control characters")
@@ -109,7 +109,7 @@ def verify_scheduler_and_scoring(
     import re as _re
     def _chron(w):
         m = _re.findall(r"\d+", w)
-        return (tuple(int(x[:18]) for x in m[:8]), w) if m else ((0,), w)
+        return (tuple((len(x.lstrip("0") or "0"), x.lstrip("0") or "0") for x in m[:8]), w) if m else (((1, "0"),), w)
     for window_id in sorted(expected, key=_chron):
         forecast_ids = by_window.get(window_id) or ()
         with_outcome = [f for f in forecast_ids if f in clean_outcomes]
