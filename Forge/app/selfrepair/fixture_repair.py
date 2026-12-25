@@ -112,7 +112,7 @@ class RepairReceipt:
 def _run(runner: Runner, files: Mapping) -> dict:
     result = runner(dict(files))
     passed, total = result["passed"], result["total"]
-    if isinstance(passed,bool) or isinstance(total,bool) or not isinstance(passed,int) or not isinstance(total,int) or not (0 <= passed <= total):
+    if type(passed) is not int or type(total) is not int or not (0 <= passed <= total <= 1000000):
         raise ValueError("invalid runner counts")
     return {"passed": passed, "total": total, "actual": result.get("actual")}
 
@@ -120,7 +120,7 @@ def _run(runner: Runner, files: Mapping) -> dict:
 def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
                     runner: Runner) -> RepairReceipt:
     def _canonical(files):
-        if not isinstance(files, Mapping):
+        if type(files) is not dict:
             return {}, True
         result = {}
         duplicate = False
