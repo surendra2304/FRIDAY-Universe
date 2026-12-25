@@ -103,13 +103,14 @@ class TestActualVoiceHTTP(unittest.TestCase):
         control = server._require_control_access
         server.app.dependency_overrides[control] = lambda: None
         calls = []
-        async def chat(req, *, request):
+        async def read(message, request):
             calls.append(owner_voice_binding.get())
             return {"reply": "fixture", "metadata": {"success": True, "action_authorized": False}}
         try:
             with patch.object(owner_session, "voice_owner_sessions", registry), \
                  patch.object(server, "_voice_owner_signing_key", return_value=KEY), \
-                 patch.object(server, "chat_endpoint", side_effect=chat):
+                 patch.object(server, "_execute_signed_voice_read", side_effect=read), \
+                 patch.object(server, "chat_endpoint", side_effect=AssertionError("signed read must not dispatch generic chat")):
                 client = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"})
                 # A caller-supplied owner-looking identity is never authorization.
                 response = client.post("/api/voice/chat", headers={"x-friday-voice-identity": "owner"}, json={"message": MESSAGE})
@@ -264,7 +265,7 @@ class TestActualVoiceHTTP(unittest.TestCase):
         registry = VoiceOwnerSessionRegistry()
         session = issue(registry)
         seen = []
-        async def chat(req, *, request):
+        async def read(message, request):
             seen.append(owner_voice_binding.get())
             return {"reply": "fixture", "metadata": {"success": True, "action_authorized": False}}
         local = {"client": ("127.0.0.1", 50000), "headers": {"origin": "http://127.0.0.1:10000"}}
@@ -273,7 +274,8 @@ class TestActualVoiceHTTP(unittest.TestCase):
              patch.object(server, "_control_secret", return_value=OWNER), \
              patch.object(server, "_live_settings", return_value=SimpleNamespace(require_api_key_on_loopback=True)), \
              patch.object(server, "_origin_allowed", return_value=True), \
-             patch.object(server, "chat_endpoint", side_effect=chat):
+             patch.object(server, "_execute_signed_voice_read", side_effect=read), \
+                 patch.object(server, "chat_endpoint", side_effect=AssertionError("signed read must not dispatch generic chat")):
             client = TestClient(server.app, **local)
             proof = assertion(session)
             for headers in (

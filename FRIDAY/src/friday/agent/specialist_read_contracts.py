@@ -42,6 +42,9 @@ _CAPABILITIES = (
     ReadCapability("cortex.historical_counts", "cortex", "Read historical error/incident and total event counts for the prior 24 hours, and UTC-day cognitive-loop audit counts in the peer-authorized tenant scope. Current uptime, unresolved incidents, agent liveness, repairs and decision execution are unknown; no live probe.", cortex_history=True),
 )
 _BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
+# Only the signed voice ingress may opt in. Never exposed to a generic model plan.
+_VOICE_AGGREGATE = ReadCapability("stratex.stored_aggregate", "stratex",
+    "Stored daemon headline balance/equity with unknown currency, account scope, demo status and observation time; no attested wallet or live result.")
 
 
 def discover_read_capabilities() -> list[dict[str, Any]]:
@@ -73,7 +76,7 @@ class InvalidReadPlan(ValueError):
     pass
 
 
-def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
+def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False) -> tuple[ReadOperation, ...]:
     """Validate an entire untrusted proposal before executing even one read."""
     if not isinstance(plan, dict) or set(plan) != {"operations"}:
         raise InvalidReadPlan("invalid plan shape")
@@ -87,6 +90,8 @@ def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
             raise InvalidReadPlan("invalid operation shape")
         ident = raw["capability_id"]
         cap = _BY_ID.get(ident) if isinstance(ident, str) else None
+        if allow_voice_aggregate is True and ident == _VOICE_AGGREGATE.capability_id:
+            cap = _VOICE_AGGREGATE
         if cap is None or cap.peer in seen_peers:
             raise InvalidReadPlan("unsupported or duplicate specialist operation")
         args = raw["arguments"]
@@ -252,6 +257,36 @@ def validated_explicit_direct_plan(request: str) -> dict[str, Any] | None:
     return proposed
 
 
+def validated_signed_voice_plan(request: str) -> dict[str, Any] | None:
+    """Resolve clear spoken read scope with trusted *transport* read-only intent.
+
+    The exact signed utterance stays unchanged for authority and model input.
+    The synthetic marker is local classifier context, not a user claim.
+    """
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return None
+    marked = request if re.match(r"^\s*read[- ]only\s*[:.,]\s*", request, re.I) else "Read-only: " + request
+    direct = validated_explicit_direct_plan(marked)
+    if direct is not None:
+        return direct
+    # A single unqualified current balance question can receive only the
+    # stored aggregate, with its mandatory evidence caveats. Do not substitute
+    # it for an explicit attested demo, available balance, live or scoped wallet.
+    fallback = validated_explicit_fallback(marked)
+    if fallback != {"operations": [{"capability_id":"stratex.demo_snapshot","arguments":{}}]}:
+        return None
+    clean = readers._read_only_clauses(request)
+    clean = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", clean, flags=re.I)
+    clauses = [x.strip() for x in re.split(r"[.!?;]+|\b(?:but|then|also)\b", clean, flags=re.I) if x.strip()]
+    if (len(clauses) != 1 or not re.search(r"\bstratex\b", clean, re.I)
+            or not re.search(r"\bbalance\b", clean, re.I)
+            or re.search(r"\b(?:demo|paper|live|real|wallet|available|usdt|usd|inr|equity|profit|pnl|venue|account|position|positions|history|historical|previous|yesterday|all|another)\b", clean, re.I)
+            or re.search(r"\b(?:and|or)\b", clean, re.I)
+            or not re.match(r"^\s*(?:(?:hey\s+)?friday[, ]+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:what(?:['’]s|\s+is)|tell|show|give|get|check|read|report)\b", clean, re.I)):
+        return None
+    return {"operations":[{"capability_id":_VOICE_AGGREGATE.capability_id,"arguments":{}}]}
+
+
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:
     """A confirmed observation requires actual successful, registered GETs.
 
@@ -259,7 +294,8 @@ def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, 
     separately verify the response body. Partial evidence needs at least one
     successful known read, never an unrelated or mutating receipt.
     """
-    expected = {"/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
+    expected = {"/v1/friday/supervision/stored-aggregate" if cap == _VOICE_AGGREGATE else
+                "/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
     if cap.peer == "vyralx":
         expected.add("/api/analytics/channel-current")
         if cap.include_latest:
@@ -294,7 +330,7 @@ def _rejected() -> dict[str, Any]:
 
 
 async def execute_discovered_read_plan(
-    fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool,
+    fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool, allow_voice_aggregate: bool = False,
 ) -> dict[str, Any]:
     """Execute typed existing-result reads, not a model-selected action.
 
@@ -305,7 +341,7 @@ async def execute_discovered_read_plan(
     if owner_read_authorized is not True:
         return _rejected()
     try:
-        operations = validate_read_plan(proposed_plan)
+        operations = validate_read_plan(proposed_plan, allow_voice_aggregate=allow_voice_aggregate)
     except InvalidReadPlan:
         return _rejected()
 
@@ -315,6 +351,7 @@ async def execute_discovered_read_plan(
             return await readers.reply_single_read(
                 fleet, cap.peer, True, query=op.query, include_latest=cap.include_latest,
                 **({"cortex_history": True} if cap.cortex_history else {}),
+                **({"stratex_stored_aggregate": True} if cap == _VOICE_AGGREGATE else {}),
             )
         except Exception:
             # One unavailable specialist must not fabricate or erase another.

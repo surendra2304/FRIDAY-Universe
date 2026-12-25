@@ -5937,6 +5937,46 @@ async def _require_voice_bridge_transport(request: Request) -> None:
                             headers=_PRIVATE_HISTORY_HEADERS)
 
 
+async def _execute_signed_voice_read(message: str, request: Request):
+    """Dedicated signed read surface, without generic chat/history persistence."""
+    from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
+    from friday.api.chat_history_lookup import history_intent
+    from friday.security.scrubber import redact_secrets
+    from friday.agent.specialist_result_reads import match_read_plan
+    from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
+    def refusal(reply, disposition="clarify", code=200):
+        return JSONResponse(status_code=code, content={"reply": reply, "metadata": {
+            "success": False, "semantic_disposition": disposition, "read_only": True,
+            "action_authorized": False, "automatic_retry": False, "agent_results": {},
+        }}, headers=_PRIVATE_HISTORY_HEADERS)
+    if history_intent(message):
+        return refusal("Exact private history needs separately authenticated text chat.", code=401)
+    if _contact_security_veto(message) or redact_secrets(message) != message:
+        return refusal("This voice request is not a permitted specialist read. No task was dispatched.")
+    # Preserve the no-call/ambiguous/sensitive or mixed action veto before
+    # any model. This marker is trusted local read-surface context only.
+    marker = message if re.match(r"^\s*read[- ]only\s*[:.,]\s*", message, re.I) else "Read-only: " + message
+    proposed = match_read_plan(marker)
+    if proposed is not None and proposed.get("allowed") is not True:
+        return refusal("The voice request is ambiguous or conflicts with a read-only request. No task was dispatched.")
+    try:
+        result = await run_bounded(
+            SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
+                fleet_client, message, owner_read_authorized=True, trusted_voice_read=True,
+            ), timeout=38.0, disconnected=request.is_disconnected,
+        )
+    except (ChatDeadline, ChatDisconnected, asyncio.TimeoutError):
+        return refusal("The specialist read was not confirmed. No new task was dispatched; I will not automatically retry.", "unavailable")
+    if (not isinstance(result, dict) or not isinstance(result.get("metadata"), dict)
+            or not isinstance(result.get("reply"), str)):
+        return refusal("The specialist read returned no verified result. No task was dispatched.", "unavailable")
+    meta = result["metadata"]
+    if (meta.get("action_authorized") is not False or meta.get("read_only") is not True
+            or meta.get("semantic_disposition") not in {"read", "clarify", "conversation", "action", "denied", "unavailable"}):
+        return refusal("The specialist read did not return a valid read-only receipt. No task was dispatched.", "unavailable")
+    return JSONResponse(content=result, headers=_PRIVATE_HISTORY_HEADERS)
+
+
 @app.post("/api/voice/chat")
 async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends(_require_voice_bridge_transport)):
     """Private voice work requires a one-use assertion from the trusted worker.
@@ -5957,9 +5997,7 @@ async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends
         }, headers=_PRIVATE_HISTORY_HEADERS)
     token = owner_voice_binding.set(binding)
     try:
-        # Chat still applies its normal security gates, including the distinct
-        # explicit-key requirement for exact retained conversation history.
-        return await chat_endpoint(req, request=request)
+        return await _execute_signed_voice_read(req.message, request)
     finally:
         owner_voice_binding.reset(token)
 

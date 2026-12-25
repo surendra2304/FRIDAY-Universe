@@ -889,6 +889,50 @@ async def _stratex(client, base, headers):
     return result + " Reconciliation unverified: position identities and ledger-to-wallet match are not established. No order, strategy, or trade action requested."
 
 
+async def _stratex_stored_aggregate(client, base, headers):
+    """A stored daemon aggregate, never an attested balance or live observation."""
+    obj = await _get_json(client, base, "/v1/friday/supervision/stored-aggregate", headers)
+    data = obj.get("data") if isinstance(obj, dict) and obj.get("status") == "SUCCESS" else None
+    fields = {"schema", "source", "evidence_scope", "total_balance", "total_equity",
+              "published_at", "heartbeat_age_seconds", "file_age_seconds", "read_at",
+              "observed_at", "observation_status", "daemon_pid", "daemon_pid_match",
+              "currency_basis", "account_scope", "demo_attestation",
+              "account_identity_verified", "wallet_ledger_reconciled", "reconciliation_status"}
+    if (not isinstance(data, dict) or set(data) != fields
+            or data.get("schema") != "stratex.stored_aggregate.v1"
+            or data.get("source") != "daemon_heartbeat"
+            or data.get("evidence_scope") != "legacy_daemon_stored_aggregate"
+            or data["observed_at"] is not None or data["observation_status"] != "UNVERIFIED"
+            or data["currency_basis"] is not None or data["account_scope"] != "UNVERIFIED"
+            or data["demo_attestation"] != "UNVERIFIED" or data["daemon_pid_match"] is not True
+            or data["account_identity_verified"] is not False
+            or data["wallet_ledger_reconciled"] is not False
+            or data["reconciliation_status"] != "UNVERIFIED"):
+        raise ReadError("stored Stratex aggregate evidence contract invalid")
+    if type(data["daemon_pid"]) is not int or data["daemon_pid"] <= 0:
+        raise ReadError("stored Stratex daemon identity unavailable")
+    for field in ("total_balance", "total_equity"):
+        if type(data[field]) not in (int, float) or not math.isfinite(data[field]):
+            raise ReadError("stored Stratex aggregate amount invalid")
+    published = _strict_observation_time(data["published_at"])
+    read_at = _strict_observation_time(data["read_at"])
+    now = datetime.now(timezone.utc)
+    for field in ("heartbeat_age_seconds", "file_age_seconds"):
+        if type(data[field]) not in (int, float) or not math.isfinite(data[field]) or not 0 <= data[field] <= 60:
+            raise ReadError("stored Stratex heartbeat freshness invalid")
+    if not (0 <= (read_at-published).total_seconds() <= 60
+            and 0 <= (now-read_at).total_seconds() <= 60
+            and 0 <= (now-published).total_seconds() <= 60
+            and abs((read_at-published).total_seconds()-data["heartbeat_age_seconds"]) <= 2):
+        raise ReadError("stored Stratex publication stale or inconsistent")
+    # Never imply currency, current venue observation, profit, or reconciliation.
+    return (f"Stratex's latest stored daemon aggregate reports balance {data['total_balance']:,} "
+            f"and equity {data['total_equity']:,}, published {published.isoformat()}. "
+            "Currency, account scope, demo status, actual balance observation time, "
+            "and wallet-ledger reconciliation are unverified. This is not an attested "
+            "wallet balance, live venue read, or profit calculation. No new task or trade was dispatched.")
+
+
 async def _forge(client, base, headers):
     # This route is independently authenticated and drops goals/progress/provider
     # labels at source. An older deployment's 404 is unavailable, never a fallback.
@@ -1035,13 +1079,14 @@ async def _cortex_history(client, base, headers):
     return answer
 
 
-async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False, cortex_history: bool = False) -> dict[str, Any]:
+async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False, cortex_history: bool = False, stratex_stored_aggregate: bool = False) -> dict[str, Any]:
     started = time.perf_counter()
     attempted = False
     partial = False
     if not allowed or peer not in _ENDPOINTS:
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.", "metadata": {"success": False, "fast_path": True, "read_only": True, "agent_id": peer, "specialist_result_confirmed": False}}
-    read_endpoint = "/v1/friday/health_summary" if peer == "cortex" and cortex_history else _ENDPOINTS[peer]
+    read_endpoint = ("/v1/friday/supervision/stored-aggregate" if peer == "stratex" and stratex_stored_aggregate else
+                     "/v1/friday/health_summary" if peer == "cortex" and cortex_history else _ENDPOINTS[peer])
     receipts = []
     token = _read_receipts.set((peer, receipts))
     try:
@@ -1073,6 +1118,8 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
                   "stratex": _stratex, "memora": _memora, "forge": _forge, "sentinel": _sentinel, "cortex": _cortex}[peer]
         if peer == "cortex" and cortex_history:
             reader = _cortex_history
+        if peer == "stratex" and stratex_stored_aggregate:
+            reader = _stratex_stored_aggregate
         async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
             attempted = True
             operation = (reader(client, base, headers, query or "FRIDAY deployment runbook") if peer == "memora"

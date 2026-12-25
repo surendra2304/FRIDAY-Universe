@@ -1,0 +1,185 @@
+"""Mounted signed voice specialist read, no generic command or provider."""
+import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from friday.api import server
+from friday.voice import owner_session
+from friday.agent import specialist_result_reads, specialist_read_contracts
+
+KEY = "synthetic-voice-key-0123456789-abcd"
+BASE = "https://fixture.invalid"
+PATH = "/v1/friday/supervision/stored-aggregate"
+
+
+def aggregate():
+    at = datetime.now(timezone.utc).isoformat()
+    return {"status":"SUCCESS","data":{
+        "schema":"stratex.stored_aggregate.v1","source":"daemon_heartbeat",
+        "evidence_scope":"legacy_daemon_stored_aggregate",
+        "total_balance":321.25,"total_equity":329.75,
+        "published_at":at,"heartbeat_age_seconds":0.0,"file_age_seconds":0.0,
+        "read_at":at,"observed_at":None,"observation_status":"UNVERIFIED",
+        "daemon_pid":42,"daemon_pid_match":True,"currency_basis":None,
+        "account_scope":"UNVERIFIED","demo_attestation":"UNVERIFIED",
+        "account_identity_verified":False,"wallet_ledger_reconciled":False,
+        "reconciliation_status":"UNVERIFIED",
+    }}
+
+
+class ForbiddenProvider:
+    def generate(self,*a,**k):
+        raise AssertionError("explicit signed read must not run a provider")
+
+
+def request_fixture(message, handler, *, mutate=None, use_proof=True):
+    registry = owner_session.VoiceOwnerSessionRegistry()
+    room = registry.issue(KEY, owner_key_verified=True)
+    proof = owner_session.make_voice_bridge_assertion(
+        KEY,room["metadata"],room=room["room"],identity=room["identity"],
+        participant_sid="PA_fixture",message=message,
+    )
+    real = httpx.AsyncClient
+    fleet = SimpleNamespace(stratex_url=BASE,stratex_key="fixture",
+                            inference_url=BASE,inference_key="fixture")
+    with patch.object(owner_session,"voice_owner_sessions",registry), \
+         patch.object(server,"_voice_owner_signing_key",return_value=KEY), \
+         patch.object(server,"agent",SimpleNamespace(llm=ForbiddenProvider())), \
+         patch.object(server,"fleet_client",fleet), \
+         patch.object(server,"chat_endpoint",side_effect=AssertionError("no generic chat")), \
+         patch.object(server,"execute_command",side_effect=AssertionError("no generic dispatch")), \
+         patch.object(server,"_begin_conversation_entry",side_effect=AssertionError("no history writes")), \
+         patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw)):
+        client=TestClient(server.app,client=("127.0.0.1",50000),headers={"origin":"http://127.0.0.1:10000"})
+        result=client.post("/api/voice/chat",headers={"x-friday-voice-proof":proof} if use_proof else {},json={"message":mutate or message})
+    return result
+
+
+@pytest.mark.parametrize("message",[
+    "What is my Stratex balance?", "Could you tell me the Stratex balance?", 
+    "FRIDAY, show my current Stratex balance.", "Tell me Stratex balance.",
+])
+def test_signed_unqualified_balance_routes_exact_aggregate(message):
+    # Modal phrasing remains semantic when not directly resolvable; this
+    # fixture uses the same explicit read grammar, not a hardcoded value.
+    calls=[]
+    def handler(req):
+        calls.append((req.method,req.url.path))
+        assert req.headers["X-API-Key"]=="fixture"
+        return httpx.Response(200,json=aggregate())
+    result=request_fixture(message,handler)
+    assert result.status_code==200,result.text
+    assert calls==[("GET",PATH)]
+    body=result.json()
+    assert body["metadata"]["action_authorized"] is False
+    assert body["metadata"]["semantic_disposition"]=="read"
+    assert "321.25" in body["reply"] and "unverified" in body["reply"]
+    assert "not an attested wallet balance" in body["reply"]
+
+
+@pytest.mark.parametrize("field,value",[("currency_basis","USDT"),("demo_attestation","VERIFIED"),
+    ("account_scope","DEMO"),("observed_at","2026-01-01T00:00:00+00:00"),("daemon_pid_match",False),
+    ("wallet_ledger_reconciled",True),("total_balance",True),("heartbeat_age_seconds",61),
+    ("file_age_seconds",61),("total_equity","100"),("reconciliation_status","RECONCILED"),
+])
+def test_invalid_aggregate_never_exposes_amount(field,value):
+    def handler(req):
+        payload=aggregate();payload["data"][field]=value
+        return httpx.Response(200,json=payload)
+    result=request_fixture("What is my Stratex balance?",handler).json()
+    assert result["metadata"]["success"] is False
+    assert "321.25" not in result["reply"] and "unavailable" in result["reply"].lower()
+
+
+def test_signed_strict_demo_never_falls_back_to_aggregate():
+    calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(404,json={})
+    result=request_fixture("Tell me the Stratex demo balance.",handler).json()
+    assert calls==["/v1/friday/supervision/demo-snapshot"]
+    assert "HTTP 404" in result["reply"] and result["metadata"]["success"] is False
+
+
+def test_signed_inference_configured_models_use_existing_typed_read():
+    calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(200,json={"data":[{"id":"fixture-model"},{"id":"auto"}]})
+    result=request_fixture("List Inference configured models.",handler).json()
+    assert calls==["/v1/models"] and "fixture-model" in result["reply"]
+    assert "not live provider serving proof" in result["reply"]
+
+
+@pytest.mark.parametrize("message",["Tell me Stratex balance and place a trade.",
+    "Show Stratex balance, but do not call Stratex.", "What was my previous message? Quote it exactly.",
+    "Show Stratex balance then restart it."])
+def test_signed_mixed_action_or_history_does_not_read_or_dispatch(message):
+    def handler(req): raise AssertionError("no peer call")
+    response=request_fixture(message,handler)
+    assert response.status_code in (200,401)
+    assert response.json()["metadata"]["success"] is False
+
+
+def test_signature_must_bind_exact_utterance_and_aggregate_is_voice_only():
+    def handler(req): raise AssertionError("no peer call")
+    assert request_fixture("What is my Stratex balance?",handler,mutate="List Inference configured models.").status_code==401
+    assert request_fixture("What is my Stratex balance?",handler,use_proof=False).status_code==401
+    plan={"operations":[{"capability_id":"stratex.stored_aggregate","arguments":{}}]}
+    with pytest.raises(specialist_read_contracts.InvalidReadPlan):
+        specialist_read_contracts.validate_read_plan(plan)
+    assert specialist_read_contracts.validate_read_plan(plan,allow_voice_aggregate=True)[0].capability.capability_id=="stratex.stored_aggregate"
+
+
+@pytest.mark.asyncio
+async def test_actual_separate_worker_to_api_signed_read(monkeypatch):
+    import importlib.util, os, sys
+    from pathlib import Path
+    root=Path(os.environ["VOICE_WORKER_REVIEW_ROOT"])/"FRIDAY/src/friday/voice"
+    # Load the *worker's* exact wire implementation, not an API module alias.
+    # Both real source modules remain separate and use independently defined
+    # binding/denial classes and registry scopes.
+    spec=importlib.util.spec_from_file_location("fixture_worker_owner_session",root/"owner_session.py")
+    wm=importlib.util.module_from_spec(spec)
+    sys.modules[spec.name]=wm
+    spec.loader.exec_module(wm)
+    spec_r=importlib.util.spec_from_file_location("fixture_worker_owner_reader",root/"owner_voice_reader.py")
+    wr=importlib.util.module_from_spec(spec_r)
+    sys.modules[spec_r.name]=wr
+    with patch.dict(sys.modules,{"friday.voice.owner_session":wm}):
+        spec_r.loader.exec_module(wr)
+    registry=owner_session.VoiceOwnerSessionRegistry()
+    issued=registry.issue(KEY,owner_key_verified=True)
+    peer=SimpleNamespace(identity=issued["identity"],sid="PA_fixture",metadata=issued["metadata"])
+    room=SimpleNamespace(name=issued["room"],remote_participants={peer.identity:peer})
+    session=object()
+    calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(200,json=aggregate())
+    real=httpx.AsyncClient
+    fleet=SimpleNamespace(stratex_url=BASE,stratex_key="fixture")
+    async with real(transport=httpx.ASGITransport(app=server.app,client=("127.0.0.1",50000))) as bridge:
+        reader=wr.OwnerVoiceReader(room,lambda:session,lambda:None,key=KEY,client=bridge)
+        try:
+            with patch.object(owner_session,"voice_owner_sessions",registry), \
+                 patch.object(server,"_voice_owner_signing_key",return_value=KEY), \
+                 patch.object(server,"agent",SimpleNamespace(llm=ForbiddenProvider())), \
+                 patch.object(server,"fleet_client",fleet), \
+                 patch.object(server,"chat_endpoint",side_effect=AssertionError("generic forbidden")), \
+                 patch.object(server,"_begin_conversation_entry",side_effect=AssertionError("history forbidden")), \
+                 patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw)):
+                message="What is my Stratex balance?"
+                reader.capture_final(message,1,session)
+                assert "not verified" in await reader.execute("model rewrote the words",session)
+                answer=await reader.execute(message,session)
+                assert "321.25" in answer and "unverified" in answer
+                assert "not verified" in await reader.execute(message,session)
+                assert calls==[PATH]
+        finally:
+            reader.close()

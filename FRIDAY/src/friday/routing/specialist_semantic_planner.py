@@ -19,6 +19,7 @@ from friday.agent.specialist_read_contracts import (
     validate_read_plan,
     validated_explicit_fallback,
     validated_explicit_direct_plan,
+    validated_signed_voice_plan,
     InvalidReadPlan,
 )
 
@@ -133,7 +134,7 @@ class SpecialistSemanticPlanner:
             return SpecialistReadDecision("unavailable", reason="model planning unavailable")
         return parse_model_plan(response)
 
-    async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool) -> dict[str, Any]:
+    async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool, trusted_voice_read: bool = False) -> dict[str, Any]:
         """Read only if the plan validates and the trusted caller authorizes it.
 
         Non-read/ambiguous/missing model plans return an explicit disposition;
@@ -146,17 +147,20 @@ class SpecialistSemanticPlanner:
             # intent inference. It still passes the same authenticated
             # typed executor and GET provenance checks.
             try:
-                direct = validated_explicit_direct_plan(request)
+                direct = (validated_signed_voice_plan(request) if trusted_voice_read is True else
+                          validated_explicit_direct_plan(request))
             except Exception:
                 direct = None
             if direct is not None:
                 result = await execute_discovered_read_plan(
                     fleet, direct, owner_read_authorized=True,
+                    **({"allow_voice_aggregate": True} if trusted_voice_read is True else {}),
                 )
                 metadata = result.get("metadata") or {}
                 return {**result, "metadata": {
                     **metadata, "semantic_disposition": "read",
-                    "planning_source": "validated_explicit_direct_read",
+                    "planning_source": ("validated_signed_voice_read" if trusted_voice_read is True else
+                                        "validated_explicit_direct_read"),
                     "semantic_planning_attempted": False,
                     "action_authorized": False, "automatic_retry": False,
                 }}
