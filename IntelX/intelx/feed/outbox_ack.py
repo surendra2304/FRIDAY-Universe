@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import copy
+import math
 import tempfile
 from pathlib import Path
 from typing import Callable, Mapping, Optional
@@ -43,13 +44,25 @@ class DurableOutbox:
                 raise OutboxUnavailableError(
                     f"outbox reload failed: {type(exc).__name__}") from exc
 
+    def _now(self) -> float:
+        value = self._clock()
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("clock must return a finite number")
+        try:
+            value = float(value)
+        except OverflowError as exc:
+            raise ValueError("clock must return a finite number") from exc
+        if not math.isfinite(value):
+            raise ValueError("clock must return a finite number")
+        return value
+
     def _persist(self, events: dict) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=str(self._path.parent),
                                    prefix=".outbox-", suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump({"events": events}, fh, sort_keys=True)
+                json.dump({"events": events}, fh, sort_keys=True, allow_nan=False)
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(tmp, self._path)
@@ -68,6 +81,10 @@ class DurableOutbox:
         source_id, consumer = source_id.strip(), consumer.strip()
         if not isinstance(payload, Mapping):
             raise ValueError("payload must be a mapping")
+        try:
+            json.dumps(dict(payload), allow_nan=False)
+        except Exception as exc:
+            raise ValueError("payload must be strict JSON") from exc
         existing = self._events.get(source_id)
         if existing is not None:
             return dict(existing)
@@ -77,7 +94,7 @@ class DurableOutbox:
             "consumer": consumer,
             "status": "pending",
             "attempts": 0,
-            "created_at": self._clock(),
+            "created_at": self._now(),
             "acked_at": None,
             "receipt_id": None,
         }
@@ -124,7 +141,7 @@ class DurableOutbox:
                 reason = "acknowledged" if valid_ack else "not_acknowledged"
             if valid_ack:
                 attempt["status"] = "acked"
-                attempt["acked_at"] = self._clock()
+                attempt["acked_at"] = self._now()
                 attempt["receipt_id"] = ack if isinstance(ack, str) \
                     else f"receipt:{source_id}"
             new_events = dict(self._events)
