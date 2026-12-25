@@ -1,0 +1,24 @@
+name: Inference strict-free diagnostic contract
+on:
+  push:
+    branches:
+      - 'dot/inference-strict-free-probe-*'
+    paths:
+      - 'Inference/scripts/strict_free_probe.py'
+      - 'Inference/scripts/test_strict_free_probe.py'
+      - '.github/workflows/inference-strict-free-probe.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'httpx==0.28.1'
+      - name: Synthetic transport contract (no live network or credentials)
+        working-directory: Inference/scripts
+        run: python -m unittest -v test_strict_free_probe
