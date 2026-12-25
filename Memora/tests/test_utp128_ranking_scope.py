@@ -46,3 +46,56 @@ def test_nan_relevance_excluded():
 def test_hidden_truthy_excluded():
     result = rank_scoped([{"id":"a","scope":"team","relevance":9,"hidden":"true"},{"id":"b","scope":"team","relevance":0.5}], allowed_scope="team")
     assert [r["id"] for r in result["ordering"]] == ["b"]
+
+
+def test_m16_surrogate_and_oversize_id_scope_excluded():
+    result = rank_scoped([
+        {"id": "bad\ud800", "scope": "team", "relevance": 9},
+        {"id": "x" * 1000000, "scope": "team", "relevance": 8},
+        {"id": "ok", "scope": "team", "relevance": 0.5},
+    ], allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["ok"]
+
+
+def test_m16_config_extra_keys_and_huge_k_rejected():
+    for config in ({"SECRETTOKEN": "x"}, {"k": 10 ** 400}):
+        try:
+            rank_scoped(RECORDS, allowed_scope="team", config=config)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(config)
+
+
+def test_m16_padded_duplicate_both_excluded():
+    result = rank_scoped([
+        {"id": " a ", "scope": "team", "relevance": 9},
+        {"id": "a", "scope": "team", "relevance": 8},
+        {"id": "b", "scope": "team", "relevance": 0.5},
+    ], allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["b"]
+
+
+def test_m16_hidden_string_and_missing_relevance_excluded():
+    result = rank_scoped([
+        {"id": "a", "scope": "team", "relevance": 9, "hidden": "false"},
+        {"id": "b", "scope": "team"},
+        {"id": "c", "scope": "team", "relevance": 0.5},
+    ], allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["c"]
+
+
+def test_m16_hostile_record_typed_excluded_no_secret():
+    from collections.abc import Mapping as _Mapping
+    class Hostile(_Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("SECRET-VALUE")
+        def __iter__(self):
+            raise RuntimeError("SECRET-VALUE")
+        def __len__(self):
+            return 1
+    result = rank_scoped([Hostile(),
+                          {"id": "c", "scope": "team", "relevance": 0.5}],
+                         allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["c"]
+    assert "SECRET" not in str(result)
