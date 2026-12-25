@@ -144,3 +144,76 @@ def test_frozen_recovery_requires_exact_identity_and_revision(
     else:
         assert frozen_path.read_bytes() == original
         registry_status.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "pointer_text,target_status,kind",
+    [
+        ("exp-1", None, "missing-target"),
+        ("", None, "empty-pointer"),
+        ("../exp-1", None, "traversal"),
+        ("a" * 130, None, "oversized"),
+        ("exp-1", "BROKEN", "unknown-status"),
+        ("exp-1", "NOT_STARTED", "unstarted-status"),
+        ("exp-1", None, "missing-status"),
+        ("exp-1", "RUNNING", "symlink-pointer"),
+        ("exp-1", "RUNNING", "symlink-target"),
+    ],
+)
+def test_existing_recovery_pointer_is_never_replaced_on_invalid_evidence(
+    tmp_path, monkeypatch, pointer_text, target_status, kind
+):
+    import paper_forward_runner as runner
+
+    pointer = tmp_path / "current_experiment"
+    target = tmp_path / "exp-1.json"
+    pointer.write_text(pointer_text)
+    if target_status is not None or kind == "missing-status":
+        data = {"experiment_id": "exp-1", "git_sha": "a" * 40, "started_at": 1_700_000_000.0}
+        if target_status is not None:
+            data["status"] = target_status
+        target.write_text(json.dumps(data))
+    if kind == "symlink-pointer":
+        real_pointer = tmp_path / "real-pointer"
+        pointer.rename(real_pointer)
+        pointer.symlink_to(real_pointer)
+    if kind == "symlink-target":
+        real_target = tmp_path / "real-target"
+        target.rename(real_target)
+        target.symlink_to(real_target)
+
+    monkeypatch.setattr(runner, "EXPERIMENT_DIR", str(tmp_path))
+    monkeypatch.setattr(runner, "EXPERIMENT_ID_FILE", str(pointer))
+    monkeypatch.setattr(runner, "_get_git_sha", lambda: "a" * 40)
+    register = Mock()
+    registry_status = Mock()
+    monkeypatch.setattr(runner, "register_experiment", register)
+    monkeypatch.setattr(runner, "_update_experiment_registry_status", registry_status)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+
+    with pytest.raises(StateFileError):
+        runner.load_or_create_experiment()
+    after = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    assert after == before
+    if kind == "symlink-pointer":
+        assert pointer.is_symlink()
+    if kind == "symlink-target":
+        assert target.is_symlink()
+    register.assert_not_called()
+    registry_status.assert_not_called()
+
+
+def test_first_run_without_pointer_can_create_a_frozen_experiment(tmp_path, monkeypatch):
+    import paper_forward_runner as runner
+
+    pointer = tmp_path / "current_experiment"
+    monkeypatch.setattr(runner, "EXPERIMENT_DIR", str(tmp_path))
+    monkeypatch.setattr(runner, "EXPERIMENT_ID_FILE", str(pointer))
+    monkeypatch.setattr(runner, "_get_git_sha", lambda: "a" * 40)
+    register = Mock()
+    monkeypatch.setattr(runner, "register_experiment", register)
+    cfg = runner.load_or_create_experiment()
+    assert cfg.status == "RUNNING"
+    assert pointer.read_text() == cfg.experiment_id
+    assert json.loads((tmp_path / f"{cfg.experiment_id}.json").read_text())["experiment_id"] == cfg.experiment_id
+    register.assert_called_once()
