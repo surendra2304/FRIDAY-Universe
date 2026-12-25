@@ -1,4 +1,4 @@
-name: Sealed Stratex producer receipt and signed owner read proof
+name: Sealed Stratex sender FD least privilege, signed owner receipt and immutable packages
 on:
   push:
     branches:
@@ -18,7 +18,13 @@ jobs:
           ref: e2c385ce0ad5f55bcf84d308a79adda6a5428600
           path: paired-voice-worker
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9b73e5554be55bdef67641c543717bb61eea27e5
+          path: paired-api-rollback
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        id: s3python
         with:
           python-version: '3.10.22'
       - name: Verify exact mounted source and duplicate sidecar codec
@@ -30,10 +36,13 @@ jobs:
           test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "024abad03b611e7e880c1e4b2dde6775407cfadf"
           test "$(git hash-object FRIDAY/src/friday/agent/specialist_read_contracts.py)" = "01d692424737228cfd2e6b1dd98558657bc4a7b3"
           cmp FRIDAY/src/friday/agent/stratex_aggregate_sealed.py Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py
-          test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "ecde124c51e1e01ed55a48b8e90e516110e7dbdd"
-          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "df9d0a0983018402479c7bc0e12ce6d7549a263f"
-          test "$(git hash-object Stratex/ops/sealed_aggregate/daemon_book.py)" = "83128d11b4798bfce7a21cb7351c7ca9c2a7d7a9"
-          test "$(git hash-object FRIDAY/tests/test_stratex_sealed_receipt.py)" = "eeb5ee68e2f5d562341ef7e5282211ca9a606cca"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "fbce52198a9002fc1a6f0a8e2d3eac4b7c1dfa69"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "8e3b2c0aeb947c1ee7d85e3ec8de50917a99d873"
+          test ! -e Stratex/ops/sealed_aggregate/daemon_book.py
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stratex-sealed-aggregate.service)" = "71fd8f7a72af26d164dddab8bfb3a45d5f596df2"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stratex-sealed-aggregate.timer)" = "74be8eca72c61626b00994df888560a2225f4947"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/test_fd_reader.py)" = "c6afc38bbec944a048d6183b962d2be5b42cbb6c"
+          test "$(git hash-object FRIDAY/tests/test_stratex_sealed_receipt.py)" = "48eddd925c88fb4527bb495682e3228ffdc9ce5e"
           test "$(git hash-object FRIDAY/tests/test_signed_voice_specialist_read.py)" = "a1fe07a467bc47c718601c577542a4b69025e94f"
           test "$(git -C paired-voice-worker rev-parse HEAD)" = "e2c385ce0ad5f55bcf84d308a79adda6a5428600"
       - name: Install exact synthetic proof dependencies
@@ -44,3 +53,108 @@ jobs:
         run: |
           set -euo pipefail
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-voice-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_stratex_sealed_receipt.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_semantic_specialist_ingress.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        id: s4python
+        with:
+          python-version: '3.12.3'
+      - name: Native S4 FD proof with exact system crypto
+        working-directory: Stratex/ops/sealed_aggregate
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check cryptography==41.0.7 pytest
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" python -m pytest -q -rA -p no:cacheprovider test_fd_reader.py
+      - name: Cross-version synthetic sealed receipt with separate local test keys
+        env:
+          S3_PY: ${{ steps.s3python.outputs.python-path }}
+          S4_PY: ${{ steps.s4python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          export FIX="$RUNNER_TEMP/cross-crypto-proof"
+          mkdir -m 700 -p "$FIX/s3" "$FIX/s4"
+          env PYTHONPATH="$PWD/FRIDAY/src/friday/agent" "$S3_PY" - <<'PY'
+          import os,pathlib,base64,cryptography
+          from cryptography.hazmat.primitives import serialization as s
+          from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+          assert cryptography.__version__=='50.0.2'
+          p=pathlib.Path(os.environ['FIX']); key=X25519PrivateKey.generate()
+          (p/'s3'/'recipient.pem').write_bytes(key.private_bytes(s.Encoding.PEM,s.PrivateFormat.PKCS8,s.NoEncryption()))
+          (p/'s3'/'recipient.pem').chmod(0o600)
+          (p/'recipient.pub').write_text(base64.b64encode(key.public_key().public_bytes(s.Encoding.Raw,s.PublicFormat.Raw)).decode())
+          PY
+          env PYTHONPATH="$PWD/Stratex/ops/sealed_aggregate" "$S4_PY" - <<'PY'
+          import os,pathlib,base64,cryptography
+          from datetime import datetime,timezone
+          from cryptography.hazmat.primitives import serialization as s
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from stratex_aggregate_sealed import seal,load_recipient_public
+          assert cryptography.__version__=='41.0.7'
+          p=pathlib.Path(os.environ['FIX']); key=Ed25519PrivateKey.generate()
+          (p/'s4'/'signer.pem').write_bytes(key.private_bytes(s.Encoding.PEM,s.PrivateFormat.PKCS8,s.NoEncryption()))
+          (p/'s4'/'signer.pem').chmod(0o600)
+          (p/'signer.pub').write_text(base64.b64encode(key.public_key().public_bytes(s.Encoding.Raw,s.PublicFormat.Raw)).decode())
+          now=datetime.now(timezone.utc);at=now.isoformat()
+          data={"schema":"stratex.stored_aggregate.v1","source":"daemon_heartbeat","evidence_scope":"legacy_daemon_stored_aggregate","total_balance":123.25,"total_equity":124.5,"published_at":at,"heartbeat_age_seconds":0.0,"file_age_seconds":0.0,"read_at":at,"observed_at":None,"observation_status":"UNVERIFIED","daemon_pid":42,"daemon_pid_match":True,"currency_basis":None,"account_scope":"UNVERIFIED","demo_attestation":"UNVERIFIED","account_identity_verified":False,"wallet_ledger_reconciled":False,"reconciliation_status":"UNVERIFIED"}
+          (p/'sealed.json').write_bytes(seal(data,key,load_recipient_public((p/'recipient.pub').read_text()),now))
+          PY
+          env PYTHONPATH="$PWD/FRIDAY/src/friday/agent" "$S3_PY" - <<'PY'
+          import os,pathlib
+          from datetime import datetime,timezone
+          from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+          from stratex_aggregate_sealed import open_receipt,load_private,load_signer_public
+          p=pathlib.Path(os.environ['FIX'])
+          raw=(p/'sealed.json').read_bytes()
+          assert b'total_balance' not in raw and b'total_equity' not in raw
+          data,_,_=open_receipt(raw,load_signer_public((p/'signer.pub').read_text()),load_private(str(p/'s3'/'recipient.pem'),X25519PrivateKey),datetime.now(timezone.utc))
+          assert data['total_balance']==123.25 and data['total_equity']==124.5 and data['currency_basis'] is None
+          print('Synthetic S4 cryptography41.0.7 → S3 cryptography50.0.2 sealed transport verified; no network')
+          PY
+          rm -rf "$FIX"
+      - name: Seal exact complete API forward and rollback plus isolated S4 package
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,subprocess,hashlib,json,zipfile
+          base="9b73e5554be55bdef67641c543717bb61eea27e5"
+          current=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          assert subprocess.check_output(["git","-C","paired-api-rollback","rev-parse","HEAD"],text=True).strip()==base
+          prefix="FRIDAY/src/friday/"
+          def tree(repo,ref):
+              files={}
+              raw=subprocess.check_output(["git","-C",repo,"ls-tree","-rz",ref,"--",prefix])
+              for row in raw.split(b"\0"):
+                  if not row:continue
+                  meta,path=row.split(b"\t",1);mode,kind,_=meta.split()
+                  assert mode in (b"100644",b"100755") and kind==b"blob"
+                  path=path.decode("utf-8");relative=path.removeprefix(prefix)
+                  assert relative and not relative.startswith("/") and ".." not in pathlib.PurePosixPath(relative).parts
+                  files[relative]=subprocess.check_output(["git","-C",repo,"show",ref+":"+path])
+              return files
+          def sha(raw):return hashlib.sha256(raw).hexdigest()
+          def digest(files):
+              rows=sorted((p,len(b),sha(b)) for p,b in files.items())
+              return sha(json.dumps(rows,separators=(",",":"),ensure_ascii=False).encode())
+          old=tree("paired-api-rollback",base);new=tree(".",current)
+          assert len(old)==585 and sum(map(len,old.values()))==9417473
+          assert digest(old)=="4b88195500e54db8662707cebcb1049e98e28aff3e2a873f3ed69bb5a62cdc34"
+          delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
+          assert delta=={"api/server.py","agent/specialist_result_reads.py","agent/specialist_read_contracts.py","api/stratex_aggregate_receipt.py","agent/stratex_aggregate_sealed.py"}
+          assert len(new)==587
+          out=pathlib.Path("sealed-stratex-code-package");out.mkdir()
+          def seal(name,files):
+              entries=[]
+              with zipfile.ZipFile(out/name,"w",zipfile.ZIP_DEFLATED) as z:
+                  for p,b in sorted(files.items()):
+                      info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
+                      z.writestr(info,b);entries.append({"path":p,"bytes":len(b),"sha256":sha(b)})
+              return {"archive_sha256":sha((out/name).read_bytes()),"tree_digest":digest(files),"bytes":sum(len(b) for b in files.values()),"file_count":len(files),"files":entries}
+          s4base=pathlib.Path("Stratex/ops/sealed_aggregate")
+          s4files={p:(s4base/p).read_bytes() for p in ("publisher.py","stored_aggregate.py","stratex_aggregate_sealed.py","stratex-sealed-aggregate.service","stratex-sealed-aggregate.timer","README.md")}
+          manifest={"schema":"friday-s4-sealed-receipt-code-only.v1","source_commit":current,"active_api_preimage":base,"paired_worker_unchanged":"e2c385ce0ad5f55bcf84d308a79adda6a5428600","api_forward":seal("api-forward.zip",new),"api_rollback":seal("api-rollback.zip",old),"s4_sidecar":seal("s4-sidecar.zip",s4files),"api_changed_paths":sorted(delta),"s4_rollback":"Stop/remove only newly authorized isolated sender service/timer and immutable source; preserve trading API/daemon. Keys never included.","note":"Review artifact only; no production keys, data, enablement, or service changes. Admission/drain and isolated FD sandbox acceptance required."}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print(json.dumps({k:{x:v[x] for x in ("archive_sha256","tree_digest","bytes","file_count")} for k,v in manifest.items() if k in ("api_forward","api_rollback","s4_sidecar")},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sealed-stratex-api-forward-rollback-sidecar
+          path: sealed-stratex-code-package/
+          if-no-files-found: error

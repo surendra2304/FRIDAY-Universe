@@ -1,15 +1,63 @@
-# Review-only sealed Stratex aggregate transport
+# Review-only least-privilege Stratex sealed aggregate sender
 
-This branch is not a deployment. The trading daemon, current Stratex HTTP API and existing Caddy configuration are not changed. No keys are generated or published by this branch. The separate read worker would publish encrypted metadata only to the already forwarded FRIDAY API path. The proxy's upstream HTTP hop can see envelope metadata, never balance or equity plaintext.
+No production keys, services, timers, network calls, or Caddy changes are made
+by this package. Existing Stratex trading API and daemon remain untouched.
 
-## Preconditions for a future approved deployment
+Exact S4 preflight: systemd255 supports OpenFile read-only descriptor passing;
+system Python 3.12.3 has cryptography41.0.7 (no httpx needed). Heartbeat path
+owner uid/gid1000 and mode0644, parent traversable. Do **not** bind a persistent
+file inode or mount the state directory. The oneshot OpenFile setting opens
+the exact path anew each time, passes one named descriptor, and the sender
+rejects any other fd, wrong uid/gid, writable or nonregular fd, foreign path,
+symlink-resolved path or deleted/replaced inode. The whole live project tree is
+inaccessible to the sandboxed DynamicUser. The sender only queries systemd
+MainPID/ActiveState/SubState, which unprivileged metadata preflight verified
+available; there is no os.kill or other signal.
 
-- Verify the exact current S3 API revision and separately paired signed owner worker. Seal the new API release with exact code preimage/rollback; preserve signed owner issuance and all private access gates. No public GET.
-- Verify both host clocks and actual cryptography/httpx dependency versions. No production package installation as a side effect.
-- Generate a unique Ed25519 signer privately on S4 under its dedicated read-service local credential, and a unique X25519 receiver private key on S3 under its receiver credential. Private keys remain on their own hosts; share only the raw public keys by an authenticated operator path. No reuse of owner, control, exchange, FRIDAY, or Stratex service secrets. Set the public-key pins and enable gates only after independently checking key identities and host ownership.
-- Use a separate dedicated unprivileged S4 systemd oneshot service/timer, immutable code directory containing exactly the four files under \`Stratex/ops/sealed_aggregate/\`. The read-only heartbeat path is \`/opt/friday_universe/Stratex/state/daemon_heartbeat.json\`; set its explicit existing heartbeat override and working directory. Credential file mode owner-only. No environment inheritance from trading daemon or HTTP API. Read-only filesystem, no write access to live state, no capabilities, no privilege escalation, dedicated local key, no incoming listener, outbound destination restricted to current TLS FRIDAY endpoint (including necessary DNS resolution) under existing network policy. If this cannot be safely restricted, do not deploy.
-- Verify no secret, body, or amount logging anywhere along the process or HTTP path. The receiver rejects before decrypt on an invalid signer or envelope and accepts only an exact bounded, fresh, replay-fenced stored publication. It never claims an independently observed wallet, currency, demo attestation, account identity, or reconciliation. Its process-local slot expires after 60 seconds and returns unavailable after restart until a new signed receipt is received.
-- Keep receiver default disabled; set \`FRIDAY_STRATEX_SEALED_ENABLED=1\` only after safe pinned recipient key and producer public-key configuration. Producer default disabled; set \`STRATEX_SEALED_AGGREGATE_ENABLED=1\` only after receiver acceptance and explicit authorization. Do not expose a general inbound event or tool endpoint. Verify signed-owner voice read through the exact typed path; unauthenticated voice, non-owner read, signed mixed-action request, expired receipt and disabled mode all remain unavailable. Strict demo wallet path is independent.
-- Rollback: stop only the new isolated sender timer/service, disable receiver, restore exact S3 old API source package, remove only newly added sealed receipt files. Do not stop/restart the Stratex trading daemon or change the original Stratex API or Caddy. In-memory slot disappears on restart; do not persist financial fields.
+Future deployment prerequisites:
 
-The native tests use generated **synthetic test keys**, no real host keys, no network or external providers. Synthetic latency is not a live end-to-end guarantee.
+1. Verify actual source preimages and rollback artifacts. The S3 full API
+   root rollback is the exact active 9b73 revision; separately paired voice
+   worker/UI remain unchanged. New S4 code directory and unit/timer paths
+   must be absent, no overwrite of existing files. Install immutable root-
+   owned read-only code only (publisher.py, stored_aggregate.py,
+   stratex_aggregate_sealed.py) and separately reviewed unit/timer.
+2. Generate dedicated Ed25519 signing private key **on S4 only**, outside
+   trading app tree, owner-root-only mode0600. Generate unique X25519
+   receiver private key **on S3 only** inside its restricted credential
+   store. Transfer only verified raw public keys; never transfer or reuse
+   owner/control/Stratex/exchange secrets. S4 systemd LoadCredential exposes
+   only signer.pem to that isolated DynamicUser. S3 receiver loads its
+   host-local owner-only key path and the identified producer public pin.
+3. S4 uses system Python, stdlib verified TLS hostname and fixed HTTPS
+   destination/path, no HTTP redirects or ambient proxies, no response
+   body/amount logging and no retry. End-to-end encryption preserves
+   confidentiality through the existing public-IP plaintext proxy hop.
+   Default IPAddressDeny=any, IPAddressAllow=localhost; before enabling,
+   verify current DNS/TLS destination and pin only the approved existing
+   FRIDAY edge IP addresses and needed resolver in a separate approved
+   egress drop-in (refresh if routing changes; no wildcard/new public
+   listener). Do not inherit Stratex/FRIDAY service environment or venv.
+4. Validate unit syntax and actual DynamicUser/OpenFile mount-namespace
+   semantics in an approved isolated synthetic fixture before live start.
+   No widening production heartbeat/file permissions. Verify bounded
+   systemd metadata and fresh descriptor path after atomic replacement.
+   If descriptor identity/path is unavailable inside the sandbox, fail
+   closed; do not mount the state tree or run sender with trading uid.
+5. Receiver default disabled unless exact purpose-specific pinned public
+   key, host-local recipient key and explicit enable flag. It accepts
+   only signed encrypted fixed-schema publications, exact timestamp and
+   source metadata, one TTL memory slot, replay/restart fence, no public
+   GET or DB persistence. Read only under existing signed owner typed
+   route. Strict attested demo wallet read remains separate. Sender default
+   disabled; enable only after safe S3 API-only admission/drain agreement,
+   exact rollback, owner proof and synthetic acceptance. Then validate
+   normal/unauthorized/stale paths, sender status and daemon PID unchanged.
+6. Rollback S4 is stop only the new sender timer/service and remove only
+   newly introduced root-owned sidecar paths after verifying ownership.
+   Never signal/restart Stratex.service or Stratex-Daemon.service; no
+   trading and no Caddy changes. Disable S3 receiver and restore exact old
+   API code root by the verified release procedure; no worker changes.
+
+No keys are embedded in code or artifact. CI uses synthetic ephemeral test
+keys and temporary files only. Synthetic latency is not a live guarantee.

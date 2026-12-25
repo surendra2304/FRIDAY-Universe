@@ -1,0 +1,12 @@
+[Unit]
+Description=Review-only isolated Stratex aggregate sender timer
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+Persistent=false
+Unit=stratex-sealed-aggregate.service
+
+[Install]
+WantedBy=timers.target

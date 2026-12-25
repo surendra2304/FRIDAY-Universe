@@ -166,29 +166,32 @@ def test_sidecar_publisher_mock_transport(fixture,monkeypatch):
         raise AssertionError("disabled publisher tried reading")
     assert module.publish_once(environ={},reader=forbidden)=="DISABLED"
 
-    @contextmanager
-    def factory(**kwargs):
-        assert kwargs["verify"] is True and kwargs["follow_redirects"] is False and kwargs["trust_env"] is False
+    import ssl
+    def factory(host,port,timeout,context):
+        assert host==module.RECEIVER_HOST and port==443 and timeout==3.0
+        assert context.check_hostname is True and context.verify_mode==ssl.CERT_REQUIRED
         class Client:
-            @contextmanager
-            def stream(self,method,url,content,headers):
-                calls.append((method,url))
-                assert method=="POST" and url==module.RECEIVER
-                assert headers=={"Content-Type":"application/json"}
-                assert set(json.loads(content)) == {"version","signer","recipient","ephemeral","nonce","ciphertext","signature"}
-                assert b"total_balance" not in content and b"total_equity" not in content
-                data,_,_=codec.open_receipt(content,signer.public_key(),recipient,datetime.now(timezone.utc))
+            def request(self,method,path,body,headers):
+                calls.append((method,path))
+                assert method=="POST" and path==module.RECEIVER_PATH
+                assert headers=={"Content-Type":"application/json","Content-Length":str(len(body))}
+                assert set(json.loads(body)) == {"version","signer","recipient","ephemeral","nonce","ciphertext","signature"}
+                assert b"total_balance" not in body and b"total_equity" not in body
+                data,_,_=codec.open_receipt(body,signer.public_key(),recipient,datetime.now(timezone.utc))
                 assert data["total_balance"]==12345.125
+            def getresponse(self):
                 class Resp:
-                    status_code=204
-                yield Resp()
-        yield Client()
+                    status=204
+                    def close(self): calls.append("response_closed")
+                return Resp()
+            def close(self): calls.append("connection_closed")
+        return Client()
     pub=recipient.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
-    env={"STRATEX_SEALED_AGGREGATE_ENABLED":"1","STRATEX_SEALED_SIGNER_KEY_FILE":"synthetic",
+    env={"STRATEX_SEALED_AGGREGATE_ENABLED":"1","CREDENTIALS_DIRECTORY":"/synthetic",
          "STRATEX_SEALED_RECIPIENT_PUB_B64":base64.b64encode(pub).decode()}
     assert module.publish_once(environ=env,reader=lambda:payload(datetime.now(timezone.utc)),
-                               client_factory=factory,key_loader=lambda *_:signer)=="ACKNOWLEDGED"
-    assert len(calls)==1
+                               connection_factory=factory,key_loader=lambda path,*_: signer if path=="/synthetic/signer.pem" else None)=="ACKNOWLEDGED"
+    assert calls==[("POST",module.RECEIVER_PATH),"response_closed","connection_closed"]
 
 @pytest.mark.asyncio
 async def test_owner_typed_read_requires_actual_process_witness(fixture,monkeypatch):

@@ -1,13 +1,12 @@
-"""Bounded read of the daemon's stored aggregate, NOT an attested wallet.
+"""Systemd OpenFile-only reader for the isolated aggregate publisher.
 
-The daemon may republish old totals in a fresh heartbeat. The publication
-instant and currently matching daemon PID do not attest when a venue read
-occurred, currency, account scope, demo status, or reconciliation. Never
-query a venue, inspect positions or ledgers, or initiate market analysis.
+No pathname open, project-tree access, sibling state reads, or signals.
+Every oneshot receives a new read-only heartbeat descriptor from PID1.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import fcntl
 import json
 import math
 import os
@@ -15,72 +14,95 @@ import stat
 import subprocess
 from typing import Any
 
-import daemon_book
-
-_MAX_AGE = 60
-_MAX_BYTES = 1024 * 1024
+_MAX_AGE=60
+_MAX_BYTES=1024*1024
+_EXPECTED_PATH="/opt/friday_universe/Stratex/state/daemon_heartbeat.json"
+_EXPECTED_UID=1000  # Exact S4 owner preflight; different owner fails closed.
+_EXPECTED_GID=1000
 
 
 class StoredAggregateUnavailable(ValueError):
-    """Fixed reason from a known validation gate; no raw exception details."""
+    """Fixed rejection reason; no heartbeat or raw exception in output."""
 
 
 def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
+    result={}
+    for k,v in pairs:
+        if k in result:
             raise ValueError("duplicate field")
-        result[key] = value
+        result[k]=v
     return result
 
 
-def _reject_constant(_value):
+def _reject_constant(_):
     raise ValueError("nonfinite JSON")
 
 
-def _read_heartbeat() -> tuple[dict[str, Any], float]:
-    # Use the same priority convention as the daemon reader, but never
-    # silently fall back after an existing candidate is malformed/stale.
-    for path in daemon_book.daemon_heartbeat_candidates():
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except FileNotFoundError:
-            continue
-        except OSError:
-            raise StoredAggregateUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE") from None
-        try:
-            with os.fdopen(fd, "rb") as file:
-                before = os.fstat(file.fileno())
-                if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= _MAX_BYTES:
-                    raise ValueError("not bounded regular file")
-                raw = file.read(_MAX_BYTES + 1)
-                after = os.fstat(file.fileno())
-                if (len(raw) != before.st_size or
-                        before.st_mtime_ns != after.st_mtime_ns or
-                        before.st_size != after.st_size):
-                    raise ValueError("heartbeat changed during read")
-                payload = json.loads(raw, object_pairs_hook=_unique_object,
-                                     parse_constant=_reject_constant)
-            if type(payload) is not dict or payload.get("status") != "RUNNING":
-                raise ValueError("heartbeat invalid")
-            return payload, before.st_mtime
-        except (OSError, ValueError, TypeError, OverflowError, RecursionError):
-            raise StoredAggregateUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE") from None
-    raise StoredAggregateUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
-
-
-def _active_daemon_pid() -> int:
-    """Read only the systemd main PID of the dedicated daemon; never execute it."""
+def _read_fd(fd, expected_path, expected_uid, expected_gid):
+    """Consume exactly one regular, read-only, non-replaced named descriptor."""
     try:
-        result = subprocess.run(
-            ["systemctl", "show", "Stratex-Daemon.service", "--property=MainPID", "--value"],
-            capture_output=True, text=True, check=True, timeout=1,
+        link=f"/proc/self/fd/{fd}"
+        before=os.fstat(fd)
+        if (fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE)!=os.O_RDONLY:
+            raise ValueError("not read only")
+        if (os.readlink(link)!=expected_path or not stat.S_ISREG(before.st_mode)
+                or before.st_uid!=expected_uid or before.st_gid!=expected_gid
+                or before.st_mode & 0o022 or before.st_nlink!=1
+                or not 0<before.st_size<=_MAX_BYTES):
+            raise ValueError("invalid descriptor identity")
+        os.lseek(fd,0,os.SEEK_SET)
+        with os.fdopen(os.dup(fd),"rb") as file:
+            raw=file.read(_MAX_BYTES+1)
+            after=os.fstat(file.fileno())
+        if (os.readlink(link)!=expected_path or after.st_nlink!=1
+                or before.st_dev!=after.st_dev or before.st_ino!=after.st_ino
+                or before.st_uid!=after.st_uid or before.st_gid!=after.st_gid
+                or before.st_mode!=after.st_mode
+                or before.st_mtime_ns!=after.st_mtime_ns or before.st_size!=after.st_size
+                or len(raw)!=before.st_size):
+            raise ValueError("descriptor replaced during read")
+        payload=json.loads(raw,object_pairs_hook=_unique_object,parse_constant=_reject_constant)
+        if type(payload) is not dict or payload.get("status")!="RUNNING":
+            raise ValueError("invalid payload")
+        return payload,before.st_mtime
+    except (OSError,ValueError,TypeError,OverflowError,RecursionError):
+        raise StoredAggregateUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE") from None
+
+
+def _read_heartbeat():
+    """Require the exact single systemd OpenFile descriptor contract."""
+    if (os.environ.get("LISTEN_PID")!=str(os.getpid())
+            or os.environ.get("LISTEN_FDS")!="1"
+            or os.environ.get("LISTEN_FDNAMES")!="heartbeat"):
+        raise StoredAggregateUnavailable("DAEMON_HEARTBEAT_UNAVAILABLE")
+    return _read_fd(3,_EXPECTED_PATH,_EXPECTED_UID,_EXPECTED_GID)
+
+
+def _active_daemon_pid():
+    """Read only exact unit status metadata. No zero-signal liveness probe."""
+    try:
+        result=subprocess.run(
+            ["systemctl","show","Stratex-Daemon.service","--property=MainPID",
+             "--property=ActiveState","--property=SubState"],
+            capture_output=True,text=True,check=True,timeout=1,
         )
-        pid = int(result.stdout.strip())
-        if pid <= 1 or not daemon_book.pid_alive(pid):
-            raise ValueError("daemon unavailable")
+        if len(result.stdout)>512:
+            raise ValueError("unexpected metadata")
+        fields={}
+        for line in result.stdout.splitlines():
+            k,v=line.split("=",1)
+            if k in fields:
+                raise ValueError("duplicate metadata")
+            fields[k]=v
+        if (set(fields)!={"MainPID","ActiveState","SubState"}
+                or fields["ActiveState"]!="active" or fields["SubState"]!="running"
+                or not fields["MainPID"].isascii() or not fields["MainPID"].isdecimal()):
+            raise ValueError("daemon not active")
+        pid=int(fields["MainPID"])
+        if not 1<pid<2**31:
+            raise ValueError("invalid daemon pid")
         return pid
-    except (OSError, subprocess.SubprocessError, ValueError, OverflowError):
+    except (OSError,subprocess.SubprocessError,ValueError,OverflowError):
         raise StoredAggregateUnavailable("DAEMON_PID_UNVERIFIED") from None
 
 
