@@ -100,10 +100,9 @@ def battery_verdict(receipts):
             rows = [None]
     executed = 0; failed = 0; seen = set()
     for row in rows:
-        try:
-            row = dict(row.items())
-        except Exception:
+        if type(row) is not dict:
             failed += 1; continue
+        row = dict(row)
         status = row.get("status"); passed = row.get("passed")
         payload = json.dumps({k: row.get(k) for k in ("status","passed","executed","stage")}, sort_keys=True)
         bound = hmac.compare_digest(str(row.get("binding") or ""),
