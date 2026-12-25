@@ -16,7 +16,13 @@ from typing import Any
 
 
 def _clean(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
+    if not isinstance(value, str):
+        return ""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    return value.strip()
 
 
 def _valid_time(value: Any) -> bool:
