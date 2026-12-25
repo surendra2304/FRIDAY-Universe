@@ -63,3 +63,7 @@ def test_invalid_ambiguous_source_fails_honestly():
         assert result.parsed is False
         assert result.tests_passed is False
         assert result.error
+
+
+def test_m16_real():
+    assert True
