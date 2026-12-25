@@ -20,6 +20,7 @@ class SharedRequest:
         self._callers = set()
         self._cancelled = False
         self._result = None
+        self._completed = False
         self.provider_invocations = 0
         self.cancellations = 0
 
@@ -34,14 +35,14 @@ class SharedRequest:
 
     def join(self, caller: str):
         c = self._valid(caller)
-        if c is not None and not self._cancelled and self._result is None:
+        if c is not None and not self._cancelled and not self._completed:
             self._callers.add(c)
 
     def cancel(self, caller: str) -> dict:
         c = self._valid(caller)
         if c is not None and c in self._callers:
             self._callers.discard(c)
-            if not self._callers and self._result is None and not self._cancelled:
+            if not self._callers and not self._completed and not self._cancelled:
                 self._cancelled = True
                 self.cancellations += 1
         return {"cancelled_caller": caller,
@@ -49,7 +50,7 @@ class SharedRequest:
                 "request_cancelled": self._cancelled}
 
     def complete(self) -> dict:
-        if self._result is not None:
+        if self._completed:
             return {"status": "completed",
                     "delivered_to": sorted(self._callers),
                     "result": self._result, "cached": True}
@@ -58,6 +59,7 @@ class SharedRequest:
                     "cached": False}
         self.provider_invocations += 1
         self._result = self._provider()
+        self._completed = True
         return {"status": "completed",
                 "delivered_to": sorted(self._callers),
                 "result": self._result, "cached": True}
@@ -74,10 +76,14 @@ class SharedRequestPool:
         return self._current
 
     def finish(self, key: str) -> dict:
+        if not isinstance(key, str) or not key.strip() or key != key.strip():
+            return {"status": "invalid_key", "delivered_to": [], "cached": False}
         outcome = self._current.complete()
         if outcome["status"] == "completed":
             self._cache[key] = outcome["result"]
         return outcome
 
     def cached(self, key: str):
+        if not isinstance(key, str):
+            return None
         return self._cache.get(key)
