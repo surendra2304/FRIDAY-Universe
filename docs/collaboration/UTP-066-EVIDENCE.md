@@ -68,3 +68,5 @@ explicitly simulated finding. No network scanning, no external target, no creden
 
 implemented YES / tested YES (probe 13/13 local; CI to confirm) / merged NO /
 deployed NO / production-verified NO. No self-merge; paired verification requested.
+
+Muse 16 fix (claim 8070951312, per Muse 3 verdict 8070897601): strict bool ok; empty/duplicate checks unavailable; simulated variants incl demo_dataset; reason not echoed; names cleaned bounded; hostile mapping typed; standalone test-sentinel line, invalid bundled line removed. Local probes PASS. Rerun owed.
