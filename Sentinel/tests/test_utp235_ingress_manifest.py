@@ -45,3 +45,9 @@ def test_m16_manifest_present_must_be_exact_true():
     assert r["status"] == "missing_evidence"
     r = compare_ingress(authorized_routes="a", declared=[{"route": "a", "exposure": "private"}])
     assert "a" not in r["matching"]
+
+
+def test_m16_surrogate_route_not_echoed():
+    r = compare_ingress(authorized_routes=["a"], declared=[{"route": "\ud800", "exposure": "private"}])
+    assert "\ud800" not in str(r)
+    assert r["status"] == "deviations_found"
