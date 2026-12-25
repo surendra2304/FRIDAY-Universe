@@ -14,8 +14,8 @@ POST /v1/friday/command
     Returns the full 10-phase trace so FRIDAY can reason about what CORTEX did.
 
 GET /v1/friday/health_summary
-    Returns a compact operational status: site uptime indicator, active
-    incident count, active agent list, and key performance signals.
+    Returns authorized historical event and loop counts; current uptime,
+    unresolved incident count, and agent execution remain unknown.
 
 GET /v1/friday/priority_leads
     Returns the top 5 highest-scored leads that still require human or
@@ -514,6 +514,13 @@ async def friday_health_summary(
             AuditRecordModel.timestamp <= checked_at,
             AuditRecordModel.action.like("cognitive_loop:%"),
         ), "loops")
+
+    # The two aggregates may come from different read snapshots. An error
+    # count above the encompassing event count cannot be a coherent receipt.
+    # Neither related aggregate is then verified; preserve independent loops.
+    if error_count is not None and total_events_24h is not None and error_count > total_events_24h:
+        logger.warning("Health summary event count pair inconsistent")
+        error_count = total_events_24h = None
 
     return HealthSummary(
         status="ok" if all(v is not None for v in (error_count, total_events_24h, loops_today)) else "degraded",

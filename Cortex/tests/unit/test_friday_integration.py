@@ -506,6 +506,35 @@ def test_friday_health_summary_degraded_with_errors(monkeypatch):
         app.dependency_overrides.clear()
 
 
+def test_friday_health_summary_contradictory_event_pair_preserves_independent_loops(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    mock_db = AsyncMock()
+    mock_db.execute.side_effect = [
+        MagicMock(scalar_one=MagicMock(return_value=5)),
+        MagicMock(scalar_one=MagicMock(return_value=2)),
+        MagicMock(scalar_one=MagicMock(return_value=1)),
+    ]
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        response = client.get("/v1/friday/health_summary")
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["status"] == "degraded"
+        assert body["recent_errors_24h"] is None
+        assert body["total_events_24h"] is None
+        assert body["cognitive_loops_today"] == 1
+        assert body["uptime_indicator"] == "unknown"
+        assert body["active_incidents"] is None
+        assert all(agent["status"] == "unverified" for agent in body["active_agents"])
+        assert mock_db.execute.await_count == 3
+        mock_db.add.assert_not_called()
+        mock_db.commit.assert_not_called()
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_friday_health_summary_requires_friday_auth():
     """Calling health_summary without FRIDAY auth should return 401."""
     # No dependency override → real verify_friday_token fires
