@@ -60,13 +60,19 @@ class AtomicCalibrationStore:
         if cohort is None:
             raise ValueError("cohort and calibrations required")
         # Materialize once (generators included), bounded.
+        raw_rows = []
         try:
-            raw_rows = list(calibrations)
+            for raw in calibrations:
+                raw_rows.append(raw)
+                if len(raw_rows) > MAX_ROWS:
+                    raise ValueError("cohort and calibrations required")
+        except ValueError:
+            raise
         except (KeyboardInterrupt, SystemExit, GeneratorExit):
             raise
         except BaseException:
             raise ValueError("calibrations required") from None
-        if not raw_rows or len(raw_rows) > MAX_ROWS:
+        if not raw_rows:
             raise ValueError("cohort and calibrations required")
         rows = []
         seen_refs = set()
@@ -84,11 +90,11 @@ class AtomicCalibrationStore:
                 raise ValueError("observation_ref required and unique")
             seen_refs.add(ref)
             score = row.get("score")
-            if isinstance(score, bool) or not isinstance(score, (int, float)):
+            if type(score) not in (int, float):
                 raise ValueError("score must be finite")
             try:
                 score = float(score)
-            except OverflowError:
+            except (OverflowError, ValueError, TypeError):
                 raise ValueError("score must be finite") from None
             if not math.isfinite(score):
                 raise ValueError("score must be finite")
@@ -121,7 +127,7 @@ class AtomicCalibrationStore:
                     (evaluation_id, row["observation_ref"], float(row["score"])),
                 )
             self._db.commit()
-        except Exception:
+        except BaseException:
             self._db.rollback()
             raise
         return {"evaluation_id": evaluation_id, "status": "complete",
