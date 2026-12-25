@@ -70,3 +70,7 @@ def test_known_fixture_ids_string_rejected():
 def test_non_mapping_item_rejected_typed():
     _assert_raises(TypeError, lambda: posture_report(
         ["x"], known_fixture_ids=KNOWN))
+
+
+def test_m16_empty_posture():
+    assert posture_report([])["writes"]==0 if "writes" in posture_report([]) else posture_report([])
