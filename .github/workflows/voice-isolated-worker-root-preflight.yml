@@ -1,0 +1,75 @@
+name: Exact isolated voice worker root and quarantine rollback review
+on:
+  push:
+    branches: [dot/voice-isolated-worker-root-preflight-20261225]
+permissions:
+  contents: read
+jobs:
+  exact-worker-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 2221cb8dd3c200e7b539904384f7d2e2f3ccc999
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Exact candidate and runtime SDK; signed reader and device actions default off
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: 'off'
+          FRIDAY_REFLEX_ENABLED: 'false'
+          FRIDAY_SELF_REPAIR_ENABLED: 'false'
+          FRIDAY_PROACTIVE_ENABLED: 'false'
+          FRIDAY_VOICE_SIGNED_READER_ENABLED: '0'
+          FRIDAY_VOICE_DEVICE_ACTION_ENABLED: '0'
+        run: |
+          test "$(git rev-parse HEAD)" = "2221cb8dd3c200e7b539904384f7d2e2f3ccc999"
+          python -m pip install -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_unverified_call_privacy.py tests/test_owner_voice_reader.py tests/test_voice_content_free_diagnostics.py tests/test_voice_casual_greeting_language.py tests/test_voice_language_profiles.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_voice_warm_pool.py tests/test_livekit_scoped_action_worker.py
+  sealed-worker-root:
+    needs: [exact-worker-contracts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a1c796497bc36caf1c7b0af9c5db7d5c96780b17
+          path: active-review
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 41bf57048bc2ce05bcc7635a9206c5c1b31b781d
+          path: rollback-review
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e
+          path: api-review
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Exact source roots, synthetic separation gates and immutable archive sealing
+        run: |
+          test "$(git rev-parse HEAD^)" = "2221cb8dd3c200e7b539904384f7d2e2f3ccc999"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/voice-isolated-worker-root-preflight.yml' 'FRIDAY/scripts/isolated_worker_release.py' 'FRIDAY/scripts/test_isolated_worker_release.py' | sort)"
+          python FRIDAY/scripts/test_isolated_worker_release.py -v
+          python FRIDAY/scripts/isolated_worker_release.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/active-review" "$GITHUB_WORKSPACE/rollback-review" "$GITHUB_WORKSPACE/api-review" "$RUNNER_TEMP/isolated-worker-review"
+          python -m json.tool "$RUNNER_TEMP/isolated-worker-review/worker-isolated-release-plan.json" >/dev/null
+          sha256sum "$RUNNER_TEMP/isolated-worker-review/"*.zip "$RUNNER_TEMP/isolated-worker-review/worker-isolated-release-plan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-isolated-worker-root-and-quarantine-rollback
+          path: ${{ runner.temp }}/isolated-worker-review/
+          if-no-files-found: error
+          retention-days: 7
