@@ -75,7 +75,7 @@ def _preview_one(
     content = record.get("content")
     content_hash = record.get("content_hash")
     if isinstance(content, str) and isinstance(content_hash, str):
-        actual = hashlib.sha256(content.strip().encode("utf-8")).hexdigest()
+        actual = hashlib.sha256(content.strip().encode("utf-8", "surrogatepass")).hexdigest()
         if actual != content_hash:
             return FixturePreview(
                 fixture_id=fixture_id,
@@ -92,7 +92,7 @@ def _preview_one(
         if isinstance(provenance, Mapping)
         else None
     )
-    if not isinstance(signature, str) or not signature:
+    if not isinstance(signature, str) or not signature.strip() or signature!=signature.strip():
         return FixturePreview(
             fixture_id=fixture_id,
             needs_repair=True,
