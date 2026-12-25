@@ -1,7 +1,7 @@
 name: Exact API and quarantined worker separated release preflight
 on:
   push:
-    branches: [dot/friday-futuris-horizon-release-20261224]
+    branches: [dot/friday-contact-latency-release-20261225]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a8d4699ba7aa853d34d75eb67fd0917bf4da6f13
+          ref: b360cd109316fcddf53676c6d0a8662d0431b1d2
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -29,9 +29,9 @@ jobs:
           FRIDAY_FULL_ACCESS_MODE: "false"
           FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
         run: |
-          test "$(git rev-parse HEAD)" = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
+          test "$(git rev-parse HEAD)" = "b360cd109316fcddf53676c6d0a8662d0431b1d2"
           python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
-          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_futuris_owner_read_identity.py tests/test_contact_ingress.py tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_sources_are_actual_stored_references tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_unverified_span_not_presented_as_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_completed_and_resolution_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_inconsistent_forecast_is_unavailable
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_futuris_owner_read_identity.py tests/test_contact_ingress.py tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_sources_are_actual_stored_references tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_unverified_span_not_presented_as_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_completed_and_resolution_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_inconsistent_forecast_is_unavailable tests/test_memora_interaction_partial_receipts.py
           python -m pytest --noconftest -q --disable-socket --allow-unix-socket tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
 
   worker-privacy-drain:
@@ -81,7 +81,11 @@ jobs:
           python-version: '3.11'
       - name: Pure separation contract tests and exact archive sealing
         run: |
-          test "$(git rev-parse HEAD^)" = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
+          test "$(git rev-parse HEAD^)" = "1ea56edcb877d2092f2c7736485f4463f9072845"
+          test "$(git rev-parse HEAD^^)" = "b360cd109316fcddf53676c6d0a8662d0431b1d2"
+          git merge-base --is-ancestor b360cd109316fcddf53676c6d0a8662d0431b1d2 HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/worker-separated-release-preflight.yml"
+          test "$(git diff --name-only b360cd109316fcddf53676c6d0a8662d0431b1d2 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/worker-separated-release-preflight.yml' 'FRIDAY/scripts/release_worker_separation.py' | sort)"
           python FRIDAY/scripts/test_release_worker_separation.py -v
           python FRIDAY/scripts/release_worker_separation.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/worker-review" "$RUNNER_TEMP/separated-review"
           python -m json.tool "$RUNNER_TEMP/separated-review/release-plan.json" >/dev/null
