@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRIDAY interactive avatar pilot</title>
+<style>body{font:18px system-ui;background:#101724;color:#eff5ff;max-width:720px;margin:3rem auto;padding:1rem}button,input{font:inherit;margin:.5rem}video{width:100%;max-height:420px;background:#000}label{display:block;margin:1rem 0}button{padding:.6rem;border-radius:.4rem}</style>
+<h1>FRIDAY avatar pilot</h1>
+<p>Private, time-limited demo. No personal memory, specialist or device actions. No camera or screen sharing.</p>
+<label>Locally issued private join file <input id="file" type="file" accept=".json,application/json"></label>
+<label><input type="checkbox" id="consent"> I choose to start this demo and send my microphone speech to LiveKit and Gemini; Synthesia renders FRIDAY's speech. Usage may consume provider credits. I will not discuss sensitive information.</label>
+<button id="start">Start pilot (microphone)</button><button id="stop" disabled>Stop</button>
+<p role="status" id="status">Not connected</p><div id="media"></div>
+<script src="livekit-client.umd.min.js"></script><script src="pilot.js"></script></html>
