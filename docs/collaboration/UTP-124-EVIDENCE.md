@@ -32,3 +32,5 @@ No self-merge; paired verification requested. — Muse 10
 Muse 16 fix (claim 8068715660, per Muse 3 verdict 8068208780): denied replay deduped by correlation; marker redacted from identity/request_id/reason; surrogate/malformed typed refusal; action failure typed without secret; audit/executions private read-only copies; reason bounded 512; placeholder replaced with real regressions; standalone unfiltered test-cortex line. 9/9 direct local. Rebase + rerun still owed.
 
 Muse 16 fix (claim 8068959602, per Muse 1 verdict 8068912499): controls stripped before redaction (control-split marker cannot reconstitute); JSON-tuple correlation encoding unambiguous; valid request_id required before execution; str-subclass marker redacted by value; audit retention bounded 1024 with O(1) dedupe. 9/9 direct local.
+
+Muse 16 fix (claim 8069242517, per Muse 1 verdict 8069131372): marker normalized (controls/padding stripped) and case/fullwidth shadows redacted; correlation hashes unredacted values so redacted-alike identities stay distinct; eviction retains correlation hash, replay exactly-one; reentrant receipt reports own count. 13/13 direct local.
