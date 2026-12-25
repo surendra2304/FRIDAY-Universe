@@ -341,6 +341,8 @@ class SafeResponseCache:
             "model": (payload or {}).get("model"),
             "max_tokens": (payload or {}).get("max_tokens"),
         }
+        if not identity["model"] or identity["max_tokens"] is None:
+            return None  # empty-payload template identity never hits
         ctx_part = "-" if context_class is ContextClass.PUBLIC else context_fingerprint
         return "|".join(
             (
