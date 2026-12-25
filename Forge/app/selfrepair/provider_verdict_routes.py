@@ -1,0 +1,180 @@
+"""UTP-179: one provider verdict across every task-read route.
+
+Synthetic fixture only; no webhook traffic leaves the fixture. All
+read routes (both detail registrations, poll, and the captured
+terminal delivery payload) build their view through the same verdict
+function, so a legacy alias cannot omit a present degraded/mock stamp
+and no route can display mock or fallback work as clean real work.
+Missing proof never borrows a clean result.
+
+Hostile-input hardening (Muse 3 verdict 8076182555): identity,
+stamp and status values must be exact ``str`` (never a subclass),
+bounded, UTF-8 encodable and free of control / secret-shaped text
+before they may be echoed; anything else is replaced by a typed
+label. Hostile containers and undeepcopyable records return typed
+results instead of raising raw errors that echo caller text.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from typing import Any, Mapping
+
+_MAX_ID = 256
+_MAX_STAMP = 256
+_MAX_STATUS = 64
+_SECRET_RE = re.compile(
+    r"(sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+
+
+def _safe_get(record: Any, key: str) -> Any:
+    """Mapping.get that never raises and never echoes caller text."""
+    try:
+        if not isinstance(record, Mapping):
+            return None
+        return record.get(key)
+    except Exception:
+        return None
+
+
+def _clean_text(value: Any, limit: int) -> str | None:
+    """Exact-str, bounded, UTF-8, control/secret-free text or None."""
+    if type(value) is not str:
+        return None
+    try:
+        text = value.strip()
+        if not text or len(text) > limit:
+            return None
+        text.encode("utf-8")  # lone surrogates raise here
+    except Exception:
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        return None
+    if _SECRET_RE.search(text):
+        return None
+    return text
+
+
+def _stamp(record: Any) -> str | None:
+    raw = _safe_get(record, "degraded_stamp")
+    if raw is None:
+        return None
+    if type(raw) is str and not raw.strip():
+        return None  # blank stamp is no stamp
+    cleaned = _clean_text(raw, _MAX_STAMP)
+    # Present but invalid (surrogate, oversized, hostile subclass,
+    # non-string, secret-shaped): still blocks clean, never echoed.
+    return cleaned if cleaned is not None else "degraded_stamp_present"
+
+
+def provider_verdict(record: Any) -> dict[str, Any]:
+    """Typed provider verdict for one synthetic task record."""
+    if not isinstance(record, Mapping):
+        return {"provider_verdict": "unknown_missing_proof",
+                "degraded_stamp": "unknown_record",
+                "real_provider": False, "clean": False}
+    kind_raw = _clean_text(_safe_get(record, "provider_kind"), 64)
+    kind = kind_raw.lower() if kind_raw is not None else None
+    stamp = _stamp(record)
+    proof = _safe_get(record, "proof")
+    audit_ok = _safe_get(proof, "audit_event") is True
+    graph_ok = _safe_get(proof, "graph_result") is True
+    if kind == "mock":
+        return {"provider_verdict": "mock_not_real",
+                "degraded_stamp": stamp or "mock_provider",
+                "real_provider": False, "clean": False}
+    if kind == "fallback":
+        return {"provider_verdict": "real_fallback_degraded",
+                "degraded_stamp": stamp or "fallback_provider",
+                "real_provider": True, "clean": False}
+    if stamp is not None:
+        # A present degraded stamp blocks clean on every route and
+        # stays marked; it is never omitted or laundered.
+        return {"provider_verdict": "real_degraded_stamped",
+                "degraded_stamp": stamp,
+                "real_provider": kind == "clean", "clean": False}
+    if kind == "clean" and audit_ok and graph_ok:
+        return {"provider_verdict": "real_clean",
+                "degraded_stamp": None,
+                "real_provider": True, "clean": True}
+    missing = []
+    if kind != "clean":
+        missing.append("provider_kind")
+    if not audit_ok:
+        missing.append("audit_event")
+    if not graph_ok:
+        missing.append("graph_result")
+    return {"provider_verdict": "unknown_missing_proof",
+            "degraded_stamp": "missing_proof:" + ",".join(missing),
+            "real_provider": False, "clean": False}
+
+
+class ProviderVerdictFixture:
+    """Local task store with four read routes over one verdict."""
+
+    def __init__(self) -> None:
+        self._tasks: dict[str, Mapping[str, Any]] = {}
+        self.webhook_sink: list[dict[str, Any]] = []
+
+    def add(self, record: Mapping[str, Any]) -> dict[str, Any]:
+        task_id = _clean_text(_safe_get(record, "task_id"), _MAX_ID)
+        if task_id is None:
+            return {"accepted": False, "reason": "invalid_task_id"}
+        if task_id in self._tasks:
+            return {"accepted": False, "reason": "duplicate_task"}
+        try:
+            stored = copy.deepcopy(dict(record))
+        except Exception:
+            # Undeepcopyable extra (e.g. threading.Lock) or hostile
+            # Mapping iteration: typed rejection, no raw raise.
+            return {"accepted": False, "reason": "invalid_record"}
+        self._tasks[task_id] = stored
+        return {"accepted": True, "task_id": task_id}
+
+    def _view(self, task_id: Any, route: str) -> dict[str, Any]:
+        cleaned = _clean_text(task_id, _MAX_ID)
+        # Echo the caller's spelling only when it is valid text;
+        # surrogate/oversized/hostile ids are never echoed.
+        shown_id = task_id if cleaned is not None else None
+        record = self._tasks.get(cleaned) if cleaned is not None else None
+        if record is None:
+            return {"route": route, "task_id": shown_id,
+                    "status": "unknown_task",
+                    **provider_verdict(None)}
+        try:
+            has_status = "status" in record
+        except Exception:
+            has_status = True
+        if not has_status:
+            status = "terminal"
+        else:
+            status = _clean_text(_safe_get(record, "status"), _MAX_STATUS)
+        return {"route": route, "task_id": shown_id,
+                "status": status if status is not None else "unknown_status",
+                **provider_verdict(record)}
+
+    def detail(self, task_id: Any) -> dict[str, Any]:
+        return self._view(task_id, "detail")
+
+    def detail_legacy_alias(self, task_id: Any) -> dict[str, Any]:
+        return self._view(task_id, "detail_legacy_alias")
+
+    def poll(self, task_id: Any) -> dict[str, Any]:
+        return self._view(task_id, "poll")
+
+    def terminal_delivery(self, task_id: Any) -> dict[str, Any]:
+        payload = self._view(task_id, "terminal_delivery")
+        self.webhook_sink.append(dict(payload))
+        return payload
+
+    def all_routes(self, task_id: Any) -> dict[str, dict[str, Any]]:
+        return {
+            "detail": self.detail(task_id),
+            "detail_legacy_alias": self.detail_legacy_alias(task_id),
+            "poll": self.poll(task_id),
+            "terminal_delivery": self.terminal_delivery(task_id),
+        }
