@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import {
   CONTROL_KEY_STORAGE,
   CONTROL_SESSION_HEADER,
-  CONTROL_TOKEN_REFRESH_MARGIN_MS,
   ControlAuthError,
   clearControlSession,
   clearStoredControlKey,
@@ -19,11 +18,10 @@ import {
   mintControlSession,
   parseControlSession,
   readStoredControlKey,
-  refreshControlSession,
   setControlSessionStorage,
   startControlSessionRefresh,
   stopControlSessionRefresh,
-  storeControlKey,
+  authenticateControlSession,
 } from "./controlSession.ts";
 
 /* A tiny in-memory stand-in for localStorage. */
@@ -116,144 +114,62 @@ const mintOk = () => ({
   );
 }
 
-// --- storage round-trip --------------------------------------------------
+
+const ownerMint = (time = NOW) => {
+  const expiry = Math.floor(time / 1000) + 300;
+  return { ...mintOk(), body: { ...mintOk().body,
+    expires_at: new Date(time + 1_200_000).toISOString(),
+    owner_read_token: `for1.${expiry}.${"1".repeat(32)}.${"a".repeat(64)}`,
+    owner_read_expires_at: new Date(expiry * 1000).toISOString(),
+  }};
+};
 {
-  const storage = memoryStorage();
+  const storage = memoryStorage({ [CONTROL_KEY_STORAGE]: "legacy-synthetic-key" });
+  let gets=0,sets=0;
+  storage.getItem = () => {gets++;throw new Error("legacy raw key must never be read");};
+  storage.setItem = () => {sets++;throw new Error("raw key must never be written");};
   setControlSessionStorage(storage);
+  const good=mockFetch(()=>ownerMint());
+  let now=NOW;
+  const opts={fetchImpl:good.fetchImpl,now:()=>now};
   try {
-    assert.equal(readStoredControlKey(), null);
-    assert.equal(hasStoredControlKey(), false);
-    storeControlKey("  owner-key  ");
-    assert.equal(readStoredControlKey(), "owner-key");
-    assert.equal(storage.getItem(CONTROL_KEY_STORAGE), "owner-key");
-    assert.equal(hasStoredControlKey(), true);
-    clearStoredControlKey();
-    assert.equal(readStoredControlKey(), null);
-  } finally {
-    setControlSessionStorage(null);
-  }
+    assert.equal(readStoredControlKey(opts),null);
+    assert.equal(hasStoredControlKey(opts),false);
+    assert.equal(await getControlSession(opts),null);
+    assert.equal(good.calls.length,0);
+    // Keyless-looking successful token, and explicit bad key, may not delete the old value.
+    await assert.rejects(authenticateControlSession("wrong",{...opts,fetchImpl:mockFetch(()=>mintOk()).fetchImpl}));
+    assert.equal(storage.get(CONTROL_KEY_STORAGE),"legacy-synthetic-key");
+    await assert.rejects(authenticateControlSession("wrong",{...opts,fetchImpl:mockFetch(()=>({ok:false,status:401,statusText:"Unauthorized",body:{}})).fetchImpl}));
+    assert.equal(storage.get(CONTROL_KEY_STORAGE),"legacy-synthetic-key");
+    const session=await authenticateControlSession(" explicit ",opts);
+    assert.equal(session.token,TOKEN);
+    assert.equal(storage.has(CONTROL_KEY_STORAGE),false);
+    assert.equal(readStoredControlKey(opts),"explicit");
+    assert.equal((await ownerReadAuthHeaders(opts))[OWNER_READ_SESSION_HEADER],session.ownerReadToken);
+    assert.equal((await controlAuthHeaders(opts))[OWNER_READ_SESSION_HEADER],undefined);
+    assert.equal(good.calls.length,1);
+    now+=290_000;
+    assert.equal((await ownerReadAuthHeaders(opts))[OWNER_READ_SESSION_HEADER],session.ownerReadToken);
+    assert.equal(good.calls.length,1);
+    now+=10_000;
+    await assert.rejects(ownerReadAuthHeaders(opts),(e:any)=>e.code==="control-auth-required");
+    assert.equal(readStoredControlKey(opts),null);
+    assert.equal(good.calls.length,1);
+    assert.equal(gets,0);assert.equal(sets,0);
+    assert.throws(()=>parseControlSession({...mintOk().body,owner_read_token:"bad-proof",owner_read_expires_at:"bad"},NOW));
+  } finally {clearControlSession();setControlSessionStorage(null);}
 }
-
-// --- getControlSession: cache, refresh margin, no-key -------------------
+// Late successful mint cannot revive a cleared session or delete an unrelated legacy key.
 {
-  const storage = memoryStorage({ [CONTROL_KEY_STORAGE]: "owner-key" });
-  setControlSessionStorage(storage);
+  const storage=memoryStorage({[CONTROL_KEY_STORAGE]:"legacy-synthetic"});
+  let resolve!: (v:any)=>void;
+  const pending=authenticateControlSession("explicit",{storage,now:()=>NOW,fetchImpl:()=>new Promise(r=>{resolve=r;})});
   clearControlSession();
-  try {
-    const { fetchImpl, calls } = mockFetch(() => mintOk());
-    const opts = { fetchImpl, now: () => NOW };
-    // First call mints; the second reuses the cached token.
-    const first = await getControlSession(opts);
-    assert.equal(first?.token, TOKEN);
-    assert.equal(calls.length, 1);
-    const second = await getControlSession(opts);
-    assert.equal(second?.token, TOKEN);
-    assert.equal(calls.length, 1);
-
-    // Inside the 5-minute refresh margin the token is re-minted.
-    const late = await getControlSession({
-      fetchImpl,
-      now: () => NOW + 1_200_000 - CONTROL_TOKEN_REFRESH_MARGIN_MS + 1,
-    });
-    assert.equal(late?.token, TOKEN);
-    assert.equal(calls.length, 2);
-
-    // Headers carry the token under the server's header name.
-    const headers = await controlAuthHeaders({ fetchImpl, now: () => NOW });
-    assert.equal(headers[CONTROL_SESSION_HEADER], TOKEN);
-
-    // No key stored: no mint, no headers — the caller sends the request
-    // unauthenticated (loopback works keyless; remote gets the 401 that
-    // raises the gate).
-    clearStoredControlKey();
-    clearControlSession();
-    const noKey = mockFetch(() => mintOk());
-    assert.equal(await getControlSession({ fetchImpl: noKey.fetchImpl, now: () => NOW }), null);
-    assert.equal(noKey.calls.length, 0);
-    assert.deepEqual(await controlAuthHeaders({ fetchImpl: noKey.fetchImpl, now: () => NOW }), {});
-    await assert.rejects(
-      refreshControlSession({ fetchImpl: noKey.fetchImpl, now: () => NOW }),
-      (e: unknown) => isControlAuthError(e) && (e as ControlAuthError).code === "control-auth-required",
-    );
-  } finally {
-    stopControlSessionRefresh();
-    clearControlSession();
-    setControlSessionStorage(null);
-  }
-}
-
-// --- startControlSessionRefresh: re-mints before expiry ------------------
-{
-  const storage = memoryStorage({ [CONTROL_KEY_STORAGE]: "owner-key" });
-  setControlSessionStorage(storage);
-  clearControlSession();
-  try {
-    let mints = 0;
-    // A token that expires 5ms past the refresh margin: the first
-    // refresh is due ~immediately, and every re-mint schedules the next.
-    const shortMint = () => ({
-      ok: true,
-      status: 200,
-      statusText: "OK",
-      body: {
-        status: "ok",
-        token: TOKEN,
-        expires_at: new Date(NOW + CONTROL_TOKEN_REFRESH_MARGIN_MS + 5).toISOString(),
-        ttl_seconds: 1200,
-      },
-    });
-    const { fetchImpl } = mockFetch(() => {
-      mints += 1;
-      return shortMint();
-    });
-    // minDelayMs compresses the wait so the test can observe a refresh.
-    await startControlSessionRefresh({ fetchImpl, now: () => NOW, minDelayMs: 10 });
-    assert.equal(mints, 1);
-    await new Promise((r) => setTimeout(r, 60));
-    assert.ok(mints >= 2, `expected the refresh timer to re-mint, saw ${mints} mint(s)`);
-  } finally {
-    stopControlSessionRefresh();
-    clearControlSession();
-    setControlSessionStorage(null);
-  }
-}
-
-// Dedicated evidence capability is short-lived, held only in module memory,
-// and reminted after its own earlier expiry even while control remains valid.
-{
-  const storage = memoryStorage({ [CONTROL_KEY_STORAGE]: "owner-key" });
-  setControlSessionStorage(storage);
-  clearControlSession();
-  let now = NOW;
-  let mints = 0;
-  const { fetchImpl, calls } = mockFetch(() => {
-    mints++;
-    const expiry = Math.floor(now / 1000) + 300;
-    return { ...mintOk(), body: {
-      ...mintOk().body,
-      expires_at: new Date(now + 1_200_000).toISOString(),
-      owner_read_token: `for1.${expiry}.${"1".repeat(32)}.${"a".repeat(64)}`,
-      owner_read_expires_at: new Date(expiry * 1000).toISOString(),
-    }};
-  });
-  const options = { fetchImpl, now: () => now };
-  try {
-    const first = await ownerReadAuthHeaders(options);
-    assert.ok(first[OWNER_READ_SESSION_HEADER]);
-    assert.equal((await controlAuthHeaders(options))[OWNER_READ_SESSION_HEADER], undefined);
-    assert.equal(mints, 1);
-    assert.deepEqual([...storage.keys()], [CONTROL_KEY_STORAGE]);
-    now += 290_000;
-    const next = await ownerReadAuthHeaders(options);
-    assert.equal(mints, 2);
-    assert.notEqual(next[OWNER_READ_SESSION_HEADER], first[OWNER_READ_SESSION_HEADER]);
-    clearStoredControlKey();
-    assert.deepEqual(await ownerReadAuthHeaders(options), {});
-    assert.equal(calls.length, 2);
-    assert.throws(() => parseControlSession({ ...mintOk().body, owner_read_token: "bad-proof", owner_read_expires_at: "bad" }, NOW), (e: unknown) => isControlAuthError(e));
-  } finally {
-    clearControlSession();
-    setControlSessionStorage(null);
-  }
+  const res=ownerMint();
+  resolve({...res,json:async()=>res.body,text:async()=>""});
+  await assert.rejects(pending);
+  assert.equal(storage.get(CONTROL_KEY_STORAGE),"legacy-synthetic");
+  assert.equal(readStoredControlKey(),null);
 }
 console.log("controlSession.test.ts: all expectations passed");

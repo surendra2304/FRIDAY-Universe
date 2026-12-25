@@ -1,0 +1,33 @@
+name: FRIDAY UI volatile owner session review
+on:
+  push:
+    branches: [dot/friday-ui-volatile-owner-session-20261225]
+permissions:
+  contents: read
+jobs:
+  ui-owner-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: FRIDAY/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: |
+          node lib/controlSession.test.ts
+          node lib/wire.test.ts
+          node lib/historyPrivacy.test.ts
+          node lib/privateSurfaces.test.ts
+      - run: npm run build
+      - name: Test actual exported browser flow using synthetic keys
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory out >/tmp/friday-synthetic-ui-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/auth-browser.mjs

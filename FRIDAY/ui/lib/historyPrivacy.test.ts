@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fetchHistory, sendChat } from "./wire.ts";
-import { setControlSessionStorage, storeControlKey, clearStoredControlKey } from "./controlSession.ts";
+import { setControlSessionStorage, authenticateControlSession, clearStoredControlKey } from "./controlSession.ts";
 
 const storage = new Map<string,string>();
 setControlSessionStorage({
@@ -14,13 +14,17 @@ let calls: { url:string; init?:RequestInit }[] = [];
 let status = 200;
 Object.defineProperty(globalThis,"window",{ configurable:true,value:{location:{origin:"https://friday.invalid",search:"?api=https://foreign.invalid"}}});
 globalThis.fetch = (async (url, init) => {
+  if(String(url)==="/api/control/session"){
+    const expiry=Math.floor(Date.now()/1000)+300;
+    return new Response(JSON.stringify({token:"fcs1.1.a",expires_at:new Date(Date.now()+1200000).toISOString(),owner_read_token:`for1.${expiry}.${"1".repeat(32)}.${"a".repeat(64)}`,owner_read_expires_at:new Date(expiry*1000).toISOString()}));
+  }
   calls.push({url:String(url),init});
   return new Response(JSON.stringify({entries:[{id:"synthetic"}]}),{status});
 }) as typeof fetch;
 try {
   await assert.rejects(fetchHistory(5), (e:any) => e.code === "control-auth-required");
   assert.equal(calls.length,0);
-  storeControlKey("synthetic-owner-key");
+  await authenticateControlSession("synthetic-owner-key");
   const r = await fetchHistory(5);
   assert.equal(r.length,1);
   assert.equal(calls.length,1);
@@ -39,6 +43,8 @@ try {
   await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-auth-required");
   assert.equal(calls.length,2); // no key or message sent to ?api= foreign origin
   window.location.search="";
+  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-auth-required");
+  await authenticateControlSession("synthetic-owner-key");
   await sendChat(recall);
   assert.equal(calls.length,3);
   assert.equal(calls[2].url,"/api/chat");

@@ -28,10 +28,8 @@
 import {
   ControlAuthError,
   controlAuthHeaders,
-  controlSessionHeaders,
   ownerReadAuthHeaders,
-  hasStoredControlKey,
-  refreshControlSession,
+  clearControlSession,
   readStoredControlKey,
 } from "./controlSession.ts";
 
@@ -258,13 +256,16 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
     "Content-Type": "application/json",
     ...((init?.headers as Record<string, string> | undefined) ?? {}),
   };
-  const scopedOwnerChat = opts?.ownerRead === true && path === "/api/chat" && (typeof window === "undefined" || apiBase() === window.location.origin);
+  const scopedOwnerChat = opts?.ownerRead === true && path === "/api/chat";
+  if (opts?.auth && (typeof window !== "undefined" && apiBase() !== window.location.origin)) {
+    throw new ControlAuthError("control-auth-required", "Authenticated requests require the original same-origin FRIDAY site.");
+  }
   const call = (headers: Record<string, string>) => {
     if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-    return abortAware(fetch(scopedOwnerChat ? path : `${apiBase()}${path}`, {
+    return abortAware(fetch(opts?.auth ? path : `${apiBase()}${path}`, {
       cache: "no-store",
       ...init,
-      ...(scopedOwnerChat ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } as const : {}),
+      ...(opts?.auth ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } as const : {}),
       headers,
     }), init?.signal);
   };
@@ -273,33 +274,18 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
     if (!res.ok) await throwForBadResponse(res);
     return (await res.json()) as T;
   }
-  /* Authenticated call (TASK-FRD-038): attach the fcs1 session when
-     this browser holds the owner key; without a key the request goes
-     out bare, exactly as before. */
+  // Never re-mint or resubmit after authorization failure. The owner can
+  // explicitly reconnect; repeating a request could duplicate an action.
   if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-  const first = await call({ ...baseHeaders, ...(await abortAware(scopedOwnerChat ? ownerReadAuthHeaders() : controlAuthHeaders(), init?.signal)) });
+  const auth = await abortAware(scopedOwnerChat ? ownerReadAuthHeaders() : controlAuthHeaders(), init?.signal);
+  const first = await call({ ...baseHeaders, ...auth });
   if (first.ok) return (await first.json()) as T;
-  if (first.status !== 401) await throwForBadResponse(first);
-  if (!hasStoredControlKey()) {
-    throw new ControlAuthError(
-      "control-auth-required",
-      "FRIDAY needs the owner key in this browser before it can answer — paste it once and the chat reconnects.",
-    );
+  if (first.status === 401 || first.status === 403) {
+    clearControlSession();
+    throw new ControlAuthError(Object.keys(auth).length ? "control-key-rejected" : "control-auth-required",
+      "Owner authorization is required. Enter the current key and retry explicitly.");
   }
-  /* One refresh-and-retry: the cached token may predate a key rotation
-     or a server restart. A second 401 means the stored key itself is
-     refused, not a stale token. */
-  if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
-  const fresh = await abortAware(refreshControlSession(), init?.signal);
-  const retry = await call({ ...baseHeaders, ...controlSessionHeaders(fresh, scopedOwnerChat) });
-  if (retry.ok) return (await retry.json()) as T;
-  if (retry.status === 401) {
-    throw new ControlAuthError(
-      "control-key-rejected",
-      "The stored owner key was rejected — it may have rotated on the server. Paste the current key.",
-    );
-  }
-  return throwForBadResponse(retry);
+  return throwForBadResponse(first);
 }
 
 /* ---------------------------------------------------------------- calls */
@@ -323,7 +309,8 @@ export async function sendChat(message: string, externalSignal?: AbortSignal): P
     if (recallCandidate && typeof window !== "undefined" && apiBase() !== window.location.origin) {
       throw new ControlAuthError("control-auth-required", "Exact retained history requires the original same-origin FRIDAY chat.");
     }
-    if (recallCandidate && key && typeof window !== "undefined") {
+    if (recallCandidate && !key) throw new ControlAuthError("control-auth-required","Exact retained history requires explicit owner verification.");
+    if (recallCandidate && key) {
       const res = await abortAware(fetch("/api/chat", {
         method: "POST",
         body: JSON.stringify({ message }),
@@ -335,6 +322,7 @@ export async function sendChat(message: string, externalSignal?: AbortSignal): P
         redirect: "error",
       }), controller.signal);
       if (res.status === 401 || res.status === 403) {
+    clearControlSession();
         throw new ControlAuthError("control-key-rejected", "The owner key is required for exact retained chat history.");
       }
       if (!res.ok) await throwForBadResponse(res);
@@ -372,6 +360,7 @@ export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
     redirect: "error",
   });
   if (res.status === 401 || res.status === 403) {
+    clearControlSession();
     throw new ControlAuthError("control-key-rejected", "The owner key was rejected for private history.");
   }
   if (!res.ok) await throwForBadResponse(res);
@@ -422,6 +411,10 @@ async function privateOwnerJson<T>(
     headers: { ...extra, "X-FRIDAY-API-Key": key },
     cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error",
   });
+  if (res.status === 401 || res.status === 403) {
+    clearControlSession();
+    throw new ControlAuthError("control-key-rejected", "Owner authorization was rejected.");
+  }
   if (!res.ok) await throwForBadResponse(res);
   return await res.json() as T;
 }

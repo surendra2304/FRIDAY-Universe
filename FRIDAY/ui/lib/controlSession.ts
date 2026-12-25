@@ -1,50 +1,16 @@
-/* ================================================================
-   controlSession.ts — the D-023 credential flow for the Halo
-   console (TASK-FRD-038 checkpoint 2).
-
-   The problem (diagnosis, checkpoint 1): POST /api/chat is gated
-   by _require_control_access since TASK-VAL-007, and the gate
-   demands the control API key or a valid fcs1 session token from
-   every remote caller — but the Halo console sent neither, so its
-   chat answers 401 from any browser that is not on the server
-   itself. The gate must NOT be stripped (VAL-005 F2); the console
-   must present a credential instead.
-
-   The flow, exactly as the D-023 design and the legacy console
-   (FRIDAY/src/friday/api/app.js) do it:
-
-     owner pastes the key once  ->  stored in this browser only
-     (localStorage, never sent anywhere except the mint call)
-     -> GET /api/control/session with x-friday-api-key
-     -> 20-minute HMAC fcs1 token, cached here
-     -> X-FRIDAY-Control-Token on chat calls
-     -> refresh 5 minutes before the TTL elapses, and retry once
-        on a 401 with a freshly minted token.
-
-   The key leaves the browser only for same-origin mint and private
-   history/export requests; the token rides on ordinary chat calls. No key is ever logged, rendered, or committed.
-
-   This module is window-independent except for storage: fetch,
-   storage, base URL and clock are all injectable, so it runs under
-   plain Node (controlSession.test.ts) as well as in the browser.
-   ================================================================ */
-
 export const CONTROL_SESSION_HEADER = "X-FRIDAY-Control-Token";
 export const OWNER_READ_SESSION_HEADER = "X-FRIDAY-Owner-Read-Token";
-const OWNER_READ_REFRESH_MARGIN_MS = 15_000;
 export const CONTROL_SESSION_MINT_PATH = "/api/control/session";
 export const CONTROL_TOKEN_TTL_SECONDS = 1200; // 20 minutes, server-side
-export const CONTROL_TOKEN_REFRESH_MARGIN_MS = 300_000; // refresh 5 min early
-export const CONTROL_TOKEN_MIN_REFRESH_DELAY_MS = 60_000;
-
-/* The legacy console (app.js) stores the pasted key under this name
-   on the same origin, so a key the owner already pasted there works
-   here too — paste-once means once per browser, not once per UI. */
+const OWNER_VOLATILE_MAX_MS = 300_000;
+const MINT_MAX_MS = 30_000;
+// Only remove this legacy key after an explicit, verified owner mint.
+// Never retrieve or reuse an old persistent raw credential.
 export const CONTROL_KEY_STORAGE = "friday_prime_key";
 
 export type ControlAuthCode =
   | "control-auth-required" // no key in this browser; the gate must ask for one
-  | "control-key-rejected" // the stored key was refused (rotated / wrong)
+  | "control-key-rejected" // explicit owner credential was refused
   | "control-unavailable"; // the backend cannot mint right now (503 / network)
 
 export class ControlAuthError extends Error {
@@ -81,7 +47,7 @@ export type FetchLike = (
 
 export interface ControlSessionOptions {
   fetchImpl?: FetchLike;
-  /** Same-origin base, e.g. wire's apiBase(). Empty = relative. */
+  /** Optional original same-origin base. Empty = fixed relative. */
   base?: string;
   storage?: StorageLike | null;
   now?: () => number;
@@ -109,24 +75,6 @@ function resolveStorage(explicit?: StorageLike | null): StorageLike | null {
   return null;
 }
 
-function safeGet(storage: StorageLike | null, key: string): string | null {
-  if (!storage) return null;
-  try {
-    return storage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function safeSet(storage: StorageLike | null, key: string, value: string): void {
-  if (!storage) return;
-  try {
-    storage.setItem(key, value);
-  } catch {
-    /* private mode: the session still works for this page load */
-  }
-}
-
 function safeRemove(storage: StorageLike | null, key: string): void {
   if (!storage) return;
   try {
@@ -136,22 +84,39 @@ function safeRemove(storage: StorageLike | null, key: string): void {
   }
 }
 
-export function readStoredControlKey(options?: ControlSessionOptions): string | null {
-  const key = safeGet(resolveStorage(options?.storage), CONTROL_KEY_STORAGE);
-  return key && key.trim() ? key.trim() : null;
-}
+/* Explicit volatile session, never read from storage. */
+let cachedSession: ControlSession | null = null;
+let volatileOwner: {key:string; expiresAtMs:number} | null = null;
+let generation = 0;
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+let needsExplicitOwner = false;
 
+function expireIfNeeded(nowMs: number): void {
+  if (volatileOwner && volatileOwner.expiresAtMs <= nowMs) {
+    clearControlSession();
+    needsExplicitOwner = true;
+  }
+}
+export function readStoredControlKey(options?: ControlSessionOptions): string | null {
+  expireIfNeeded((options?.now ?? Date.now)());
+  return volatileOwner?.key ?? null;
+}
 export function hasStoredControlKey(options?: ControlSessionOptions): boolean {
   return readStoredControlKey(options) !== null;
 }
-
-export function storeControlKey(key: string, options?: ControlSessionOptions): void {
-  safeSet(resolveStorage(options?.storage), CONTROL_KEY_STORAGE, key.trim());
-}
-
 export function clearStoredControlKey(options?: ControlSessionOptions): void {
   safeRemove(resolveStorage(options?.storage), CONTROL_KEY_STORAGE);
   clearControlSession();
+}
+export function clearControlSession(): void {
+  generation++;
+  cachedSession = null;
+  volatileOwner = null;
+  needsExplicitOwner = false;
+  stopControlSessionRefresh();
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("pagehide", clearControlSession);
 }
 
 /* --------------------------------------------------------------- minting */
@@ -178,6 +143,7 @@ export function parseControlSession(data: unknown, nowMs: number): ControlSessio
     const ttl = typeof record.ttl_seconds === "number" ? record.ttl_seconds : CONTROL_TOKEN_TTL_SECONDS;
     expiresAtMs = nowMs + ttl * 1000;
   }
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= nowMs) throw new ControlAuthError("control-unavailable", "The control session is expired.");
   const session: ControlSession = { token: record.token as string, expiresAtMs };
   // Older servers may not issue this read-only capability. A malformed
   // issued capability is rejected rather than silently downgraded.
@@ -201,6 +167,10 @@ export async function mintControlSession(
   const fetchImpl = (options?.fetchImpl ?? globalThis.fetch) as FetchLike;
   const now = options?.now ?? Date.now;
   const base = (options?.base ?? "").replace(/\/+$/, "");
+  if (base && (typeof window === "undefined" || base !== window.location.origin)) {
+    throw new ControlAuthError("control-auth-required", "Owner key mint is restricted to the original FRIDAY origin.");
+  }
+  if (!key.trim()) throw new ControlAuthError("control-auth-required", "Enter the owner key.");
   const res = await fetchImpl(`${base}${CONTROL_SESSION_MINT_PATH}`, {
     headers: { "x-friday-api-key": key.trim() },
     cache: "no-store",
@@ -223,107 +193,76 @@ export async function mintControlSession(
   return parseControlSession(await res.json(), now());
 }
 
-/* ------------------------------------------------------- cached session */
 
-let cachedSession: ControlSession | null = null;
-
-export function clearControlSession(): void {
-  cachedSession = null;
-}
-
-function sessionUsable(session: ControlSession, nowMs: number): boolean {
-  return session.expiresAtMs - nowMs > CONTROL_TOKEN_REFRESH_MARGIN_MS;
-}
-
-/** A usable session token, minting one from the stored key when needed.
-    Returns null when this browser holds no key — the caller then sends
-    the request unauthenticated (loopback works keyless) and the 401 it
-    gets back is the signal to show the key gate. */
-export async function getControlSession(options?: ControlSessionOptions): Promise<ControlSession | null> {
-  const now = options?.now ?? Date.now;
-  const nowMs = now();
-  if (cachedSession && sessionUsable(cachedSession, nowMs)) return cachedSession;
-  const key = readStoredControlKey(options);
-  if (!key) return null;
-  cachedSession = await mintControlSession(key, options);
-  return cachedSession;
-}
-
-/** Force a fresh mint from the stored key (401 retry path). Throws
-    ControlAuthError when there is no key or the mint is refused. */
-export async function refreshControlSession(options?: ControlSessionOptions): Promise<ControlSession> {
-  const key = readStoredControlKey(options);
-  if (!key) {
-    throw new ControlAuthError(
-      "control-auth-required",
-      "No owner key is stored in this browser, so no control session can be minted.",
-    );
-  }
-  cachedSession = await mintControlSession(key, options);
-  return cachedSession;
-}
-
-/** Headers for an authenticated control call — empty when this browser
-    holds no key, so loopback callers keep working keyless. */
-export async function controlAuthHeaders(
-  options?: ControlSessionOptions,
-): Promise<Record<string, string>> {
-  const session = await getControlSession(options);
-  return controlSessionHeaders(session);
-}
-
-/** Construct only headers for the caller's already scoped destination.
- * The owner evidence token is never persisted and never sent by ordinary
- * control calls, private-history requests or voice/device operations.
+/** Only the explicit owner interaction may mint. A successful response must
+ * contain a valid, server-issued owner-read proof, not a keyless fcs1 token.
+ * A failed or superseded request never deletes the legacy stored credential.
  */
-export function controlSessionHeaders(session: ControlSession | null, includeOwnerRead = false, nowMs = Date.now()): Record<string, string> {
-  if (!session) return {};
-  const headers: Record<string, string> = { [CONTROL_SESSION_HEADER]: session.token };
+export async function authenticateControlSession(key: string, options?: ControlSessionOptions): Promise<ControlSession> {
+  clearControlSession();
+  const epoch = generation;
+  const now = options?.now ?? Date.now;
+  const started = now();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const session = await Promise.race([
+      mintControlSession(key, options),
+      new Promise<never>((_,reject) => { timeout = setTimeout(() => reject(new ControlAuthError("control-unavailable","Owner verification timed out.")), MINT_MAX_MS); }),
+    ]);
+    if (generation !== epoch || now() - started > MINT_MAX_MS || !session.ownerReadToken || !session.ownerReadExpiresAtMs) {
+      throw new ControlAuthError("control-auth-required","Explicit owner verification is required.");
+    }
+    const expiresAtMs = Math.min(session.ownerReadExpiresAtMs, session.expiresAtMs, now() + OWNER_VOLATILE_MAX_MS);
+    if (expiresAtMs <= now()) throw new ControlAuthError("control-unavailable","Owner verification has expired.");
+    cachedSession = session;
+    volatileOwner = { key: key.trim(), expiresAtMs };
+    safeRemove(resolveStorage(options?.storage), CONTROL_KEY_STORAGE);
+    await startControlSessionRefresh(options);
+    return session;
+  } catch (err) {
+    if (generation === epoch) clearControlSession();
+    throw err;
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
+}
+export async function getControlSession(options?: ControlSessionOptions): Promise<ControlSession | null> {
+  expireIfNeeded((options?.now ?? Date.now)());
+  if (needsExplicitOwner) throw new ControlAuthError("control-auth-required","Owner verification expired. Enter your key again.");
+  return cachedSession;
+}
+export async function controlAuthHeaders(options?: ControlSessionOptions): Promise<Record<string,string>> {
+  return controlSessionHeaders(await getControlSession(options), false, (options?.now ?? Date.now)());
+}
+export function controlSessionHeaders(session: ControlSession | null, includeOwnerRead = false, nowMs = Date.now()): Record<string,string> {
+  if (!session || session.expiresAtMs <= nowMs) return {};
+  const headers: Record<string,string> = { [CONTROL_SESSION_HEADER]: session.token };
   if (includeOwnerRead && session.ownerReadToken && (session.ownerReadExpiresAtMs ?? 0) > nowMs) {
     headers[OWNER_READ_SESSION_HEADER] = session.ownerReadToken;
   }
   return headers;
 }
-
-export async function ownerReadAuthHeaders(options?: ControlSessionOptions): Promise<Record<string, string>> {
-  if (!readStoredControlKey(options)) return {};
+export async function ownerReadAuthHeaders(options?: ControlSessionOptions): Promise<Record<string,string>> {
   const now = options?.now ?? Date.now;
-  let session = await getControlSession(options);
-  if (session?.ownerReadToken && (session.ownerReadExpiresAtMs ?? 0) - now() <= OWNER_READ_REFRESH_MARGIN_MS) {
-    session = await refreshControlSession(options);
-  }
+  const session = await getControlSession(options);
   return controlSessionHeaders(session, true, now());
 }
-
-/* --------------------------------------------------- background refresh */
-
-let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-
+/** Compatibility names used by Conversation: schedule removal, not renewal. */
 export function stopControlSessionRefresh(): void {
-  if (refreshTimer !== null) {
-    clearTimeout(refreshTimer);
-    refreshTimer = null;
-  }
+  if (expiryTimer !== null) clearTimeout(expiryTimer);
+  expiryTimer = null;
 }
-
-/** Keep the session warm: re-mint before the TTL elapses and schedule
-    the next refresh. A failed refresh clears the cache and stops the
-    timer — the next chat call mints on demand instead of spinning. */
-export async function startControlSessionRefresh(
-  options?: ControlSessionOptions & { minDelayMs?: number },
-): Promise<void> {
+export async function startControlSessionRefresh(options?: ControlSessionOptions): Promise<void> {
   stopControlSessionRefresh();
-  const session = await getControlSession(options);
-  if (!session) return;
+  if (!volatileOwner) return;
   const now = options?.now ?? Date.now;
-  const minDelay = options?.minDelayMs ?? CONTROL_TOKEN_MIN_REFRESH_DELAY_MS;
-  const delay = Math.max(minDelay, session.expiresAtMs - now() - CONTROL_TOKEN_REFRESH_MARGIN_MS);
-  refreshTimer = setTimeout(() => {
-    refreshControlSession(options)
-      .then(() => void startControlSessionRefresh(options))
-      .catch(() => {
-        clearControlSession();
-        stopControlSessionRefresh();
-      });
-  }, delay);
+  const epoch = generation;
+  expiryTimer = setTimeout(() => {
+    if (generation === epoch) {
+      clearControlSession();
+      needsExplicitOwner = true;
+    }
+  }, Math.max(0, volatileOwner.expiresAtMs - now()));
+  // Node's native tests should not keep the process alive.
+  if (typeof expiryTimer === "object" && "unref" in expiryTimer) expiryTimer.unref();
 }

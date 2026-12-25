@@ -68,7 +68,7 @@ import {
   clearControlSession,
   isControlAuthError,
   setControlSessionStorage,
-  storeControlKey,
+  authenticateControlSession,
 } from "./controlSession.ts";
 
 {
@@ -118,6 +118,8 @@ import {
     token,
     expires_at: new Date(Date.now() + 1_200_000).toISOString(),
     ttl_seconds: 1200,
+    owner_read_token: `for1.${Math.floor(Date.now()/1000)+300}.${"1".repeat(32)}.${"a".repeat(64)}`,
+    owner_read_expires_at: new Date((Math.floor(Date.now()/1000)+300)*1000).toISOString(),
   });
 
   try {
@@ -140,149 +142,80 @@ import {
     );
     assert.equal(calls.length, 1); // no retry without a key to mint with
 
-    // 2. Key stored: mint once, chat carries the token.
+
+    // Explicit successful mint, no raw key persisted, token only on scoped chat.
     reset();
-    storeControlKey("owner-key");
-    calls = installFetch((url, headers) => {
-      if (url === "/api/control/session") {
-        assert.equal(headers["x-friday-api-key"], "owner-key");
-        return { status: 200, body: mintBody(TOKEN_1) };
+    storage.set(CONTROL_KEY_STORAGE,"legacy-synthetic");
+    calls=installFetch((url,headers)=>{
+      if(url==="/api/control/session"){
+        assert.equal(headers["x-friday-api-key"],"owner-key");
+        return {status:200,body:mintBody(TOKEN_1)};
       }
-      assert.equal(headers[CONTROL_SESSION_HEADER], TOKEN_1);
-      return { status: 200, body: { reply: "hello" } };
+      assert.equal(headers[CONTROL_SESSION_HEADER],TOKEN_1);
+      assert.ok(headers[OWNER_READ_SESSION_HEADER]);
+      assert.equal(headers["x-friday-api-key"],undefined);
+      return {status:200,body:{reply:"hello"}};
     });
-    assert.equal((await sendChat("hi")).reply, "hello");
-    assert.equal(calls.filter((c) => c.url === "/api/control/session").length, 1);
-    assert.equal(calls.filter((c) => c.url === "/api/chat").length, 1);
+    await authenticateControlSession("owner-key");
+    assert.equal((await sendChat("hi")).reply,"hello");
+    assert.deepEqual(calls.map(c=>c.url),["/api/control/session","/api/chat"]);
+    assert.equal(storage.size,0);
 
-    // 3. Stale token: chat 401s, a fresh mint retries once and succeeds.
+    // 401 after dispatch: no key re-mint, no duplicate chat submission.
     reset();
-    storeControlKey("owner-key");
-    let chats = 0;
-    let mints = 0;
-    calls = installFetch((url, headers) => {
-      if (url === "/api/control/session") {
-        mints += 1;
-        return { status: 200, body: mintBody(mints === 1 ? TOKEN_1 : TOKEN_2) };
-      }
-      chats += 1;
-      if (chats === 1) return { status: 401, body: { error: "HTTP_401" } };
-      assert.equal(headers[CONTROL_SESSION_HEADER], TOKEN_2);
-      return { status: 200, body: { reply: "hello again" } };
+    calls=installFetch((url)=>url==="/api/control/session"
+      ? {status:200,body:mintBody(TOKEN_1)}
+      : {status:401,body:{}});
+    await authenticateControlSession("owner-key");
+    await assert.rejects(sendChat("potential action"),(e:any)=>e.code==="control-key-rejected");
+    assert.deepEqual(calls.map(c=>c.url),["/api/control/session","/api/chat"]);
+
+    reset();
+    storage.set(CONTROL_KEY_STORAGE,"legacy-synthetic");
+    calls=installFetch(()=>({status:401,body:{}}));
+    await assert.rejects(authenticateControlSession("wrong-key"),(e:any)=>e.code==="control-key-rejected");
+    assert.deepEqual(calls.map(c=>c.url),["/api/control/session"]);
+    assert.equal(storage.get(CONTROL_KEY_STORAGE),"legacy-synthetic");
+
+    // No owner-read proof on ordinary private-control destination.
+    reset();
+    calls=installFetch((url,headers)=>{
+      if(url==="/api/control/session")return {status:200,body:mintBody(TOKEN_1)};
+      assert.equal(headers[CONTROL_SESSION_HEADER],TOKEN_1);
+      assert.equal(headers[OWNER_READ_SESSION_HEADER],undefined);
+      return {status:200,body:{}};
     });
-    assert.equal((await sendChat("hi")).reply, "hello again");
-    assert.equal(mints, 2);
-    assert.equal(chats, 2);
+    await authenticateControlSession("owner-key");
+    await requestJson("/api/agents/status",{}, {auth:true,ownerRead:true});
+    assert.equal(storage.size,0);
 
-    // 4. The stored key is refused at mint time: no chat attempt, the
-    // gate learns the key itself is wrong.
-    reset();
-    storeControlKey("wrong-key");
-    calls = installFetch((url) => {
-      if (url === "/api/control/session") return { status: 401, body: {} };
-      throw new Error(`unexpected fetch ${url}`);
-    });
-    await assert.rejects(
-      sendChat("hi"),
-      (e: unknown) => isControlAuthError(e) && (e as ControlAuthError).code === "control-key-rejected",
-    );
-    assert.equal(calls.filter((c) => c.url === "/api/chat").length, 0);
-
-    // 5. A 401 that survives the refresh means the key is rejected.
-    reset();
-    storeControlKey("owner-key");
-    calls = installFetch((url) => {
-      if (url === "/api/control/session") return { status: 200, body: mintBody(TOKEN_1) };
-      return { status: 401, body: { error: "HTTP_401" } };
-    });
-    await assert.rejects(
-      sendChat("hi"),
-      (e: unknown) => isControlAuthError(e) && (e as ControlAuthError).code === "control-key-rejected",
-    );
-    assert.equal(calls.filter((c) => c.url === "/api/chat").length, 2);
-    assert.equal(storage.get(CONTROL_KEY_STORAGE), "owner-key"); // the key stays stored; the gate clears it on a fresh paste
-
-    // Explicit-key mint supplies a scoped proof, then same-origin chat
-    // carries both independently minted tokens, never the stored raw key.
-    reset();
-    storeControlKey("owner-key");
-    const proofMint = (token: string, salt: string) => {
-      const expiry = Math.floor(Date.now() / 1000) + 300;
-      return { ...mintBody(token), owner_read_token: `for1.${expiry}.${salt.repeat(32)}.${"a".repeat(64)}`,
-               owner_read_expires_at: new Date(expiry * 1000).toISOString() };
-    };
-    let proofMints = 0;
-    let proofChats = 0;
-    calls = installFetch((url, headers) => {
-      if (url === "/api/control/session") {
-        proofMints++;
-        assert.equal(headers["x-friday-api-key"], "owner-key");
-        return { status: 200, body: proofMint(proofMints === 1 ? TOKEN_1 : TOKEN_2, proofMints === 1 ? "1" : "2") };
-      }
-      if (url === "/api/agents/status") {
-        assert.equal(headers[OWNER_READ_SESSION_HEADER], undefined);
-        return { status: 200, body: {} };
-      }
-      assert.equal(url, "/api/chat");
-      proofChats++;
-      assert.equal(headers["x-friday-api-key"], undefined);
-      assert.equal(headers[CONTROL_SESSION_HEADER], proofChats === 1 ? TOKEN_1 : TOKEN_2);
-      assert.ok(headers[OWNER_READ_SESSION_HEADER].includes(`.${(proofChats === 1 ? "1" : "2").repeat(32)}.`));
-      return proofChats === 1 ? { status: 401, body: {} } : { status: 200, body: { reply: "verified fixture" } };
-    });
-    assert.equal((await sendChat("Which models are configured in Inference?")).reply, "verified fixture");
-    assert.equal(proofMints, 2);
-    assert.equal(proofChats, 2);
-    await requestJson("/api/agents/status", {}, { auth: true, ownerRead: true });
-    assert.deepEqual([...storage.keys()], [CONTROL_KEY_STORAGE]);
-
-    // A URL override cannot receive the new private evidence capability.
-    // Existing legacy control behavior is left untouched.
-    reset();
-    storeControlKey("owner-key");
-    const previousWindow = Object.getOwnPropertyDescriptor(globalThis,"window");
-    Object.defineProperty(globalThis,"window",{ configurable:true, value:{ location:{ origin:"https://owner.invalid", search:"?api=https%3A%2F%2Fother.invalid" } } });
+    // Foreign URL override receives neither raw key nor any control token.
+    const previousWindow=Object.getOwnPropertyDescriptor(globalThis,"window");
+    Object.defineProperty(globalThis,"window",{configurable:true,value:{location:{origin:"https://owner.invalid",search:"?api=https%3A%2F%2Fother.invalid"}}});
     try {
-      calls = installFetch((url, headers) => {
-        if (url === "/api/control/session") return { status: 200, body: proofMint(TOKEN_1, "1") };
-        assert.equal(url,"https://other.invalid/api/chat");
-        assert.equal(headers[OWNER_READ_SESSION_HEADER], undefined);
-        return { status:200, body:{reply:"legacy fixture"} };
-      });
-      assert.equal((await sendChat("Hello")).reply,"legacy fixture");
-    } finally {
-      if (previousWindow) Object.defineProperty(globalThis,"window",previousWindow);
-      else Reflect.deleteProperty(globalThis,"window");
-    }
+      calls=installFetch(()=>{throw new Error("foreign authenticated transport invoked");});
+      await assert.rejects(sendChat("Hello"),(e:any)=>e.code==="control-auth-required");
+      assert.equal(calls.length,0);
+    } finally {if(previousWindow)Object.defineProperty(globalThis,"window",previousWindow);else Reflect.deleteProperty(globalThis,"window");}
 
     // 6. Already-cancelled requests never mint or send chat.
     reset();
-    const already = new AbortController(); already.abort();
-    calls = installFetch(() => { throw new Error("cancelled call should not fetch"); });
-    await assert.rejects(sendChat("never dispatch", already.signal), { name: "AbortError" });
+    const already=new AbortController();already.abort();
+    calls=installFetch(()=>{throw new Error("cancelled call should not fetch");});
+    await assert.rejects(sendChat("never dispatch",already.signal),{name:"AbortError"});
     assert.equal(calls.length,0);
 
-    // 7. Cancellation during token mint must not dispatch after a late mint.
+    // 7. A late explicit mint cannot revive a cleared session.
     reset();
-    storeControlKey("owner-key");
-    const stopped = new AbortController();
-    let finishMint!: (response: Response)=>void;
+    let finishMint!: (response:Response)=>void;
     let chatCalls=0;
-    const mintStarted = new Promise<void>(ready=>{
-      globalThis.fetch = ((url: string) => {
-        if (url === "/api/control/session") {
-          return new Promise<Response>(resolve=>{finishMint=resolve;ready();});
-        }
-        chatCalls++;
-        throw new Error("must not dispatch after cancelled mint");
-      }) as typeof fetch;
-    });
-    const beforeDispatch = sendChat("never dispatch late", stopped.signal);
-    await mintStarted;
-    stopped.abort();
-    await assert.rejects(beforeDispatch,{name:"AbortError"});
+    globalThis.fetch=((url:string)=>url==="/api/control/session"
+      ? new Promise<Response>(resolve=>{finishMint=resolve;})
+      : (++chatCalls,Promise.reject(new Error("must not dispatch")))) as typeof fetch;
+    const pending=authenticateControlSession("owner-key");
+    clearControlSession();
     finishMint(new Response(JSON.stringify(mintBody(TOKEN_1)),{status:200}));
-    await new Promise(resolve=>setTimeout(resolve,0));
+    await assert.rejects(pending);
     assert.equal(chatCalls,0);
 
     // 8. Cancellation of the local wait cannot trigger a duplicate submission.
