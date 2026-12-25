@@ -56,3 +56,9 @@ def test_empty_store_missing_evidence_not_fresh():
     assert delivered["status"] == "missing_evidence"
     assert delivered["record"] is None
     assert store.freshness()["last_successfully_persisted_at"] is None
+
+
+def test_m16_oversize_source_rejected():
+    store = FreshnessStore()
+    r = store.write(source="x" * 100000, observed_at="2026-12-01T00:00:00+00:00", revision="r1", attempted_at="2026-12-01T01:00:00+00:00")
+    assert r["status"] == "write_rejected"
