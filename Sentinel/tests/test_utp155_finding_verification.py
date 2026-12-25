@@ -34,3 +34,8 @@ def test_ineligible_stays_unverified():
     result = assess_finding({**COMPLETE, "eligible": False})
     assert result["status"] == "unverified"
     assert "eligibility" in result["missing"]
+
+
+def test_eligible_truthy_unverified():
+    out = assess_finding({"id":"a","evidence":"e","source":"s","observed_at":"2026-01-01","eligible":"yes"})
+    assert out["verified"] is False
