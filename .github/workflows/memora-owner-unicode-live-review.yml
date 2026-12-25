@@ -19,8 +19,8 @@ jobs:
       - name: Verify exact live preimage, narrow candidate and unchanged policy
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4108567cfa9aeafd9cab55c1bab14427e08026f0"
-          test "$(git rev-parse HEAD^:Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
+          git merge-base --is-ancestor "4108567cfa9aeafd9cab55c1bab14427e08026f0" HEAD
+          test "$(git rev-parse 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
           test "$(git hash-object Memora/core/memory/owner_lexical_search.py)" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
           test "$(git hash-object Memora/tests/test_owner_unicode_live_preimage.py)" = "a7847091127e76c0aff397891383f3d4fc24845c"
           test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
@@ -29,7 +29,7 @@ jobs:
           test "$(git hash-object Memora/core/policy/engine.py)" = "cd261b565f66909ce0fc32ef6ae53bac8e489b2a"
           test "$(git hash-object Memora/core/memory/pipeline/poison_detector.py)" = "35b80c5be39cb0e4183613ba7f393129ccd1ea82"
           test "$(git hash-object Memora/core/memory/bm25.py)" = "ddeaa0688c7f7873e19cdbef67765ff5f9677983"
-          diff -u <(printf '%s\n' '.github/workflows/memora-owner-unicode-live-review.yml' 'Memora/core/memory/owner_lexical_search.py' 'Memora/tests/test_owner_unicode_live_preimage.py') <(git diff --name-only HEAD^ HEAD | sort)
+          diff -u <(printf '%s\n' '.github/workflows/memora-owner-unicode-live-review.yml' 'Memora/core/memory/owner_lexical_search.py' 'Memora/tests/test_owner_unicode_live_preimage.py') <(git diff --name-only 4108567cfa9aeafd9cab55c1bab14427e08026f0 HEAD | sort)
           python - <<'PY'
           import ast, hashlib, pathlib, subprocess, unicodedata
           producer = pathlib.Path("Memora/core/memory/owner_lexical_search.py").read_bytes()
@@ -59,13 +59,16 @@ jobs:
           file=core/memory/owner_lexical_search.py
           cp "$file" "$RUNNER_TEMP/owner-lexical-forward.py"
           trap 'cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"' EXIT
-          git show HEAD^:Memora/core/memory/owner_lexical_search.py > "$file"
+          git show 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/core/memory/owner_lexical_search.py > "$file"
           set +e
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py::test_unicode_owner_search_exact_words 2>&1 | tee "$RUNNER_TEMP/preimage.log"
           result=${PIPESTATUS[0]}
           set -e
           test "$result" -eq 1
           grep -F 'AssertionError: UNICODE_FALSE_MATCH_PREIMAGE' "$RUNNER_TEMP/preimage.log"
+          # Separate process prevents fixture-global memory/provenance caches
+          # from making the legacy lifecycle check depend on test order.
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py
           cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"
           test "$(git hash-object "$file")" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
           trap - EXIT
@@ -73,4 +76,5 @@ jobs:
         working-directory: Memora
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py tests/test_owner_lifecycle_live_preimage.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py
