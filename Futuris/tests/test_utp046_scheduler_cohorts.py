@@ -36,3 +36,30 @@ def test_missing_window_named_outcomeless_not_scored():
     assert sp["forecast_ids"] == ["f1"]
     assert sp["unscored_no_outcome"] == ["f2"]
     assert report["forecast_quality"]["status"] == "not_claimed"
+
+
+def test_m16_typed_validation_and_oldest_by_id():
+    import pytest
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=["2026-12-02", "2026-12-01"],
+        receipts=[WindowReceipt("2026-12-02", ("f2",)),
+                  WindowReceipt("2026-12-01", ("f1", "f1"))],
+        outcomes={"f1": 1.0, "f2": 2.0}, scored_forecast_ids={"f1"})
+    assert report["scoring_persistence"]["cohort_window_id"] == "2026-12-01"
+    empty = verify_scheduler_and_scoring(
+        expected_window_ids=["w1"], receipts=[WindowReceipt("w1", ())],
+        outcomes={}, scored_forecast_ids=set())
+    assert empty["scheduled_coverage"]["missing"] == ["w1"]
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids="w1", receipts=[], outcomes={},
+            scored_forecast_ids=set())
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=["w1"],
+            receipts=[WindowReceipt("w1", ("f1",)), WindowReceipt("w1", ("f2",))],
+            outcomes={}, scored_forecast_ids=set())
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=["w1"], receipts=[WindowReceipt("w1", ("f1",))],
+            outcomes={"f1": float("nan")}, scored_forecast_ids={"f1"})
