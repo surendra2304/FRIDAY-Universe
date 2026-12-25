@@ -15,22 +15,39 @@ into the result.
 from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
+import re
 
 MAX_ROUTE_LENGTH = 256
 MAX_ENTRIES = 1000
 
+# Routes are plain ASCII identifiers. Non-ASCII / zero-width /
+# normalization shadow spellings are invalid, never silently
+# equated with (or echoed beside) a real route; case variants stay
+# distinct routes and therefore deviate rather than match.
+_ROUTE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~:/@%+\-]*$")
+# Secret-shaped strings are never valid routes and never echoed.
+_SECRET_RE = re.compile(
+    r"(sk-[A-Za-z0-9_\-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_|"
+    r"AKIA[0-9A-Z]{16}|xox[baprs]-|AIza[0-9A-Za-z_\-]{20,}|"
+    r"password|passwd|secret|token|api[_\-]?key|bearer)",
+    re.IGNORECASE)
+
 
 def _clean_route(value: Any) -> str | None:
     """Return the stripped route, or None if it is not a usable route."""
-    if not isinstance(value, str):
+    # Exact str only: a str subclass can carry hostile
+    # strip()/__eq__/__hash__ into route sets and raise raw
+    # (possibly with secret text). Subclasses are invalid input.
+    if type(value) is not str:
         return None
     try:
         route = value.strip()
         if not route or len(route) > MAX_ROUTE_LENGTH:
             return None
-        # Reject surrogates (UTF-8 crash downstream) and control chars.
-        route.encode("utf-8")
-        if any(ord(ch) < 32 or ord(ch) == 127 for ch in route):
+        # Reject surrogates/control/non-ASCII shadow spellings and
+        # secret-shaped strings; labelled by callers, never echoed.
+        route.encode("ascii")
+        if not _ROUTE_RE.match(route) or _SECRET_RE.search(route):
             return None
     except Exception:
         return None
@@ -138,7 +155,9 @@ def compare_ingress(
             missing_facts.append("unnamed_route")
             continue
         declared_routes.add(route)
-        exposure = raw_exposure.strip() if isinstance(raw_exposure, str) else None
+        # Exact str only, same hostile-subclass reasoning as routes.
+        exposure = (raw_exposure.strip()
+                    if type(raw_exposure) is str else None)
         if exposure not in ("private", "public"):
             missing_facts.append(route)
             continue
@@ -155,6 +174,10 @@ def compare_ingress(
             missing_facts.append(route)
         elif route in retired:
             obsolete.append(route)
+            if seen == {"public"}:
+                # A retired route declared public keeps BOTH labels:
+                # obsolete and unexpected_public (highest-risk case).
+                unexpected_public.append(route)
             if route in authorized:
                 # Authorized and retired at once is a conflict.
                 missing_facts.append(route)

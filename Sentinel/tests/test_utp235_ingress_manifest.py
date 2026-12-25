@@ -137,3 +137,56 @@ def test_manifest_present_truthy_non_bool_and_bad_authorized():
                            declared=[])["status"] == "missing_evidence"
     assert compare_ingress(authorized_routes=[["a"]],
                            declared=[])["status"] == "missing_evidence"
+
+
+def test_hostile_str_subclass_route_and_exposure_rejected():
+    class HostileStr(str):
+        def strip(self, *a):
+            raise RuntimeError("secret-text")
+        def __eq__(self, other):
+            raise RuntimeError("secret-text")
+        def __hash__(self):
+            raise RuntimeError("secret-text")
+    out = compare_ingress(authorized_routes=["a"], declared=[
+        {"route": HostileStr("a"), "exposure": "private"},
+        {"route": "a", "exposure": HostileStr("private")}])
+    assert "unnamed_route" in out["missing_facts"]
+    assert "a" in out["missing_facts"]
+    assert "secret-text" not in str(out)
+    out2 = compare_ingress(authorized_routes=[HostileStr("a")], declared=[])
+    assert out2["status"] == "missing_evidence"
+    assert out2["missing_facts"] == ["authorized_routes"]
+
+
+def test_retired_public_keeps_both_labels():
+    out = compare_ingress(authorized_routes=["a"], retired_routes=["old"],
+                          declared=[{"route": "a", "exposure": "private"},
+                                    {"route": "old", "exposure": "public"}])
+    assert out["obsolete_entries"] == ["old"]
+    assert out["unexpected_public"] == ["old"]
+    assert out["status"] == "deviations_found"
+
+
+def test_secret_shaped_route_never_echoed():
+    secret = "sk-live-1234567890abcdef"
+    out = compare_ingress(authorized_routes=["a"], declared=[
+        {"route": secret, "exposure": "public"},
+        {"route": "a", "exposure": "private"}])
+    assert secret not in str(out)
+    assert "unnamed_route" in out["missing_facts"]
+    out2 = compare_ingress(authorized_routes=[secret], declared=[])
+    assert out2["status"] == "missing_evidence"
+    assert secret not in str(out2)
+
+
+def test_shadow_routes_do_not_match():
+    # Unicode / zero-width spellings are invalid (unnamed, not echoed);
+    # a case variant is a distinct route: unexpected + missing, no match.
+    out = compare_ingress(authorized_routes=["route:a"], declared=[
+        {"route": "route:\u0430", "exposure": "private"},
+        {"route": "route:\u200ba", "exposure": "private"},
+        {"route": "ROUTE:A", "exposure": "private"}])
+    assert out["matching"] == []
+    assert "unnamed_route" in out["missing_facts"]
+    assert "route:a" in out["missing_facts"]
+    assert out["unexpected_public"] == ["ROUTE:A"]
