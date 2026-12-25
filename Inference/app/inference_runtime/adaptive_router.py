@@ -118,8 +118,13 @@ class AdaptiveRouter:
     def record(self, ep: ProviderEndpoint, success: bool, latency: float):
         if not isinstance(success, bool):
             raise ValueError("success must be bool")
-        if isinstance(latency, bool) or not isinstance(latency, (int, float)) \
-                or not math.isfinite(float(latency)) or latency < 0:
+        if isinstance(latency, bool) or not isinstance(latency, (int, float)):
+            raise ValueError("latency must be finite and non-negative")
+        try:
+            finite_latency = math.isfinite(float(latency))
+        except OverflowError:
+            finite_latency = False
+        if not finite_latency or latency < 0:
             raise ValueError("latency must be finite and non-negative")
         a = self._arm(ep)
         a.attempts += 1
