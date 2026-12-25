@@ -1055,17 +1055,19 @@ class WatchService:
                     "sink": rec.get("sink"),
                 }
             )
-        if not watch.enabled:
+        if watch.enabled is not True:
             state = "disabled"
         elif any(r["state"] == "delivery_pending" for r in receipts):
             state = "delivery_pending"
         elif receipts:
             state = "delivered"
-        else:
+        elif section.get("last_poll_at") and section.get("next_due_at"):
             state = "armed_waiting"
+        else:
+            state = "never_polled"
         return {
             "watch_id": watch.id,
-            "armed": bool(watch.enabled),
+            "armed": watch.enabled is True,
             "state": state,
             "poll_interval_seconds": watch.poll_interval_seconds,
             "last_poll_at": section.get("last_poll_at"),
@@ -1087,10 +1089,17 @@ class WatchService:
         existing receipt and never creates a second one. Returns None
         for an envelope this watch never produced.
         """
+        if type(envelope_id) is not str or not envelope_id.strip() or envelope_id != envelope_id.strip() or len(envelope_id) > 512:
+            return None
+        if delivered_at is not None and not isinstance(delivered_at, datetime):
+            return None
         section = self.store.section(watch.id)
         recorded = section.setdefault("delivery_receipts", {})
+        if not isinstance(recorded, dict):
+            recorded = {}
+            section["delivery_receipts"] = recorded
         if envelope_id in recorded:
-            return recorded[envelope_id]
+            return dict(recorded[envelope_id]) if isinstance(recorded[envelope_id], dict) else None
         known = {
             env.get("envelope_id")
             for env in read_outbox_envelopes(self.outbox.path)["envelopes"]
@@ -1106,7 +1115,7 @@ class WatchService:
         }
         recorded[envelope_id] = receipt
         self.store.save()
-        return receipt
+        return dict(receipt)
 
     # -- TASK-INT-014: Universe intel feed --------------------------------
 
