@@ -62,7 +62,7 @@ class EvidenceStore:
         if not isinstance(run_id, str):
             return {"status": "not_available", "run_id": run_id}
         receipt = self._receipts.get(run_id.strip())
-        if receipt is None or receipt["owner"] != requester:
+        if receipt is None or receipt["owner"] != requester.strip() if isinstance(requester,str) else True:
             return {"status": "not_available", "run_id": run_id}
         return {"status": "ok", **receipt}
 
