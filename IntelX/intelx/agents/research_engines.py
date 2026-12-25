@@ -282,12 +282,26 @@ class MultiEngineSearch:
     ) -> None:
         if max_results_per_engine < 1 or max_total < 1:
             raise ValueError("engine result caps must be positive")
-        if timeout_s <= 0:
-            raise ValueError("timeout_s must be positive")
         self._engines = engines
-        self.timeout_s = timeout_s
+        self._timeout_s = _validate_timeout(timeout_s)
+        # Snapshot per-engine thresholds at construction: later
+        # mutation of fn.timeout_s cannot rewrite the receipt.
+        self._engine_timeouts = {}
+        if engines:
+            for name, fn in engines.items():
+                raw = getattr(fn, "timeout_s", None)
+                if raw is not None:
+                    self._engine_timeouts[name] = _validate_timeout(raw)
         self.max_results_per_engine = max_results_per_engine
         self.max_total = max_total
+
+    @property
+    def timeout_s(self) -> float:
+        return self._timeout_s
+
+    @timeout_s.setter
+    def timeout_s(self, value: float) -> None:
+        self._timeout_s = _validate_timeout(value)
 
     @property
     def engines(self) -> dict[str, EngineFn]:
@@ -298,6 +312,10 @@ class MultiEngineSearch:
                 "semantic_scholar": semantic_scholar_engine(timeout_s=self.timeout_s),
                 "web": web_engine(),
             }
+            self._engine_timeouts = {
+                name: _validate_timeout(fn.timeout_s)
+                for name, fn in self._engines.items()
+                if getattr(fn, "timeout_s", None) is not None}
         return self._engines
 
     async def search_detailed(
@@ -307,22 +325,30 @@ class MultiEngineSearch:
         if not cleaned:
             raise ValueError("research query must not be empty")
         per_engine_cap = max_results_per_engine or self.max_results_per_engine
-        result = MultiEngineResult(query=cleaned, timeout_s=self.timeout_s, engine_timeouts={name: float(getattr(fn, "timeout_s", self.timeout_s)) for name, fn in self.engines.items()})
+        engines = self.engines
+        effective = {
+            name: min(self.timeout_s, self._engine_timeouts[name])
+            if name in self._engine_timeouts else self.timeout_s
+            for name in engines}
+        result = MultiEngineResult(
+            query=cleaned, timeout_s=self.timeout_s,
+            engine_timeouts=dict(self._engine_timeouts))
 
         async def run_one(
             name: str, fn: EngineFn
         ) -> tuple[str, list[SearchResult] | None, str | None]:
             try:
-                found = await asyncio.wait_for(fn(cleaned, per_engine_cap), self.timeout_s)
+                found = await asyncio.wait_for(
+                    fn(cleaned, per_engine_cap), effective[name])
                 return name, list(found)[:per_engine_cap], None
             except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
-                logger.warning("research engine %s timed out at %ss: %s", name, self.timeout_s, exc)
-                return name, None, f"typed_timeout:{name}:{self.timeout_s}s"
+                logger.warning("research engine %s timed out at %ss: %s", name, effective[name], exc)
+                return name, None, f"typed_timeout:{name}:{effective[name]}s"
             except Exception as exc:  # one dead engine never kills the run
                 logger.warning("research engine %s failed: %s", name, exc)
                 return name, None, f"{type(exc).__name__}: {exc}"
 
-        gathered = await asyncio.gather(*(run_one(name, fn) for name, fn in self.engines.items()))
+        gathered = await asyncio.gather(*(run_one(name, fn) for name, fn in engines.items()))
         seen: set[str] = set()
         for name, found, error in gathered:
             if error is not None:
