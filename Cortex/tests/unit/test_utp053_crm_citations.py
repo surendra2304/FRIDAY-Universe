@@ -110,3 +110,10 @@ def test_m16_payload_deepcopy_and_conflict():
     assert intake.inbox("tenant-a")[0].payload["nested"]["x"] == 1
     with pytest.raises(CrmIntelligenceRejected):
         intake.deliver({**ITEM_A, "source": "intelx://other"})
+
+
+def test_m16_conflicting_payload_replay_rejected():
+    intake = _intake()
+    intake.deliver(ITEM_A)
+    with pytest.raises(CrmIntelligenceRejected):
+        intake.deliver({**ITEM_A, "payload": {"headline": "changed"}})
