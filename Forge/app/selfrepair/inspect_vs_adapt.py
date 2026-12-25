@@ -22,9 +22,8 @@ _PERMITTED_LICENSES = {"MIT", "Apache-2.0", "BSD-3-Clause"}
 
 
 def _clean_str(v):
-    if not isinstance(v, str) or not v.strip():
+    if type(v) is not str or not v.strip() or v != v.strip() or len(v) > 512:
         return None
-    v = v.strip()
     try:
         v.encode("utf-8")
     except UnicodeEncodeError:
@@ -32,9 +31,7 @@ def _clean_str(v):
     return v
 
 def _clean_list(v):
-    if isinstance(v, str):
-        v = [v]
-    if not isinstance(v, (list, tuple, set)):
+    if type(v) not in (list, tuple) or len(v) > 100:
         return []
     out = []
     for x in v:
@@ -54,7 +51,7 @@ def _relevance(v):
 
 def inspect_utility(card: Mapping[str, Any]) -> dict[str, Any]:
     """Read-only suitability view from declared metadata only."""
-    if not isinstance(card, Mapping):
+    if type(card) is not dict:
         return {"utility_id": None, "inputs": [], "capabilities": [],
                 "license": "unknown", "relevance": None,
                 "inspect_authorized": False, "adapt_permitted": False,
@@ -80,14 +77,15 @@ def inspect_utility(card: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _valid_id(card: Mapping[str, Any]) -> bool:
-    return isinstance(card, Mapping) and _clean_str(card.get("utility_id")) is not None
+    return type(card) is dict and _clean_str(card.get("utility_id")) is not None
 
 
 def _adapt_permitted(card: Mapping[str, Any]) -> bool:
-    if not isinstance(card, Mapping):
+    if type(card) is not dict:
         return False
     return bool(
         _valid_id(card)
+        and card.get("inspect_authorized") is True
         and card.get("owned") is True
         and card.get("adapt_authorized") is True
         and card.get("license") in _PERMITTED_LICENSES
@@ -98,7 +96,7 @@ def adapt_utility(
     card: Mapping[str, Any], *, artifact_text: str,
 ) -> dict[str, Any]:
     """Produce the known artifact only for a permitted local utility."""
-    if not isinstance(card, Mapping):
+    if type(card) is not dict:
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "malformed_card", "transferred": False,
                 "activated": False, "read_only": True, "utility_id": None}
@@ -113,7 +111,7 @@ def adapt_utility(
                 "reason": reason, "transferred": False,
                 "activated": False, "read_only": True,
                 "utility_id": _clean_str(card.get("utility_id"))}
-    if not isinstance(artifact_text, str) or len(artifact_text) > 100000:
+    if type(artifact_text) is not str or not artifact_text or len(artifact_text) > 100000:
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "invalid_artifact", "transferred": False,
                 "activated": False, "read_only": True,
@@ -129,7 +127,9 @@ def adapt_utility(
     expected = card.get("expected_digest")
     if not isinstance(expected, str) or not expected.strip():
         return {"adapted": False, "artifact": None, "digest": digest,
-                "reason": "missing_expected_digest"}
+                "reason": "missing_expected_digest", "transferred": False,
+                "activated": False, "read_only": True,
+                "utility_id": _clean_str(card.get("utility_id"))}
     if digest != expected:
         return {"adapted": False, "artifact": None, "digest": digest,
                 "reason": "digest_mismatch", "transferred": False,
