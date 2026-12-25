@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import copy
+import math
 import threading
 
 from datetime import datetime
@@ -170,6 +171,8 @@ class MemoryStore:
     """
 
     def __init__(self, path: str | None = None):
+        if path is not None and (type(path) is not str or not path.strip()):
+            raise StorageUnavailableError("memory store path invalid")
         self._memories: dict[str, MemoryItem] = {}
         self._dedup: dict[str, str] = {}
         self._events: list[MemoryEvent] = []
@@ -188,15 +191,38 @@ class MemoryStore:
         if state is None:
             return
         try:
-            for raw in state.get("memories", []):
+            if type(state) is not dict or type(state.get("memories")) is not list or type(state.get("events")) is not list:
+                raise ValueError("store state shape invalid")
+            memories = {}; dedup = {}
+            for raw in state["memories"]:
+                if type(raw) is not dict:
+                    raise ValueError("memory row invalid")
+                for field in ("tags", "entities"):
+                    value = raw.get(field, ())
+                    if type(value) is not list or any(type(x) is not str for x in value):
+                        raise ValueError("memory list field invalid")
+                if type(raw.get("kind")) is not str or type(raw.get("text")) is not str:
+                    raise ValueError("memory kind/text invalid")
+                raw["text"].encode("utf-8")
+                for field in ("confidence", "importance"):
+                    if type(raw.get(field)) not in (int, float) or not math.isfinite(raw[field]):
+                        raise ValueError("memory numeric field invalid")
                 item = _item_from_dict(raw)
-                self._memories[item.id] = item
-                self._dedup[item.dedup_key()] = item.id
-            self._events = [_event_from_dict(raw) for raw in state.get("events", [])]
+                if item.id in memories:
+                    raise ValueError("duplicate memory id in store")
+                memories[item.id] = item
+                dedup[item.dedup_key()] = item.id
+            self._memories = memories
+            self._dedup = dedup
+            self._events = [_event_from_dict(raw) for raw in state["events"]]
         except Exception as exc:
             raise StorageUnavailableError(
                 f"memory store reload failed: {exc}"
             ) from exc
+
+    def _reload_from_disk(self) -> None:
+        if self._file is not None:
+            self._load()
 
     def _persist(self, memories, events) -> None:
         if self._file is None:
@@ -219,6 +245,14 @@ class MemoryStore:
 
     def put(self, memory: MemoryItem, *, allow_replace: bool = False) -> MemoryItem:
         with self._lock:
+            self._reload_from_disk()
+            for value in (memory.confidence, memory.importance, memory.provenance.authority):
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise StorageUnavailableError("memory numeric field invalid")
+            try:
+                memory.text.encode("utf-8")
+            except Exception:
+                raise StorageUnavailableError("memory text invalid") from None
             existing_id = self._dedup.get(memory.dedup_key())
             if existing_id and existing_id != memory.id and not allow_replace:
                 raise ValueError(f"duplicate memory content: {existing_id}")
@@ -234,6 +268,7 @@ class MemoryStore:
 
     def transition(self, memory_id: str, lifecycle: Lifecycle, superseded_by_id: str | None = None) -> MemoryItem:
         with self._lock:
+            self._reload_from_disk()
             current = self._memories[memory_id]
             allowed = {
                 Lifecycle.CANDIDATE: {Lifecycle.ACTIVE, Lifecycle.DELETED, Lifecycle.SUPERSEDED},
@@ -267,6 +302,7 @@ class MemoryStore:
 
     def append_event(self, event: MemoryEvent) -> None:
         with self._lock:
+            self._reload_from_disk()
             if any(x.event_id == event.event_id for x in self._events):
                 return
             new_events = [*self._events, event]
