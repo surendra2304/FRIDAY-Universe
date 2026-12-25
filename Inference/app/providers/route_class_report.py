@@ -112,7 +112,7 @@ def route_class_report(
                 class_incomplete.append(f"contradictory_fallback:{row['request_id']}")
             deadline = row.get("deadline_ms")
             total_elapsed = row.get("total_elapsed_ms", row.get("elapsed_ms"))
-            if isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or isinstance(total_elapsed, bool) or not isinstance(total_elapsed, (int, float)):
+            if type(deadline) not in (int, float) or type(total_elapsed) not in (int, float):
                 class_incomplete.append(f"missing_deadline:{row['request_id']}")
             else:
                 try:
@@ -171,7 +171,7 @@ def route_class_report(
                 if "elapsed_ms" not in hop:
                     class_incomplete.append("missing_elapsed"); continue
                 elapsed = hop.get("elapsed_ms")
-                if isinstance(elapsed,bool) or not isinstance(elapsed,(int,float)):
+                if type(elapsed) not in (int,float):
                     class_incomplete.append("invalid_elapsed"); continue
                 try: elapsed=float(elapsed)
                 except OverflowError:
@@ -186,8 +186,7 @@ def route_class_report(
                 if row["request_id"] not in hop_requests[hname]:
                     hop_requests[hname].append(row["request_id"])
             _total = row.get("total_elapsed_ms", row.get("elapsed_ms"))
-            if isinstance(_total, (int, float)) \
-                    and not isinstance(_total, bool):
+            if type(_total) in (int, float):
                 try:
                     _total_f = float(_total)
                 except OverflowError:
