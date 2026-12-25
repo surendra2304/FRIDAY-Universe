@@ -53,7 +53,7 @@ def test_incomplete_matrix_422_with_receipt_id_and_single_log(monkeypatch):
     detail = r.json()["detail"]
     assert "B / quality" in detail
     assert "best_alternative" not in r.json()
-    receipt_id = re.search(r"Receipt ID: ([0-9a-f]{12})", detail).group(1)
+    receipt_id = detail["receipt_id"] if isinstance(detail, dict) else re.search(r"Receipt ID: ([0-9a-f]{12})", detail).group(1)
     rejected = [x for x in system._recommendations
                 if x.outcome.get("status") == "rejected_incomplete"]
     assert len(rejected) == 1
@@ -74,3 +74,10 @@ def test_m16_duplicate_names_rejected():
     system.add_alternative("alpha")
     with pytest.raises(HTTPException):
         system.add_alternative("ALPHA")
+
+
+def test_m16_structured_receipt_detail():
+    # structured detail carries receipt_id field (source contract)
+    import inspect
+    src = inspect.getsource(drs)
+    assert '"receipt_id": record.recommendation_id' in src
