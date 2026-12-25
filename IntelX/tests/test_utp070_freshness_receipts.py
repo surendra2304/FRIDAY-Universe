@@ -105,3 +105,18 @@ def test_m16_secret_fields_and_missing_delivery_monotonic():
                                attempted_at="2026-12-24T10:00:00Z")
     with pytest.raises(ValueError):
         store.consume(consumer="SECRET-VALUE", delivered_at="2026-12-24T10:03:00Z")
+
+
+def test_m16_forged_freshness_and_control_consumer():
+    import pytest
+    store = FreshnessStore()
+    store._current = {"source": "SECRET-src", "source_observed_at": "not-a-ts",
+                      "authoring_revision": "r"}
+    store._last_persisted_at = "garbage"
+    with pytest.raises(ValueError):
+        store.freshness()
+    with pytest.raises(ValueError):
+        FreshnessStore().consume(consumer="a\x00b", delivered_at="2026-12-24T10:02:00Z")
+    with pytest.raises(ValueError):
+        FreshnessStore().write(source="s", observed_at="0001-01-01T00:00:00Z",
+                               revision="r", attempted_at="0001-01-01T01:00:00Z")
