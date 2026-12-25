@@ -44,3 +44,7 @@ def test_m16_surrogate_input_clarification():
 
 def test_m16_padded_input_clarification():
     assert classify(" fleet status ")["status"] == "clarification_needed"
+
+
+def test_m16_credential_input_clarification():
+    assert classify("fleet status token abc")["status"] == "clarification_needed"
