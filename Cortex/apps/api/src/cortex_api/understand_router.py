@@ -440,7 +440,7 @@ async def get_memory_entries(
 
 # ── 5. WORKFLOWS & AUTOMATION ────────────────────────────────────────────────
 
-from cortex_workflow_engine import WorkflowStateMachine  # noqa: E402
+from cortex_workflow_engine import WorkflowState, WorkflowStateMachine  # noqa: E402
 
 WORKFLOW_EVENT_MAP = {
     "HIGH_INTENT_FOLLOWUP": "high_intent.detected",
@@ -503,8 +503,13 @@ async def trigger_workflow_run(
     elif workflow_name == "CONVERSION_DROP_DIAGNOSIS":
         await state_machine.execute_conversion_drop_diagnosis(ctx, None)
 
+    status = {
+        WorkflowState.FAILED: "failed",
+        WorkflowState.CANCELLED: "cancelled",
+        WorkflowState.COMPLETED: "completed",
+    }.get(ctx.current_state, "started")
     return {
-        "status": "started",
+        "status": status,
         "run_id": ctx.run_id,
         "tenant_id": tenant_id,
         "state": ctx.current_state.value,

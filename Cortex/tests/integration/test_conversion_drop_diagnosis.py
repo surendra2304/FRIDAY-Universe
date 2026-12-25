@@ -19,10 +19,9 @@ from cortex_workflow_engine import WorkflowState, WorkflowStateMachine
 
 
 @pytest.mark.asyncio
-async def test_conversion_drop_diagnosis_workflow_e2e():
+async def test_conversion_drop_diagnosis_without_evidence_fails_closed():
     """
-    End-to-End Conversion Drop Diagnosis:
-    Funnel Anomaly Detected -> Trigger Diagnosis -> Form Hypotheses -> AI Universe DEBATE -> Resolve.
+    Diagnosis planning without an authenticated result cannot claim resolution.
     """
     mock_db = AsyncMock()
     mock_db.add = MagicMock()
@@ -47,9 +46,10 @@ async def test_conversion_drop_diagnosis_workflow_e2e():
     # 3. Execute multi-agent diagnosis workflow
     completed_ctx = await sm.execute_conversion_drop_diagnosis(ctx, ai_client=None)
 
-    assert completed_ctx.current_state == WorkflowState.COMPLETED
+    assert completed_ctx.current_state == WorkflowState.FAILED
     step_names = [s["step"] for s in completed_ctx.steps]
     assert "DIAGNOSE_DROP" in step_names
-    assert "FORM_HYPOTHESIS" in step_names
-    assert "VERIFY_TOP_HYPOTHESIS" in step_names
-    assert "RESOLVE_INCIDENT" in step_names
+    assert "FORM_HYPOTHESIS" not in step_names
+    assert "VERIFY_TOP_HYPOTHESIS" not in step_names
+    assert "RESOLVE_INCIDENT" not in step_names
+    assert completed_ctx.steps[-1]["result"]["resolution_verified"] is False

@@ -53,6 +53,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -182,7 +183,7 @@ class DatabaseBudgetStore:
     unreachable, table not yet migrated, timeout) is logged, counted in
     ``status()``, and the store falls back to its in-process mirror so
     enforcement keeps working — with ``durable`` in the status saying
-    plainly whether the last save actually reached the database.
+    plainly whether the latest load or save succeeded.
     """
 
     ROW_ID = "agent_budgets"
@@ -286,7 +287,8 @@ class DatabaseBudgetStore:
             state = self._run(self._load_async())
         except Exception as exc:  # noqa: BLE001 - degradation is the design
             self.load_errors += 1
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.durable = False
+            self.last_error = type(exc).__name__
             logger.error(
                 "agent budget store: database load failed (%s); "
                 "falling back to the in-process mirror",
@@ -305,7 +307,7 @@ class DatabaseBudgetStore:
         except Exception as exc:  # noqa: BLE001 - never break enforcement
             self.save_errors += 1
             self.durable = False
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = type(exc).__name__
             logger.error(
                 "agent budget store: database save failed (%s); "
                 "state kept in the in-process mirror only",
@@ -427,10 +429,9 @@ class WebhookBreachAlertSink:
                 ),
             })
         except Exception as exc:  # noqa: BLE001 - delivery failure is data
-            detail = f"{type(exc).__name__}: {exc}"
-            if self.webhook_url and self.webhook_url in detail:
-                # Transport errors can embed the URL; the record must not.
-                detail = detail.replace(self.webhook_url, self.channel)
+            # Driver errors can contain partial/encoded credentials and URLs.
+            # Never persist or return the exception message.
+            detail = type(exc).__name__
             record.update({
                 "delivered": False,
                 "detail": detail,
@@ -463,6 +464,19 @@ class _DayUsage:
         )
 
 
+def _redact_legacy_delivery_exception(record: dict[str, Any]) -> dict[str, Any]:
+    """Strip the message from legacy exception receipts in the in-memory view."""
+    output = dict(record)
+    detail = output.get("detail")
+    if output.get("delivered") is False and isinstance(detail, str):
+        # Both historically emitted exception forms begin with a fixed type
+        # prefix, optionally preceded by the literal custom-sink label.
+        matched = re.match(r"^(alert sink raised )?([A-Za-z_][A-Za-z0-9_]{0,127}):", detail)
+        if matched:
+            output["detail"] = (matched.group(1) or "") + matched.group(2)
+    return output
+
+
 class BudgetLedger:
     """One ledger tracking every agent's daily budget with enforcement."""
 
@@ -487,9 +501,11 @@ class BudgetLedger:
         # persist with the usage counters so a restart neither loses the
         # record of a breach nor re-dispatches it.
         self._alerts: list[dict[str, Any]] = list(stored.get("alerts", []))
-        self._alert_deliveries: list[dict[str, Any]] = list(
-            stored.get("alert_deliveries", [])
-        )
+        self._alert_deliveries: list[dict[str, Any]] = [
+            _redact_legacy_delivery_exception(record)
+            for record in stored.get("alert_deliveries", [])[-50:]
+            if isinstance(record, dict)
+        ]
 
     # -- internals ---------------------------------------------------------
     def _today(self) -> str:
@@ -542,13 +558,13 @@ class BudgetLedger:
             except Exception as exc:  # noqa: BLE001 - dispatch is best-effort
                 record.update({
                     "delivered": False,
-                    "detail": f"alert sink raised {type(exc).__name__}: {exc}",
+                    "detail": f"alert sink raised {type(exc).__name__}",
                 })
                 logger.error(
                     "agent budget breach alert dispatch failed for %s: %s",
                     alert["agent"], record["detail"],
                 )
-        self._alert_deliveries.append(record)
+        self._alert_deliveries.append(_redact_legacy_delivery_exception(record))
         self._alert_deliveries = self._alert_deliveries[-50:]
 
     def _decision(

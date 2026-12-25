@@ -21,10 +21,9 @@ from cortex_workflow_engine import WorkflowState, WorkflowStateMachine
 
 
 @pytest.mark.asyncio
-async def test_high_intent_followup_workflow_e2e():
+async def test_high_intent_followup_without_dispatch_evidence_fails_closed():
     """
-    End-to-End High-Intent Follow-up Workflow:
-    High Intent Event -> Planning -> Consent Verification -> Email Dispatch -> Outcome Measurement.
+    High intent planning without a dispatch and delivery receipt cannot claim delivery.
     """
     mock_db = AsyncMock()
     mock_db.add = MagicMock()
@@ -44,13 +43,14 @@ async def test_high_intent_followup_workflow_e2e():
     # 2. Execute High-Intent Workflow Steps
     executed_ctx = await sm.execute_high_intent_followup(ctx, orchestrator=None)
 
-    # 3. Assert full completion
-    assert executed_ctx.current_state == WorkflowState.COMPLETED
+    # 3. No dispatch or delivery is evidenced.
+    assert executed_ctx.current_state == WorkflowState.FAILED
     assert executed_ctx.completed_at is not None
 
     step_names = [s["step"] for s in executed_ctx.steps]
     assert "TRIGGER" in step_names
     assert "PLAN_FOLLOWUP" in step_names
-    assert "SEND_EMAIL" in step_names
-    assert "VERIFY_DELIVERY" in step_names
-    assert "COMPLETE" in step_names
+    assert "SEND_EMAIL" not in step_names
+    assert "VERIFY_DELIVERY" not in step_names
+    assert "COMPLETE" not in step_names
+    assert executed_ctx.steps[-1]["result"]["delivery_verified"] is False
