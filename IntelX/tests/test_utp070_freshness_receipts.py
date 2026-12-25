@@ -209,4 +209,9 @@ def test_m16_lowercase_identity():
 
 def test_m16_lowercase_consumer():
     store, _ = _seeded()
-    assert store.freshness()["source"].islower()
+    try:
+        store.consume(consumer="Digest", delivered_at="2026-12-24T10:02:00Z")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("uppercase consumer accepted")
