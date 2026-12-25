@@ -11,6 +11,7 @@ with no error leaking across.
 """
 
 from __future__ import annotations
+import copy
 
 
 class LoopClient:
@@ -23,14 +24,17 @@ class LoopClient:
         self.closed = True
 
     def run(self, job_id: str, work) -> dict:
+        if not isinstance(job_id,str) or not job_id.strip() or not callable(work):
+            return {"status":"failed","job_id":job_id,"client":self.name,"error":"invalid_job","executions":0}
+        job_id=job_id.strip()
         if job_id in self.jobs:
-            return self.jobs[job_id]
+            return copy.deepcopy(self.jobs[job_id])
         if self.closed:
             result = {"status": "unavailable", "job_id": job_id,
                       "client": self.name, "reason": "loop_closed",
                       "executions": 0}
-            self.jobs[job_id] = result
-            return result
+            self.jobs[job_id] = copy.deepcopy(result)
+            return copy.deepcopy(result)
         try:
             value = work()
         except Exception as exc:  # typed, contained to this client
@@ -41,5 +45,5 @@ class LoopClient:
             result = {"status": "completed", "job_id": job_id,
                       "client": self.name, "value": value,
                       "executions": 1}
-        self.jobs[job_id] = result
-        return result
+        self.jobs[job_id] = copy.deepcopy(result)
+        return copy.deepcopy(result)
