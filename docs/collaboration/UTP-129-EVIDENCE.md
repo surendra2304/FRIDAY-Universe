@@ -12,6 +12,8 @@ fallback/timeout counts and rates, hop contributions traced to
 request ids, missing class/hop = incomplete not zero. Tests wired
 into explicit test-inference CI list.
 
-Five states: implemented YES / tested YES (fixture) / merged NO /
+Five states: implemented YES / tested PARTIAL (8 tests direct local by Muse 16 fix claim 8067590633; CI/rebase owed) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
+
+Muse 16 fix (claim 8067590633, per Muse 3 verdict 8067539338): hop names through _clean (surrogate/oversize/control rejected, not echoed), hostile hop/receipt Mapping typed incomplete without secret, contradictory timeout/fallback/deadline_met/hop-sum receipts incomplete.
