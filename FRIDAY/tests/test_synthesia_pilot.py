@@ -7,7 +7,16 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from friday.voice import synthesia_pilot as p
+# The pilot's operator CLI intentionally runs as a standalone script so
+# existing production voice package initialization is not imported.
+from pathlib import Path
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("synthesia_pilot",
+    Path(__file__).parents[1] / "src/friday/voice/synthesia_pilot.py")
+p = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = p
+spec.loader.exec_module(p)
 
 
 @pytest.fixture
