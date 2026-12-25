@@ -125,3 +125,12 @@ def test_m16_exact_result_dict():
 
 def test_m16_battery_exact_row():
     assert battery_verdict([("x",)])["verified"] is False
+
+
+def test_m16_credential_result_redacted():
+    async def control():
+        return {"passed": True, "note": "sk_live_abc"}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(control, stage="tests", deadline_seconds=1.0))
+    assert receipt["result"] == {"redacted": True}
