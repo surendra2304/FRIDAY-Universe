@@ -81,3 +81,9 @@ def test_m16_surrogate_payload_dropped():
     out = r.ingest({"event_id": "e2", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": "\ud800"})
     assert out["verified"] is True
     assert r.retrieve("c")[0]["payload"] is None
+
+
+def test_m16_bool_observed_rejected():
+    r = CitedResearchRouter()
+    out = r.ingest({"event_id": "e3", "topic": "t", "source": "s", "observed_at": True, "correlation_id": "k", "source_supported": True, "source_available": True})
+    assert out["accepted"] is False
