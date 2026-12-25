@@ -110,3 +110,8 @@ def test_m16_padded_identity_rejected():
 def test_m16_padded_consumer_rejected():
     r = CitedResearchRouter()
     assert r.subscribe(" c ", ["t"])["accepted"] is False
+
+
+def test_m16_padded_retrieve_rejected():
+    r = CitedResearchRouter()
+    assert r.retrieve(" c ") == []
