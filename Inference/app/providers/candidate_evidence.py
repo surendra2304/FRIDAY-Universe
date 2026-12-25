@@ -164,7 +164,7 @@ def evaluate_candidates(
             baseline_fixture_version=baseline_fixture_version,
             minimum_graded_examples=minimum_graded_examples,
         )
-        if result.model_id in seen_models and result.model_id is not None:
+        if result.model_id and result.model_id.lower() in seen_models:
             result = CandidateEvidence(
                 model_id=result.model_id,
                 fixture_version=result.fixture_version,
@@ -183,9 +183,9 @@ def evaluate_candidates(
                     qualified=False, eligible_for_approval=False,
                     reasons=r.reasons + ("conflicting duplicate measurement",),
                     catalogue_changed=False, _token=_ISSUED)
-                if r.model_id == result.model_id else r
+                if r.model_id and result.model_id and r.model_id.lower() == result.model_id.lower() else r
                 for r in results]
-        seen_models.add(result.model_id)
+        seen_models.add(result.model_id.lower() if result.model_id else None)
         results.append(result)
     return results
 
@@ -207,7 +207,7 @@ def present_for_approval(
         if (r._token is _ISSUED
                 and r.qualified is True and r.eligible_for_approval is True
                 and _clean_str(r.model_id) and _clean_str(r.fixture_version)
-                and _clean_count(r.graded_examples) is not None
+                and (_clean_count(r.graded_examples) or 0) > 0
                 and r.serve_status == SERVED and not r.reasons):
             presented.append(r)
     return presented
