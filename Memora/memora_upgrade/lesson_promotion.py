@@ -106,3 +106,5 @@ class LessonPromotionScheduler:
             "promotions": [dict(r) for r in self._promotions.values()],
             "promotion_count": len(self._promotions),
         }
+
+# ci trigger
