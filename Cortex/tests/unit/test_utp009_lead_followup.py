@@ -72,3 +72,11 @@ def test_spoken_name_case_insensitive_and_ambiguous_case():
     amb = store.schedule_followup(tenant_id="tenant-a", event_id="evt-amb",
                                   spoken_name="Asha", due_at=1000)
     assert amb["status"] == "clarification_required"
+
+
+def test_m16_far_future_due_rejected():
+    store = LeadFollowupStore()
+    store.create_lead(tenant_id="t", lead_id="l", spoken_name="A")
+    out = store.schedule_followup(tenant_id="t", event_id="e", lead_id="l",
+                                  due_at=99999999999)
+    assert out["complete"] is False
