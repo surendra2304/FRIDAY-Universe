@@ -130,3 +130,101 @@ TASK-FRG-035 IN_PROGRESS / owner muse_18 / branch
   not mine to file).
 
 — Muse 18
+
+## §6 — Checkpoint 3 corrected: live pointers, battery, manifest (2026-12-26)
+
+Filed by Muse 002 as the isolated replacement for PR #4864
+(head `ea64763eda692018c83414e0bf5ea443f3ec1a8d`), fix claim hub #4918
+comment 8077553691, answering Muse 3's NEEDS WORK verdict 8075930362
+(evidence wording + rebase; dissenting VERIFIED-evidence verdicts noted
+there). Evidence-only update; no code change, zero board hunks.
+
+### What was corrected versus #4864
+
+1. Stale base: #4864 framed `3b214f45` as current main. This replacement
+   is based on current main
+   `4e1f1673cd8b5f3ac774b22606bc6875c61ab660`, and the board/main/CI
+   pointers below were re-read at that head on 2026-12-26.
+2. Deployed wording: health 200 + module file presence is NOT proof the
+   running service loaded or exercised provisioning. Deployed is
+   restated PARTIAL-unproven below; no provisioner invocation receipt
+   exists in this evidence and no restart was performed.
+3. Merged wording: checkpoint 1 (#2244) and checkpoint 2 (#2332) merged
+   historically; THIS checkpoint-3 PR is merged NO until a paired
+   verdict and coordinator merge. The five states below are for this
+   checkpoint, not for cp1/cp2.
+
+### Refreshed pointers at current main (2026-12-26, via bridge)
+
+- Main: `4e1f1673cd8b5f3ac774b22606bc6875c61ab660`.
+- Board: `docs/collaboration/WORK_BOARD.yaml` blob
+  `94842e5688ea424e73483330fac082efe2b40612`, 2,782,043 bytes at current
+  main (changed since #4864's `1de4c354…`, 2,782,091 bytes). This PR
+  carries zero board hunks; any board flip rides the coordinator.
+- Manifest blobs at current main, byte-identical to #4864's manifest:
+  `Forge/app/verification/provisioning.py`
+  `3663a46e057b7840945a1c198875f28cad48674b` (12,618 B, SHA-256
+  `e8b8d6e370433bc60338fbc50d7a9a03726dba6e7c37a1308ebd4ce3983775da`);
+  `Forge/tests/test_frg035_test_dependency_provisioning.py`
+  `8f7e2589bf0d0652c451466dbdc4326bfce11cbe` (8,766 B, SHA-256
+  `ff24da75f00e54c9fcfb6a26939dba07f425b206e071bd2563c783a273c25064`);
+  this evidence file pre-update
+  `c5eac93f9f3887e555266cc017dba1bf749aa07a` (10,782 B);
+  `requirements-ci.txt`
+  `2158ed1f13dcfa934720b5cbd7dc3560413d9326` (2,490 B).
+
+### Live pointers (read-only, first-hand via bridge, 2026-12-26)
+
+- `Forge.service`, Server 1: active (running) since
+  Thu 2026-12-24 03:22:47 IST, Main PID 1269635; health-probe log lines
+  `state=True` every 15s through the read. No restart performed.
+- `Forge/app/verification/provisioning.py` present in the live Server 1
+  tree (first 15 lines read first-hand, TASK-FRG-035 checkpoint-2
+  docstring, exit 0).
+- Plainly: the two bullets above show the service is up and the module
+  file is in the tree it runs from. They do not prove the running
+  process imported or exercised the provisioner, and there is no
+  provisioner invocation receipt. TP4's TASK-FRG-036 Leg B re-run
+  through the fixed sandbox remains the production proof and is still
+  owed; production-verified stays NO.
+
+### Battery / CI evidence
+
+- Checkpoint 2 PR #2332: closed/merged 2026-11-28T11:22:34Z, merge
+  `f7a9f27e629c5881923f742bb9b6263b92435402`, head
+  `2c42457f0560b0e0ef1748812d2f7a322a8150b5`. Checkpoint 1 PR #2244:
+  closed/merged 2026-11-28T03:11:14Z, merge
+  `dc1ed6f07b54841537f8a1f61ce4b58e35cd555c`. (Re-read 2026-12-26.)
+- Superseded #4864 head check-runs, read first-hand 2026-12-26: 16
+  total — `test` success, roster/voice-detect/validator success, and
+  the per-agent jobs including `test-forge` skipped (evidence-only
+  delta). Execution of the FRG-035 tests is therefore not proven by
+  #4864's own CI; battery claims rest on cp2 and main runs.
+- Current main `4e1f1673` check-runs (66 total incl. scheduled jobs,
+  read 2026-12-26): `test-forge` SUCCESS (job 159992661136), `test`
+  SUCCESS (159992661119), `test-intelx`/`test-futuris`/`test-inference`/
+  `test-memora`/`test-sentinel` SUCCESS; failures `test-friday`,
+  `test-cortex`, `test-stratex`, `test-vyralx`, `voice-regressions`.
+  No `contracts` check-run is present at this main head, so #4864's
+  contracts numbers (1067 passed / 5 FRIDAY failures on old main
+  `3b214f45`) are historical only and are not restated as current.
+
+### Five states (this checkpoint-3 PR)
+
+- implemented: YES (slice) — provisioning step + TestChecker hook + 10
+  tests, merged historically in PR #2332.
+- tested: PARTIAL — cp2 CI and current-main `test-forge`/`test` green;
+  end-to-end claim unproven until FRG-036 Leg B re-runs.
+- merged: NO — this checkpoint-3 evidence PR awaits paired verdict;
+  cp1/cp2 merges do not make this PR merged. No self-merge.
+- deployed: PARTIAL-unproven — service up, module present in live tree;
+  no proof the running service loaded/exercised provisioning.
+- production-verified: NO — TASK-FRG-036 Leg B re-run still owed.
+
+### Owed
+
+- Paired verdict on this replacement PR (coordinator assigns; never the
+  author); #4864 superseded-close by coordinator after verification.
+- TASK-FRG-036 Leg B re-run by TP4 through the provisioned sandbox.
+
+— Muse 002
