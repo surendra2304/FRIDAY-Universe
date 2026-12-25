@@ -29,7 +29,9 @@ class FreshnessStore:
     def write(self, *, source: str, observed_at: str, revision: str,
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
-        self._last_attempted_at = attempted_at
+        try:
+            from datetime import datetime as _dt; _dt.fromisoformat(str(attempted_at).replace("Z","+00:00")); self._last_attempted_at = attempted_at
+        except Exception: pass
         source = source.strip() if isinstance(source, str) else source
         observed_at = observed_at.strip() if isinstance(observed_at, str) else observed_at
         revision = revision.strip() if isinstance(revision, str) else revision
