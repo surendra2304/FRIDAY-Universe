@@ -134,3 +134,12 @@ def test_m16_credential_result_redacted():
     receipt = asyncio.run(
         run_checker_with_deadline(control, stage="tests", deadline_seconds=1.0))
     assert receipt["result"] == {"redacted": True}
+
+
+def test_m16_lowercase_stage():
+    async def control():
+        return {"passed": True, "tests_executed": 1}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(control, stage="Tests", deadline_seconds=1.0))
+    assert receipt["status"] != "passed"
