@@ -27,9 +27,9 @@ class BoundedTaskRoute:
     def submit(self, request) -> dict:
         if (not isinstance(request, dict)
                 or not isinstance(request.get("request_id"), str)
-                or not request["request_id"]
+                or not request["request_id"].strip() or "/" in request["request_id"] or "\\" in request["request_id"] or ".." in request["request_id"]
                 or not isinstance(request.get("text"), str)
-                or not request["text"]):
+                or not request["text"].strip()):
             return {
                 "status": "rejected",
                 "error_type": "malformed_request",
