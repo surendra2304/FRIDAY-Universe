@@ -10,6 +10,7 @@ unavailable pool. Failure is never counted healthy.
 from __future__ import annotations
 
 from typing import Any, Iterable
+import math
 
 
 class SimulatedProviderPools:
@@ -17,12 +18,39 @@ class SimulatedProviderPools:
                  recovery_seconds: float = 60.0) -> None:
         self._states = {pool_id.strip(): "healthy" for pool_id in pool_ids if isinstance(pool_id,str) and pool_id.strip()} if not isinstance(pool_ids,(str,bytes)) else {}
         self._recover_at: dict[str, float] = {}
-        self._recovery_seconds = recovery_seconds
+        if isinstance(recovery_seconds, bool) or not isinstance(recovery_seconds, (int, float)):
+            raise ValueError("recovery_seconds must be finite and non-negative")
+        try:
+            valid_recovery = math.isfinite(float(recovery_seconds)) and recovery_seconds >= 0
+        except OverflowError:
+            valid_recovery = False
+        if not valid_recovery:
+            raise ValueError("recovery_seconds must be finite and non-negative")
+        self._recovery_seconds = float(recovery_seconds)
         self.calls: dict[str, int] = {pool_id: 0 for pool_id in self._states}
 
-    def signal(self, pool_id: str, outcome: str, *, now: float) -> None:
-        if pool_id not in self._states:
+    def _pool(self, pool_id) -> str:
+        if not isinstance(pool_id, str) or not pool_id.strip():
             raise KeyError(pool_id)
+        cleaned = pool_id.strip()
+        if cleaned not in self._states:
+            raise KeyError(pool_id)
+        return cleaned
+
+    @staticmethod
+    def _now(now) -> float:
+        if isinstance(now, bool) or not isinstance(now, (int, float)):
+            raise ValueError("now must be finite")
+        try:
+            if not math.isfinite(float(now)):
+                raise ValueError("now must be finite")
+        except OverflowError:
+            raise ValueError("now must be finite")
+        return float(now)
+
+    def signal(self, pool_id: str, outcome: str, *, now: float) -> None:
+        pool_id = self._pool(pool_id)
+        now = self._now(now)
         if outcome == "success":
             self._states[pool_id] = "healthy"
             self._recover_at.pop(pool_id, None)
@@ -42,13 +70,12 @@ class SimulatedProviderPools:
                 del self._recover_at[pool_id]
 
     def reset(self, pool_id: str) -> None:
-        if pool_id not in self._states:
-            raise KeyError(pool_id)
+        pool_id = self._pool(pool_id)
         self._states[pool_id] = "healthy"
         self._recover_at.pop(pool_id, None)
 
     def route(self, *, now: float) -> str | None:
-        self._refresh(now)
+        self._refresh(self._now(now))
         for pool_id in sorted(self._states):
             if self._states[pool_id] == "healthy":
                 self.calls[pool_id] += 1
@@ -56,7 +83,7 @@ class SimulatedProviderPools:
         return None
 
     def summary(self, *, now: float) -> dict[str, Any]:
-        self._refresh(now)
+        self._refresh(self._now(now))
         grouped: dict[str, list[str]] = {
             "healthy": [], "exhausted": [], "temporarily_unavailable": []}
         for pool_id in sorted(self._states):
