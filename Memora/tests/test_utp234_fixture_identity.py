@@ -73,3 +73,10 @@ def test_m16_approved_binding_and_memory_key_validated():
     d = FixtureMemoryDispatcher(APPROVED)
     out = d.dispatch(presented_binding=dict(APPROVED), memory_key=" ", memory_value=1)
     assert out["dispatched"] is False and d.memory == {}
+
+
+def test_m16_exact_memory_key():
+    dispatcher = FixtureMemoryDispatcher(APPROVED)
+    result = dispatcher.dispatch(presented_binding=dict(APPROVED),
+                                 memory_key=" key ", memory_value="value")
+    assert result["receipt"]["memory_key"] == " key "
