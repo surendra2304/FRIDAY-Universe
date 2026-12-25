@@ -124,3 +124,13 @@ def test_m16_chron_exact_long_digit_windows():
         receipts=[WindowReceipt(big_b, ("f2",)), WindowReceipt(big_a, ("f1",))],
         outcomes={"f1": 1.0, "f2": 2.0}, scored_forecast_ids={"f1"})
     assert report["scoring_persistence"]["cohort_window_id"] == big_a
+
+
+def test_m16_chron_beyond_eight_digit_groups():
+    a = "w-1-1-1-1-1-1-1-1-1"
+    b = "w-1-1-1-1-1-1-1-1-2"
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=[b, a],
+        receipts=[WindowReceipt(b, ("f2",)), WindowReceipt(a, ("f1",))],
+        outcomes={"f1": 1.0, "f2": 2.0}, scored_forecast_ids={"f1"})
+    assert report["scoring_persistence"]["cohort_window_id"] == a
