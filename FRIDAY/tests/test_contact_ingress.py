@@ -25,6 +25,12 @@ from friday.agent import specialist_result_reads
     ("FRIDAY, ఉన్నావా?", "telugu", "presence"),
     ("hey friday ela unnav", "telugu", "greeting"),
     ("friday unnavaa?", "telugu", "presence"),
+    ("How have you been lately, Friday?", "english", "greeting"),
+    ("How is everything going?", "english", "greeting"),
+    ("Are you still around?", "english", "presence"),
+    ("హలో ఫ్రైడే, ఇవాళ ఎలా ఉన్నావు?", "telugu", "greeting"),
+    ("Hey Friday, ee roju ela unnara?", "telugu", "greeting"),
+    ("ఏంటి సంగతి ఫ్రైడే?", "telugu", "greeting"),
 ])
 def test_varied_whole_contact_turns(message, language, kind):
     assert contact.match_contact_turn(message) == contact.ContactTurn(language, kind)
@@ -41,6 +47,9 @@ def test_varied_whole_contact_turns(message, language, kind):
     "Can you hear me and run a scan?", "hi, I need help with my interview",
     "hey friday can you list models", "hey friday\\nshow Stratex balance",
     "hello with an extra unsupported request", "hello there, what is my balance?",
+    "How have you been with Forge build?",
+    "Hey FRIDAY, ela unnavu? open browser",
+    "Hey FRIDAY, how are you? Open Firefox.",
 ])
 def test_composite_or_identity_request_never_contact(message):
     assert contact.match_contact_turn(message) is None
@@ -86,6 +95,7 @@ def test_actual_chat_contact_uses_tool_free_current_turn_only(monkeypatch):
     try:
         with patch.object(server, "_begin_conversation_entry", AsyncMock(return_value=SimpleNamespace(id="fixture"))), \
              patch.object(server, "_finalize_conversation_entry", AsyncMock()), \
+             patch.object(server, "_record_contact_history", AsyncMock()), \
              patch.object(server, "agent", SimpleNamespace(llm=ConversationProvider())), \
              patch.object(server, "fleet_client", SimpleNamespace()), \
              patch.object(server, "autonomous_controller", SimpleNamespace(detect_agent_directive=_fail)):
@@ -220,20 +230,179 @@ def test_actual_chat_deadline_distinguishes_contact_only_from_unknown_action(
     try:
         with patch.object(server, "_begin_conversation_entry", begin), \
              patch.object(server, "_finalize_conversation_entry", finish), \
+             patch.object(server, "_record_contact_history", AsyncMock()), \
              patch.object(server, "agent", SimpleNamespace(llm=None)):
             response = TestClient(server.app).post("/api/chat", json={"message": message})
         assert response.status_code == 200, response.text
         body = response.json()
         meta = body["metadata"]
-        assert meta["success"] is False and meta["timeout"] is True
         assert meta["automatic_retry"] is False
-        assert meta["outcome_unknown"] is (not is_contact)
         if is_contact:
+            # Response-only contact never waits on the legacy begin/finalize
+            # history awaits. The separate test below exercises its local queue.
+            assert meta["success"] is True
+            assert not meta.get("timeout")
             assert meta["response_only_greeting"] is True and meta["tool_dispatch"] is False
-            assert "No action was requested" in body["reply"]
-            assert "dispatched action" not in body["reply"]
+            begin.assert_not_awaited()
+            finish.assert_not_awaited()
         else:
+            assert meta["success"] is False and meta["timeout"] is True
+            assert meta["outcome_unknown"] is True
             assert "outcome is unknown" in body["reply"]
             assert "tool_dispatch" not in meta
+    finally:
+        server.app.dependency_overrides.pop(control, None)
+
+
+@pytest.mark.asyncio
+async def test_actual_contact_reply_does_not_wait_for_stalled_history(monkeypatch):
+    from collections import deque
+    from friday.api import server
+
+    monkeypatch.setattr(contact, "_pending_generation", None)
+    monkeypatch.setattr(server, "_conversation_history", deque(maxlen=100))
+    monkeypatch.setattr(server, "_conversation_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "_history_pending_sync", {})
+    monkeypatch.setattr(server, "_contact_history_task", None)
+    monkeypatch.setattr(server, "_begin_conversation_entry", AsyncMock(side_effect=_fail))
+    monkeypatch.setattr(server, "_finalize_conversation_entry", AsyncMock(side_effect=_fail))
+    monkeypatch.setattr(server, "_dispatch_command", AsyncMock(side_effect=_fail))
+    monkeypatch.setattr(server, "_chat_timeout_seconds", lambda: 0.05)
+    release_history = asyncio.Event()
+    writes = []
+
+    async def stalled_history(entry, update=False):
+        assert update is True
+        writes.append(entry.id)
+        await release_history.wait()
+
+    monkeypatch.setattr(server, "_persist_history_entry", stalled_history)
+    seen = []
+
+    class Provider:
+        def generate(self, messages, tools):
+            assert tools == [] and len(messages) == 2
+            seen.append(messages[-1].content)
+            reply = ("హాయ్! చెప్పు." if contact.match_contact_turn(messages[-1].content).language == "telugu"
+                     else "Hey! How's your morning going?")
+            return SimpleNamespace(content=reply, tool_calls=[])
+
+    monkeypatch.setattr(server, "agent", SimpleNamespace(llm=Provider()))
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    messages = [
+        "Hey FRIDAY, how’s it going?",
+        "How have you been lately, Friday?",
+        "Are you still around?",
+        "హలో ఫ్రైడే, ఇవాళ ఎలా ఉన్నావు?",
+        "Hey Friday, ee roju ela unnara?",
+    ]
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url="http://testserver") as client:
+            for message in messages:
+                response = await asyncio.wait_for(client.post("/api/chat", json={"message": message}), 2.5)
+                assert response.status_code == 200
+                meta = response.json()["metadata"]
+                assert meta["success"] is True and meta["tool_dispatch"] is False
+                assert meta["history_local_status"] == "recorded"
+                assert meta["history_durability"] == "unverified"
+                assert meta["history_sync_queued"] is True
+            assert seen == messages
+            assert len(writes) == 1
+            assert len(server._history_pending_sync) == len(messages)
+            assert [row.user_input for row in reversed(server._conversation_history)] == messages
+            assert all(row.status == "success" and row.friday_reply for row in server._conversation_history)
+            assert all(row.metadata["history_durability"] == "unverified"
+                       for row in server._conversation_history)
+    finally:
+        release_history.set()
+        if server._contact_history_task is not None:
+            await asyncio.wait_for(server._contact_history_task, 1)
+        server.app.dependency_overrides.pop(control, None)
+
+
+@pytest.mark.asyncio
+async def test_actual_contact_slow_provider_and_history_do_not_queue_retries(monkeypatch):
+    from collections import deque
+    from friday.api import server
+
+    monkeypatch.setattr(contact, "_pending_generation", None)
+    monkeypatch.setattr(contact, "_REPLY_DEADLINE", 0.02)
+    monkeypatch.setattr(server, "_conversation_history", deque(maxlen=100))
+    monkeypatch.setattr(server, "_conversation_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "_history_pending_sync", {})
+    monkeypatch.setattr(server, "_contact_history_task", None)
+    monkeypatch.setattr(server, "_dispatch_command", AsyncMock(side_effect=_fail))
+    release_provider = threading.Event()
+    release_history = asyncio.Event()
+    provider_calls, writes = [], []
+
+    class SlowProvider:
+        def generate(self, messages, tools):
+            provider_calls.append(messages[-1].content)
+            release_provider.wait(2)
+            return SimpleNamespace(content="SYNTHETIC LATE ANSWER", tool_calls=[])
+
+    async def stalled_history(entry, update=False):
+        writes.append(entry.id)
+        await release_history.wait()
+
+    monkeypatch.setattr(server, "agent", SimpleNamespace(llm=SlowProvider()))
+    monkeypatch.setattr(server, "_persist_history_entry", stalled_history)
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url="http://testserver") as client:
+            messages = ["How is everything going?", "Are you still around?"]
+            for message in messages:
+                response = await asyncio.wait_for(client.post("/api/chat", json={"message": message}), 2.5)
+                body = response.json()
+                assert response.status_code == 200 and body["metadata"]["success"] is True
+                assert body["metadata"]["greeting_source"] == "local_persona_fallback"
+                assert body["metadata"]["history_durability"] == "unverified"
+                assert body["metadata"]["tool_dispatch"] is False
+                assert "SYNTHETIC LATE ANSWER" not in body["reply"]
+            assert len(provider_calls) == len(writes) == 1
+            assert len(server._history_pending_sync) == 2
+    finally:
+        release_provider.set()
+        release_history.set()
+        if contact._pending_generation is not None:
+            await asyncio.wait_for(contact._pending_generation, 2)
+        if server._contact_history_task is not None:
+            await asyncio.wait_for(server._contact_history_task, 1)
+        server.app.dependency_overrides.pop(control, None)
+
+
+@pytest.mark.asyncio
+async def test_contact_never_evicts_pending_action_history(monkeypatch):
+    from collections import deque
+    from friday.api import server
+
+    queue = {f"action-{i}": SimpleNamespace(id=f"action-{i}") for i in range(1000)}
+    original = set(queue)
+    monkeypatch.setattr(contact, "_pending_generation", None)
+    monkeypatch.setattr(server, "_conversation_history", deque(maxlen=100))
+    monkeypatch.setattr(server, "_conversation_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "_history_pending_sync", queue)
+    monkeypatch.setattr(server, "_contact_history_task", None)
+    persistence = AsyncMock(side_effect=_fail)
+    monkeypatch.setattr(server, "_persist_history_entry", persistence)
+    monkeypatch.setattr(server, "agent", SimpleNamespace(llm=None))
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url="http://testserver") as client:
+            response = await client.post("/api/chat", json={"message": "Hey Friday, are you there?"})
+        assert response.status_code == 200
+        meta = response.json()["metadata"]
+        assert meta["history_local_status"] == "recorded"
+        assert meta["history_durability"] == "unverified"
+        assert meta["history_sync_queued"] is False
+        assert set(queue) == original
+        persistence.assert_not_awaited()
     finally:
         server.app.dependency_overrides.pop(control, None)
