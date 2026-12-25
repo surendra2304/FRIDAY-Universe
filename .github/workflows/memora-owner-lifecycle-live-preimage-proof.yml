@@ -1,7 +1,7 @@
 name: Memora live preimage isolated owner lifecycle proof
 on:
   push:
-    branches: ['dot/memora-owner-lifecycle-live-preimage-proof-20261225']
+    branches: ['dot/memora-owner-lifecycle-native-acceptance-20261225']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
       - name: Verify selected exact live source preimages
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git rev-parse HEAD^)" = "4108567cfa9aeafd9cab55c1bab14427e08026f0"
           test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
           test "$(git hash-object Memora/apps/api/routers/v1_context.py)" = "2041292bfe08816cdf4c179c877ec8551c75ceec"
           test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "24fa7b7fcf337cf26818693e6c5d97088afad54f"
@@ -32,7 +32,7 @@ jobs:
           test "$(git hash-object Memora/storage/vector/embedding.py)" = "dd08c916ce1393a0cd5e561f3e9786acd8df9e04"
           test "$(git hash-object Memora/storage/vector/oracle_vector_adapter.py)" = "5a8276fa65b2bb8f94f6deb32c9b354eb1d5742f"
           test "$(git hash-object Memora/storage/vector/qdrant_adapter.py)" = "7635dc03e2c5a704669cae9651fa36de9d71d967"
-          test "$(git hash-object Memora/tests/test_owner_lifecycle_live_preimage.py)" = "36fc3e3b8401a0bf113f028ee727892b4078468c"
+          test "$(git hash-object Memora/tests/test_owner_lifecycle_live_preimage.py)" = "311a6c4b9774289a4b3574ab80848c042d79d03f"
           test "$(git hash-object Memora/requirements.txt)" = "05c68112e67d15bc9ee364564138fe6c97ce8873"
           test "$(git hash-object Memora/pyproject.toml)" = "af06cf5a387e9ecd39589a4468653d56c8111150"
       - name: Install isolated fixture dependencies

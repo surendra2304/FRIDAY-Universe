@@ -19,7 +19,8 @@ from storage.relational import session as relational_session
 
 lane = importlib.import_module("core.memory.owner_lexical_search")
 OWNER = {"X-Agent-Name": "friday", "X-API-Key": "isolated-lifecycle-friday-fixture"}
-OTHER = {"X-Agent-Name": "intelx", "X-API-Key": "isolated-lifecycle-intelx-fixture"}
+OTHER = {"X-Agent-Name": "forge", "X-API-Key": "isolated-lifecycle-forge-fixture"}
+TAINTED = {"X-Agent-Name": "intelx", "X-API-Key": "isolated-lifecycle-intelx-fixture"}
 URL = "/v1/memories"
 QUERY = "zephyr harbor cabinet"
 
@@ -28,12 +29,14 @@ def test_actual_owner_write_recall_supersede_forget_chain(test_db, monkeypatch):
     monkeypatch.setenv("MEMORA_ALLOW_ANONYMOUS_DEV", "0")
     monkeypatch.setenv("MEMORA_EMBEDDING_MODE", "hashing")
     monkeypatch.setenv("FRIDAY_API_KEY", OWNER["X-API-Key"])
-    monkeypatch.setenv("INTELX_API_KEY", OTHER["X-API-Key"])
+    monkeypatch.setenv("FORGE_API_KEY", OTHER["X-API-Key"])
+    monkeypatch.setenv("INTELX_API_KEY", TAINTED["X-API-Key"])
     monkeypatch.setenv("MEMORA_MASTER_KEY", "")
     monkeypatch.setenv("MEMORA_DELEGATIONS", "")
     monkeypatch.setattr(relational_session, "_active_storage_backend", "sqlite")
     monkeypatch.setattr(relational_session, "_active_storage_durable", False)
     IdentityService.register_agent(test_db, "friday", role="supervisor")
+    IdentityService.register_agent(test_db, "forge")
     IdentityService.register_agent(test_db, "intelx")
     monkeypatch.setattr(lane, "SessionLocal", sessionmaker(bind=test_db.get_bind()))
     monkeypatch.setattr(lane, "_pending", None)
@@ -68,6 +71,8 @@ def test_actual_owner_write_recall_supersede_forget_chain(test_db, monkeypatch):
         assert d["tenant_id"] == "default"
         assert d["scope"] == "PRIVATE"
         assert d["owner_agent"] == headers["X-Agent-Name"]
+        assert d["lifecycle_state"].lower() == "active"
+        assert d["is_duplicate"] is False
         assert d["storage_backend"] == "sqlite" and d["storage_durable"] is False
         return d["id"]
 
@@ -77,7 +82,13 @@ def test_actual_owner_write_recall_supersede_forget_chain(test_db, monkeypatch):
         old = write(c, "Synthetic zephyr harbor cabinet setting is amber.",
                     "fixture-lifecycle-original", .70)
         foreign = write(c, "Synthetic zephyr harbor cabinet belongs to separate actor.",
-                        "fixture-lifecycle-foreign", .90, OTHER, "memora://intelx/private")
+                        "fixture-lifecycle-foreign", .90, OTHER, "memora://forge/private")
+        quarantined = write(c, "Synthetic zephyr harbor cabinet has three metal handles.",
+                            "fixture-lifecycle-quarantined", .95, TAINTED, "memora://intelx/private")
+        tainted_record = test_db.query(MemoryRecord).filter(MemoryRecord.id == quarantined).one()
+        assert tainted_record.provenance["is_tainted"] is True
+        assert tainted_record.provenance["quarantine"] is True
+        assert recall(c, TAINTED) == []
         assert [x["id"] for x in recall(c, OWNER)] == [old]
         assert [x["id"] for x in recall(c, OTHER)] == [foreign]
         # Unauthorized cross-actor and delegated owner recall/forget never expose
