@@ -1193,6 +1193,9 @@ jobs:
           # pytest collects it as a test module (0 tests); its bare
           # app.* imports resolve to Inference's own tree because the
           # agent dir precedes the repo root on sys.path.
+          # UTP-054: worker-drain controls run unfiltered so testmon
+          # selection cannot skip them.
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
