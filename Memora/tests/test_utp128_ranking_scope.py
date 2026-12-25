@@ -99,3 +99,13 @@ def test_m16_hostile_record_typed_excluded_no_secret():
                          allowed_scope="team")
     assert [r["id"] for r in result["ordering"]] == ["c"]
     assert "SECRET" not in str(result)
+
+
+def test_m16_exact_relevance():
+    class HostileFloat(float):
+        def __float__(self):
+            raise RuntimeError("caller text")
+
+    records = [{"id": "x", "scope": "team", "relevance": HostileFloat(1.0)}]
+    result = rank_scoped(records, allowed_scope="team")
+    assert result["considered"] == 0
