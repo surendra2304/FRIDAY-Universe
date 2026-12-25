@@ -64,3 +64,12 @@ def test_whitespace_ids_and_observed_bounds_rejected():
     assert r.ingest(_event("w-4", "ai", observed_at=-5))["reason"] == "invalid_observed_at"
     assert r.ingest(_event("w-5", "ai", observed_at=9999999999))["reason"] == "invalid_observed_at"
     assert r.retrieve("friday") == []
+
+
+def test_m16_unverified_first_does_not_poison_id():
+    r = CitedResearchRouter()
+    r.subscribe("c", ["t"])
+    base = {"event_id": "e1", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k"}
+    assert r.ingest({**base, "source_supported": False, "source_available": True})["verified"] is False
+    out = r.ingest({**base, "source_supported": True, "source_available": True})
+    assert out["verified"] is True and out["delivered_to"] == ["c"]
