@@ -1,0 +1,62 @@
+name: Inference exact live template-cache expiry review
+on:
+  push:
+    branches: ['dot/inference-live-template-expiry-review-20261225']
+permissions:
+  contents: read
+jobs:
+  exact-cache-expiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact live cache preimage and no other runtime code changes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "2f493b0b30ab164c4fe0093ab8ae4401f58043e6"
+          test "$(git rev-parse HEAD^:Inference/app/inference_runtime/response_cache.py)" = "b8a50d6c2b9ce349aa818f66c6e9b8c542428800"
+          test "$(git hash-object Inference/app/inference_runtime/response_cache.py)" = "cb0404eb454f6aa42f24460fd1ceb640d8523fb3"
+          test "$(git hash-object Inference/tests/test_inf006_live_template_expiry_review.py)" = "922b78d8a6f6cf6d49f3d53e89eeab3da72b543c"
+          diff -u <(printf '%s\n' '.github/workflows/inference-live-template-expiry-review.yml' 'Inference/app/inference_runtime/response_cache.py' 'Inference/tests/test_inf006_live_template_expiry_review.py') <(git diff --name-only HEAD^ HEAD | sort)
+          python - <<'PY'
+          import ast, pathlib, subprocess
+          p="Inference/app/inference_runtime/response_cache.py"
+          def without_ttl(source):
+              t=ast.parse(source)
+              cls=next(n for n in t.body if isinstance(n,ast.ClassDef) and n.name=="CachePolicy")
+              method=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=="ttl_for")
+              method.body=[ast.Pass()]
+              return ast.dump(t,include_attributes=False)
+          old=subprocess.check_output(["git","show","HEAD^:"+p])
+          current=pathlib.Path(p).read_bytes()
+          assert without_ttl(old)==without_ttl(current)
+          print("Only CachePolicy.ttl_for body changed; storage default and scope implementation identical.")
+          PY
+      - name: Reproduce live contextual cache expiry defect (network disabled)
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=Inference/app/inference_runtime/response_cache.py
+          cp "$file" "$RUNNER_TEMP/cache-forward.py"
+          trap 'cp "$RUNNER_TEMP/cache-forward.py" "$file"' EXIT
+          git show HEAD^:"$file" > "$file"
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 python Inference/tests/test_inf006_live_template_expiry_review.py LiveTemplateExpiryReview.test_live_default_contextual_expiry_boundary 2>&1 | tee "$RUNNER_TEMP/cache-baseline.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test "$result" -eq 1
+          grep -F 'AssertionError: True is not false : LIVE_CONTEXTUAL_TEMPLATE_OUTLIVES_CLASS' "$RUNNER_TEMP/cache-baseline.log"
+          cp "$RUNNER_TEMP/cache-forward.py" "$file"
+          test "$(git hash-object "$file")" = "cb0404eb454f6aa42f24460fd1ceb640d8523fb3"
+          trap - EXIT
+      - name: Exact native expiry and scope fixtures (no database, provider or network)
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 python Inference/tests/test_inf006_live_template_expiry_review.py -v
+          echo 'Live preimage reproduced template TTL exceeding contextual expiry; exact one-method candidate enforces min(class TTL, template TTL), unchanged default-off personalised storage and namespace/context scope. Native fixtures only; no runtime deployment.' >> "$GITHUB_STEP_SUMMARY"
