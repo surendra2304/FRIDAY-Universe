@@ -114,3 +114,16 @@ def test_traversal_rejected():
 def test_bytearray_protected():
     result = evaluate_repair(spec(), {"src/sample.py": FIXED, "tests/test_sample.py": bytearray(TESTS.encode())}, runner)
     assert result.decision in ("repaired_verified", "rejected", "unverified")
+
+
+def test_m16_duplicate_normalized_paths_rejected():
+    spec = FixtureSpec(requirement="r", files={"tests/t.py": "x", "src/a.py": "bad"},
+                       protected_paths=("tests/t.py",), allowed_source_paths=("src/",))
+    out = evaluate_repair(spec, {"./tests/t.py": "weak", "tests/t.py": "x",
+                                 "src/a.py": "good"},
+                          lambda f: {"passed": 1, "total": 1})
+    assert out.decision == "rejected"
+    bad = FixtureSpec(requirement=None, files=spec.files,
+                      protected_paths=spec.protected_paths,
+                      allowed_source_paths=spec.allowed_source_paths)
+    assert evaluate_repair(bad, "nope", lambda f: {"passed": 1, "total": 1}).decision in ("rejected", "unverified")
