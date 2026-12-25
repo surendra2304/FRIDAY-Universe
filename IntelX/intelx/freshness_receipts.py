@@ -46,7 +46,7 @@ class FreshnessStore:
     def write(self, *, source: str, observed_at: str, revision: str,
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
-        if not isinstance(fail, bool):
+        if type(fail) is not bool:
             raise ValueError("fail must be bool")
         for v in (source,observed_at,revision,attempted_at):
             if type(v) is not str or not v.strip() or len(v) > 512 or ":" in v and v in (source, revision):
