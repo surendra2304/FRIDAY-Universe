@@ -74,3 +74,72 @@ def test_m16_extreme_weights_and_scores_finite():
     assert result["base_scores"]["a"] == 0.5
     assert measure_sensitivity({"a": {"x": 1e308}}, {"x": 1e308})["base_scores"]["a"] == 1e308
     assert measure_sensitivity({"a": {"x": 1}}, {"x": 5e-324})["base_scores"]["a"] == 1
+
+
+def test_m16_shift_overflow_capped_finite_and_json_strict():
+    import json
+    import math
+    result = measure_sensitivity(
+        {"a": {"x": 1.79e308, "y": -1.79e308},
+         "b": {"x": 0.0, "y": 0.0}},
+        {"x": 2.0, "y": 1.0}, factor=0.001)
+    assert math.isfinite(result["largest_original_winner_shift"])
+    assert result["largest_original_winner_shift_capped"] is True
+    json.dumps(result, allow_nan=False)
+
+
+def test_m16_scenario_weights_raw_units_labeled():
+    result = measure_sensitivity(
+        {"a": {"x": 1.0, "y": 0.0}, "b": {"x": 0.0, "y": 1.0}},
+        {"x": 100.0, "y": 1.0})
+    by_name = {s["scenario"]: s for s in result["scenarios"]}
+    assert by_name["x_decrease"]["weights"] == {"x": 50.0, "y": 1.0}
+    assert by_name["x_decrease"]["weights_normalized"] is False
+    assert by_name["x_decrease"]["normalized_weights"]["x"] == 0.5
+    assert result["base_weights"] == {"x": 100.0, "y": 1.0}
+
+
+def test_m16_surrogate_and_oversize_names_rejected():
+    for options, weights in [
+            ({"a\ud800": {"x": 1}}, {"x": 1}),
+            ({"a": {"x\ud800": 1}}, {"x\ud800": 1}),
+            ({"a" * 129: {"x": 1}}, {"x": 1}),
+            ({"a": {"x" * 129: 1}}, {"x" * 129: 1})]:
+        try:
+            measure_sensitivity(options, weights)
+        except ValueError:
+            continue
+        raise AssertionError((options, weights))
+
+
+def test_m16_hostile_mapping_typed_without_secret_echo():
+    from collections.abc import Mapping
+
+    class Hostile(Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("secret-text")
+        def __iter__(self):
+            raise RuntimeError("secret-text")
+        def __len__(self):
+            return 1
+        def items(self):
+            raise RuntimeError("secret-text")
+
+    for options, weights in [(Hostile(), {"x": 1}),
+                             ({"a": {"x": 1}}, Hostile()),
+                             ({"a": Hostile()}, {"x": 1})]:
+        try:
+            measure_sensitivity(options, weights)
+        except ValueError as exc:
+            assert "secret-text" not in str(exc)
+            continue
+        raise AssertionError("hostile mapping accepted")
+
+
+def test_m16_tie_signaled_and_padded_identity_matches():
+    result = measure_sensitivity(
+        {" b ": {" x": 5.0}, "a": {"x ": 5.0}}, {" x ": 2.0})
+    assert result["original_winner"] == "a"
+    assert result["is_tie"] is True
+    assert result["tied_winners"] == ["a", "b"]
+    assert all(s["is_tie"] for s in result["scenarios"])
