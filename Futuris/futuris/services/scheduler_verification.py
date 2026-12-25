@@ -24,7 +24,7 @@ class WindowReceipt:
 
 
 def _valid_id(value) -> str:
-    if type(value) is not str or not value.strip() or len(value) > 512:
+    if type(value) is not str or not value.strip() or len(value) > 128:
         raise ValueError("ids must be non-blank strings")
     cleaned = value.strip()
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
