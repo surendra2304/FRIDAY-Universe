@@ -51,7 +51,7 @@ class LoopResponsiveness:
                 or (last_at is not None and last_at > now_s):
             stale = True
             return {
-                "process_alive": process_alive,
+                "process_alive": process_alive is True,
                 "responsiveness": "unknown_invalid",
                 "sample_count": len(lags),
                 "last_ms": lags[-1] if lags else None,
@@ -71,7 +71,7 @@ class LoopResponsiveness:
         else:
             responsiveness = "healthy"
         return {
-            "process_alive": process_alive,
+            "process_alive": process_alive is True,
             "responsiveness": responsiveness,
             "sample_count": len(lags),
             "last_ms": lags[-1] if lags else None,
