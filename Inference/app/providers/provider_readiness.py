@@ -29,19 +29,26 @@ def aggregate_readiness(
                 return None
         except OverflowError:
             return None
-        return int(value)
+        return int(value) if value <= 1000000 else None
 
     views = []
-    if not isinstance(pools, (list, tuple)):
-        pools = [pools]
+    seen_ids = set()
+    if type(pools) not in (list, tuple):
+        pools = []
     for pool in pools:
-        pool_id = pool.get("pool_id") if isinstance(pool, Mapping) else None
-        pool_id = pool_id.strip() if isinstance(pool_id, str) else None
-        configured = _count(pool.get("configured")) \
-            if isinstance(pool, Mapping) else None
-        eligible = _count(pool.get("eligible")) \
-            if isinstance(pool, Mapping) else None
-        if not pool_id or configured is None or eligible is None \
+        pool_id = pool.get("pool_id") if type(pool) is dict else None
+        if type(pool_id) is str:
+            try:
+                pool_id.encode("utf-8")
+            except UnicodeEncodeError:
+                pool_id = None
+        pool_id = pool_id.strip() if type(pool_id) is str and len(pool_id) <= 512 and not any(k in pool_id.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")) else None
+        configured = _count(pool.get("configured")) if type(pool) is dict else None
+        eligible = _count(pool.get("eligible")) if type(pool) is dict else None
+        duplicate = pool_id is not None and pool_id in seen_ids
+        if pool_id is not None:
+            seen_ids.add(pool_id)
+        if duplicate or not pool_id or configured is None or eligible is None \
                 or eligible > configured:
             views.append({
                 "pool_id": pool_id or None,
