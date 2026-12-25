@@ -127,3 +127,8 @@ def test_m16_indeterminate_and_manifest_types():
     assert 'isinstance(parsed.get("files"), list)' in src
     assert completeness._normalize(123) == ""
     assert completeness._normalize("a/b.py") == "a/b.py"
+
+
+def test_m16_traversal_declared_path_excluded():
+    from app.execution.completeness import expected_modules
+    assert expected_modules("build ../secret.py and app.py", [], []) == ["app.py"]
