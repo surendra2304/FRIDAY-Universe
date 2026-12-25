@@ -11,6 +11,7 @@ reason metadata, every run.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # Specific phrases weigh 3; incidental shared words weigh 1.
@@ -27,10 +28,18 @@ _SIGNALS: dict[str, dict[str, int]] = {
 
 
 def classify(text: str) -> dict[str, Any]:
-    lowered = f" {text.lower().strip()} "
+    if type(text) is not str or len(text) > 10000:
+        return {"status": "clarification_needed", "category": None,
+                "scores": {category: 0 for category in _SIGNALS},
+                "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
+    lowered = " " + re.sub(r"[^a-z0-9]+", " ", text.lower()).strip() + " "
+    if any(neg in lowered for neg in (" do not ", " don t ", " never ")):
+        return {"status": "clarification_needed", "category": None,
+                "scores": {category: 0 for category in _SIGNALS},
+                "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
     scores = {
         category: sum(weight for phrase, weight in signals.items()
-                      if phrase in lowered)
+                      if f" {phrase} " in lowered)
         for category, signals in _SIGNALS.items()
     }
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
