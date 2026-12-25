@@ -160,3 +160,48 @@ def test_m16_observation_refs_id_validated():
     for bad in (10**400, True, "1", 0, -1):
         with pytest.raises(ValueError):
             store.observation_refs(bad)
+
+
+def test_m16_case_fullwidth_shadow_one_cohort_and_reorder_retry():
+    store = AtomicCalibrationStore()
+    rows = [{"observation_ref": "r1", "score": 1},
+            {"observation_ref": "r2", "score": 2}]
+    first = store.write_evaluation("Café", rows)
+    again = store.write_evaluation("CAFÉ", list(reversed(rows)))
+    assert again["created"] is False
+    assert again["evaluation_id"] == first["evaluation_id"]
+    assert store.counts()["evaluations"] == 1
+
+
+def test_m16_constructor_and_callback_errors_typed_distinctly():
+    import sqlite3
+    with pytest.raises(ValueError):
+        AtomicCalibrationStore("/nonexistent-dir-xyz/t.db")
+    with pytest.raises(ValueError):
+        AtomicCalibrationStore(123)
+    store = AtomicCalibrationStore()
+
+    def bad_callback():
+        raise sqlite3.OperationalError("SECRET-LOCK")
+
+    try:
+        store.write_evaluation(
+            "c1", [{"observation_ref": "r1", "score": 1}],
+            fail_between_writes=bad_callback)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "callback" in str(exc)
+        assert "SECRET-LOCK" not in str(exc)
+    assert store.counts()["evaluations"] == 0
+
+
+def test_m16_pending_childless_row_recovers():
+    store = AtomicCalibrationStore()
+    store._db.execute(
+        "INSERT INTO evaluations (cohort, status) VALUES ('c1', 'pending')")
+    store._db.commit()
+    result = store.write_evaluation(
+        "c1", [{"observation_ref": "r1", "score": 1}])
+    assert result["status"] == "complete"
+    assert store.counts() == {"evaluations": 1, "calibrations": 1,
+                               "orphans": 0}
