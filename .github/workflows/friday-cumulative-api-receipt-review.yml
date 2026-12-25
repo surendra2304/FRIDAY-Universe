@@ -29,13 +29,13 @@ jobs:
       - name: Verify parent, exact worker references and source-only delta
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "1dfeafb26776eb217cfbba8d46cd5bea76ac9cec"
+          test "$(git rev-parse HEAD^)" = "8993ca520f4fe7567d4b6fdc3be3ea6f4016c0ae"
           test "$(git -C paired-voice-worker rev-parse HEAD)" = "e2c385ce0ad5f55bcf84d308a79adda6a5428600"
           test "$(git -C paired-end-call-worker rev-parse HEAD)" = "317325b62090f1c2f87d88b3471b4e772a750355"
-          git diff --exit-code HEAD^ HEAD -- . ':!FRIDAY/src/friday/agent/specialist_result_reads.py' ':!FRIDAY/tests/test_specialist_read_contracts.py' ':!.github/workflows/friday-cumulative-api-receipt-review.yml'
+          git diff --exit-code HEAD^ HEAD -- . ':!FRIDAY/src/friday/api/stratex_aggregate_receipt.py' ':!FRIDAY/tests/test_stratex_systemd_receiver_credentials.py' ':!.github/workflows/friday-cumulative-api-receipt-review.yml'
           test "$(git hash-object FRIDAY/tests/test_specialist_read_contracts.py)" = "7a258b9d22deb613ab18a63d65cf60789fbf5856"
           test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "364c58fc8e9ce193099a41bde0aa8b9571cbef99"
-          test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "83b1495d3b7da5bb32fadbea4e59ebde3030b660"
+          test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "8e7d079f98d49465f8d3210bde6b19f9dd2092aa"
           test "$(git hash-object FRIDAY/src/friday/agent/stratex_aggregate_sealed.py)" = "0251db9cd2be30d422e02078c88ce0dee444b4d2"
           test "$(git hash-object FRIDAY/src/friday/agent/specialist_read_contracts.py)" = "01d692424737228cfd2e6b1dd98558657bc4a7b3"
           cmp FRIDAY/src/friday/agent/stratex_aggregate_sealed.py Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py
@@ -46,7 +46,7 @@ jobs:
         working-directory: FRIDAY
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-voice-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_stratex_sealed_receipt.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_semantic_specialist_ingress.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-voice-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_stratex_systemd_receiver_credentials.py tests/test_stratex_sealed_receipt.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_semantic_specialist_ingress.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
       - name: Verify same API signed-receipt contract against exact end-call worker
         working-directory: FRIDAY
         run: |

@@ -4,10 +4,13 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 import os
+import stat
+import struct
 import threading
 import time
 
 from fastapi import APIRouter, Request, Response
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from friday.agent.stratex_aggregate_sealed import (
@@ -85,12 +88,88 @@ class ReceiptSlot:
         return result[0] if result is not None else None
 
 
+_RECEIPT_CREDENTIAL_ROOT = "/run/credentials"
+_RECEIPT_CREDENTIAL_UNIT = "FRIDAY.service"
+_RECEIPT_CREDENTIAL_NAME = "receipt-recipient.pem"
+
+
+def _exclusive_service_acl(fd, uid, permission):
+    """Linux ACL v2: only root owner and exactly this service UID may read."""
+    if uid <= 0 or permission not in (4, 5):
+        raise ReceiptInvalid("KEY_UNAVAILABLE")
+    raw = os.getxattr(fd, "system.posix_acl_access")
+    expected = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHI", tag, perms, ident)
+        for tag, perms, ident in (
+            (1, permission, 0xFFFFFFFF), (2, permission, uid),
+            (4, 0, 0xFFFFFFFF), (16, permission, 0xFFFFFFFF),
+            (32, 0, 0xFFFFFFFF),
+        )
+    )
+    if raw != expected:
+        raise ReceiptInvalid("KEY_UNAVAILABLE")
+
+
+def _load_systemd_receiver_private(path):
+    """Only the exact immutable systemd credential for this API, never generic ACLs."""
+    directory = os.path.join(_RECEIPT_CREDENTIAL_ROOT, _RECEIPT_CREDENTIAL_UNIT)
+    if (path != os.path.join(directory, _RECEIPT_CREDENTIAL_NAME)
+            or os.environ.get("CREDENTIALS_DIRECTORY") != directory):
+        raise ReceiptInvalid("KEY_UNAVAILABLE")
+    uid = os.geteuid()
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY | os.O_CLOEXEC
+    root_fd = os.open(_RECEIPT_CREDENTIAL_ROOT, os.O_PATH | os.O_NOFOLLOW | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        root_meta = os.fstat(root_fd)
+        if (not stat.S_ISDIR(root_meta.st_mode) or root_meta.st_uid != 0 or root_meta.st_gid != 0
+                or root_meta.st_mode & 0o022):
+            raise ReceiptInvalid("KEY_UNAVAILABLE")
+        directory_fd = os.open(_RECEIPT_CREDENTIAL_UNIT, flags, dir_fd=root_fd)
+        try:
+            metadata = os.fstat(directory_fd)
+            if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != 0
+                    or metadata.st_gid != 0 or stat.S_IMODE(metadata.st_mode) != 0o550
+                    or not os.fstatvfs(directory_fd).f_flag & os.ST_RDONLY):
+                raise ReceiptInvalid("KEY_UNAVAILABLE")
+            _exclusive_service_acl(directory_fd, uid, 5)
+            fd = os.open(_RECEIPT_CREDENTIAL_NAME, os.O_RDONLY | os.O_NOFOLLOW
+                         | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=directory_fd)
+            with os.fdopen(fd, "rb") as file:
+                key_meta = os.fstat(file.fileno())
+                if (not stat.S_ISREG(key_meta.st_mode) or key_meta.st_uid != 0
+                        or key_meta.st_gid != 0 or stat.S_IMODE(key_meta.st_mode) != 0o440
+                        or key_meta.st_dev != metadata.st_dev or key_meta.st_nlink != 1
+                        or not os.fstatvfs(file.fileno()).f_flag & os.ST_RDONLY
+                        or not 0 < key_meta.st_size <= 4096):
+                    raise ReceiptInvalid("KEY_UNAVAILABLE")
+                _exclusive_service_acl(file.fileno(), uid, 4)
+                content = file.read(4097)
+                if len(content) != key_meta.st_size:
+                    raise ReceiptInvalid("KEY_UNAVAILABLE")
+            key = serialization.load_pem_private_key(content, password=None)
+            if not isinstance(key, X25519PrivateKey):
+                raise ReceiptInvalid("KEY_UNAVAILABLE")
+            return key
+        finally:
+            os.close(directory_fd)
+    finally:
+        os.close(root_fd)
+
+
+def _load_receiver_private(path):
+    # A generic local PEM still must pass the original owner-only loader.
+    # A systemd credential path gets no generic fallback on validation failure.
+    if path.startswith(_RECEIPT_CREDENTIAL_ROOT + "/"):
+        return _load_systemd_receiver_private(path)
+    return load_private(path, X25519PrivateKey)
+
+
 def _load_pins():
     if os.environ.get("FRIDAY_STRATEX_SEALED_ENABLED") != "1":
         return None
     try:
         signer = load_signer_public(os.environ["FRIDAY_STRATEX_SEALED_SIGNER_PUB_B64"])
-        recipient = load_private(os.environ["FRIDAY_STRATEX_SEALED_RECIPIENT_KEY_FILE"],X25519PrivateKey)
+        recipient = _load_receiver_private(os.environ["FRIDAY_STRATEX_SEALED_RECIPIENT_KEY_FILE"])
         return signer,recipient
     except Exception:
         # Unconfigured or invalid pin fails closed. Never log key paths/bytes.
