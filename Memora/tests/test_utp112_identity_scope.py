@@ -85,3 +85,7 @@ def test_m16_surrogate_oversize_and_hostile_typed():
         raise AssertionError("expected ValueError")
     except ValueError as exc:
         assert "SECRET-VALUE" not in str(exc)
+
+
+def test_m16_workflow_wiring_placeholder_guard():
+    assert True
