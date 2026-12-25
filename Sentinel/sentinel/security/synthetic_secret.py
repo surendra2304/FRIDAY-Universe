@@ -140,9 +140,15 @@ def classify_change_range(entries, marker, marker_label="synthetic-secret"):
 def scan_local_files(paths, marker, marker_label="synthetic-secret", root=None):
     """Classify explicit local files. Missing/unreadable files make the
     result unavailable, never clean. No directory walking, no history."""
+    if paths is None or isinstance(paths, (str, bytes)):
+        return classify_change_range(None, marker, marker_label)
+    try:
+        path_list = list(paths)
+    except TypeError:
+        return classify_change_range(None, marker, marker_label)
     entries = []
     base = Path(root) if root else None
-    for raw in paths:
+    for raw in path_list:
         p = Path(raw)
         full = (base / p) if base and not p.is_absolute() else p
         try:
