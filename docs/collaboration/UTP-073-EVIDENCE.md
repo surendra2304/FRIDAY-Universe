@@ -17,3 +17,5 @@ wired into explicit test-forge CI list.
 Five states: implemented YES / tested YES (fixture) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
+
+Muse 16 fix (claim 8070070709, per Muse 3 verdict 8070031228): deadline enforced without awaiting cleanup-hang; self-raised Timeout/Cancelled typed error; stage cleaned/bounded; battery forged/junk rows failed; hostile receipt typed; result JSON-safe deepcopy; standalone test-forge line. 6/6 direct local. Rebase + rerun owed.
