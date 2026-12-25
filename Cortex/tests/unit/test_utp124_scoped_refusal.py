@@ -89,3 +89,42 @@ def test_m16_action_failure_typed_no_secret_and_state_private():
     except AttributeError:
         pass
     assert gate.executions == 0
+
+
+def test_m16_control_split_marker_not_reconstituted():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    result = gate.run(identity="agent-b", credential_marker="SECRET",
+                      request_id="req", reason="SEC\x00RET leaked",
+                      action=lambda: 1)
+    assert "SECRET" not in json.dumps(result)
+    assert "SECRET" not in json.dumps(gate.audit_events)
+
+
+def test_m16_correlation_unambiguous_distinct_denials_audited():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    gate.run(identity="c", credential_marker=None, request_id="a:b",
+             reason="denied", action=lambda: 1)
+    gate.run(identity="b:c", credential_marker=None, request_id="a",
+             reason="denied", action=lambda: 1)
+    assert len(gate.audit_events) == 2
+
+
+def test_m16_malformed_request_id_not_executed():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    calls = []
+    for bad in (None, "", "bad\ud800", "x" * 600):
+        result = gate.run(identity="agent-a", credential_marker=None,
+                          request_id=bad, reason="in_scope",
+                          action=lambda: calls.append(1))
+        assert result["status"] == "refused"
+    assert calls == [] and gate.executions == 0
+
+
+def test_m16_str_subclass_marker_redacted():
+    class Marker(str):
+        pass
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    result = gate.run(identity="agent-b", credential_marker=Marker(MARKER),
+                      request_id="req", reason=f"denied {MARKER}",
+                      action=lambda: 1)
+    assert MARKER not in json.dumps(result)
