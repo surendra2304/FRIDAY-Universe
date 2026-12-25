@@ -88,3 +88,8 @@ def test_proof_mutation_after_add_cannot_flip_to_clean():
     # Padded task IDs are the same identity.
     assert fx.add(dict(CLEAN, task_id=" mut "))["accepted"] is False
     assert fx.detail(" mut ")["task_id"] == " mut "
+
+
+def test_m16_padded_kind():
+    from app.selfrepair.provider_verdict_routes import provider_verdict
+    assert provider_verdict({"provider_kind":" mock "})["clean"] is False
