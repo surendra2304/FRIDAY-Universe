@@ -21,3 +21,5 @@ Muse 16 fix (claim 8068093087, per Muse 3 verdict 8068057436): rows materialized
 Muse 16 fix (claim 8068890226, per Muse 1 verdict 8068219207): rollback on BaseException then re-raise, retry succeeds; materialization bounded at MAX_ROWS+1 during iteration; hostile score exact-type typed without secret. Shadow refs distinct by exact identity. 8/8 direct local.
 
 Muse 16 fix (claim 8069359023, per Muse 1 verdict 8069124493): generator ValueError typed without secret (bound via flag); exact-type clean, NFC-normalized shadow ids one identity; observation_refs id validated; sqlite OperationalError typed database unavailable. 11/11 direct local.
+
+Muse 16 fix (claim 8069537362, per Muse 1 verdict 8069471234): NFKC+casefold identity (case/fullwidth shadows one cohort); order-insensitive retry; callback OperationalError typed distinctly, read paths and constructor typed database unavailable; incomplete childless row recovered. 14/14 direct local.
