@@ -63,13 +63,22 @@ async def test_mesh_status_telemetry(auth_headers):
     assert data["mesh_network"] == "friday_mesh"
     assert data["node_id"] == "inference"
     assert data["agent_number"] == "2"
-    assert data["status"] == "OPTIMAL"
-    assert data["active_reasoning_model"] == "deepseek/deepseek-r1"
-    assert data["active_coding_model"] == "qwen/qwen-2.5-coder-32b-instruct"
+    assert data["status"] == "UNVERIFIED"
+    assert data["evidence_class"] == "local_configuration"
+    assert data["active_reasoning_model"] is None
+    assert data["active_coding_model"] is None
+    assert data["declared_reasoning_affinity"] == "deepseek/deepseek-r1"
+    assert data["declared_coding_affinity"] == "qwen/qwen-2.5-coder-32b-instruct"
+    assert data["ha_status"]["node_status"] == "UNVERIFIED"
+    assert data["ha_status"]["healthy_providers_count"] is None
+    assert data["ha_status"]["evidence_class"] == "configured_chain_only"
     assert "provider_pools" in data
     assert "persistence_authority" in data
     authority = data["persistence_authority"]
     assert authority["active_backend"] in {"oracle", "unconfigured"}
+    assert authority["schema_synced"] is None
+    assert authority["schema_verification"] == "not_checked"
+    assert authority["evidence_class"] == "local_configuration"
     assert "PostgreSQL" not in authority["primary"]
     assert "SQLite" not in authority["primary"]
 
@@ -103,3 +112,44 @@ async def test_mesh_ping_known_agent_mocked_success(auth_headers):
     assert data["reachable"] is True
     assert data["status_code"] == 200
     assert "latency_ms" in data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "provider_keys,backend",
+    [([], "unconfigured"),
+     (["synthetic-key"], "unconfigured"),
+     ([], "oracle"),
+     (["synthetic-key"], "oracle")],
+)
+async def test_mesh_status_never_claims_unobserved_health_or_schema(
+    auth_headers, provider_keys, backend
+):
+    from app.api import mesh_routes
+    from types import SimpleNamespace
+
+    fake = SimpleNamespace(
+        get_provider_keys=lambda provider: provider_keys,
+        database_backend=backend,
+        memory_backend_description=lambda: "synthetic configured backend",
+    )
+    # The original HA manager begins with every provider HEALTHY. A
+    # positive local flag cannot independently prove any provider worked.
+    transport = ASGITransport(app=app)
+    with patch.object(mesh_routes, "settings", fake), patch.object(
+        mesh_routes, "get_shared_client", new=AsyncMock(side_effect=AssertionError("no external probe"))
+    ):
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            response = await client.get("/v1/mesh/status", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "UNVERIFIED"
+    assert data["evidence_class"] == "local_configuration"
+    assert data["total_keys_managed"] == 4 * len(provider_keys)
+    assert data["ha_status"]["healthy_providers_count"] is None
+    assert data["ha_status"]["node_status"] == "UNVERIFIED"
+    assert data["persistence_authority"]["schema_synced"] is None
+    assert data["persistence_authority"]["active_backend"] == backend
+    assert data["active_reasoning_model"] is None
+    assert data["active_coding_model"] is None
+    assert "synthetic-key" not in response.text
