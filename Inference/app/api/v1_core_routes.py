@@ -1836,9 +1836,11 @@ async def chat_completions(req: ChatCompletionRequest):
         fallback_reason_code = "model_quarantined"
     elif selection is not None:
         fallback_reason_code = "requested_model_not_in_catalogue"
-    if _attempt_failed(res):
+    if _attempt_failed(res) and fallback_reason_code is None:
+        # Preserve selection cause (quarantined / not-in-catalogue);
+        # only derive attempt cause when selection gave none.
         fallback_reason_code = (
-            "provider_degraded" if res.degraded else "outside_verified_catalogue"
+            "provider_degraded" if res.degraded else "attempt_failed"
         )
     if _attempt_failed(res) and req.model != "auto":
         # One bounded policy retry: the best suitable catalogue model
