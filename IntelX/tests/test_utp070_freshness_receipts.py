@@ -120,3 +120,17 @@ def test_m16_forged_freshness_and_control_consumer():
     with pytest.raises(ValueError):
         FreshnessStore().write(source="s", observed_at="0001-01-01T00:00:00Z",
                                revision="r", attempted_at="0001-01-01T01:00:00Z")
+
+
+def test_m16_forged_no_current_and_temporal():
+    import pytest
+    store = FreshnessStore()
+    store._last_delivered_at = "garbage"
+    with pytest.raises(ValueError):
+        store.freshness()
+    store2 = FreshnessStore()
+    store2._current = {"source": " src ", "source_observed_at": "2026-12-24T10:00:00Z",
+                       "authoring_revision": "r"}
+    store2._last_persisted_at = "2026-12-24T09:00:00Z"
+    with pytest.raises(ValueError):
+        store2.freshness()
