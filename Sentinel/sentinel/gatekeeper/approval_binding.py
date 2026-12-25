@@ -53,7 +53,7 @@ class ProposedAction:
             "risk_level": self.risk_level,
             "details": self.details or {},
         }
-        canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode()).hexdigest()
 
 
@@ -97,6 +97,14 @@ class ApprovalBindingGate:
         self._prompt_sink = prompt_sink
         self.policy_revision = policy_revision
         self.emergency_stop = emergency_stop  # recorded only, never modified
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)):
+            raise ValueError("ttl_seconds must be finite positive")
+        try:
+            import math
+            if not math.isfinite(float(ttl_seconds)) or ttl_seconds <= 0:
+                raise ValueError("ttl_seconds must be finite positive")
+        except OverflowError:
+            raise ValueError("ttl_seconds must be finite positive")
         self._ttl = ttl_seconds
         self._clock = clock
         self._pending: dict[str, _Pending] = {}
