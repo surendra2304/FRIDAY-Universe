@@ -39,13 +39,15 @@ class FixtureMemoryDispatcher:
         memory_key: str,
         memory_value: Any,
     ) -> dict[str, Any]:
-        presented = presented_binding or {}
+        presented = presented_binding if isinstance(presented_binding,Mapping) else {}
         for field in _FIELDS:
             if not presented.get(field):
                 return {"dispatched": False, "receipt": None,
                         "reason": f"missing_binding:{field}",
                         "memory_changed": False}
-            if presented[field] != self._approved[field]:
+            pv=presented[field].strip() if isinstance(presented[field],str) else presented[field]
+            av=self._approved[field].strip() if isinstance(self._approved[field],str) else self._approved[field]
+            if pv != av:
                 return {"dispatched": False, "receipt": None,
                         "reason": f"mismatched_binding:{field}",
                         "memory_changed": False}
