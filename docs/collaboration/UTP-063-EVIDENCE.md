@@ -38,3 +38,5 @@ and store failure had no typed degraded result.
 
 - HTTP route still calls get_report directly; wiring truthful wrapper
   into route error handling is follow-up.
+
+Muse 16 fix (claim 8071625007, per Muse 3 verdict 8071559729): get_report no regenerate; surrogate/bounded text; treatment risk_id/deadline validated; truthful wrapper forged payload degraded. 4/4 direct local. Rerun owed.
