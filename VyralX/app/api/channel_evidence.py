@@ -87,7 +87,9 @@ def _read_channel(db: Session) -> dict:
     settings = get_settings()
     if not settings.youtube_data_api_key:
         return _empty("data_api_key_unconfigured")
-    configured = settings.youtube_channel_id.strip()
+    configured = settings.youtube_channel_id
+    if not isinstance(configured, str):
+        return _empty("invalid_configured_channel", "configured_channel")
     basis = "configured_channel" if configured else "tracked_video_channel"
     if configured and not CHANNEL_ID.fullmatch(configured):
         return _empty("invalid_configured_channel", basis)
@@ -165,10 +167,16 @@ def publish_ledger(request: Request, db: Session = Depends(get_db)):
         ).one()
     except Exception:
         raise HTTPException(503, "Stored upload ledger unavailable") from None
+    now = datetime.now(timezone.utc)
+    if (any(type(n) is not int or n < 0 for n in (total, uploaded_count, unique_ids, public_count))
+            or not public_count <= uploaded_count <= total or unique_ids > uploaded_count
+            or (latest is not None and (uploaded_count == 0 or not isinstance(latest, datetime)
+                or latest.tzinfo is None or latest.utcoffset() is None or latest > now))):
+        raise HTTPException(503, "Stored upload ledger unavailable")
     return {
-        "source": "stored_publish_jobs", "checked_at": _now(),
+        "source": "stored_publish_jobs", "checked_at": now.isoformat(),
         "total_jobs": total, "uploaded_jobs": uploaded_count,
         "distinct_uploaded_video_ids": unique_ids, "uploaded_public_jobs": public_count,
-        "latest_upload_completed_at": latest.isoformat() if latest else None,
+        "latest_upload_completed_at": latest.astimezone(timezone.utc).isoformat() if latest is not None else None,
         "current_channel_count_verified": False,
     }

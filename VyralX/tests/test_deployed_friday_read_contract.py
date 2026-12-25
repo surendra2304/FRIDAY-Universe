@@ -30,6 +30,8 @@ class FakeDB:
     def __init__(self, rows):
         self.rows=rows
         self.calls=[]
+        self.ledger=(4,3,2,2,datetime.now(timezone.utc)-timedelta(seconds=60))
+        self.titles=[]
     def scalars(self, statement):
         sql=str(statement)
         self.calls.append(sql)
@@ -38,8 +40,10 @@ class FakeDB:
     def execute(self, statement):
         sql=str(statement)
         self.calls.append(sql)
-        assert "count" in sql.lower(),sql
-        return SimpleNamespace(one=lambda:(4,3,2,2,datetime.now(timezone.utc)-timedelta(seconds=60)))
+        if "count" not in sql.lower():
+            assert "publish_jobs.title" in sql.lower(),sql
+            return SimpleNamespace(all=lambda:list(self.titles))
+        return SimpleNamespace(one=lambda:self.ledger)
 
 
 def row(video,views,likes,comments,stamp,ident):
@@ -148,3 +152,67 @@ def test_legacy_top100_summary_is_rejected_by_exact_consumer():
     ns=deployed_reader(legacy)
     with pytest.raises(ns["ReadError"],match="summary invalid"):
         asyncio.run(ns["_vyralx_stored"](None,"",AUTH))
+
+@pytest.mark.parametrize("video,views,stamp",[
+    ("alias",1,"valid"),
+    ("a"*11+" ",1,"valid"),
+    ("a"*11,True,"valid"),
+    ("a"*11,2**63,"valid"),
+    ("a"*11,1,"naive"),
+    ("a"*11,1,"future"),
+])
+def test_malformed_snapshot_is_never_presented_as_observed(mounted,video,views,stamp):
+    client,db,_,calls,_=mounted
+    now=datetime.now(timezone.utc)
+    observed={"valid":now-timedelta(seconds=10),"naive":now.replace(tzinfo=None),
+              "future":now+timedelta(minutes=10)}[stamp]
+    db.rows=[row(video,views,0,0,observed,1)]
+    response=client.get("/api/analytics/summary",headers=AUTH)
+    assert response.status_code==200
+    evidence=response.json()
+    assert evidence["data_status"]=="unavailable"
+    assert evidence["total_views"] is None and evidence["observation_end"] is None
+    assert not calls
+
+
+@pytest.mark.parametrize("configured",[None," "+C,C+" ","alias"])
+def test_malformed_channel_identity_fails_before_provider(mounted,configured):
+    client,db,settings,calls,_=mounted
+    settings.youtube_channel_id=configured
+    response=client.get("/api/analytics/channel-current",headers=AUTH)
+    assert response.status_code==200
+    assert response.json()["reason"]=="invalid_configured_channel"
+    assert response.json()["channel_view_count"] is None
+    assert not calls and not db.calls
+
+
+@pytest.mark.parametrize("counts,stamp",[
+    ((4,3,True,2),"valid"),((4,5,2,2),"valid"),((4,3,4,2),"valid"),
+    ((4,3,2,4),"valid"),((4,0,0,0),"valid"),((4,3,2,2),"naive"),
+    ((4,3,2,2),"future"),
+])
+def test_malformed_ledger_aggregate_is_not_authoritative(mounted,counts,stamp):
+    client,db,_,calls,_=mounted
+    now=datetime.now(timezone.utc)
+    observed={"valid":now-timedelta(seconds=10),"naive":now.replace(tzinfo=None),
+              "future":now+timedelta(minutes=10)}[stamp]
+    db.ledger=(*counts,observed)
+    response=client.get("/api/analytics/publish-ledger",headers=AUTH)
+    assert response.status_code==503
+    assert response.json()["detail"]=="Stored upload ledger unavailable"
+    assert not calls
+
+def test_historical_title_requires_exact_link_and_clean_display(mounted):
+    client,db,_,calls,_=mounted
+    now=datetime.now(timezone.utc)-timedelta(seconds=10)
+    metric=row(A,5,0,0,now,1)
+    metric.publish_job_id=7
+    db.rows=[metric]
+    for linked,title,expected in [(B,"Other video",""),(A,"bad\nlabel",""),(A,"x"*101,""),(A,"Verified historical title","Verified historical title")]:
+        db.titles=[(7,linked,title)]
+        response=client.get("/api/analytics/summary",headers=AUTH)
+        assert response.status_code==200
+        top=response.json()["top_performers"][0]
+        assert top["title"]==expected
+        assert top["title_basis"]==("stored_linked_uploaded_job" if expected else "unavailable")
+    assert not calls

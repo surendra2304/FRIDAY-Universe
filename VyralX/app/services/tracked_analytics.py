@@ -1,4 +1,5 @@
 """Stored tracked-video analytics; never call a media or channel provider."""
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -10,6 +11,8 @@ from app.services.youtube_analytics import calculate_engagement_rate, classify_p
 # Bound the number of latest rows materialised. If the bound is exceeded,
 # fail closed rather than present a truncated scope as a complete total.
 MAX_LATEST_ROWS = 1000
+VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+MAX_STORED_COUNTER = 2**63 - 1
 
 
 def _meta(now: datetime, *, status: str, reason: str | None = None) -> dict:
@@ -71,10 +74,10 @@ def stored_summary(db: Session) -> dict:
         stamp = row.fetched_at
         counters = (row.view_count, row.like_count, row.comment_count)
         if (
-            not isinstance(video, str) or not video or video != video.strip()
+            not isinstance(video, str) or not VIDEO_ID.fullmatch(video)
             or not isinstance(stamp, datetime) or stamp.tzinfo is None
             or stamp.utcoffset() is None or stamp > now
-            or any(type(value) is not int or value < 0 for value in counters)
+            or any(type(value) is not int or not 0 <= value <= MAX_STORED_COUNTER for value in counters)
         ):
             return _meta(now, status="unavailable", reason="invalid_stored_snapshot")
         old = latest.get(video)
@@ -116,7 +119,8 @@ def stored_summary(db: Session) -> dict:
                 select(PublishJob.id, PublishJob.youtube_video_id, PublishJob.title)
                 .where(PublishJob.id.in_(linked_ids), PublishJob.status == "uploaded")
             ).all()
-            if isinstance(title, str) and title.strip()
+            if isinstance(title, str) and 0 < len(title.strip()) <= 100
+            and len(title) <= 100 and not any(ord(ch) < 32 or ord(ch) == 127 for ch in title)
         }
 
     def performer(m: VideoMetric) -> dict:
