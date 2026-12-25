@@ -46,3 +46,8 @@ def test_nonfinite_series_abstains():
     result = compare(training=[10, float("nan"), 11], holdout=[12])
     assert result["abstained"] is True
     assert result["skill_claimed"] is False
+
+
+def test_negative_count_invalid():
+    out = compare(training=[1,2,-1], holdout=[2])
+    assert out["status"] == "invalid_series"
