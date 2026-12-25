@@ -11,7 +11,9 @@ import json
 import logging
 import os
 import re
+import stat
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -191,6 +193,66 @@ def _valid_upload_session_uri(value: object) -> bool:
 
 def _is_sha256(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+@contextmanager
+def _open_parent_nofollow(path: Path):
+    """Open the parent directory descriptor without following any symlink."""
+    path = path.absolute()
+    if ".." in path.parts or len(path.parts) < 2:
+        raise PermissionError("Path must not contain traversal")
+    if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise PermissionError("Safe file open is unavailable")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    directory = os.open(path.anchor, flags)
+    try:
+        for part in path.parts[1:-1]:
+            child = os.open(part, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        yield directory
+    finally:
+        os.close(directory)
+
+
+@contextmanager
+def _open_regular_render(path: Path):
+    """Open a regular file without following symlinks in any path component."""
+    path = path.absolute()
+    try:
+        with _open_parent_nofollow(path) as directory:
+            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=directory)
+            try:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise PermissionError("File must be regular")
+                with os.fdopen(fd, "rb", closefd=False) as source:
+                    yield source
+            finally:
+                os.close(fd)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise PermissionError("File path is unsafe or unreadable") from exc
+
+
+def _render_identity(source):
+    info = os.fstat(source.fileno())
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _hash_render_identity(path: Path):
+    with _open_regular_render(path) as source:
+        identity = _render_identity(source)
+        digest = hashlib.sha256()
+        count = 0
+        while chunk := source.read(1024 * 1024):
+            count += len(chunk)
+            digest.update(chunk)
+        if count != identity[2] or _render_identity(source) != identity:
+            raise PermissionError("Render changed while hashing")
+        return digest.hexdigest(), identity
+
 
 
 def _file_sha256(path: Path) -> str:
