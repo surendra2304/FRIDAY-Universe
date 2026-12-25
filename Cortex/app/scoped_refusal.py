@@ -16,7 +16,7 @@ class ScopedRefusalGate:
     """Identity-scoped gate with attributable denial auditing."""
 
     def __init__(self, allowed_identities: Iterable[str]) -> None:
-        self._allowed = set(allowed_identities)
+        self._allowed = set() if isinstance(allowed_identities,(str,bytes)) else {x.strip() for x in allowed_identities if isinstance(x,str) and x.strip()}
         self.audit_events: list[dict[str, Any]] = []
         self.executions = 0
 
@@ -32,6 +32,7 @@ class ScopedRefusalGate:
         safe_reason = reason
         if credential_marker:
             safe_reason = safe_reason.replace(credential_marker, "[redacted]")
+        identity = identity.strip() if isinstance(identity,str) else identity
         if not identity or identity not in self._allowed:
             correlation = hashlib.sha256(
                 f"{request_id}:{identity}:{safe_reason}".encode()
