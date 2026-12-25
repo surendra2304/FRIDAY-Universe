@@ -20,5 +20,5 @@ jobs:
 
       - run: node --test FRIDAY/pilot/synthesia/pilot.test.cjs
       - run: |
-          npm install --prefix /tmp/friday-avatar-browser livekit-client@2.15.0 --ignore-scripts
-          test -s /tmp/friday-avatar-browser/node_modules/livekit-client/dist/livekit-client.umd.min.js
+          npm install --prefix /tmp/friday-avatar-browser livekit-client@2.23.0 --ignore-scripts
+          test -s /tmp/friday-avatar-browser/node_modules/livekit-client/dist/livekit-client.umd.js
