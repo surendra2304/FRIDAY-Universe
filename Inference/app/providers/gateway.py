@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from collections import deque
+from copy import deepcopy
 from collections.abc import AsyncIterator
 try:
     from datetime import UTC, datetime
@@ -655,8 +656,22 @@ class ModelGateway:
         self, provider_name: str, request: ProviderRequest, capability: str = "general", stage_name: str = "general"
     ) -> ProviderResponse:
         """Gateway execution proper; execute() wraps this with the routing receipt (TASK-INF-022)."""
+        # Preserve the caller's absolute deadline (including speculative
+        # race siblings) rather than starting a fresh full budget here.
+        started = time.monotonic()
         timeout_budget = _request_timeout_budget(request)
-        deadline = time.monotonic() + timeout_budget
+        deadline = started + timeout_budget
+        inherited = request.deadline_monotonic
+        if inherited is not None:
+            if isinstance(inherited, bool) or not math.isfinite(inherited):
+                raise ValueError("request deadline must be finite")
+            deadline = min(deadline, inherited)
+        timeout_budget = deadline - started
+        if timeout_budget <= 0:
+            raise ProviderTimeoutError("Request deadline exceeded before provider execution.")
+        # Adapters and the compression step may alter nested request fields.
+        # The caller's request and its absolute deadline remain untouched.
+        request = deepcopy(request)
         # Reserve the tail of the budget for the fallback ladder. Without this, a
         # primary provider that times out (the single most common provider failure)
         # consumes the entire deadline, `_execute_dynamic_fallback` finds no time
@@ -676,7 +691,7 @@ class ModelGateway:
             timeout_budget * settings.PRIMARY_ATTEMPT_FRACTION,
             settings.PRIMARY_ATTEMPT_MAX_SECONDS,
         )
-        primary_deadline = time.monotonic() + primary_slice
+        primary_deadline = min(deadline, time.monotonic() + primary_slice)
 
         # TASK-IG2-INF-04: rule-based token compression (OmniRoute pattern),
         # applied once here — the gateway every path traverses — so every rung
@@ -1577,98 +1592,139 @@ class ModelGateway:
                     provider="groq",
                     model=request.model,
                 )
-        if len(providers) == 1:
-            request.extra_params["timeout"] = timeout
-            return await self.execute(providers[0], request, stage_name=stage_name)
-
+        # One finite budget for all racers. An explicit request timeout
+        # and a pre-existing absolute deadline can only tighten it.
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("speculative timeout must be a finite positive number")
         start_time = time.monotonic()
+        deadline = start_time + min(float(timeout), _request_timeout_budget(request))
+        inherited = getattr(request, "deadline_monotonic", None)
+        if inherited is not None:
+            if isinstance(inherited, bool) or not math.isfinite(inherited):
+                raise ValueError("request deadline must be finite")
+            deadline = min(deadline, inherited)
+        if deadline <= start_time:
+            raise ProviderTimeoutError("Speculative deadline exceeded before provider execution.")
+
+        # Freeze the caller's validated request before launching siblings.
+        # Deep-copy nested schema, messages and provider options for each
+        # attempt; changing a model is not permission to drop other fields.
+        original = deepcopy(request)
+
+        def _attempt_request(prov: str, *, remap: bool) -> ProviderRequest:
+            prov_req = deepcopy(original)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ProviderTimeoutError("Speculative deadline exceeded before provider attempt.")
+            if remap and prov == "groq" and (not original.model or "gemini" in original.model):
+                prov_req.model = "openai/gpt-oss-120b"
+            elif remap and prov == "gemini" and (not original.model or "groq" in original.model or "gpt" in original.model):
+                prov_req.model = "gemini-3.8-flash"
+            prov_req.extra_params["timeout"] = remaining
+            prov_req.deadline_monotonic = deadline
+            return prov_req
+
+        if len(providers) == 1:
+            single_req = _attempt_request(providers[0], remap=False)
+            try:
+                result = await asyncio.wait_for(
+                    self.execute(providers[0], single_req, stage_name=stage_name),
+                    timeout=max(0.0, deadline - time.monotonic()),
+                )
+                if time.monotonic() > deadline:
+                    raise ProviderTimeoutError("Speculative result arrived after its deadline.")
+                return result
+            except asyncio.TimeoutError as exc:
+                raise ProviderTimeoutError("Speculative deadline exceeded.") from exc
 
         async def _call_provider(prov: str) -> tuple[str, ProviderResponse]:
-            prov_req = request
-            # Auto-select appropriate model for each provider if needed
-            if prov == "groq" and (not request.model or "gemini" in request.model):
-                prov_req = ProviderRequest(
-                    messages=request.messages,
-                    system_instruction=request.system_instruction,
-                    model="openai/gpt-oss-120b",
-                    temperature=request.temperature,
-                    max_tokens=request.max_tokens,
-                    extra_params={"timeout": timeout},
-                )
-            elif prov == "gemini" and (not request.model or "groq" in request.model or "gpt" in request.model):
-                prov_req = ProviderRequest(
-                    messages=request.messages,
-                    system_instruction=request.system_instruction,
-                    model="gemini-3.8-flash",
-                    temperature=request.temperature,
-                    max_tokens=request.max_tokens,
-                    extra_params={"timeout": timeout},
-                )
-            else:
-                prov_req.extra_params["timeout"] = timeout
+            prov_req = _attempt_request(prov, remap=True)
             resp = await self.execute(prov, prov_req, stage_name=stage_name)
             return prov, resp
 
-        tasks = [asyncio.create_task(_call_provider(p)) for p in providers]
+        tasks = {asyncio.create_task(_call_provider(p)): p for p in providers}
+        pending = set(tasks)
         first_error: Exception | None = None
 
-        while tasks:
-            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for d in done:
-                try:
-                    winning_prov, winning_resp = d.result()
-                    if _is_empty_completion(winning_resp):
-                        # A racer that returns instantly with a structural
-                        # non-answer has not answered: keep the slower racers
-                        # running instead of crowning the empty response.
-                        logger.warning(
-                            "SPECULATIVE RACE: '%s' returned an empty completion; discarding it.",
-                            winning_prov,
-                        )
+        try:
+            while pending:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ProviderTimeoutError("Speculative deadline exceeded.")
+                done, pending = await asyncio.wait(
+                    pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED
+                )
+                if not done or time.monotonic() > deadline:
+                    raise ProviderTimeoutError("Speculative deadline exceeded.")
+                for d in done:
+                    if d.cancelled():
                         if first_error is None:
                             first_error = TemporaryUnavailableError(
-                                f"Provider '{winning_prov}' returned an empty completion "
-                                "(no candidates/choices in the upstream response).",
-                                provider=winning_prov,
+                                f"Provider '{tasks[d]}' cancelled its speculative attempt.",
+                                provider=tasks[d],
                             )
                         continue
-                    for p in pending:
-                        p.cancel()
-                    elapsed = time.monotonic() - start_time
-                    # The candidate LABEL that returned first is not necessarily the
-                    # provider that produced the text. When a raced candidate has no
-                    # usable credential (or the self-hosted tier is preferred) the call is
-                    # served locally, yet callers were told the winning *label* answered:
-                    # an instant request served by the local rig reported
-                    # provider="groq"/model="gemini-3.8-flash". Recording the true
-                    # serving provider alongside the label is what makes the race
-                    # metadata usable for cost attribution instead of misleading.
-                    served_by = winning_resp.provider or winning_prov
-                    logger.info(
-                        "SPECULATIVE RACE: '%s' returned first among %s in %.3fs; served_by=%s",
-                        winning_prov,
-                        providers,
-                        elapsed,
-                        served_by,
-                    )
-                    if not winning_resp.raw_response:
-                        winning_resp.raw_response = {}
-                    winning_resp.raw_response["speculative_race"] = {
-                        "winner": winning_prov,
-                        "served_by": served_by,
-                        "fell_back": served_by != winning_prov,
-                        "competitors": providers,
-                        "elapsed_seconds": round(elapsed, 4),
-                    }
-                    return winning_resp
-                except Exception as exc:
-                    logger.warning("SPECULATIVE RACE: Provider attempt failed: %s", exc)
-                    first_error = exc
-            tasks = list(pending)
+                    try:
+                        winning_prov, winning_resp = d.result()
+                        if _is_empty_completion(winning_resp):
+                            # A racer that returns instantly with a structural
+                            # non-answer has not answered: keep the slower racers
+                            # running instead of crowning the empty response.
+                            logger.warning(
+                                "SPECULATIVE RACE: '%s' returned an empty completion; discarding it.",
+                                winning_prov,
+                            )
+                            if first_error is None:
+                                first_error = TemporaryUnavailableError(
+                                    f"Provider '{winning_prov}' returned an empty completion "
+                                    "(no candidates/choices in the upstream response).",
+                                    provider=winning_prov,
+                                )
+                            continue
+                        elapsed = time.monotonic() - start_time
+                        # The candidate LABEL that returned first is not necessarily the
+                        # provider that produced the text. When a raced candidate has no
+                        # usable credential (or the self-hosted tier is preferred) the call is
+                        # served locally, yet callers were told the winning *label* answered:
+                        # an instant request served by the local rig reported
+                        # provider="groq"/model="gemini-3.8-flash". Recording the true
+                        # serving provider alongside the label is what makes the race
+                        # metadata usable for cost attribution instead of misleading.
+                        served_by = winning_resp.provider or winning_prov
+                        logger.info(
+                            "SPECULATIVE RACE: '%s' returned first among %s in %.3fs; served_by=%s",
+                            winning_prov,
+                            providers,
+                            elapsed,
+                            served_by,
+                        )
+                        if not winning_resp.raw_response:
+                            winning_resp.raw_response = {}
+                        winning_resp.raw_response["speculative_race"] = {
+                            "winner": winning_prov,
+                            "served_by": served_by,
+                            "fell_back": served_by != winning_prov,
+                            "competitors": providers,
+                            "elapsed_seconds": round(elapsed, 4),
+                        }
+                        return winning_resp
+                    except Exception as exc:
+                        logger.warning("SPECULATIVE RACE: Provider attempt failed: %s", exc)
+                        first_error = exc
 
-        if first_error:
-            raise first_error
-        raise GatewayError("All speculative race candidates failed.")
+            if first_error:
+                raise first_error
+            raise GatewayError("All speculative race candidates failed.")
+        finally:
+            # Cancel every unfinished attempt and observe every result, including
+            # completed siblings in the winner's batch. The caller does not return
+            # until provider cleanup has released its resources; cancellation of
+            # this request also drains the race instead of leaving paid/limited work.
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
 
     async def stream(
         self,

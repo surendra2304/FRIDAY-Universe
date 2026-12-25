@@ -135,13 +135,14 @@ class CachePolicy:
     allow_personalised_storage: bool = False
 
     def ttl_for(self, context_class: ContextClass, *, template: bool = False) -> float:
-        if template:
-            return self.template_ttl_seconds
-        return {
+        class_ttl = {
             ContextClass.PUBLIC: self.public_ttl_seconds,
             ContextClass.CONTEXTUAL: self.contextual_ttl_seconds,
             ContextClass.PERSONALISED: self.personalised_ttl_seconds,
         }[context_class]
+        # A template hit is still a response of this context class. It may
+        # tighten the class freshness bound, but must never extend it.
+        return min(class_ttl, self.template_ttl_seconds) if template else class_ttl
 
 
 @dataclass(frozen=True)

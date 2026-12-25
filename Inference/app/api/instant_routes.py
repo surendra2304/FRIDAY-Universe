@@ -1,18 +1,18 @@
 """Instant Answer Fast-Path API for Inference.
 
-Delivers sub-millisecond grounded and cached responses, or ~100-250ms
-speculative LPU completions across Groq and Gemini Flash.
+Delivers explicitly labelled local identity or speculative model responses.
+Live operational answers require independently retrieved evidence.
 """
 
 import json
 import time
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.performance_cache import perf_cache
 from app.providers.base import ProviderMessage, ProviderRequest
 from app.providers.gateway import model_gateway
 from app.utils.ids import generate_task_id
@@ -26,7 +26,7 @@ class InstantRequest(BaseModel):
 
     prompt: str = Field(..., description="The user or agent query")
     caller_id: str = Field(default="human", description="Calling identity (e.g. human, friday, forge, sentinel)")
-    no_cache: bool = Field(default=False, description="Bypass L1/L0 cache")
+    no_cache: bool = Field(default=False, description="Bypass local identity shortcut; generated responses are not cached")
     max_tokens: int = Field(default=1024, ge=50, le=4096, description="Max tokens")
 
 
@@ -35,7 +35,7 @@ class InstantResponse(BaseModel):
 
     answer: str
     latency_ms: float
-    source: str  # "instant_grounding", "l1_cache", "speculative_lpu", "fallback"
+    source: str  # "instant_grounding", "speculative_lpu", "fallback"
     # ``provider``/``model`` describe what ACTUALLY served the text. ``speculative_race``
     # carries the race bookkeeping separately, so a caller can see which candidate won
     # the race and whether the answer was in fact served locally after a fallback,
@@ -45,49 +45,57 @@ class InstantResponse(BaseModel):
     task_id: str
     cached: bool
     speculative_race: dict[str, Any] | None = None
+    evidence_class: str
+    answer_status: str
+
+
+_SYSTEM_INSTRUCTION = (
+    "You are Inference, the FRIDAY Universe inference engine. Be direct and concise. "
+    "This request has no live operational evidence or tools attached. Do not invent current "
+    "service health, portfolio values, agent activity, model availability, results or counts. "
+    "When current facts require independent data, say that you cannot verify them here."
+)
+
+
+def _identity_answer(req: InstantRequest) -> str | None:
+    # A static service identity is configuration, never a health observation.
+    # Only exact benign identity questions may bypass the model. Do not use
+    # substring matching or the legacy cache's approximate/shared keys.
+    if not req.no_cache and req.prompt.strip().casefold().rstrip("?").strip() in {
+        "who are you", "what is inference",
+    }:
+        return "I am Inference, the FRIDAY Universe inference engine."
+    return None
 
 
 @instant_router.post("/ask", response_model=InstantResponse, status_code=status.HTTP_200_OK)
 async def instant_ask(req: InstantRequest) -> InstantResponse:
-    """Instant question answering endpoint with L0 grounding, L1 multi-tier cache, and speculative LPU execution."""
+    """Instant identity or fresh speculative model answer (not live evidence)."""
     start = time.perf_counter()
     task_id = generate_task_id()
 
-    # 1. Check L0 Instant Grounding Knowledge Base (< 0.05ms)
-    if not req.no_cache:
-        grounded = perf_cache.get_grounded_answer(req.prompt)
-        if grounded:
-            lat_ms = round((time.perf_counter() - start) * 1000.0, 3)
-            return InstantResponse(
-                answer=grounded,
-                latency_ms=lat_ms,
-                source="instant_grounding",
-                provider="local_grounding",
-                model="instant-knowledge-core",
-                task_id=task_id,
-                cached=True,
-            )
+    grounded = _identity_answer(req)
+    if grounded is not None:
+        return InstantResponse(
+            answer=grounded,
+            latency_ms=round((time.perf_counter() - start) * 1000.0, 3),
+            source="instant_grounding",
+            provider="local_grounding",
+            model="instant-knowledge-core",
+            task_id=task_id,
+            cached=False,
+            evidence_class="local_service_identity",
+            answer_status="identity",
+        )
 
-    # 2. Check L1 Multi-Tier Cache (< 0.02ms)
-    if not req.no_cache:
-        cached = perf_cache.get_query(req.prompt, mode="auto", caller_id=req.caller_id, namespace="instant.ask")
-        if cached is not None:
-            lat_ms = round((time.perf_counter() - start) * 1000.0, 3)
-            ans = cached.get("answer", "") if isinstance(cached, dict) else str(cached)
-            return InstantResponse(
-                answer=ans,
-                latency_ms=lat_ms,
-                source="l1_cache",
-                provider="cache",
-                model="l1-in-memory",
-                task_id=task_id,
-                cached=True,
-            )
-
-    # 3. Speculative Fastest-Provider Racing (Groq + Gemini Flash)
+    # Legacy MultiLevelCache aliases across callers and prompt normalisation;
+    # caller_id is request-supplied, not an authenticated principal. Do not
+    # read or store generated answers here until an authoritative cache scope
+    # is available. This also preserves max_tokens and exact prompt semantics.
+    # Speculative Fastest-Provider Racing (Groq + Gemini Flash)
     prov_req = ProviderRequest(
         messages=[ProviderMessage(role="user", content=req.prompt)],
-        system_instruction="You are Inference, the ultra-low latency intelligence engine for the FRIDAY Universe. Be direct, accurate, and concise.",
+        system_instruction=_SYSTEM_INSTRUCTION,
         model="openai/gpt-oss-120b",
         temperature=0.3,
         max_tokens=req.max_tokens,
@@ -104,37 +112,45 @@ async def instant_ask(req: InstantRequest) -> InstantResponse:
         # ("GATEWAY: Served capability 'general' from the self-hosted tier") while the
         # response advertised provider="groq" / model="gemini-3.8-flash" — a vendor that
         # never ran. Anything billing or routing on this field was being told a fiction.
-        served_by = race.get("served_by") or race_resp.provider
-
-        if not req.no_cache:
-            perf_cache.set_query(
-                question=req.prompt,
-                mode="auto",
-                value={"answer": race_resp.content},
-                caller_id=req.caller_id,
-                ttl=180.0,
-                namespace="instant.ask",
-            )
+        served_by = race_resp.provider
+        if not race_resp.content.strip() or not served_by or not race_resp.model:
+            raise RuntimeError("no attributable answer content")
+        # Never infer successful grounding from provider text. The actual
+        # serving provider is authoritative, not a candidate race label.
+        # Do not relay arbitrary provider raw metadata as an authoritative receipt.
+        local_fallback = race.get("winner") in {"groq", "gemini"} and race["winner"] != served_by
+        race = ({
+            "winner": race["winner"], "served_by": served_by,
+            "fell_back": local_fallback,
+            "competitors": [p for p in ("groq", "gemini") if p in race.get("competitors", [])],
+            "elapsed_seconds": race.get("elapsed_seconds") if type(race.get("elapsed_seconds")) in (int, float) else None,
+        } if race.get("winner") in {"groq", "gemini"} else {})
+        answer_status = (
+            "completion_reported" if race_resp.finish_reason == "stop"
+            else "partial" if race_resp.finish_reason == "length"
+            else "completion_unverified"
+        )
 
         return InstantResponse(
             answer=race_resp.content,
             latency_ms=lat_ms,
-            source="speculative_lpu" if not race.get("fell_back") else "speculative_lpu_local_fallback",
+            source="speculative_lpu_local_fallback" if local_fallback else "speculative_lpu",
             provider=served_by,
             model=race_resp.model,
             task_id=task_id,
             cached=False,
             speculative_race=race or None,
+            evidence_class="generated_answer_unverified",
+            answer_status=answer_status,
         )
     except Exception as exc:
-        logger.warning("Speculative race failed in instant_ask: %s", exc)
+        logger.warning("Speculative race failed in instant_ask: %s", type(exc).__name__)
         lat_ms = round((time.perf_counter() - start) * 1000.0, 2)
         # Do not claim verification that never happened: this string is returned when no
         # model answered at all, and the previous wording ("Verified operational status
         # active") asserted a check that was never performed.
         fallback = (
-            f"No instant answer available for: {req.prompt[:100]} "
-            f"(no inference provider responded; this is a placeholder, not an answer)"
+            "No instant answer available (no attributable inference response)."
         )
         return InstantResponse(
             answer=fallback,
@@ -144,42 +160,65 @@ async def instant_ask(req: InstantRequest) -> InstantResponse:
             model="fallback-core",
             task_id=task_id,
             cached=False,
+            evidence_class="unavailable",
+            answer_status="unavailable",
         )
 
 
 @instant_router.post("/stream")
 async def instant_stream(req: InstantRequest):
     """Real-time SSE token stream delivering lowest Time-To-First-Token."""
-    # Check L0 / L1 first for 0ms token stream
-    if not req.no_cache:
-        grounded = perf_cache.get_grounded_answer(req.prompt)
-        if grounded:
-            async def _grounded_gen():
-                yield f"data: {json.dumps({'token': grounded, 'done': True, 'source': 'instant_grounding'})}\n\n"
+    grounded = _identity_answer(req)
+    if grounded is not None:
+        async def _grounded_gen():
+            yield f"data: {json.dumps({'token': grounded, 'done': True, 'source': 'instant_grounding', 'evidence_class': 'local_service_identity', 'answer_status': 'identity'})}\n\n"
 
-            return StreamingResponse(_grounded_gen(), media_type="text/event-stream")
+        return StreamingResponse(_grounded_gen(), media_type="text/event-stream")
 
     prov_req = ProviderRequest(
         messages=[ProviderMessage(role="user", content=req.prompt)],
-        system_instruction="You are Inference, the ultra-low latency intelligence engine for the FRIDAY Universe. Be direct, accurate, and concise.",
+        system_instruction=_SYSTEM_INSTRUCTION,
         model="openai/gpt-oss-120b",
         temperature=0.3,
         max_tokens=req.max_tokens,
     )
 
     async def _event_gen():
+        emitted = False
         try:
-            async for chunk in model_gateway.stream("groq", prov_req, stage_name="instant_stream"):
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
+            async with aclosing(model_gateway.stream("groq", prov_req, stage_name="instant_stream")) as stream:
+                async for chunk in stream:
+                    if not chunk or (not emitted and not chunk.strip()):
+                        continue
+                    emitted = True
+                    yield f"data: {json.dumps({'token': chunk, 'done': False, 'evidence_class': 'generated_answer_unverified'})}\n\n"
+            if not emitted:
+                raise RuntimeError("empty provider stream")
         except Exception as exc:
-            logger.warning("Groq stream failed in instant_stream, falling back: %s", exc)
-            try:
-                prov_req.model = "gemini-3.6-flash"
-                async for chunk in model_gateway.stream("gemini", prov_req, stage_name="instant_stream_fb"):
-                    yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-                yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
-            except Exception as fb_exc:
-                yield f"data: {json.dumps({'error': str(fb_exc), 'done': True})}\n\n"
+            logger.warning("Groq instant stream failed: %s", type(exc).__name__)
+            if emitted:
+                # Never splice a second answer into already-delivered text.
+                yield f"data: {json.dumps({'error': 'Inference stream interrupted', 'done': True, 'partial': True, 'evidence_class': 'generated_answer_unverified', 'answer_status': 'partial'})}\n\n"
+                return
+        else:
+            yield f"data: {json.dumps({'token': '', 'done': True, 'evidence_class': 'generated_answer_unverified', 'answer_status': 'transport_ended'})}\n\n"
+            return
+
+        # Only retry with a different provider before any answer was emitted.
+        try:
+            prov_req.model = "gemini-3.6-flash"
+            async with aclosing(model_gateway.stream("gemini", prov_req, stage_name="instant_stream_fb")) as stream:
+                async for chunk in stream:
+                    if not chunk or (not emitted and not chunk.strip()):
+                        continue
+                    emitted = True
+                    yield f"data: {json.dumps({'token': chunk, 'done': False, 'evidence_class': 'generated_answer_unverified'})}\n\n"
+            if not emitted:
+                raise RuntimeError("empty fallback stream")
+            yield f"data: {json.dumps({'token': '', 'done': True, 'evidence_class': 'generated_answer_unverified', 'answer_status': 'transport_ended'})}\n\n"
+        except Exception as exc:
+            logger.warning("Gemini instant stream failed: %s", type(exc).__name__)
+            yield f"data: {json.dumps({'error': 'Inference stream interrupted' if emitted else 'No inference stream available', 'done': True, 'partial': emitted, 'evidence_class': 'generated_answer_unverified' if emitted else 'unavailable', 'answer_status': 'partial' if emitted else 'unavailable'})}\n\n"
 
     return StreamingResponse(
         _event_gen(),

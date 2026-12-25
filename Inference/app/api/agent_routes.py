@@ -6,6 +6,7 @@ for FRIDAY, FORGE, SENTINEL, STRATEX, NEXUS, MEMORA, and INTELX.
 
 import json
 import time
+from contextlib import aclosing
 from typing import Any, Literal
 
 from fastapi import APIRouter, status
@@ -271,28 +272,36 @@ async def agent_stream_endpoint(req: AgentAssistRequest):
     )
 
     async def _event_generator():
-        emitted_chunk = False
-        try:
-            async for chunk in model_gateway.stream("groq", prov_req, stage_name=f"agent_stream_{req.caller_agent}"):
-                emitted_chunk = True
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-            yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
-        except Exception as exc:
-            if emitted_chunk:
-                error_code = "provider_timeout" if isinstance(exc, ProviderTimeoutError) else "provider_error"
-                yield f"data: {json.dumps({'error': 'The provider could not complete the stream.', 'code': error_code, 'done': True})}\n\n"
-                return
-            logger.warning("Groq stream failed for %s, falling back to gemini: %s", req.caller_agent, exc)
+        emitted = False
+        attempts = (
+            ("groq", "openai/gpt-oss-120b", f"agent_stream_{req.caller_agent}"),
+            ("gemini", "gemini-3.6-flash", f"agent_stream_{req.caller_agent}_fb"),
+        )
+        for provider, model, stage in attempts:
             try:
-                prov_req.model = "gemini-3.6-flash"
-                async for chunk in model_gateway.stream(
-                    "gemini", prov_req, stage_name=f"agent_stream_{req.caller_agent}_fb"
-                ):
-                    yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-                yield f"data: {json.dumps({'token': '', 'done': True})}\n\n"
-            except Exception as fb_exc:
-                error_code = "provider_timeout" if isinstance(fb_exc, ProviderTimeoutError) else "provider_error"
-                yield f"data: {json.dumps({'error': 'The provider could not complete the stream.', 'code': error_code, 'done': True})}\n\n"
+                # Keep the fallback request independent; a provider may mutate
+                # its model request internally while streaming.
+                attempt = prov_req.model_copy(deep=True, update={"model": model})
+                async with aclosing(model_gateway.stream(provider, attempt, stage_name=stage)) as stream:
+                    async for chunk in stream:
+                        if not chunk or (not emitted and not chunk.strip()):
+                            continue
+                        emitted = True
+                        yield f"data: {json.dumps({'token': chunk, 'done': False, 'provider': provider, 'evidence_class': 'generated_answer_unverified'})}\n\n"
+                if not emitted:
+                    raise RuntimeError("empty provider stream")
+            except Exception as exc:
+                logger.warning("Agent stream %s failed for %s: %s", provider, req.caller_agent, type(exc).__name__)
+                if not emitted and provider == "groq":
+                    continue
+                error_code = "provider_timeout" if isinstance(exc, ProviderTimeoutError) else "provider_error"
+                yield f"data: {json.dumps({'error': 'The provider could not complete the stream.', 'code': error_code, 'done': True, 'partial': emitted, 'provider': provider if emitted else None, 'evidence_class': 'generated_answer_unverified' if emitted else 'unavailable', 'answer_status': 'partial' if emitted else 'unavailable'})}\n\n"
+                return
+            else:
+                # Transport exhaustion is not evidence of external fact accuracy
+                # or a provider finish reason.
+                yield f"data: {json.dumps({'token': '', 'done': True, 'provider': provider, 'evidence_class': 'generated_answer_unverified', 'answer_status': 'transport_ended'})}\n\n"
+                return
 
     return StreamingResponse(
         _event_generator(),

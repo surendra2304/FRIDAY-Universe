@@ -1,0 +1,66 @@
+name: Integrated Inference and Memora scoped native proof
+on:
+  push:
+    branches: [dot/inference-memora-integrated-proof-20261225]
+permissions:
+  contents: read
+jobs:
+  inference-combined-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact parent and retained newer FRIDAY stream files
+        run: |
+          test "$(git rev-parse HEAD^)" = "2f493b0b30ab164c4fe0093ab8ae4401f58043e6"
+          test "$(git hash-object Inference/app/api/friday_routes.py)" = "330e982d5aaa5192cf3a483f582bb43bdc2b6ac8"
+          test "$(git hash-object Inference/tests/test_friday_stream_limits.py)" = "30ec10f98f2a99db93c6c4a957b5792de0303efc"
+          test "$(git hash-object Inference/tests/test_openai_gateway.py)" = "41f4d023f829265962475fb8f354b096e759a8d0"
+          git diff --exit-code HEAD^ HEAD -- FRIDAY Stratex VyralX Forge Sentinel Cortex IntelX Futuris
+      - name: Install isolated native test dependencies
+        working-directory: Inference
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Run retained and restored native route/provider fixture proofs
+        working-directory: Inference
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_openai_gateway.py -k friday
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_friday_stream_limits.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_mesh_peers_gateway.py tests/test_instant_stream_integrity.py tests/test_inf006_template_ttl_bounds.py tests/test_inf008_failover_drill.py tests/test_catalogue_completion_evidence.py tests/test_speculative_race_drain.py tests/test_speculative_request_isolation.py tests/test_inf_canon_03_vision_capability.py::test_non_vision_selection_unchanged tests/test_ig_inf01_long_context_routing.py::test_ranked_models_without_requirement_match_rel043_ranking
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --noconftest --disable-socket --allow-unix-socket -q ../tests/test_inference_explicit_model_contract.py
+
+  memora-combined-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify retained newer context and interaction tests
+        run: |
+          test "$(git rev-parse HEAD^)" = "2f493b0b30ab164c4fe0093ab8ae4401f58043e6"
+          test "$(git hash-object Memora/tests/test_predictive_recall_integrity.py)" = "ff4e2b72e54563b92019f5bd4a7e6e1470081d6f"
+          test "$(git hash-object Memora/tests/test_record_interaction_partial_receipts.py)" = "aa19e86716b732bb123227c2668ad91475375bd8"
+      - name: Install isolated native test dependencies
+        working-directory: Memora
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Run retained and restored owner context route proofs
+        working-directory: Memora
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest --noconftest --disable-socket --allow-unix-socket -q tests/test_predictive_recall_integrity.py tests/test_record_interaction_partial_receipts.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/memora_ci_tier1.db "$PWD/.venv-proof/bin/python" -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_lexical_search.py tests/test_unicode_lexical_evidence.py tests/test_ig2_mem01_bm25_capture.py::test_bm25_equal_relevance_tie_and_rare_term_wins tests/test_ig2_mem01_bm25_capture.py::test_tokenize_keeps_meaningful_single_character_terms tests/test_ig2_mem01_bm25_capture.py::test_bm25_ranks_single_character_identifier_matches tests/test_context_pipeline.py tests/test_cross_tenant_context_isolation.py tests/test_viking_context_durability.py

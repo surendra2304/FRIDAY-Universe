@@ -35,6 +35,7 @@ def _passes_retrieval_filters(
     include_expired: bool,
     purpose: Optional[str],
     now_utc: datetime,
+    emit_denial_event: bool = True,
 ) -> bool:
     """Per-record admissibility checks every recall path applies.
 
@@ -66,7 +67,12 @@ def _passes_retrieval_filters(
         from core.security.provenance import verify_memory_signature
         if not verify_memory_signature(record):
             import logging
-            logging.getLogger(__name__).warning("MemoryRecord %s failed cryptographic provenance verification; discarding tampered record.", record.id)
+            if emit_denial_event:
+                logging.getLogger(__name__).warning("MemoryRecord %s failed cryptographic provenance verification; discarding tampered record.", record.id)
+            else:
+                # Owner-only read receipts must not disclose record IDs (even
+                # invalid ones) in operational logs.
+                logging.getLogger(__name__).warning("Owner-read discarded a record with invalid provenance.")
             return False
     # Policy Gate Check
     if actor:
@@ -79,6 +85,7 @@ def _passes_retrieval_filters(
             memory_id=record.id,
             log_audit=False,
             allow_expired=include_expired,
+            **({"emit_denial_event": False} if not emit_denial_event else {}),
         )
         if not decision.allowed:
             return False
@@ -216,11 +223,16 @@ class SearchService:
         graph_weight: Optional[float] = None,
         entity_boost_weight: Optional[float] = None,
         purpose: Optional[str] = None,
-        rrf_k: Optional[int] = None
+        rrf_k: Optional[int] = None,
+        retrieval_diagnostics: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResultItem]:
         started_at = time.perf_counter()
         retrieval_cfg = get_retrieval_config()
         vector_weight = retrieval_cfg["vector_weight"] if vector_weight is None else vector_weight
+        # Per-request evidence, not global backend readiness or result count.
+        # A completed empty vector search is different from an unavailable one.
+        if retrieval_diagnostics is not None:
+            retrieval_diagnostics["vector_state"] = "not_requested"
         keyword_weight = retrieval_cfg["keyword_weight"] if keyword_weight is None else keyword_weight
         graph_weight = retrieval_cfg["graph_weight"] if graph_weight is None else graph_weight
         entity_boost_weight = (
@@ -598,43 +610,63 @@ class SearchService:
                                 ages_days=fast_ages_days,
                                 latency_ms=(time.perf_counter() - started_at) * 1000,
                             )
+                            if retrieval_diagnostics is not None:
+                                retrieval_diagnostics["vector_state"] = "lexical_decisive"
                             return fast_results
 
         # -------------------------------------------------------------
         # 3. SEMANTIC VECTOR SEARCH (STRICT TENANT ISOLATION WITH FAIL-SOFT)
         # -------------------------------------------------------------
         vector_hits = []
-        try:
-            query_vector = EmbeddingGenerator.generate_embedding(query_text)
-            # The vector leg must query the same store the write pipeline
-            # upserts into (TASK-REL-013). On the Oracle backend the write
-            # path stores embeddings in the native 23ai vector table via the
-            # Oracle adapter, so the search leg must read from that adapter;
-            # querying the Qdrant adapter unconditionally searched an empty
-            # in-memory mock in production and silently reduced all recall
-            # to lexical matching. The branch mirrors write_service.py and
-            # storage/vector/hybrid.py.
-            from storage.vector.oracle_vector_adapter import oracle_vector_adapter
-            if oracle_vector_adapter.is_oracle_backend():
-                vector_hits = oracle_vector_adapter.search_similarity(
-                    query_vector=query_vector,
-                    limit=limit * 3,
-                    tenant_id=resolved_tenant,
-                    score_threshold=0.30,
-                    db=db
+        # Explicitly disabled vector retrieval must not call embedding or storage.
+        if vector_weight > 0 and limit > 0:
+            try:
+                # Auto hashing is not an interchangeable semantic index in
+                # production. Explicit hashing mode remains a supported config.
+                if vector_adapter.is_production():
+                    query_vector = EmbeddingGenerator.generate_embedding(
+                        query_text, allow_auto_hash_fallback=False
+                    )
+                else:
+                    query_vector = EmbeddingGenerator.generate_embedding(query_text)
+                # The vector leg must query the same store the write pipeline
+                # upserts into (TASK-REL-013). On the Oracle backend the write
+                # path stores embeddings in the native 23ai vector table via the
+                # Oracle adapter, so the search leg must read from that adapter;
+                # querying the Qdrant adapter unconditionally searched an empty
+                # in-memory mock in production and silently reduced all recall
+                # to lexical matching. The branch mirrors write_service.py and
+                # storage/vector/hybrid.py.
+                from storage.vector.oracle_vector_adapter import oracle_vector_adapter
+                if oracle_vector_adapter.is_oracle_backend():
+                    vector_hits = oracle_vector_adapter.search_similarity(
+                        query_vector=query_vector,
+                        limit=limit * 3,
+                        tenant_id=resolved_tenant,
+                        score_threshold=0.30,
+                        # Isolate vector query failure from the caller's relational
+                        # unit of work; the authoritative SQL fallback must remain usable.
+                        fail_soft=False,
+                    )
+                else:
+                    vector_hits = vector_adapter.search_similarity(
+                        query_vector=query_vector,
+                        tenant_id=resolved_tenant,
+                        limit=limit * 3,
+                        score_threshold=0.30,
+                        fail_soft=False,
+                    )
+                if retrieval_diagnostics is not None:
+                    retrieval_diagnostics["vector_state"] = "completed"
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Vector search unavailable (%s); failing soft to relational search.",
+                    type(exc).__name__,
                 )
-            else:
-                vector_hits = vector_adapter.search_similarity(
-                    query_vector=query_vector,
-                    tenant_id=resolved_tenant,
-                    limit=limit * 3,
-                    score_threshold=0.30,
-                    fail_soft=True
-                )
-        except Exception as exc:
-            import logging
-            logging.getLogger(__name__).warning("Vector search unavailable (%s); failing soft to relational search.", exc)
-            vector_hits = []
+                if retrieval_diagnostics is not None:
+                    retrieval_diagnostics["vector_state"] = "unavailable"
+                vector_hits = []
 
         vector_ranks = {hit.memory_id: (rank + 1, hit.score) for rank, hit in enumerate(vector_hits)}
 

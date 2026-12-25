@@ -11,7 +11,7 @@ a record mentioning a rare query term once scored exactly like a record
 stuffed with common words, and term frequency / document length played
 no part. This module is the real thing: Okapi BM25 over the bounded
 candidate set the search service already materialises, pure stdlib
-(``re`` + ``math``), no new dependency, negligible memory at fleet
+(``unicodedata`` + ``math``), no new dependency, negligible memory at fleet
 scale (the candidate window is capped at 500–5000 short records).
 
 Scores are raw BM25 (unbounded, >= 0). Callers that need a 0–1 signal
@@ -22,22 +22,35 @@ adopted in TASK-REL-024.
 from __future__ import annotations
 
 import math
-import re
+import unicodedata
 from collections import Counter
 from typing import Dict, Iterable, List, Tuple
 
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
+def tokenize(text: str, *, normalize_unicode: bool = True) -> List[str]:
+    """Return Unicode alphanumeric words with attached combining marks.
 
-def tokenize(text: str) -> List[str]:
-    """Lowercase alphanumeric tokens.
-
-    Single-character alphabetic tokens and digits are retained because
-    they can be meaningful identifiers (for example, the R language or
-    C APIs). LIKE wildcard characters are escaped by the search layer,
-    so token length is not a security boundary here.
+    Retain single-character terms (for example R, C, or digits). Telugu
+    vowel signs and other combining marks are part of the preceding word,
+    not delimiters. NFC keeps canonically equivalent indexed text together.
+    Punctuation and unattached combining marks do not create query terms.
     """
-    return _TOKEN_RE.findall((text or "").lower())
+    tokens: List[str] = []
+    word: List[str] = []
+    # Literal SQL prefilters may need the original normalization form. The
+    # caller can opt out of NFC while retaining the same whole-word grammar.
+    source = unicodedata.normalize("NFC", text or "") if normalize_unicode else (text or "")
+    for character in source.lower():
+        category = unicodedata.category(character)[0]
+        if category in {"L", "N"} or (category == "M" and word):
+            word.append(character)
+        else:
+            if word:
+                tokens.append("".join(word))
+                word = []
+    if word:
+        tokens.append("".join(word))
+    return tokens
 
 
 def squash(score: float) -> float:

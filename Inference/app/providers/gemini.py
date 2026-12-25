@@ -452,13 +452,16 @@ class GeminiProvider(BaseLLMProvider):
 
     async def stream(self, request: ProviderRequest) -> AsyncIterator[str]:
         """Stream generated chunks using Gemini Server-Sent Events (SSE)."""
-        if not self.api_key:
+        if not self.api_keys:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
         model = request.model or self.default_model
         url = f"{self.BASE_URL}/models/{model}:streamGenerateContent?alt=sse"
         payload = self._build_payload(request, model)
         max_attempts = min(3, len(self.api_keys)) if self.api_keys else 1
+        # A second request cannot resume an answer after any text was sent.
+        # Keep this state across key rotation and recursive model fallback.
+        emitted = False
 
         for attempt in range(max_attempts):
             active_key = self.api_key
@@ -481,14 +484,14 @@ class GeminiProvider(BaseLLMProvider):
                             extra_params=request.extra_params,
                         )
                         async for chunk in self.stream(fallback_req):
+                            emitted = True
                             yield chunk
                         return
 
                     if stream_resp.status_code in (429, 503) and attempt < max_attempts - 1:
                         logger.warning(
-                            "Gemini stream transient error (%d) on key %s...; rotating to next key (attempt %d/%d)",
+                            "Gemini stream transient error (%d); rotating to next key (attempt %d/%d)",
                             stream_resp.status_code,
-                            active_key[:8] if active_key else "unknown",
                             attempt + 1,
                             max_attempts,
                         )
@@ -514,12 +517,13 @@ class GeminiProvider(BaseLLMProvider):
                                     for part in parts:
                                         text_chunk = part.get("text", "")
                                         if text_chunk:
+                                            emitted = True
                                             yield text_chunk
                             except json.JSONDecodeError:
                                 continue
                     return
             except httpx.RequestError as exc:
-                if attempt < max_attempts - 1:
+                if not emitted and attempt < max_attempts - 1:
                     continue
                 logger.error("Gemini streaming network error: %s", type(exc).__name__)
                 raise RuntimeError(f"Gemini streaming connection error: {type(exc).__name__}") from exc

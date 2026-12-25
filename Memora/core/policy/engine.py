@@ -55,6 +55,7 @@ class PolicyEngine:
         memory_id: Optional[str] = None,
         log_audit: bool = True,
         allow_expired: bool = False,
+        emit_denial_event: bool = True,
     ) -> PolicyDecision:
         dims = {
             "who": {"id": actor.id, "name": actor.name, "role": actor.role, "bounded_scope": actor.bounded_scope},
@@ -76,7 +77,7 @@ class PolicyEngine:
                 rule_matched="RULE_TENANT_MISMATCH",
                 dimensions=dims
             )
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         # The service administrator may administer every namespace inside its
@@ -89,7 +90,7 @@ class PolicyEngine:
                 rule_matched="MEMORA_TENANT_ADMIN",
                 dimensions=dims,
             )
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         # A soft-deleted or out-of-window record is not readable merely because
@@ -131,7 +132,7 @@ class PolicyEngine:
                         rule_matched="MEMORY_NOT_CURRENTLY_READABLE",
                         dimensions=dims,
                     )
-                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                     return decision
 
         # -------------------------------------------------------------
@@ -145,7 +146,7 @@ class PolicyEngine:
                     rule_matched="RULE_3_SUBAGENT_BOUNDED_CONTEXT_ISOLATION",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
             bounded_scope = actor.bounded_scope.rstrip("/")
@@ -160,7 +161,7 @@ class PolicyEngine:
                     rule_matched="RULE_3_SUBAGENT_SCOPE_EXCEEDED",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
         # -------------------------------------------------------------
@@ -174,7 +175,7 @@ class PolicyEngine:
                     rule_matched="RULE_1_OWNER_PRIVATE_ACCESS",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
             # Check for explicit access grant before denying
@@ -192,7 +193,7 @@ class PolicyEngine:
                         rule_matched="RULE_2_ACCESS_GRANT_EXPIRED",
                         dimensions=dims
                     )
-                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                     return decision
 
 
@@ -203,7 +204,7 @@ class PolicyEngine:
                         rule_matched="RULE_2_ACTION_UNAUTHORIZED",
                         dimensions=dims
                     )
-                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                     return decision
 
                 purpose_str = f" for purpose '{purpose}'" if purpose else ""
@@ -213,7 +214,7 @@ class PolicyEngine:
                     rule_matched="RULE_1_EXPLICIT_GRANT_ACCESS",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
             # Promotion readability (TASK-MEM-016 / MEM-014 G1): a record
@@ -244,7 +245,7 @@ class PolicyEngine:
                         rule_matched="RULE_1_PROMOTED_SCOPE_READ",
                         dimensions=dims,
                     )
-                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                    cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                     return decision
 
             decision = PolicyDecision(
@@ -253,7 +254,7 @@ class PolicyEngine:
                 rule_matched="RULE_1_PRIVATE_BY_DEFAULT_PROMOTION_REQUIRED",
                 dimensions=dims
             )
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         # -------------------------------------------------------------
@@ -316,7 +317,7 @@ class PolicyEngine:
                     dimensions=dims,
                 )
 
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         # -------------------------------------------------------------
@@ -329,7 +330,7 @@ class PolicyEngine:
                 rule_matched="RULE_2_OWNER_SHARED_ACCESS",
                 dimensions=dims
             )
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         grant = db.query(AccessGrant).filter(
@@ -346,7 +347,7 @@ class PolicyEngine:
                     rule_matched="RULE_2_ACCESS_GRANT_EXPIRED",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
 
@@ -357,7 +358,7 @@ class PolicyEngine:
                     rule_matched="RULE_2_ACTION_UNAUTHORIZED",
                     dimensions=dims
                 )
-                cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+                cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
                 return decision
 
             purpose_str = f" for purpose '{purpose}'" if purpose else ""
@@ -367,7 +368,7 @@ class PolicyEngine:
                 rule_matched="RULE_2_PROJECT_MEMBERSHIP_GRANT_ACTIVE",
                 dimensions=dims
             )
-            cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+            cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
             return decision
 
         decision = PolicyDecision(
@@ -376,13 +377,15 @@ class PolicyEngine:
             rule_matched="RULE_2_PROJECT_MEMBERSHIP_REQUIRED",
             dimensions=dims
         )
-        cls._handle_decision(db, decision, actor.id, memory_id, log_audit)
+        cls._handle_decision(db, decision, actor.id, memory_id, log_audit, emit_denial_event=emit_denial_event)
         return decision
 
     @classmethod
-    def _handle_decision(cls, db: Session, decision: PolicyDecision, actor_id: Optional[str], memory_id: Optional[str], log_audit: bool):
+    def _handle_decision(cls, db: Session, decision: PolicyDecision, actor_id: Optional[str], memory_id: Optional[str], log_audit: bool, *, emit_denial_event: bool = True):
         metrics_collector.record_policy_check(decision.allowed)
-        if not decision.allowed:
+        # A read-only candidate filter still records policy metrics but must
+        # never flush an access-denied EventLog into its SELECT transaction.
+        if not decision.allowed and emit_denial_event:
             event_emitter.publish("access.denied", {
                 "actor_id": actor_id,
                 "memory_id": memory_id,

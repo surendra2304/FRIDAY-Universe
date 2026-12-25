@@ -190,7 +190,7 @@ def test_unavailable_store_starts_empty_and_never_wipes_unread_snapshot(
         # Fail-soft: an empty, working context — never a crash, never
         # fabricated content standing in for the unread snapshot.
         assert restored.stats()["files"] == 0
-        assert restored.last_snapshot["state"] == "empty"
+        assert restored.last_snapshot["state"] == "restore_failed"
         assert "starting with an empty context database" in caplog.text
         assert "backend down" in caplog.text
 
@@ -223,7 +223,7 @@ def test_tampered_snapshot_fails_integrity_and_starts_empty(sqlite_factory, tmp_
     with caplog.at_level("WARNING"):
         second = make_service(sqlite_factory)
     assert second.stats()["files"] == 0
-    assert second.db.last_snapshot["state"] == "empty"
+    assert second.db.last_snapshot["state"] == "restore_failed"
     assert "integrity check" in caplog.text
     assert second.recall("Postgres") == []
 

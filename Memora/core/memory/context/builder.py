@@ -9,6 +9,7 @@ import re
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import DBAPIError, DisconnectionError, TimeoutError as StorageTimeout
 
 from storage.relational.models import (
     LifecycleState,
@@ -92,6 +93,7 @@ class ContextBuilderService:
     ) -> ContextBundle:
         start_time = time.time()
         is_degraded = False
+        retrieval_diagnostics = {}
 
         # -------------------------------------------------------------
         # 1. RESOLVE IDENTITY & SCOPE
@@ -125,8 +127,14 @@ class ContextBuilderService:
                 task_id=task_id,
                 namespace_path=namespace_path,
                 purpose=purpose,
-                limit=max_candidates
+                limit=max_candidates,
+                retrieval_diagnostics=retrieval_diagnostics,
             )
+            is_degraded = retrieval_diagnostics.get("vector_state") == "unavailable"
+        except (DBAPIError, DisconnectionError, StorageTimeout):
+            # Never retry a failed authoritative database transaction as if this
+            # were a vector outage. The API reports the storage error instead.
+            raise
         except Exception:
             is_degraded = True
             search_results = SearchService.hybrid_search(
@@ -185,7 +193,7 @@ class ContextBuilderService:
 
         q_tokens = set(re.split(r"[\s,.\-_/\\:;!?\"'()\[\]{}]+", task_query.lower()))
         stopwords = {"the", "a", "an", "is", "are", "and", "or", "in", "on", "at", "to", "for", "of", "with", "by", "how", "do", "we"}
-        meaningful_q = q_tokens - stopwords
+        meaningful_q = q_tokens - stopwords - {""}
 
         predictive_hits = 0
         prefetch_now = datetime.now(timezone.utc)

@@ -41,30 +41,40 @@ async def get_providers_health() -> dict[str, Any]:
 
 @operational_router.get("/models")
 async def list_models() -> dict[str, Any]:
-    """Returns available model registry capabilities and supported configurations."""
-    # TASK-REL-030: only models verified live against their provider are
-    # listed (provider-direct audit, Server 1, 2026-11-14). Removed:
-    # gemini-3.7-flash / gemini-3.5-flash (present in Google's list but
-    # generation never verified), the whole NVIDIA-provider block (the
-    # route answers 403 with the configured key; z-ai/glm-5.3 is also
-    # absent from NVIDIA's model list), liquid/lfm-2.5-2.6b:free and
-    # qwen/qwen3.8-27b:free on OpenRouter (absent from its live
-    # catalogue), and the vllm/sglang/llamacpp placeholder rows (the local
-    # tier is not enabled in this deployment).
-    all_models = [
-        {"provider": "gemini", "model": "gemini-3.8-flash", "capabilities": ["chat", "stream", "json", "tools", "vision", "thinking"], "context_window": 2097152},
-        {"provider": "gemini", "model": "gemini-3.6-flash", "capabilities": ["chat", "stream", "json", "tools", "vision"], "context_window": 2097152},
-        {"provider": "groq", "model": "openai/gpt-oss-120b", "capabilities": ["chat", "stream", "json", "tools"], "context_window": 131072},
-        {"provider": "groq", "model": "qwen/qwen3.8-27b", "capabilities": ["chat", "stream", "json", "tools"], "context_window": 131072},
-        {"provider": "groq", "model": "openai/gpt-oss-20b", "capabilities": ["chat", "stream", "json", "tools"], "context_window": 131072},
-        {"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct", "capabilities": ["chat", "stream", "json", "tools"], "context_window": 131072},
-        {"provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free", "capabilities": ["chat", "stream", "json"], "context_window": 131072},
-        {"provider": "openrouter", "model": "nvidia/nemotron-3.5-lightning:free", "capabilities": ["chat", "stream", "json", "tools"], "context_window": 131072},
-    ]
-    return {
-        "models": all_models,
-        "count": len(all_models),
+    """Configured routing models, declared capabilities, and local serve evidence."""
+    # Import lazily: this operational route shares exactly the table used by
+    # /v1/models and the selector; never maintain an independent model list.
+    from app.api.v1_core_routes import (
+        MODEL_CONTEXT_WINDOWS, VISION_CAPABLE_MODELS,
+        configured_catalogue_rows, configured_catalogue_summary,
+    )
+
+    # Declarations, not live capability probes. Flash-Lite admission is a
+    # routing declaration; do not infer vision/tools from its model family.
+    declared = {
+        "gemini-3.8-flash": ["chat", "stream", "json", "tools", "thinking"],
+        "gemini-3.6-flash": ["chat", "stream", "json", "tools"],
+        "gemini-3.5-flash-lite": ["chat"],
+        "openai/gpt-oss-120b": ["chat", "stream", "json", "tools"],
+        "qwen/qwen3.8-27b": ["chat", "stream", "json", "tools"],
+        "meta-llama/llama-3.3-70b-instruct": ["chat", "stream", "json", "tools"],
+        "nvidia/nemotron-3.5-lightning:free": ["chat", "stream", "json", "tools"],
     }
+    rows = configured_catalogue_rows()
+    models = []
+    for entry in rows:
+        model = entry["id"]
+        capabilities = list(declared.get(model, ()))
+        if model in VISION_CAPABLE_MODELS:
+            capabilities.append("vision")
+        models.append({
+            "provider": entry["provider"], "model": model,
+            "capabilities": capabilities, "context_window": MODEL_CONTEXT_WINDOWS.get(model),
+            "capability_evidence": "declared_configuration" if capabilities else "unverified",
+            "catalogue_evidence": entry["catalogue_evidence"],
+            "completion_evidence": entry["completion_evidence"],
+        })
+    return {"models": models, "count": len(models), "metadata": configured_catalogue_summary(rows)}
 
 
 def _process_resources() -> dict[str, Any]:
