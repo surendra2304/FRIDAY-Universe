@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 import math
+import unicodedata
 from typing import Any, Iterable, Mapping
 
 
@@ -19,9 +20,11 @@ def route_class_report(
     mandatory_hops: Iterable[str] = (),
 ) -> dict[str, Any]:
     def _clean(value):
-        if not isinstance(value, str) or not value.strip() or len(value) > 512:
+        if type(value) is not str or not value.strip() or len(value) > 512:
             return None
         value = value.strip()
+        if any(unicodedata.category(c).startswith("C") for c in value):
+            return None
         try:
             value.encode("utf-8")
         except UnicodeEncodeError:
@@ -58,6 +61,7 @@ def route_class_report(
             incomplete_reasons.append("malformed_receipt")
             continue
         try:
+            receipt = dict(receipt.items())
             request_id = _clean(receipt.get("request_id"))
         except Exception:
             incomplete_reasons.append("malformed_receipt")
@@ -103,6 +107,9 @@ def route_class_report(
                 class_incomplete.append(f"missing_served_route:{row['request_id']}")
             if row.get("served_route") and row.get("selected_route") and row["served_route"] != row["selected_route"] and row.get("fallback") is not True:
                 class_incomplete.append(f"route_mismatch:{row['request_id']}")
+            if row.get("fallback") is True and row.get("served_route") \
+                    and row["served_route"] == row.get("selected_route"):
+                class_incomplete.append(f"contradictory_fallback:{row['request_id']}")
             deadline = row.get("deadline_ms")
             total_elapsed = row.get("total_elapsed_ms", row.get("elapsed_ms"))
             if isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or isinstance(total_elapsed, bool) or not isinstance(total_elapsed, (int, float)):
@@ -115,10 +122,20 @@ def route_class_report(
                 else:
                     if not (math.isfinite(d) and math.isfinite(t) and d >= 0 and t >= 0):
                         class_incomplete.append(f"missing_deadline:{row['request_id']}")
-                    elif t <= d and row.get("deadline_met") is not False:
-                        deadline_met += 1
                     else:
-                        deadline_missed += 1
+                        met = t <= d
+                        if "deadline_met" in row and (
+                                not isinstance(row.get("deadline_met"), bool)
+                                or row.get("deadline_met") is not met):
+                            class_incomplete.append(
+                                f"contradictory_deadline_met:{row['request_id']}")
+                        if row.get("timeout") is True and met:
+                            class_incomplete.append(
+                                f"contradictory_timeout:{row['request_id']}")
+                        if met:
+                            deadline_met += 1
+                        else:
+                            deadline_missed += 1
             hops = row.get("hops")
             if hops is not None and not isinstance(hops, (list, tuple)):
                 class_incomplete.append(f"malformed_hops:{row['request_id']}")
@@ -126,17 +143,28 @@ def route_class_report(
             if hops is None:
                 class_incomplete.append(f"missing_hops:{row['request_id']}")
                 continue
-            present = {h.get("name").strip() for h in hops
-                       if isinstance(h, Mapping) and isinstance(h.get("name"), str) and h["name"].strip()}
+            hop_rows = []
+            for h in hops:
+                if not isinstance(h, Mapping):
+                    hop_rows.append(None)
+                    continue
+                try:
+                    hop_rows.append(dict(h.items()))
+                except Exception:
+                    hop_rows.append(None)
+            present = {_clean(h.get("name")) for h in hop_rows
+                       if h is not None}
+            present.discard(None)
             missing = mandatory - present
             if missing:
                 class_incomplete.append(
                     f"missing_hop:{row['request_id']}:{','.join(sorted(missing))}")
             seen_hops = set()
-            for hop in hops:
-                if not isinstance(hop, Mapping) or not isinstance(hop.get("name"), str) or not hop["name"].strip():
+            hop_sum = 0.0
+            for hop in hop_rows:
+                if hop is None or _clean(hop.get("name")) is None:
                     class_incomplete.append("malformed_hop"); continue
-                hname = hop["name"].strip()
+                hname = _clean(hop["name"])
                 if hname in seen_hops:
                     class_incomplete.append("duplicate_hop"); continue
                 seen_hops.add(hname)
@@ -154,8 +182,20 @@ def route_class_report(
                 if not math.isfinite(new_total):
                     class_incomplete.append("invalid_elapsed"); continue
                 hop_totals[hname] = new_total
+                hop_sum += elapsed
                 if row["request_id"] not in hop_requests[hname]:
                     hop_requests[hname].append(row["request_id"])
+            _total = row.get("total_elapsed_ms", row.get("elapsed_ms"))
+            if isinstance(_total, (int, float)) \
+                    and not isinstance(_total, bool):
+                try:
+                    _total_f = float(_total)
+                except OverflowError:
+                    _total_f = None
+                if _total_f is not None and math.isfinite(_total_f) \
+                        and hop_sum > _total_f + 1e-9:
+                    class_incomplete.append(
+                        f"contradictory_hop_sum:{row['request_id']}")
         classes[request_class] = {
             "denominator": denominator,
             "selected_routes": dict(Counter(r.get("selected_route") for r in rows)),
