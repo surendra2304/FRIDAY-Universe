@@ -358,3 +358,45 @@ def test_scoped_owner_text_normalized_sensitive_or_action_veto_before_model(harn
     assert r.status_code==200,r.text
     assert r.json()["metadata"]["success"] is False
     assert not h.model.calls and h.calls=={"slot":0,"peer":[]}
+
+
+@pytest.mark.parametrize("question", [
+    "Read-only: Show Stratex Binance Futures USDT demo wallet balance.",
+    "Can I know the Stratex Binance Futures USDT demo wallet balance?",
+    "స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత?",
+])
+def test_scoped_owner_text_demo_explicit_supported_source(harness,question):
+    h=harness;h.publish(125.5,130)
+    h.model.ops=[{"capability_id":DEMO,"arguments":{}}]
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":question})
+    assert r.status_code==200,r.text
+    assert r.json()["metadata"]["semantic_disposition"]=="read"
+    assert h.calls=={"slot":0,"peer":[("GET","/v1/friday/supervision/demo-snapshot")]}
+    assert "125.5" not in r.text
+
+
+@pytest.mark.parametrize("question", [
+    "Read-only: Show Stratex Bybit demo balance.",
+    "Can I know Stratex Bybit demo wallet balance?",
+    "What is my Stratex OANDA demo balance?",
+    "Show Stratex software demo.",
+    "How much is the Stratex balance?",
+    "How much is my paper wallet?",
+    "Read-only: show Stratex demo balance without using any tools.",
+    "స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత? టూల్స్ ఉపయోగించవద్దు.",
+])
+def test_scoped_owner_text_wrong_demo_scope_never_reads(harness,question):
+    h=harness;h.publish(125.5,130)
+    h.model.ops=[{"capability_id":DEMO,"arguments":{}}]
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":question})
+    assert r.status_code==200,r.text
+    assert not r.json()["metadata"]["success"] and h.calls=={"slot":0,"peer":[]}
+    assert "125.5" not in r.text
+
+
+def test_scoped_owner_text_explicit_demo_model_outage_not_substituted(harness):
+    h=harness;h.publish(125.5,130);h.model.fail=True
+    r=h.client.post("/api/chat",headers=h.headers,
+                   json={"message":"Can I know Stratex Bybit demo wallet balance?"})
+    assert r.status_code==200,r.text
+    assert not r.json()["metadata"]["success"] and h.calls=={"slot":0,"peer":[]}

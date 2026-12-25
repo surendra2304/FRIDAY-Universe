@@ -317,19 +317,31 @@ _TEXT_AGGREGATE_EXCLUDED_SCOPE = re.compile(
 
 
 def text_aggregate_scope_compatible(request: str, plan: Any) -> bool:
-    """Apply identity/evidence binding only to a scoped text sealed aggregate."""
+    """Apply financial scope only to explicitly scoped text Stratex reads."""
     try:
         ops = validate_read_plan(plan, allow_text_aggregate=True)
     except InvalidReadPlan:
         return False
     selected = any(op.capability == _SEALED_AGGREGATE for op in ops)
-    if not selected:
+    demo = any(op.capability.capability_id == "stratex.demo_snapshot" for op in ops)
+    if not selected and not demo:
         return True
-    if len(ops) != 1 or not _text_aggregate_allowed(True):
+    if not _text_aggregate_allowed(True):
         return False
-    # Same orthogonal evidence compatibility, after the *text* proof gate.
-    # This does not grant voice authority or expose the receipt to other text.
-    return voice_aggregate_scope_compatible(request, plan)
+    if selected:
+        # Same orthogonal evidence compatibility, after the *text* proof gate.
+        # This does not grant voice authority or expose the receipt to other text.
+        return len(ops)==1 and voice_aggregate_scope_compatible(request,plan)
+    # The scoped text demo source is the same single Binance demo contract.
+    # Bind its clause and reject unknown venue/scope, without changing any
+    # standalone non-Stratex text capability's existing behavior.
+    if not signed_voice_scope_preflight(request):
+        return False
+    names=signed_voice_named_peers(request)
+    if "stratex" not in names or {op.capability.peer for op in ops}!=names:
+        return False
+    clauses=_voice_peer_clauses(request,names)
+    return clauses is not None and _financial_scope_compatible(clauses["stratex"],demo=True)
 
 
 # Independently veto dangerous/unsupported evidence scopes in signed voice,
@@ -378,7 +390,7 @@ _VOICE_NATIVE_PRIVACY_VETO = re.compile(
 def _voice_ambiguous_aggregate_scope(screen: str, *, demo: bool = False) -> bool:
     """Reject compound or residual uncertain scopes; one aggregate only."""
     body = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", screen, flags=re.I)
-    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:]\s*", "", body, flags=re.I).strip()
+    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:!?]\s*", "", body, flags=re.I).strip()
     # A balance/equity pair is the same single receipt, not two operations.
     # This only removes a recognized evidence conjunction for the safety
     # screen; it neither executes nor rewrites the signed/model utterance.
@@ -510,7 +522,7 @@ def _voice_generic_compound(screen: str) -> bool:
     """Refuse unbound compound clauses; quote contents remain lexical data."""
     body = _voice_unquoted(screen)
     body = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", body, flags=re.I)
-    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:]\s*", "", body, flags=re.I).strip()
+    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:!?]\s*", "", body, flags=re.I).strip()
     return bool(re.search(r"[;:]|[.!?]\s*\S|,|\b(?:and|or|then|also|but)\b|"
                           r"మరియు|తర్వాత|తరువాత|కూడా|ఇంకా", body, re.I))
 
@@ -561,9 +573,9 @@ _VOICE_MEMORA_SEARCH_INTENT = re.compile(
 # categories, not intent phrases. Unknown modifiers (venues, currencies,
 # dates, account types, product names, other actions) require clarification.
 _VOICE_FINANCE_GRAMMAR = frozenset("""
-what whats s is are how much many i my me our we the a an of in from for about at to on now currently
+what whats s is are how much many i my me you your our we the a an of in from for about at to on now currently
 current latest stored reported recorded aggregate headline balance equity cash funds total value amount
-tell show give get check read report know can could would will do does have has please friday hey
+tell show give get check read only report know can could would will do does have has please friday hey
 moment and trading explicit number count there
 నా మన మా ఎంత ఎంతుంది ఎంతఉంది ఉంది ఉన్నది చెప్పు చెప్పండి చూపించు చూపించండి ఏమిటి ఏంటి ఇప్పుడు
 ప్రస్తుతం ప్రస్తుత తాజా తాజాగా ఉన్న లో వద్ద దగ్గర యొక్క నాకు నుండి నుంచి దీని దాని బ్యాలెన్స్ బాలన్స్
