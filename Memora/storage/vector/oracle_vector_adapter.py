@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from storage.relational.session import SessionLocal, storage_receipt
-from storage.vector.qdrant_adapter import VectorSearchResult, VectorUnavailableError
+from storage.vector.qdrant_adapter import VectorSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -331,9 +331,8 @@ class OracleVectorAdapter:
         tenant_id: str = "default",
         score_threshold: float = 0.3,
         db: Optional[Session] = None,
-        fail_soft: bool = True,
     ) -> List[VectorSearchResult]:
-        """Search within a tenant; strict callers distinguish unavailable from empty."""
+        """Search vectors within a tenant boundary; failures remain fail-soft."""
         if (
             not self._valid_identity("query", tenant_id)
             or not self._validate_vector(query_vector)
@@ -349,8 +348,6 @@ class OracleVectorAdapter:
         if not any(float(value) != 0.0 for value in query_vector):
             return []
         if not self.ensure_schema(db):
-            if not fail_soft:
-                raise VectorUnavailableError("Oracle vector schema unavailable")
             return []
 
         session = db or SessionLocal()
@@ -441,8 +438,6 @@ class OracleVectorAdapter:
             return scored[:limit]
         except Exception as exc:
             logger.warning("Vector similarity search failed (%s)", type(exc).__name__)
-            if not fail_soft:
-                raise VectorUnavailableError("Oracle vector search unavailable") from None
             return []
         finally:
             if not caller_owned:

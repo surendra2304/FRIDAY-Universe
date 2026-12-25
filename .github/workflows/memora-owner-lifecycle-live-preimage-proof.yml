@@ -1,0 +1,47 @@
+name: Memora live preimage isolated owner lifecycle proof
+on:
+  push:
+    branches: ['dot/memora-owner-lifecycle-live-preimage-proof-20261225']
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify selected exact live source preimages
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
+          test "$(git hash-object Memora/apps/api/routers/v1_context.py)" = "2041292bfe08816cdf4c179c877ec8551c75ceec"
+          test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "24fa7b7fcf337cf26818693e6c5d97088afad54f"
+          test "$(git hash-object Memora/core/memory/bm25.py)" = "ddeaa0688c7f7873e19cdbef67765ff5f9677983"
+          test "$(git hash-object Memora/core/memory/context/builder.py)" = "cb53a9c8f0026bb98621ed071e7c7c948abf62c0"
+          test "$(git hash-object Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
+          test "$(git hash-object Memora/core/memory/real_viking_context.py)" = "6fb53d93e6d2f8568dcb2dcc1262adda74231866"
+          test "$(git hash-object Memora/core/memory/search_service.py)" = "6825438cf61bde234347dd4b30d92c3a0a8876c2"
+          test "$(git hash-object Memora/core/policy/engine.py)" = "cd261b565f66909ce0fc32ef6ae53bac8e489b2a"
+          test "$(git hash-object Memora/storage/vector/embedding.py)" = "dd08c916ce1393a0cd5e561f3e9786acd8df9e04"
+          test "$(git hash-object Memora/storage/vector/oracle_vector_adapter.py)" = "5a8276fa65b2bb8f94f6deb32c9b354eb1d5742f"
+          test "$(git hash-object Memora/storage/vector/qdrant_adapter.py)" = "7635dc03e2c5a704669cae9651fa36de9d71d967"
+          test "$(git hash-object Memora/tests/test_owner_lifecycle_live_preimage.py)" = "36fc3e3b8401a0bf113f028ee727892b4078468c"
+          test "$(git hash-object Memora/requirements.txt)" = "05c68112e67d15bc9ee364564138fe6c97ce8873"
+          test "$(git hash-object Memora/pyproject.toml)" = "af06cf5a387e9ecd39589a4468653d56c8111150"
+      - name: Install isolated fixture dependencies
+        working-directory: Memora
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Real router lifecycle and erasure fixtures, no network
+        working-directory: Memora
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py tests/test_retention_forgetting_policy.py

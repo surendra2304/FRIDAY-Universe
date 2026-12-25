@@ -1121,10 +1121,6 @@ def record_interaction_endpoint(
             detail={"error": "NothingRecorded", "skipped": skipped},
         )
 
-    if skipped:
-        body["status"] = "partial_failure"
-        return JSONResponse(status_code=status.HTTP_207_MULTI_STATUS, content=body)
-
     body["status"] = "success"
     return body
 

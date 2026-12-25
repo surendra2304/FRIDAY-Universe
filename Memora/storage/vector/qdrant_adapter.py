@@ -321,10 +321,9 @@ class QdrantVectorAdapter:
                     for hit in results
                 ]
             except Exception as e:
-                logger.warning("Vector search failed on Qdrant client (%s); fail_soft=%s",
-                               type(e).__name__, fail_soft)
-                if not fail_soft:
-                    raise VectorUnavailableError("VECTOR_UNAVAILABLE: Qdrant search failed") from None
+                logger.warning(f"Vector search failed on Qdrant client ({e}); fail_soft={fail_soft}")
+                if self.is_production() and not fail_soft:
+                    raise VectorUnavailableError(f"VECTOR_UNAVAILABLE: {e}") from e
 
         if self.is_production() and not fail_soft:
             raise VectorUnavailableError("VECTOR_UNAVAILABLE: Qdrant vector store is offline in production.")

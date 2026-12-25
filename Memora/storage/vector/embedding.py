@@ -218,7 +218,6 @@ class EmbeddingGenerator:
         text: str,
         dimension: int = DEFAULT_DIMENSION,
         prefer_gemini: bool = True,
-        allow_auto_hash_fallback: bool = True,
     ) -> List[float]:
         """
         Primary entry point for generating embeddings.
@@ -250,8 +249,8 @@ class EmbeddingGenerator:
                     return vec
                 except Exception as exc:
                     logger.warning(
-                        "Gemini embedding API call failed (%s); evaluating configured fallback.",
-                        type(exc).__name__,
+                        "Gemini embedding API call failed (%s); failing soft to deterministic feature hashing.",
+                        exc,
                     )
                     if effective_mode == "gemini":
                         # If explicitly forced to gemini mode, re-raise
@@ -259,12 +258,6 @@ class EmbeddingGenerator:
             elif effective_mode == "gemini":
                 raise RuntimeError("Embedding mode set to 'gemini' but GEMINI_API_KEY is missing or genai SDK unavailable.")
 
-        # A production semantic *query* must not silently substitute an
-        # unrelated hashing coordinate space against possible Gemini vectors.
-        # Explicit configured hashing and legacy write/development callers
-        # retain their existing behavior.
-        if not allow_auto_hash_fallback:
-            raise RuntimeError("Semantic embedding provider unavailable")
         # Fail-soft fallback: deterministic feature hashing
         cls._last_mode = "deterministic_hashing"
         return cls.generate_deterministic_embedding(text, dimension)

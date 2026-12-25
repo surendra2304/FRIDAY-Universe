@@ -1417,15 +1417,13 @@ def restore_state(db: ContextDatabase, payload: Any) -> dict[str, Any]:
         ))
 
     sequence = int(payload.get("sequence", 0))
-    files = int(payload.get("files", 0))
-    dirs = int(payload.get("dirs", 0))
     db.fs = fs
     db.sessions = sessions
     db.commits = commits
     db._sequence = sequence
     return {
-        "files": files,
-        "dirs": dirs,
+        "files": int(payload.get("files", 0)),
+        "dirs": int(payload.get("dirs", 0)),
         "sessions": len(sessions),
         "commits": len(commits),
         "sequence": sequence,
@@ -1449,7 +1447,6 @@ class PersistentContextDatabase(ContextDatabase):
         super().__init__(fs=fs, user=user, extractor=extractor)
         self.store = store
         self._persist_lock = threading.RLock()
-        self._restore_blocked = False
         #: Last snapshot receipt (or restore summary) surfaced via ``stats()``.
         self.last_snapshot: dict[str, Any] | None = None
         if store is not None:
@@ -1472,19 +1469,13 @@ class PersistentContextDatabase(ContextDatabase):
                 # Fail-soft startup: keep the fresh (empty) database rather
                 # than crashing the service or fabricating restored content.
                 self.last_snapshot = dict(self.last_snapshot or {"enabled": True})
-                self._restore_blocked = True
-                self.last_snapshot.update({"state": "restore_failed", "error": str(exc)})
+                self.last_snapshot.update({"state": "empty", "error": str(exc)})
                 _snapshot_logger.warning(
                     "viking context snapshot could not be applied (%s); "
                     "starting with an empty context database", exc)
 
     # -- persistence ------------------------------------------------------
-    def _require_restored(self) -> None:
-        if self._restore_blocked:
-            raise RuntimeError("refusing to save context before a successful snapshot restore")
-
     def _persist(self) -> dict[str, Any] | None:
-        self._require_restored()
         if self.store is None:
             return None
         with self._persist_lock:
@@ -1500,20 +1491,12 @@ class PersistentContextDatabase(ContextDatabase):
         """Re-apply the store's current snapshot (used after manual repairs)."""
         if self.store is None:
             raise ValueError("this context database has no snapshot store")
-        try:
-            payload = self.store.load()
-            if payload is None:
-                raise FileNotFoundError("the snapshot store has no payload for this scope")
-            receipt = restore_state(self, payload)
-        except Exception as exc:
-            self._restore_blocked = True
-            self.last_snapshot = dict(self.last_snapshot or {"enabled": True})
-            self.last_snapshot.update({"state": "restore_failed", "error": str(exc)})
-            raise
-        self._restore_blocked = False
+        payload = self.store.load()
+        if payload is None:
+            raise FileNotFoundError("the snapshot store has no payload for this scope")
+        receipt = restore_state(self, payload)
         self.last_snapshot = dict(self.last_snapshot or {"enabled": True})
         self.last_snapshot.update({"state": "restored", **receipt})
-        self.last_snapshot.pop("error", None)
         return receipt
 
     @classmethod
@@ -1534,60 +1517,48 @@ class PersistentContextDatabase(ContextDatabase):
             _snapshot_logger.warning(
                 "viking context snapshot is unavailable (%s); starting with an "
                 "empty context database", exc)
-            database = cls(user=user, extractor=extractor, store=store)
-            database._restore_blocked = True
-            database.last_snapshot.update({"state": "restore_failed", "error": str(exc)})
-            return database
+            payload = None
         return cls(user=user, extractor=extractor, store=store, snapshot=payload)
 
     # -- guarded mutations ------------------------------------------------
     def write(self, uri: str, content: str, tags: Iterable[str] = ()) -> VfsNode:
-        self._require_restored()
         node = super().write(uri, content, tags)
         self._persist()
         return node
 
     def mkdir(self, uri: str) -> VfsNode:
-        self._require_restored()
         node = super().mkdir(uri)
         self._persist()
         return node
 
     def rm(self, uri: str) -> bool:
-        self._require_restored()
         removed = super().rm(uri)
         if removed:
             self._persist()
         return removed
 
     def move(self, source: str, target: str) -> VfsNode:
-        self._require_restored()
         node = super().move(source, target)
         self._persist()
         return node
 
     def remember(self, kind: str, key: str, title: str, body: str,
                  confidence: float = 0.8) -> str:
-        self._require_restored()
         uri = super().remember(kind, key, title, body, confidence)
         self._persist()
         return uri
 
     def open_session(self, user_id: str | None = None) -> Session:
-        self._require_restored()
         session = super().open_session(user_id)
         self._persist()
         return session
 
     def commit_session(self, session: Session | str) -> CommitResult:
-        self._require_restored()
         result = super().commit_session(session)
         self._persist()
         return result
 
     def compile(self, root: str | None = None, persist: bool = False) -> "WikiReport":
-        if persist:
-            self._require_restored()
         report = super().compile(root, persist=persist)
         if persist:
             self._persist()
