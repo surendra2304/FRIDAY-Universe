@@ -1,7 +1,7 @@
 name: Scoped voice literal action authorization review
 on:
   push:
-    branches: [dot/voice-literal-action-binding-20261225, dot/voice-device-observed-session-review-20261225]
+    branches: [dot/voice-literal-action-binding-20261225, dot/voice-device-observed-session-review-20261225, dot/voice-device-action-admission-20261225]
 permissions:
   contents: read
 jobs:
@@ -18,5 +18,5 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - run: python -m pip install fastapi httpx pydantic-settings websockets pytest
-      - run: PYTHONPATH=src:. python -m pytest --noconftest -q tests/test_scoped_device_pairing.py tests/test_scoped_device_transport.py tests/test_voice_device_actions.py
+      - run: python -m pip install fastapi httpx pydantic-settings websockets pytest livekit-agents==1.8.11
+      - run: PYTHONPATH=src:. python -m pytest --noconftest -q tests/test_scoped_device_pairing.py tests/test_scoped_device_transport.py tests/test_voice_device_actions.py tests/test_device_action_admission.py

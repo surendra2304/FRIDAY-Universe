@@ -7,6 +7,8 @@ owner-approved action-room metadata envelope; never use a general chat key.
 from __future__ import annotations
 
 import time
+import json
+import httpx
 from copy import deepcopy
 from typing import Any
 
@@ -37,6 +39,9 @@ class WorkerDeviceActionSession:
         self.used_seq = 0
         self.pending = False
         self.invalidated = False
+        self.sequence = 0
+        self._attached_sessions = set()
+        self._room_attached = False
 
     def _observed(self):
         if not self.enabled or self.invalidated or getattr(self.room, "name", None) != self.room_name:
@@ -78,6 +83,36 @@ class WorkerDeviceActionSession:
     def close(self):
         self.final = None
         self.invalidated = True
+
+    def attach_room(self):
+        """Use the SDK's actual membership/metadata events; no audio recording."""
+        if not self.enabled or self._room_attached:
+            return
+        self._room_attached = True
+        for name in ("participant_connected", "participant_disconnected",
+                     "participant_metadata_changed"):
+            self.room.on(name, lambda *args: self.membership_changed())
+
+    def attach_session(self, session):
+        """Bind only finalized events on the current SDK session."""
+        if not self.enabled or session in self._attached_sessions:
+            return
+        self._attached_sessions.add(session)
+        self.final = None
+
+        @session.on("user_input_transcribed")
+        def on_transcript(event):
+            if session is not self.current_session():
+                return
+            text = getattr(event, "transcript", "") or ""
+            if getattr(event, "is_final", False) is not True:
+                # An emerging new utterance may cancel the old request. Never
+                # dispatch using a previous final while it is being replaced.
+                if text.strip():
+                    self.final = None
+                return
+            self.sequence += 1
+            self.capture_final(text, self.sequence, session)
 
     def _valid(self, record, session):
         if (record is None or self.final is not record or session is None
@@ -136,3 +171,36 @@ class WorkerDeviceActionSession:
             return dict(_UNKNOWN)
         finally:
             self.pending = False
+
+
+class LoopbackDeviceActionTransport:
+    """Dedicated action-only transport; no redirects, proxy or generic credentials."""
+    URL = "http://127.0.0.1:10000/api/laptop/scoped/voice/action"
+
+    def __init__(self, *, enabled=False, worker_token="", client=None):
+        self.enabled = enabled is True and usable_voice_signing_key(worker_token)
+        self.token = worker_token if self.enabled else ""
+        self.client = client
+
+    async def __call__(self, body, proof):
+        if not self.enabled:
+            return None
+        if self.client is not None:
+            return await self._send(self.client, body, proof)
+        async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+            return await self._send(client, body, proof)
+
+    async def _send(self, client, body, proof):
+        async with client.stream("POST", self.URL, json=body, headers={
+            "Origin": "http://127.0.0.1:10000",
+            "x-friday-device-worker-token": self.token,
+            "x-friday-device-voice-proof": proof,
+        }, timeout=15, follow_redirects=False) as response:
+            if response.status_code != 200:
+                return None
+            raw = bytearray()
+            async for chunk in response.aiter_bytes():
+                raw.extend(chunk)
+                if len(raw) > 8192:
+                    return None
+            return json.loads(raw)

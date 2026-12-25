@@ -305,7 +305,7 @@ class ActionRequest(BaseModel):
     intent: dict
 
 
-def build_voice_device_candidate(authority, owner_dependency, worker_dependency, key, *, enabled=False):
+def build_voice_device_candidate(authority, owner_dependency, worker_dependency, key, *, enabled=False, rtc_token_issuer=None):
     actions=VoiceDeviceActions(authority,key,enabled=enabled)
     router,transport=build_scoped_router(authority,owner_dependency,actions.authorize,actions.recheck)
     headers={"Cache-Control":"no-store","Pragma":"no-cache"}
@@ -315,6 +315,19 @@ def build_voice_device_candidate(authority, owner_dependency, worker_dependency,
             return JSONResponse(actions.enroll(req.device_id,explicit_owner_verified=True),headers=headers)
         except (DevicePairingDenied,VoiceOwnerDenied):
             raise HTTPException(403,"Voice device enrollment unavailable",headers=headers) from None
+    # Separate explicit action admission; absent issuer means no RTC route.
+    if rtc_token_issuer is not None:
+        @router.post("/voice/token")
+        async def action_room_token(req: EnrollRequest, _: None = Depends(owner_dependency)):
+            enrollment = None
+            try:
+                enrollment = actions.enroll(req.device_id, explicit_owner_verified=True)
+                token = rtc_token_issuer(enrollment)
+                return JSONResponse(token, headers=headers)
+            except Exception:
+                if enrollment is not None:
+                    actions.revoke(enrollment["session_id"], explicit_owner_verified=True)
+                raise HTTPException(403, "Scoped action room unavailable", headers=headers) from None
     @router.delete("/voice/enroll/{session_id}")
     async def revoke(session_id:str,_:None=Depends(owner_dependency)):
         return JSONResponse({"revoked":actions.revoke(session_id,explicit_owner_verified=True)},headers=headers)
