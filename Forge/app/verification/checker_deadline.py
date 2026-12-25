@@ -22,13 +22,26 @@ async def run_checker_with_deadline(
     stage: str,
     deadline_seconds: float,
 ) -> dict[str, Any]:
-    if isinstance(deadline_seconds,bool) or not isinstance(deadline_seconds,(int,float)) or not math.isfinite(float(deadline_seconds)) or deadline_seconds<=0:
-        return {"status":"invalid","passed":False,"executed":False,"stage":stage,"deadline_seconds":deadline_seconds,"elapsed_seconds":0,"cleanup":"not_required"}
+    stage_clean = stage.strip() if isinstance(stage, str) and stage.strip() else None
+    try:
+        deadline_ok = (not isinstance(deadline_seconds, bool)
+                       and isinstance(deadline_seconds, (int, float))
+                       and math.isfinite(float(deadline_seconds))
+                       and 0 < deadline_seconds <= 3600)
+    except OverflowError:
+        deadline_ok = False
+    if stage_clean is None or not deadline_ok or not callable(checker):
+        return {"status":"invalid","passed":False,"executed":False,"stage":stage_clean,"deadline_seconds":deadline_seconds if deadline_ok else None,"elapsed_seconds":0,"cleanup":"not_required"}
+    stage = stage_clean
     started = time.perf_counter()
     try:
-        result = await asyncio.wait_for(checker(), timeout=deadline_seconds)
+        awaitable = checker()
     except Exception as exc:
-        return {"status":"error","passed":False,"executed":False,"stage":stage,"deadline_seconds":deadline_seconds,"elapsed_seconds":time.perf_counter()-started,"cleanup":"cancelled","error":type(exc).__name__}
+        return {"status":"error","passed":False,"executed":False,"stage":stage,"deadline_seconds":deadline_seconds,"elapsed_seconds":time.perf_counter()-started,"cleanup":"not_required","error":type(exc).__name__}
+    if not asyncio.iscoroutine(awaitable):
+        return {"status":"invalid","passed":False,"executed":False,"stage":stage,"deadline_seconds":deadline_seconds,"elapsed_seconds":time.perf_counter()-started,"cleanup":"not_required"}
+    try:
+        result = await asyncio.wait_for(awaitable, timeout=deadline_seconds)
     except (asyncio.TimeoutError, TimeoutError):
         return {
             "status": "timeout",
@@ -39,6 +52,8 @@ async def run_checker_with_deadline(
             "elapsed_seconds": time.perf_counter() - started,
             "cleanup": "cancelled",
         }
+    except Exception as exc:
+        return {"status":"error","passed":False,"executed":False,"stage":stage,"deadline_seconds":deadline_seconds,"elapsed_seconds":time.perf_counter()-started,"cleanup":"not_required","error":type(exc).__name__}
     passed = (result.get("passed") is True) if isinstance(result, Mapping) else (result is True)
     return {
         "status": "passed" if passed else "failed",
@@ -53,8 +68,14 @@ async def run_checker_with_deadline(
 
 
 def battery_verdict(receipts: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
-    receipts = list(receipts)
-    executed = sum(1 for r in receipts if r.get("executed") is True)
+    if receipts is None or isinstance(receipts, (str, bytes, Mapping)):
+        receipts = []
+    else:
+        try:
+            receipts = [r for r in receipts if isinstance(r, Mapping)]
+        except Exception:
+            receipts = []
+    executed = sum(1 for r in receipts if r.get("executed") is True and r.get("status") in ("passed", "failed"))
     failed = sum(1 for r in receipts if r.get("passed") is not True)
     all_passed = executed > 0 and failed == 0
     return {
