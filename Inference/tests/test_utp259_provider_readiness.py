@@ -69,3 +69,10 @@ def test_invalid_pools_unknown_never_crash_or_fabricate():
 def test_m16_bool_count():
     from app.providers.provider_readiness import aggregate_readiness
     assert aggregate_readiness([{"pool_id":"p","configured":True,"eligible":0}])["pools"][0]["status"]=="unknown"
+
+
+def test_m16_duplicate_pool_unknown():
+    view = aggregate_readiness([{"pool_id": "a", "configured": 3, "eligible": 2}, {"pool_id": " a ", "configured": 3, "eligible": 2}])
+    assert view["pools"][1]["status"] == "unknown"
+    assert view["total_configured"] == 3
+    assert aggregate_readiness([{"pool_id": "sk_live_x", "configured": 1, "eligible": 1}])["pools"][0]["pool_id"] is None
