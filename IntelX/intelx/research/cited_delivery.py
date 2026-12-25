@@ -26,7 +26,7 @@ def _safe_payload(v, depth=0):
     if type(v) is list:
         return [_safe_payload(x, depth+1) for x in v[:100]]
     if type(v) is dict:
-        return {k[:512]: _safe_payload(val, depth+1) for k, val in list(v.items())[:100] if type(k) is str and _encodable(k)}
+        return {k[:512]: _safe_payload(val, depth+1) for k, val in list(v.items())[:100] if type(k) is str and _encodable(k) and not any(x in k.lower() for x in ("token", "secret", "password", "api_key", "apikey", "credential"))}
     return None
 
 def _encodable(v):
