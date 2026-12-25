@@ -22,6 +22,7 @@ This repair is narrower and honest:
 
 from __future__ import annotations
 
+import ast
 from dataclasses import dataclass
 
 
@@ -41,10 +42,12 @@ def _parses(source: str) -> str | None:
         compile(source, "<utp-147>", "exec")
     except SyntaxError as exc:
         return f"{exc.msg} (line {exc.lineno})"
+    except (UnicodeEncodeError, ValueError):
+        return "source contains unencodable characters"
     return None
 
 
-def _restore_structural_newlines(source: str) -> tuple[str, int] | None:
+def _restore_structural_newlines(source: str, restore_in_comments: bool = False) -> tuple[str, int] | None:
     """Turn literal \\n outside strings into real newlines.
 
     Returns None on an unterminated string (ambiguous: guessing where
@@ -56,7 +59,17 @@ def _restore_structural_newlines(source: str) -> tuple[str, int] | None:
     i = 0
     end = len(source)
     quote: str | None = None  # active quote delimiter, e.g. '"' or '"""'
+    in_comment = False
     while i < end:
+        if in_comment:
+            if source[i] == "\n":
+                in_comment = False
+                out.append("\n"); i += 1; continue
+            if restore_in_comments and source.startswith("\\n", i):
+                out.append("\n"); restored += 1; i += 2
+                in_comment = False
+                continue
+            out.append(source[i]); i += 1; continue
         if quote is not None:
             if source.startswith(quote, i):
                 out.append(quote)
@@ -79,6 +92,9 @@ def _restore_structural_newlines(source: str) -> tuple[str, int] | None:
             i += 3
             continue
         ch = source[i]
+        if ch == "#":
+            in_comment = True
+            out.append(ch); i += 1; continue
         if ch in "\"'":
             quote = ch
             out.append(ch)
@@ -104,6 +120,26 @@ def repair_source_newlines(source: str) -> SourceNewlineRepair:
         )
     error = _parses(source)
     if error is None:
+        # Whole-file comment with literal \n: assignments after the
+        # literal sequence are swallowed by the comment, not valid code.
+        try:
+            has_statements = bool(ast.parse(source).body)
+        except (SyntaxError, UnicodeEncodeError, ValueError):
+            has_statements = True
+        if not has_statements and "\\n" in source:
+            restored_result = _restore_structural_newlines(
+                source, restore_in_comments=True)
+            if restored_result is not None:
+                candidate, restored = restored_result
+                if restored and _parses(candidate) is None:
+                    try:
+                        candidate_has = bool(ast.parse(candidate).body)
+                    except (SyntaxError, UnicodeEncodeError, ValueError):
+                        candidate_has = False
+                    if candidate_has:
+                        return SourceNewlineRepair(
+                            status="repaired", source=candidate, parsed=True,
+                            structural_newlines_restored=restored)
         return SourceNewlineRepair(
             status="already_valid", source=source, parsed=True
         )
