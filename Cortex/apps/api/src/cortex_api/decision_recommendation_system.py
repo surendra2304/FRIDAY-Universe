@@ -133,6 +133,11 @@ class DecisionRecommendationSystem:
 
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
+        if not isinstance(name, str) or not name.strip():
+            raise HTTPException(422, "criterion name must be non-blank")
+        name = name.strip()
+        if any(c.name.casefold() == name.casefold() for c in self._criteria.values()):
+            raise HTTPException(409, f"duplicate criterion name: {name}")
         criterion = DecisionCriterion(
             criterion_id=hashlib.md5(
                 f"criterion:{name}:{time.time()}".encode()
@@ -146,6 +151,11 @@ class DecisionRecommendationSystem:
 
     def add_alternative(self, name: str, description: str = "", risk_score: float = 0.5, return_projection: float = 0.5) -> Alternative:
         """Add a decision alternative."""
+        if not isinstance(name, str) or not name.strip():
+            raise HTTPException(422, "alternative name must be non-blank")
+        name = name.strip()
+        if any(a.name.casefold() == name.casefold() for a in self._alternatives.values()):
+            raise HTTPException(409, f"duplicate alternative name: {name}")
         alt = Alternative(
             alternative_id=hashlib.md5(
                 f"alternative:{name}:{time.time()}".encode()
