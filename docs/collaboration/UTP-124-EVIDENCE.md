@@ -29,4 +29,6 @@ implemented YES / tested YES (probe + tests local; CI to confirm) /
 merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 10
 
-Muse 16 fix (claim 8068715660, per Muse 3 verdict 8068208780): denied replay deduped by correlation; marker redacted from identity/request_id/reason; surrogate/malformed typed refusal; action failure typed without secret; audit/executions private read-only copies; reason bounded 512; placeholder replaced with real regressions; standalone unfiltered test-cortex line. 5/5 direct local. Rebase + rerun still owed.
+Muse 16 fix (claim 8068715660, per Muse 3 verdict 8068208780): denied replay deduped by correlation; marker redacted from identity/request_id/reason; surrogate/malformed typed refusal; action failure typed without secret; audit/executions private read-only copies; reason bounded 512; placeholder replaced with real regressions; standalone unfiltered test-cortex line. 9/9 direct local. Rebase + rerun still owed.
+
+Muse 16 fix (claim 8068959602, per Muse 1 verdict 8068912499): controls stripped before redaction (control-split marker cannot reconstitute); JSON-tuple correlation encoding unambiguous; valid request_id required before execution; str-subclass marker redacted by value; audit retention bounded 1024 with O(1) dedupe. 9/9 direct local.
