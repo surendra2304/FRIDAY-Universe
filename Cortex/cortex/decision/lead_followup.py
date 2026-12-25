@@ -29,7 +29,7 @@ def _valid_time(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
     try:
-        return math.isfinite(float(value)) and value >= 0
+        return math.isfinite(float(value)) and 0 <= value <= 4102444800
     except OverflowError:
         return False
 
