@@ -185,5 +185,7 @@ def instruction_section(environ=None) -> str:
         f"{profile.name} only from your first word unless the user "
         f"clearly switches or requests another language. Reply in one primary "
         f"language; never add a second-language greeting or translation "
-        f"unless explicitly requested. Keep the same brevity and confirmation rules."
+        f"unless explicitly requested. Transcribe speech in its original language and script: "
+        f"Telugu in Telugu script, English in Latin script. Preserve genuine code-switching "
+        f"and technical terms. Do not translate or invent unclear words. Keep the same brevity and confirmation rules."
     )

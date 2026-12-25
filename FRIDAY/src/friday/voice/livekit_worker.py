@@ -835,7 +835,7 @@ def _instructions(with_memory: bool = True, memory_block: str = "") -> str:
         "respond in natural Telugu; when they switch to English, reply in English. "
         "Use one primary reply language, keeping necessary proper names and technical terms. "
         "Never add another language or translation unless explicitly requested. "
-        "When language or meaning is unclear, ask a short clarifying question rather than guessing."
+        "For input transcription, preserve every spoken word in its original language and script: Telugu in Telugu Unicode script, English in Latin script. Keep genuine code-switching, names and technical terms as spoken; never translate, romanize Telugu, re-script English, complete missing words, or guess unclear audio. When language or meaning is unclear, ask a short clarifying question rather than guessing."
     )
     extra = _extra_instruction_sections()
     if extra:
@@ -858,7 +858,7 @@ def _unverified_call_instructions() -> str:
         "respond in natural Telugu; when they switch to English, reply in English. "
         "Use one primary reply language, keeping necessary proper names and technical terms. "
         "Never add another language or translation unless explicitly requested. "
-        "When language or meaning is unclear, ask a short clarifying question rather than guessing. "
+        "For input transcription, preserve every spoken word in its original language and script: Telugu in Telugu Unicode script, English in Latin script. Keep genuine code-switching, names and technical terms as spoken; never translate, romanize Telugu, re-script English, complete missing words, or guess unclear audio. When language or meaning is unclear, ask a short clarifying question rather than guessing. "
         "This call has no verified owner access unless the guarded specialist-read tool "
         "accepts the latest exact finalized request from the actual verified participant. "
         "For current specialist data only, call read_verified_owner_data with the latest "
@@ -1487,46 +1487,33 @@ _FLEET_VOCABULARY: tuple = (
 
 
 def _input_transcription_config():
-    """AudioTranscriptionConfig carrying the fleet custom vocabulary
-    AND the TASK-VOI-042 language pin (language_codes = the effective
-    session language, en-IN by default; TASK-P18-01 widens the pin
-    to a list — [en-IN, te-IN] in bilingual mode — and the list is
-    never empty).
+    """Keep native-language input hints and verbatim transcription when supported.
 
-    Degradation ladder, newest rung first: vocab + language pin,
-    then vocab without the pin (an SDK that predates language_codes),
-    then a bare config, then None (no genai types at all — the caller
-    passes no kwarg and the plugin default applies). A build failure
-    here would mute the call (_build_realtime_model turns exceptions
-    into "no voice"), so every rung degrades instead of raising.
+    Optional fields have independent fallback: an unsupported vocabulary or
+    transcription mode must not accidentally discard supported language hints.
+    A provider can still misrecognize speech; no local rewrite is authority.
     """
     if genai_types is None:
         return None
-    try:
-        return genai_types.AudioTranscriptionConfig(
-            custom_vocabulary=list(_FLEET_VOCABULARY),
-            language_codes=_voice_transcription_codes(),
-        )
-    except Exception as exc:
-        logger.warning(
-            "genai SDK rejected the transcription language pin (%s); "
-            "transcription biasing degrades to vocabulary without it",
-            exc,
-        )
-    try:
-        return genai_types.AudioTranscriptionConfig(
-            custom_vocabulary=list(_FLEET_VOCABULARY)
-        )
-    except Exception as exc:
-        logger.warning(
-            "genai SDK rejected custom_vocabulary (%s); "
-            "transcription biasing degrades to a bare config",
-            exc,
-        )
+    codes = _voice_transcription_codes()
+    vocab = list(_FLEET_VOCABULARY)
+    # Most informative first; prefer language hints over optional vocabulary.
+    for kwargs in (
+        {"language_codes": codes, "custom_vocabulary": vocab, "mode": "VERBATIM"},
+        {"language_codes": codes, "custom_vocabulary": vocab},
+        {"language_codes": codes, "mode": "VERBATIM"},
+        {"language_codes": codes},
+        {"custom_vocabulary": vocab, "mode": "VERBATIM"},
+        {"custom_vocabulary": vocab},
+        {},
+    ):
         try:
-            return genai_types.AudioTranscriptionConfig()
-        except Exception:
-            return None
+            return genai_types.AudioTranscriptionConfig(**kwargs)
+        except Exception as exc:
+            # Field names and exception type only; never log provider contents.
+            logger.warning("voice transcription config fields=%s rejected (%s)",
+                           ",".join(sorted(kwargs)), type(exc).__name__)
+    return None
 
 
 def _env_int(name: str, default: int) -> int:
