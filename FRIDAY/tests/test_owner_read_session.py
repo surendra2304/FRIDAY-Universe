@@ -145,13 +145,15 @@ def test_ordinary_chat_and_legacy_auth_remain_unscoped():
     with patch.object(server, "_control_secret", return_value=KEY), \
          patch.object(server, "_control_secret_is_usable", return_value=True), \
          patch.object(server, "_origin_allowed", return_value=True), \
-         patch.object(server, "_reply_text_contact", side_effect=inspect_scope) as contact_reply, \
-         patch.object(server, "execute_command", side_effect=inspect_scope) as command_reply:
+         patch.object(server, "_reply_public_text_turn", side_effect=inspect_scope) as public_reply, \
+         patch.object(server, "_reply_scoped_text_read", side_effect=inspect_scope) as scoped_reply, \
+         patch.object(server, "execute_command", AsyncMock(side_effect=AssertionError("non-full-key chat cannot enter private dispatch"))) as command_reply:
         body = _mint(client).json()
         for hdr, message in ((_headers(body),"How are you today?"),
                              ({"x-friday-control-token":body["token"]},"What is Stratex reporting?")):
             r = client.post("/api/chat", headers=hdr, json={"message":message})
             assert r.status_code == 200 and r.json()["reply"] == "ordinary conversation fixture"
             assert r.json()["metadata"]["owner_evidence"] is False
-        contact_reply.assert_awaited_once()
-        command_reply.assert_awaited_once()
+        public_reply.assert_awaited_once()
+        scoped_reply.assert_awaited_once()
+        command_reply.assert_not_awaited()

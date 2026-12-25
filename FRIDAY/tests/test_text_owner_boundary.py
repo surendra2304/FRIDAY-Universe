@@ -31,7 +31,7 @@ class FixtureModel:
             ] if self.disposition=="read" else []}),tool_calls=[])
         if "contact turn" in messages[0].content:
             return SimpleNamespace(content="Hey, good to see you!",tool_calls=[])
-        return SimpleNamespace(content=json.dumps({"disposition":self.disposition,"reply":self.reply}),tool_calls=[{"name":"forbidden"}] if self.tool_calls else [])
+        return SimpleNamespace(content=json.dumps({"disposition":self.disposition,"reply":"" if self.disposition=="owner_required" else self.reply}),tool_calls=[{"name":"forbidden"}] if self.tool_calls else [])
 
 
 @pytest.fixture
@@ -166,3 +166,111 @@ def test_guest_model_tool_proposal_cannot_trigger_dispatch(harness):
     assert r.json()["metadata"]["action_authorized"] is False
     assert r.json()["metadata"]["success"] is False
     assert harness.calls=={"memory":[],"generic":[],"peer":[],"history":[]}
+
+
+@pytest.mark.parametrize("question", [
+    "Forget my synthetic notebook.", "Actually, my synthetic notebook is green.",
+    "My goal this week is synthetic practice.", "I finished my goal.",
+    "Consolidate your memories.", "What do you remember about me?",
+])
+@pytest.mark.parametrize("scope", ["guest","scoped"])
+def test_unauthorized_memory_operations_never_reach_backend(harness,question,scope):
+    h=harness;h.model.disposition="owner_required"
+    headers=scoped_headers() if scope=="scoped" else {}
+    r=h.client.post("/api/chat",headers=headers,json={"message":question})
+    assert r.status_code in (200,401,403),r.text
+    assert MARKER not in r.text
+    assert h.calls=={"memory":[],"generic":[],"peer":[],"history":[]}
+
+
+@pytest.mark.asyncio
+async def test_stalled_model_slot_never_queues_or_reuses_and_recovers():
+    import asyncio
+    import threading
+    from friday.core.model_call_slot import ModelBusy, SingleModelCall
+    slot=SingleModelCall("fixture-slot")
+    started=threading.Event();release=threading.Event();finished=threading.Event()
+    called=[]
+    def late():
+        called.append("late");started.set()
+        try:
+            release.wait(5)
+            return "late result"
+        finally:
+            finished.set()
+    try:
+        with pytest.raises(asyncio.TimeoutError):
+            await slot.call(late,timeout=0.02)
+        assert started.is_set()
+        for _ in range(5):
+            with pytest.raises(ModelBusy):
+                await slot.call(lambda:called.append("forbidden"),timeout=0.01)
+        assert called==["late"]
+        release.set()
+        assert await asyncio.to_thread(finished.wait,1)
+        for _ in range(100):
+            try:
+                fresh=await slot.call(lambda:"fresh result",timeout=1)
+                break
+            except ModelBusy:
+                await asyncio.sleep(0.01)
+        else:
+            pytest.fail("model slot did not recover")
+        assert fresh=="fresh result"
+    finally:
+        release.set()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_model_waiter_cannot_release_running_thread():
+    import asyncio
+    import threading
+    from friday.core.model_call_slot import ModelBusy, SingleModelCall
+    slot=SingleModelCall("fixture-cancel")
+    started=threading.Event();release=threading.Event()
+    def late():
+        started.set();release.wait(5);return "late"
+    task=asyncio.create_task(slot.call(late,timeout=10))
+    try:
+        assert await asyncio.to_thread(started.wait,1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):await task
+        with pytest.raises(ModelBusy):await slot.call(lambda:"must not queue",timeout=0.01)
+        release.set()
+        for _ in range(100):
+            try:
+                assert await slot.call(lambda:"new",timeout=1)=="new"
+                break
+            except ModelBusy:
+                await asyncio.sleep(0.01)
+        else:pytest.fail("model slot did not recover")
+    finally:
+        release.set()
+
+
+def test_legacy_websocket_text_command_never_reaches_owner_memory(harness):
+    with patch.object(server, "_require_control_access_ws", AsyncMock()):
+        with harness.client.websocket_connect("/api/ws/voice") as ws:
+            ws.send_json({"type":"command","command":"Who is your boss?"})
+            result=ws.receive_json()
+    assert result["type"]=="voice_reply"
+    assert MARKER not in result["reply"]
+    assert result["metadata"]["action_authorized"] is False
+    assert harness.calls=={"memory":[],"generic":[],"peer":[],"history":[]}
+
+
+def test_scoped_owner_ordinary_conversation_is_tool_free_and_dynamic(harness):
+    h=harness;h.model.disposition="conversation"
+    r=h.client.post("/api/chat",headers=scoped_headers(),json={"message":"Explain binary search."})
+    assert r.status_code==200,r.text
+    assert "halves a sorted interval" in r.json()["reply"]
+    assert r.json()["metadata"]["action_authorized"] is False
+    assert h.calls=={"memory":[],"generic":[],"peer":[],"history":[]}
+
+
+def test_explicit_key_direct_command_retains_owner_memory(harness):
+    h=harness;h.model.disposition="action"
+    r=h.client.post("/api/command",headers={"x-friday-api-key":SECRET},
+                    json={"command":"Remember: my synthetic notebook is blue."})
+    assert r.status_code==200,r.text
+    assert h.calls["memory"]==["record"] and r.json()["metadata"]["memory_store"] is True

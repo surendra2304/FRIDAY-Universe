@@ -3610,8 +3610,14 @@ def _chat_timeout_seconds() -> float:
 
 
 @app.post("/api/command")
-async def execute_command(req: CommandRequest, _: None = Depends(_require_control_access), *, boss_verified: bool = True) -> Any:
+async def execute_command(req: CommandRequest, _: None = Depends(_require_control_access), request: Request = None, *, boss_verified: bool = True) -> Any:
     """Execute a text command with PC, Android, and live 8-Agent execution."""
+    # An HTTP command token (including a loopback/keyless token) is not
+    # explicit owner proof. Do not route such text through the shared
+    # private memory and task dispatcher. Authenticated internal callers
+    # retain their own existing gate; raw-key HTTP commands remain unchanged.
+    if request is not None and not await _has_full_text_owner(request):
+        return await _reply_public_text_turn(req.command)
     # The console is origin-gated + control-token protected: a valid token
     # IS the owner key (A14). Voice/remote surfaces call _dispatch_command
     # with boss_verified=False and must authorize separately.
@@ -3906,15 +3912,27 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                 raw_cmd, contact, getattr(agent, "llm", None),
                 getattr(_live_settings(), "user_name", "Surendra") or "Surendra",
             )
-    if owner_specialist_read_authorized.get() is True and (owner_voice_binding.get() is not None or names_discovered_specialist(raw_cmd)):
+    if owner_specialist_read_authorized.get() is True:
         semantic = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
             fleet_client, raw_cmd, owner_read_authorized=True,
         )
-        # The semantic read path cannot authorize a new action. A separate
-        # trusted action workflow must validate any action proposal; do not
-        # let a model label alone fall back to generic dispatch.
         semantic["metadata"]["fast_path"] = True
-        return semantic
+        disposition = semantic["metadata"].get("semantic_disposition")
+        named = names_discovered_specialist(raw_cmd) or owner_voice_binding.get() is not None
+        if named or disposition not in {"conversation", "action"}:
+            # A semantic read, refusal or uncertainty never falls through to
+            # generic dispatch. Naming a specialist retains the prior strict
+            # separate-action gate. The model grants no action authority.
+            if disposition == "conversation":
+                from friday.persona.public_text import reply_public_text
+                response = await reply_public_text(raw_cmd, getattr(agent, "llm", None))
+                response["metadata"]["semantic_disposition"] = "conversation"
+                return response
+            return semantic
+        # For explicit-full-key text only, an unrelated ordinary conversation
+        # or action may continue down the pre-existing authenticated path.
+        # This is not a new grant from the model. The boss/action checks above
+        # and all existing downstream checks remain in force.
 
     if _read_plan:
         return await reply_read_plan(fleet_client, _read_plan)
@@ -5774,6 +5792,61 @@ def _contact_security_veto(message: str) -> bool:
     return bool(detected or _is_destructive(raw.lower()) or boss_gate.is_boss_only(raw))
 
 
+async def _has_full_text_owner(request) -> bool:
+    """Only the explicit existing owner key grants full private text context."""
+    if request is None:
+        return False
+    if not request.headers.get("x-friday-api-key") and not request.headers.get("authorization"):
+        return False
+    try:
+        await _require_private_history_access(request, Response())
+        return True
+    except HTTPException:
+        return False
+
+
+async def _reply_public_text_turn(message: str) -> dict[str, Any]:
+    """No shared history, private memory, specialist or action dispatcher."""
+    from friday.persona.contact import match_contact_turn, reply_contact
+    from friday.persona.public_text import reply_public_text, public_refusal
+    from friday.security.scrubber import redact_secrets
+    if _contact_security_veto(message) or redact_secrets(message) != message:
+        return public_refusal(reason="sensitive")
+    contact = match_contact_turn(message)
+    if contact is not None:
+        reply = await reply_contact(message, contact, getattr(agent, "llm", None), "there")
+        reply["metadata"].update(response_only_public=True, private_context=False)
+        return reply
+    return await reply_public_text(message, getattr(agent, "llm", None))
+
+
+async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
+    """The browser evidence token can read typed results, never generic tasks."""
+    from friday.persona.contact import match_contact_turn
+    from friday.persona.public_text import reply_public_text, public_refusal
+    from friday.agent.specialist_result_reads import match_read_plan, reply_read_plan
+    from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
+    from friday.security.scrubber import redact_secrets
+    if _contact_security_veto(message) or redact_secrets(message) != message:
+        return public_refusal(reason="sensitive")
+    if match_contact_turn(message) is not None:
+        return await _reply_public_text_turn(message)
+    # Preserve the existing explicit no-call/mixed-action veto. The model
+    # chooses capabilities from the catalogue, not a specialist name regex.
+    proposed = match_read_plan(message)
+    if proposed is not None and proposed.get("allowed") is not True:
+        result = await reply_read_plan(fleet_client, proposed)
+        result["metadata"].update(action_authorized=False, semantic_disposition="clarify", automatic_retry=False)
+        return result
+    result = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
+        fleet_client, message, owner_read_authorized=True,
+    )
+    if result["metadata"].get("semantic_disposition") == "conversation":
+        result = await reply_public_text(message, getattr(agent, "llm", None))
+        result["metadata"]["semantic_disposition"] = "conversation"
+    return result
+
+
 @app.post("/api/chat")
 async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access), request: Request = None) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
@@ -5807,26 +5880,20 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
     from friday.api.chat_history_lookup import history_intent, private_recall_authorized
     private_recall = history_intent(req.message)
+    full_owner = await _has_full_text_owner(request)
     if private_recall:
-        # Exact prior-message lookup is a private-history read even when
-        # reached via chat. Same explicit owner key; never a legacy token.
+        # Exact retained history is a distinct full-key capability, never a
+        # legacy command or scoped browser evidence token.
         if request is None:
             return JSONResponse(status_code=401, content={"detail":"Owner key required for private history."}, headers=_PRIVATE_HISTORY_HEADERS)
         await _require_private_history_access(request, Response())
-    # A legacy token or keyless loopback cannot grant private owner evidence
-    # rights. Use the same explicit-owner check as private retained history.
-    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized, names_discovered_specialist
+        full_owner = True
+    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized
     from friday.voice.owner_session import owner_voice_binding
-    # A signed owner turn establishes voice scope independently of text evidence.
-    specialist_owner = owner_voice_binding.get() is not None
     from friday.persona.contact import match_contact_turn
-    # This is exactly the tool-free full-turn grammar used in dispatch, not
-    # a substring or LLM guess. Signed voice uses a different route scope.
-    contact_turn = match_contact_turn(req.message) if not private_recall and not specialist_owner else None
+    voice_owner = owner_voice_binding.get() is not None
+    contact_turn = match_contact_turn(req.message) if not private_recall and not voice_owner else None
     contact_only = contact_turn is not None
-    # A scoped proof is never a general owner/key substitute. It is checked
-    # only at this chat ingress and binds the currently supplied control
-    # session. Invalid supplied proof fails before history/dispatch.
     scoped_owner = False
     if request is not None:
         from friday.api.owner_read_session import OWNER_READ_HEADER, owner_read_token_valid
@@ -5846,23 +5913,22 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
             if not scoped_owner:
                 return JSONResponse(status_code=401, content={"detail":"Owner evidence session expired or invalid."},
                                     headers=_PRIVATE_HISTORY_HEADERS)
-    if not specialist_owner and request is not None and names_discovered_specialist(req.message):
-        if private_recall or scoped_owner:
-            specialist_owner = True
-        else:
-            try:
-                await _require_private_history_access(request, Response())
-                specialist_owner = True
-            except HTTPException:
-                pass
-    specialist_token = owner_specialist_read_authorized.set(specialist_owner)
+    specialist_owner = full_owner or scoped_owner or voice_owner
+    response_only = not full_owner and not voice_owner
+    specialist_token = owner_specialist_read_authorized.set(full_owner or voice_owner)
     token = private_recall_authorized.set(private_recall)
     headers = _PRIVATE_HISTORY_HEADERS if private_recall or specialist_owner else None
     try:
         try:
-            if contact_only and not specialist_owner and not _contact_security_veto(req.message):
-                # This is a response-only conversation, not a dispatched
-                # command. Slow history storage must not hold the reply.
+            if response_only:
+                # Guest is tool-free. A scoped owner token permits typed
+                # read-only results, not private history or mutation.
+                reply = _reply_scoped_text_read(req.message) if scoped_owner else _reply_public_text_turn(req.message)
+                result = await run_bounded(
+                    reply, timeout=min(_chat_timeout_seconds(), 38.0) if scoped_owner else 10.0,
+                    disconnected=request.is_disconnected if request else None,
+                )
+            elif contact_only and not _contact_security_veto(req.message):
                 result = await run_bounded(
                     _reply_text_contact(req.message, contact_turn),
                     timeout=3.0,
@@ -5876,7 +5942,7 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
                 )
         except ChatDisconnected:
             return JSONResponse(status_code=499, content={"metadata": {
-                "success": False, "disconnected": True, "outcome_unknown": not contact_only,
+                "success": False, "disconnected": True, "outcome_unknown": not (contact_only or response_only),
                 **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {}),
                 "automatic_retry": False,
             }}, headers=headers)
@@ -5884,12 +5950,13 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
             return JSONResponse(status_code=200, content={
                 "reply": ("I couldn’t finish this contact reply in time. No action was requested. "
                           "I stopped waiting and won’t retry automatically." if contact_only else
+                          "I stopped waiting for the read-only reply. No task was dispatched; I won’t retry automatically." if response_only else
                           "This chat timed out. I stopped waiting and requested cancellation. "
                           "A dispatched action may still have taken effect; its outcome is unknown. "
                           "I will not retry automatically. You can send a new message now, but verify "
                           "the previous action before repeating it."),
                 "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
-                             "outcome_unknown": not contact_only, "automatic_retry": False,
+                             "outcome_unknown": not (contact_only or response_only), "automatic_retry": False,
                              **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {})},
             }, headers=headers)
         if isinstance(result, Response) and result.status_code == 502:
@@ -5974,6 +6041,8 @@ async def _execute_signed_voice_read(message: str, request: Request):
     if (meta.get("action_authorized") is not False or meta.get("read_only") is not True
             or meta.get("semantic_disposition") not in {"read", "clarify", "conversation", "action", "denied", "unavailable"}):
         return refusal("The specialist read did not return a valid read-only receipt. No task was dispatched.", "unavailable")
+    from friday.voice.acceptance_metadata import signed_read_receipt_kind
+    logger.info("VOICE_ACCEPTANCE_API signed_result=%s", signed_read_receipt_kind(meta))
     return JSONResponse(content=result, headers=_PRIVATE_HISTORY_HEADERS)
 
 
@@ -6061,7 +6130,7 @@ async def voice_endpoint(websocket: WebSocket) -> None:
 
             if event_type in ("voice_command", "command"):
                 cmd_text = data.get("command", "").strip()
-                logger.info(f"Received WS voice command: '{cmd_text}'")
+                logger.info("Received WS voice command, characters=%d", len(cmd_text))
                 if cmd_text:
                     # LATENCY FIX (2026-11-13): measure the real server-side
                     # execution time and return it with every voice reply. The
@@ -6073,14 +6142,15 @@ async def voice_endpoint(websocket: WebSocket) -> None:
 
                     _t0 = _time.perf_counter()
                     req_obj = CommandRequest(command=cmd_text)
-                    cmd_res = await execute_command(req_obj)
+                    cmd_res = (await execute_command(req_obj) if await _has_full_text_owner(websocket)
+                               else await _reply_public_text_turn(cmd_text))
                     _lat_ms = int((_time.perf_counter() - _t0) * 1000)
                     try:
                         _voice_diagnostics_state.setdefault("latency_samples_ms", []).append(_lat_ms)
                         _voice_diagnostics_state["latency_samples_ms"] = _voice_diagnostics_state["latency_samples_ms"][-100:]
                     except Exception:
                         pass
-                    logger.info(f"WS voice command '{cmd_text[:40]}' executed in {_lat_ms} ms")
+                    logger.info("WS voice command completed, latency_ms=%d", _lat_ms)
                     await websocket.send_json({
                         "type": "voice_reply",
                         "command": cmd_text,
@@ -6166,6 +6236,8 @@ async def companion_ws_endpoint(websocket: WebSocket) -> None:
     })
 
     async def _exec_cmd(cmd_text: str) -> dict[str, Any]:
+        if not await _has_full_text_owner(websocket):
+            return await _reply_public_text_turn(cmd_text)
         return await execute_command(CommandRequest(command=cmd_text))
 
     try:

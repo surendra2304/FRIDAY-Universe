@@ -1,4 +1,4 @@
-name: FRIDAY mounted owner text boundary
+name: FRIDAY mounted owner text boundary and exact API release
 on:
   push:
     branches: ['dot/friday-text-owner-boundary-review-20261225']
@@ -7,20 +7,90 @@ permissions:
 jobs:
   text-boundary:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 317325b62090f1c2f87d88b3471b4e772a750355
+          path: paired-live-worker
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a9a46e356775f6784b92d56523758a222ec5f368
+          path: paired-acceptance-worker
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
+      - name: Verify exact mounted API ancestry and independent worker scopes
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 95f25246dc2574c88abae78f4ee49f010851b57f HEAD
+          test "$(git -C paired-live-worker rev-parse HEAD)" = "317325b62090f1c2f87d88b3471b4e772a750355"
+          test "$(git -C paired-acceptance-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
+          test "$(git hash-object FRIDAY/src/friday/voice/acceptance_metadata.py)" = "c5da2e13cf9c7222aae182aaf96afce0cbfc0f42"
+          test "$(git hash-object FRIDAY/tests/test_signed_voice_specialist_read.py)" = "f92677db228ca1ebfb287065efb7487b664d67f2"
+          test "$(git hash-object FRIDAY/tests/test_voice_acceptance_metadata.py)" = "cb16e5afaca5aad1796fde53eea0fa5a4b6af919"
+          git diff --exit-code 7c2d28a3a77c127cbfa20f1e8ac708bb73e18d84 HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/persona/public_text.py' ':!FRIDAY/src/friday/core/model_call_slot.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/src/friday/voice/acceptance_metadata.py' ':!FRIDAY/tests/test_text_owner_boundary.py' ':!FRIDAY/tests/test_semantic_specialist_ingress.py' ':!FRIDAY/tests/test_owner_read_session.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!FRIDAY/tests/test_voice_acceptance_metadata.py' ':!.github/workflows/friday-text-owner-boundary-review.yml'
       - name: Install synthetic fixture dependencies
         working-directory: FRIDAY
         run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
-      - name: Run actual mounted text ingress regression without network
+      - name: Actual mounted text, owner, specialist and sealed receipt regression without network
         working-directory: FRIDAY
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_text_owner_boundary.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-live-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_text_owner_boundary.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_specialist_semantic_planner.py tests/test_specialist_read_contracts.py tests/test_stratex_sealed_receipt.py tests/test_stratex_systemd_receiver_credentials.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_voice_acceptance_metadata.py
+      - name: Exact separate acceptance worker signed reader wire
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-acceptance-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_signed_voice_specialist_read.py tests/test_voice_acceptance_metadata.py
+      - name: Seal full exact API and exact deployed rollback, no worker package
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,subprocess,hashlib,json,zipfile
+          old_ref="7c2d28a3a77c127cbfa20f1e8ac708bb73e18d84"
+          current=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          prefix="FRIDAY/src/friday/"
+          def tree(ref):
+              files={}
+              raw=subprocess.check_output(["git","ls-tree","-rz",ref,"--",prefix])
+              for row in raw.split(b"\0"):
+                  if not row:continue
+                  meta,path=row.split(b"\t",1);mode,kind,_=meta.split()
+                  assert mode in (b"100644",b"100755") and kind==b"blob"
+                  path=path.decode("utf-8");relative=path.removeprefix(prefix)
+                  assert relative and not relative.startswith("/") and ".." not in pathlib.PurePosixPath(relative).parts
+                  files[relative]=subprocess.check_output(["git","show",ref+":"+path])
+              return files
+          def sha(raw):return hashlib.sha256(raw).hexdigest()
+          def digest(files):
+              return sha(json.dumps(sorted((p,len(b),sha(b)) for p,b in files.items()),separators=(",",":"),ensure_ascii=False).encode())
+          old=tree(old_ref);new=tree(current)
+          assert len(old)==587 and sum(map(len,old.values()))==9439820
+          assert digest(old)=="132d8a62d483289f0be6064db797e603f07582ee1b52f147733a3f2fc1cbdda0"
+          delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
+          assert delta=={"api/server.py","persona/public_text.py","core/model_call_slot.py","routing/specialist_semantic_planner.py","voice/acceptance_metadata.py"}
+          assert len(new)==590
+          out=pathlib.Path("text-owner-api-package");out.mkdir()
+          def seal(name,files):
+              entries=[]
+              with zipfile.ZipFile(out/name,"w",zipfile.ZIP_DEFLATED) as z:
+                  for p,b in sorted(files.items()):
+                      info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
+                      z.writestr(info,b);entries.append({"path":p,"bytes":len(b),"sha256":sha(b)})
+              return {"archive_sha256":sha((out/name).read_bytes()),"tree_digest":digest(files),"bytes":sum(len(b) for b in files.values()),"file_count":len(files),"files":entries}
+          manifest={"schema":"friday-owner-text-api-code-only.v1","source_commit":current,"active_api_preimage":old_ref,"paired_worker_compatibility_tests":["317325b62090f1c2f87d88b3471b4e772a750355","a9a46e356775f6784b92d56523758a222ec5f368"],"api_forward":seal("api-forward.zip",new),"api_rollback":seal("api-rollback.zip",old),"api_changed_paths":sorted(delta),"note":"Review only; separate worker mounts unchanged; no production keys, data, service configuration, UI, live provider or action enablement. Public/legacy text has no owner context or task dispatch."}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print(json.dumps({k:{x:v[x] for x in ("archive_sha256","tree_digest","bytes","file_count")} for k,v in manifest.items() if k in ("api_forward","api_rollback")},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: owner-text-api-forward-rollback
+          path: text-owner-api-package/
+          if-no-files-found: error
