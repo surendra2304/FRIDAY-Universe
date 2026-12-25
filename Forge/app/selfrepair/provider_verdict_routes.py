@@ -21,6 +21,7 @@ def provider_verdict(record: Any) -> dict[str, Any]:
                 "degraded_stamp": "unknown_record",
                 "real_provider": False, "clean": False}
     kind = record.get("provider_kind")
+    kind = kind.strip().lower() if isinstance(kind, str) else None
     stamp = record.get("degraded_stamp")
     if isinstance(stamp, str):
         stamp = stamp.strip() or None
