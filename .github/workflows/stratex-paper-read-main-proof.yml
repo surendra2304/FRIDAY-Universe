@@ -1,0 +1,54 @@
+name: Stratex current-main paper and read provenance proof
+on:
+  push:
+    branches: ["dot/stratex-read-provenance-main-reconcile-20261225"]
+permissions:
+  contents: read
+jobs:
+  isolated-paper-and-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact paper and read proof postimages
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "db407160803cb103b9e26ce3a4c55d925d5e0b39"
+          test "$(git hash-object Stratex/paper_engine/paper_fill_reconciliation.py)" = "8fdc4c167934846e25466498819601e560546e17"
+          test "$(git hash-object Stratex/paper_engine/portfolio.py)" = "1d2316084b6755362f7febf16462e252c845936d"
+          test "$(git hash-object Stratex/paper_engine/reconciliation.py)" = "8cbf86e7e135397ea267d8726585bdf7a7ef3760"
+          test "$(git hash-object Stratex/paper_forward_runner.py)" = "d7e7ba72eeb176e0fa640f4e312a09e199855dfb"
+          test "$(git hash-object Stratex/tests/test_paper_fill_reconciliation.py)" = "cdd3bc16a996d529e803b43499de356a3170a571"
+          test "$(git hash-object Stratex/tests/test_paper_frozen_experiment_evidence.py)" = "6c71fb94f89d6de4bcef81fa2599f0357f73c6bc"
+          test "$(git hash-object Stratex/tests/test_paper_snapshot_recovery.py)" = "b19480714bda299be23dd1a3985eec04f8a7898d"
+          test "$(git hash-object Stratex/paper_runner_supervisor.py)" = "58b946463bb2743dd812570eadc98240b12e51b4"
+          test "$(git hash-object Stratex/tests/test_paper_supervisor_heartbeat_integrity.py)" = "77e009bd6dab398492c87b39d2fab1fc08bad99f"
+          test "$(git hash-object Stratex/tests/test_persistence_robustness.py)" = "3a0e53b251b7ea49dbf07f27f179318e39fb9b62"
+          test "$(git hash-object Stratex/api/demo_snapshot.py)" = "c1b3fd1395767a7fb549f1cb4881e87bd17862c8"
+          test "$(git hash-object Stratex/api/friday_supervision.py)" = "d7adde7a734a8153d1437a1ee462ad1e4e1b3635"
+          test "$(git hash-object Stratex/daemon_book.py)" = "115ffc77cf3cc7884f33c93dfe76a7a9e73f86ea"
+          test "$(git hash-object Stratex/dashboard.py)" = "c3b45d3fd1fba33660b5bb8d803b3eaf52ed7681"
+          test "$(git hash-object Stratex/demo_risk_evidence.py)" = "1b41cbbd068db67977d7682b438213818269c0b6"
+          test "$(git hash-object Stratex/tests/test_demo_snapshot_read.py)" = "c1a4e290e9d958e13a150d09ef3ab03ca174f85f"
+          test "$(git hash-object Stratex/tests/test_supervision_portfolio_evidence.py)" = "684a862883a982b5e1388f0d951c526751cee6ed"
+          test "$(git hash-object Stratex/tests/test_daemon_scorecard_provenance.py)" = "ad139a7c7abefd1bc5cd7c286abe12cfd5d374a3"
+          test "$(git hash-object Stratex/tests/test_str_ans_001_supervision_scorecard.py)" = "de8b1cafe247509fefaef36367e918d59cb80d83"
+          # The producer, live venue adapters, and risk/trading config are untouched.
+          git diff --exit-code HEAD^ HEAD -- Stratex/autonomy Stratex/exchanges Stratex/config.py
+          sha256sum Stratex/paper_engine/paper_fill_reconciliation.py Stratex/paper_engine/portfolio.py Stratex/paper_engine/reconciliation.py Stratex/paper_forward_runner.py Stratex/tests/test_paper_fill_reconciliation.py Stratex/tests/test_paper_frozen_experiment_evidence.py Stratex/tests/test_paper_snapshot_recovery.py Stratex/paper_runner_supervisor.py Stratex/tests/test_paper_supervisor_heartbeat_integrity.py Stratex/tests/test_persistence_robustness.py Stratex/api/demo_snapshot.py Stratex/api/friday_supervision.py Stratex/daemon_book.py Stratex/dashboard.py Stratex/demo_risk_evidence.py Stratex/tests/test_demo_snapshot_read.py Stratex/tests/test_supervision_portfolio_evidence.py Stratex/tests/test_daemon_scorecard_provenance.py Stratex/tests/test_str_ans_001_supervision_scorecard.py
+      - name: Install ordinary native test dependencies
+        working-directory: Stratex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio fastapi
+      - name: Run synthetic native paper and read-only evidence tests without network
+        working-directory: Stratex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONPATH="$PWD/.." PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_paper_frozen_experiment_evidence.py tests/test_paper_fill_reconciliation.py tests/test_paper_snapshot_recovery.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead tests/test_demo_snapshot_read.py tests/test_supervision_portfolio_evidence.py tests/test_daemon_scorecard_provenance.py tests/test_str_ans_001_supervision_scorecard.py
