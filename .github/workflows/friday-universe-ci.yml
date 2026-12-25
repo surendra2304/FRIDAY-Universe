@@ -565,6 +565,8 @@ jobs:
           # UTP-262: graph-ranking scope controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp176_stale_search_cache.py
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp002_reconnect_preference_recall.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
@@ -1047,6 +1049,7 @@ jobs:
           # with this recipe + PYTHONPATH: 19 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
+          .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1057,6 +1060,7 @@ jobs:
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
+            tests/unit/test_utp183_response_contract.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
             tests/test_frg021_interface_binding.py \
@@ -1073,6 +1077,7 @@ jobs:
             tests/unit/test_test_generation_engine.py \
             tests/test_utp029_tool_rollback.py \
             tests/test_utp267_disposable_test_state.py \
+            tests/test_utp230_partial_evidence.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
@@ -1189,6 +1194,10 @@ jobs:
           # pytest collects it as a test module (0 tests); its bare
           # app.* imports resolve to Inference's own tree because the
           # agent dir precedes the repo root on sys.path.
+          # UTP-054: worker-drain controls run unfiltered so testmon
+          # selection cannot skip them.
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py tests/test_utp003_routing_receipt.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
@@ -1196,7 +1205,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py tests/test_utp003_routing_receipt.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp215_worker_readiness.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py tests/test_utp214_routing_explanation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -1302,6 +1311,9 @@ jobs:
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          # UTP-030: approval-recovery controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-sentinel-ci/bin/python -m pytest -q tests/security/test_utp030_approval_recovery.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1311,7 +1323,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-sentinel" \
             -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
-            tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py
+            tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py tests/security/test_utp264_notification_ack.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
@@ -1449,6 +1461,7 @@ jobs:
         run: |
           python3 -m venv .venv-intelx-ci
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-intelx-ci/bin/python -m pytest -q tests/test_citation_integrity.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1458,7 +1471,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-intelx" \
             -- .venv-intelx-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_lifespan.py tests/test_memora_event_publisher.py tests/test_news_ingester.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py tests/test_search_provenance.py tests/test_autonomous_researcher.py tests/test_ig2_int05_ai_radar.py
+            tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_lifespan.py tests/test_memora_event_publisher.py tests/test_news_ingester.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py tests/test_search_provenance.py tests/test_autonomous_researcher.py tests/test_ig2_int05_ai_radar.py tests/test_utp177_source_freshness.py
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from Futuris/requirements.txt
@@ -1560,7 +1573,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py
+            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp005_forecast_availability.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
