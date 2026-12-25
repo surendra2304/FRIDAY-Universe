@@ -86,3 +86,13 @@ def test_enqueue_requires_identity():
             else:
                 raise AssertionError("blank identity must be rejected")
         assert box.trace() == []
+
+
+def test_m16_nan_clock_and_payload_rejected(tmp_path):
+    import pytest
+    box = DurableOutbox(tmp_path / "o.json", clock=lambda: float("nan"))
+    with pytest.raises(ValueError):
+        box.enqueue("a", {"x": 1}, "c")
+    box = DurableOutbox(tmp_path / "o2.json", clock=lambda: 1.0)
+    with pytest.raises(ValueError):
+        box.enqueue("a", {"x": float("nan")}, "c")
