@@ -25,6 +25,11 @@ from intelx.watches.engine import WATCHES, WatchService, with_overrides
 
 
 async def _main(args: argparse.Namespace) -> int:
+    from intelx.core.settings import get_settings
+
+    if get_settings().BACKGROUND_ROLE != "legacy":
+        print(json.dumps({"error": "passive_background_role"}))
+        return 2
     overrides: dict[str, object] = {}
     if args.max_alerts_per_poll is not None:
         overrides["max_alerts_per_poll"] = args.max_alerts_per_poll

@@ -1,7 +1,7 @@
 name: IntelX and Futuris passive-role isolated review
 on:
   push:
-    branches: ["dot/intelx-futuris-passive-review-20261225"]
+    branches: ["dot/intelx-passive-cli-review-20261225"]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - name: Verify parent and no other component changed
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git rev-parse HEAD^)" = "e09455092471ecd52b8a22d28d14376760f3197a"
           git diff --exit-code HEAD^ HEAD -- . ':!IntelX' ':!Futuris' ':!.github/workflows/intelx-futuris-passive-review.yml'
       - name: Install native fixture dependencies
         working-directory: ${{ matrix.agent }}
@@ -42,4 +42,4 @@ jobs:
         working-directory: Futuris
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_background_role_boundary.py tests/test_scheduler_and_pipeline.py tests/upgrade/test_scheduler.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_background_role_boundary.py tests/test_scheduler_and_pipeline.py tests/upgrade/test_scheduler.py tests/test_memora_event_consumer.py

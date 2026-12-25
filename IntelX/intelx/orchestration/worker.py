@@ -167,6 +167,11 @@ class OrchestrationWorker:
 
 async def main() -> None:
     """CLI entrypoint for running worker standalone."""
+    from intelx.core.settings import get_settings
+
+    if get_settings().BACKGROUND_ROLE != "legacy":
+        logger.info("Standalone worker is disabled in passive background role.")
+        return
     setup_logging()
     worker = OrchestrationWorker()
 
