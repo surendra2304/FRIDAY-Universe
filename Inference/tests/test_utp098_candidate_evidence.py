@@ -181,3 +181,12 @@ def test_m16_case_variant_duplicate_revoked():
          {"model_id": "Candidate-A", "fixture_version": "fx-1", "graded_examples": 10, "serve_status": "served"}],
         baseline_fixture_version="fx-1", minimum_graded_examples=5)
     assert present_for_approval(results) == []
+
+
+def test_m16_hostile_measurement_no_echo():
+    class Hostile(dict):
+        def get(self, *a, **k):
+            raise RuntimeError("SECRET-VALUE")
+    result = evaluate_candidate(Hostile(), baseline_fixture_version="fx-1", minimum_graded_examples=5)
+    assert not result.qualified
+    assert "SECRET-VALUE" not in str(result.as_dict())
