@@ -38,3 +38,10 @@ def test_missing_manifest_never_secure():
     assert r["status"] == "missing_evidence"
     assert r["secure"] is False
     assert r["missing_facts"] == ["configuration_manifest"]
+
+
+def test_m16_manifest_present_must_be_exact_true():
+    r = compare_ingress(authorized_routes=["a"], declared=[{"route": "a", "exposure": "private"}], manifest_present="false")
+    assert r["status"] == "missing_evidence"
+    r = compare_ingress(authorized_routes="a", declared=[{"route": "a", "exposure": "private"}])
+    assert "a" not in r["matching"]
