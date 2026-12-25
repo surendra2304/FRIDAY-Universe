@@ -103,7 +103,7 @@ def _valid_counts(data: dict) -> tuple[int, int] | None:
     for value in (conv, visitors):
         if isinstance(value, bool) or not isinstance(value, int):
             return None
-    if visitors < 0 or conv < 0 or conv > visitors:
+    if visitors < 0 or conv < 0 or conv > visitors or visitors > 10_000_000:
         return None
     return conv, visitors
 
@@ -175,6 +175,8 @@ class ABTestFramework:
         method are recorded on the result, not only a score.
         """
         alpha = significance_threshold
+        if type(alpha) not in (int, float) or not (0 < alpha <= 0.1) or type(min_sample_size) is not int or min_sample_size < 30:
+            alpha = 0.05; min_sample_size = 100
         counts_a = _valid_counts(variant_a_data)
         counts_b = _valid_counts(variant_b_data)
         base = dict(
@@ -300,6 +302,8 @@ class ABTestFramework:
         probability beyond 0.95/0.05; anything else is an explicit
         non-decision. Missing counts are invalid, never defaulted.
         """
+        if type(min_sample_size) is not int or min_sample_size < 30:
+            min_sample_size = 100
         counts_a = _valid_counts(variant_a_data)
         counts_b = _valid_counts(variant_b_data)
         if counts_a is None or counts_b is None:
@@ -395,6 +399,10 @@ class ABTestFramework:
         max_days: int = 30,
     ) -> TestResult:
         """Sequential A/B test that can stop early."""
+        if type(alpha) not in (int, float) or not (0 < alpha <= 0.1):
+            alpha = 0.05
+        if not isinstance(daily_data, list) or not daily_data:
+            return self.calculate_significance({"conversions": 0, "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
         cum_a = 0
         cum_b = 0
         cum_visitors_a = 0
@@ -404,15 +412,19 @@ class ABTestFramework:
             if day > max_days:
                 break
 
-            cum_a += data.get("a_conversions", 0)
-            cum_b += data.get("b_conversions", 0)
-            cum_visitors_a += data.get("a_visitors", 0)
-            cum_visitors_b += data.get("b_visitors", 0)
+            if not isinstance(data, dict):
+                return self.calculate_significance({"conversions": "x", "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
+            vals = [data.get(k) for k in ("a_conversions", "b_conversions", "a_visitors", "b_visitors")]
+            if any(type(v) is not int or v < 0 for v in vals):
+                return self.calculate_significance({"conversions": "x", "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
+            cum_a += vals[0]; cum_b += vals[1]
+            cum_visitors_a += vals[2]; cum_visitors_b += vals[3]
 
             # Check significance at each step
             result = self.calculate_significance(
                 {"conversions": cum_a, "visitors": cum_visitors_a},
                 {"conversions": cum_b, "visitors": cum_visitors_b},
+                significance_threshold=alpha,
             )
 
             result.days_elapsed = day + 1
