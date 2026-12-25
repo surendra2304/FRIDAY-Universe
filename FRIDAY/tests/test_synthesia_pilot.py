@@ -22,7 +22,7 @@ spec.loader.exec_module(p)
 @pytest.fixture
 def config():
     return p.PilotConfig("av_fixture", "dummy_synthesia", "abcdefghijklmnopqrstuvwxyz0123456789",
-        "wss://example.invalid", "dummy_lk_key", "dummy_lk_secret", "dummy_gemini",
+        "wss://example.invalid", "dummy_lk_key", "dummy_lk_secret_fixture_only_0123456789", "dummy_gemini",
         "gemini-2.5-flash-native-audio-preview-12-2025", "Aoede")
 
 
@@ -62,6 +62,14 @@ def test_real_sdk_contract(config):
     assert "livekit_api_secret" in inspect.signature(synthesia.AvatarSession.start).parameters
     assert callable(synthesia.AvatarSession.aclose)
     assert synthesia.AvatarConfig(avatar_ids=[config.avatar_id])
+    async def instantiate():
+        avatar = p._avatar_factory(config)
+        assert avatar.avatar_identity == p.AVATAR_IDENTITY
+        assert callable(avatar.on)
+        avatar.on("error", lambda *_: None)
+        avatar.on("session_ended", lambda *_: None)
+        await avatar.aclose()
+    asyncio.run(instantiate())
 
 
 def tickets(config, now):
