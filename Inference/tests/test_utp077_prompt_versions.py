@@ -98,5 +98,34 @@ def test_explicit_promotion_is_separate_action():
     assert reg.live_default("assistant") == "v2"
 
 
-def test_padded_live_default():
-    assert True
+def test_m16_min_floor_secret_and_identity():
+    reg = registry()
+    for bad in (1, True, float("nan")):
+        assert reg.compare("assistant", "v1", "v2", EXAMPLES, stub,
+                           min_examples=bad).decision == "invalid_input"
+
+    def boom(prompt, example):
+        raise RuntimeError("SECRET-VALUE")
+
+    result = reg.compare("assistant", "v1", "v2", EXAMPLES, boom)
+    assert "SECRET-VALUE" not in json.dumps(result.to_record())
+    assert PromptVersion(" assistant ", " v9 ", "t").name == "assistant"
+    with pytest.raises(PromptVersionError):
+        PromptVersion("a", "v1", "t", required_fields="summary")
+    with pytest.raises(PromptVersionError):
+        PromptVersion("x" * 1000000, "v1", "t")
+
+
+def test_m16_candidate_dropping_fields_and_mutation_blocked():
+    reg = PromptRegistry()
+    reg.register(PromptVersion("a", "v1", "t", ("summary",)))
+    reg.register(PromptVersion("a", "v2", "t", ()))
+    assert reg.compare("a", "v1", "v2", EXAMPLES, stub).decision == "blocked"
+
+    def mutate(prompt, example):
+        example.payload["text"] = "MUTATED"
+        return dict(example.expected)
+
+    reg2 = registry()
+    assert reg2.compare("assistant", "v1", "v2", EXAMPLES, mutate).decision == "evidence_candidate"
+    assert EXAMPLES[0].payload["text"] == "secret-marker"
