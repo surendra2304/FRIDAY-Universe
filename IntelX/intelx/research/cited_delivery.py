@@ -67,7 +67,7 @@ class CitedResearchRouter:
         source = event.get("source")
         observed = event.get("observed_at")
         correlation = event.get("correlation_id")
-        if type(event_id) is not str or not event_id.strip() or len(event_id) > 512:
+        if type(event_id) is not str or not event_id.strip() or len(event_id) > 512 or event_id != event_id.strip():
             return {"accepted": False, "reason": "invalid_event_id"}
         try:
             event_id.encode("utf-8")
@@ -81,9 +81,9 @@ class CitedResearchRouter:
             return {"accepted": False, "reason": "invalid_event_id"}
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
-        if type(topic) is not str or not topic.strip() or len(topic) > 512:
+        if type(topic) is not str or not topic.strip() or len(topic) > 512 or topic != topic.strip():
             return {"accepted": False, "reason": "invalid_topic"}
-        if type(source) is not str or not source.strip() or len(source) > 512:
+        if type(source) is not str or not source.strip() or len(source) > 512 or source != source.strip():
             return {"accepted": False, "reason": "invalid_source"}
         try:
             source.encode("utf-8"); topic.encode("utf-8")
