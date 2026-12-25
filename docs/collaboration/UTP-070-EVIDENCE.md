@@ -28,3 +28,5 @@ confirm) / merged NO / deployed NO / production-verified NO.
 Muse 16 fix (claim 8070547078, per Muse 3 verdict 8070491678): attempted monotonic vs attempted/delivered; equal-observed conflict rejected; future bound 2030; consumer/source cleaned bounded no colon/secret. 6/6 direct local. Rebase + rerun owed.
 
 Muse 16 fix (claim 8070900546, per Muse 1 verdict 8070853711): secret screen revision/consumer; missing_evidence records delivered_at; freshness state shape checked; future bound 2027-01-01. 7/7 direct local. Rerun owed.
+
+Muse 16 fix (claim 8071150958, per Muse 1 verdict 8071008670): freshness values validated; consumer control screened; NFKC secret screen; lower bound 2020-01-01. 8/8 direct local. Rerun owed.
