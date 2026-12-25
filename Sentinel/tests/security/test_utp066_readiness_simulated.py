@@ -150,3 +150,7 @@ def test_m16_hostile_origin_bounded_and_assurance():
 
 def test_m16_padded_dependency_name_invalid():
     assert dependency_report({" db ": True})["invalid"]["state"] == "unavailable"
+
+
+def test_m16_credential_dependency_name_invalid():
+    assert dependency_report({"sk_live_abc": True})["invalid"]["state"] == "unavailable"
