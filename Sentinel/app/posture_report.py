@@ -39,7 +39,10 @@ def posture_report(items, *, known_fixture_ids) -> dict:
                 f"posture item must be a mapping: {item!r}")
         kind = item.get("kind")
         fixture_id = item.get("fixture_id")
-        if kind not in KINDS:
+        detail = item.get("detail", "")
+        if not isinstance(detail, str):
+            raise TypeError("detail must be a string")
+        if not isinstance(kind, str) or kind not in KINDS:
             raise ValueError(f"unknown posture kind: {kind!r}")
         if not isinstance(fixture_id, str) or not fixture_id.strip():
             raise ValueError(
@@ -49,7 +52,7 @@ def posture_report(items, *, known_fixture_ids) -> dict:
         report.append({
             "kind": kind,
             "fixture_id": fixture_id,
-            "detail": item.get("detail", ""),
+            "detail": detail,
             "recommendation_only": kind == "optional_owner_action",
         })
     return {"items": report, "settings_written": 0}
