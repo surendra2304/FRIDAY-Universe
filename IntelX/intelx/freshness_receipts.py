@@ -15,6 +15,7 @@ only; no production writer is inferred and no service state changes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 
 @dataclass
@@ -33,6 +34,9 @@ class FreshnessStore:
             if not isinstance(v,str) or not v.strip():
                 raise ValueError("fields must be non-empty")
         source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
+        for v in (observed_at,attempted_at):
+            try: datetime.fromisoformat(v.replace("Z","+00:00"))
+            except ValueError: raise ValueError("timestamp must be ISO")
         self._last_attempted_at = attempted_at
         if fail is True:
             return {
