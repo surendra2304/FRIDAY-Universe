@@ -49,3 +49,9 @@ def test_m16_battery_composition_and_receipt_binding():
     assert run_battery(dup)["status"] == "failed"
     scoped = [{**CASES[0], "scope": "forbidden"}] + CASES[1:]
     assert run_battery(scoped)["status"] == "failed"
+
+
+def test_m16_exact_and_external():
+    assert run_battery([{"id": " a ", "kind": "valid", "input": "hi", "expected": "HI"}])["results"][0]["status"] == "failed_invalid"
+    assert run_battery([{"id": "a", "kind": "valid", "input": "hi", "expected": "HI", "external_tool": True, "scope": "local"}])["results"][0]["status"] == "failed_invalid"
+    assert run_battery([{"id": "a", "kind": "Valid", "input": "hi", "expected": "HI"}])["results"][0]["status"] == "failed_invalid"
