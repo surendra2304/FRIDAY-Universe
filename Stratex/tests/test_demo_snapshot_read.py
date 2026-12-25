@@ -9,6 +9,7 @@ import security_hardening
 
 
 PATH = "/v1/friday/supervision/demo-snapshot"
+_strict_ledger_reader = demo_snapshot._ledger
 
 
 @pytest.fixture
@@ -151,23 +152,90 @@ def test_demo_snapshot_scorecard_and_ledger_stay_separate(snapshot_client):
 
 
 
+def _actual_fill_fields(**overrides):
+    row = {"strategy":"fixture-strategy", "engine":"fixture", "venue":"binance_futures",
+           "symbol":"DEMOUSDT", "side":"SHORT", "qty":0.5, "entry_price":100.0,
+           "exit_price":90.0, "gross_pnl":5.0, "fees":0.5, "net_pnl":4.5,
+           "exit_reason":"FIXTURE_CLOSE", "entry_time":1000.0, "exit_time":2000.0,
+           "order_id":"fixture-order", "entry_order_id":"fixture-entry"}
+    row.update(overrides)
+    return row
+
+
 def test_demo_snapshot_ledger_count_requires_strict_recorded_timestamp(tmp_path, monkeypatch):
     import json
     from measurement import fill_ledger
-
     path = tmp_path / "fixture_fills.jsonl"
     monkeypatch.setattr(fill_ledger, "fill_ledger_path", lambda: path)
+    row = fill_ledger.append_fill(_actual_fill_fields())
+    assert row is not None
     now = datetime.now(timezone.utc)
-    recorded = (now - timedelta(seconds=30)).isoformat()
-    path.write_text(json.dumps({"record_type": "FILL", "recorded_at": recorded}) + "\n", encoding="utf-8")
+    recorded = row["recorded_at"]
     assert demo_snapshot._ledger(now) == {"status": "AVAILABLE", "fill_count": 1, "as_of": recorded}
-    for row in ({"record_type": "FILL", "recorded_at": "malformed"},
-                {"record_type": "FILL", "recorded_at": (now + timedelta(seconds=1)).isoformat()},
-                {"record_type": "OTHER", "recorded_at": recorded}):
-        path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    for bad in ({**row, "recorded_at": "malformed"},
+                {**row, "recorded_at": (now + timedelta(seconds=1)).isoformat()},
+                {**row, "record_type": "OTHER"},
+                {"record_type":"FILL","recorded_at":recorded},
+                {**row, "exit_time":now.timestamp()+1}):
+        path.write_text(json.dumps(bad) + "\n", encoding="utf-8")
+        original=path.read_bytes()
         assert demo_snapshot._ledger(now) == {"status": "UNAVAILABLE"}
+        assert path.read_bytes()==original
     path.write_text("{broken\n", encoding="utf-8")
     assert demo_snapshot._ledger(now) == {"status": "UNAVAILABLE"}
+
+
+@pytest.mark.parametrize("case", ["identical_replayed", "same_order_different_time", "missing_ids_replayed",
+                                  "distinct_symbol", "distinct_venue", "distinct_exit_order", "distinct_no_id",
+                                  "zero_qty", "bool_price", "negative_fee", "null_side", "time_order"])
+def test_demo_snapshot_does_not_count_malformed_or_replayed_closed_records(tmp_path, monkeypatch, case):
+    import json
+    from measurement import fill_ledger
+    path=tmp_path/"fixture_fills.jsonl"
+    monkeypatch.setattr(fill_ledger,"fill_ledger_path",lambda:path)
+    first=fill_ledger.append_fill(_actual_fill_fields(order_id="" if case in {"missing_ids_replayed","distinct_no_id"} else "fixture-order"))
+    assert first is not None
+    second=dict(first)
+    second["recorded_at"]=(datetime.now(timezone.utc)-timedelta(microseconds=1)).isoformat()
+    if case=="same_order_different_time": second["exit_time"]+=1
+    if case=="distinct_symbol": second["symbol"]="OTHERUSDT"
+    if case=="distinct_venue": second["venue"]="fixture-paper"
+    if case=="distinct_exit_order": second["order_id"]="new-exit"
+    if case=="distinct_no_id": second["exit_time"]+=1
+    if case=="zero_qty": second["qty"]=0
+    if case=="bool_price": second["exit_price"]=True
+    if case=="negative_fee": second["fees"]=-1
+    if case=="null_side": second["side"]=None
+    if case=="time_order": second["exit_time"]=500
+    with path.open("a",encoding="utf-8") as h:
+        h.write(json.dumps(second)+"\n")
+    original=path.read_bytes()
+    now=datetime.now(timezone.utc)
+    result=demo_snapshot._ledger(now)
+    if case in {"distinct_symbol","distinct_venue","distinct_exit_order","distinct_no_id"}:
+        assert result["status"]=="AVAILABLE" and result["fill_count"]==2
+    else:
+        assert result=={"status":"UNAVAILABLE"}
+    assert path.read_bytes()==original
+
+
+def test_actual_replayed_ledger_remains_independent_of_valid_demo_wallet(snapshot_client,tmp_path,monkeypatch):
+    import json
+    from measurement import fill_ledger
+    client,state,_,_=snapshot_client
+    path=tmp_path/"fixture_fills.jsonl"
+    monkeypatch.setattr(fill_ledger,"fill_ledger_path",lambda:path)
+    row=fill_ledger.append_fill(_actual_fill_fields())
+    assert row is not None
+    with path.open("a",encoding="utf-8") as h: h.write(json.dumps(row)+"\n")
+    monkeypatch.setattr(demo_snapshot,"_ledger",_strict_ledger_reader)
+    response=client.get(PATH,headers={"X-API-Key":"fixture"})
+    assert response.status_code==200
+    data=response.get_json()["data"]
+    assert data["balance"]==100.0 and data["open_positions_count"]==1
+    assert data["ledger"]=={"status":"UNAVAILABLE"}
+    assert data["reconciliation"]["ledger_status"]=="UNAVAILABLE"
+    assert data["reconciliation"]["wallet_ledger_reconciled"] is False
 
 
 @pytest.mark.parametrize("rows, expected", [

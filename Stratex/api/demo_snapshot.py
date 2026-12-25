@@ -8,6 +8,7 @@ scope and currency before this reader can produce a SUCCESS receipt.
 from __future__ import annotations
 
 import math
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -78,6 +79,39 @@ def _scorecard(now: datetime, count: int, venues: set[str]) -> dict[str, Any]:
         return {"status": "UNAVAILABLE"}
 
 
+def _fill_identity(row: dict[str, Any]) -> tuple[str, tuple[str, str, str] | None]:
+    """Validate closed-trade shape and reject replay ambiguity, not reconcile."""
+    labels = ("strategy", "engine", "venue", "symbol", "side", "exit_reason")
+    amounts = ("qty", "entry_price", "exit_price", "gross_pnl", "fees", "net_pnl")
+    if any(not isinstance(row.get(k), str) or not row[k].strip() or row[k] != row[k].strip()
+           or "\ufffd" in row[k] or len(row[k]) > 256 for k in labels):
+        raise ValueError("stored fill labels invalid")
+    if row["side"] not in {"LONG", "SHORT", "BUY", "SELL"}:
+        raise ValueError("stored fill side invalid")
+    if any(type(row.get(k)) not in {int, float} or not math.isfinite(row[k]) for k in amounts):
+        raise ValueError("stored fill amount invalid")
+    if any(row[k] <= 0 for k in ("qty", "entry_price", "exit_price")) or row["fees"] < 0:
+        raise ValueError("stored fill amount out of bounds")
+    # Writer emits epoch seconds. A zero entry time is allowed for legacy imports.
+    entry, exit = row.get("entry_time"), row.get("exit_time")
+    if (type(entry) not in {int, float} or type(exit) not in {int, float}
+            or not math.isfinite(entry) or not math.isfinite(exit)
+            or not 0 <= entry <= exit or exit <= 0):
+        raise ValueError("stored fill time invalid")
+    order_id, entry_id = row.get("order_id", ""), row.get("entry_order_id", "")
+    if any(not isinstance(v, str) or v != v.strip() or len(v) > 256 or "\ufffd" in v
+           for v in (order_id, entry_id)):
+        raise ValueError("stored fill identity invalid")
+    # Replayed evidence can have a different publication time. No ledger
+    # mutation, deduplication, or assumption of a broker-verified identity.
+    fingerprint = json.dumps([*(row[k] for k in labels), *(float(row[k]) for k in amounts),
+                              float(entry), float(exit), order_id, entry_id], ensure_ascii=False,
+                             separators=(",", ":"), allow_nan=False)
+    # Close order IDs are venue+symbol scoped; one entry can have separate exits.
+    order_key = (row["venue"], row["symbol"], order_id) if order_id else None
+    return fingerprint, order_key
+
+
 def _ledger(now: datetime) -> dict[str, Any]:
     """Strict historical store count, no ledger write or fresh venue request."""
     try:
@@ -91,12 +125,19 @@ def _ledger(now: datetime) -> dict[str, Any]:
         if not result.clean or not result.records:
             return {"status": "UNAVAILABLE"}
         times = []
+        fingerprints, order_keys = set(), set()
         for row in result.records:
             if row.get("record_type") != "FILL":
                 return {"status": "UNAVAILABLE"}
             at = _time(row.get("recorded_at"))
-            if at > now:
+            identity, order_key = _fill_identity(row)
+            if at > now or row["exit_time"] > at.timestamp():
                 return {"status": "UNAVAILABLE"}
+            if identity in fingerprints or (order_key is not None and order_key in order_keys):
+                return {"status": "UNAVAILABLE"}
+            fingerprints.add(identity)
+            if order_key is not None:
+                order_keys.add(order_key)
             times.append(at)
         return {"status": "AVAILABLE", "fill_count": len(times), "as_of": max(times).isoformat()}
     except (KeyError, TypeError, ValueError, OverflowError, OSError):

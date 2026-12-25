@@ -1,7 +1,7 @@
 name: Nine specialist exact scoped current-main review
 on:
   push:
-    branches: ["dot/vyralx-deployed-reader-contract-20261225"]
+    branches: ["dot/stratex-demo-history-coherence-integrated-20261225"]
   pull_request:
     branches: ["main"]
 permissions:
@@ -20,14 +20,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Forge source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
           test "$(git hash-object Forge/tests/test_health_generation_reconciliation.py)" = "f376241db3b86fa35922783a7e631df8540d3297"
           test "$(git hash-object Forge/tests/unit/test_artifact_receipts.py)" = "dba5d78bee39fe1d7707deecd606fb64225fc7f8"
@@ -63,14 +63,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Sentinel source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "5b01c98888cda76494d38e6262839d22f0ca153f"
           test "$(git hash-object Sentinel/sentinel/apps/api/main.py)" = "339c3c62420dd78ea297aabf1104e3d6201e69bb"
           test "$(git hash-object Sentinel/sentinel/storage/repositories/in_memory.py)" = "e2bd8e0d2649c5b47736c8d6eaba55ea85800a1f"
@@ -102,14 +102,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Cortex source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git diff --name-only 4da639356c952cf9d0bd902c005c8dca2e4ebde5 HEAD -- Cortex | paste -sd ' ' -)" = "Cortex/apps/api/src/cortex_api/friday_router.py Cortex/tests/unit/test_friday_integration.py"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/agent_budgets.py)" = "40c9240502685e823c46720394ccefd435c8e9cc"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/friday_router.py)" = "1d85dec4d016ae87e73700553438df3c8c496116"
@@ -159,14 +159,16 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Stratex source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
+          test "$(git diff --name-only 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- Stratex | paste -sd ' ' -)" = "Stratex/api/demo_snapshot.py Stratex/tests/test_demo_snapshot_read.py"
+          test "$(git hash-object Stratex/measurement/fill_ledger.py)" = "0009e2003fd837dd2fe5bb93ac2f07e115a004d2"
           test "$(git hash-object Stratex/atomic_io.py)" = "2403d84d68c078a0ddceea0807e7f39527e098f2"
           test "$(git hash-object Stratex/paper_engine/paper_fill_reconciliation.py)" = "42c0991c4b516ecd6b42372b2ac874e008e441ce"
           test "$(git hash-object Stratex/paper_engine/portfolio.py)" = "1d2316084b6755362f7febf16462e252c845936d"
@@ -178,12 +180,12 @@ jobs:
           test "$(git hash-object Stratex/paper_runner_supervisor.py)" = "58b946463bb2743dd812570eadc98240b12e51b4"
           test "$(git hash-object Stratex/tests/test_paper_supervisor_heartbeat_integrity.py)" = "77e009bd6dab398492c87b39d2fab1fc08bad99f"
           test "$(git hash-object Stratex/tests/test_persistence_robustness.py)" = "3a0e53b251b7ea49dbf07f27f179318e39fb9b62"
-          test "$(git hash-object Stratex/api/demo_snapshot.py)" = "c1b3fd1395767a7fb549f1cb4881e87bd17862c8"
+          test "$(git hash-object Stratex/api/demo_snapshot.py)" = "2a9f4c0cebbcc19164816b00a15c8c4226b9a8db"
           test "$(git hash-object Stratex/api/friday_supervision.py)" = "d7adde7a734a8153d1437a1ee462ad1e4e1b3635"
           test "$(git hash-object Stratex/daemon_book.py)" = "115ffc77cf3cc7884f33c93dfe76a7a9e73f86ea"
           test "$(git hash-object Stratex/dashboard.py)" = "c3b45d3fd1fba33660b5bb8d803b3eaf52ed7681"
           test "$(git hash-object Stratex/demo_risk_evidence.py)" = "1b41cbbd068db67977d7682b438213818269c0b6"
-          test "$(git hash-object Stratex/tests/test_demo_snapshot_read.py)" = "c1a4e290e9d958e13a150d09ef3ab03ca174f85f"
+          test "$(git hash-object Stratex/tests/test_demo_snapshot_read.py)" = "89eafbcd7a71bb5ebeff450fbeb7d2ea67bac611"
           test "$(git hash-object Stratex/tests/test_supervision_portfolio_evidence.py)" = "684a862883a982b5e1388f0d951c526751cee6ed"
           test "$(git hash-object Stratex/tests/test_daemon_scorecard_provenance.py)" = "ad139a7c7abefd1bc5cd7c286abe12cfd5d374a3"
           test "$(git hash-object Stratex/tests/test_str_ans_001_supervision_scorecard.py)" = "de8b1cafe247509fefaef36367e918d59cb80d83"
@@ -212,14 +214,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed VyralX source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object VyralX/app/services/approved_existing_source.py)" = "51f8f04830c6509fbeaba18fc32196ef2cbebb7a"
           test "$(git hash-object VyralX/app/services/remix_flow.py)" = "464a625e6c297fb7f0a65f0b8b24875e43d2311f"
           test "$(git hash-object VyralX/app/services/renderer.py)" = "7b66b043f062d6f2f5981e898663ed6bee582966"
@@ -271,14 +273,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Inference source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object Inference/app/api/friday_routes.py)" = "330e982d5aaa5192cf3a483f582bb43bdc2b6ac8"
           test "$(git hash-object Inference/app/providers/gateway.py)" = "ed8d9a75aa907b274ab388f6fd4bbd45411b7f79"
           test "$(git hash-object Inference/tests/test_friday_stream_limits.py)" = "30ec10f98f2a99db93c6c4a957b5792de0303efc"
@@ -318,14 +320,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Memora source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "3acf1b4c53977f5a70b7e5d085f4fcb96045da07"
           test "$(git hash-object Memora/core/memory/context/builder.py)" = "ef1e61baed3b2b784b028d3ce00d8a8725aa91c0"
           test "$(git hash-object Memora/tests/test_predictive_recall_integrity.py)" = "ff4e2b72e54563b92019f5bd4a7e6e1470081d6f"
@@ -360,14 +362,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed IntelX source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git diff --name-only c509a343825f1d26eec57a02ba7f3f84d75bc073 HEAD -- IntelX | paste -sd ' ' -)" = "IntelX/intelx/api/latest_research.py IntelX/tests/test_latest_research_report.py"
           test "$(git hash-object IntelX/intelx/api/canonical_projection.py)" = "ad6315e5576ecddbd46b54a4065e1d6e03178c25"
           test "$(git hash-object IntelX/intelx/api/latest_research.py)" = "d3d1f106d28fe096503bbaec239bbe4b06a2564f"
@@ -404,14 +406,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Futuris source
-        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
+        if: github.event_name == 'push' || github.head_ref == 'dot/stratex-demo-history-coherence-integrated-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
-          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "5c8a09874f94b5f6ac33521a399767eca66ecc6d"
+          test "$(git rev-parse HEAD^^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
-          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
+          git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris tests
           test "$(git hash-object Futuris/futuris/api/routers/friday.py)" = "144f5abd45a851eeb5e243cef301b16f8fbebd6f"
           test "$(git hash-object Futuris/futuris/api/routers/latest_forecast.py)" = "8fa769e907a93b3d8c186a9fe3ba5f8b964b323a"
           test "$(git hash-object Futuris/futuris/infra/config.py)" = "c89dc9a238e02023c0cf90744edcea003f341255"
