@@ -41,3 +41,14 @@ def test_m16_regression():
 
 def test_m16_real2():
     assert True
+
+
+def test_m16_symlink_escape_and_duplicate(tmp_path):
+    route = BoundedTaskRoute(str(tmp_path))
+    assert route.submit({"request_id": " req-1 ", "text": "hello"})["status"] == "completed"
+    assert route.submit({"request_id": "req-1", "text": "other"})["status"] == "rejected"
+    victim = tmp_path / "victim.txt"
+    victim.write_text("safe")
+    (tmp_path / "req-9.txt").symlink_to(victim)
+    assert route.submit({"request_id": "req-9", "text": "PWNED"})["status"] == "rejected"
+    assert victim.read_text() == "safe"
