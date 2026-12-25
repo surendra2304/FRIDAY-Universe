@@ -129,3 +129,74 @@ def test_enrollment_requires_paired_device():
     c,actions=setup()
     with c:
         assert c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).status_code==403
+
+
+@pytest.mark.parametrize("transcript,intent",[
+    ("Please open KCalc", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("launch firefox!", {"action":"open_app","arguments":{"app_id":"firefox"}}),
+    ("Open https://example.org/docs", {"action":"open_url","arguments":{"url":"https://example.org/docs"}}),
+    ("Please visit https://example.org/Docs please", {"action":"open_url","arguments":{"url":"https://example.org/Docs"}}),
+    ("Search the web for Linux documentation", {"action":"search_web","arguments":{"query":"Linux documentation"}}),
+    ("Search for తెలుగు భాష", {"action":"search_web","arguments":{"query":"తెలుగు భాష"}}),
+])
+def test_literal_spoken_binding_accepts_exact_targets(transcript,intent):
+    from friday.remote.voice_device_actions import verify_literal_spoken_action
+    verify_literal_spoken_action(transcript,intent)
+    assert exact_voice_action_message(transcript,DEV,intent)
+
+
+@pytest.mark.parametrize("transcript,intent",[
+    ("Don't open KCalc", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("If I say open KCalc", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("Can you tell me how to open KCalc?", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("Please open Kate", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("Open KCalc and launch Firefox", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("Open the app you mentioned", {"action":"open_app","arguments":{"app_id":"kcalc"}}),
+    ("Open https://example.org", {"action":"open_url","arguments":{"url":"https://example.com"}}),
+    ("Open https://example.org/Docs", {"action":"open_url","arguments":{"url":"https://example.org/docs"}}),
+    ("Open site", {"action":"open_url","arguments":{"url":"https://example.org"}}),
+    ("Open https://example.org/?auth=a", {"action":"open_url","arguments":{"url":"https://example.org/"}}),
+    ("Search for Linux documentation", {"action":"search_web","arguments":{"query":"Linux"}}),
+    ("Search for Linux and open Firefox", {"action":"search_web","arguments":{"query":"Linux and open Firefox"}}),
+    ("Don't search for Linux", {"action":"search_web","arguments":{"query":"Linux"}}),
+    ("Explain how to search for Linux", {"action":"search_web","arguments":{"query":"Linux"}}),
+    ("Search for passwords", {"action":"search_web","arguments":{"query":"passwords"}}),
+    ("Run shell", {"action":"shell","arguments":{"command":"id"}}),
+    ("Open file", {"action":"read_file","arguments":{"path":"/tmp/a"}}),
+])
+def test_mismatched_negated_composite_or_unavailable_target_denied(transcript,intent):
+    with pytest.raises(DevicePairingDenied):
+        exact_voice_action_message(transcript,DEV,intent)
+
+
+def test_real_route_rejects_signed_wrong_target_then_accepts_fresh_valid_target():
+    # Even a trusted signer's inadvertent raw signing cannot elevate a
+    # model-selected target into an action absent in the utterance.
+    c,actions=setup()
+    with c:
+        token=pairing(c)
+        policy=lc.ScopedLaptopPolicy(DEV,app_ids=("kcalc",),allow_browser=True)
+        with c.websocket_connect(P+"/connect/"+DEV,headers={"x-friday-device-token":token}) as ws:
+            ws.send_json(policy.hello());assert policy.accept_welcome(ws.receive_json())
+            e=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
+            wrong=body(transcript="Please launch Firefox")
+            assert wrong["intent"]["arguments"]=={"app_id":"kcalc"}
+            raw=json.dumps(wrong,sort_keys=True,separators=(",",":"),ensure_ascii=False)
+            assertion=make_voice_bridge_assertion(KEY,e["metadata"],room=e["room"],identity=e["identity"],
+                participant_sid="participant-fixture",message=raw,operation="device_action")
+            with pytest.raises(DevicePairingDenied):
+                proof(e,wrong)
+            assert post(c,wrong,assertion).status_code==403
+            valid=body()
+            results={}
+            def work():results["r"]=post(c,valid,proof(e,valid))
+            t=threading.Thread(target=work,daemon=True);t.start()
+            cmd=ws.receive_json()
+            assert cmd["command"]=="open_app" and cmd["args"]=={"app_id":"kcalc"}
+            with patch.object(lc,"_scoped_app_path",return_value="/fixture/kcalc"),patch.object(lc.subprocess,"Popen") as spawn:
+                receipt=frame(policy,cmd)
+                spawn.assert_called_once()
+            ws.send_json(receipt);t.join(3);assert not t.is_alive()
+            assert results["r"].status_code==200
+            assert results["r"].json()["effect_verified"] is False
+            assert results["r"].json()["automatic_retry"] is False
