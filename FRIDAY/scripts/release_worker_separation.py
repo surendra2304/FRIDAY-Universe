@@ -8,7 +8,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
-API_CANDIDATE = "a8d4699ba7aa853d34d75eb67fd0917bf4da6f13"
+API_CANDIDATE = "882ec5caebce04eae83fd56cc4b82f88f4386ccc"
 UI_SOURCE_REVISION = "5d6f579add7d5e6f2ae33effb26406823074efbf"
 API_ROLLBACK = "e4e20ca874f23afa7ecdf46cd3ec766af28e7738"
 WORKER_CANDIDATE = "24b903495713736e004904753eb02ea92502ca99"
@@ -158,6 +158,11 @@ def build(api_repo: Path, worker_repo: Path, target: Path) -> dict:
         "signed_reader_activation_authorized": False,
         "futuris_owner_read_requires_explicit_dedicated_client_credential": True,
         "futuris_live_owner_credential_provisioning_verified": False,
+        "intelx_causal_omission_contract": {"consumer_accepts_partial": True, "producer_review_revision": "be4a50d2f811b073de8d777bc6095144c2626e90", "producer_live_verified": False},
+        "contact_timeout_scope": {"whole_turn_contact_only": True, "action_outcome_unknown_preserved_for_composites": True, "history_persistence_live_latency_verified": False},
+        "futuris_ambiguous_resolution": {"consumer_preserves_only_partial_forecast": True, "ambiguous_numeric_or_event_ground_truth_withheld": True, "producer_live_verified": False},
+        "futuris_partial_resolution": {"consumer_withholds_full_confirmation": True, "stored_forecast_preserved": True, "target_rule_producer_review_revision": "43a426930c01c0d1897f19200e2543969f3742e1", "producer_live_verified": False},
+        "futuris_horizon_lifecycle": {"consumer_enforced": True, "receipt_boundary_classified": True, "legacy_fallback_historical_only": True, "producer_review_revision": "3a656e92c3ba0f69d356a9a885afad1d658bab6d", "producer_live_verified": False},
         "futuris_horizon_expiry_consistency": {"consumer_enforced": True, "producer_review_revision": "0af9a8a6d6fd67ab23a127bed11f9cc82fc89f7f", "producer_live_verified": False},
         "forge_stored_summary_required": {"path": "/api/v1/tasks/stored-summary", "producer_review_revision": "bdf871675b71bfc57a8790b4486e6d8d774bdc42", "dedicated_credential": "FORGE_API_KEY", "verified_live": False, "legacy_fallback_allowed": False},
         "worker_install_requires_independently_verified_maintenance_or_drain": True,
