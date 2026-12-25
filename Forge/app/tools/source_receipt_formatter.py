@@ -31,7 +31,7 @@ def _valid_timestamp(value: Any) -> bool:
             return math.isfinite(float(value)) and 0 <= value <= 4102444800
         except OverflowError:
             return False
-    text = _clean(value)
+    text = value if type(value) is str else ""
     if not text:
         return False
     if "T" not in text:
@@ -55,7 +55,8 @@ def format_source_receipt(receipt: Any) -> dict:
                 "source_url": None, "timestamp": None,
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
-    url = _clean(receipt.get("source_url") or receipt.get("url"))
+    raw_url = receipt.get("source_url") or receipt.get("url")
+    url = raw_url if type(raw_url) is str else ""
     try:
         url.encode("utf-8")
     except UnicodeEncodeError:
