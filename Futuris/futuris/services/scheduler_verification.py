@@ -113,7 +113,7 @@ def verify_scheduler_and_scoring(
     import re as _re
     def _chron(w):
         m = _re.findall(r"\d+", w)
-        return (tuple((len(x.lstrip("0") or "0"), x.lstrip("0") or "0") for x in m[:8]), w) if m else (((1, "0"),), w)
+        return (tuple((len(x.lstrip("0") or "0"), x.lstrip("0") or "0") for x in m), w) if m else (((1, "0"),), w)
     for window_id in sorted(expected, key=_chron):
         forecast_ids = by_window.get(window_id) or ()
         with_outcome = [f for f in forecast_ids if f in clean_outcomes]
