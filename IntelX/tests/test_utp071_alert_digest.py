@@ -54,3 +54,10 @@ def test_whitespace_and_material_yes_and_future_skipped():
     out2 = router.process({"event_id": "e2", "link": "https://x", "material": True,
                            "observed_at": now + timedelta(hours=1)}, now=now)
     assert out2["action"] == "skipped" and out2["reason"] == "future_observation"
+
+
+def test_missing_observed_skipped():
+    from datetime import datetime, timezone
+    d = AlertDigestRouter()
+    out = d.process({"event_id":"e1","link":"https://x","material":True}, now=datetime.now(timezone.utc))
+    assert out["action"] == "skipped"
