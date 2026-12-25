@@ -47,10 +47,16 @@ class AlertDigestRouter:
             return self._skip(item, "missing_source_link")
         link = link.strip()
         observed = item.get("observed_at") or item.get("timestamp")
-        if isinstance(observed, datetime) and observed > now:
+        if not isinstance(observed, datetime):
+            self._seen.add(event_id)
+            return self._skip(item, "missing_observed_at")
+        if (observed.tzinfo is None) != (now.tzinfo is None):
+            self._seen.add(event_id)
+            return self._skip(item, "timezone_mismatch")
+        if observed > now:
             self._seen.add(event_id)
             return self._skip(item, "future_observation")
-        if isinstance(observed, datetime) and now - observed > self.max_age:
+        if now - observed > self.max_age:
             self._seen.add(event_id)
             return self._skip(item, "stale")
         self._seen.add(event_id)
