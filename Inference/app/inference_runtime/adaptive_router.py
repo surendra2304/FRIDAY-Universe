@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
 from .contracts import CompletionRequest, ProviderEndpoint
 from .health import ProviderHealth
@@ -42,8 +43,32 @@ class VerifiedCatalogue:
     tiers: dict[str, frozenset] = field(default_factory=dict)
 
     def __post_init__(self):
-        object.__setattr__(self, "tiers",
-                           {t: frozenset(v) for t, v in self.tiers.items()})
+        if not isinstance(self.version, str) or not self.version.strip():
+            raise ValueError("catalogue version must be non-blank")
+        object.__setattr__(self, "version", self.version.strip())
+        if not isinstance(self.tiers, dict):
+            raise ValueError("tiers must be a mapping")
+        clean = {}
+        for tier, members in self.tiers.items():
+            if tier not in ("fast", "quality"):
+                raise ValueError(f"unknown tier {tier!r}")
+            if members is None or isinstance(members, (str, bytes)):
+                raise ValueError("tier members must be a collection of pairs")
+            try:
+                member_list = list(members)
+            except TypeError:
+                raise ValueError("tier members must be a collection of pairs")
+            cleaned = set()
+            for member in member_list:
+                if not isinstance(member, (tuple, list)) or len(member) != 2:
+                    raise ValueError("tier members must be (provider, model) pairs")
+                provider, model = member
+                if not isinstance(provider, str) or not provider.strip() \
+                        or not isinstance(model, str) or not model.strip():
+                    raise ValueError("provider/model must be non-blank strings")
+                cleaned.add((provider.strip(), model.strip()))
+            clean[tier] = frozenset(cleaned)
+        object.__setattr__(self, "tiers", MappingProxyType(clean))
 
     def advertised_models(self) -> tuple[str, ...]:
         return tuple(sorted({model for members in self.tiers.values()
@@ -91,6 +116,11 @@ class AdaptiveRouter:
         return max(candidates, key=lambda e: (self.score(e, total), e.provider, e.model))
 
     def record(self, ep: ProviderEndpoint, success: bool, latency: float):
+        if not isinstance(success, bool):
+            raise ValueError("success must be bool")
+        if isinstance(latency, bool) or not isinstance(latency, (int, float)) \
+                or not math.isfinite(float(latency)) or latency < 0:
+            raise ValueError("latency must be finite and non-negative")
         a = self._arm(ep)
         a.attempts += 1
         a.successes += int(success)
@@ -106,6 +136,10 @@ class AdaptiveRouter:
         eligible catalogue model raises DegradedNoEligibleModel (503)
         with no fabricated model identity.
         """
+        if request is None or endpoints is None or catalogue is None:
+            raise ValueError("request, endpoints and catalogue are required")
+        if complexity not in ("simple", "complex"):
+            raise ValueError("complexity must be 'simple' or 'complex'")
         preferred = "fast" if complexity == "simple" else "quality"
         order = [preferred] + [t for t in ("fast", "quality") if t != preferred]
         for tier in order:
