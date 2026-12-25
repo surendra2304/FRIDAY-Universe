@@ -1,10 +1,10 @@
 """Independent local client event loops without stranding a job (UTP-142)."""
 from __future__ import annotations
 import copy
-import re
+import builtins
 import unicodedata
 
-_ERROR_LABEL = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}\Z")
+MAX_RETAINED_JOBS = 1024
 
 def _clean(value, limit=512):
     if type(value) is not str:
@@ -31,13 +31,20 @@ def _safe_deepcopy(value):
         return False, None
 
 def _error_label(exc):
-    name = type(exc).__name__
-    return name if _ERROR_LABEL.match(name) else "work_failed"
+    # Allowlist: only builtin exception class names are echoed;
+    # custom/secret-shaped class names become a generic label.
+    cls = type(exc)
+    if cls.__module__ == "builtins" and getattr(builtins, cls.__name__, None) is cls:
+        return cls.__name__
+    return "work_failed"
 
 class LoopClient:
-    """Private state is name-mangled and receipts carry an internal
-    integrity token; forged _jobs/_closed attributes are ignored and
-    a closed client cannot be reopened by attribute assignment."""
+    """Private state is name-mangled (private by convention, not a
+    security boundary against code with attribute access) and
+    receipts carry an internal integrity token; forged plain
+    _jobs/_closed attributes are ignored. Retained receipts are
+    bounded to MAX_RETAINED_JOBS, oldest evicted first; replay of
+    an evicted job re-executes."""
 
     def __init__(self, name: str):
         cleaned = _clean(name)
@@ -91,6 +98,10 @@ class LoopClient:
 
     def __store(self, job_id, receipt):
         self.__jobs[job_id] = (self.__token, receipt)
+        while len(self.__jobs) > MAX_RETAINED_JOBS:
+            oldest = next(iter(self.__jobs))
+            del self.__jobs[oldest]
+            self.__executions.pop(oldest, None)
 
     def run(self, job_id: str, work) -> dict:
         cleaned = _clean(job_id)
