@@ -39,12 +39,14 @@ or credential touched):
   protected test rejected; outside-allowed-path rejected; no-change
   `no_improvement`; partial improvement `unverified`).
 - Regression tests `Forge/tests/test_utp111_fixture_repair.py`:
-  **8/8** direct local run (pytest not installed in worker VM;
+  **14/14** direct local run (pytest not installed in worker VM;
   verifier to confirm CI collection), wired into `test-forge`
   tier-1 plus an unfiltered standalone step.
 
 ## States
 
-implemented YES / tested YES (probe 11/11 + tests 8/8 local; CI to
+implemented YES / tested YES (probe 11/11 + tests 14/14 local; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 8
+
+Muse 16 fix (claim 8067761846, per Muse 3 verdict 8067676595): workflow wiring repaired (malformed test-inference insertion removed, unfiltered UTP-111 line in test-forge job, YAML parsed on server); None allowed/protected typed invalid_fixture_spec; surrogate requirement rejected, surrogate/oversize paths rejected without echo; non-canonical src// and src/./ allowed paths rejected.
