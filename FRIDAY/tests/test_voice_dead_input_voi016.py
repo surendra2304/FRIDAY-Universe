@@ -36,7 +36,9 @@ These tests pin the fix:
 """
 
 import asyncio
+import ast
 import inspect
+import textwrap
 import sys
 import time
 from array import array
@@ -397,10 +399,14 @@ def test_gate_opens_from_start_and_from_the_listening_transition():
 
 
 def test_watchdog_carries_the_dead_input_trigger():
-    src = _entry_src()
-    watch_at = src.index("async def _watch_turns")
-    deliver_at = src.index("async def _deliver_memory_when_ready")
-    watch_src = src[watch_at:deliver_at]
+    # Privacy quarantine removed the obsolete owner-memory delivery function.
+    # Locate the actual nested watchdog body, rather than an unrelated marker.
+    src = textwrap.dedent(_entry_src())
+    tree = ast.parse(src)
+    watchdog = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
+                    and n.name == "_watch_turns")
+    watch_src = ast.get_source_segment(src, watchdog)
+    assert watch_src
     assert "_note_inactivity_close(input_watch, err)" in watch_src
     assert "_INACTIVITY_CLOSE_LIMIT" in watch_src
     assert "_dead_input_verdict(" in watch_src
@@ -415,7 +421,13 @@ def test_watchdog_carries_the_dead_input_trigger():
 
 def test_owner_tracks_get_the_energy_monitor():
     src = _entry_src()
-    assert "_monitor_input_energy(track, input_watch)" in src
+    subscribed_at = src.index("def _on_track_subscribed")
+    unsubscribed_at = src.index("def _on_track_unsubscribed")
+    subscribed = src[subscribed_at:unsubscribed_at]
+    assert "_is_caller_identity" in subscribed
+    assert "energy_monitors.start(sid, track)" in subscribed
+    assert "energy_monitors.stop(sid)" in src
+    assert "ctx.add_shutdown_callback(energy_monitors.close)" in src
     assert 'ctx.room.on("track_unsubscribed", _on_track_unsubscribed)' in src
 
 

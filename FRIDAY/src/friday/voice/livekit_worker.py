@@ -3317,14 +3317,20 @@ def _journal_frame_counters(session, reason: str, *, drop: bool = False) -> None
     logger.info(
         "VOICE frame counters [%s]: activity_push_audio=%d "
         "plugin_push_audio=%d plugin_send_audio_events=%d "
-        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d "
-        "plugin_queued_energy_events=%d plugin_queued_unknown_energy_events=%d "
-        "plugin_sent_energy_events=%d plugin_sent_unknown_energy_events=%d (%s)",
+        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d (%s)",
         counters.get("label"), counters["activity_push_audio"],
         counters["plugin_push_audio"],
         counters["plugin_send_audio_events"],
         counters["plugin_sent_audio_events"],
-        counters["plugin_shed_silence_events"],
+        counters["plugin_shed_silence_events"], reason,
+    )
+    # Preserve the original operational counter line for existing parsers and
+    # append a separate content-free energy witness for the same session.
+    logger.info(
+        "VOICE frame energy [%s]: "
+        "plugin_queued_energy_events=%d plugin_queued_unknown_energy_events=%d "
+        "plugin_sent_energy_events=%d plugin_sent_unknown_energy_events=%d (%s)",
+        counters.get("label"),
         counters.get("plugin_queued_energy_events", 0),
         counters.get("plugin_queued_unknown_energy_events", 0),
         counters.get("plugin_sent_energy_events", 0),

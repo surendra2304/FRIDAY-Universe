@@ -12,18 +12,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
       - name: Verify exact reviewed predecessor and source changes
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = cc5c2f1eee26dbb9a2d50386792f3c550a6ed6f4
-          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 60c7f8bca8c244ab242a719506b6772440d1a081
+          test "$(git rev-parse HEAD^^)" = cc5c2f1eee26dbb9a2d50386792f3c550a6ed6f4
+          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 983d34423645dc900146680658e34088c4dde9cd
           test "$(git hash-object FRIDAY/tests/test_voice_energy_monitor_lifecycle.py)" = 00333b6994fb52c19efdbcb6fcd2599fa7b0cdf6
           test "$(git hash-object FRIDAY/src/friday/voice/owner_voice_reader.py)" = 298a9a0f5dcd82896730d21d2680808d7143e4a4
-          git diff --stat HEAD^ HEAD
+          test "$(git hash-object FRIDAY/tests/test_voice_dead_input_voi016.py)" = 26d596ea098734c1186ecdac546979bc75986bcc
+          git diff --stat HEAD^^ HEAD
       - name: Install exact deployed RTC and provider SDK packages
         working-directory: FRIDAY
         run: python -m pip install -r requirements.txt livekit==1.2.0 livekit-api==1.2.2 livekit-protocol==1.1.31 livekit-agents==1.8.11 livekit-plugins-google==1.8.10 google-genai==2.33.0 pytest pytest-asyncio respx aiosqlite pytest-socket
@@ -40,7 +41,7 @@ jobs:
           target=FRIDAY/src/friday/voice/livekit_worker.py
           cp "$target" "$RUNNER_TEMP/voice-energy-new.py"
           trap 'cp "$RUNNER_TEMP/voice-energy-new.py" "$target"' EXIT
-          git show "HEAD^:$target" > "$target"
+          git show "HEAD^^:$target" > "$target"
           test "$(git hash-object "$target")" = 74566109ef24a296ad659af147291417253a3fdd
           set +e
           (cd FRIDAY && python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_energy_monitor_lifecycle.py -k test_native_energy_monitor_cancel_releases_ffi_before_next_job) > "$RUNNER_TEMP/voice-energy-baseline.log" 2>&1
