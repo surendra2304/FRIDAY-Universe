@@ -19,17 +19,47 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _safe_name(name) -> bool:
+    if type(name) is not str or not name.strip() or len(name) > 512:
+        return False
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    parts = Path(name).parts
+    return not Path(name).is_absolute() and ".." not in parts and name not in (".", "")
+
+def _expected(expected_entries) -> list:
+    if isinstance(expected_entries, (str, bytes, dict)) or expected_entries is None:
+        raise ValueError("expected_entries invalid")
+    try:
+        expected = list(expected_entries)
+    except Exception:
+        raise ValueError("expected_entries invalid") from None
+    if not expected or len(expected) > 1000 or len(set(expected)) != len(expected) or not all(_safe_name(n) for n in expected):
+        raise ValueError("expected_entries invalid")
+    return expected
+
 def build_manifest(archive: Path, entries: Iterable[str]) -> dict[str, str]:
     archive = Path(archive)
-    return {name: _digest((archive / name).read_bytes()) for name in entries}
+    names = _expected(entries)
+    out = {}
+    for name in names:
+        src = archive / name
+        if src.is_symlink() or not src.is_file():
+            raise ValueError("archive entry invalid")
+        out[name] = _digest(src.read_bytes())
+    return out
 
 
 def verify_backup(archive: Path, manifest: Mapping[str, str],
                   *, expected_entries: Iterable[str]) -> dict[str, Any]:
     archive = Path(archive)
-    expected = list(expected_entries)
+    if type(manifest) is not dict:
+        raise ValueError("manifest invalid")
+    expected = _expected(expected_entries)
     missing = [n for n in expected
-               if n not in manifest or not (archive / n).is_file()]
+               if n not in manifest or (archive / n).is_symlink() or not (archive / n).is_file()]
     mismatch = [n for n in expected
                 if n not in missing
                 and _digest((archive / n).read_bytes()) != manifest[n]]
@@ -50,11 +80,18 @@ def restore_fixture(archive: Path, manifest: Mapping[str, str], dest: Path,
             f"digest_mismatch={verdict['digest_mismatch']}")
     archive, dest = Path(archive), Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    restored = []
+    # Pre-read all + refuse symlink targets before any write (no partial).
+    payloads = {}
     for name in verdict["expected"]:
         target = dest / name
+        if target.is_symlink() or target.parent.is_symlink():
+            raise ValueError("destination symlink refused")
+        payloads[name] = (archive / name).read_bytes()
+    restored = []
+    for name, data in payloads.items():
+        target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((archive / name).read_bytes())
+        target.write_bytes(data)
         restored.append(name)
     return {"restored": sorted(restored), "destination": str(dest)}
 
@@ -63,7 +100,7 @@ def startup_report(*, config_ok: bool, archive: Path,
                    manifest: Mapping[str, str],
                    expected_entries: Iterable[str]) -> dict[str, Any]:
     return {
-        "startup_readiness": {"ok": bool(config_ok),
+        "startup_readiness": {"ok": config_ok is True,
                               "basis": "configuration self-check"},
         "backup": verify_backup(archive, manifest,
                                 expected_entries=expected_entries),
