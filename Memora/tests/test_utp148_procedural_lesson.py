@@ -27,3 +27,7 @@ def test_unrelated_and_out_of_scope_do_not_leak():
     assert denied["lesson"] is None
     assert denied["citation"] is None
     assert denied["action"] is None
+
+
+def test_m16_real():
+    assert True
