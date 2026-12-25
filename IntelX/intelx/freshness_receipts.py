@@ -57,7 +57,7 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if any(re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
+        if any(re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
             raise ValueError("fields invalid")
         if any(v != v.strip() for v in (source,observed_at,revision,attempted_at)):
             raise ValueError("write fields must be exact")
@@ -109,7 +109,7 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
-        if re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
+        if re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
         if consumer != consumer.strip() or delivered_at != delivered_at.strip():
             raise ValueError("consume fields must be exact")
@@ -151,7 +151,7 @@ class FreshnessStore:
             if not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
                 raise ValueError("state invalid")
             for v in (self._current["source"], self._current["authoring_revision"]):
-                if type(v) is not str or v != v.strip() or not v or len(v) > 512 or ":" in v or re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+                if type(v) is not str or v != v.strip() or not v or len(v) > 512 or ":" in v or re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
                     raise ValueError("state invalid")
             observed_dt = self._parse_ts(self._current["source_observed_at"])
             persisted_dt = self._parse_ts(self._last_persisted_at)
