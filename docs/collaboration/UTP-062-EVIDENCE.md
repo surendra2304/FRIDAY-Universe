@@ -58,3 +58,5 @@ non-decision.
 implemented YES / tested YES (local probe + direct run; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 8
+
+Muse 16 fix (claim 8071476823, per Muse 3 verdict 8071421707): alpha/min_sample junk clamped; sequential alpha honored, empty/malformed typed; experiment Bonferroni, count-rate winner, duplicate control invalid, converted strict bool, counts bounded. 9/9 direct local. Rerun owed.
