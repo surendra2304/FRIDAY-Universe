@@ -25,7 +25,9 @@ def attribute_evidence(record: Mapping[str, Any],
     evidence_id = record.get("evidence_id")
     if evidence_id is None:
         evidence_id = record.get("id")
-    if isinstance(evidence_id, bool) or (isinstance(evidence_id, float) and evidence_id != evidence_id):
+    if type(evidence_id) not in (str, int) or isinstance(evidence_id, bool):
+        return _unknown(None, "invalid_evidence_id")
+    if type(evidence_id) is int and abs(evidence_id) > 10**18:
         return _unknown(None, "invalid_evidence_id")
     if type(evidence_id) is str:
         evidence_id = evidence_id.strip()
