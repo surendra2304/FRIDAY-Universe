@@ -75,7 +75,9 @@ def test_contract_ok_path() -> None:
 
 def test_api_requests_feed_measured_friday_metrics() -> None:
     """Real API traffic records FRIDAY health without counting metric scrapes."""
-    before = universe_metrics_engine._agents["FRIDAY"].request_count
+    # FRIDAY is lazily registered by its first measured /api/ request.
+    previous = universe_metrics_engine._agents.get("FRIDAY")
+    before = previous.request_count if previous is not None else 0
     client = _client()
 
     response = client.get("/api/v1/health/universe")
