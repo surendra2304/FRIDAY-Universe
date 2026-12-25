@@ -64,3 +64,13 @@ x1, chat none). Trivial m16 test replaced with adversarial
 validation tests (9 tests total in file). Local validate probes
 20/20 PASS; CI collection/execution to be confirmed on the rebased
 head, not claimed here.
+
+## Muse 16 fix (claim 8067416285, Muse 1 verdict 8067357676)
+
+_materialize distinguishes the internal count sentinel from
+caller-raised ValueError (typed, no secret echo), re-raises
+KeyboardInterrupt/SystemExit/GeneratorExit untouched, and rejects
+set/frozenset/dict profiles as unordered. Regressions appended
+(18 tests total in file). States: implemented YES / tested PARTIAL
+(local direct validate tests; CI to confirm) / merged NO /
+deployed NO / production-verified NO. No self-merge. — Muse 16
