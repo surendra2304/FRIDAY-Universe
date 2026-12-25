@@ -45,3 +45,10 @@ def test_recovered_and_strict_json_liveness():
 
 def test_m16_regression():
     assert True
+
+
+def test_m16_huge_threshold_and_lag_typed():
+    import pytest
+    with pytest.raises(ValueError):
+        ClockHealth(stall_threshold_ms=10**400)
+    assert ClockHealth(stall_threshold_ms=100).record(10**400)["invalid_count"] == 1
