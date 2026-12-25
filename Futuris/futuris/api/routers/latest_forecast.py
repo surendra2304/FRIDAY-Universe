@@ -280,8 +280,8 @@ def _response(row: Any, resolved_only: bool, *, now: datetime | None = None) -> 
         nominal_source = row["nominal_level_source"]
         distribution = row["predictive_distribution"]
         expected_nominal = (
-            derive_nominal_level_from_distribution(distribution)
-            if distribution is None or isinstance(distribution, dict) else None
+            derive_nominal_level_from_distribution(distribution, lower, upper)
+            if valid else None
         )
         expected_winkler = None
         if valid and nominal_level is not None and 0.0 < nominal_level < 1.0:
