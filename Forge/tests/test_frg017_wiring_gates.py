@@ -462,8 +462,14 @@ def test_main_lifespan_wires_the_loop_through_start_if_enabled():
     main_py = Path(__file__).resolve().parents[1] / "app" / "main.py"
     source = main_py.read_text(encoding="utf-8")
     assert "IdleExperimentLoop.start_if_enabled" in source
-    assert "idle_loop_task = asyncio.create_task(idle_loop.run_forever())" in source
-    assert "idle_loop_task.cancel()" in source
+    # Database recovery schedules the opt-in loop, and lifespan cancels
+    # the globally tracked task at shutdown. Keep the activation gate.
+    assert "def _schedule_post_recovery_tasks()" in source
+    assert "if idle_loop is not None:" in source
+    assert "_IDLE_LOOP_TASK = asyncio.create_task(idle_loop.run_forever())" in source
+    assert "for task in (_REAPER_TASK, _IDLE_LOOP_TASK):" in source
+    assert "task.cancel()" in source and "await task" in source
+    assert "_APP_SHUTTING_DOWN = True" in source
     # The flag is read, never set, by the wiring: activation stays a
     # coordinator step (no env assignment anywhere in the module).
     assert 'os.environ["FORGE_IDLE_EXPERIMENTS"]' not in source

@@ -1,0 +1,91 @@
+name: Integrated Forge Sentinel Cortex native proof
+on:
+  push:
+    branches: [dot/forge-sentinel-cortex-integrated-proof-20261225]
+permissions:
+  contents: read
+jobs:
+  forge-combined-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact parent and retained newer health source
+        run: |
+          test "$(git rev-parse HEAD^)" = "06fe4bfb95f9ab50dfb0148d3eeec7bb5276df0f"
+          test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
+          test "$(git hash-object Forge/tests/test_health_generation_reconciliation.py)" = "f376241db3b86fa35922783a7e631df8540d3297"
+          test "$(git hash-object Forge/tests/unit/test_artifact_receipts.py)" = "dba5d78bee39fe1d7707deecd606fb64225fc7f8"
+          git diff --exit-code HEAD^ HEAD -- FRIDAY Inference Memora Stratex VyralX Cortex IntelX Futuris tests
+      - name: Install isolated native test dependencies
+        working-directory: Forge
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite
+      - name: Exercise retained health and restored truthful completion, queue and provider receipts
+        working-directory: Forge
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_health_generation_reconciliation.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_frg011_verdict_consistency.py tests/test_provider_stamp_evidence.py tests/test_runner_execution_evidence.py tests/unit/test_delegate_mode_truthfulness.py tests/unit/test_delegate_verification_status.py tests/unit/test_task_execute_contract.py tests/unit/test_artifact_receipts.py tests/test_frg017_wiring_gates.py
+
+  sentinel-combined-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact prior recovery review
+        run: |
+          test "$(git rev-parse HEAD^)" = "06fe4bfb95f9ab50dfb0148d3eeec7bb5276df0f"
+          test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "5b01c98888cda76494d38e6262839d22f0ca153f"
+          test "$(git hash-object Sentinel/tests/test_findings_summary.py)" = "48b7a8505ca4db94f5c6993455cd1d497b1ef8d1"
+      - name: Install isolated native test dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Actual mounted stored-count and recovery fixtures
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_findings_summary.py
+
+  cortex-retained-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact newer Cortex source and historical evidence
+        run: |
+          test "$(git rev-parse HEAD^)" = "06fe4bfb95f9ab50dfb0148d3eeec7bb5276df0f"
+          git diff --exit-code HEAD^ HEAD -- Cortex
+          test "$(git hash-object Cortex/apps/api/src/cortex_api/friday_router.py)" = "ec8d43e177e055619dfbc7a97826633ba9d81449"
+          test "$(git hash-object Cortex/tests/unit/test_friday_integration.py)" = "2fd746eaf4f87d2203217926347f1c555765b779"
+      - name: Install isolated native test dependencies
+        working-directory: Cortex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite
+      - name: Retained owner scope and historical evidence matrix
+        working-directory: Cortex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/unit/test_friday_integration.py tests/unit/test_cor014_unconfigured_probe.py tests/unit/test_ig2_cor_agent_budgets.py tests/unit/test_act_and_learn_layers.py tests/unit/test_property_registry_provenance.py tests/unit/test_webhook_receipt_evidence.py tests/integration/test_conversion_drop_diagnosis.py tests/integration/test_high_intent_workflow.py

@@ -140,6 +140,9 @@ def _state_value(state: Any) -> str | None:
     return str(getattr(state, "value", state) or "") or None
 
 
+POST_VERIFICATION_BLOCK_PREFIX = "Post-verification delivery blocked: "
+
+
 def derive_build_verdict(
     *,
     task_state: Any,
@@ -174,6 +177,11 @@ def derive_build_verdict(
     if state is not None and state not in _TERMINAL_STATES:
         return None
 
+    # The supervised runner records a required post-verification failure
+    # using a dedicated error marker via the existing task-state contract.
+    # A stale green battery/stamp cannot attest a separate unfinished gate.
+    if state == "FAILED" and isinstance(recorded_error, str) and recorded_error.startswith(POST_VERIFICATION_BLOCK_PREFIX):
+        hard = (*hard, recorded_error)
     # Rule 1: named failures the battery does not measure outrank it.
     if hard:
         return VerdictDecision(BuildVerdict.FAILED, reasons=hard, superseded=gate)

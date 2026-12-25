@@ -251,3 +251,113 @@ def test_friday_status_preserves_bounded_health_evidence_and_http_status(monkeyp
             assert probes == list(range(len(cases)))
 
     asyncio.run(scenario())
+
+
+def test_mounted_summary_bounded_recovery_never_reuses_abandoned_count(monkeypatch):
+    from weakref import WeakSet
+    from sentinel.apps.api.main import app
+    from sentinel.apps.api import middleware
+
+    memory=InMemoryFindingRepository()
+    monkeypatch.setenv("SENTINEL_API_AUTH_REQUIRED","true")
+    monkeypatch.setenv("SENTINEL_API_KEY",KEY)
+    monkeypatch.setattr(middleware,"get_settings",lambda:N(api_auth_required=True))
+    monkeypatch.setattr(lane,"get_settings",lambda:N(storage_backend_normalized="memory",api_key=N(get_secret_value=lambda:KEY)))
+    monkeypatch.setattr(lane,"get_finding_repository",lambda:memory)
+    monkeypatch.setattr(lane,"_pending",None)
+    monkeypatch.setattr(lane,"_pending_started",0.0)
+    monkeypatch.setattr(lane,"_detached",None)
+    monkeypatch.setattr(lane,"_abandoned",WeakSet())
+    monkeypatch.setattr(lane,"_READ_MAX_AGE_SECONDS",15.0)
+    monkeypatch.setattr(lane,"_READ_TIMEOUT_SECONDS",.03)
+    tick={"value":100.0}
+    monkeypatch.setattr(lane,"time",N(monotonic=lambda:tick["value"]))
+
+    async def scenario():
+        first_release=asyncio.Event()
+        second_release=asyncio.Event()
+        entered=[]
+        cancelled=[]
+        async def held():
+            index=len(entered)
+            entered.append(index)
+            try:
+                if index==0:
+                    await first_release.wait()
+                    return 77  # must never be reported after abandonment
+                if index==1:
+                    await second_release.wait()
+                    return 3
+                return 4
+            except asyncio.CancelledError:
+                cancelled.append(index)
+                raise
+        monkeypatch.setattr(memory,"count_open_findings",held)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://fixture") as c:
+            h={"X-API-Key":KEY}
+            r=await c.get(URL,headers=h)
+            assert r.status_code==503 and entered==[0]
+            tick["value"]=114.0
+            assert (await c.get(URL,headers=h)).status_code==503 and entered==[0]
+            tick["value"]=115.0
+            new=asyncio.create_task(c.get(URL,headers=h))
+            for _ in range(100):
+                if len(entered)==2: break
+                await asyncio.sleep(.001)
+            assert entered==[0,1] and lane._detached is not None
+            # Two hung reads exhaust capacity even as callers keep trying.
+            tick["value"]=131.0
+            requests=await asyncio.gather(*(c.get(URL,headers=h) for _ in range(5)))
+            assert all(r.status_code==503 for r in requests) and entered==[0,1]
+            assert (await new).status_code==503
+            second_release.set()
+            for _ in range(100):
+                if lane._pending is None:break
+                await asyncio.sleep(.001)
+            recovered=await c.get(URL,headers=h)
+            assert recovered.status_code==200,recovered.text
+            assert recovered.json()["count"]==4 and recovered.json()["source"]=="memory"
+            assert recovered.json()["assessment_run"] is False
+            assert entered==[0,1,2] and not cancelled
+            first_release.set()
+            for _ in range(100):
+                if lane._detached is None:break
+                await asyncio.sleep(.001)
+            assert lane._detached is None and not cancelled
+            assert (await c.get(URL,headers=h)).json()["count"]==4
+
+    asyncio.run(scenario())
+
+
+def test_summary_stale_completed_receipt_and_internal_error_are_not_exposed(monkeypatch):
+    from weakref import WeakSet
+    memory=InMemoryFindingRepository()
+    monkeypatch.setenv("SENTINEL_API_KEY",KEY)
+    monkeypatch.setattr(lane,"get_settings",lambda:N(storage_backend_normalized="memory",api_key=N(get_secret_value=lambda:KEY)))
+    monkeypatch.setattr(lane,"get_finding_repository",lambda:memory)
+    monkeypatch.setattr(lane,"_pending",None)
+    monkeypatch.setattr(lane,"_pending_started",0.0)
+    monkeypatch.setattr(lane,"_detached",None)
+    monkeypatch.setattr(lane,"_abandoned",WeakSet())
+    tick={"value":100.0}
+    monkeypatch.setattr(lane,"time",N(monotonic=lambda:tick["value"]))
+    app=FastAPI()
+    app.include_router(lane.router,prefix="/api/v1")
+
+    async def scenario():
+        async def too_old():
+            tick["value"]=115.0
+            return 77
+        monkeypatch.setattr(memory,"count_open_findings",too_old)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://fixture") as c:
+            h={"X-API-Key":KEY}
+            r=await c.get(URL,headers=h)
+            assert r.status_code==503 and "77" not in r.text
+            async def internal():
+                raise HTTPException(503,"private fixture storage details")
+            monkeypatch.setattr(memory,"count_open_findings",internal)
+            r=await c.get(URL,headers=h)
+            assert r.status_code==503 and "private fixture" not in r.text
+            assert r.json()=={"detail":"Stored findings count could not be read."}
+
+    asyncio.run(scenario())
