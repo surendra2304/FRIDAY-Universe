@@ -13,6 +13,7 @@ observed timestamp are preserved exactly as received.
 
 from __future__ import annotations
 
+import copy, re, unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Mapping
@@ -47,16 +48,18 @@ class SubscriptionStore:
         self._topics: dict[str, frozenset[str]] = {}
 
     def subscribe(self, tenant_id: str, topics) -> None:
-        tenant = str(tenant_id or "").strip()
+        if type(tenant_id) is not str or len(tenant_id) > 512:
+            raise CrmIntelligenceRejected("tenant_id invalid")
+        tenant = tenant_id.strip()
         if not tenant:
             raise CrmIntelligenceRejected("tenant_id is required")
-        if isinstance(topics, (str, bytes)) or topics is None:
+        if isinstance(topics, (str, bytes, dict)) or topics is None:
             raise CrmIntelligenceRejected(
                 "topics must be a collection of topic strings, "
                 "not a bare string")
         try:
             topic_list = list(topics)
-        except TypeError:
+        except Exception:
             raise CrmIntelligenceRejected(
                 "topics must be a collection of topic strings")
         if any(not isinstance(t, str) or not t.strip() for t in topic_list):
@@ -77,10 +80,16 @@ class SubscriptionStore:
         self._topics[tenant] = cleaned
 
     def allows(self, tenant_id: str, topic: str) -> bool:
-        topics = self._topics.get(str(tenant_id or "").strip())
+        if type(tenant_id) is not str or type(topic) is not str:
+            return False
+        topics = self._topics.get(tenant_id.strip())
         if not topics:
             return False
-        return str(topic or "").strip() in topics
+        return topic.strip() in topics
+
+    def unsubscribe(self, tenant_id: str) -> None:
+        if type(tenant_id) is str:
+            self._topics.pop(tenant_id.strip(), None)
 
     def tenants(self) -> list[str]:
         return sorted(self._topics)
@@ -96,17 +105,27 @@ class CrmIntelligenceIntake:
 
     @staticmethod
     def _validate(raw: Mapping[str, Any]) -> CrmIntelligenceItem:
-        if not isinstance(raw, Mapping):
+        if type(raw) is not dict:
             raise CrmIntelligenceRejected("raw item must be a mapping")
         payload = raw.get("payload")
-        if payload is not None and not isinstance(payload, Mapping):
+        if payload is not None and type(payload) is not dict:
             raise CrmIntelligenceRejected("payload must be a mapping")
-        event_id = str(raw.get("event_id") or "").strip()
-        topic = str(raw.get("topic") or "").strip()
-        source = str(raw.get("source") or "").strip()
-        observed_at = str(
-            raw.get("observed_at") or raw.get("observed_timestamp") or ""
-        ).strip()
+        if payload is not None and len(repr(payload)) > 100000:
+            raise CrmIntelligenceRejected("payload too large")
+        def _s(v):
+            if type(v) is not str or len(v) > 512:
+                return ""
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return ""
+            if re.search(r"(secret|token|password|api[ _.-]?key)", unicodedata.normalize("NFKC", v), re.I):
+                return ""
+            return v.strip()
+        event_id = _s(raw.get("event_id"))
+        topic = _s(raw.get("topic"))
+        source = _s(raw.get("source"))
+        observed_at = _s(raw.get("observed_at") or raw.get("observed_timestamp"))
         missing = [
             name
             for name, value in (
@@ -123,7 +142,9 @@ class CrmIntelligenceIntake:
                 "uncited or undated items are not delivered"
             )
         try:
-            datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            _dt = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            if _dt.tzinfo is None or "T" not in observed_at or _dt.year > 2027:
+                raise ValueError
         except ValueError:
             raise CrmIntelligenceRejected(
                 "observed_at must be a valid ISO-8601 timestamp")
@@ -132,7 +153,7 @@ class CrmIntelligenceIntake:
             topic=topic,
             source=source,
             observed_at=observed_at,
-            payload=dict(payload or {}),
+            payload=copy.deepcopy(payload or {}),
         )
 
     def deliver(self, raw: Mapping[str, Any]) -> list[DeliveryReceipt]:
@@ -150,6 +171,8 @@ class CrmIntelligenceIntake:
             key = (tenant_id, item.event_id)
             existing = self._receipts.get(key)
             if existing is not None:
+                if existing.topic != item.topic or existing.source != item.source:
+                    raise CrmIntelligenceRejected("conflicting replay")
                 receipts.append(existing)
                 continue
             receipt = DeliveryReceipt(
@@ -165,8 +188,12 @@ class CrmIntelligenceIntake:
         return receipts
 
     def inbox(self, tenant_id: str) -> list[CrmIntelligenceItem]:
-        return list(self._inboxes.get(str(tenant_id or "").strip(), []))
+        if type(tenant_id) is not str:
+            return []
+        return copy.deepcopy(list(self._inboxes.get(tenant_id.strip(), [])))
 
     def receipt_count(self, tenant_id: str) -> int:
-        tenant = str(tenant_id or "").strip()
+        if type(tenant_id) is not str or len(tenant_id) > 512:
+            raise CrmIntelligenceRejected("tenant_id invalid")
+        tenant = tenant_id.strip()
         return sum(1 for (t, _event) in self._receipts if t == tenant)
