@@ -50,3 +50,15 @@ def test_missing_hop_or_class_is_incomplete_not_zero():
 def test_nan_elapsed_incomplete():
     out = route_class_report([{"request_id":"r1","request_class":"c","hops":[{"name":"a","elapsed_ms":float("nan")}]}])
     assert out["status"] == "incomplete"
+
+
+def test_m16_blank_identities_and_mandatory_string():
+    out = route_class_report(
+        [{"request_id": " ", "request_class": "x", "selected_route": "r", "hops": []}],
+        mandatory_hops="gateway")
+    assert out["status"] == "incomplete"
+    out = route_class_report(
+        [{"request_id": "a", "request_class": "x", "selected_route": "r",
+          "hops": [{"name": " gateway ", "elapsed_ms": 1}]}],
+        mandatory_hops=["gateway"])
+    assert out["status"] == "complete"
