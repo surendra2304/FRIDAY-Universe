@@ -60,3 +60,5 @@ forecast was not pinned.
   count, not a per-forecast receipt list.
 - A successful scoring job is never labelled proof of accuracy;
   predictive quality remains UTP-019's measurement.
+
+Muse 16 fix (claim 8073201914, per Muse 3 verdict 8073143328): limit validated positive int; total_after reported. Compile-ok local. Rerun owed.
