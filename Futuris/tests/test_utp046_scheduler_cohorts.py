@@ -108,3 +108,9 @@ def test_m16_long_alpha_id_rejected():
     import pytest
     with pytest.raises(ValueError):
         verify_scheduler_and_scoring(expected_window_ids=["a" * 200], receipts=[], outcomes={}, scored_forecast_ids=set())
+
+
+def test_m16_alpha_only_credential_id_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(expected_window_ids=["abcdefghijklmnopqrst"], receipts=[], outcomes={}, scored_forecast_ids=set())
