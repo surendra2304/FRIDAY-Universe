@@ -1,0 +1,76 @@
+name: Real first voice job startup and guarded lifecycle
+on:
+  push:
+    branches: [dot/friday-voice-first-job-state-20261225]
+permissions:
+  contents: read
+jobs:
+  offline-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install exact live SDK and test dependencies
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt google-genai==2.33.0 livekit-plugins-google==1.8.10 livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Reproduce exact deployed first-job closure failure with the same mounted fixture
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          git fetch --depth=1 origin a9a46e356775f6784b92d56523758a222ec5f368
+          cp FRIDAY/src/friday/voice/livekit_worker.py "$RUNNER_TEMP/worker-candidate.py"
+          trap 'cp "$RUNNER_TEMP/worker-candidate.py" FRIDAY/src/friday/voice/livekit_worker.py' EXIT
+          git show a9a46e356775f6784b92d56523758a222ec5f368:FRIDAY/src/friday/voice/livekit_worker.py > FRIDAY/src/friday/voice/livekit_worker.py
+          if (cd FRIDAY && python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_real_entrypoint_startup.py -k test_initial_entrypoint_reaches_start_and_final) > "$RUNNER_TEMP/first-job-baseline.log" 2>&1; then
+            cat "$RUNNER_TEMP/first-job-baseline.log"
+            exit 1
+          fi
+          grep -E "NameError.*live" "$RUNNER_TEMP/first-job-baseline.log"
+          cp "$RUNNER_TEMP/worker-candidate.py" FRIDAY/src/friday/voice/livekit_worker.py
+          trap - EXIT
+      - name: Actual first entrypoint and existing exact voice privacy/turn tests (offline)
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_real_entrypoint_startup.py tests/test_voice_acceptance_metadata.py tests/test_voice_signed_read_receipt.py tests/test_voice_native_script_transcription.py tests/test_voice_language_profiles.py tests/test_voice_casual_greeting_language.py tests/test_voice_live_transcript_p1805.py tests/test_voice_unverified_call_privacy.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_owner_voice_reader.py
+      - name: Seal exact tracked worker source manifest
+        run: |
+          python - <<'PY'
+          import subprocess,pathlib,hashlib,json,os
+          root=pathlib.Path("FRIDAY/src/friday")
+          paths=[pathlib.Path(x.decode()) for x in subprocess.check_output(["git","ls-files","-z",str(root)]).split(b"\0") if x]
+          entries=[]
+          for p in sorted(paths):
+              assert p.is_file() and not p.is_symlink()
+              b=p.read_bytes();entries.append((p.relative_to(root).as_posix(),len(b),hashlib.sha256(b).hexdigest()))
+          assert len(entries)==582
+          digest=hashlib.sha256(json.dumps(entries,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
+          m={"source_commit":os.environ["GITHUB_SHA"],"files":entries,"canonical_tree_sha256":digest}
+          pathlib.Path("voice-startup-manifest.json").write_text(json.dumps(m,indent=2)+"\n")
+          print("WORKER_SOURCE",len(entries),sum(i[1] for i in entries),digest)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friday-voice-first-job-source-manifest
+          path: |
+            voice-startup-manifest.json
+            FRIDAY/src/friday/voice/livekit_worker.py
+            FRIDAY/src/friday/voice/owner_voice_reader.py
+          if-no-files-found: error

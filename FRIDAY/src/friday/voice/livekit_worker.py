@@ -3805,9 +3805,8 @@ async def entrypoint(ctx: JobContext):
     greeting_state = _new_greeting_state()
     # TASK-VOI-013: the early greeting task's handle. It lives in a
     # dict created before the connect because the task now launches
-    # BEFORE the build outcome is known; the ``live`` dict (which
-    # _greet_when_ready and the close path read) only exists after
-    # the build resolves, so it adopts this handle when it is built.
+    # BEFORE the build outcome is known; the job's ``live`` dict
+    # adopts this handle once the first session has been built.
     early_greeting: dict = {"task": None}
     _key_ready_at: dict = {"ts": None}
     # TASK-VOI-016: the session-listening event the greeting gate
@@ -3815,9 +3814,8 @@ async def entrypoint(ctx: JobContext):
     # agent_state handler on "listening"), the dead-input watch
     # state, and the per-track energy-monitor tasks. All three are
     # created HERE, before the connect: the room handlers below can
-    # fire before the ``live`` dict exists, and the early greeting
-    # task reads the event from this scope. ``live`` adopts the
-    # watch dict when it is built (same object).
+    # fire during connection, and the early greeting task reads the
+    # event from this scope. ``live`` shares the same watch dict.
     session_listening = asyncio.Event()
     input_watch = _new_input_watch()
     energy_tasks: dict = {}
@@ -3953,6 +3951,66 @@ async def entrypoint(ctx: JobContext):
     # re-probes a key, so a live session's binding cannot be torn down
     # by a background probe failure.
     pinned: dict = {"kind": None, "key": None, "instructions": ""}
+
+    # Initialize the actual job state BEFORE constructing guarded tools or
+    # attaching room callbacks. The first _make_session writes call_end into
+    # live immediately; later reassignment would also discard that controller.
+    # Per-job conversation/turn state. Kept OUTSIDE any single session so
+    # the watchdog can carry it into a rebuilt session (TASK-VOI-003).
+    # Tracks whether the agent has actually produced speech — a realtime
+    # model can accept generate_reply() and then drop the audio, which is
+    # silent to the user and invisible unless something watches for it.
+    turn: dict = {
+        "state": "initializing",
+        "pending_since": None,
+        "pending_text": "",
+        # TASK-FRD-015: count of STT finals this job — the version
+        # signal for the bridge fragment guard's settle window (a new
+        # final during the window means the turn was still going).
+        "user_final_seq": 0,
+        "transcript": [],
+        "spoke": False,
+        # TASK-VOI-012: the pending_since value the dropped-turn guard
+        # has already re-asked once for (one re-ask per pending turn).
+        "reask_for": None,
+        # TASK-VOI-004: completion signal for a ladder rung's re-asked
+        # turn — set by the conversation_item_added handler whenever an
+        # assistant item lands, on ANY session (handlers write into
+        # this shared dict precisely so the signal survives rebuilds).
+        "last_assistant_ts": 0.0,
+        # TASK-FRD-012: (ts, text) of every assistant item, for the
+        # delivery watch's verbalization check (the rebuild transcript
+        # above carries no timestamps).
+        "assistant_items": [],
+    }
+    live: dict = {
+        "session": None,
+        "agent": None,
+        "closing": False,
+        "greeting_task": None,
+        # TASK-VOI-011: the early fixed-line greeting task, when the
+        # room + verified key allowed it to start before the session.
+        "early_greeting_task": None,
+        "watchdog_task": None,
+        # TASK-VOI-010: the async memory-delivery task, when the recall
+        # was still pending at session start.
+        "memory_task": None,
+        # TASK-VOI-004 recovery-ladder state: the kind of session
+        # currently in use (always "gemini" since TASK-VOI-009), the
+        # provider label for status lines, whether a ladder run is in
+        # flight, the latest session error record ({"ts", "text",
+        # "recoverable"} for the CURRENT session only), and how many
+        # ladder runs this job has needed.
+        "kind": None,
+        "provider_name": "none",
+        "call_end": None,
+        "recovering": False,
+        "session_error": None,
+        "recoveries": 0,
+        # TASK-VOI-016: the dead-input watch state (created before
+        # the connect alongside greeting_state; same object).
+        "input_watch": input_watch,
+    }
 
     # Created after the room has connected; shared across session rebuilds.
     from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool
@@ -4273,9 +4331,16 @@ async def entrypoint(ctx: JobContext):
         # synchronous work on the job loop that starves the greeting
         # task's gate timer (VOI-026's prime suspect). The artifacts
         # mechanism exists for this.
-        session, agent = await _make_session(
-            instructions, artifacts={"model": _proof_model}
-        )
+        try:
+            session, agent = await _make_session(
+                instructions, artifacts={"model": _proof_model}
+            )
+        except Exception as exc:
+            # An actual initial tool/session construction fault must not
+            # silently terminate the room. Keep failure details content-free;
+            # the existing unavailable branch plays the honest fixed notice.
+            logger.error("VOICE initial session build failed type=%s", type(exc).__name__)
+            session, agent = None, None
         greet_timing["build_done"] = time.time()  # TASK-VOI-026
         _build_stage = "ready" if session is not None else "session"
     # The session-build window opens when BOTH the key and the
@@ -4286,9 +4351,10 @@ async def entrypoint(ctx: JobContext):
 
     if _build_stage == "ready":
         provider_name = f"gemini-realtime:{_voice_model()}"
-        _write_status(
-            "ready", provider_name, model=_voice_model(), room=_room_name, job_id=_job_id
-        )
+        # A model/session object is not readiness. The shared dict already
+        # exists; update it in place so the first guarded controller survives.
+        live["kind"] = pinned["kind"]
+        live["provider_name"] = provider_name
     elif _build_stage == "session":
         # The verified key could not build a session: Gemini cannot
         # serve this job. Same honest unavailable path as a failed key
@@ -4331,62 +4397,6 @@ async def entrypoint(ctx: JobContext):
     # TASK-VOI-009: there is no standalone-TTS instance any more. Fixed
     # lines (the greeting, the unconfirmed outcomes) are shipped WAVs
     # played by _play_fixed_line; the session below is pure Gemini Live.
-
-    # Per-job conversation/turn state. Kept OUTSIDE any single session so
-    # the watchdog can carry it into a rebuilt session (TASK-VOI-003).
-    # Tracks whether the agent has actually produced speech — a realtime
-    # model can accept generate_reply() and then drop the audio, which is
-    # silent to the user and invisible unless something watches for it.
-    turn: dict = {
-        "state": "initializing",
-        "pending_since": None,
-        "pending_text": "",
-        # TASK-FRD-015: count of STT finals this job — the version
-        # signal for the bridge fragment guard's settle window (a new
-        # final during the window means the turn was still going).
-        "user_final_seq": 0,
-        "transcript": [],
-        "spoke": False,
-        # TASK-VOI-012: the pending_since value the dropped-turn guard
-        # has already re-asked once for (one re-ask per pending turn).
-        "reask_for": None,
-        # TASK-VOI-004: completion signal for a ladder rung's re-asked
-        # turn — set by the conversation_item_added handler whenever an
-        # assistant item lands, on ANY session (handlers write into
-        # this shared dict precisely so the signal survives rebuilds).
-        "last_assistant_ts": 0.0,
-        # TASK-FRD-012: (ts, text) of every assistant item, for the
-        # delivery watch's verbalization check (the rebuild transcript
-        # above carries no timestamps).
-        "assistant_items": [],
-    }
-    live: dict = {
-        "session": None,
-        "agent": None,
-        "closing": False,
-        "greeting_task": None,
-        # TASK-VOI-011: the early fixed-line greeting task, when the
-        # room + verified key allowed it to start before the session.
-        "early_greeting_task": None,
-        "watchdog_task": None,
-        # TASK-VOI-010: the async memory-delivery task, when the recall
-        # was still pending at session start.
-        "memory_task": None,
-        # TASK-VOI-004 recovery-ladder state: the kind of session
-        # currently in use (always "gemini" since TASK-VOI-009), the
-        # provider label for status lines, whether a ladder run is in
-        # flight, the latest session error record ({"ts", "text",
-        # "recoverable"} for the CURRENT session only), and how many
-        # ladder runs this job has needed.
-        "kind": pinned["kind"],
-        "provider_name": provider_name,
-        "recovering": False,
-        "session_error": None,
-        "recoveries": 0,
-        # TASK-VOI-016: the dead-input watch state (created before
-        # the connect alongside greeting_state; same object).
-        "input_watch": input_watch,
-    }
 
     def _wire_session(sess) -> None:
         """Attach the evidence + turn-tracking handlers to a session.
@@ -4793,7 +4803,41 @@ async def entrypoint(ctx: JobContext):
         greeting_state["attempted"], greeting_state["played"],
     )
 
-    await _start(session, agent)
+    try:
+        await _start(session, agent)
+    except Exception as exc:
+        # Do not mark a room ready when RoomIO could not start. Close the
+        # partial session before attempting a fixed unavailable notice so
+        # its audio cannot collide with a possibly still-playing model.
+        live["closing"] = True
+        _write_status("unavailable", "none", "voice unavailable: initial session start failed",
+                      room=_room_name, job_id=_job_id)
+        logger.error("VOICE initial session start failed type=%s", type(exc).__name__)
+        owner_reader.close()
+        if device_action is not None:
+            device_action.close()
+        await _settle_early_greeting(early_greeting["task"], greeting_state)
+        for task in list(energy_tasks.values()):
+            task.cancel()
+        for task in list(input_forward_tasks):
+            task.cancel()
+        closer = getattr(session, "aclose", None) or getattr(session, "close", None)
+        closed = False
+        try:
+            if closer is not None:
+                result = closer()
+                if asyncio.iscoroutine(result):
+                    await asyncio.wait_for(result, timeout=5.0)
+                closed = True
+        except Exception as close_exc:
+            logger.warning("VOICE failed initial session close unconfirmed type=%s",
+                           type(close_exc).__name__)
+        if closed:
+            await _announce_unavailable(ctx.room)
+        else:
+            logger.warning("VOICE initial session unavailable; playback skipped because closure was unconfirmed")
+        return
+    _write_status("ready", provider_name, model=_voice_model(), room=_room_name, job_id=_job_id)
     greet_timing["start_done"] = time.time()  # TASK-VOI-026
     logger.info(
         "VOICE job timing: connect-to-key %.2fs, key-to-session-started %.2fs "
