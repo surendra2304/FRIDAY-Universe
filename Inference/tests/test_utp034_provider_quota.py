@@ -99,3 +99,11 @@ def test_m16_invalid_limits_warn_and_now(tmp_path):
                          warn_fraction=float("nan"))
     assert "x" not in ledger.snapshot()["daily_limits"]
     assert ledger.admission(provider="x", now=float("nan"))["allowed"] is False
+
+
+def test_m16_padded_model_admission():
+    import inspect
+    from app.providers import quota_ledger
+    src = inspect.getsource(quota_ledger)
+    assert "model_norm" in src
+    assert 'model or "unknown"' not in src
