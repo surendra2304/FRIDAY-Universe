@@ -9,7 +9,7 @@ assurance, and a simulated finding contributes zero verified findings.
 
 from __future__ import annotations
 
-import time
+import re, time, unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,7 +20,20 @@ ASSURANCE_NOTE = (
     "and does not verify any finding."
 )
 
-_SIMULATED_ORIGINS = frozenset({"simulated", "synthetic", "simulated_demo_dataset", "demo"})
+_SIMULATED_ORIGINS = frozenset({"simulated", "synthetic", "simulated_demo_dataset", "demo", "demo_dataset", "simulated-demo", "simulated demo", "synthetic_dataset"})
+_SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
+
+def _clean_name(name):
+    if type(name) is not str:
+        return None
+    cleaned = unicodedata.normalize("NFKC", name).strip()
+    if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
+        return None
+    try:
+        cleaned.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return cleaned
 
 
 def dependency_report(
@@ -34,39 +47,53 @@ def dependency_report(
     passed, otherwise unavailable with a typed ``reason_code`` (never a
     bare ``False`` a consumer could read as merely informational).
     """
-    if not isinstance(checks, dict):
+    try:
+        items = list(checks.items()) if isinstance(checks, dict) else None
+    except Exception:
+        items = None
+    if not items:
         return {"invalid": {"state": "unavailable", "required": True,
-                "reason_code": "invalid_checks", "reason": "checks must be a mapping"}}
-    if not isinstance(reasons, dict):
+                "reason_code": "invalid_checks", "reason": "checks must be a non-empty mapping"}}
+    try:
+        reasons = dict(reasons.items()) if isinstance(reasons, dict) else {}
+    except Exception:
         reasons = {}
     report: dict[str, dict[str, Any]] = {}
-    for name, ok in checks.items():
-        if not isinstance(name, str) or not name.strip():
-            report[str(name)] = {"state": "unavailable", "required": True,
-                "reason_code": "invalid_dependency_name", "reason": "blank dependency name"}
+    for name, ok in items:
+        cleaned = _clean_name(name)
+        if cleaned is None:
+            report["invalid"] = {"state": "unavailable", "required": True,
+                "reason_code": "invalid_dependency_name", "reason": "invalid dependency name"}
             continue
-        name = name.strip()
+        name = cleaned
+        if name in report:
+            report[name] = {"state": "unavailable", "required": True,
+                "reason_code": "duplicate_dependency", "reason": "duplicate dependency name"}
+            continue
         if ok is True:
             report[name] = {
                 "state": "available",
                 "required": True,
                 "reason_code": "ok",
-                "reason": reasons.get(name, "dependency probe passed"),
+                "reason": "dependency probe passed",
             }
         else:
             report[name] = {
                 "state": "unavailable",
                 "required": True,
                 "reason_code": "dependency_unavailable",
-                "reason": reasons.get(name, f"required dependency '{name}' is unavailable"),
+                "reason": f"required dependency '{name}' is unavailable",
             }
     return report
 
 
 def _finding_field(finding: Any, name: str) -> Any:
-    if isinstance(finding, dict):
-        return finding.get(name)
-    return getattr(finding, name, None)
+    try:
+        if isinstance(finding, dict):
+            return dict(finding.items()).get(name)
+        return getattr(finding, name, None)
+    except Exception:
+        return None
 
 
 def finding_evidence_class(finding: Any) -> str:
@@ -118,6 +145,7 @@ class HealthReport:
 
 
 class FailClosedHealth:
+    __slots__ = ()
     def check(
         self,
         *,
@@ -133,7 +161,7 @@ class FailClosedHealth:
             "policy": policy_loaded,
         }
         return HealthReport(
-            all(checks.values()),
+            all(v is True for v in checks.values()),
             checks,
             time.time(),
             dependency_reasons=dependency_report(checks),
