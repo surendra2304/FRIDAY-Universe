@@ -120,11 +120,10 @@ class CitedResearchRouter:
                 "delivered_to": sorted(delivered)}
 
     def retrieve(self, consumer, topic=None):
-        if type(consumer) is not str or not consumer.strip():
+        if type(consumer) is not str or not consumer.strip() or consumer != consumer.strip():
             return []
-        consumer = consumer.strip()
-        if type(topic) is str:
-            topic = topic.strip()
+        if topic is not None and (type(topic) is not str or topic != topic.strip()):
+            return []
         items = self._sinks.get(consumer, [])
         if topic is not None:
             items = [i for i in items if i["topic"] == topic]
