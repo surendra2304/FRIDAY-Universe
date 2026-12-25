@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - dot/voice-signed-reader-content-free-20261224
+      - dot/voice-greeting-single-owner-20261225
     paths:
       - FRIDAY/src/friday/voice/livekit_worker.py
       - FRIDAY/src/friday/voice/owner_session.py
@@ -10,6 +11,7 @@ on:
       - FRIDAY/tests/test_voice_unverified_call_privacy.py
       - FRIDAY/tests/test_owner_voice_reader.py
       - FRIDAY/tests/test_voice_content_free_diagnostics.py
+      - FRIDAY/tests/test_voice_casual_greeting_language.py
       - .github/workflows/voice-signed-reader-content-free.yml
   workflow_dispatch: {}
 permissions:

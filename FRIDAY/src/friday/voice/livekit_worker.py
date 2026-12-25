@@ -4373,6 +4373,8 @@ async def entrypoint(ctx: JobContext):
         @sess.on("user_input_transcribed")
         def _on_user_transcribed(ev):
             nonlocal user_transcript_publish_tail
+            if live.get("session") is not sess:
+                return
             logger.info(
                 "VOICE user_input_transcribed final=%s chars=%d",
                 getattr(ev, "is_final", None), len(getattr(ev, "transcript", "") or ""),
@@ -4391,6 +4393,12 @@ async def entrypoint(ctx: JobContext):
             _utt_seq = int(turn.get("user_utt_seq") or 0)
             _utt_text = getattr(ev, "transcript", "") or ""
             if _utt_text:
+                # The first nonempty partial is already conversation
+                # evidence. Do not speak an English opening over a
+                # Telugu (or other) user-first utterance while STT
+                # waits to finalize it.
+                if _utt_text.strip():
+                    greeting_state["user_spoke"] = True
                 user_transcript_publish_tail = asyncio.ensure_future(
                     _publish_user_transcript_in_order(
                         user_transcript_publish_tail, ctx.room, _utt_seq,
@@ -4399,9 +4407,6 @@ async def entrypoint(ctx: JobContext):
                 )
             if getattr(ev, "is_final", None):
                 turn["user_utt_seq"] = _utt_seq + 1
-                # TASK-VOI-014: the user has spoken — no greeting
-                # stack may fire from here on (defect D8).
-                greeting_state["user_spoke"] = True
                 # TASK-FRD-015: every final bumps the turn version the
                 # bridge fragment guard watches during its settle
                 # window (a bump = the user's turn was not over).
@@ -4439,6 +4444,8 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("conversation_item_added")
         def _on_item_added(ev):
+            if live.get("session") is not sess:
+                return
             item = getattr(ev, "item", None)
             logger.info(
                 "VOICE conversation_item_added role=%s chars=%d",
@@ -4477,6 +4484,8 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("agent_state_changed")
         def _on_state(ev):
+            if live.get("session") is not sess:
+                return
             if getattr(ev, "new_state", None) == "speaking":
                 turn["spoke"] = True
             if getattr(ev, "new_state", None) == "listening":
@@ -4589,14 +4598,11 @@ async def entrypoint(ctx: JobContext):
         - If the user has already spoken, NO greeting fires at all:
           the conversation has started; a greeting now would talk
           over the user's first request.
-        - The generated greeting is watched, not fire-and-forget: a
-          realtime model can accept generate_reply() and then drop
-          the audio (see the turn-dict note above), so the path waits
-          up to _GREETING_MODEL_WAIT_S for an assistant item or
-          agent speech (_greeting_delivered). Only when nothing
-          materializes does the WAV play — so the owner is never
-          left in silence — and only while the user still has not
-          spoken.
+        - An accepted generate_reply owns the opening even if delivery
+          cannot be observed within the watch deadline. A pending
+          model turn may still speak later, so the recorded fallback
+          is allowed only after a synchronous generation rejection,
+          while this session remains current and the user has not spoken.
         """
         if not greeting_enabled:
             return
@@ -4630,6 +4636,8 @@ async def entrypoint(ctx: JobContext):
         if greeting_state.get("user_spoke"):
             logger.info("VOICE greeting skipped: the user spoke first")
             return
+        if greeting_state["attempted"] or live.get("session") is not sess or live["closing"]:
+            return
 
         # The user-first gate above owns language choice: when the user spoke
         # first, the native conversation path responds in their language. An
@@ -4657,8 +4665,8 @@ async def entrypoint(ctx: JobContext):
         if _requested:
             # Watch for the greeting to materialize (bounded): an
             # assistant item or agent speech proves the model
-            # answered; silence past the cap means it dropped the
-            # greeting and the dead-air fallback applies.
+            # answered; silence past the cap does not prove that the
+            # accepted generation was cancelled.
             _deadline = time.time() + _GREETING_MODEL_WAIT_S
             while time.time() < _deadline:
                 if _greeting_delivered(turn, _baseline_ts, _baseline_spoke):
@@ -4667,21 +4675,22 @@ async def entrypoint(ctx: JobContext):
                 if greeting_state.get("user_spoke"):
                     logger.info("VOICE greeting watch stopped: the user spoke first")
                     return
+                if live.get("session") is not sess or live["closing"]:
+                    return
                 await asyncio.sleep(0.1)
             logger.error(
                 "VOICE generated greeting never materialized within %.1fs; "
-                "dead-air fallback applies (TASK-P18-02)",
+                "delivery unconfirmed; no overlapping recorded fallback",
                 _GREETING_MODEL_WAIT_S,
             )
+            return
 
-        # Dead-air fallback ONLY (TASK-P18-02): the model greeting
-        # never arrived, so the shipped recording speaks rather than
-        # leaving the owner in silence. Only when the user still has
-        # not spoken. A model that answers after the cap yields a
-        # rare double greeting (WAV, then the late model line) —
-        # accepted and journaled, never silent.
+        # Only a synchronous rejection permits the recorded fallback.
+        # No timeout can prove an accepted SDK generation is retired.
         if greeting_state.get("user_spoke"):
             logger.info("VOICE greeting skipped: the user spoke first")
+            return
+        if live.get("session") is not sess or live["closing"]:
             return
         if greet_timing.get("first_audio") is None:
             greet_timing["first_audio"] = time.time()  # TASK-VOI-026
