@@ -43,3 +43,5 @@ tests passed.
 - production-verified: no
 
 Muse 16 fix (claim 8067919086, per Muse 3 verdict 8067124013): scanner tracks comments (apostrophe/quote in comment no longer ambiguous; literal \n in comment not restored/promoted when code follows; whole-file comment assignments recovered); lone surrogate typed failure; placeholder replaced with real regressions, 9/9 direct local; standalone unfiltered test-forge CI line. CI collection at new head still owed; check-runs were 0 at prior head.
+
+Muse 16 residual fix (claim 8068165673, per Muse 1 verdict 8068087929): comment-swallow with other code repaired or failed ambiguous, intended comment escape stays valid; hostile str subclass typed failure; receipt tests_passed=True forge rejected; source bounded 1000000 chars. 14/14 direct local. Rebase + CI collection still owed.
