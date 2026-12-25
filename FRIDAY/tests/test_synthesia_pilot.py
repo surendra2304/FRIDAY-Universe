@@ -137,6 +137,9 @@ class Fixture:
         self.room.emit("participant_connected", self.avatar_p)
     async def start_session(self, **kwargs):
         assert kwargs["record"] is False
+        assert kwargs["room_input_options"].participant_identity == self.identity
+        assert kwargs["room_input_options"].video_enabled is False
+        assert kwargs["room_input_options"].text_enabled is False
         self.order.append("session_start")
         self.room.emit("participant_disconnected", self.owner)
     async def close_avatar(self):
