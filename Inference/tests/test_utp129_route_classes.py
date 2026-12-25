@@ -128,3 +128,13 @@ def test_m16_contradictory_receipts_incomplete():
         assert out["status"] == "incomplete", row
         assert any(r.startswith("contradictory_")
                    for r in out["incomplete_reasons"]), out
+
+
+def test_m16_exact_numeric_deadline():
+    class HostileFloat(float):
+        def __float__(self):
+            raise RuntimeError("caller text")
+
+    row = dict(RECEIPTS[0], deadline_ms=HostileFloat(1000))
+    report = route_class_report([row], mandatory_hops=["gateway", "provider"])
+    assert report["status"] == "incomplete"
