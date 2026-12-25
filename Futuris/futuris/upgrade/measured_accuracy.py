@@ -21,8 +21,10 @@ REASONS = {
 
 def census(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     seen: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        seen.setdefault(row["id"], row)  # resubmission cannot rewrite
+    for row in rows or []:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
+            continue
+        seen.setdefault(row["id"].strip(), row)
     measured = [row for row in seen.values()
                 if row.get("provenance") == "verified_observed"]
     excluded = [{"id": row["id"], "category": row.get("provenance"),
@@ -34,6 +36,6 @@ def census(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     if not measured:
         return {"status": "insufficient_data", "measured_accuracy": None,
                 "measured_count": 0, "excluded": excluded}
-    accuracy = sum(1 for row in measured if row.get("correct")) / len(measured)
+    accuracy = sum(1 for row in measured if row.get("correct") is True) / len(measured)
     return {"status": "measured", "measured_accuracy": accuracy,
             "measured_count": len(measured), "excluded": excluded}
