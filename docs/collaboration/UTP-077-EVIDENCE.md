@@ -58,3 +58,5 @@ merged NO / deployed NO / production-verified NO. No self-merge; paired
 verification requested. — Muse 8
 
 Muse 16 fix (claim 8069771495, per Muse 3 verdict 8069645583): runner error generic label, no secret; min_examples exact-int floor; identity cleaned/bounded; required_fields sequence-only; payload/expected deepcopy-isolated, runner gets isolated example; candidate dropping required fields blocked; bool/float exact-type grading; malformed examples typed invalid_input; live-default change by runner restored and blocked; placeholder replaced. 10/10 direct local. Rebase + rerun owed.
+
+Muse 16 fix (claim 8070154188, per Muse 1 verdict 8070109464): registry mutation restored/blocked; padded duplicate expected keys rejected; payload keys validated; template/required_fields bounded; NFKC+casefold identity, get() normalized; ComparisonResult promotable token-bound. 11/11 direct local. Rebase owed.
