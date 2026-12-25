@@ -707,6 +707,8 @@ class ForecastTracker:
         never as fresh scoring. Persistence is reported separately
         from forecast skill: these counts say nothing about accuracy.
         """
+        if type(limit) is not int or limit < 1 or limit > 10000:
+            raise ValueError("limit must be a positive int")
         existing_writes = await self.score_repo.count_scores()
         pairs = await self.score_repo.list_unscored_resolved(limit=limit)
         scored = 0
@@ -729,6 +731,7 @@ class ForecastTracker:
             "scored": scored,
             "new_writes": scored,
             "existing_writes": existing_writes,
+            "total_after": await self.score_repo.count_scores(),
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
