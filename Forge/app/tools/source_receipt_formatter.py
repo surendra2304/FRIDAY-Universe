@@ -74,7 +74,7 @@ def format_source_receipt(receipt: Any) -> dict:
     if parsed.scheme not in ("http", "https") or url != url.strip() or not hostname \
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in url) \
             or any(ch.isspace() for ch in url) or len(url) > 2048 \
-            or "@" in parsed.netloc and not (parsed.username or parsed.password) \
+            or "@" in parsed.netloc \
             or parsed.query or parsed.fragment or parsed.params \
             or any(k in (parsed.hostname or "").lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")) \
             or any(k in parsed.path.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")) \
