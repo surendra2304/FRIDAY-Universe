@@ -146,14 +146,15 @@ def effective_language(environ=None) -> str:
 def effective_transcription_codes(environ=None) -> "list[str]":
     """The STT anchor list for the session. Never empty.
 
-    Bilingual mode (TASK-P18-01) anchors [en-IN, te-IN]; any other
-    value anchors the single effective language. An empty list is
-    the VOI-042 failure mode (auto-detect re-scripts English into
-    Hindi/Telugu script) and is unreachable by config: unset, empty
-    and junk values all land on [en-IN]."""
-    if is_bilingual(environ):
+    English-primary and bilingual sessions anchor [en-IN, te-IN].
+    Other explicit language profiles retain their single effective
+    language; no config can produce an empty list."""
+    language = effective_language(environ)
+    if is_bilingual(environ) or language == DEFAULT_CODE:
+        # English remains the primary speech language, but the owner can
+        # switch naturally to Telugu without repinning or restarting a call.
         return list(BILINGUAL_CODES)
-    return [effective_language(environ)]
+    return [language]
 
 
 def instruction_section(environ=None) -> str:
@@ -162,25 +163,27 @@ def instruction_section(environ=None) -> str:
     the section is present on every call and tells the model to
     speak primarily English (India) from the first word unless the
     user switches language mid-call. TASK-P18-01: the bilingual
-    mode replaces that line with a mirror instruction — understand
-    and mirror the user's English/Telugu mixing, including inside
-    one sentence."""
+    mode supports both input languages without forcing mixed output."""
     env = os.environ if environ is None else environ
     if is_bilingual(env):
         return (
-            "LANGUAGE PROFILE: this call is bilingual — English "
-            "(India) (en-IN) + Telugu (te-IN). Understand and mirror "
-            "the user's mixing of English and Telugu, including "
-            "inside one sentence; reply in the language(s) the user "
-            "just used; transcribe Telugu in Telugu script and "
-            "English in Latin script, never force-fit one into the "
-            "other; keep the same brevity and confirmation rules."
+            "LANGUAGE PROFILE: English (India) (en-IN) and Telugu (te-IN) input are supported. "
+            "Use English (India) only by default. When the user clearly "
+            "speaks or requests Telugu (including unambiguous Romanized "
+            "Telugu), reply in natural Telugu, and switch back when they "
+            "clearly use or request English. Choose one primary reply "
+            "language; proper names and technical terms need not be "
+            "translated. Never append a second-language greeting or "
+            "translation unless explicitly requested. Transcribe Telugu "
+            "in Telugu script and English in Latin script, never force-fit "
+            "one into the other; keep brevity and confirmation rules."
         )
     profile = resolve(env.get("FRIDAY_VOICE_LANGUAGE")) or PROFILES[DEFAULT_CODE]
     return (
         f"LANGUAGE PROFILE: this call is configured for "
-        f"{profile.name} ({profile.code}). Speak primarily in "
-        f"{profile.name} from your first word unless the user "
-        f"switches language mid-call; keep the same brevity and "
-        f"confirmation rules."
+        f"{profile.name} ({profile.code}). Speak in "
+        f"{profile.name} only from your first word unless the user "
+        f"clearly switches or requests another language. Reply in one primary "
+        f"language; never add a second-language greeting or translation "
+        f"unless explicitly requested. Keep the same brevity and confirmation rules."
     )

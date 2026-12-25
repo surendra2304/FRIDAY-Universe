@@ -1,0 +1,203 @@
+"""Offline tests for the actual RTC-bound worker transport, using synthetic metadata."""
+import asyncio
+import json
+from types import SimpleNamespace
+
+import httpx
+
+from friday.voice.owner_session import VoiceOwnerSessionRegistry, VoiceOwnerDenied
+from friday.voice.owner_voice_reader import OwnerVoiceReader
+
+KEY = "synthetic-voice-key-0123456789-abcd"
+NOW = 1_800_000_000
+MESSAGE = "what is the balance of my paper wallet"
+ANSWER = "Fixture: stored demo snapshot; not live market data."
+
+
+def fixture(handler):
+    registry = VoiceOwnerSessionRegistry()
+    issued = registry.issue(KEY, owner_key_verified=True, now=NOW)
+    peer = SimpleNamespace(identity=issued["identity"], sid="PA_fixture", metadata=issued["metadata"])
+    room = SimpleNamespace(name=issued["room"], remote_participants={peer.identity: peer})
+    session, wall, mono = object(), [NOW], [100.]
+    closed = []
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False)
+    reader = OwnerVoiceReader(room, lambda: session, lambda: closed.append(True),
+                              key=KEY, client=client, wall_clock=lambda: wall[0],
+                              monotonic=lambda: mono[0])
+    return reader, registry, peer, room, session, wall, mono, closed, client
+
+
+def test_actual_transport_exact_signed_body_once_and_read_evidence():
+    async def go():
+        calls = []
+        async def handler(req):
+            assert req.url.path == "/api/voice/chat" and req.url.host == "127.0.0.1"
+            assert "x-friday-api-key" not in req.headers
+            body = json.loads(req.content)
+            calls.append(registry.consume(KEY, req.headers["x-friday-voice-proof"],
+                                          message=body["message"], now=NOW))
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            reader.capture_final(MESSAGE, 1, session)
+            assert "not verified" in await reader.execute("model rewrite", session)
+            assert await reader.execute(MESSAGE, session) == ANSWER
+            assert calls[0].participant_sid == peer.sid
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert len(calls) == 1
+            reader.capture_final(MESSAGE, 2, session)
+            assert await reader.execute(MESSAGE, session) == ANSWER
+            assert len(calls) == 2
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_room_prefix_metadata_wrong_sid_multiple_participants_and_expiry_fail_closed():
+    async def go(case):
+        def handler(req):
+            raise AssertionError("unverified sender dispatched")
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            if case == "metadata":
+                peer.metadata = "{}"
+            elif case == "room":
+                room.name = "friday-fake"
+            elif case == "identity":
+                peer.identity = "owner-forged"
+            elif case == "multiple":
+                room.remote_participants["owner-other"] = object()
+            elif case == "expired":
+                wall[0] += 300
+            elif case == "wrong-session":
+                reader.capture_final(MESSAGE, 1, object())
+                assert "not verified" in await reader.execute(MESSAGE, session)
+                return
+            elif case == "sid":
+                reader.capture_final(MESSAGE, 1, session)
+                peer.sid = "PA_replacement"
+                assert "not verified" in await reader.execute(MESSAGE, session)
+                return
+            reader.capture_final(MESSAGE, 1, session)
+            assert "not verified" in await reader.execute(MESSAGE, session)
+        finally:
+            reader.close()
+            await client.aclose()
+    for case in ("metadata", "room", "identity", "multiple", "expired", "wrong-session", "sid"):
+        asyncio.run(go(case))
+
+
+def test_room_membership_change_cancels_and_never_returns_late_private_answer():
+    async def go():
+        entered, released = asyncio.Event(), asyncio.Event()
+        async def handler(req):
+            entered.set()
+            try:
+                await released.wait()
+            except asyncio.CancelledError:
+                # An uncooperative transport's late return must still be denied.
+                pass
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            reader.capture_final(MESSAGE, 1, session)
+            task = asyncio.create_task(reader.execute(MESSAGE, session))
+            await entered.wait()
+            room.remote_participants["new"] = object()
+            reader.membership_changed()
+            released.set()
+            assert "not verified" in await task
+            assert closed == [True]
+            room.remote_participants.pop("new")
+            reader.capture_final(MESSAGE, 2, session)
+            assert "not verified" in await reader.execute(MESSAGE, session)
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_no_action_legacy_route_redirect_retry_or_private_untyped_response():
+    async def go(status, metadata):
+        count = []
+        def handler(req):
+            count.append(req.url.path)
+            return httpx.Response(status, json={"reply": ANSWER, "metadata": metadata},
+                                  headers={"location":"http://other.invalid/api/chat"})
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            reader.capture_final(MESSAGE, 1, session)
+            assert ANSWER != await reader.execute(MESSAGE, session)
+            assert ANSWER != await reader.execute(MESSAGE, session)
+            assert count == ["/api/voice/chat"]
+        finally:
+            reader.close()
+            await client.aclose()
+    for status, metadata in [(307, {}), (401, {}), (200, {"action_authorized":True}),
+                             (200, {"read_only":True, "semantic_disposition":"action"})]:
+        asyncio.run(go(status, metadata))
+
+
+def test_new_final_and_expiry_cancel_without_reusing_old_result():
+    async def go(expire):
+        entered, released = asyncio.Event(), asyncio.Event()
+        async def handler(req):
+            entered.set()
+            try:
+                await released.wait()
+            except asyncio.CancelledError:
+                pass
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            reader.capture_final(MESSAGE, 1, session)
+            task = asyncio.create_task(reader.execute(MESSAGE, session))
+            await entered.wait()
+            if expire:
+                wall[0] += 300
+                await asyncio.sleep(0.25)
+            else:
+                reader.capture_final("different final", 2, session)
+            released.set()
+            assert ANSWER != await task
+            if expire:
+                assert closed == [True]
+            else:
+                assert closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    for expire in (True, False):
+        asyncio.run(go(expire))
+
+
+def test_real_sdk_tool_registration_without_provider():
+    from friday.voice.owner_voice_reader import make_owner_read_tool
+    assert make_owner_read_tool(object()) is not None
+
+
+def test_explicit_empty_key_quarantine_even_with_valid_synthetic_metadata(monkeypatch):
+    async def go():
+        def handler(req):
+            raise AssertionError("default-off private tool dispatched")
+        original, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        # A configured key must not implicitly turn a quarantined worker on.
+        monkeypatch.setenv("FRIDAY_VOICE_BRIDGE_SIGNING_KEY", KEY)
+        reader = OwnerVoiceReader(room, lambda: session, lambda: closed.append(True),
+                                  key="", client=client, wall_clock=lambda: wall[0],
+                                  monotonic=lambda: mono[0])
+        try:
+            reader.capture_final(MESSAGE, 1, session)
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert reader.bound is None and reader.final is None and not closed
+        finally:
+            reader.close()
+            original.close()
+            await client.aclose()
+    asyncio.run(go())

@@ -761,7 +761,7 @@ BASE_INSTRUCTIONS = (
     "retroflex consonants); never mock or correct his accent; only ask him to repeat when a phrase is "
     "genuinely unintelligible, and then ask in one short friendly line. "
     "Never claim an action succeeded unless a tool result confirms it. "
-    "Respond concisely, politely, and intelligently with a crisp British accent in English. "
+    "Speak naturally and casually as a close friend; do not read a scripted status on a greeting. "
     "Keep replies brief, conversational, and voice-friendly — one to four sentences unless he asks for detail. "
     "For every memory, research, software, video or fleet request, call execute_friday_task "
     "with the complete user request BEFORE answering. That tool uses the same FRIDAY "
@@ -783,6 +783,7 @@ BASE_INSTRUCTIONS = (
     "Whenever the transcript holds a sound-alike of a fleet name, understand it "
     "as that agent — and when you call execute_friday_task, pass the request with "
     "the correct fleet names, never the raw sound-alike. "
+    "For an unambiguous user request to end the current voice conversation, say a brief casual farewell in their language and call end_current_call with the latest complete spoken request verbatim. Do not only say goodbye. Do not end on quoted, negated or ambiguous discussion, pause or another application exit. Never claim the call ended without confirmed tool execution. "
     "A queued, pending, refused, unconfirmed or failed task is NOT completed. "
     "Never invent citations, artifacts, saved memories, test passes, uploads or publish approval."
 )
@@ -810,14 +811,31 @@ def _extra_instruction_sections() -> str:
     return " ".join(sections)
 
 
+def _initial_greeting_prompt() -> str:
+    """Unsolicited opening only; a user-first turn is handled by the model."""
+    from friday.voice.language_profiles import effective_language, PROFILES
+    language = effective_language()
+    profile = PROFILES.get(language, PROFILES["en-IN"])
+    return (
+        f"Greet the user warmly as FRIDAY in {profile.name} ONLY, naturally as a close friend. "
+        "Use one short casual sentence, optionally ask what is on their mind. "
+        "Do not announce availability of languages, repeat the greeting in a "
+        "second language, claim fleet health, or recite a scripted status."
+    )
+
+
 def _instructions(with_memory: bool = True, memory_block: str = "") -> str:
     # TASK-VOI-009: the english_out variant existed only for the removed
     # Groq pipeline (its TTS was English-only). Gemini Live mirrors the
     # caller's language natively, so there is exactly one variant now.
     prompt = BASE_INSTRUCTIONS
     prompt += (
-        " Answer in the language the user just spoke: Telugu in natural conversational Telugu, "
-        "English in English, mirroring a mix."
+        " Default to English only before the user chooses another language. "
+        "When the user clearly speaks Telugu, including unambiguous Romanized Telugu, "
+        "respond in natural Telugu; when they switch to English, reply in English. "
+        "Use one primary reply language, keeping necessary proper names and technical terms. "
+        "Never add another language or translation unless explicitly requested. "
+        "When language or meaning is unclear, ask a short clarifying question rather than guessing."
     )
     extra = _extra_instruction_sections()
     if extra:
@@ -841,13 +859,17 @@ def _unverified_call_instructions() -> str:
         "Use one primary reply language, keeping necessary proper names and technical terms. "
         "Never add another language or translation unless explicitly requested. "
         "When language or meaning is unclear, ask a short clarifying question rather than guessing. "
-        "This call cannot access private memories, live fleet or specialist results, "
-        "accounts, devices, research tools, or execute requests outside the current call. "
-        "Do not claim otherwise, invent results or guess current private facts. "
-        "If asked, briefly explain that this call has no verified owner access. "
-        "For an unambiguous goodbye, say a brief casual farewell in their language. "
-        "This worker cannot end the call by voice; if asked, say to use the current call's end control. "
-        "Never claim the call ended automatically."
+        "This call has no verified owner access unless the guarded specialist-read tool "
+        "accepts the latest exact finalized request from the actual verified participant. "
+        "For current specialist data only, call read_verified_owner_data with the latest "
+        "spoken request verbatim; never infer a result, identity, or permission. "
+        "Do not use it for general conversation, changes, private history, device control, "
+        "or memory writes. Never retry a denial automatically or claim actions succeeded. "
+        "For an unambiguous user request to end the current voice conversation, say a brief "
+        "casual farewell in their language and call end_current_call with the latest complete "
+        "spoken request verbatim. Do not only say goodbye. Do not end on quoted, negated or "
+        "ambiguous discussion, pause or another application exit. Never claim the call ended "
+        "without confirmed tool execution."
     )
 
 
@@ -2495,10 +2517,10 @@ async def _publish_user_transcript(
             topic=USER_TRANSCRIPT_TOPIC,
         )
         return True
-    except Exception:
+    except Exception as exc:
         logger.warning(
-            "VOICE user transcript publish failed (seq=%s final=%s)",
-            seq, is_final, exc_info=True,
+            "VOICE user transcript publish failed (seq=%s final=%s error_type=%s)",
+            seq, is_final, type(exc).__name__,
         )
         return False
 
@@ -3852,18 +3874,18 @@ async def entrypoint(ctx: JobContext):
         if bridge is None:
             logger.error(
                 "VOICE dropped-fragment recovery: no bridge handle "
-                "available; NOT dispatching %r", text[:120])
+                "available; NOT dispatching (chars=%d)", len(text))
             return
         try:
             result = await bridge.execute(text)
             logger.error(
-                "VOICE dropped-fragment recovery: dispatched %r as "
+                "VOICE dropped-fragment recovery: dispatched (chars=%d) as "
                 "its own bridge call; settled state=%s",
-                text[:120], result.get("state"))
-        except Exception:
-            logger.exception(
-                "VOICE dropped-fragment recovery: dispatch of %r "
-                "raised", text[:120])
+                len(text), result.get("state"))
+        except Exception as exc:
+            logger.error(
+                "VOICE dropped-fragment recovery: dispatch (chars=%d) "
+                "raised %s", len(text), type(exc).__name__)
 
     def _observe_dispatch(info: dict) -> None:
         _fragment_flight_started(
@@ -3911,11 +3933,11 @@ async def entrypoint(ctx: JobContext):
             )
         for suspect in _fragment_flush(fragment_watch):
             logger.error(
-                "VOICE dropped-fragment suspect: user final %r "
+                "VOICE dropped-fragment suspect: user final (chars=%d) "
                 "landed while bridge turn(s) %s were in flight and "
                 "the session ended before any bridge call followed "
                 "it; it was never dispatched",
-                (suspect.get("text") or "")[:200],
+                len(suspect.get("text") or ""),
                 ", ".join(suspect.get("during") or []) or "?",
             )
 
@@ -3945,6 +3967,12 @@ async def entrypoint(ctx: JobContext):
     # by a background probe failure.
     pinned: dict = {"kind": None, "key": None, "instructions": ""}
 
+    # Created after the room has connected; shared across session rebuilds.
+    from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool
+    from friday.voice.owner_voice_reader import OwnerVoiceReader, make_owner_read_tool
+    call_end = None
+    owner_reader = None
+
     async def _make_session(instr: str, artifacts: "dict | None" = None):
         """Build (not start) a Gemini Live AgentSession on the pin.
 
@@ -3967,10 +3995,18 @@ async def entrypoint(ctx: JobContext):
         greeting task's pending callbacks, so the gate cap stays
         wall-clock instead of build-time.
         """
+        nonlocal call_end
+        if call_end is None:
+            call_end = CurrentCallEnd(
+                ctx, lambda: live.get("session"),
+                lambda: turn.get("last_control_turn", ("", 0, 0.0, None)),
+            )
         artifacts = artifacts or {}
-        # Exact deployed worker has no verified-owner or current-call tool.
-        # Quarantine all external tools; do not promise callable end controls.
-        agent = Agent(instructions=instr, tools=[])
+        # No legacy bridge or cached results: the new per-job tool checks
+        # observed RTC participant + finalized speech at every invocation.
+        agent = Agent(instructions=instr,
+                      tools=[make_end_current_call_tool(call_end),
+                             make_owner_read_tool(owner_reader)])
         await asyncio.sleep(0)  # TASK-VOI-028: yield so the greeting task's gate timer can fire on wall-clock time while the build runs.
         model = artifacts.get("model")
         if model is None:
@@ -4015,6 +4051,21 @@ async def entrypoint(ctx: JobContext):
     except BaseException:
         _key_task.cancel()
         raise
+    # A private realtime session must stop on membership/metadata change,
+    # failed binding, or expiration. Disconnect the job's actual room only.
+    def _private_voice_disconnect():
+        asyncio.create_task(ctx.room.disconnect())
+
+    # Enable only after the corresponding authenticated API and dedicated
+    # signing-key configuration have been reviewed. Default is quarantined.
+    owner_key = None if os.getenv("FRIDAY_VOICE_SIGNED_READER_ENABLED") == "1" else ""
+    owner_reader = OwnerVoiceReader(ctx.room, lambda: live.get("session"),
+                                    _private_voice_disconnect, key=owner_key)
+
+    async def _private_voice_shutdown():
+        owner_reader.close()
+
+    ctx.add_shutdown_callback(_private_voice_shutdown)
     _t_connected = time.time()  # TASK-VOI-010: greeting-timing evidence base
     greet_timing["connected"] = _t_connected  # TASK-VOI-026
     # Heartbeat truth: a job that hangs anywhere below this line must never
@@ -4051,7 +4102,7 @@ async def entrypoint(ctx: JobContext):
                     _monitor_input_energy(track, input_watch)
                 )
         except Exception as exc:
-            logger.info("VOICE input-energy monitor not started: %s", exc)
+            logger.info("VOICE input-energy monitor not started: %s", type(exc).__name__)
 
     def _on_track_unsubscribed(track, publication, participant):
         sid = getattr(track, "sid", None) or getattr(publication, "sid", None)
@@ -4060,7 +4111,13 @@ async def entrypoint(ctx: JobContext):
             task.cancel()
 
     def _on_participant_connected(participant):
+        owner_reader.membership_changed()
         logger.info("VOICE participant_connected %s", participant.identity)
+
+    def _on_private_metadata_changed(*args):
+        owner_reader.membership_changed()
+
+    ctx.room.on("participant_metadata_changed", _on_private_metadata_changed)
 
     ctx.room.on("track_subscribed", _on_track_subscribed)
     ctx.room.on("track_unsubscribed", _on_track_unsubscribed)
@@ -4131,7 +4188,7 @@ async def entrypoint(ctx: JobContext):
         except Exception as exc:
             logger.warning(
                 "VOICE greeting readiness probe failed (%s); the "
-                "post-start greeting path applies its rules", exc,
+                "post-start greeting path applies its rules", type(exc).__name__,
             )
 
     # TASK-VOI-013: launch the greeting-readiness probe NOW — the
@@ -4323,9 +4380,11 @@ async def entrypoint(ctx: JobContext):
         @sess.on("user_input_transcribed")
         def _on_user_transcribed(ev):
             nonlocal user_transcript_publish_tail
+            if live.get("session") is not sess:
+                return
             logger.info(
-                "VOICE user_input_transcribed final=%s text=%r",
-                getattr(ev, "is_final", None), getattr(ev, "transcript", None),
+                "VOICE user_input_transcribed final=%s chars=%d",
+                getattr(ev, "is_final", None), len(getattr(ev, "transcript", "") or ""),
             )
             # TASK-VOI-016: any transcript event is proof the input
             # forward works (the dead-input trigger's negative
@@ -4341,6 +4400,12 @@ async def entrypoint(ctx: JobContext):
             _utt_seq = int(turn.get("user_utt_seq") or 0)
             _utt_text = getattr(ev, "transcript", "") or ""
             if _utt_text:
+                # The first nonempty partial is already conversation
+                # evidence. Do not speak an English opening over a
+                # Telugu (or other) user-first utterance while STT
+                # waits to finalize it.
+                if _utt_text.strip():
+                    greeting_state["user_spoke"] = True
                 user_transcript_publish_tail = asyncio.ensure_future(
                     _publish_user_transcript_in_order(
                         user_transcript_publish_tail, ctx.room, _utt_seq,
@@ -4349,22 +4414,25 @@ async def entrypoint(ctx: JobContext):
                 )
             if getattr(ev, "is_final", None):
                 turn["user_utt_seq"] = _utt_seq + 1
-                # TASK-VOI-014: the user has spoken — no greeting
-                # stack may fire from here on (defect D8).
-                greeting_state["user_spoke"] = True
                 # TASK-FRD-015: every final bumps the turn version the
                 # bridge fragment guard watches during its settle
                 # window (a bump = the user's turn was not over).
                 turn["user_final_seq"] = int(turn.get("user_final_seq") or 0) + 1
                 # TASK-VOI-012: the pending text is what the watchdog
                 # re-asks and what a rebuilt session is briefed with —
-                # store the fleet-term-corrected form (raw transcript
-                # stays in the log line above; a change is journaled).
+                # Store corrected text in memory, not in diagnostic logs.
                 raw_text = getattr(ev, "transcript", "") or ""
+                # Authority belongs to this exact session, not the shared
+                # recovery transcript. Keep the finalized evidence atomic.
+                turn["last_control_turn"] = (
+                    raw_text, turn["user_final_seq"], time.monotonic(), sess,
+                )
+                owner_reader.capture_final(raw_text, turn["user_final_seq"], sess)
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:
                     logger.info(
-                        "VOICE fleet-term correction: %r -> %r", raw_text, corrected
+                        "VOICE fleet-term correction applied (input_chars=%d output_chars=%d)",
+                        len(raw_text), len(corrected)
                     )
                 turn["pending_since"] = time.time()
                 turn["pending_text"] = corrected
@@ -4377,20 +4445,22 @@ async def entrypoint(ctx: JobContext):
                         fragment_watch, corrected, time.time()):
                     logger.error(
                         "VOICE dropped-fragment suspect: user final "
-                        "%r landed while bridge turn(s) %s were in "
+                        "(chars=%d) landed while bridge turn(s) %s were in "
                         "flight and no bridge call followed it; it "
                         "was never dispatched",
-                        (suspect.get("text") or "")[:200],
+                        len(suspect.get("text") or ""),
                         ", ".join(suspect.get("during") or []) or "?",
                     )
 
         @sess.on("conversation_item_added")
         def _on_item_added(ev):
+            if live.get("session") is not sess:
+                return
             item = getattr(ev, "item", None)
             logger.info(
-                "VOICE conversation_item_added role=%s text=%r",
+                "VOICE conversation_item_added role=%s chars=%d",
                 getattr(item, "role", None),
-                (getattr(item, "text_content", None) or "")[:400],
+                len(getattr(item, "text_content", None) or ""),
             )
             role = getattr(item, "role", None)
             text = (getattr(item, "text_content", None) or "")[:400]
@@ -4401,7 +4471,7 @@ async def entrypoint(ctx: JobContext):
                 if not (role == "user" and text.startswith("Greet the user warmly as FRIDAY")):
                     # TASK-VOI-012: a rebuilt session is briefed from
                     # this transcript — carry the corrected fleet names
-                    # (the raw item text stays in the log line above).
+                    # (only character counts are logged).
                     if role == "user":
                         # TASK-VOI-014: a real user item (the
                         # synthetic greeting prompt is excluded by
@@ -4424,6 +4494,8 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("agent_state_changed")
         def _on_state(ev):
+            if live.get("session") is not sess:
+                return
             if getattr(ev, "new_state", None) == "speaking":
                 turn["spoke"] = True
             if getattr(ev, "new_state", None) == "listening":
@@ -4439,7 +4511,7 @@ async def entrypoint(ctx: JobContext):
 
         @sess.on("error")
         def _on_error(ev):
-            logger.error("VOICE session error: %s", getattr(ev, "error", ev))
+            logger.error("VOICE session error type=%s", type(getattr(ev, "error", ev)).__name__)
             # TASK-VOI-004: record the error against the CURRENT
             # session only (a stale session's late error must not
             # poison a rebuilt one). The watchdog's session-death
@@ -4451,10 +4523,13 @@ async def entrypoint(ctx: JobContext):
                     "ts": time.time(),
                     "text": text,
                     "recoverable": recoverable,
+                    "error_type": type(getattr(ev, "error", ev)).__name__,
                 }
 
     async def _start(sess, ag) -> None:
         _wire_session(sess)
+        # A rebuilt session must hear a fresh final before any call-end tool.
+        turn.pop("last_control_turn", None)
         live["session"] = sess
         live["agent"] = ag
         await sess.start(
@@ -4535,14 +4610,11 @@ async def entrypoint(ctx: JobContext):
         - If the user has already spoken, NO greeting fires at all:
           the conversation has started; a greeting now would talk
           over the user's first request.
-        - The generated greeting is watched, not fire-and-forget: a
-          realtime model can accept generate_reply() and then drop
-          the audio (see the turn-dict note above), so the path waits
-          up to _GREETING_MODEL_WAIT_S for an assistant item or
-          agent speech (_greeting_delivered). Only when nothing
-          materializes does the WAV play — so the owner is never
-          left in silence — and only while the user still has not
-          spoken.
+        - An accepted generate_reply owns the opening even if delivery
+          cannot be observed within the watch deadline. A pending
+          model turn may still speak later, so the recorded fallback
+          is allowed only after a synchronous generation rejection,
+          while this session remains current and the user has not spoken.
         """
         if not greeting_enabled:
             return
@@ -4576,20 +4648,13 @@ async def entrypoint(ctx: JobContext):
         if greeting_state.get("user_spoke"):
             logger.info("VOICE greeting skipped: the user spoke first")
             return
+        if greeting_state["attempted"] or live.get("session") is not sess or live["closing"]:
+            return
 
-        # The generated greeting — the normal Live reply path, once
-        # the session is listening. The prompt is the warm-greeting
-        # prompt the old last-resort path used (same Telugu line, so
-        # the user still hears Telugu works).
-        _telugu_line = (
-            " Add one short Telugu line "
-            "(నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది) so the user knows Telugu works. "
-        )
-        _greeting_prompt = (
-            "Greet the user warmly as FRIDAY in one or two short sentences. "
-            "Say you are here and ready to listen without claiming fleet health, "
-            "then invite them to speak." + _telugu_line
-        )
+        # The user-first gate above owns language choice: when the user spoke
+        # first, the native conversation path responds in their language. An
+        # unsolicited opening is monolingual and follows the configured default.
+        _greeting_prompt = _initial_greeting_prompt()
         _baseline_ts = turn.get("last_assistant_ts") or 0.0
         _baseline_spoke = bool(turn.get("spoke"))
         greeting_state["attempted"] = True
@@ -4608,12 +4673,12 @@ async def entrypoint(ctx: JobContext):
             _requested = True
             logger.info("VOICE generated greeting requested")
         except Exception as exc:
-            logger.error("VOICE generated greeting request failed: %s", exc)
+            logger.error("VOICE generated greeting request failed: %s", type(exc).__name__)
         if _requested:
             # Watch for the greeting to materialize (bounded): an
             # assistant item or agent speech proves the model
-            # answered; silence past the cap means it dropped the
-            # greeting and the dead-air fallback applies.
+            # answered; silence past the cap does not prove that the
+            # accepted generation was cancelled.
             _deadline = time.time() + _GREETING_MODEL_WAIT_S
             while time.time() < _deadline:
                 if _greeting_delivered(turn, _baseline_ts, _baseline_spoke):
@@ -4622,21 +4687,22 @@ async def entrypoint(ctx: JobContext):
                 if greeting_state.get("user_spoke"):
                     logger.info("VOICE greeting watch stopped: the user spoke first")
                     return
+                if live.get("session") is not sess or live["closing"]:
+                    return
                 await asyncio.sleep(0.1)
             logger.error(
                 "VOICE generated greeting never materialized within %.1fs; "
-                "dead-air fallback applies (TASK-P18-02)",
+                "delivery unconfirmed; no overlapping recorded fallback",
                 _GREETING_MODEL_WAIT_S,
             )
+            return
 
-        # Dead-air fallback ONLY (TASK-P18-02): the model greeting
-        # never arrived, so the shipped recording speaks rather than
-        # leaving the owner in silence. Only when the user still has
-        # not spoken. A model that answers after the cap yields a
-        # rare double greeting (WAV, then the late model line) —
-        # accepted and journaled, never silent.
+        # Only a synchronous rejection permits the recorded fallback.
+        # No timeout can prove an accepted SDK generation is retired.
         if greeting_state.get("user_spoke"):
             logger.info("VOICE greeting skipped: the user spoke first")
+            return
+        if live.get("session") is not sess or live["closing"]:
             return
         if greet_timing.get("first_audio") is None:
             greet_timing["first_audio"] = time.time()  # TASK-VOI-026
@@ -4707,7 +4773,7 @@ async def entrypoint(ctx: JobContext):
                 if asyncio.iscoroutine(result):
                     await asyncio.wait_for(result, timeout=15.0)
         except Exception as exc:
-            logger.warning("VOICE %s: session close failed: %s", why, exc)
+            logger.warning("VOICE %s: session close failed: %s", why, type(exc).__name__)
 
     async def _attempt_rung(kind: str, pending_text: str, prove_s: float):
         """One recovery-ladder rung (TASK-VOI-004): close the current
@@ -4740,7 +4806,7 @@ async def entrypoint(ctx: JobContext):
         except Exception as exc:
             text = f"{type(exc).__name__}: {exc}"
             cls = "provider" if _classify_provider_failure(text) else "setup"
-            return False, f"{kind} session start failed ({cls}): {text[:200]}"
+            return False, f"{kind} session start failed ({cls}): {type(exc).__name__}"
         reask_ts = time.time()
         # TASK-VOI-017 (F1): this session's prove baseline — a
         # transcript counts only if it lands in THIS session's life
@@ -4752,12 +4818,11 @@ async def entrypoint(ctx: JobContext):
             try:
                 sess.generate_reply(user_input=pending_text)
                 logger.info(
-                    "VOICE recovery ladder: re-asked the pending turn %r on the %s session",
-                    pending_text[:80], kind,
+                    "VOICE recovery ladder: re-asked the pending turn (chars=%d) on the %s session",
+                    len(pending_text), kind,
                 )
             except Exception as exc:
-                text = f"{type(exc).__name__}: {exc}"
-                return False, f"{kind} re-ask failed: {text[:200]}"
+                return False, f"{kind} re-ask failed: {type(exc).__name__}"
             deadline = time.time() + prove_s
         else:
             # No turn pending (the session died between turns, or
@@ -4779,7 +4844,7 @@ async def entrypoint(ctx: JobContext):
                 ):
                     return False, (
                         f"{kind} died on a provider failure: "
-                        f"{str(err.get('text'))[:240]}"
+                        f"{err.get('error_type', 'unknown')}"
                     )
             heard_ts = input_watch.get("last_transcript_ts")
             transcript_landed = bool(
@@ -4844,6 +4909,11 @@ async def entrypoint(ctx: JobContext):
             )
 
     async def _recover(pending_text: str) -> None:
+        # Never copy private result context into a new provider session:
+        # the owner must reconnect and obtain a new proof after failure.
+        if owner_reader.bound is not None:
+            owner_reader.invalidate()
+            return
         """Run the TASK-VOI-004 ladder once for one wedged/dead turn."""
         live["recovering"] = True
         live["recoveries"] = int(live.get("recoveries") or 0) + 1
@@ -5121,7 +5191,7 @@ async def entrypoint(ctx: JobContext):
                 except Exception as exc:
                     logger.warning(
                         "VOICE delivery watch: nudge failed for "
-                        "turn=%s: %s", record.get("turn_id"), exc,
+                        "turn=%s: %s", record.get("turn_id"), type(exc).__name__,
                     )
             if (
                 action == "fire"
@@ -5182,7 +5252,7 @@ async def entrypoint(ctx: JobContext):
         while not live["closing"]:
             await asyncio.sleep(5.0)
             try:
-                if live["closing"] or live.get("recovering"):
+                if live["closing"] or live.get("recovering") or call_end.pending:
                     continue
                 # TASK-FRD-012: delivery watch — late brain results are
                 # delivered into the session and settled results the
@@ -5191,7 +5261,7 @@ async def entrypoint(ctx: JobContext):
                 try:
                     _delivery_watch_step()
                 except Exception as exc:
-                    logger.warning("VOICE delivery watch error: %s", exc)
+                    logger.warning("VOICE delivery watch error: %s", type(exc).__name__)
                 # TASK-VOI-012 dropped-turn guard: a final transcript
                 # pending while the agent sits back in "listening" is
                 # a turn no existing trigger covers — the wedge check
@@ -5213,14 +5283,14 @@ async def entrypoint(ctx: JobContext):
                             "VOICE turn guard (TASK-VOI-012): final transcript pending "
                             "%.0fs with the agent back in 'listening' and no assistant "
                             "reply — the turn was dropped (spoken during playback?); "
-                            "re-asking once on the live session: %r",
+                            "re-asking once on the live session (chars=%d)",
                             time.time() - float(turn.get("pending_since") or time.time()),
-                            pending_text[:80],
+                            len(pending_text),
                         )
                         try:
                             sess.generate_reply(user_input=pending_text)
                         except Exception as exc:
-                            logger.warning("VOICE turn guard re-ask failed: %s", exc)
+                            logger.warning("VOICE turn guard re-ask failed: %s", type(exc).__name__)
                     continue
                 wedged = _turn_wedged(turn, time.time())
                 err = live.get("session_error")
@@ -5306,11 +5376,11 @@ async def entrypoint(ctx: JobContext):
                 elif wedged:
                     logger.error(
                         "VOICE turn watchdog: no completed reply for %.0fs in state %s "
-                        "(pending %r); running the recovery ladder on pinned provider %s "
+                        "(pending_chars=%d); running the recovery ladder on pinned provider %s "
                         "with conversation context, no re-greeting",
                         time.time() - float(turn.get("pending_since") or time.time()),
                         turn.get("state"),
-                        pending_text[:80],
+                        len(pending_text),
                         live["provider_name"],
                     )
                 else:
@@ -5318,7 +5388,7 @@ async def entrypoint(ctx: JobContext):
                         "VOICE session watchdog: the live session died on a provider "
                         "failure (%s); running the recovery ladder with conversation "
                         "context, no re-greeting",
-                        str((err or {}).get("text"))[:200],
+                        (err or {}).get("error_type", "unknown"),
                     )
                 # Consume the trigger before the ladder runs: the old
                 # wedge must not re-fire while rungs are in flight, and
@@ -5346,7 +5416,7 @@ async def entrypoint(ctx: JobContext):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.warning("VOICE turn watchdog error: %s", exc)
+                logger.warning("VOICE turn watchdog error: %s", type(exc).__name__)
         # The loop only exits when the session is closing: journal
         # whatever the watch still holds before the job ends (the
         # session-close path flushes first; this is the backstop,
@@ -5368,6 +5438,7 @@ async def entrypoint(ctx: JobContext):
             # Mark closing FIRST so the watchdog stops even when there is
             # no live session left to close (TASK-VOI-003).
             live["closing"] = True
+            owner_reader.close()
             # Journal the watch's pending records + fragment suspects
             # BEFORE the watchdog task is cancelled below — a record
             # still pending at session end must not vanish silently.
@@ -5397,10 +5468,11 @@ async def entrypoint(ctx: JobContext):
                     await result
             logger.info("VOICE session closed: last human left the room")
         except Exception as exc:
-            logger.warning("VOICE session close on empty room failed: %s", exc)
+            logger.warning("VOICE session close on empty room failed: %s", type(exc).__name__)
 
     @ctx.room.on("participant_disconnected")
     def _on_human_left(participant):
+        owner_reader.membership_changed()
         logger.info("VOICE participant_disconnected %s", participant.identity)
         try:
             # The only humans on this deployment are owner-* identities (the
