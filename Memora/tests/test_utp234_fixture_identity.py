@@ -80,3 +80,9 @@ def test_m16_exact_memory_key():
     result = dispatcher.dispatch(presented_binding=dict(APPROVED),
                                  memory_key=" key ", memory_value="value")
     assert result["receipt"]["memory_key"] == " key "
+
+
+def test_m16_lowercase_approved_binding():
+    import pytest
+    with pytest.raises(ValueError):
+        FixtureMemoryDispatcher({**APPROVED, "service_name": "Fixture-Memora"})
