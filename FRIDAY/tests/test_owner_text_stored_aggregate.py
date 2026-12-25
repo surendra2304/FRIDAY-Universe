@@ -305,8 +305,8 @@ async def test_concurrent_guest_cannot_inherit_owner_aggregate_catalogue_or_slot
     def request(headers,question):
         return TestClient(server.app,client=("127.0.0.1",50000)).post("/api/chat",headers=headers,json={"message":question})
     own,guest=await asyncio.gather(
-        asyncio.to_thread(request,h.headers,"What is the latest stored aggregate balance?"),
-        asyncio.to_thread(request,{},"What is the latest stored aggregate balance?"),
+        asyncio.to_thread(request,h.headers,"What is the latest Stratex stored aggregate balance?"),
+        asyncio.to_thread(request,{},"What is the latest Stratex stored aggregate balance?"),
     )
     assert own.status_code==200 and own.json()["metadata"]["success"] is True
     assert "125.5" in own.text and "125.5" not in guest.text
