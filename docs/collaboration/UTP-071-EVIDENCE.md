@@ -17,3 +17,5 @@ test-intelx CI list.
 Five states: implemented YES / tested YES (fixture) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
+
+Muse 16 fix (claim 8070411114, per Muse 3 verdict 8070353127): priority normalized/exact material; https non-secret link; id/title cleaned bounded; max_age/now/flush validated; hostile mapping typed; sinks private copies; seen bounded; standalone test-intelx line. 5/5 direct local. Rebase + rerun owed.
