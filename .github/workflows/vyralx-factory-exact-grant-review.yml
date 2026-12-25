@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - dot/vyralx-factory-exact-grant-review-20261225
+      - dot/vyralx-factory-grant-commit-boundary-20261225
     paths:
       - VyralX/app/services/shorts_live_path.py
       - VyralX/tests/test_vyr077_clip_render_ffmpeg.py

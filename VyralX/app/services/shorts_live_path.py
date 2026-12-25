@@ -34,7 +34,7 @@ import os
 import stat
 import tempfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from app.config import get_settings
 from app.services import captions, renderer, shorts_factory, shorts_generator
@@ -307,7 +307,10 @@ def _file_receipt(path: Path) -> dict[str, Any]:
     return {"sha256": digest, "bytes": identity[2]}
 
 
-def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, render_root: Path) -> None:
+def _commit_review_files(
+    staged: tuple[Path, ...], final: tuple[Path, ...], *, render_root: Path,
+    validate_grant: Callable[[], None] | None = None,
+) -> None:
     """No-clobber installation with the review receipt linked last.
 
     Failed attempts remove only links this attempt created, preserving
@@ -336,6 +339,10 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
             os.close(directory)
             directory = child
         for source, target in zip(staged, final):
+            # The review receipt is last. A valid grant at render completion
+            # is not continuing authority during later hash/fsync work.
+            if target == final[-1] and validate_grant is not None:
+                validate_grant()
             with _open_parent_nofollow(source) as source_dir:
                 original = os.stat(source.name, dir_fd=source_dir, follow_symlinks=False)
                 if not stat.S_ISREG(original.st_mode):
@@ -351,6 +358,11 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
             if (actual.st_dev, actual.st_ino) != (named.st_dev, named.st_ino):
                 raise ValueError("review destination directory changed")
         os.fsync(directory)
+        if validate_grant is not None:
+            # Recheck after persistence while attempt-owned rollback is still
+            # possible. This proves only the observed review boundary, not
+            # continuing authorization or publication approval.
+            validate_grant()
     except BaseException:
         for name, device, inode in reversed(installed):
             try:
@@ -359,6 +371,10 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
                     os.unlink(name, dir_fd=directory)
             except OSError:
                 pass
+        try:
+            os.fsync(directory)
+        except OSError:
+            pass
         raise
     finally:
         os.close(directory)
@@ -496,8 +512,10 @@ def execute_render_plan(
                     raise ValueError("renderer returned a different artifact")
                 # A review render may take minutes. Do not issue a receipt if
                 # the owner revoked or replaced the exact source/bed grant meanwhile.
-                if _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings) != pair:
-                    raise ValueError("owner-approved source or music authorization changed during render")
+                def validate_grant():
+                    if _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings) != pair:
+                        raise ValueError("owner-approved source or music authorization changed during local review")
+                validate_grant()
                 artifact = _file_receipt(staged_video)
                 receipt = {
                     "version": 2,
@@ -520,7 +538,7 @@ def execute_render_plan(
                 _commit_review_files(
                     (staged_srt, staged_ass, staged_video, staged_receipt),
                     (subtitle_file, ass_file, destination, receipt_file),
-                    render_root=render_root,
+                    render_root=render_root, validate_grant=validate_grant,
                 )
     except (OSError, ValueError, RuntimeError, TypeError) as exc:
         raise LivePathError("authorized local export failed; no review receipt issued") from exc
