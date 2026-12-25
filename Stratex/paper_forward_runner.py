@@ -123,7 +123,7 @@ FROZEN_MIN_TRADES = 30
 
 from data_client import MarketDataClient
 from features import add_features
-from atomic_io import atomic_write_json, load_json_state, locked_path, read_jsonl
+from atomic_io import StateFileError, atomic_write_json, load_json_state, locked_path, read_jsonl
 from logger import get_logger
 from market_data_quality import UNUSABLE, sanitize_ohlcv
 from paper_engine.experiment_config import (
@@ -245,7 +245,12 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
         exp_path = os.path.join(EXPERIMENT_DIR, f"{exp_id}.json")
         if os.path.exists(exp_path):
             cfg = FrozenExperimentConfig.load(exp_id, EXPERIMENT_DIR)
+            if cfg.experiment_id != exp_id:
+                raise StateFileError("Frozen experiment identity does not match the recovery pointer.")
             if cfg.status == "RUNNING":
+                if (not isinstance(git_sha, str) or not git_sha.strip() or git_sha == "UNKNOWN"
+                        or not isinstance(cfg.git_sha, str) or not cfg.git_sha.strip() or cfg.git_sha == "UNKNOWN"):
+                    raise StateFileError("Frozen experiment revision cannot be verified for recovery.")
                 if cfg.git_sha == git_sha:
                     logger.info(f"RESUMED experiment: {cfg.experiment_id[:8]} (started {cfg.started_at})")
                     return cfg
@@ -906,6 +911,11 @@ def evaluate_paper_classification_gate(
         return blocked("Classification blocked: explicit closed-trade reconciliation chronology unavailable.")
     if signals is None or set(signals) != ids:
         return blocked("Classification blocked: explicit closed-trade signal identity unavailable.")
+    planned_days = getattr(cfg, "planned_duration_days", None)
+    min_trades = getattr(cfg, "min_required_trades", None)
+    if (type(planned_days) is not int or planned_days < FROZEN_PLANNED_DAYS
+            or type(min_trades) is not int or min_trades < FROZEN_MIN_TRADES):
+        return blocked("Classification blocked: frozen duration or minimum trade threshold is invalid or below the registered minimum.")
     started = getattr(cfg, "started_at", None)
     if (not classification_timestamp_is_valid(started)
             or not classification_timestamp_is_valid(observed)
