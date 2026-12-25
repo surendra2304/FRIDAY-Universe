@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import time
 import uuid
 from contextlib import aclosing
@@ -9,7 +10,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator
 
 from app.core.orchestrator import OrchestrationRequest, orchestrator
 from app.core.security import verify_friday_api_key
@@ -89,6 +90,25 @@ class FridayRequest(BaseModel):
         description="Explicitly opt in to generated response caching only for public, context-free requests",
     )
     fast_lane: bool = Field(default=True, description="Enforce ultra-fast single-specialist dispatch (< 500ms SLA)")
+
+
+class FridayStreamRequest(FridayRequest):
+    """Stream-only limits; preserve existing ask and debate input contracts."""
+
+    @field_validator("max_latency", "max_budget", mode="before")
+    @classmethod
+    def finite_stream_limit(cls, value: Any, info: ValidationInfo) -> float | None:
+        if value is None:
+            return None
+        if type(value) not in (int, float):
+            raise ValueError("stream limit must be a finite number")
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("stream limit must be a finite number") from None
+        if not math.isfinite(number) or number < 0 or (info.field_name == "max_latency" and number == 0):
+            raise ValueError("stream latency must be positive and budget nonnegative")
+        return number
 
 
 class FridayResponse(BaseModel):
@@ -477,12 +497,13 @@ async def friday_debate(request: FridayRequest) -> FridayResponse:
 
 
 @friday_router.post("/stream")
-async def friday_stream(request: FridayRequest) -> StreamingResponse:
+async def friday_stream(request: FridayStreamRequest) -> StreamingResponse:
     """Text-only SSE transport, never a verified operational evidence source."""
     if not request.question.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
     task_id = generate_task_id()
+    deadline = time.monotonic() + request.max_latency if request.max_latency is not None else None
 
     def event(payload: dict) -> str:
         return f"data: {json.dumps(payload)}\n\n"
@@ -498,6 +519,14 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
                 "code": "evidence_unavailable" if request.require_evidence else "context_unsupported",
                 "done": True, "partial": False, "task_id": task_id,
                 "evidence_class": "unavailable", "answer_status": "unavailable",
+            })
+            return
+
+        if request.max_budget is not None:
+            yield event({
+                "error": "A hard cost budget cannot be enforced on this stream.",
+                "code": "budget_unsupported", "done": True, "partial": False,
+                "task_id": task_id, "evidence_class": "unavailable", "answer_status": "unavailable",
             })
             return
 
@@ -525,6 +554,7 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
                 ),
                 model=model,
                 temperature=0.3,
+                deadline_monotonic=deadline,
             )
             # The gateway yields strings, not attributable finish/usage receipts.
             # Never write generated stream text to the ask response cache.
