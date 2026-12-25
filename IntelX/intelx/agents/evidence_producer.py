@@ -104,22 +104,22 @@ def attribute_evidence(record: Mapping[str, Any],
 
 def attribute_batch(records: Iterable[Mapping[str, Any]],
                     permitted_writers: Mapping[str, Collection[str]]):
-    if isinstance(records, (str, bytes, Mapping)) or records is None:
+    if not isinstance(records, (list, tuple)):
         records = [records]
-    try:
-        records = list(records)
-    except TypeError:
-        records = [records]
-    records = [r if isinstance(r, Mapping) else {} for r in records]
+    records = list(records)[:1000]
+    records = [r if type(r) is dict else {} for r in records]
     producers_by_id: dict[Any, set] = {}
     for record in records:
         eid = record.get("evidence_id")
         if eid is None:
             eid = record.get("id")
         candidates = [record.get("declared_producer"), record.get("producer")]
-        for extra in record.get("declarations") or ():
+        _decls = record.get("declarations")
+        if not isinstance(_decls, (list, tuple)):
+            _decls = ()
+        for extra in _decls[:100]:
             candidates.append(
-                extra.get("producer") if isinstance(extra, Mapping) else extra)
+                extra.get("producer") if type(extra) is dict else extra)
         if isinstance(eid, str):
             eid = eid.strip()
         try:
