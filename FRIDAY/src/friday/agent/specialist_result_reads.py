@@ -649,6 +649,7 @@ async def _futuris(client, base, headers):
             rst = "unresolved"
     elif lifecycle == "expired" and rst == "pending":
         raise ReadError("stored expired forecast cannot be pending")
+    ambiguous_resolution = (rst == "recorded" and resolution.get("resolution_method") == "ambiguous")
     resolved_at = None
     observed = None
     if rst == "recorded":
@@ -664,6 +665,9 @@ async def _futuris(client, base, headers):
         resolved_at = _stored_observation_time(resolution.get("resolved_at"))
         if resolved_at < as_of:
             raise ReadError("resolution predates forecast observation")
+    if est == "recorded" and ambiguous_resolution:
+        # A purported numeric score cannot certify an ambiguous outcome.
+        est = "inconsistent"
     if est == "recorded":
         if evaluation.get("forecast_id") != ident:
             raise ReadError("evaluation belongs to a different forecast")
@@ -683,7 +687,9 @@ async def _futuris(client, base, headers):
              f"Stored lifecycle status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
              f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",
              f"Resolution: {rst}."]
-    if rst == "recorded":
+    if ambiguous_resolution:
+        lines.append("Stored resolution method is ambiguous; numeric and event ground truth are not established.")
+    elif rst == "recorded":
         lines.append(f"Recorded outcome: {_display_value(resolution.get('observed_value'))}; event occurred: {_display_value(resolution.get('event_occurred'))}; resolved at {_display_value(resolution.get('resolved_at'))}.")
     lines.append(f"Forecast horizon: {horizon} seconds; expires at {expires_at.isoformat()}.")
     if elapsed:
@@ -694,7 +700,7 @@ async def _futuris(client, base, headers):
     if est == "recorded":
         lines.append(f"Absolute error: {_display_value(evaluation.get('abs_error'))}; interval hit: {_display_value(evaluation.get('interval_hit'))}; score evidence class: {_display_value(evaluation.get('evidence_class'))}.")
     lines.append("Stored prediction only. No forecast was created and this is not authorization for an action.")
-    if rst in {"missing", "inconsistent"} or est == "inconsistent":
+    if ambiguous_resolution or rst in {"missing", "inconsistent"} or est == "inconsistent":
         if rst in {"missing", "inconsistent"}:
             lines.append("Resolution evidence is unavailable or inconsistent; no recorded outcome is asserted.")
         if est == "inconsistent":
