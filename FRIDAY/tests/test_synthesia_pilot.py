@@ -19,6 +19,12 @@ sys.modules[spec.name] = p
 spec.loader.exec_module(p)
 
 
+@pytest.fixture(autouse=True)
+def isolated_process_guard(monkeypatch):
+    import threading
+    monkeypatch.setattr(p, "_CLEANUP_UNVERIFIED", threading.Event())
+
+
 @pytest.fixture
 def config():
     return p.PilotConfig("av_fixture", "dummy_synthesia", "abcdefghijklmnopqrstuvwxyz0123456789",
@@ -116,6 +122,7 @@ class Fixture:
     def __init__(self, config, case):
         self.order = []
         self.case = case
+        self.disconnect_signal = asyncio.Event()
         room, identity, ticket = tickets(config, int(time.time()))
         self.identity = identity
         self.owner = NS(identity=identity, sid="owner_sid")
@@ -145,6 +152,9 @@ class Fixture:
     async def start_avatar(self, session, **kwargs):
         assert session is self.session
         self.order.append("avatar_start")
+        if self.case == "stop_during_start":
+            self.room.emit("participant_disconnected", self.owner)
+            await self.disconnect_signal.wait()
         if self.case == "failed_start":
             raise RuntimeError("fake provider failure")
         if self.case == "unexpected_join":
@@ -161,10 +171,13 @@ class Fixture:
         self.room.emit("participant_disconnected", self.owner)
     async def close_avatar(self):
         self.order.append("avatar_close")
+        if self.case == "cleanup_failed":
+            raise RuntimeError("synthetic close uncertainty")
     async def close_session(self):
         self.order.append("session_close")
     async def disconnect(self):
         self.order.append("disconnect")
+        self.disconnect_signal.set()
 
 
 @pytest.mark.parametrize("case", ["normal", "failed_start", "unexpected_join", "bad_ticket", "unexpected_initial"])
@@ -208,3 +221,42 @@ def test_configured_livekit_secure_url_normalized_to_browser_contract(config, ur
     loaded = p.PilotConfig.from_env(env)
     assert loaded.livekit_url == "wss://example.invalid"
     assert p.issue_local_join(loaded, explicit_operator_consent=True)["url"] == loaded.livekit_url
+
+
+def test_owner_stop_during_paid_start_disconnects_before_waiting_on_remote(config):
+    f = Fixture(config, "stop_during_start")
+    async def exercise():
+        with pytest.raises(p.PilotDenied, match="stopped during avatar startup"):
+            await asyncio.wait_for(p.run_admitted_pilot(f.ctx,config,
+                registry=p.AdmissionRegistry(), session_factory=f.factory,
+                avatar_factory=f.avatar_factory), timeout=1)
+    asyncio.run(exercise())
+    assert f.order[:5] == ["connect","new_session","new_avatar","avatar_start","disconnect"]
+    assert "session_start" not in f.order
+    assert f.order[-3:] == ["avatar_close","session_close","disconnect"]
+    assert p._CLEANUP_UNVERIFIED.is_set()
+
+
+@pytest.mark.parametrize("case", ["cleanup_failed", "failed_start"])
+def test_unverified_prior_completion_fences_fresh_pilot_admission(config, case):
+    f = Fixture(config, case)
+    with pytest.raises((p.PilotDenied,RuntimeError)):
+        asyncio.run(p.run_admitted_pilot(f.ctx,config,registry=p.AdmissionRegistry(),
+            session_factory=f.factory,avatar_factory=f.avatar_factory))
+    assert p._CLEANUP_UNVERIFIED.is_set()
+    assert f.order[-3:] == ["avatar_close","session_close","disconnect"]
+    fresh = Fixture(config, "normal")
+    with pytest.raises(p.PilotDenied, match="Prior pilot completion unverified"):
+        asyncio.run(p.run_admitted_pilot(fresh.ctx,config,registry=p.AdmissionRegistry(),
+            session_factory=fresh.factory,avatar_factory=fresh.avatar_factory))
+    assert fresh.order == []
+    assert not p._ACTIVE_LOCK.locked()
+
+
+def test_confirmed_clean_completion_allows_fresh_pilot_admission(config):
+    registry = p.AdmissionRegistry()
+    for _ in range(2):
+        f = Fixture(config,"normal")
+        assert asyncio.run(p.run_admitted_pilot(f.ctx,config,registry=registry,
+            session_factory=f.factory,avatar_factory=f.avatar_factory)) == "ended"
+        assert not p._CLEANUP_UNVERIFIED.is_set()

@@ -41,6 +41,7 @@ _PROMPT = (
     "an AI avatar if asked and never impersonate a human."
 )
 _ACTIVE_LOCK = threading.Lock()
+_CLEANUP_UNVERIFIED = threading.Event()
 
 
 class PilotDenied(RuntimeError):
@@ -208,22 +209,47 @@ def _session_factory(config: PilotConfig):
 
 async def _close(resource, name):
     if resource is None:
-        return
+        return True
     try:
         await asyncio.wait_for(resource.aclose(), timeout=5)
+        return True
     except Exception:
         LOG.warning("Avatar pilot cleanup unavailable: %s", name)
+        return False
 
 
-async def start_avatar_then_session(avatar, session, agent, room, config, *, owner_identity, may_start=lambda: True):
+async def start_avatar_then_session(avatar, session, agent, room, config, *, owner_identity, may_start=lambda: True, stop_event=None):
     """Reviewed seam for FRIDAY _start: attach before AgentSession.start.
 
     Never skip waiting for the avatar to join, since async init failure on
     new plugin versions can leave audio silent. No automatic paid retries.
     """
-    await asyncio.wait_for(avatar.start(session, room=room,
+    startup = asyncio.create_task(asyncio.wait_for(avatar.start(session, room=room,
         livekit_url=config.livekit_url, livekit_api_key=config.livekit_key,
-        livekit_api_secret=config.livekit_secret), timeout=65)
+        livekit_api_secret=config.livekit_secret), timeout=65))
+    watcher = asyncio.create_task(stop_event.wait()) if stop_event is not None else None
+    try:
+        if watcher is not None:
+            await asyncio.wait({startup, watcher}, return_when=asyncio.FIRST_COMPLETED)
+            if watcher.done() and not startup.done():
+                # Owner left during chargeable startup. Close the local room
+                # promptly; do not cancel/retry the remote request blindly.
+                # The SDK may still be resolving a session creation. Await its
+                # existing bound before cleanup; the caller fences new work.
+                try:
+                    await asyncio.wait_for(room.disconnect(), timeout=5)
+                except Exception:
+                    LOG.warning("Avatar pilot room close unverified during startup")
+                await startup
+                raise PilotDenied("Pilot stopped during avatar startup")
+        await startup
+    finally:
+        if watcher is not None:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
+        if not startup.done():
+            startup.cancel()
+            await asyncio.gather(startup, return_exceptions=True)
     if not may_start():
         raise PilotDenied("Pilot admission changed during avatar startup")
     from livekit.agents.voice.room_io import RoomInputOptions
@@ -241,8 +267,16 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
         raise PilotDenied("Avatar pilot disabled")
     if not _ACTIVE_LOCK.acquire(blocking=False):
         raise PilotDenied("Pilot already active")
+    if _CLEANUP_UNVERIFIED.is_set():
+        _ACTIVE_LOCK.release()
+        raise PilotDenied("Prior pilot completion unverified; reconcile before restart")
     avatar = session = None
     attempted_connect = False
+    startup_attempted = False
+    startup_completed = False
+    cleanup_ok = True
+    resources_closed = False
+    room_closed = False
     stop = asyncio.Event()
     try:
         room_name = ctx.job.room.name
@@ -285,8 +319,11 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
         def _avatar_end(*_):
             stop.set()
 
+        startup_attempted = True
         await start_avatar_then_session(avatar, session, agent, ctx.room, config,
-            owner_identity=identity, may_start=lambda: not stop.is_set() and set(ctx.room.remote_participants) == {identity, AVATAR_IDENTITY})
+            owner_identity=identity, stop_event=stop,
+            may_start=lambda: not stop.is_set() and set(ctx.room.remote_participants) == {identity, AVATAR_IDENTITY})
+        startup_completed = True
         if stop.is_set():
             return "ended"
         # User speaks first; this avoids imposing bilingual canned greetings.
@@ -301,17 +338,25 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
         # Release output routing before closing session and then room.
         try:
             try:
-                await _close(avatar, "avatar")
+                cleanup_ok = await _close(avatar, "avatar") and cleanup_ok
             finally:
-                await _close(session, "agent session")
+                cleanup_ok = await _close(session, "agent session") and cleanup_ok
+            resources_closed = True
         finally:
             try:
                 if attempted_connect:
                     await asyncio.wait_for(ctx.room.disconnect(), timeout=5)
+                room_closed = True
             except Exception:
+                cleanup_ok = False
                 LOG.warning("Avatar pilot room close unverified")
             finally:
+                if not (cleanup_ok and resources_closed and room_closed) or (startup_attempted and not startup_completed):
+                    _CLEANUP_UNVERIFIED.set()
+                    LOG.warning("Avatar pilot admission closed: prior completion unverified")
                 _ACTIVE_LOCK.release()
+        if not cleanup_ok:
+            raise PilotDenied("Pilot cleanup unverified; reconcile before restart")
 
 
 async def entrypoint(ctx):
