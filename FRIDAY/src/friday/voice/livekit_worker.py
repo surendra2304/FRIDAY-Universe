@@ -3991,7 +3991,9 @@ async def entrypoint(ctx: JobContext):
             call_end = CurrentCallEnd(
                 ctx, lambda: live.get("session"),
                 lambda: turn.get("last_control_turn", ("", 0, 0.0, None)),
+                revoke_private=lambda sess: owner_reader.revoke_current_end(sess),
             )
+            live["call_end"] = call_end
         artifacts = artifacts or {}
         # No legacy bridge or cached results: the new per-job tool checks
         # observed RTC participant + finalized speech at every invocation.
@@ -4396,6 +4398,7 @@ async def entrypoint(ctx: JobContext):
         """
 
         user_transcript_publish_tail = None
+        finalized_control_items = {}
 
         @sess.on("user_input_transcribed")
         def _on_user_transcribed(ev):
@@ -4419,6 +4422,13 @@ async def entrypoint(ctx: JobContext):
             # _publish_user_transcript).
             _utt_seq = int(turn.get("user_utt_seq") or 0)
             _utt_text = getattr(ev, "transcript", "") or ""
+            _item_id = getattr(ev, "item_id", None)
+            # A new interim after an earlier final may be "wait". Invalidate
+            # call-end authority before it can delete the room. A delayed
+            # interim for an already finalized SDK item is not a new turn.
+            if (not getattr(ev, "is_final", None) and _utt_text.strip()
+                    and (not isinstance(_item_id, str) or _item_id not in finalized_control_items)):
+                turn.pop("last_control_turn", None)
             if _utt_text:
                 # The first nonempty partial is already conversation
                 # evidence. Do not speak an English opening over a
@@ -4444,9 +4454,22 @@ async def entrypoint(ctx: JobContext):
                 raw_text = getattr(ev, "transcript", "") or ""
                 # Authority belongs to this exact session, not the shared
                 # recovery transcript. Keep the finalized evidence atomic.
-                turn["last_control_turn"] = (
-                    raw_text, turn["user_final_seq"], time.monotonic(), sess,
-                )
+                prior_control = finalized_control_items.get(_item_id) if isinstance(_item_id, str) and _item_id else None
+                if prior_control is None:
+                    if isinstance(_item_id, str) and _item_id:
+                        finalized_control_items[_item_id] = raw_text
+                        while len(finalized_control_items) > 128:
+                            finalized_control_items.pop(next(iter(finalized_control_items)))
+                    turn["last_control_turn"] = (
+                        raw_text, turn["user_final_seq"], time.monotonic(), sess,
+                    )
+                    controller = live.get("call_end")
+                    if controller is not None:
+                        controller.observe_final(sess, raw_text)
+                elif prior_control != raw_text:
+                    # Conflicting finals for one SDK utterance cannot authorize
+                    # an end; exact repeated finals leave the initial authority.
+                    turn.pop("last_control_turn", None)
                 owner_reader.capture_final(raw_text, turn["user_final_seq"], sess)
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:

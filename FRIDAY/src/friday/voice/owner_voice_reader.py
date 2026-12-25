@@ -169,6 +169,47 @@ class OwnerVoiceReader:
                 self.inflight.cancel()
             self.inflight = None
 
+    async def revoke_current_end(self, session):
+        """Best-effort one-use revoke of this actual private voice binding only.
+
+        Public rooms have no issuer session. This is not a generic action
+        token, and an uncertain revocation never prevents an explicit hangup.
+        """
+        if not isinstance(self.room_name, str) or not self.room_name.startswith("friday-owner-"):
+            return None
+        if session is not self.get_session() or self.invalidated:
+            return False
+        try:
+            observed = self._observed()
+            if self.bound != observed:
+                return False
+            identity, sid, metadata = observed
+            proof = make_voice_bridge_assertion(
+                self.key, metadata, room=self.room_name, identity=identity,
+                participant_sid=sid, message="revoke voice owner session",
+                operation="revoke", now=int(self.wall()),
+            )
+            if self.client is None:
+                async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+                    return await self._revoke(client, proof)
+            return await self._revoke(self.client, proof)
+        except (VoiceOwnerDenied, AttributeError, TypeError, ValueError, httpx.HTTPError):
+            return False
+
+    async def _revoke(self, client, proof):
+        async with client.stream("POST", "http://127.0.0.1:10000/api/voice/session/revoke",
+                                 headers={"Origin": _ORIGIN, "x-friday-voice-proof": proof},
+                                 timeout=2, follow_redirects=False) as response:
+            if response.status_code != 200:
+                return False
+            content = bytearray()
+            async for chunk in response.aiter_bytes():
+                content.extend(chunk)
+                if len(content) > 1024:
+                    return False
+            data = json.loads(content)
+            return isinstance(data, dict) and set(data) == {"revoked"} and data["revoked"] is True
+
     async def _post(self, text, proof):
         if self.client is None:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:

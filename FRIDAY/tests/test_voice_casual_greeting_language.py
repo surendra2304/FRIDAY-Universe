@@ -192,3 +192,37 @@ def test_worker_final_authority_uses_atomic_session_tuple():
     session = object()
     turn["last_control_turn"] = ("end the call", 1, 50.0, session)
     assert get_final()[3] is session
+
+
+@pytest.mark.asyncio
+async def test_actual_worker_final_hook_deduplicates_and_new_interim_invalidates():
+    ctx=_context()
+    session=SyntheticSession()
+    observed=[]
+    turn={"transcript":[],"assistant_items":[]}
+    async def publish(*args): pass
+    ctx.update(
+        live={"session":session,"call_end":SimpleNamespace(observe_final=lambda *args: observed.append(args))},
+        greeting_state={"user_spoke":False},turn=turn,input_watch={},fragment_watch={},
+        _publish_user_transcript_in_order=publish,
+        _correct_fleet_terms=lambda text:text,_fragment_user_final=lambda *args:[],
+        owner_reader=SimpleNamespace(capture_final=lambda *args:None),
+        session_listening=asyncio.Event(),
+    )
+    ctx["_wire_session"](session)
+    session.emit("user_input_transcribed",transcript="bye",is_final=False,item_id="one")
+    assert not observed and not turn.get("last_control_turn")
+    session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="one")
+    original=turn["last_control_turn"]
+    assert observed==[(session,"bye")]
+    session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="one")
+    assert turn["last_control_turn"]==original and len(observed)==1
+    session.emit("user_input_transcribed",transcript="b",is_final=False,item_id="one")
+    assert turn["last_control_turn"]==original
+    session.emit("user_input_transcribed",transcript="wait",is_final=False,item_id="two")
+    assert not turn.get("last_control_turn")
+    session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="three")
+    assert len(observed)==2
+    session.emit("user_input_transcribed",transcript="don't end",is_final=True,item_id="three")
+    assert not turn.get("last_control_turn") and len(observed)==2
+    await asyncio.sleep(0)

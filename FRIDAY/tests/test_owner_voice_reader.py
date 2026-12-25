@@ -201,3 +201,44 @@ def test_explicit_empty_key_quarantine_even_with_valid_synthetic_metadata(monkey
             original.close()
             await client.aclose()
     asyncio.run(go())
+
+
+def test_current_private_end_revoke_exact_room_operation_only_once():
+    async def go():
+        calls=[]
+        def handler(req):
+            assert req.url.path=="/api/voice/session/revoke"
+            binding=registry.consume(KEY,req.headers["x-friday-voice-proof"],
+                message="revoke voice owner session",operation="revoke",now=NOW)
+            calls.append(binding)
+            return httpx.Response(200,json={"revoked":registry.revoke(binding.session_id)})
+        reader,registry,peer,room,session,wall,mono,closed,client=fixture(handler)
+        try:
+            reader.capture_final("bye",1,session)
+            assert await reader.revoke_current_end(session) is True
+            assert len(calls)==1 and calls[0].participant_sid==peer.sid
+            # Once the caller's binding changes, do not attempt another revoke.
+            peer.sid="PA_replacement"
+            assert await reader.revoke_current_end(session) is False
+            assert len(calls)==1
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_public_or_unverified_private_end_does_not_make_revoke_request():
+    async def go():
+        def handler(req):raise AssertionError("unauthorized revoke")
+        reader,registry,peer,room,session,wall,mono,closed,client=fixture(handler)
+        try:
+            assert await reader.revoke_current_end(session) is False
+            peer.metadata="{}"
+            reader.capture_final("bye",1,session)
+            assert await reader.revoke_current_end(session) is False
+            reader.room_name="friday-public"
+            assert await reader.revoke_current_end(session) is None
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())

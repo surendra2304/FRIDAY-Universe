@@ -1,0 +1,49 @@
+name: Exact current-call final teardown and private revoke review
+on:
+  push:
+    branches: [dot/friday-current-call-final-teardown-review-20261225]
+permissions:
+  contents: read
+jobs:
+  offline-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install exact live transcription SDK and test dependencies
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt google-genai==2.33.0 livekit-plugins-google==1.8.10 livekit-agents==1.8.11 pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Worker language, transcript and privacy contracts (offline)
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_signed_read_receipt.py tests/test_voice_native_script_transcription.py tests/test_voice_language_profiles.py tests/test_voice_casual_greeting_language.py tests/test_voice_live_transcript_p1805.py tests/test_voice_unverified_call_privacy.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_owner_voice_reader.py
+  exact-ui-teardown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5d6f579add7d5e6f2ae33effb26406823074efbf
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Actual deployed room callback fixture including server deletion and private disconnect
+        working-directory: scripts/verification/runtime_audit
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          node voice_transcript_reconcile.cjs ../../../FRIDAY/ui/components/VoiceCall.tsx

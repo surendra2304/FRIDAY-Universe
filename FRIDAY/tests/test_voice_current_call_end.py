@@ -2,8 +2,9 @@
 from types import SimpleNamespace
 
 import pytest
+from livekit import api
 
-from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool
+from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool, is_clear_call_end
 
 
 class Job:
@@ -13,11 +14,17 @@ class Job:
         })
         self.deleted = 0
         self.fail = False
+        self.api = SimpleNamespace(room=SimpleNamespace(delete_room=self._verified_delete))
 
     async def delete_room(self):
+        raise AssertionError("SDK wrapper swallows errors and must not be trusted")
+
+    async def _verified_delete(self, request):
+        assert isinstance(request, api.DeleteRoomRequest) and request.room == self.room.name
         self.deleted += 1
         if self.fail:
             raise RuntimeError("fixture")
+        return api.DeleteRoomResponse()
 
 
 class Context:
@@ -124,3 +131,81 @@ async def test_legacy_unbound_final_cannot_authorize_current_session(fixture):
     state["turn"] = (request, 1, 50.0)
     assert "Call not ended" in await ctl.end(Context(session), request)
     assert job.deleted == 0
+
+
+@pytest.mark.parametrize("text",["Bye", "bye bye", "FRIDAY, end the call.", "Exit",
+    "Could you please close this voice call?", "Please disconnect us now.",
+    "ఇక వెళ్తాను, కాల్ ముగించు.", "కాల్ కట్ చేయి", "బై", "call end cheyyi", "ee call aapu",
+    "FRIDAY, కాల్ end చేయి", "call కట్ చేయి"])
+def test_complete_positive_call_end_variants(text):
+    assert is_clear_call_end(text)
+
+
+@pytest.mark.parametrize("text",["What does \"bye\" mean?", "Don't end the call yet.",
+    "If I say bye, will you close?", "Exit the browser.", "Stop the music.",
+    "Bye, and tell me the balance.", "Please wait.", "bye?", "I said bye yesterday",
+    "కాల్ ముగించవద్దు", "కాల్ ముగించు అంటే ఏమిటి?", "call end cheyyaku",
+    "bye ani chepte?", "Open Chrome and end the call", "end the call but first check balance"])
+def test_exact_ambiguous_or_adverse_full_turn_cannot_close(text):
+    assert not is_clear_call_end(text)
+
+
+@pytest.mark.asyncio
+async def test_provider_tool_before_final_then_local_final_teardown(fixture):
+    job,session,state,ctl=fixture
+    state["turn"]=("",0,0,None)
+    assert "not verified" in await ctl.end(Context(session),"bye")
+    state["turn"]=("bye",1,50.0,session)
+    ctl.observe_final(session,"bye")
+    ctl.observe_final(session,"bye")
+    assert await ctl.scheduled == "Current voice room was closed."
+    assert ctl.closed and job.deleted==1
+
+
+@pytest.mark.asyncio
+async def test_new_interim_or_rebuilt_session_cancels_local_final_end(fixture):
+    job,session,state,ctl=fixture
+    original=state["turn"][0]
+    ctl.observe_final(session,original)
+    state["turn"]=("",0,0,None)  # worker invalidates on next utterance interim
+    assert "changed" in await ctl.scheduled or not ctl.closed
+    assert job.deleted==0
+
+
+@pytest.mark.asyncio
+async def test_acknowledgement_must_be_actual_sdk_response(fixture):
+    job,session,state,ctl=fixture
+    async def swallowed(request):
+        job.deleted+=1
+        return None
+    job.api.room.delete_room=swallowed
+    utterance=state["turn"][0]
+    assert "not confirmed" in await ctl.end(Context(session),utterance)
+    assert ctl.uncertain and not ctl.closed and job.deleted==1
+    ctl.observe_final(session,utterance)
+    assert ctl.scheduled is None
+
+
+@pytest.mark.asyncio
+async def test_private_room_current_binding_revoke_then_ack(fixture):
+    job,session,state,_=fixture
+    job.room.name="friday-owner-"+"a"*26
+    peer="owner-owner-"+"a"*26
+    job.room.remote_participants={peer:SimpleNamespace(identity=peer)}
+    called=[]
+    async def revoke(current):
+        assert current is session and job.deleted==0
+        called.append(True)
+        return True
+    ctl=CurrentCallEnd(job,lambda:session,lambda:state["turn"],clock=lambda:51.0,revoke_private=revoke)
+    assert await ctl.end(Context(session),state["turn"][0])=="Current voice room was closed."
+    assert called==[True] and job.deleted==1
+
+
+@pytest.mark.asyncio
+async def test_private_revoke_uncertain_does_not_trap_user_in_call(fixture):
+    job,session,state,_=fixture
+    async def failed(_): return False
+    ctl=CurrentCallEnd(job,lambda:session,lambda:state["turn"],clock=lambda:51.0,revoke_private=failed)
+    reply=await ctl.end(Context(session),state["turn"][0])
+    assert "revocation was not confirmed" in reply and ctl.closed and job.deleted==1
