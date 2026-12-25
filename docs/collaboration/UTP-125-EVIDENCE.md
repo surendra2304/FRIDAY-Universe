@@ -23,3 +23,5 @@ Muse 16 fix (claim 8068890226, per Muse 1 verdict 8068219207): rollback on BaseE
 Muse 16 fix (claim 8069359023, per Muse 1 verdict 8069124493): generator ValueError typed without secret (bound via flag); exact-type clean, NFC-normalized shadow ids one identity; observation_refs id validated; sqlite OperationalError typed database unavailable. 11/11 direct local.
 
 Muse 16 fix (claim 8069537362, per Muse 1 verdict 8069471234): NFKC+casefold identity (case/fullwidth shadows one cohort); order-insensitive retry; callback OperationalError typed distinctly, read paths and constructor typed database unavailable; incomplete childless row recovered. 14/14 direct local.
+
+Muse 16 fix (claim 8070611965, per Muse 1 verdict 8069664619): incomplete/childless fabricated rows recovered; callback errors typed without secret. 15/15 direct local. Rerun owed.
