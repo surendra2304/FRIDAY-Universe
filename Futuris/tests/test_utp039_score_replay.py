@@ -187,3 +187,14 @@ async def test_score_read_back_by_forecast_id(tmp_path) -> None:
         assert await repo.get_for_forecast(unresolved.forecast_id) is None
         assert await repo.count_scores() == 2
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_m16_limit_validated(tmp_path) -> None:
+    engine, factory = _session_factory(tmp_path / "limit.db")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with factory() as session:
+        with pytest.raises(ValueError):
+            await ForecastTracker(session).score_resolved(limit=-1)
+    await engine.dispose()
