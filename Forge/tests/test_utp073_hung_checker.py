@@ -112,3 +112,12 @@ def test_m16_padded_stage_rejected():
 
 def test_m16_battery_exact_list():
     assert battery_verdict(())["verified"] is False
+
+
+def test_m16_exact_result_dict():
+    async def control():
+        return {"passed": True, "tests_executed": 1}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(control, stage="tests", deadline_seconds=1.0))
+    assert receipt["status"] == "passed"
