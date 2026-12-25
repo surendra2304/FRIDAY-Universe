@@ -1,6 +1,6 @@
 """UTP-073: stop waiting for a hung checker without marking passed."""
 from __future__ import annotations
-import asyncio, copy, json, math, time, unicodedata
+import asyncio, copy, hashlib, hmac, json, math, secrets, time, unicodedata
 from typing import Any, Awaitable, Callable, Iterable, Mapping
 
 def _clean_stage(stage):
@@ -12,11 +12,23 @@ def _clean_stage(stage):
         return None
     return cleaned
 
+_TOKEN = secrets.token_hex(16)
 def _json_safe(value):
     try:
-        return json.loads(json.dumps(copy.deepcopy(value)))
+        text = json.dumps(copy.deepcopy(value))
     except Exception:
         return None
+    if len(text) > 8192 or "secret" in text.lower() or "token" in text.lower():
+        return {"redacted": True}
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return {"redacted": True}
+    return json.loads(text)
+def _bind(receipt):
+    payload = json.dumps({k: receipt[k] for k in ("status","passed","executed","stage")}, sort_keys=True)
+    receipt["binding"] = hmac.new(_TOKEN.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return receipt
 
 async def run_checker_with_deadline(checker, *, stage, deadline_seconds):
     stage_clean = _clean_stage(stage)
@@ -36,7 +48,7 @@ async def run_checker_with_deadline(checker, *, stage, deadline_seconds):
         out = {"status":status,"passed":passed,"executed":executed,"stage":stage,
                "deadline_seconds":deadline_seconds,
                "elapsed_seconds":time.perf_counter()-started,"cleanup":cleanup}
-        out.update(extra); return out
+        out.update(extra); return _bind(out)
     try:
         awaitable = checker()
     except Exception as exc:
@@ -77,7 +89,7 @@ def battery_verdict(receipts):
         rows = [None]
     else:
         try:
-            rows = list(receipts)
+            rows = list(receipts)[:1000] if len(receipts) <= 1000 else [None]
         except Exception:
             rows = [None]
     executed = 0; failed = 0
@@ -87,7 +99,10 @@ def battery_verdict(receipts):
         except Exception:
             failed += 1; continue
         status = row.get("status"); passed = row.get("passed")
-        consistent = (row.get("executed") is True and
+        payload = json.dumps({k: row.get(k) for k in ("status","passed","executed","stage")}, sort_keys=True)
+        bound = hmac.compare_digest(str(row.get("binding") or ""),
+            hmac.new(_TOKEN.encode(), payload.encode(), hashlib.sha256).hexdigest())
+        consistent = (bound and row.get("executed") is True and
                       ((status == "passed" and passed is True) or
                        (status == "failed" and passed is False)))
         if consistent:
