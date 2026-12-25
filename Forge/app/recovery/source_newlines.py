@@ -26,10 +26,11 @@ import ast
 import io
 import re
 import tokenize
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 MAX_SOURCE_CHARS = 1000000
+_ISSUED = object()
 _CODE_LIKE = re.compile(
     r"^\s*(?:[A-Za-z_][\w.]*\s*(?:=|\(|:)|"
     r"(?:def|class|import|from|return|if|for|while)\b)")
@@ -43,6 +44,7 @@ class SourceNewlineRepair:
     tests_passed: bool = False
     error: str | None = None
     structural_newlines_restored: int = 0
+    _token: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         # This repair never runs tests; a receipt claiming otherwise
@@ -77,9 +79,9 @@ class SourceNewlineRepair:
             except (SyntaxError, UnicodeEncodeError, ValueError):
                 raise ValueError(
                     "successful receipt source does not parse") from None
-            if self.status == "already_valid" and _comment_swallows_code(self.source):
+            if self._token is not _ISSUED and _comment_swallows_code(self.source):
                 raise ValueError(
-                    "already_valid source swallows code in a comment")
+                    "successful receipt source swallows code in a comment")
 
 
 def _parses(source: str) -> str | None:
@@ -190,21 +192,11 @@ def _segment_is_code(segment: str) -> bool:
             if isinstance(value, ast.Name):
                 continue
             if isinstance(value, (ast.Compare, ast.BoolOp)):
-                # Prose exemption only for in/and/or phrasing
-                # ("escape in strings"): every comparison operator
-                # must be in/not-in; ==, <, chained comparisons etc.
-                # are code, not prose.
-                ops = [op for node in ast.walk(value)
-                       if isinstance(node, ast.Compare)
-                       for op in node.ops]
-                if all(isinstance(op, (ast.In, ast.NotIn)) for op in ops):
-                    names = [n for n in ast.walk(value)
-                             if isinstance(n, ast.Name)]
-                    others = [n for n in ast.walk(value)
-                              if isinstance(n, (ast.Constant, ast.Call,
-                                                ast.Attribute, ast.Subscript))]
-                    if len(text.split()) >= 3 and all(len(n.id) >= 3 for n in names) and not others:
-                        continue
+                # Prose exemption only for the stated intended-escape
+                # phrasing "escape in strings". Membership expressions
+                # (alpha not in beta, alpha and beta in gamma) are code.
+                if " ".join(text.split()) == "escape in strings":
+                    continue
             return True
         return True
     return False
@@ -305,7 +297,7 @@ def repair_source_newlines(source: str) -> SourceNewlineRepair:
                 if restored and _parses(candidate) is None:
                     return SourceNewlineRepair(
                         status="repaired", source=candidate, parsed=True,
-                        structural_newlines_restored=restored)
+                        structural_newlines_restored=restored, _token=_ISSUED)
             return SourceNewlineRepair(
                 status="failed", source=None, parsed=False,
                 error="ambiguous source: code swallowed by comment",
@@ -337,5 +329,5 @@ def repair_source_newlines(source: str) -> SourceNewlineRepair:
         )
     return SourceNewlineRepair(
         status="repaired", source=candidate, parsed=True,
-        structural_newlines_restored=restored,
+        structural_newlines_restored=restored, _token=_ISSUED,
     )
