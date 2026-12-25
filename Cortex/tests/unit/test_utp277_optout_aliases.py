@@ -82,5 +82,7 @@ def test_padded_tenant_and_malformed_suppressed():
     assert [d["contact_id"] for d in out["drafts"]] == ["y"]
 
 
-def test_m16_ci_trigger():
-    assert True
+
+def test_m16_optout_truthy():
+    from cortex.decision.optout_aliases import plan_drafts
+    assert plan_drafts([{"tenant_id":"t","contact_id":"c","email":"a@x","opted_out":"false"}])["drafts"]
