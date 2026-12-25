@@ -45,3 +45,8 @@ def test_missing_hop_or_class_is_incomplete_not_zero():
     assert report["classes"]["simple"]["status"] == "incomplete"
     assert any("missing_hop" in r for r in report["incomplete_reasons"])
     assert any("missing_class" in r for r in report["incomplete_reasons"])
+
+
+def test_nan_elapsed_incomplete():
+    out = route_class_report([{"request_id":"r1","request_class":"c","hops":[{"name":"a","elapsed_ms":float("nan")}]}])
+    assert out["status"] == "incomplete"
