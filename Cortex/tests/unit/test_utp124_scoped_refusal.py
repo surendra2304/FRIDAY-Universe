@@ -128,3 +128,52 @@ def test_m16_str_subclass_marker_redacted():
                       request_id="req", reason=f"denied {MARKER}",
                       action=lambda: 1)
     assert MARKER not in json.dumps(result)
+
+
+def test_m16_marker_variants_redacted():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    for marker in ("SEC\x00RET", " SECRET "):
+        result = gate.run(identity="agent-b", credential_marker=marker,
+                          request_id="req-v", reason="SECRET leaked",
+                          action=lambda: None)
+        assert "SECRET" not in result["reason"]
+    result = gate.run(identity="agent-b", credential_marker="SECRET",
+                      request_id="req-w", reason="ｓｅｃｒｅｔ leaked",
+                      action=lambda: None)
+    assert "ｓｅｃｒｅｔ" not in result["reason"]
+
+
+def test_m16_redacted_identity_collision_distinct():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    for identity in ("SECRET", "[redacted]"):
+        gate.run(identity=identity, credential_marker="SECRET",
+                 request_id="req-c", reason="nope", action=lambda: None)
+    assert len(gate.audit_events) == 2
+
+
+def test_m16_evicted_denial_replay_still_exactly_one():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    gate.run(identity="agent-b", credential_marker=None,
+             request_id="req-0", reason="first", action=lambda: None)
+    for i in range(1025):
+        gate.run(identity="agent-b", credential_marker=None,
+                 request_id=f"req-{i + 1}", reason="filler",
+                 action=lambda: None)
+    before = len(gate.audit_events)
+    gate.run(identity="agent-b", credential_marker=None,
+             request_id="req-0", reason="first", action=lambda: None)
+    assert len(gate.audit_events) == before
+
+
+def test_m16_reentrant_action_own_count():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+
+    def outer():
+        return gate.run(identity="agent-a", credential_marker=None,
+                        request_id="req-inner", reason="ok",
+                        action=lambda: None)
+
+    result = gate.run(identity="agent-a", credential_marker=None,
+                      request_id="req-outer", reason="ok", action=outer)
+    assert result["executions"] == 1
+    assert gate.executions == 2
