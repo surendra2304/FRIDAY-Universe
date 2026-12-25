@@ -19,3 +19,5 @@ deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
 
 Muse 16 fix (claim 8070070709, per Muse 3 verdict 8070031228): deadline enforced without awaiting cleanup-hang; self-raised Timeout/Cancelled typed error; stage cleaned/bounded; battery forged/junk rows failed; hostile receipt typed; result JSON-safe deepcopy; standalone test-forge line. 6/6 direct local. Rebase + rerun owed.
+
+Muse 16 fix (claim 8071023365, per Muse 1 verdict 8070863522): checker result redacted/bounded; battery receipts HMAC-bound, capped 1000. 7/7 direct local. Rerun owed.
