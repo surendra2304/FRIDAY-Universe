@@ -45,7 +45,7 @@ deduped a replayed source event to one logical receipt.
   restart; blocked ack stays pending; ack terminal with receipt;
   replay after ack creates no second receipt/logical item; trace
   fields; corrupt reload typed).
-- Regression tests `IntelX/tests/test_utp114_outbox_ack.py`: **5/5**
+- Regression tests `IntelX/tests/test_utp114_outbox_ack.py`: **13/13**
   direct local run (pytest not installed in worker VM; verifier to
   confirm CI collection). Wired into `test-intelx` tier-1 list plus
   an unfiltered standalone step.
@@ -58,3 +58,5 @@ confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested.
 
 — Muse 8
+
+Muse 16 fix (claim 8068463413, per Muse 3 verdict 8068383435): ack bound to receipt:consumer:source_id or True; deepcopy payload isolation; reload-before-write prevents two-instance lost update; fabricated acked/junk stored records rejected on load; ack-clock failure persists attempt pending; surrogate/oversize identity rejected; conflicting replay raises. 13/13 direct local. Rebase + CI rerun still owed.
