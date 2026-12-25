@@ -1573,7 +1573,8 @@ jobs:
           .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           python3 -m venv .venv-futuris-scoped
           .venv-futuris-scoped/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
-          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut006_forecast_tracker.py -k nominal_level_is_backed_by_exact_stored_bounds
+          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut006_forecast_tracker.py
+          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --noconftest --disable-socket --allow-unix-socket tests/test_score_numeric_integrity.py
           DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/api/test_latest_forecast_read.py
           DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut025_scoring_session_isolation.py
           # TASK-REL-086: on failure the wrapper prints the failing test

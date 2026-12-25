@@ -183,6 +183,7 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
         "scored": 1,
         "skipped_no_numeric_actual": 0,
         "skipped_unverified_interval": 0,
+        "skipped_invalid_numeric_evidence": 0,
         "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
@@ -203,6 +204,7 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
         "scored": 0,
         "skipped_no_numeric_actual": 0,
         "skipped_unverified_interval": 0,
+        "skipped_invalid_numeric_evidence": 0,
         "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
@@ -349,6 +351,7 @@ async def test_scoring_sweep_counts_unverified_interval_separately(db_session: A
     assert report["considered"] == 2
     assert report["scored"] == 1
     assert report["skipped_unverified_interval"] == 1
+    assert report["skipped_invalid_numeric_evidence"] == 0
     assert report["skipped_no_numeric_actual"] == 0
     assert report["skipped_duplicate"] == 0
     repo = ForecastScoreRepository(db_session)

@@ -228,26 +228,46 @@ class ForecastScore:
         )
 
 
-def score_forecast(
-    forecast: Forecast, outcome: Outcome, *, scored_at: datetime | None = None
-) -> ForecastScore | None:
-    """Score one resolved forecast against its landed actual.
-
-    Returns ``None`` when the outcome has no numeric observed value or the
-    nominal interval level cannot be established from the stored bounds
-    and distribution. The caller counts these two exclusions separately
-    rather than recording fabricated numeric or interval evidence.
-    """
-    if outcome.observed_value is None:
+def _finite_score_number(value: Any) -> float | None:
+    """Stored score inputs must be real, finite numbers, never bool/string."""
+    if type(value) not in (int, float):
         return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _score_forecast_receipt(
+    forecast: Forecast, outcome: Outcome, *, scored_at: datetime | None = None
+) -> tuple[ForecastScore | None, str | None]:
+    """Return score plus an explicit exclusion reason; never persist nonfinite metrics."""
+    if outcome.observed_value is None:
+        return None, "no_numeric_actual"
+    observed = _finite_score_number(outcome.observed_value)
+    prediction = _finite_score_number(forecast.prediction)
+    lower = _finite_score_number(forecast.range_lower)
+    upper = _finite_score_number(forecast.range_upper)
+    if observed is None or prediction is None or lower is None or upper is None:
+        return None, "invalid_numeric_evidence"
+    if not lower <= prediction <= upper:
+        return None, "invalid_numeric_evidence"
     level_receipt = derive_nominal_level(forecast)
     if level_receipt is None:
-        return None
+        return None, "unverified_interval"
     level, level_source = level_receipt
-    observed = float(outcome.observed_value)
-    signed = observed - forecast.prediction
+    signed = observed - prediction
     abs_err = abs(signed)
     pct = (abs_err / abs(observed) * 100.0) if observed != 0 else None
+    width = upper - lower
+    winkler = winkler_score(observed, lower, upper, level)
+    # Even finite operands can overflow subtraction, interval penalties or
+    # percentage error. A number must be representable before it is evidence.
+    if not all(math.isfinite(value) for value in (signed, abs_err, width, winkler)):
+        return None, "invalid_numeric_evidence"
+    if pct is not None and not math.isfinite(pct):
+        return None, "invalid_numeric_evidence"
     return ForecastScore(
         forecast_id=forecast.forecast_id,
         target=forecast.target,
@@ -257,9 +277,9 @@ def score_forecast(
         as_of=forecast.as_of,
         horizon_seconds=forecast.horizon.total_seconds(),
         expires_at=forecast.expires_at,
-        prediction=forecast.prediction,
-        range_lower=forecast.range_lower,
-        range_upper=forecast.range_upper,
+        prediction=prediction,
+        range_lower=lower,
+        range_upper=upper,
         nominal_level=level,
         nominal_level_source=level_source,
         observed_value=observed,
@@ -267,14 +287,19 @@ def score_forecast(
         signed_error=signed,
         abs_error=abs_err,
         pct_error=pct,
-        interval_hit=forecast.range_lower <= observed <= forecast.range_upper,
-        interval_width=forecast.range_upper - forecast.range_lower,
-        winkler=winkler_score(
-            observed, forecast.range_lower, forecast.range_upper, level
-        ),
+        interval_hit=lower <= observed <= upper,
+        interval_width=width,
+        winkler=winkler,
         scored_at=scored_at or datetime.now(UTC),
-    )
+    ), None
 
+
+def score_forecast(
+    forecast: Forecast, outcome: Outcome, *, scored_at: datetime | None = None
+) -> ForecastScore | None:
+    """Score a landed finite actual only when interval and numeric evidence agree."""
+    score, _ = _score_forecast_receipt(forecast, outcome, scored_at=scored_at)
+    return score
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -739,14 +764,17 @@ class ForecastTracker:
         scored = 0
         skipped_no_numeric_actual = 0
         skipped_unverified_interval = 0
+        skipped_invalid_numeric_evidence = 0
         skipped_duplicate = 0
         for forecast, outcome in pairs:
-            score = score_forecast(forecast, outcome)
+            score, exclusion = _score_forecast_receipt(forecast, outcome)
             if score is None:
-                if outcome.observed_value is None:
+                if exclusion == "no_numeric_actual":
                     skipped_no_numeric_actual += 1
-                else:
+                elif exclusion == "unverified_interval":
                     skipped_unverified_interval += 1
+                else:
+                    skipped_invalid_numeric_evidence += 1
                 continue
             try:
                 async with self.session.begin_nested():
@@ -760,6 +788,7 @@ class ForecastTracker:
             "scored": scored,
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
             "skipped_unverified_interval": skipped_unverified_interval,
+            "skipped_invalid_numeric_evidence": skipped_invalid_numeric_evidence,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
             # numerically scorable, so they stay out of the work queue and
