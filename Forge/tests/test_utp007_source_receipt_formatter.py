@@ -77,3 +77,13 @@ def test_bad_port_ipv6_and_empty_host_typed_malformed():
         assert result["complete"] is False, url
         assert result["error_code"] == "malformed_receipt", url
         assert result["source_url"] is None, url
+
+
+def test_m16_far_future_and_surrogate_rejected():
+    assert format_source_receipt(
+        {"source_url": "https://example.com/\ud800", "timestamp": 1})["complete"] is False
+    assert format_source_receipt(
+        {"source_url": "https://example.com",
+         "timestamp": "2999-01-01T00:00:00Z"})["complete"] is False
+    assert format_source_receipt(
+        {"source_url": "https://example.com", "timestamp": 99999999999})["complete"] is False
