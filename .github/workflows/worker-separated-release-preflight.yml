@@ -81,9 +81,13 @@ jobs:
           python-version: '3.11'
       - name: Pure separation contract tests and exact archive sealing
         run: |
-          test "$(git rev-parse HEAD^)" = "fe9a6e450d0f4d4db7a1572aa7a5c8b7e021bb13"
-          test "$(git rev-parse HEAD^^^)" = "e3ef5ad5351cdfff33bf15c39be568b1d4a90176"
-          test "$(git diff --name-only HEAD^^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/worker-separated-release-preflight.yml' 'FRIDAY/scripts/release_worker_separation.py' | sort)"
+          test "$(git rev-parse HEAD^)" = "403e59a597b63bc235be63a179b44c339c0535df"
+          test "$(git rev-parse HEAD^^)" = "4aa232cdedb1d025a24fc0636c6221768cdc18d0"
+          test "$(git rev-parse HEAD^^^)" = "32fc565fdba39ee1b33b4dccc2de9af382903b53"
+          test "$(git rev-parse HEAD^^^^)" = "e3ef5ad5351cdfff33bf15c39be568b1d4a90176"
+          git merge-base --is-ancestor e3ef5ad5351cdfff33bf15c39be568b1d4a90176 HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/worker-separated-release-preflight.yml"
+          test "$(git diff --name-only e3ef5ad5351cdfff33bf15c39be568b1d4a90176 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/worker-separated-release-preflight.yml' 'FRIDAY/scripts/release_worker_separation.py' | sort)"
           python FRIDAY/scripts/test_release_worker_separation.py -v
           python FRIDAY/scripts/release_worker_separation.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/worker-review" "$RUNNER_TEMP/separated-review"
           python -m json.tool "$RUNNER_TEMP/separated-review/release-plan.json" >/dev/null
