@@ -43,12 +43,8 @@ class LessonPromotionScheduler:
         return result
 
     def _consider(self, candidate):
-        if not isinstance(candidate, dict):
+        if type(candidate) is not dict:
             raise ValueError("candidate must be a mapping")
-        try:
-            candidate = dict(candidate.items())
-        except Exception:
-            raise ValueError("candidate must be a mapping") from None
         lesson_id = self._clean(candidate.get("lesson_id"))
         if lesson_id is None:
             raise ValueError("lesson_id must be non-empty")
@@ -58,7 +54,7 @@ class LessonPromotionScheduler:
         scope = self._clean(candidate.get("intended_scope"))
         readers = tuple(self._clean_list(candidate.get("allowed_readers")) or ())
         raw_text = candidate.get("text")
-        text = raw_text if type(raw_text) is str and raw_text.strip() and len(raw_text) <= 100000 else None
+        text = raw_text if type(raw_text) is str and raw_text.strip() and raw_text == raw_text.strip() and len(raw_text) <= 100000 else None
         if text is not None:
             try:
                 text.encode("utf-8")
