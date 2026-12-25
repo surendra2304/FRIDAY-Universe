@@ -449,13 +449,18 @@ def run_viral_loop_cycle(
             skip("source_too_long")
             continue
         summary["attempts"] += 1
-        audio_path = vr.download_audio_only(candidate.video_id, audio_dir)
-        if audio_path is None:
-            skip("audio_unavailable")
+        from app.services.approved_existing_source import authorized_audio_probe
+        try:
+            with authorized_audio_probe(candidate, db, settings, audio_dir) as audio_path:
+                if audio_path is None:
+                    skip("provenance_missing_or_ineligible")
+                    continue
+                speech, audition = _routing_audition(
+                    candidate, audio_path, commentary_cap=commentary_cap
+                )
+        except (OSError, ValueError):
+            skip("approved_export_invalid")
             continue
-        speech, audition = _routing_audition(
-            candidate, audio_path, commentary_cap=commentary_cap
-        )
         if audition["pass2"] is not None:
             summary["audition_second_passes"] += 1
         if audition["disagreement"]:
@@ -596,7 +601,7 @@ def run_viral_loop_cycle(
     if bgm_status["policy"] == "growth" and bgm_status["tracks_available"] == 0:
         warnings.append(
             "bgm_library_empty: growth policy has no popular tracks provisioned; "
-            "beds fell back to the synth bed (labelled on each render)"
+            "production requires an exact authorized existing track; no generated fallback is used"
         )
     if bgm_status["policy"] == "growth" and bgm_status["phonk_tracks"] == 0:
         warnings.append(

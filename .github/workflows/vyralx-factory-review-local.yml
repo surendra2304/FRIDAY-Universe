@@ -3,8 +3,19 @@ on:
   push:
     branches:
       - dot/vyralx-current-main-local-review-20261225
+      - dot/vyralx-current-main-approved-producer-20261225
     paths:
       - VyralX/app/services/shorts_live_path.py
+      - VyralX/app/services/viral_loop.py
+      - VyralX/app/services/viral_framing.py
+      - VyralX/app/services/remix_flow.py
+      - VyralX/tests/test_approved_existing_source_producer.py
+      - VyralX/tests/test_viral_framing.py
+      - VyralX/tests/test_vyr045_caption_wiring.py
+      - VyralX/tests/test_viral_loop.py
+      - VyralX/tests/test_viral_loop_audition.py
+      - VyralX/tests/test_vyralx_rights_conflict.py
+      - VyralX/tests/test_vyralx_source_cache.py
       - VyralX/app/services/approved_existing_source.py
       - VyralX/app/services/renderer.py
       - VyralX/app/services/youtube.py
@@ -15,6 +26,16 @@ on:
     branches: [main]
     paths:
       - VyralX/app/services/shorts_live_path.py
+      - VyralX/app/services/viral_loop.py
+      - VyralX/app/services/viral_framing.py
+      - VyralX/app/services/remix_flow.py
+      - VyralX/tests/test_approved_existing_source_producer.py
+      - VyralX/tests/test_viral_framing.py
+      - VyralX/tests/test_vyr045_caption_wiring.py
+      - VyralX/tests/test_viral_loop.py
+      - VyralX/tests/test_viral_loop_audition.py
+      - VyralX/tests/test_vyralx_rights_conflict.py
+      - VyralX/tests/test_vyralx_source_cache.py
       - VyralX/app/services/approved_existing_source.py
       - VyralX/app/services/renderer.py
       - VyralX/app/services/youtube.py
@@ -45,3 +66,7 @@ jobs:
         run: |
           python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_clip_render_ffmpeg.py
           python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_shorts_live_path.py
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_approved_existing_source_producer.py tests/test_vyralx_rights_conflict.py tests/test_vyralx_source_cache.py
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py -k 'not test_cycle_flip_cannot_reach_commentary'
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_viral_framing.py::test_framed_path_rejects_ineligible_source_before_settings_or_downloads tests/test_viral_framing.py::test_produce_framed_short_records_bgm_real_track
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr045_caption_wiring.py -k framed
