@@ -77,3 +77,19 @@ def test_in_memory_store_unchanged_without_path():
     item = _write(service, "client-01")
     assert store.get(item.id).text == item.text
     assert MemoryStore().get(item.id) is None
+
+
+def test_m16_two_instance_and_strict_load(tmp_path):
+    import json
+    path = str(tmp_path / "store.json")
+    a = MemoryStore(path=path)
+    b = MemoryStore(path=path)
+    _write(IngestionService(a), "client-01")
+    _write(IngestionService(b), "client-02")
+    assert MemoryStore(path=path).stats().memories == 2
+    for bad in ("null", "{}", json.dumps({"memories": {}, "events": []})):
+        (tmp_path / "store.json").write_text(bad)
+        with pytest.raises(StorageUnavailableError):
+            MemoryStore(path=path)
+    with pytest.raises(StorageUnavailableError):
+        MemoryStore(path="")
