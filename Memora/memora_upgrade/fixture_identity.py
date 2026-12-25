@@ -12,6 +12,7 @@ changed, and no external service is contacted.
 
 from __future__ import annotations
 
+import re, unicodedata
 from typing import Any, Mapping, Optional
 
 _FIELDS = ("service_name", "identity_label", "binding_version")
@@ -21,7 +22,20 @@ class FixtureMemoryDispatcher:
     """Stub admission ledger over a disposable in-memory store."""
 
     def __init__(self, approved_binding: Mapping[str, Any]) -> None:
-        self._approved = {f: approved_binding.get(f) for f in _FIELDS}
+        try:
+            approved = dict(approved_binding.items())
+        except Exception:
+            raise ValueError("approved_binding invalid") from None
+        self._approved = {}
+        for f in _FIELDS:
+            v = approved.get(f)
+            if type(v) is not str or not v.strip() or len(v) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+                raise ValueError("approved_binding invalid")
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("approved_binding invalid") from None
+            self._approved[f] = v.strip()
         self.memory: dict[str, Any] = {}
         self._seq = 0
 
@@ -39,7 +53,14 @@ class FixtureMemoryDispatcher:
         memory_key: str,
         memory_value: Any,
     ) -> dict[str, Any]:
-        presented = presented_binding if isinstance(presented_binding,Mapping) else {}
+        if type(memory_key) is not str or not memory_key.strip() or len(memory_key) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", memory_key), re.I) or any(unicodedata.category(ch).startswith("C") for ch in memory_key):
+            return {"dispatched": False, "receipt": None,
+                    "reason": "invalid_memory_key", "memory_changed": False}
+        memory_key = memory_key.strip()
+        try:
+            presented = dict(presented_binding.items()) if isinstance(presented_binding, Mapping) else {}
+        except Exception:
+            presented = {}
         for field in _FIELDS:
             if not presented.get(field):
                 return {"dispatched": False, "receipt": None,
