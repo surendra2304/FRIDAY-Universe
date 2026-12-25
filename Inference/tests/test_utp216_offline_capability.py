@@ -169,3 +169,9 @@ def test_whitespace_operation_and_mock_exception_no_leak():
     result = engine.run("generate_text")
     assert result.status == "mock_error"
     assert "secret-token-123" not in result.explanation
+
+
+def test_padded_operation():
+    engine = OfflineCapabilityEngine()
+    result = engine.run(" normalize_text ", {"text": " Hello "})
+    assert result.status in ("ok", "success", "completed")
