@@ -148,7 +148,7 @@ class FreshnessStore:
     def freshness(self) -> dict:
         """Public freshness metadata, observation vs attempt separate."""
         if self._current is not None:
-            if not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
+            if type(self._current) is not dict or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
                 raise ValueError("state invalid")
             for v in (self._current["source"], self._current["authoring_revision"]):
                 if type(v) is not str or v != v.strip() or not v or len(v) > 512 or ":" in v or re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
