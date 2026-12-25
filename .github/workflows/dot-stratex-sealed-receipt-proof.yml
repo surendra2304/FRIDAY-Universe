@@ -33,7 +33,7 @@ jobs:
           test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "ecde124c51e1e01ed55a48b8e90e516110e7dbdd"
           test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "df9d0a0983018402479c7bc0e12ce6d7549a263f"
           test "$(git hash-object Stratex/ops/sealed_aggregate/daemon_book.py)" = "83128d11b4798bfce7a21cb7351c7ca9c2a7d7a9"
-          test "$(git hash-object FRIDAY/tests/test_stratex_sealed_receipt.py)" = "23bfaa626132f4f0f3e526a8191100f3ea84b0e7"
+          test "$(git hash-object FRIDAY/tests/test_stratex_sealed_receipt.py)" = "eeb5ee68e2f5d562341ef7e5282211ca9a606cca"
           test "$(git hash-object FRIDAY/tests/test_signed_voice_specialist_read.py)" = "a1fe07a467bc47c718601c577542a4b69025e94f"
           test "$(git -C paired-voice-worker rev-parse HEAD)" = "e2c385ce0ad5f55bcf84d308a79adda6a5428600"
       - name: Install exact synthetic proof dependencies

@@ -56,7 +56,8 @@ def fixture():
 @pytest.mark.asyncio
 async def test_mounted_receipt_auth_encrypted_only_and_internal_slot(fixture):
     now,_,_,state,slot,app,raw=fixture
-    assert b"12345" not in raw and b"9876" not in raw and b"total_balance" not in raw
+    assert set(json.loads(raw)) == {"version","signer","recipient","ephemeral","nonce","ciphertext","signature"}
+    assert b"total_balance" not in raw and b"total_equity" not in raw
     assert slot.read() is None
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://synthetic") as c:
         headers={"Content-Type":"application/json"}
@@ -174,7 +175,8 @@ def test_sidecar_publisher_mock_transport(fixture,monkeypatch):
                 calls.append((method,url))
                 assert method=="POST" and url==module.RECEIVER
                 assert headers=={"Content-Type":"application/json"}
-                assert b"total_balance" not in content and b"12345" not in content
+                assert set(json.loads(content)) == {"version","signer","recipient","ephemeral","nonce","ciphertext","signature"}
+                assert b"total_balance" not in content and b"total_equity" not in content
                 data,_,_=codec.open_receipt(content,signer.public_key(),recipient,datetime.now(timezone.utc))
                 assert data["total_balance"]==12345.125
                 class Resp:
