@@ -87,5 +87,10 @@ def test_m16_surrogate_oversize_and_hostile_typed():
         assert "SECRET-VALUE" not in str(exc)
 
 
-def test_m16_workflow_wiring_placeholder_guard():
-    assert True
+def test_m16_unknown_event_and_returned_copy_isolation():
+    feed = make_feed()
+    with pytest.raises(IdentityDenied):
+        feed.access("agent-a", "fake-key-a", "no-such-event")
+    event = feed.access("agent-a", "fake-key-a", "e1")
+    event["payload"] = "mutated"
+    assert feed.access("agent-a", "fake-key-a", "e1")["payload"] == "inert"
