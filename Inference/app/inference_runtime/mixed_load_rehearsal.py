@@ -69,19 +69,28 @@ _EXPECTED_FAILURES = {"chat": {}, "json": {"schema_mismatch": 1},
                       "tools": {"deadline_exceeded": 1}}
 
 
+class _ProfileTooLarge(Exception):
+    """Internal sentinel: profile exceeded the bounded entry count."""
+
+
 def _materialize(profile) -> tuple[ProfileEntry, ...]:
-    if isinstance(profile, (str, bytes)) or profile is None:
-        raise ValueError("profile must be an iterable of ProfileEntry")
+    if isinstance(profile, (str, bytes, set, frozenset, dict)) \
+            or profile is None:
+        raise ValueError("profile must be an ordered iterable of ProfileEntry")
     try:
         items_list = []
         for item in profile:
             items_list.append(item)
             if len(items_list) > EXPECTED_PER_CLASS * len(CLASSES):
-                raise ValueError("profile must contain exactly 12 requests")
+                raise _ProfileTooLarge
         items = tuple(items_list)
-    except ValueError:
+    except _ProfileTooLarge:
+        raise ValueError("profile must contain exactly 12 requests") from None
+    except (KeyboardInterrupt, SystemExit, GeneratorExit):
         raise
     except BaseException:
+        # Caller-raised errors (including ValueError with secret text)
+        # become a typed error without echoing the original message.
         raise ValueError("profile must be an iterable of ProfileEntry") from None
     if not all(type(e) is ProfileEntry for e in items):
         raise ValueError("profile entries must be ProfileEntry")
