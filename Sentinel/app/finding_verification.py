@@ -1,6 +1,6 @@
 """Leave an unsupported finding unverified (UTP-155)."""
 from __future__ import annotations
-from datetime import datetime
+from datetime import datetime, timezone
 
 REQUIRED = ("id", "evidence", "source", "observed_at")
 
@@ -22,7 +22,11 @@ def assess_finding(record: dict) -> dict:
         reasons.append("eligibility")
     if "observed_at" not in missing:
         try:
-            datetime.fromisoformat(record["observed_at"].strip().replace("Z", "+00:00"))
+            observed = datetime.fromisoformat(record["observed_at"].strip().replace("Z", "+00:00"))
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                reasons.append("observed_at_naive")
+            elif observed > datetime.now(timezone.utc):
+                reasons.append("observed_at_future")
         except ValueError:
             reasons.append("observed_at_invalid")
     if reasons:
