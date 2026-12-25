@@ -19,6 +19,7 @@ the source, never fabricated.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Mapping
 
 
 @dataclass
@@ -30,23 +31,45 @@ class LessonPromotionScheduler:
 
     def sweep(self, candidates: list[dict]) -> list[dict]:
         """Run one automatic sweep; return one receipt per candidate."""
-        return [self._consider(c) for c in candidates]
+        if isinstance(candidates, (str, bytes, Mapping)) or candidates is None:
+            candidates = [candidates]
+        try:
+            items = list(candidates)
+        except TypeError:
+            items = [candidates]
+        return [self._consider(c) for c in items]
 
     def _consider(self, candidate: dict) -> dict:
+        if not isinstance(candidate, Mapping):
+            return {"lesson_id": None, "status": "not_promoted",
+                    "reason": "malformed_candidate", "source_ids": [],
+                    "intended_scope": None, "allowed_readers": [],
+                    "visibility_broadened": False, "replayed": False}
         lesson_id = candidate.get("lesson_id")
-        if not lesson_id:
-            raise ValueError("lesson_id must be non-empty")
+        if not isinstance(lesson_id, str) or not lesson_id.strip():
+            return {"lesson_id": None, "status": "not_promoted", "reason": "invalid_lesson_id"}
+        lesson_id = lesson_id.strip()
         prior = self._promotions.get(lesson_id)
         if prior is not None:
             replay = dict(prior)
             replay["replayed"] = True
             return replay
 
-        source_ids = candidate.get("source_ids") or []
+        raw_source_ids = candidate.get("source_ids")
+        raw_readers = candidate.get("allowed_readers")
+        # Bare strings must not char-split into lineage/visibility.
+        valid_lists = (
+            isinstance(raw_source_ids, (list, tuple))
+            and all(isinstance(x, str) and x.strip() for x in raw_source_ids)
+            and isinstance(raw_readers, (list, tuple))
+            and all(isinstance(x, str) and x.strip() for x in raw_readers)
+        )
+        source_ids = [x.strip() for x in raw_source_ids] if valid_lists else []
         eligible = candidate.get("eligible") is True
-        supported = bool(source_ids) and candidate.get("supported") is True
+        supported = valid_lists and bool(source_ids) and candidate.get("supported") is True
         scope = candidate.get("intended_scope")
-        readers = tuple(candidate.get("allowed_readers") or ())
+        scope = scope.strip() if isinstance(scope, str) else scope
+        readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
 
         if not (eligible and supported and scope and readers and text):
