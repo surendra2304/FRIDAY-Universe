@@ -310,6 +310,134 @@ def _is_empty_completion(resp: ProviderResponse) -> bool:
     return (resp.finish_reason or "").strip().lower() == "empty" and not (resp.content or "").strip()
 
 
+class ResponseSchemaError(TemporaryUnavailableError):
+    """UTP-045: provider output does not satisfy the requested schema.
+
+    Typed terminal/rung failure: wrong-type structured data is never
+    counted or forwarded as a successful structured result.
+    """
+
+
+def _schema_type_ok(value, expected: str) -> bool:
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "number":
+        import math as _math
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            return _math.isfinite(float(value))
+        except OverflowError:
+            return False
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "null":
+        return value is None
+    return False
+
+
+def validate_response_schema(content: str, schema) -> list[str]:
+    """Validate JSON content against a requested response schema.
+
+    Supports the schema subset callers actually declare: type,
+    required, properties (recursive), items, enum, minimum/maximum.
+    Returns human-readable violations; empty means compliant. No
+    field is ever fabricated to make output pass.
+    """
+    if not schema:
+        return []
+    if not isinstance(schema, dict):
+        return ["malformed schema: not a mapping"]
+    import json as _json
+
+    try:
+        value = _json.loads(content or "")
+    except Exception:
+        return ["response is not valid JSON for the requested schema"]
+
+    errors: list[str] = []
+
+    def check(val, sch, path: str) -> None:
+        if not isinstance(sch, dict):
+            return
+        expected = sch.get("type")
+        if isinstance(expected, list):
+            if not expected or not all(isinstance(e, str) for e in expected) \
+                    or not any(_schema_type_ok(val, e) for e in expected):
+                errors.append(f"{path}: expected one of {expected}, got {type(val).__name__}")
+                return
+        elif expected is not None:
+            if not isinstance(expected, str) or not _schema_type_ok(val, expected):
+                errors.append(f"{path}: expected {expected}, got {type(val).__name__}")
+                return
+        if isinstance(val, float):
+            import math as _math
+            if not _math.isfinite(val):
+                errors.append(f"{path}: non-finite number not allowed")
+                return
+        if isinstance(val, int) and not isinstance(val, bool):
+            try:
+                float(val)
+            except OverflowError:
+                errors.append(f"{path}: number out of range")
+                return
+        if "enum" in sch and val not in sch["enum"]:
+            errors.append(f"{path}: value not in declared enum")
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            import math as _math
+            for _bound in ("minimum", "maximum"):
+                if _bound in sch:
+                    _b = sch[_bound]
+                    if isinstance(_b, bool) or not isinstance(_b, (int, float)):
+                        errors.append(f"{path}: malformed schema {_bound}")
+                        continue
+                    try:
+                        _bf = float(_b)
+                    except OverflowError:
+                        errors.append(f"{path}: malformed schema {_bound}")
+                        continue
+                    if not _math.isfinite(_bf):
+                        errors.append(f"{path}: malformed schema {_bound}")
+                    elif _bound == "minimum" and val < _b:
+                        errors.append(f"{path}: below minimum {_b}")
+                    elif _bound == "maximum" and val > _b:
+                        errors.append(f"{path}: above maximum {_b}")
+        if isinstance(val, dict):
+            for req in sch.get("required") or []:
+                if req not in val:
+                    errors.append(f"{path}.{req}: required field missing")
+            for key, sub in (sch.get("properties") or {}).items():
+                if key in val:
+                    check(val[key], sub, f"{path}.{key}")
+        if isinstance(val, list) and isinstance(sch.get("items"), dict):
+            for idx, item in enumerate(val):
+                check(item, sch["items"], f"{path}[{idx}]")
+
+    check(value, schema, "$")
+    return errors
+
+
+def _enforce_response_schema(resp, request, provider: str, model) -> None:
+    """Raise ResponseSchemaError when output breaks the requested schema."""
+    schema = getattr(request, "response_schema", None)
+    if not schema:
+        return
+    violations = validate_response_schema(resp.content or "", schema)
+    if violations:
+        raise ResponseSchemaError(
+            f"Provider '{provider}' returned output that does not satisfy "
+            f"the requested response schema: {'; '.join(violations)}",
+            provider=provider,
+            model=model,
+        )
+
+
 def _request_timeout_budget(request: ProviderRequest) -> float:
     """Validate the finite positive deadline shared by primary and fallback work."""
     value = request.extra_params.get("timeout", settings.REQUEST_TIMEOUT or 60.0)
@@ -1013,6 +1141,7 @@ class ModelGateway:
                         prov_name,
                     )
                     break
+                _enforce_response_schema(resp, request, prov_name, request.model)
                 self.health_tracker.record_success(prov_name, latency)
                 _quota_record(prov_name, request.model, current_key, "success", resp)
                 return resp
@@ -1163,6 +1292,12 @@ class ModelGateway:
                 logger.warning("GATEWAY: Self-hosted tier returned an empty completion; treating as failure.")
                 return None
 
+            try:
+                _enforce_response_schema(resp, request, "local", local_req.model)
+            except ResponseSchemaError as schema_exc:
+                self.health_tracker.record_failure("local", str(schema_exc))
+                logger.warning("GATEWAY: Self-hosted tier output broke the requested response schema; treating as failure.")
+                return None
             if not resp.raw_response:
                 resp.raw_response = {}
             resp.raw_response["fallback_provenance"] = {
@@ -1349,6 +1484,7 @@ class ModelGateway:
                         model=dynamic_model,
                     )
 
+                _enforce_response_schema(resp, request, "openrouter", dynamic_model)
                 # Attach fallback provenance
                 if not resp.raw_response:
                     resp.raw_response = {}
@@ -1441,6 +1577,8 @@ class ModelGateway:
                         model=sec_model,
                         temperature=request.temperature,
                         max_tokens=request.max_tokens or 1024,
+                        response_schema=request.response_schema,
+                        extra_params=request.extra_params,
                         deadline_monotonic=deadline,
                     )
                     acquire_timeout = (deadline - time.monotonic()) if deadline else 60.0
@@ -1465,6 +1603,7 @@ class ModelGateway:
                             model=sec_model,
                         )
 
+                    _enforce_response_schema(resp, request, sec_name, sec_model)
                     if not resp.raw_response:
                         resp.raw_response = {}
                     clean_reason = scrub_credentials(str(last_error)) if last_error else "primary_exhausted"
@@ -1527,6 +1666,7 @@ class ModelGateway:
                         provider="litellm",
                         model=request.model,
                     )
+                _enforce_response_schema(litellm_resp, request, "litellm", litellm_resp.model)
                 if not litellm_resp.raw_response:
                     litellm_resp.raw_response = {}
                 litellm_resp.raw_response["fallback_provenance"] = {
@@ -1544,7 +1684,18 @@ class ModelGateway:
                 _quota_record("litellm", request.model, None, "error")
                 logger.error("LiteLLM fallback failed: %s", str(litellm_exc))
 
-        # If all fallbacks failed, raise the original error
+        # If all fallbacks failed, raise the original error. UTP-045:
+        # when a response schema was requested, the terminal failure is
+        # typed as a schema failure instead of presenting a raw provider
+        # error (or non-compliant output) as the result.
+        if getattr(request, "response_schema", None):
+            raise ResponseSchemaError(
+                "No compliant provider completed within the deadline for "
+                "the requested response schema"
+                + (f"; last provider error: {scrub_credentials(str(last_error))}" if last_error else ""),
+                provider=failed_provider,
+                model=request.model,
+            )
         if last_error:
             raise last_error
         raise GatewayError(f"Provider {failed_provider} and all fallback routes failed.", provider=failed_provider)
