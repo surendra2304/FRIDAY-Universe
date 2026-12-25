@@ -67,3 +67,5 @@ class SyndicatedDelivery:
     def ack_receipts(self, tenant: str) -> list[dict[str, Any]]:
         return [dict(r) for (t, _), r in sorted(self._acks.items())
                 if t == tenant]
+
+# m16_guard
