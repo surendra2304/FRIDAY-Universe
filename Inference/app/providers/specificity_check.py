@@ -28,7 +28,7 @@ _SIGNALS: dict[str, dict[str, int]] = {
 
 
 def classify(text: str) -> dict[str, Any]:
-    if type(text) is not str or len(text) > 10000:
+    if type(text) is not str or len(text) > 10000 or text != text.strip():
         return {"status": "clarification_needed", "category": None,
                 "scores": {category: 0 for category in _SIGNALS},
                 "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
