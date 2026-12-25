@@ -22,8 +22,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
+import unicodedata
 
 SERVED = "served"
+_ISSUED = object()  # only evaluate_* can mint presentable evidence
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class CandidateEvidence:
     eligible_for_approval: bool
     reasons: tuple[str, ...] = field(default_factory=tuple)
     catalogue_changed: bool = False
+    _token: Any = field(default=None, repr=False, compare=False)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -55,13 +58,14 @@ class CandidateEvidence:
 
 
 def _clean_str(value: Any) -> str | None:
-    if isinstance(value, str) and value.strip():
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError:
-            return None
-        return value.strip()
-    return None
+    if type(value) is not str:
+        return None
+    value = value.strip()
+    if not value or len(value) > 512:
+        return None
+    if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    return value
 
 
 def _clean_count(value: Any) -> int | None:
@@ -104,10 +108,8 @@ def evaluate_candidate(
     if fixture_version is None:
         reasons.append("fixture_version missing")
     elif fixture_version != baseline_fixture_version.strip():
-        reasons.append(
-            f"fixture_version {fixture_version!r} is not the baseline "
-            f"{baseline_fixture_version.strip()!r}; evidence is not comparable"
-        )
+        reasons.append("fixture_version is not the baseline; "
+                       "evidence is not comparable")
     if graded_examples is None:
         reasons.append("graded_examples missing or not an integer count")
     elif graded_examples < minimum_graded_examples:
@@ -118,10 +120,8 @@ def evaluate_candidate(
     if serve_status is None:
         reasons.append("serve_status missing")
     elif serve_status != SERVED:
-        reasons.append(
-            f"serve_status {serve_status!r} is not 'served'; the candidate "
-            "itself did not serve, so this is not evidence about it"
-        )
+        reasons.append("serve_status is not 'served'; the candidate "
+                       "itself did not serve")
 
     qualified = not reasons
     return CandidateEvidence(
@@ -133,6 +133,7 @@ def evaluate_candidate(
         eligible_for_approval=qualified,
         reasons=tuple(reasons),
         catalogue_changed=False,
+        _token=_ISSUED,
     )
 
 
@@ -171,7 +172,19 @@ def evaluate_candidates(
                 serve_status=result.serve_status,
                 qualified=False, eligible_for_approval=False,
                 reasons=result.reasons + ("duplicate model measurement",),
-                catalogue_changed=False)
+                catalogue_changed=False, _token=_ISSUED)
+            # Conflicting duplicate revokes the earlier eligibility.
+            results = [
+                CandidateEvidence(
+                    model_id=r.model_id,
+                    fixture_version=r.fixture_version,
+                    graded_examples=r.graded_examples,
+                    serve_status=r.serve_status,
+                    qualified=False, eligible_for_approval=False,
+                    reasons=r.reasons + ("conflicting duplicate measurement",),
+                    catalogue_changed=False, _token=_ISSUED)
+                if r.model_id == result.model_id else r
+                for r in results]
         seen_models.add(result.model_id)
         results.append(result)
     return results
@@ -191,7 +204,8 @@ def present_for_approval(
     for r in items:
         if not isinstance(r, CandidateEvidence):
             continue
-        if (r.qualified is True and r.eligible_for_approval is True
+        if (r._token is _ISSUED
+                and r.qualified is True and r.eligible_for_approval is True
                 and _clean_str(r.model_id) and _clean_str(r.fixture_version)
                 and _clean_count(r.graded_examples) is not None
                 and r.serve_status == SERVED and not r.reasons):
