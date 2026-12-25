@@ -23,10 +23,10 @@ class CitedResearchRouter:
     _unverified: list = field(default_factory=list)
 
     def subscribe(self, consumer, topics):
-        if not isinstance(consumer, str) or not consumer.strip():
+        if type(consumer) is not str or not consumer.strip() or len(consumer) > 512:
             return {"accepted": False, "reason": "invalid_consumer"}
-        if not isinstance(topics, (list, tuple, set)) or not all(
-            isinstance(t, str) and t.strip() for t in topics
+        if not isinstance(topics, (list, tuple, set)) or len(topics) > 100 or not all(
+            type(t) is str and t.strip() and len(t) <= 512 for t in topics
         ):
             return {"accepted": False, "reason": "invalid_topics"}
         consumer = consumer.strip()
@@ -37,24 +37,32 @@ class CitedResearchRouter:
                 "topics": sorted(self.subscriptions[consumer])}
 
     def ingest(self, event):
-        if not isinstance(event, dict):
+        if type(event) is not dict:
             return {"accepted": False, "reason": "invalid_event"}
         event_id = event.get("event_id")
         topic = event.get("topic")
         source = event.get("source")
         observed = event.get("observed_at")
         correlation = event.get("correlation_id")
-        if not isinstance(event_id, str) or not event_id.strip():
+        if type(event_id) is not str or not event_id.strip() or len(event_id) > 512:
+            return {"accepted": False, "reason": "invalid_event_id"}
+        try:
+            event_id.encode("utf-8")
+        except UnicodeEncodeError:
             return {"accepted": False, "reason": "invalid_event_id"}
         event_id, topic, source, correlation = (event_id.strip(),
-            topic.strip() if isinstance(topic, str) else topic,
-            source.strip() if isinstance(source, str) else source,
-            correlation.strip() if isinstance(correlation, str) else correlation)
+            topic.strip() if type(topic) is str else topic,
+            source.strip() if type(source) is str else source,
+            correlation.strip() if type(correlation) is str else correlation)
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
-        if not isinstance(topic, str) or not topic.strip():
+        if type(topic) is not str or not topic.strip() or len(topic) > 512:
             return {"accepted": False, "reason": "invalid_topic"}
-        if not isinstance(source, str) or not source.strip():
+        if type(source) is not str or not source.strip() or len(source) > 512:
+            return {"accepted": False, "reason": "invalid_source"}
+        try:
+            source.encode("utf-8"); topic.encode("utf-8")
+        except UnicodeEncodeError:
             return {"accepted": False, "reason": "invalid_source"}
         if isinstance(observed, bool) or not isinstance(observed, (int, float)) \
                 or (isinstance(observed, float) and not math.isfinite(observed)) \
@@ -62,11 +70,10 @@ class CitedResearchRouter:
             return {"accepted": False, "reason": "invalid_observed_at"}
         if observed < 0 or observed > time.time() + 300:
             return {"accepted": False, "reason": "invalid_observed_at"}
-        if not isinstance(correlation, str) or not correlation.strip():
+        if type(correlation) is not str or not correlation.strip() or len(correlation) > 512:
             return {"accepted": False, "reason": "invalid_correlation_id"}
         supported = event.get("source_supported") is True
         available = event.get("source_available") is True
-        self._seen.add(event_id)
         if not (supported and available):
             record = {"event_id": event_id, "topic": topic, "source": source,
                       "observed_at": observed, "correlation_id": correlation,
@@ -74,6 +81,7 @@ class CitedResearchRouter:
             self._unverified.append(record)
             return {"accepted": True, "duplicate": False, "verified": False,
                     "label": "unverified", "delivered_to": []}
+        self._seen.add(event_id)
         delivery = {"event_id": event_id, "topic": topic, "source": source,
                     "observed_at": observed, "correlation_id": correlation,
                     "verified": True,
@@ -87,10 +95,10 @@ class CitedResearchRouter:
                 "delivered_to": sorted(delivered)}
 
     def retrieve(self, consumer, topic=None):
-        if not isinstance(consumer, str) or not consumer.strip():
+        if type(consumer) is not str or not consumer.strip():
             return []
         consumer = consumer.strip()
-        if isinstance(topic, str):
+        if type(topic) is str:
             topic = topic.strip()
         items = self._sinks.get(consumer, [])
         if topic is not None:
