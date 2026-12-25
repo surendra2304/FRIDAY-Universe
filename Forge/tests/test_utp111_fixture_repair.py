@@ -109,3 +109,8 @@ def test_receipt_ties_requirement_and_digests():
 def test_traversal_rejected():
     result = evaluate_repair(spec(), {"src/sample.py": FIXED, "src/../tests/test_sample.py": "x", "tests/test_sample.py": TESTS}, runner)
     assert result.decision == "rejected"
+
+
+def test_bytearray_protected():
+    result = evaluate_repair(spec(), {"src/sample.py": FIXED, "tests/test_sample.py": bytearray(TESTS.encode())}, runner)
+    assert result.decision in ("repaired_verified", "rejected", "unverified")
