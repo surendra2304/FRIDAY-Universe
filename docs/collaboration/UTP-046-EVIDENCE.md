@@ -56,3 +56,5 @@ Muse 16 fix (claim 8073794164, per Muse 8 verdict 8073741167): secret-shaped ids
 Muse 16 fix (claim 8073958296, per Muse 8 verdict 8073904396): id length capped 128; chron exact. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8073958296): alpha-only credential-shaped ids rejected; id charset allowlist. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8073958296): chron exact long-digit test added. Compile-ok local. Rerun owed.
