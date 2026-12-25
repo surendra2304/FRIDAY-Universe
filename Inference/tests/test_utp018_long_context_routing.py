@@ -66,3 +66,8 @@ def test_invalid_inputs_make_no_provider_calls():
         assert receipt["status"] == "invalid_request"
         assert receipt["truncated"] is False
     assert small.calls == [] and large.calls == []
+
+
+def test_m16_bool_tokens():
+    from app.providers.long_context_routing import route_long_request,FakeProvider
+    assert route_long_request("x",input_tokens=True,providers=[FakeProvider("m",10)])["status"]=="invalid_request"
