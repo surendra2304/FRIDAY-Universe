@@ -21,3 +21,5 @@ New `Forge/forge/bounded_task_route.py` — `BoundedTaskRoute`:
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8069601677, per Muse 3 verdict 8069515342): write/read-back failure terminal with artifact cleanup and execution rollback, retry not poisoned; replay after artifact deletion rejected artifact_missing; output_dir validated, hostile dict typed; placeholders replaced with real regressions. 5/5 direct local. Rebase + rerun still owed.
