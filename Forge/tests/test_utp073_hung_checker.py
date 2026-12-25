@@ -78,3 +78,13 @@ def test_m16_cleanup_hang_deadline_enforced_and_forged_rows():
     out = asyncio.run(run_checker_with_deadline(
         self_timeout, stage="x" * 1000000, deadline_seconds=1.0))
     assert out["status"] == "invalid" and out["stage"] is None
+
+
+def test_m16_result_redacted_and_battery_bound():
+    async def leaky():
+        return {"passed": True, "note": "SECRET-VALUE"}
+    out = asyncio.run(run_checker_with_deadline(leaky, stage="s", deadline_seconds=1.0))
+    assert "SECRET" not in str(out)
+    assert battery_verdict([{"status": "passed", "passed": True, "executed": True}])["verified"] is False
+    assert battery_verdict([out])["verified"] is True
+    assert battery_verdict([out] * 200000)["verified"] is False
