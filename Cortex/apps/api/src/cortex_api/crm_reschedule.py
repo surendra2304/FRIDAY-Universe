@@ -20,6 +20,15 @@ class CrmRescheduleStore:
 
     def add_lead(self, tenant_id: str, lead_id: str, name: str,
                  follow_up_at: str) -> None:
+        for v in (tenant_id, lead_id, name, follow_up_at):
+            if type(v) is not str or not v.strip() or len(v) > 512:
+                raise ValueError("lead fields invalid")
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("lead fields invalid") from None
+        if (tenant_id, lead_id) in self._leads:
+            raise ValueError("lead already exists")
         self._leads[(tenant_id, lead_id)] = {
             "tenant_id": tenant_id, "lead_id": lead_id, "name": name,
             "follow_up_at": follow_up_at}
@@ -31,11 +40,21 @@ class CrmRescheduleStore:
     def request_reschedule(self, *, tenant_id: str, name: str,
                            new_time: str, request_id: str,
                            lead_id: str | None = None) -> dict[str, Any]:
-        if request_id in self._processed:
-            prior = self._processed[request_id]
+        for v in (tenant_id, name, new_time, request_id):
+            if type(v) is not str or not v.strip() or len(v) > 512:
+                return {"status": "unresolved", "writes": 0}
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return {"status": "unresolved", "writes": 0}
+        if lead_id is not None and type(lead_id) is not str:
+            return {"status": "unresolved", "writes": 0}
+        _key = (tenant_id, request_id)
+        if _key in self._processed:
+            prior = self._processed[_key]
             return {**prior, "status": "duplicate"}
         candidates = [lead for (tid, _), lead in self._leads.items()
-                      if tid == tenant_id and lead["name"].strip() == name.strip() if isinstance(name,str) else False]
+                      if tid == tenant_id and lead["name"].strip() == name.strip()]
         if lead_id is None:
             if len(candidates) > 1:
                 return {"status": "clarification_required",
@@ -52,5 +71,5 @@ class CrmRescheduleStore:
         self.write_count += 1
         result = {"status": "updated", "lead_id": lead_id,
                   "follow_up_at": new_time, "writes": 1}
-        self._processed[request_id] = result
+        self._processed[_key] = result
         return dict(result)
