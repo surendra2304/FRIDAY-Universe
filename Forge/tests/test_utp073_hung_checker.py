@@ -111,4 +111,4 @@ def test_m16_padded_stage_rejected():
 
 
 def test_m16_battery_exact_list():
-    assert battery_verdict(())["status"] != "passed"
+    assert battery_verdict(())["verified"] is False
