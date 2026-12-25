@@ -23,7 +23,16 @@ This repair is narrower and honest:
 from __future__ import annotations
 
 import ast
+import io
+import re
+import tokenize
 from dataclasses import dataclass
+
+
+MAX_SOURCE_CHARS = 1000000
+_CODE_LIKE = re.compile(
+    r"^\s*(?:[A-Za-z_][\w.]*\s*(?:=|\(|:)|"
+    r"(?:def|class|import|from|return|if|for|while)\b)")
 
 
 @dataclass(frozen=True)
@@ -34,6 +43,12 @@ class SourceNewlineRepair:
     tests_passed: bool = False
     error: str | None = None
     structural_newlines_restored: int = 0
+
+    def __post_init__(self):
+        # This repair never runs tests; a receipt claiming otherwise
+        # is forged and cannot be constructed.
+        if self.tests_passed:
+            raise ValueError("tests_passed cannot be claimed by this repair")
 
 
 def _parses(source: str) -> str | None:
@@ -112,34 +127,50 @@ def _restore_structural_newlines(source: str, restore_in_comments: bool = False)
     return "".join(out), restored
 
 
+def _comment_swallows_code(source: str) -> bool:
+    """True when a comment holds literal \\n followed by code-like text."""
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        for tok in tokens:
+            if tok.type == tokenize.COMMENT and "\\n" in tok.string:
+                after = tok.string.split("\\n", 1)[1]
+                if _CODE_LIKE.search(after):
+                    return True
+    except (tokenize.TokenError, SyntaxError, UnicodeEncodeError, ValueError):
+        return False
+    return False
+
+
 def repair_source_newlines(source: str) -> SourceNewlineRepair:
-    if not isinstance(source, str):
+    if type(source) is not str:
         return SourceNewlineRepair(
             status="failed", source=None, parsed=False,
             error="source is not text",
         )
+    if len(source) > MAX_SOURCE_CHARS:
+        return SourceNewlineRepair(
+            status="failed", source=None, parsed=False,
+            error="source too large",
+        )
     error = _parses(source)
     if error is None:
-        # Whole-file comment with literal \n: assignments after the
-        # literal sequence are swallowed by the comment, not valid code.
-        try:
-            has_statements = bool(ast.parse(source).body)
-        except (SyntaxError, UnicodeEncodeError, ValueError):
-            has_statements = True
-        if not has_statements and "\\n" in source:
+        # A comment holding literal \n followed by code-like text
+        # swallows that code, whether or not other statements exist:
+        # never certify already_valid. Repair it, or fail ambiguous
+        # when the swallowed text is itself invalid.
+        if _comment_swallows_code(source):
             restored_result = _restore_structural_newlines(
                 source, restore_in_comments=True)
             if restored_result is not None:
                 candidate, restored = restored_result
                 if restored and _parses(candidate) is None:
-                    try:
-                        candidate_has = bool(ast.parse(candidate).body)
-                    except (SyntaxError, UnicodeEncodeError, ValueError):
-                        candidate_has = False
-                    if candidate_has:
-                        return SourceNewlineRepair(
-                            status="repaired", source=candidate, parsed=True,
-                            structural_newlines_restored=restored)
+                    return SourceNewlineRepair(
+                        status="repaired", source=candidate, parsed=True,
+                        structural_newlines_restored=restored)
+            return SourceNewlineRepair(
+                status="failed", source=None, parsed=False,
+                error="ambiguous source: code swallowed by comment",
+            )
         return SourceNewlineRepair(
             status="already_valid", source=source, parsed=True
         )
