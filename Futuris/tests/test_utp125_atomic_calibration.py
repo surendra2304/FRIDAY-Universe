@@ -14,7 +14,7 @@ def test_failure_rolls_back_then_retry_one_complete_set():
     def boom():
         raise RuntimeError("injected write failure")
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         store.write_evaluation("cohort-a", ROWS, fail_between_writes=boom)
     assert store.counts() == {"evaluations": 0, "calibrations": 0,
                               "orphans": 0}
@@ -205,3 +205,21 @@ def test_m16_pending_childless_row_recovers():
     assert result["status"] == "complete"
     assert store.counts() == {"evaluations": 1, "calibrations": 1,
                                "orphans": 0}
+
+
+def test_m16_fabricated_rows_recovered_and_callback_typed():
+    store = AtomicCalibrationStore()
+    store._db.execute("INSERT INTO evaluations (cohort, status) VALUES ('c1', 'complete')")
+    store._db.commit()
+    out = store.write_evaluation("c1", [{"observation_ref": "r1", "score": 1.0}])
+    assert out["created"] is True and store.counts()["calibrations"] == 1
+
+    def boom():
+        raise ValueError("SECRET-VALUE")
+
+    try:
+        store.write_evaluation("c2", [{"observation_ref": "r2", "score": 1.0}],
+                               fail_between_writes=boom)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "SECRET" not in str(exc)
