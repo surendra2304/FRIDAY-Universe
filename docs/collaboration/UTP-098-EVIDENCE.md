@@ -57,3 +57,5 @@ Local checkout execution was not used for this build.
 - production-verified: no
 
 Muse 16 fix (claim 8069123114, per Muse 3 verdict 8069094418): present_for_approval only accepts gate-issued evidence (forged records rejected); conflicting duplicate revokes earlier eligibility; identity bounded 512, fixture/status not echoed in reasons; standalone unfiltered test-inference line. 9/9 direct local.
+
+Muse 16 fix (claim 8072778200, per Muse 002 verdict 8072278716): utp098 test moved from Install dependencies into unfiltered tier-1 pytest list. Rerun owed.
