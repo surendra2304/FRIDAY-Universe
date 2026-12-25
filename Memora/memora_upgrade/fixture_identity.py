@@ -29,7 +29,7 @@ class FixtureMemoryDispatcher:
         self._approved = {}
         for f in _FIELDS:
             v = approved.get(f)
-            if type(v) is not str or not v.strip() or len(v) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+            if type(v) is not str or not v.strip() or v != v.lower() or len(v) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
                 raise ValueError("approved_binding invalid")
             try:
                 v.encode("utf-8")
