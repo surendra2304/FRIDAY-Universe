@@ -22,6 +22,7 @@ from friday.agent.specialist_read_contracts import (
     validated_explicit_fallback,
     validated_explicit_direct_plan,
     validated_signed_voice_plan,
+    text_aggregate_scope_compatible,
     InvalidReadPlan,
 )
 
@@ -79,7 +80,7 @@ def _invalid_constant(_value):
     raise ValueError("non-finite JSON constant")
 
 
-def parse_model_plan(response: Any) -> SpecialistReadDecision:
+def parse_model_plan(response: Any, *, allow_text_aggregate: bool = False) -> SpecialistReadDecision:
     """Validate the entire untrusted model response; never execute a partial plan."""
     if getattr(response, "tool_calls", None):
         return SpecialistReadDecision("clarify", reason="unexpected model tool call")
@@ -98,7 +99,7 @@ def parse_model_plan(response: Any) -> SpecialistReadDecision:
                 raise ValueError("non-read plan proposed operations")
             return SpecialistReadDecision(disposition, reason="no read execution authorized")
         plan = {"operations": operations}
-        validate_read_plan(plan)
+        validate_read_plan(plan, **({"allow_text_aggregate": True} if allow_text_aggregate is True else {}))
         return SpecialistReadDecision("read", plan)
     except (ValueError, TypeError, InvalidReadPlan):
         return SpecialistReadDecision("clarify", reason="invalid or unsupported plan")
@@ -110,7 +111,7 @@ class SpecialistSemanticPlanner:
     def __init__(self, provider: Any):
         self.provider = provider
 
-    def plan(self, request: str, *, owner_read_authorized: bool) -> SpecialistReadDecision:
+    def plan(self, request: str, *, owner_read_authorized: bool, allow_text_aggregate: bool = False) -> SpecialistReadDecision:
         # This trusted caller input is independent of the user's text/model answer.
         if owner_read_authorized is not True:
             return SpecialistReadDecision("denied", reason="owner read authorization missing")
@@ -125,25 +126,38 @@ class SpecialistSemanticPlanner:
             safe_request = redact_secrets(request)
             if safe_request != request:
                 return SpecialistReadDecision("clarify", reason="sensitive request content")
-            catalogue = discover_read_capabilities()
+            from friday.api.owner_read_session import owner_text_read_authorized
+            scoped_text = allow_text_aggregate is True and owner_text_read_authorized.get() is True
+            catalogue = discover_read_capabilities(**({"allow_text_aggregate": True} if scoped_text else {}))
+            prompt = _SYSTEM
+            if scoped_text:
+                prompt += ("\nFor this verified owner text evidence turn, choose stratex.stored_aggregate only "
+                           "for an unqualified or explicitly stored headline balance/equity; it is a single-operation "
+                           "local receipt, not an attested demo wallet, positions, currency, P&L, live venue result or "
+                           "reconciliation. For explicitly scoped demo wallet/positions use the separate demo_snapshot "
+                           "capability. If the requested evidence is unsupported, mixed or ambiguous, clarify rather "
+                           "than substitute an aggregate. Never request a trade or other action.")
             response = self.provider.generate(
                 [
-                    Message(role=Role.SYSTEM, content=_SYSTEM + "\n\nCatalogue:\n" + json.dumps(catalogue, ensure_ascii=False)),
+                    Message(role=Role.SYSTEM, content=prompt + "\n\nCatalogue:\n" + json.dumps(catalogue, ensure_ascii=False)),
                     Message(role=Role.USER, content=safe_request),
                 ],
                 tools=[],
             )
         except Exception:
             return SpecialistReadDecision("unavailable", reason="model planning unavailable")
-        return parse_model_plan(response)
+        return parse_model_plan(response, **({"allow_text_aggregate": True} if scoped_text else {}))
 
-    async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool, trusted_voice_read: bool = False) -> dict[str, Any]:
+    async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool, trusted_voice_read: bool = False, trusted_text_aggregate: bool = False) -> dict[str, Any]:
         """Read only if the plan validates and the trusted caller authorizes it.
 
         Non-read/ambiguous/missing model plans return an explicit disposition;
         callers must not interpret them as a generic task dispatch instruction.
         """
-        if owner_read_authorized is not True:
+        from friday.api.owner_read_session import owner_text_read_authorized
+        scoped_text = (trusted_text_aggregate is True and owner_text_read_authorized.get() is True
+                       and trusted_voice_read is not True)
+        if owner_read_authorized is not True or (trusted_text_aggregate is True and not scoped_text):
             decision = SpecialistReadDecision("denied", reason="owner read authorization missing")
         else:
             # Only a single explicit, typed evidence contract can skip
@@ -169,7 +183,8 @@ class SpecialistSemanticPlanner:
                 }}
             try:
                 decision = await _MODEL_SLOT.call(
-                    self.plan, request, owner_read_authorized=True, timeout=_MODEL_PLAN_TIMEOUT_SECONDS
+                    self.plan, request, owner_read_authorized=True, timeout=_MODEL_PLAN_TIMEOUT_SECONDS,
+                    **({"allow_text_aggregate": True} if scoped_text else {}),
                 )
             except (asyncio.TimeoutError, ModelBusy):
                 decision = SpecialistReadDecision("unavailable", reason="model planning deadline")
@@ -181,6 +196,12 @@ class SpecialistSemanticPlanner:
                 # The local resolver is bounded and must not turn an
                 # unavailable model into an unverified read or action.
                 fallback = None
+        if scoped_text and fallback is not None and any(
+                op.get("capability_id") == "stratex.demo_snapshot" for op in fallback.get("operations", [])):
+            # An unqualified aggregate may not silently become a strict demo
+            # snapshot on model outage. Explicit typed demo direct reads were
+            # already handled by their unchanged direct contract above.
+            fallback = None
         if fallback is not None:
             result = await execute_discovered_read_plan(
                 fleet, fallback, owner_read_authorized=True,
@@ -192,9 +213,12 @@ class SpecialistSemanticPlanner:
                 "semantic_planning_unavailable": True,
                 "action_authorized": False, "automatic_retry": False,
             }}
+        if scoped_text and decision.has_valid_read and not text_aggregate_scope_compatible(request, decision.plan):
+            decision = SpecialistReadDecision("clarify", reason="aggregate evidence scope incompatible")
         if decision.has_valid_read:
             result = await execute_discovered_read_plan(
                 fleet, decision.plan, owner_read_authorized=owner_read_authorized,
+                **({"allow_text_aggregate": True} if scoped_text else {}),
             )
             metadata = result.get("metadata") or {}
             return {**result, "metadata": {**metadata, "semantic_disposition": "read", "action_authorized": False}}

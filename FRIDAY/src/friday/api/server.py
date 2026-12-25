@@ -5832,11 +5832,14 @@ async def _reply_public_text_turn(message: str, *, trusted_owner: bool = False) 
 
 async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
     """The browser evidence token can read typed results, never generic tasks."""
+    from friday.api.owner_read_session import owner_text_read_authorized
     from friday.persona.contact import match_contact_turn
     from friday.persona.public_text import reply_public_text, public_refusal
     from friday.agent.specialist_result_reads import match_read_plan, reply_read_plan
     from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
     from friday.security.scrubber import redact_secrets
+    if owner_text_read_authorized.get() is not True:
+        return public_refusal()
     if _contact_security_veto(message) or redact_secrets(message) != message:
         return public_refusal(reason="sensitive")
     if match_contact_turn(message) is not None:
@@ -5849,11 +5852,16 @@ async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
         result["metadata"].update(action_authorized=False, semantic_disposition="clarify", automatic_retry=False)
         return result
     result = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
-        fleet_client, message, owner_read_authorized=True,
+        fleet_client, message, owner_read_authorized=True, trusted_text_aggregate=True,
     )
     if result["metadata"].get("semantic_disposition") == "conversation":
         result = await reply_public_text(message, getattr(agent, "llm", None), trusted_owner=True)
         result["metadata"]["semantic_disposition"] = "conversation"
+    # Content-free acceptance proof, never amount, text, identity or token.
+    meta = result.get("metadata") or {}
+    if "stratex.stored_aggregate" in (meta.get("agent_results") or {}):
+        from friday.voice.acceptance_metadata import signed_read_receipt_kind
+        logger.info("OWNER_TEXT_ACCEPTANCE_API stored_result=%s", signed_read_receipt_kind(meta))
     return result
 
 
@@ -5889,6 +5897,9 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     """
     from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
     from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    from friday.api.owner_read_session import owner_text_read_authorized
+    if request is not None and "x-friday-voice-proof" in request.headers:
+        return JSONResponse(status_code=403, content={"detail":"Voice proof is accepted only on the dedicated voice route."}, headers=_PRIVATE_HISTORY_HEADERS)
     private_recall = history_intent(req.message)
     full_owner = await _has_full_text_owner(request)
     if private_recall:
@@ -5926,6 +5937,7 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     specialist_owner = full_owner or scoped_owner or voice_owner
     response_only = not full_owner and not voice_owner
     specialist_token = owner_specialist_read_authorized.set(full_owner or voice_owner)
+    text_read_token = owner_text_read_authorized.set(scoped_owner and not full_owner and not voice_owner)
     token = private_recall_authorized.set(private_recall)
     headers = _PRIVATE_HISTORY_HEADERS if private_recall or specialist_owner else None
     try:
@@ -5985,6 +5997,7 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
         return result
     finally:
         private_recall_authorized.reset(token)
+        owner_text_read_authorized.reset(text_read_token)
         owner_specialist_read_authorized.reset(specialist_token)
 
 

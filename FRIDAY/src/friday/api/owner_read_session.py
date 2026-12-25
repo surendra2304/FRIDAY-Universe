@@ -6,8 +6,12 @@ import hmac
 import re
 import time
 import uuid
+from contextvars import ContextVar
 
 OWNER_READ_HEADER = "x-friday-owner-read-token"
+# Bound by chat ingress only after the explicit for1/control pair is verified.
+# Not interchangeable with full owner keys or signed voice assertion context.
+owner_text_read_authorized = ContextVar("owner_text_read_authorized", default=False)
 OWNER_READ_TTL_SECONDS = 300
 _TOKEN = re.compile(r"for1\.([0-9]{1,12})\.([0-9a-f]{32})\.([0-9a-f]{64})", re.ASCII)
 
