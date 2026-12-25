@@ -21,6 +21,13 @@ from friday.agent import specialist_result_reads
     ("Hey there FRIDAY!", "english", "greeting"),
     ("FRIDAY, what's up?", "english", "greeting"),
     ("Good morning, FRIDAY.", "english", "greeting"),
+    ("Morning FRIDAY! Are you around?", "english", "presence"),
+    ("Afternoon!", "english", "greeting"),
+    ("Evening, Friday. How have you been?", "english", "greeting"),
+    ("Friday, morning, are you still with me?", "english", "presence"),
+    ("Good day, FRIDAY. How are things?", "english", "greeting"),
+    ("Morning, Friday, ela unnavu?", "telugu", "greeting"),
+    ("Friday, evening, did you get my message?", "english", "presence"),
     ("నమస్తే ఫ్రైడే!", "telugu", "greeting"),
     ("FRIDAY, ఉన్నావా?", "telugu", "presence"),
     ("hey friday ela unnav", "telugu", "greeting"),
@@ -38,6 +45,13 @@ def test_varied_whole_contact_turns(message, language, kind):
 
 @pytest.mark.parametrize("message", [
     "Hey FRIDAY, show Futuris latest forecast",
+    "Morning FRIDAY! Are you around? Open my browser.",
+    "Morning shift begins at seven",
+    "Afternoon, Friday, show Stratex balance",
+    "Good day to download files",
+    "Evening, are you still around? Delete my files.",
+    "Morning, Friday, how are things with IntelX?",
+    "Day, FRIDAY",
     "Are you there? Open my browser.",
     "How are you doing with IntelX research?",
     "How is it going with the Forge build?",
@@ -406,3 +420,100 @@ async def test_contact_never_evicts_pending_action_history(monkeypatch):
         persistence.assert_not_awaited()
     finally:
         server.app.dependency_overrides.pop(control, None)
+
+
+@pytest.mark.asyncio
+async def test_time_salutation_actual_ingress_keeps_generic_dispatch_separate(monkeypatch):
+    from friday.api import server
+    from friday.memory.memora_client import memora_client
+    from friday.proactive import morning_brief
+
+    monkeypatch.setattr(contact, "_pending_generation", None)
+    monkeypatch.setattr(memora_client, "recall_memories", _fail)
+    monkeypatch.setattr(morning_brief, "maybe_deliver_morning_brief", _fail)
+    monkeypatch.setattr(server, "_record_contact_history", AsyncMock())
+    monkeypatch.setattr(server, "agent", SimpleNamespace(llm=None))
+    monkeypatch.setattr(server, "_chat_timeout_seconds", lambda: 0.02)
+    generic = AsyncMock(side_effect=lambda *args,**kwargs: None)
+    async def stalled(*args, **kwargs):
+        await asyncio.sleep(2)
+    generic.side_effect = stalled
+    monkeypatch.setattr(server, "execute_command", generic)
+    control = server._require_control_access
+    server.app.dependency_overrides[control] = lambda: None
+
+    positives = [
+        ("Morning FRIDAY! Are you around?", "english"),
+        ("Afternoon, Friday, how is everything going?", "english"),
+        ("Evening, Friday. How have you been?", "english"),
+        ("Good day, Friday, did you get my message?", "english"),
+        ("Friday, morning, are you still with me?", "english"),
+        ("Morning Friday, ela unnavu?", "telugu"),
+        ("నమస్కారం ఫ్రైడే! ఎలా ఉన్నావు?", "telugu"),
+    ]
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url="http://testserver") as client:
+            for message,language in positives:
+                response=await asyncio.wait_for(client.post("/api/chat",json={"message":message}),2.5)
+                assert response.status_code==200
+                meta=response.json()["metadata"]
+                assert meta["success"] is True and not meta.get("timeout")
+                assert meta["reply_language"]==language
+                assert contact._telugu(response.json()["reply"])==(language=="telugu")
+                assert meta["tool_dispatch"] is False and meta["action_authorized"] is False
+                assert meta["greeting_source"]=="local_persona_fallback"
+            generic.assert_not_awaited()
+            # No actual generic task: the stub times out. Composite requests
+            # must not be silently converted to a tool-free greeting.
+            for message in ("Morning FRIDAY! Are you around? Open my browser.",
+                            "Afternoon Friday, show a forecast.",
+                            "Evening shift begins at seven."):
+                response=await client.post("/api/chat",json={"message":message})
+                assert response.status_code==200
+                meta=response.json()["metadata"]
+                assert meta["timeout"] is True and meta["outcome_unknown"] is True
+                assert meta["automatic_retry"] is False and "tool_dispatch" not in meta
+            assert generic.await_count==3
+    finally:
+        server.app.dependency_overrides.pop(control,None)
+
+
+@pytest.mark.asyncio
+async def test_exact_deployed_grammar_reproduces_live_generic_timeout(monkeypatch):
+    """Replay the old grammar only, with no provider, memory, dispatch or network."""
+    import importlib.util
+    import os
+    import sys
+    from pathlib import Path
+    from friday.api import server
+
+    fixture=os.environ.get("FRIDAY_DEPLOYED_CONTACT_FIXTURE")
+    if not fixture:
+        pytest.skip("exact deployed fixture is provided by the native review workflow")
+    spec=importlib.util.spec_from_file_location("_deployed_contact_fixture",Path(fixture))
+    baseline=importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules,spec.name,baseline)
+    spec.loader.exec_module(baseline)
+    prompt="Morning FRIDAY! Are you around?"
+    assert baseline.match_contact_turn(prompt) is None
+    assert contact.match_contact_turn(prompt)==contact.ContactTurn("english","presence")
+    monkeypatch.setattr(contact,"match_contact_turn",baseline.match_contact_turn)
+    monkeypatch.setattr(server,"_chat_timeout_seconds",lambda:0.02)
+    async def stalled(*args,**kwargs):
+        await asyncio.sleep(2)
+    generic=AsyncMock(side_effect=stalled)
+    monkeypatch.setattr(server,"execute_command",generic)
+    control=server._require_control_access
+    server.app.dependency_overrides[control]=lambda:None
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url="http://testserver") as client:
+            response=await client.post("/api/chat",json={"message":prompt})
+        assert response.status_code==200
+        assert response.json()["metadata"]["timeout"] is True
+        assert response.json()["metadata"]["outcome_unknown"] is True
+        assert "This chat timed out" in response.json()["reply"]
+        assert generic.await_count==1
+    finally:
+        server.app.dependency_overrides.pop(control,None)

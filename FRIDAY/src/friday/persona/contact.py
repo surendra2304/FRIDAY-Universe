@@ -18,11 +18,11 @@ _REPLY_DEADLINE = 1.8
 _pending_generation: asyncio.Task | None = None
 
 _ADDRESSES = {"friday", "ఫ్రైడే"}
+_TIME_SALUTATIONS = frozenset({"morning", "afternoon", "evening", "day"})
 # These are whole-turn conversational forms, not specialist query patterns.
 _GREETINGS = {
     ("hi",): "english", ("hey",): "english", ("hello",): "english",
-    ("sup",): "english", ("good", "morning"): "english",
-    ("good", "afternoon"): "english", ("good", "evening"): "english",
+    ("sup",): "english",
     ("namaste",): "telugu", ("namaskaram",): "telugu",
     ("హాయ్",): "telugu", ("హలో",): "telugu",
     ("నమస్తే",): "telugu", ("నమస్కారం",): "telugu",
@@ -97,13 +97,21 @@ def match_contact_turn(text: str) -> ContactTurn | None:
     if words and words[-1] in _ADDRESSES:
         words = words[:-1]
     greeting_language = None
-    for prefix in sorted(_GREETINGS, key=len, reverse=True):
+    # Time-of-day salutation syntax is compositional: an optional "good"
+    # before morning/afternoon/evening, with "good day" only (bare "day"
+    # is not a greeting). A full trailing contact form is still required.
+    # Do not let a salutation prefix absorb an action-bearing sentence.
+    if words and words[0] in _TIME_SALUTATIONS - {"day"}:
+        greeting_language, words = "english", words[1:]
+    elif len(words) >= 2 and words[0] == "good" and words[1] in _TIME_SALUTATIONS:
+        greeting_language, words = "english", words[2:]
+    for prefix in sorted(_GREETINGS, key=len, reverse=True) if greeting_language is None else ():
         if tuple(words[:len(prefix)]) == prefix:
             greeting_language = _GREETINGS[prefix]
             words = words[len(prefix):]
-            if words and words[0] in _ADDRESSES:
-                words = words[1:]
             break
+    if greeting_language and words and words[0] in _ADDRESSES:
+        words = words[1:]
     if greeting_language and (not words or words == ["there"]):
         return ContactTurn(greeting_language, "greeting")
     matched = _CONTACTS.get(tuple(words))
