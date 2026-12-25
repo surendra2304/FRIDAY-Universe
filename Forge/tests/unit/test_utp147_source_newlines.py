@@ -143,3 +143,36 @@ def test_m16_receipt_tests_passed_forge_rejected_and_size_bounded():
     result = repair_source_newlines("x = 1\n" + "# pad\n" * 300000)
     assert result.status == "failed"
     assert result.error == "source too large"
+
+
+def test_m16_all_statement_forms_swallowed_not_valid():
+    forms = ["x += 1", "x[0] = 1", "a, b = 1, 2", "assert x", "del x",
+             "global x", "raise ValueError()", "pass", "yield 1",
+             "(x := 1)", "caf\\u00e9 = 1"]
+    for form in forms:
+        result = repair_source_newlines(f"# c\\n{form}\ny = 2\n")
+        assert result.status in ("repaired", "failed"), form
+        assert result.status != "already_valid", form
+
+
+def test_m16_second_literal_segment_inspected():
+    result = repair_source_newlines("# note \\n words \\n x = 1\ny = 2\n")
+    assert result.status == "repaired"
+    namespace = {}
+    exec(result.source, namespace)
+    assert namespace["x"] == 1 and namespace["y"] == 2
+
+
+def test_m16_receipt_field_consistency_validated():
+    from app.recovery.source_newlines import SourceNewlineRepair
+    for kwargs in (
+        {"status": "repaired", "source": "not python = =", "parsed": True},
+        {"status": "failed", "source": "x = 1", "parsed": True},
+        {"status": "bogus", "source": None, "parsed": False},
+    ):
+        try:
+            SourceNewlineRepair(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(kwargs)
