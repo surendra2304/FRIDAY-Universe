@@ -9,6 +9,7 @@ turned into a success.
 """
 
 from __future__ import annotations
+import math
 
 from typing import Any
 
@@ -23,18 +24,18 @@ def run_request(*, request_class: str, selected_route: str,
                      "selected_route": selected_route,
                      "selected_model": selected_model}
     if outcome == "completed":
-        success = bool(intent_valid)
+        success = intent_valid is True
         completion = {"type": "intent_completion", "success": success,
                       "actual_model": selected_model,
-                      "latency_ms": latency_ms if success else None}
+                      "latency_ms": latency_ms if success and isinstance(latency_ms,(int,float)) and not isinstance(latency_ms,bool) and math.isfinite(float(latency_ms)) else None}
     elif outcome == "timeout_fallback":
         if not fallback_model:
             raise ValueError("fallback_model required")
-        success = bool(intent_valid)
+        success = intent_valid is True
         completion = {"type": "timeout_then_fallback", "success": success,
                       "actual_model": fallback_model,
                       "timeout_latency_ms": None,
-                      "latency_ms": latency_ms if success else None}
+                      "latency_ms": latency_ms if success and isinstance(latency_ms,(int,float)) and not isinstance(latency_ms,bool) and math.isfinite(float(latency_ms)) else None}
     elif outcome == "timeout":
         success = False
         completion = {"type": "timeout", "success": False,
