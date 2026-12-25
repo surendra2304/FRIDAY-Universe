@@ -144,6 +144,15 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test" \
             -- python3 -m pytest --testmon \
+            tests/test_real_functional_engines.py \
+            tests/test_real_cross_agent_integration.py \
+            tests/test_real_advanced_engines.py \
+            tests/test_real_deep_engines.py \
+            tests/test_real_universe_orchestrator.py \
+            tests/test_real_realtime_pipeline.py \
+            tests/test_real_universe_dashboard.py \
+            tests/test_real_deep_layer4b.py \
+            tests/test_coverage_gate.py \
             earning/affiliate/test_affiliate_agent.py \
             -v --tb=short \
             --cov=FRIDAY/apps/core/src/friday_core \
@@ -373,6 +382,35 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-friday" \
             -- .venv-friday-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_tier1_resilience_and_contracts.py tests/e2e/test_tier1_features.py \
+            tests/test_llm_escalation.py \
+            tests/test_frd044_spotify_voice_control.py \
+            tests/test_laptop_bridge_lap001.py \
+            tests/test_mem029_production_callers.py \
+            tests/test_ig_frd_001_goal_loop.py tests/test_frd_045_woop.py \
+            tests/test_capability_routing.py tests/test_ig2_frd03_lead_generation.py tests/test_ig_frd_061_lead_verification.py tests/test_ig_frd_057_book_translation.py \
+            tests/test_ig_frd_058_rsvp.py tests/test_ig_frd_060_signal_brief.py tests/test_frd062_crm.py tests/test_ig_tool_registry_wiring.py \
+            tests/test_reliability.py tests/test_ig2_lap01_escrcpy.py \
+            tests/test_phone_ui_automation.py tests/test_browser_use_integration.py \
+            tests/test_laptop_browser_agent.py \
+            tests/test_laptop_pc_care.py \
+            tests/test_frd068_memory_reporting.py \
+            tests/test_ig_frd_003_job_hunt.py \
+            tests/test_voi046_malloc_trim.py \
+            tests/test_p22_159_spike_recorder.py \
+            tests/test_gemini_turn_ordering_frd069.py \
+            tests/test_intent_classifier_tier.py \
+            tests/test_dispatch_bus_memora_auth.py \
+            tests/test_p22_538_drafting_recall.py \
+            tests/test_intelx_manager_and_supervision.py \
+            tests/test_cross_system_research_coordination.py \
+            tests/test_research_briefings_and_dashboard.py \
+            tests/test_prediction_informed_decisions.py \
+            tests/test_futuris_manager_and_supervision.py \
+            tests/test_predictive_briefings_and_dashboard.py \
+            tests/ecosystem/test_seven_systems.py \
+            tests/ecosystem/test_eight_systems.py \
+            tests/test_futuris_forecast_dispatch.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
@@ -464,6 +502,18 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
             -- .venv-vector-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_oracle_vector_tenant_isolation.py tests/test_utp194_migration_convergence.py \
+            tests/test_oracle_23ai_vector.py \
+            tests/test_memory_tenant_admin_maintenance_isolation.py \
+            tests/test_memory_access_controller_auth.py \
+            tests/test_memory_write_share_authorization.py \
+            tests/test_task_receipt_truthfulness.py \
+            tests/test_cross_tenant_context_isolation.py \
+            tests/test_schema_init_migrations.py \
+            tests/test_rel015_reconciliation.py \
+            tests/test_mem009_deploy_migrations.py\
+            tests/test_mem013_memory_promotion.py \
+            tests/test_mem016_promotion_readability_sweep.py
           # TASK-REL-001: the viking durability suite runs as its own
           # invocation in the same step. Its store-failure simulations fail
           # when they share a pytest process with
@@ -484,6 +534,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
             -- env TESTMON_DATAFILE=.testmondata-viking .venv-vector-ci/bin/python -m pytest -q --testmon \
+            tests/test_viking_context_durability.py
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
       # ran repo-root suites only, so Cortex tests never ran in CI. The two
@@ -528,6 +579,12 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
             -- env TESTMON_DATAFILE=.testmondata-tier1 .venv-memora-ci/bin/python -m pytest -q --testmon \
+            tests/test_tier1_resilience_contracts.py \
+            tests/test_mem030_obsidian_vault.py \
+            tests/test_mem031_memora_verify_wave3.py \
+            tests/test_mem032_nomad_offline_pack.py \
+            tests/test_experience_outcome_provenance_counts.py \
+            tests/test_utp261_migration_diagnostics.py \
             --deselect tests/test_tier1_resilience_contracts.py::test_health_probe_contract \
             --deselect tests/test_tier1_resilience_contracts.py::test_ready_probe_contract
 
@@ -649,6 +706,13 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-cortex" \
             -- .venv-cortex-ci/bin/python -m pytest -q $TESTMON \
+            tests/unit/test_e2e_tier1.py tests/e2e/test_e2e_tier1.py \
+            tests/unit/test_ig2_cor_agent_budgets.py \
+            tests/unit/test_conversational_agents_earn027.py \
+            tests/unit/test_risk_assessment_report.py \
+            tests/unit/test_friday_integration.py \
+            tests/unit/test_tenant_isolation_reads.py \
+            tests/unit/test_utp022_escalation_reconciliation.py \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
@@ -826,12 +890,38 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
             -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_tier1_resilience_and_contracts.py \
+            tests/test_str078_lumibot_backtest.py \
+            tests/test_real_deep_layer1.py \
+            tests/test_real_deep_layer2.py \
             rigorous_backtest/ig/tests/test_mispricing_scan.py \
             rigorous_backtest/ig/tests/test_levels.py \
             rigorous_backtest/ig/tests/test_research_desk.py \
             rigorous_backtest/ig/tests/test_breach_kill_drill.py \
             rigorous_backtest/ig/tests/test_saturday_cadence.py \
+            tests/test_str082_scale_up_gate.py \
+            tests/test_str082_creator_rules.py \
             research/test_staged_chart_checklist.py \
+            tests/test_ig2_web04_fix01_routing.py \
+            tests/test_str065_safety_nets.py \
+            tests/test_ig2_str09_tax_export.py \
+            tests/test_ig2_str11_economic_calendar.py \
+            tests/test_p10_01_health_503_wiring.py \
+            tests/test_rebind_decl0044_union.py \
+            tests/test_exp001_slice2_decl0044_book.py \
+            tests/test_fwd003_forward_test_lane.py \
+            tests/test_snapshot_fill_ledger.py \
+            tests/test_binance_futures_realized_pnl.py \
+            tests/test_fwd007_booking_integrity.py \
+            tests/test_measurement_phase2.py \
+            tests/test_live_execution_engine_risk_price.py \
+            tests/test_daily_loss_breaker_and_churn_floor.py \
+            tests/test_real_engines_demo_only.py \
+            tests/test_sleeve_v43.py \
+            tests/test_sleeve_v43_wiring.py \
+            tests/test_sleeve_v45.py \
+            tests/test_sleeve_v45_wiring.py \
+            tests/test_sleeve_v45_daemon.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
           # PR #4398 ships Stratex/tests/test_sleeve_v43.py and
           # Stratex/tests/test_sleeve_v43_wiring.py; this tier-1 list
@@ -971,6 +1061,25 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
+            tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
+            tests/unit/test_utp183_response_contract.py \
+            tests/unit/test_mem031_forge_session_capture.py \
+            tests/unit/test_task_frg031_preview.py \
+            tests/test_frg021_interface_binding.py \
+            tests/test_frg027_forge_repos_wave3.py \
+            tests/unit/test_memora_integration.py \
+            tests/unit/test_critical_execution_security.py \
+            tests/unit/test_task_forge_002_developer_retry.py \
+            tests/unit/test_task_forge_002_recovery_escalation.py \
+            tests/unit/test_task_forge_002_routing.py \
+            tests/unit/test_task_forge_002_truthful_completion.py \
+            tests/unit/test_loop_lag.py \
+            tests/unit/test_mysql_readonly_probe.py \
+            tests/unit/test_workspace.py \
+            tests/unit/test_test_generation_engine.py \
+            tests/test_utp029_tool_rollback.py \
+            tests/test_utp267_disposable_test_state.py \
+            tests/test_utp230_partial_evidence.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
@@ -1063,6 +1172,7 @@ jobs:
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-inference-ci/bin/python -m pytest -q tests/test_mesh_peers_gateway.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
@@ -1097,6 +1207,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp215_worker_readiness.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py tests/test_utp214_routing_explanation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -1214,6 +1325,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-sentinel" \
             -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
+            tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py tests/security/test_utp264_notification_ack.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
@@ -1361,6 +1473,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-intelx" \
             -- .venv-intelx-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_lifespan.py tests/test_memora_event_publisher.py tests/test_news_ingester.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py tests/test_search_provenance.py tests/test_autonomous_researcher.py tests/test_ig2_int05_ai_radar.py tests/test_utp177_source_freshness.py
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from Futuris/requirements.txt
@@ -1462,6 +1575,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp005_forecast_availability.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
@@ -1583,6 +1697,17 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-vyralx" \
             -- .venv-vyralx-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_recovery_and_readiness.py tests/test_obs003_health_labelling.py \
+            tests/test_vyr075_claude_ads_e2e.py tests/test_vyr075_format_clone_e2e.py \
+            tests/test_vyr075_hyperframes_render.py tests/test_vyr075_ltx2_reject.py \
+            tests/test_vyr075_operator_cycle.py tests/test_vyr075_studio_reference.py \
+            tests/test_vyr058_reddit_discovery.py tests/test_ig2_vyr10_creative_audit.py \
+            tests/test_ig3_vyr01_named_lists.py \
+            tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
+            tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
+            tests/test_qa_gate_runner.py tests/test_vyr059_format_fit.py \
+            tests/test_viral_loop.py tests/test_viral_loop_audition.py \
+            tests/test_public_framed_qa_gate.py  # public VyralX excerpt publish QA regression
 
       - name: Report job duration
         if: always()
@@ -1814,8 +1939,16 @@ jobs:
             src/friday/voice/confirmation_policy.py \
             src/friday/voice/brain_bridge.py \
             src/friday/voice/language_profiles.py \
+            tests/test_voice_gemini_only.py \
+            tests/test_voice_live_features.py \
+            tests/test_voice_confirmation_policy.py \
+            tests/test_voice_language_profiles.py \
+            tests/test_voice_surface_contract.py \
             src/friday/voice/dictation.py \
             src/friday/voice/place_finder.py \
+            tests/test_voice_dictation.py \
+            tests/test_voice_place_finder.py \
+            tests/test_ux_and_cli.py
       # TASK-REL-097: the pytest list below now names all 44 shipped
       # FRIDAY/tests/test_voice_*.py — the 17 FRD/greeting/routing files the
       # REL-068 guard showed as collected by no PR-triggered workflow on main
@@ -1823,6 +1956,60 @@ jobs:
       - name: Run voice, LiveKit, Gemini, and CLI regressions
         run: |
           python -m pytest -q $TESTMON \
+            tests/test_voice_gemini_only.py \
+            tests/test_voice_confirmation_policy.py \
+            tests/test_voice_language_profiles.py \
+            tests/test_voice_surface_contract.py \
+            tests/test_voice_dictation.py \
+            tests/test_voice_recovery_ladder.py \
+            tests/test_voice_session_pinning.py \
+            tests/test_voice_key_resolution.py \
+            tests/test_voice_warm_pool.py \
+            tests/test_voice_subsystem_audit.py \
+            tests/test_voice_agent_integration.py \
+            tests/test_voice_tool_security.py \
+            tests/test_voice_personality.py \
+            tests/test_voice_live_features.py \
+            tests/test_livekit_token.py \
+            tests/test_voice_vision.py \
+            tests/test_voice_vision_advanced.py \
+            tests/test_gemini_live_voice.py \
+            tests/test_gemini_model_configuration_audit.py \
+            tests/test_model_configuration_consistency.py \
+            tests/test_gemini_provider_runtime_audit.py \
+            tests/test_ux_and_cli.py \
+            tests/test_voice_dead_input_voi016.py \
+            tests/test_voice_frame_counters_voi017.py \
+            tests/test_voice_noise_robustness_voi018.py \
+            tests/test_voice_input_forward_voi022.py \
+            tests/test_voice_send_path_voi024.py \
+            tests/test_voice_vad_default_consistency_voi025.py \
+            tests/test_voice_fleet_terms.py \
+            tests/test_voice_greeting_onset_voi026.py \
+            tests/test_voice_greeting_onset_voi028.py \
+            tests/test_voice_noise_interruption_voi032.py \
+            tests/test_voice_brain_latency_frd011.py \
+            tests/test_voice_brain_delivery_frd012.py \
+            tests/test_voice_recall_fact_frd014.py \
+            tests/test_voice_fragment_guard_frd015.py \
+            tests/test_voice_recall_concurrency_frd016.py \
+            tests/test_voice_recall_draw_logging_frd017.py \
+            tests/test_voice_recall_retry_frd017.py \
+            tests/test_voice_silent_path_frd018.py \
+            tests/test_voice_verbatim_watch_frd018.py \
+            tests/test_voice_fragment_recovery_frd019.py \
+            tests/test_voice_recall_gate_frd019.py \
+            tests/test_voice_recall_remote_deadline_frd020.py \
+            tests/test_memcan04_recall_adoption.py \
+            tests/test_p22_538_drafting_recall.py \
+            tests/test_voice_greeting_recall.py \
+            tests/test_voice_greeting_single_owner.py \
+            tests/test_voice_greeting_trigger.py \
+            tests/test_voice_instant_routing.py \
+            tests/test_voice_session_build_overlap.py \
+            tests/test_voice_task_board.py \
+            tests/test_voice_place_finder.py \
+            tests/test_voice_live_transcript_p1805.py
       - name: Report job duration
         if: always()
         run: |
