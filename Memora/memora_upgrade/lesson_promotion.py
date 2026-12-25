@@ -19,6 +19,8 @@ class LessonPromotionScheduler:
     def _clean(value):
         if type(value) is not str:
             return None
+        if value != value.strip():
+            return None
         cleaned = unicodedata.normalize("NFKC", value).strip()
         if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(
                 unicodedata.category(ch).startswith("C") for ch in cleaned):
