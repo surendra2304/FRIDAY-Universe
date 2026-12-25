@@ -704,6 +704,10 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_pat
     from app.worker import process_publish_job
 
     monkeypatch.setattr(main_module.settings, "youtube_upload_enabled", True)
+    monkeypatch.setattr(main_module.settings, "render_dir", tmp_path)
+    receipt_data = tmp_path / "approval-data"
+    receipt_data.mkdir()
+    monkeypatch.setattr(main_module.settings, "data_dir", receipt_data)
     suffix = uuid4().hex[:10]
     source_url = f"https://licensed.example/revoked-repeat-use/{suffix}"
     render_path = tmp_path / "revoked-repeat-use-render.mp4"
@@ -778,12 +782,16 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_pat
         assert queued.json()["status"] == "pending_approval"
         job_id = queued.json()["job_id"]
 
+        review = client.get(f"/api/publish/{job_id}/review")
+        assert review.status_code == 200
         approved = client.post(
             f"/api/publish/{job_id}/execute",
-            json={"confirm_review": True},
+            json={"confirm_review": True, "review_sha256": review.json()["review_sha256"]},
         )
         assert approved.status_code == 202
         assert approved.json()["status"] == "queued"
+        with SessionLocal() as db:
+            assert worker.claim_publish_job(db) == job_id
 
         revoked = client.post(
             f"/api/sources/{source_id}/repeat-use-review",
