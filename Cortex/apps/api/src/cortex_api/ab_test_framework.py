@@ -96,12 +96,12 @@ def _valid_counts(data: dict) -> tuple[int, int] | None:
     sample the caller never supplied. A confidence value cannot be
     promoted to a recommendation with missing inputs.
     """
-    if not isinstance(data, dict):
+    if type(data) is not dict:
         return None
     conv = data.get("conversions")
     visitors = data.get("visitors")
     for value in (conv, visitors):
-        if isinstance(value, bool) or not isinstance(value, int):
+        if type(value) is not int:
             return None
     if visitors < 0 or conv < 0 or conv > visitors or visitors > 10_000_000:
         return None
@@ -401,6 +401,8 @@ class ABTestFramework:
         """Sequential A/B test that can stop early."""
         if type(alpha) not in (int, float) or not (0 < alpha <= 0.1):
             alpha = 0.05
+        if type(max_days) is not int or max_days < 0:
+            max_days = 30
         if not isinstance(daily_data, list) or not daily_data:
             return self.calculate_significance({"conversions": 0, "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
         cum_a = 0
