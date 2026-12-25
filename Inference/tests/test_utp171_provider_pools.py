@@ -33,3 +33,18 @@ def test_m16_bare_pool():
 def test_m16_ci_trigger():
     from app.providers.provider_pools import SimulatedProviderPools
     assert SimulatedProviderPools(["a"]).route(now=0)=="a"
+
+
+def test_m16_pool_id_and_recovery_validation():
+    import pytest
+    pools = SimulatedProviderPools(["a"], recovery_seconds=60)
+    pools.signal(" a ", "transient_failure", now=0)
+    assert pools.route(now=0) is None
+    pools.reset(" a ")
+    assert pools.route(now=0) == "a"
+    for bad in ([], {}, None, 123):
+        with pytest.raises(KeyError):
+            pools.signal(bad, "success", now=0)
+    for bad in (-1, float("nan"), float("inf"), True, "60"):
+        with pytest.raises(ValueError):
+            SimulatedProviderPools(["a"], recovery_seconds=bad)
