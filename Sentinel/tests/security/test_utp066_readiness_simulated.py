@@ -154,3 +154,8 @@ def test_m16_padded_dependency_name_invalid():
 
 def test_m16_credential_dependency_name_invalid():
     assert dependency_report({"sk_live_abc": True})["invalid"]["state"] == "unavailable"
+
+
+def test_m16_lowercase_dependency_name():
+    result = dependency_report({"Database": True})
+    assert result == {}
