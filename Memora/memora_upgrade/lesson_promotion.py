@@ -32,9 +32,32 @@ class LessonPromotionScheduler:
         """Run one automatic sweep; return one receipt per candidate."""
         return [self._consider(c) for c in candidates]
 
+    @staticmethod
+    def _clean(value):
+        return value.strip() if isinstance(value, str) and value.strip() else None
+
+    @classmethod
+    def _clean_list(cls, values):
+        if values is None or isinstance(values, (str, bytes)):
+            return None
+        try:
+            items = list(values)
+        except TypeError:
+            return None
+        result = []
+        for item in items:
+            cleaned = cls._clean(item)
+            if cleaned is None:
+                return None
+            if cleaned not in result:
+                result.append(cleaned)
+        return result
+
     def _consider(self, candidate: dict) -> dict:
-        lesson_id = candidate.get("lesson_id")
-        if not lesson_id:
+        if not isinstance(candidate, dict):
+            raise ValueError("candidate must be a mapping")
+        lesson_id = self._clean(candidate.get("lesson_id"))
+        if lesson_id is None:
             raise ValueError("lesson_id must be non-empty")
         prior = self._promotions.get(lesson_id)
         if prior is not None:
@@ -42,12 +65,12 @@ class LessonPromotionScheduler:
             replay["replayed"] = True
             return replay
 
-        source_ids = candidate.get("source_ids") or []
+        source_ids = self._clean_list(candidate.get("source_ids")) or []
         eligible = candidate.get("eligible") is True
         supported = bool(source_ids) and candidate.get("supported") is True
-        scope = candidate.get("intended_scope")
-        readers = tuple(candidate.get("allowed_readers") or ())
-        text = candidate.get("text")
+        scope = self._clean(candidate.get("intended_scope"))
+        readers = tuple(self._clean_list(candidate.get("allowed_readers")) or ())
+        text = self._clean(candidate.get("text"))
 
         if not (eligible and supported and scope and readers and text):
             receipt = {
@@ -79,7 +102,8 @@ class LessonPromotionScheduler:
 
     def allowed_readers(self, lesson_id: str) -> tuple[str, ...]:
         """Readers for a promoted lesson; empty if never promoted."""
-        return self._visibility.get(lesson_id, ())
+        cleaned = self._clean(lesson_id)
+        return self._visibility.get(cleaned, ()) if cleaned else ()
 
     def snapshot(self) -> dict:
         return {
