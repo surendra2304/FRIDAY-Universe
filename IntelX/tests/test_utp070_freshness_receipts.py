@@ -59,8 +59,16 @@ def test_empty_store_missing_evidence_not_fresh():
 
 
 
-def test_m16_real():
-    assert True
+def test_m16_attempt_monotonic_and_equal_observed():
+    import pytest
+    store, _ = _seeded()
+    store.consume(consumer="digest", delivered_at="2026-12-24T10:02:00Z")
+    with pytest.raises(ValueError):
+        store.write(source="synthetic-feed", observed_at="2026-12-24T10:00:00Z",
+                    revision="rev-0", attempted_at="2026-12-24T10:03:00Z")
+    with pytest.raises(ValueError):
+        store.write(source="synthetic-feed", observed_at="2099-01-01T00:00:00Z",
+                    revision="rev-9", attempted_at="2099-01-01T01:00:00Z")
 
 
 def test_m16_monotonic_timestamps():
