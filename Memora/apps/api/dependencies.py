@@ -351,6 +351,11 @@ def authenticate_agent(
     granted X-On-Behalf-Of delegation (TASK-MEM-005-R1) — the delegation
     target. See _apply_delegation.
     """
+    # This router-wide dependency runs before the narrower owner endpoint.
+    # On that fixed contract, use the dedicated proof gate immediately so
+    # legacy delegation/master or error-detail handling cannot run first.
+    if request is not None and getattr(getattr(request, "scope", {}).get("route"), "path", None) == "/v1/memories/owner-search":
+        return get_owner_search_actor(request, x_agent_name, x_api_key, authorization, x_on_behalf_of)
     # Direct (non-FastAPI) callers — unit tests, scripts — invoke this
     # function without the framework, in which case an unpassed Header
     # parameter holds its FieldInfo default rather than a string. Normalize
