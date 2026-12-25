@@ -127,3 +127,43 @@ def test_m16_duplicate_normalized_paths_rejected():
                       protected_paths=spec.protected_paths,
                       allowed_source_paths=spec.allowed_source_paths)
     assert evaluate_repair(bad, "nope", lambda f: {"passed": 1, "total": 1}).decision in ("rejected", "unverified")
+
+
+def test_m16_none_allowed_or_protected_typed_not_typeerror():
+    for kwargs in ({"protected_paths": None}, {"allowed_source_paths": None}):
+        base = spec()
+        bad = FixtureSpec(requirement=base.requirement, files=base.files,
+                          protected_paths=kwargs.get("protected_paths", base.protected_paths),
+                          allowed_source_paths=kwargs.get("allowed_source_paths", base.allowed_source_paths))
+        r = evaluate_repair(bad, dict(base.files), runner)
+        assert r.decision == "unverified"
+        assert r.reason == "invalid_fixture_spec"
+
+
+def test_m16_surrogate_requirement_and_path_not_echoed():
+    base = spec()
+    bad_req = FixtureSpec(requirement="bad \ud800 requirement", files=base.files,
+                          protected_paths=base.protected_paths,
+                          allowed_source_paths=base.allowed_source_paths)
+    r = evaluate_repair(bad_req, {"src/sample.py": FIXED,
+                                   "tests/test_sample.py": TESTS}, runner)
+    assert r.decision == "unverified" and r.reason == "invalid_fixture_spec"
+    long_path = "src/" + "x" * 1000000 + ".py"
+    r2 = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                  "tests/test_sample.py": TESTS,
+                                  long_path: "x"}, runner)
+    assert r2.decision == "rejected"
+    assert "x" * 100 not in r2.reason
+    assert all(len(p) <= 512 for p in r2.changed_paths)
+
+
+def test_m16_noncanonical_allowed_paths_rejected():
+    for allowed in (("src//",), ("src/./",)):
+        base = spec()
+        bad = FixtureSpec(requirement=base.requirement, files=base.files,
+                          protected_paths=base.protected_paths,
+                          allowed_source_paths=allowed)
+        r = evaluate_repair(bad, {"src/sample.py": FIXED,
+                                  "tests/test_sample.py": TESTS}, runner)
+        assert r.decision == "unverified"
+        assert r.reason == "invalid_fixture_spec"
