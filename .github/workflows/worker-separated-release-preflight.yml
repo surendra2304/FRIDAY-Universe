@@ -1,7 +1,7 @@
 name: Exact API and quarantined worker separated release preflight
 on:
   push:
-    branches: [dot/friday-futuris-ambiguous-resolution-release-20261225]
+    branches: [dot/friday-memora-partial-receipt-release-20261225]
 permissions:
   contents: read
 jobs:
@@ -82,7 +82,7 @@ jobs:
       - name: Pure separation contract tests and exact archive sealing
         run: |
           test "$(git rev-parse HEAD^)" = "fe9a6e450d0f4d4db7a1572aa7a5c8b7e021bb13"
-          test "$(git rev-parse HEAD^^)" = "e3ef5ad5351cdfff33bf15c39be568b1d4a90176"
+          test "$(git rev-parse HEAD^^^)" = "e3ef5ad5351cdfff33bf15c39be568b1d4a90176"
           test "$(git diff --name-only HEAD^^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/worker-separated-release-preflight.yml' 'FRIDAY/scripts/release_worker_separation.py' | sort)"
           python FRIDAY/scripts/test_release_worker_separation.py -v
           python FRIDAY/scripts/release_worker_separation.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/worker-review" "$RUNNER_TEMP/separated-review"
