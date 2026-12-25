@@ -198,7 +198,7 @@ class TestActualVoiceHTTP(unittest.TestCase):
             revoked = client.delete("/api/livekit/owner-session/" + data["owner_session_id"], headers={"x-friday-api-key": OWNER})
             self.assertTrue(revoked.json()["revoked"])
 
-    def test_verified_voice_uses_actual_semantic_reader_for_unnamed_request(self):
+    def test_verified_voice_clarifies_unnamed_request_and_reads_named_telugu(self):
         import httpx
         from friday.api import server
         from friday.agent import specialist_result_reads
@@ -210,9 +210,11 @@ class TestActualVoiceHTTP(unittest.TestCase):
         def handler(req):
             calls.append((req.method, req.url.path))
             return httpx.Response(404, json={})
+        model_calls = []
         class Model:
             def generate(self, messages, tools):
                 assert tools == []
+                model_calls.append(messages)
                 assert owner_voice_binding.get() is not None
                 return SimpleNamespace(content=json.dumps({"disposition":"read","operations":[
                     {"capability_id":"stratex.demo_snapshot","arguments":{}}]}), tool_calls=[])
@@ -226,9 +228,16 @@ class TestActualVoiceHTTP(unittest.TestCase):
                  patch.object(server, "agent", SimpleNamespace(llm=Model())), \
                  patch.object(server, "fleet_client", SimpleNamespace(stratex_url="https://stratex.invalid", stratex_key="fixture")), \
                  patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
-                response = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"}).post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session)},
-                                                       json={"message": MESSAGE})
+                client = TestClient(server.app, client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:10000"})
+                ambiguous = client.post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session)}, json={"message": MESSAGE})
+                self.assertEqual(ambiguous.status_code, 200, ambiguous.text)
+                self.assertEqual(ambiguous.json()["metadata"]["semantic_disposition"], "clarify")
+                self.assertEqual(calls, [])
+                self.assertEqual(model_calls, [])
+                named = "స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత?"
+                response = client.post("/api/voice/chat", headers={"x-friday-voice-proof": assertion(session, message=named)}, json={"message": named})
             self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(len(model_calls), 1)
             self.assertEqual(calls, [("GET", "/v1/friday/supervision/demo-snapshot")])
             self.assertEqual(response.json()["metadata"]["semantic_disposition"], "read")
             self.assertFalse(response.json()["metadata"]["action_authorized"])

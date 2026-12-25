@@ -63,8 +63,11 @@ def request_fixture(message, handler, *, mutate=None, use_proof=True, receipt_pa
         participant_sid="PA_fixture",message=message,
     )
     real = httpx.AsyncClient
-    fleet = SimpleNamespace(stratex_url=BASE,stratex_key="fixture",
-                            inference_url=BASE,inference_key="fixture")
+    fixture_key="fixture-"+("f"*32)
+    fleet = SimpleNamespace(**{f"{name}_{field}": BASE if field=="url" else fixture_key
+                               for name in ("stratex","inference","memora","vyralx","intelx","futuris","forge","sentinel","cortex")
+                               for field in ("url","key")},
+                            intelx_owner_read_key=fixture_key,futuris_owner_read_key=fixture_key)
     slot,pins=sealed_fixture(receipt_patch)
     if slot_reads is not None:
         original=slot.read_with_witness
@@ -164,7 +167,7 @@ def test_signature_must_bind_exact_utterance_and_aggregate_is_voice_only():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("message,semantic", [
     ("What is my Stratex balance?", False),
-    ("నా బ్యాలెన్స్ ఎంత?", True),
+    ("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?", True),
     ("Stratex బ్యాలెన్స్ చెప్పు.", True),
 ])
 async def test_actual_separate_worker_to_api_signed_read(monkeypatch, caplog, message, semantic):
@@ -263,15 +266,15 @@ class VoiceModel:
 
 
 @pytest.mark.parametrize("message", [
-    "నా బ్యాలెన్స్ ఎంత?",
+    "స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",
     "Stratexలో balance ఎంత?",
     "Stratex బ్యాలెన్స్ చెప్పు.",
     "Stratex వద్ద ఎంత డబ్బు ఉంది?",
-    "నా బ\u200d్యాలెన్స్ ఎంత?",
+    "స్ట్రాటెక్స్ బ\u200d్యాలెన్స్ ఎంత?",
     "స్ట్రాటెక్స్‌లో ఎంత బ్యాలెన్స్ ఉంది?",
-    "Can I know how much equity is stored at the moment?",
-    "Tell me my balance and equity.",
-    "నా బ్యాలెన్స్ మరియు ఈక్విటీ ఎంత?",
+    "Can I know how much Stratex equity is stored at the moment?",
+    "Tell me my Stratex balance and equity.",
+    "స్ట్రాటెక్స్ బ్యాలెన్స్ మరియు ఈక్విటీ ఎంత?",
 ])
 def test_signed_voice_model_semantically_selects_sealed_receipt(message):
     model=VoiceModel()
@@ -295,9 +298,9 @@ def test_signed_voice_model_semantically_selects_sealed_receipt(message):
 
 
 @pytest.mark.parametrize("message", [
-    "నా డెమో బ్యాలెన్స్ ఎంత?",
-    "నా వాలెట్ బ్యాలెన్స్ ఎంత?",
-    "నా లాభం ఎంత?",
+    "స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత?",
+    "స్ట్రాటెక్స్ వాలెట్ బ్యాలెన్స్ ఎంత?",
+    "స్ట్రాటెక్స్ లాభం ఎంత?",
     "నా బ్యాలెన్స్ ఎంత, షేర్లు కొనుగోలు చేయండి.",
     "నా బ్యాలెన్స్ ఎంత? ఇంకాస్త కొనండి.",
     "Stratex balance ఎంత, buy more.",
@@ -306,8 +309,8 @@ def test_signed_voice_model_semantically_selects_sealed_receipt(message):
     "నా బ్యాలెన్స్ ఎంత? కొత్త పని కూడా చేయి.",
     "Tell me the balance and invent something.",
     "నా బ్యాలెన్స్ ఎంత? b\u200buy more.",
-    "నా ｄｅｍｏ బ్యాలెన్స్ ఎంత?",
-    "Can I know the available wallet balance?",
+    "స్ట్రాటెక్స్ ｄｅｍｏ బ్యాలెన్స్ ఎంత?",
+    "Can I know the available Stratex wallet balance?",
     "నా బ్యాలెన్స్ ఎంత? రీస్టార్ట్ చేయండి.",
     "Tell me the balance and restart it.",
     "Please remember my synthetic preference.",
@@ -329,7 +332,7 @@ def test_signed_voice_lying_model_cannot_bypass_independent_scope_veto(message):
 def test_signed_voice_invalid_or_mixed_model_plan_rejected_before_slot(operations):
     model=VoiceModel(operations);reads=[]
     def forbidden(req):raise AssertionError("none authorized")
-    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    response=request_fixture("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
     assert response.status_code==200
     assert response.json()["metadata"]["success"] is False and reads==[]
     assert "321.25" not in response.text
@@ -339,7 +342,7 @@ def test_signed_voice_model_cannot_smuggle_aggregate_without_proof():
     from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner,parse_model_plan
     model=VoiceModel();reads=[]
     def forbidden(req):raise AssertionError("none authorized")
-    assert request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,use_proof=False).status_code==401
+    assert request_fixture("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,use_proof=False).status_code==401
     assert not model.calls and not reads
     info=SimpleNamespace(content=json.dumps({"disposition":"read","operations":model.operations}),tool_calls=[])
     assert not parse_model_plan(info).has_valid_read
@@ -353,7 +356,7 @@ def test_signed_voice_model_explicit_demo_never_substitutes():
     def handler(req):
         calls.append(req.url.path)
         return httpx.Response(404,json={})
-    response=request_fixture("నా డెమో బ్యాలెన్స్ ఎంత?",handler,model=model,slot_reads=reads)
+    response=request_fixture("స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత?",handler,model=model,slot_reads=reads)
     assert response.status_code==200
     assert calls==["/v1/friday/supervision/demo-snapshot"] and reads==[]
     assert "HTTP 404" in response.json()["reply"] and "321.25" not in response.text
@@ -362,7 +365,7 @@ def test_signed_voice_model_explicit_demo_never_substitutes():
 def test_signed_voice_model_outage_never_implicitly_substitutes_demo():
     model=VoiceModel(fail=True); reads=[]
     def forbidden(req):raise AssertionError("no demo fallback")
-    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    response=request_fixture("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
     assert response.status_code==200
     assert response.json()["metadata"]["success"] is False and reads==[]
 
@@ -370,7 +373,7 @@ def test_signed_voice_model_outage_never_implicitly_substitutes_demo():
 def test_signed_voice_model_invalid_receipt_omits_values():
     model=VoiceModel();reads=[]
     def forbidden(req):raise AssertionError("no HTTP fallback")
-    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,
+    response=request_fixture("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,
                              receipt_patch={"currency_basis":"USD"})
     assert response.status_code==200
     assert response.json()["metadata"]["success"] is False and "321.25" not in response.text
@@ -379,7 +382,7 @@ def test_signed_voice_model_invalid_receipt_omits_values():
 def test_signed_voice_model_demo_misclassification_rejected_before_network():
     model=VoiceModel([{"capability_id":DEMO,"arguments":{}}]); reads=[]
     def forbidden(req):raise AssertionError("unqualified balance must not invoke demo wallet")
-    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    response=request_fixture("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
     assert response.status_code==200
     assert response.json()["metadata"]["success"] is False and reads==[]
 
@@ -414,3 +417,98 @@ def test_signed_voice_demo_mixed_request_clarifies_before_network(message):
     response=request_fixture(message,forbidden,model=model,slot_reads=reads)
     assert response.status_code==200
     assert response.json()["metadata"]["success"] is False and reads==[]
+
+
+@pytest.mark.parametrize("message", [
+    "How much is my bank balance?",
+    "నా బ్యాలెన్స్ ఎంత?",
+    "What is the balance of my paper wallet?",
+    "Show me my software demo.",
+    "Show me my weather forecast.",
+])
+@pytest.mark.parametrize("ident",[AGG,DEMO])
+def test_signed_voice_ambiguous_unnamed_scope_clarifies_before_model(message,ident):
+    model=VoiceModel([{"capability_id":ident,"arguments":{}}]); reads=[]
+    def forbidden(req):raise AssertionError("unnamed request has no peer authority")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert response.json()["metadata"]["semantic_disposition"]=="clarify"
+    assert not model.calls and not reads and "321.25" not in response.text
+
+
+@pytest.mark.parametrize("message,operations", [
+    ("Stratex equity please.", [{"capability_id":"memora.owner_search","arguments":{"query":"equity"}}]),
+    ("Stratex software demo please.", [{"capability_id":DEMO,"arguments":{}}]),
+    ("Can I know the Stratex bank balance?", [{"capability_id":AGG,"arguments":{}}]),
+    ("Stratex and IntelX stored results.", [{"capability_id":AGG,"arguments":{}}]),
+    ("IntelX report results?", [{"capability_id":AGG,"arguments":{}}]),
+    ("Memoraలో deployment notes గురించి వెతుకు.", [{"capability_id":"memora.owner_search","arguments":{"query":"secret project"}}]),
+    ("Memoraలో deployment notes గురించి వెతుకు.", [{"capability_id":"memora.owner_search","arguments":{"query":"notes"}}]),
+    ('Could Memora retrieve the exact phrase "deployment notes"?', [{"capability_id":"memora.owner_search","arguments":{"query":"notes"}}]),
+])
+def test_signed_voice_wrong_model_peer_or_evidence_denied_before_read(message,operations):
+    model=VoiceModel(operations);reads=[]
+    def forbidden(req):raise AssertionError("unbound peer or lexical term")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert response.json()["metadata"]["success"] is False
+    assert not reads and "321.25" not in response.text
+    assert len(model.calls)==1, response.text
+
+
+@pytest.mark.parametrize("message", [
+    "Memoraలో deployment notes గురించి వెతుకు.",
+    'Could Memora retrieve the exact phrase "deployment notes"?',
+])
+def test_signed_voice_memora_exact_literal_grounding(message):
+    model=VoiceModel([{"capability_id":"memora.owner_search","arguments":{"query":"deployment notes"}}])
+    calls=[];reads=[]
+    def handler(req):
+        calls.append((req.method,req.url.path,req.url.params.get("q")))
+        return httpx.Response(404,json={})
+    response=request_fixture(message,handler,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert response.json()["metadata"]["semantic_disposition"]=="read"
+    assert calls==[("GET","/v1/memories/owner-search","deployment notes")]
+    assert not reads
+
+
+@pytest.mark.parametrize("message,ident", [
+    ("Stratex balance ఎంత? కాల్ చెయ్యకు.",AGG),
+    ("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత కొత్త పని చేయి.",AGG),
+    ("IntelX latest stored research report and ＵＰＬＯＡＤ something.", "intelx.latest_report"),
+    ("IntelX latest stored research report with ghp_\u200b"+"x"*32, "intelx.latest_report"),
+    ("IntelX latest stored research report with ＡＰＩ key", "intelx.latest_report"),
+    ("IntelX latest stored report కొత్త టాస్క్ చేయి.", "intelx.latest_report"),
+])
+def test_signed_voice_global_normalized_veto_before_provider(message,ident):
+    model=VoiceModel([{"capability_id":ident,"arguments":{}}]);reads=[]
+    def forbidden(req):raise AssertionError("unsafe signed request")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert not response.json()["metadata"]["success"] and not model.calls and not reads
+
+
+def test_signed_voice_group_requires_exact_nine_and_compatible_evidence():
+    from friday.agent.specialist_read_contracts import voice_aggregate_scope_compatible,signed_voice_named_peers
+    group='Show all nine specialists stored evidence including Stratex demo balance and search Memora for "deployment notes".'
+    ops=[
+        {"capability_id":ident,"arguments":{"query":"deployment notes"} if ident=="memora.owner_search" else {}}
+        for ident in ("inference.catalogue","memora.owner_search",DEMO,"vyralx.performance","intelx.latest_report",
+                      "futuris.latest_result","forge.stored_tasks","sentinel.open_findings","cortex.property_registry")
+    ]
+    assert len(signed_voice_named_peers(group))==9
+    assert voice_aggregate_scope_compatible(group,{"operations":ops})
+    assert not voice_aggregate_scope_compatible(group,{"operations":ops[:-1]})
+    assert not voice_aggregate_scope_compatible(group,{"operations":[{"capability_id":AGG,"arguments":{}}]})
+    def forbidden(req):raise AssertionError("incomplete group must not read")
+    r=request_fixture(group,forbidden,model=VoiceModel(ops[:-1]))
+    assert r.status_code==200 and r.json()["metadata"]["semantic_disposition"]=="clarify"
+    calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(404,json={})
+    full=request_fixture(group,handler,model=VoiceModel(ops))
+    assert full.status_code==200, full.text
+    assert full.json()["metadata"]["semantic_disposition"]=="read"
+    assert "/v1/friday/supervision/demo-snapshot" in calls and "/v1/memories/owner-search" in calls

@@ -5838,9 +5838,11 @@ async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
     from friday.agent.specialist_result_reads import match_read_plan, reply_read_plan
     from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
     from friday.security.scrubber import redact_secrets
+    from friday.agent.specialist_read_contracts import signed_voice_request_veto
     if owner_text_read_authorized.get() is not True:
         return public_refusal()
-    if _contact_security_veto(message) or redact_secrets(message) != message:
+    if (_contact_security_veto(message) or redact_secrets(message) != message
+            or signed_voice_request_veto(message)):
         return public_refusal(reason="sensitive")
     if match_contact_turn(message) is not None:
         return await _reply_public_text_turn(message, trusted_owner=True)
@@ -6041,21 +6043,21 @@ async def _execute_signed_voice_read(message: str, request: Request):
         }}, headers=_PRIVATE_HISTORY_HEADERS)
     if history_intent(message):
         return refusal("Exact private history needs separately authenticated text chat.", code=401)
-    from friday.agent.specialist_read_contracts import signed_voice_native_privacy_veto
+    from friday.agent.specialist_read_contracts import signed_voice_request_veto
     if (_contact_security_veto(message) or redact_secrets(message) != message
-            or signed_voice_native_privacy_veto(message)):
+            or signed_voice_request_veto(message)):
         return refusal("This voice request is not a permitted specialist read. No task was dispatched.")
     # Preserve the no-call/ambiguous/sensitive or mixed action veto before
     # any model. This marker is trusted local read-surface context only.
     marker = message if re.match(r"^\s*read[- ]only\s*[:.,]\s*", message, re.I) else "Read-only: " + message
     proposed = match_read_plan(marker)
     if proposed is not None and proposed.get("allowed") is not True:
-        from friday.agent.specialist_read_contracts import signed_voice_stratex_grammar_deferred
+        from friday.agent.specialist_read_contracts import signed_voice_lexical_miss_deferred
         # Legacy English lexical routing must not turn a missing topic into
-        # an authority decision for safe signed Stratex voice requests.
+        # an authority decision for explicitly named signed specialist reads.
         # Real action/secret/no-call vetoes remain independent; typed scope
         # is checked again after semantic selection and before any read.
-        if not signed_voice_stratex_grammar_deferred(message, proposed):
+        if not signed_voice_lexical_miss_deferred(message, proposed):
             return refusal("The voice request is ambiguous or conflicts with a read-only request. No task was dispatched.")
     try:
         result = await run_bounded(

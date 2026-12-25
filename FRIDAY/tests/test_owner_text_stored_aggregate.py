@@ -111,9 +111,9 @@ def catalogue(model):
 
 
 @pytest.mark.parametrize("question,balance,equity",[
-    ("How much is my stored trading balance at the moment?",125.5,130.75),
-    ("Tell me the latest stored aggregate equity.",987.75,1000.125),
-    ("నా బ్యాలెన్స్ ఎంత?",432.1,435.2),
+    ("How much is my Stratex stored trading balance at the moment?",125.5,130.75),
+    ("Tell me the latest Stratex stored aggregate equity.",987.75,1000.125),
+    ("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",432.1,435.2),
 ])
 def test_explicit_owner_scoped_natural_aggregate_read_real_receipt(harness,question,balance,equity,caplog):
     h=harness;caplog.set_level("INFO")
@@ -252,7 +252,7 @@ def test_unverified_or_replaced_receipt_never_discloses_amount(harness,kind,capl
     else:
         malformed=payload(125.5,130,h.clock[0]);malformed["currency_basis"]="USD"
         with pytest.raises(codec.ReceiptInvalid):codec.seal(malformed,h.signer,h.recipient.public_key(),h.clock[0])
-    r=h.client.post("/api/chat",headers=h.headers,json={"message":"How much is my balance?"})
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":"How much is my Stratex balance?"})
     assert r.status_code==200 and r.json()["metadata"]["success"] is False
     assert "125.5" not in r.text and h.calls["peer"]==[]
     markers=[x.getMessage() for x in caplog.records if x.getMessage().startswith("OWNER_TEXT_ACCEPTANCE_API")]
@@ -266,7 +266,7 @@ def test_unverified_or_replaced_receipt_never_discloses_amount(harness,kind,capl
 ])
 def test_invalid_or_mixed_plan_rejected_before_read(harness,operations):
     h=harness;h.publish(125.5,130);h.model.ops=operations
-    r=h.client.post("/api/chat",headers=h.headers,json={"message":"How much is my balance?"})
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":"How much is my Stratex balance?"})
     assert r.status_code==200 and r.json()["metadata"]["success"] is False
     assert h.calls=={"slot":0,"peer":[]} and "125.5" not in r.text
 
@@ -320,9 +320,39 @@ def test_remote_control_only_cannot_read_but_explicit_for1_can(harness):
     h=harness;h.publish(125.5,130)
     remote=TestClient(server.app,client=("203.0.113.5",50000))
     denied=remote.post("/api/chat",headers={"x-friday-control-token":h.headers["x-friday-control-token"]},
-                       json={"message":"What is the latest stored balance?"})
+                       json={"message":"What is the latest Stratex stored balance?"})
     assert denied.status_code==200 and "125.5" not in denied.text
     assert h.calls=={"slot":0,"peer":[]}
-    accepted=remote.post("/api/chat",headers=h.headers,json={"message":"What is the latest stored balance?"})
+    accepted=remote.post("/api/chat",headers=h.headers,json={"message":"What is the latest Stratex stored balance?"})
     assert accepted.status_code==200 and accepted.json()["metadata"]["success"] is True
     assert "125.5" in accepted.text and h.calls=={"slot":1,"peer":[]}
+
+
+@pytest.mark.parametrize("question", [
+    "What is the weather in Bhimavaram?",
+    "How much is my bank balance?",
+    "How much is my balance?",
+    "నా బ్యాలెన్స్ ఎంత?",
+    "Show the latest IntelX research report.",
+    "Tell me Stratex news headlines.",
+])
+def test_scoped_owner_text_aggregate_wrong_peer_or_missing_evidence_refused(harness,question):
+    h=harness;h.publish(125.5,130)
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":question})
+    assert r.status_code==200,r.text
+    assert r.json()["metadata"]["success"] is False
+    assert h.calls=={"slot":0,"peer":[]} and "125.5" not in r.text
+
+
+@pytest.mark.parametrize("question", [
+    "Stratex balance ఎంత? కాల్ చెయ్యకు.",
+    "Stratex balance with ghp_\u200b"+"x"*32,
+    "Stratex balance and ＵＰＬＯＡＤ something.",
+    "Stratex balance and కొత్త పని చేయి.",
+])
+def test_scoped_owner_text_normalized_sensitive_or_action_veto_before_model(harness,question):
+    h=harness;h.publish(125.5,130)
+    r=h.client.post("/api/chat",headers=h.headers,json={"message":question})
+    assert r.status_code==200,r.text
+    assert r.json()["metadata"]["success"] is False
+    assert not h.model.calls and h.calls=={"slot":0,"peer":[]}

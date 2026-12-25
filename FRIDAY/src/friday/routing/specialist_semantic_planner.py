@@ -24,6 +24,8 @@ from friday.agent.specialist_read_contracts import (
     validated_signed_voice_plan,
     text_aggregate_scope_compatible,
     voice_aggregate_scope_compatible,
+    signed_voice_named_peers,
+    signed_voice_request_veto,
     InvalidReadPlan,
 )
 
@@ -119,6 +121,11 @@ class SpecialistSemanticPlanner:
             return SpecialistReadDecision("denied", reason="owner read authorization missing or conflicting scope")
         if not isinstance(request, str) or not request.strip() or len(request) > 6000:
             return SpecialistReadDecision("clarify", reason="invalid request length")
+        if allow_voice_aggregate is True and (
+                signed_voice_request_veto(request) or not signed_voice_named_peers(request)):
+            return SpecialistReadDecision("clarify", reason="explicit safe specialist identity required")
+        if allow_text_aggregate is True and signed_voice_request_veto(request):
+            return SpecialistReadDecision("clarify", reason="private evidence request is not safe")
         if self.provider is None:
             return SpecialistReadDecision("unavailable", reason="model provider unavailable")
         from friday.core.types import Message, Role
@@ -133,10 +140,18 @@ class SpecialistSemanticPlanner:
             scoped_voice = allow_voice_aggregate is True
             catalogue = discover_read_capabilities(allow_text_aggregate=scoped_text, allow_voice_aggregate=scoped_voice)
             prompt = _SYSTEM
+            if scoped_voice:
+                names = signed_voice_named_peers(request)
+                catalogue = [entry for entry in catalogue if entry["capability_id"].split(".",1)[0] in names
+                             and (len(names)==1 or entry["capability_id"]!="stratex.stored_aggregate")]
+                prompt += ("\nFor a signed specialist read, the explicitly named registered peer set is "
+                           + json.dumps(sorted(names)) + ". Choose exactly one applicable typed operation per named peer. "
+                           "Do not infer an unmentioned peer. If any named scope or explicit lexical memory term "
+                           "is unsupported or ambiguous, clarify with no operations.")
             if scoped_text or scoped_voice:
                 evidence_channel = "signed owner voice" if scoped_voice else "verified owner text"
                 prompt += (f"\nFor this {evidence_channel} evidence turn, choose stratex.stored_aggregate only "
-                           "for an unqualified or explicitly stored headline balance/equity; it is a single-operation "
+                           "for explicitly named Stratex headline balance/equity; clarify if the peer identity is missing. It is a single-operation "
                            "local receipt, not an attested demo wallet, positions, currency, P&L, live venue result or "
                            "reconciliation. For explicitly scoped demo wallet/positions use the separate demo_snapshot "
                            "capability. If the requested evidence is unsupported, mixed or ambiguous, clarify rather "
@@ -150,7 +165,10 @@ class SpecialistSemanticPlanner:
             )
         except Exception:
             return SpecialistReadDecision("unavailable", reason="model planning unavailable")
-        return parse_model_plan(response, allow_text_aggregate=scoped_text, allow_voice_aggregate=scoped_voice)
+        decision = parse_model_plan(response, allow_text_aggregate=scoped_text, allow_voice_aggregate=scoped_voice)
+        if scoped_voice and decision.has_valid_read and not voice_aggregate_scope_compatible(request, decision.plan):
+            return SpecialistReadDecision("clarify", reason="named specialist or evidence scope incompatible")
+        return decision
 
     async def plan_and_read(self, fleet: Any, request: str, *, owner_read_authorized: bool, trusted_voice_read: bool = False, trusted_text_aggregate: bool = False) -> dict[str, Any]:
         """Read only if the plan validates and the trusted caller authorizes it.
@@ -163,6 +181,10 @@ class SpecialistSemanticPlanner:
                        and trusted_voice_read is not True)
         if owner_read_authorized is not True or (trusted_text_aggregate is True and not scoped_text):
             decision = SpecialistReadDecision("denied", reason="owner read authorization missing")
+        elif trusted_voice_read is True and (signed_voice_request_veto(request) or not signed_voice_named_peers(request)):
+            decision = SpecialistReadDecision("clarify", reason="explicit safe specialist identity required")
+        elif scoped_text and signed_voice_request_veto(request):
+            decision = SpecialistReadDecision("clarify", reason="private evidence request is not safe")
         else:
             # Only a single explicit, typed evidence contract can skip
             # intent inference. It still passes the same authenticated
@@ -214,6 +236,8 @@ class SpecialistSemanticPlanner:
             # snapshot on model outage. Explicit typed demo direct reads were
             # already handled by their unchanged direct contract above.
             fallback = None
+        if trusted_voice_read is True and fallback is not None and not voice_aggregate_scope_compatible(request, fallback):
+            fallback = None
         if fallback is not None:
             result = await execute_discovered_read_plan(
                 fleet, fallback, owner_read_authorized=True,
@@ -228,7 +252,7 @@ class SpecialistSemanticPlanner:
         if scoped_text and decision.has_valid_read and not text_aggregate_scope_compatible(request, decision.plan):
             decision = SpecialistReadDecision("clarify", reason="aggregate evidence scope incompatible")
         if trusted_voice_read is True and decision.has_valid_read and not voice_aggregate_scope_compatible(request, decision.plan):
-            decision = SpecialistReadDecision("clarify", reason="aggregate evidence scope incompatible")
+            decision = SpecialistReadDecision("clarify", reason="named specialist or evidence scope incompatible")
         if decision.has_valid_read:
             result = await execute_discovered_read_plan(
                 fleet, decision.plan, owner_read_authorized=owner_read_authorized,
