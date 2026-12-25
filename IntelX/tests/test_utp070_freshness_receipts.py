@@ -226,3 +226,10 @@ def test_m16_consume_delivered_bounded():
     store, _ = _seeded()
     with pytest.raises(ValueError):
         store.consume(consumer="intelx", delivered_at="2026-01-01T00:00:00+00:00" + "0" * 600)
+
+
+def test_m16_write_lowercase_timestamps():
+    store, _ = _seeded()
+    with pytest.raises(ValueError):
+        store.write(source="intelx", observed_at="2026-01-01T00:00:00+00:00".upper(),
+                    revision="rev-2", attempted_at="2026-01-01T00:01:00+00:00")
