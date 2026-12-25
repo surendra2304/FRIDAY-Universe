@@ -58,3 +58,15 @@ def test_fallback_typed_reason_and_degraded_503():
         router.route_catalogued(SIMPLE, ENDPOINTS, CATALOGUE, complexity="simple")
     assert exc.value.status_code == 503
     assert exc.value.model is None
+
+
+def test_m16_catalogue_frozen_and_validated():
+    import pytest
+    catalogue = VerifiedCatalogue(version=" v1 ", tiers={"fast": {("p", "m")}})
+    with pytest.raises(TypeError):
+        catalogue.tiers["fast"] = frozenset({("rogue", "x")})
+    for kwargs in ({"version": "", "tiers": {}},
+                   {"version": "v", "tiers": {"fast": "pm"}},
+                   {"version": "v", "tiers": {"bogus": set()}}):
+        with pytest.raises(ValueError):
+            VerifiedCatalogue(**kwargs)
