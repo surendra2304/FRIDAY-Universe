@@ -58,3 +58,12 @@ def test_blank_identity_or_content_rejected():
         assert out["status"] == "rejected_invalid_identity"
         assert out["envelope"] is None
     assert outbox.audit(["", "e1"])["envelope_count"] == 0
+
+
+def test_m16_flag_and_surrogate_guards():
+    box = LocalWatchOutbox(tail_complete="false")
+    assert box.append(evidence_id="e1", content="note")["status"] == "rejected_incomplete_tail"
+    box2 = LocalWatchOutbox()
+    assert box2.append(evidence_id="e\ud800", content="note")["status"] == "rejected_invalid_identity"
+    assert box2.append(evidence_id="e1", content="note", acknowledge="false")["status"] == "rejected_invalid_identity"
+    assert box2.audit("e1")["missing_ids"] == []
