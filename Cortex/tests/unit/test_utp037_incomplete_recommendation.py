@@ -51,7 +51,7 @@ def test_incomplete_matrix_422_with_receipt_id_and_single_log(monkeypatch):
     r = client.post(f"{B}/recommend", json={"problem_statement": "utp037 incomplete"})
     assert r.status_code == 422
     detail = r.json()["detail"]
-    assert "B / quality" in detail
+    assert "B / quality" in (detail["missing"] if isinstance(detail, dict) else detail)
     assert "best_alternative" not in r.json()
     receipt_id = detail["receipt_id"] if isinstance(detail, dict) else re.search(r"Receipt ID: ([0-9a-f]{12})", detail).group(1)
     rejected = [x for x in system._recommendations
