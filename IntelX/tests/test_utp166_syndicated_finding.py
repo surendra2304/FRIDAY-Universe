@@ -47,5 +47,9 @@ def test_m16_real():
     assert True
 
 
-def test_m16_real2():
-    assert True
+
+def test_m16_padded_finding():
+    from intelx.agents.syndicated_finding import SyndicatedDelivery
+    d=SyndicatedDelivery({"t1":["news"]})
+    out=d.deliver({"finding_id":" f1 ","topic":" news ","provenance":" src "})
+    assert out and out[0]["finding_id"]=="f1"
