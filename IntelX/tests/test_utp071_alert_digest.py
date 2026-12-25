@@ -49,8 +49,8 @@ def test_whitespace_and_material_yes_and_future_skipped():
     now = datetime(2026, 12, 25, tzinfo=timezone.utc)
     router = AlertDigestRouter()
     assert router.process({"event_id": " ", "link": "https://x", "material": True}, now=now)["action"] == "skipped"
-    out = router.process({"event_id": "e1", "link": "https://x", "material": "yes"}, now=now)
-    assert out["action"] == "queued_for_digest"
+    out = router.process({"event_id": "e1", "link": "https://x", "material": "yes", "observed_at": now}, now=now)
+    assert out["action"] == "skipped" and out["reason"] == "invalid_priority"
     out2 = router.process({"event_id": "e2", "link": "https://x", "material": True,
                            "observed_at": now + timedelta(hours=1)}, now=now)
     assert out2["action"] == "skipped" and out2["reason"] == "future_observation"
@@ -61,3 +61,15 @@ def test_missing_observed_skipped():
     d = AlertDigestRouter()
     out = d.process({"event_id":"e1","link":"https://x","material":True}, now=datetime.now(timezone.utc))
     assert out["action"] == "skipped"
+
+
+def test_m16_priority_link_and_sink_validation():
+    router = AlertDigestRouter()
+    out = router.process({"event_id": "p1", "title": "T", "priority": " Material ",
+                          "link": "https://example.test/p1", "observed_at": NOW}, now=NOW)
+    assert out["action"] == "instant_alert"
+    out = router.process({"event_id": "p2", "title": "T", "material": True,
+                          "link": "javascript:alert(1)", "observed_at": NOW}, now=NOW)
+    assert out["reason"] == "invalid_source_link"
+    router.alerts.clear()
+    assert len(router.alerts) == 1
