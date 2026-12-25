@@ -44,7 +44,11 @@ class LessonPromotionScheduler:
             items=list(candidates)
         except TypeError:
             return [{"lesson_id":None,"status":"not_promoted","reason":"invalid_candidate","source_ids":[],"intended_scope":None,"allowed_readers":[],"visibility_broadened":False,"replayed":False}]
-        return [self._consider(c) for c in items]
+        out=[]
+        for c in items:
+            try: out.append(self._consider(c))
+            except Exception: out.append({"lesson_id":None,"status":"not_promoted","reason":"invalid_candidate"})
+        return out
 
     def _consider(self, candidate: dict) -> dict:
         if not isinstance(candidate, dict):
