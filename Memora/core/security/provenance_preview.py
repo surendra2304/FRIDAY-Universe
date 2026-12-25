@@ -65,7 +65,17 @@ def _preview_one(
     verifier: Callable[[Mapping[str, Any]], bool] | None,
     signing_key_available: bool,
 ) -> FixturePreview:
+    if not isinstance(record, Mapping):
+        return FixturePreview(
+            fixture_id=None, needs_repair=False,
+            action="investigate_malformed_record",
+            reasons=("record is not a mapping",))
     fixture_id = record.get("id")
+    if isinstance(fixture_id, str):
+        try:
+            fixture_id.encode("utf-8")
+        except UnicodeEncodeError:
+            fixture_id = None
     fixture_id = fixture_id.strip() if isinstance(fixture_id, str) and fixture_id.strip() else None
     reasons: list[str] = []
     missing: list[str] = []
@@ -114,7 +124,15 @@ def _preview_one(
             ),
         )
 
-    if verifier(record):
+    try:
+        verified = verifier(record) is True
+    except Exception:
+        return FixturePreview(
+            fixture_id=fixture_id, needs_repair=False,
+            action="cannot_determine",
+            reasons=tuple([*reasons, "signature verifier failed"]),
+            missing_prerequisites=tuple(missing))
+    if verified:
         return FixturePreview(
             fixture_id=fixture_id,
             needs_repair=False,
