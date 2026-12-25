@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import re
 from typing import Any
 
@@ -40,28 +41,36 @@ class DraftFinding(BaseModel):
     @classmethod
     def _validate_raw(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            if "statement" not in data or not data["statement"]:
-                data["statement"] = (
-                    data.get("conclusion")
-                    or data.get("finding")
-                    or data.get("text")
-                    or data.get("claim")
-                    or "Verified analytical finding."
-                )
-            if "claim_ids" not in data or not data["claim_ids"]:
+            statement = data.get("statement")
+            if not isinstance(statement, str) or not statement.strip():
+                fallback = next((data.get(k) for k in ("conclusion", "finding", "text", "claim")
+                                 if isinstance(data.get(k), str) and data[k].strip()), None)
+                data["statement"] = fallback.strip() if fallback else "Verified analytical finding."
+            else:
+                data["statement"] = statement.strip()
+            cids = data.get("claim_ids")
+            if cids is None or cids == []:
                 cids = data.get("claims") or data.get("citations") or data.get("claim_id") or []
-                if isinstance(cids, str):
-                    cids = [cids]
-                data["claim_ids"] = list(cids)
+            if isinstance(cids, str):
+                cids = [cids]
+            elif isinstance(cids, (list, tuple, set)):
+                cids = list(cids)
+            else:
+                cids = []
+            cleaned = []
+            for cid in cids:
+                if isinstance(cid, str) and cid.strip() and cid.strip() not in cleaned:
+                    cleaned.append(cid.strip())
+            data["claim_ids"] = cleaned
             raw_conf = data.get("confidence")
-            if raw_conf is not None:
+            if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
+                data["confidence"] = 0.05
+            else:
                 try:
                     conf = float(raw_conf)
-                    data["confidence"] = max(0.05, min(0.95, conf))
-                except (ValueError, TypeError):
-                    data["confidence"] = 0.80
-            else:
-                data["confidence"] = 0.80
+                    data["confidence"] = max(0.05, min(0.95, conf)) if math.isfinite(conf) else 0.05
+                except (ValueError, TypeError, OverflowError):
+                    data["confidence"] = 0.05
         return data
 
     @classmethod
