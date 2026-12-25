@@ -52,3 +52,14 @@ def test_invalid_backup_flagged_and_cannot_replace_state(tmp_path):
     (archive / "audit.json").unlink()
     verdict = verify_backup(archive, manifest, expected_entries=sorted(RECORDS))
     assert verdict["valid"] is False and verdict["missing"] == ["audit.json"]
+
+
+def test_m16_traversal_and_empty_rejected(tmp_path):
+    archive, manifest = _archive(tmp_path)
+    with pytest.raises(ValueError):
+        verify_backup(archive, manifest, expected_entries=["../secret.txt"])
+    with pytest.raises(ValueError):
+        verify_backup(archive, manifest, expected_entries=[])
+    report = startup_report(config_ok="false", archive=archive, manifest=manifest,
+                            expected_entries=sorted(RECORDS))
+    assert report["startup_readiness"]["ok"] is False
