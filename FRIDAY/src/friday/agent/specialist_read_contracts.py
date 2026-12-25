@@ -23,19 +23,22 @@ class ReadCapability:
     query_required: bool = False
     include_latest: bool = False
     cortex_history: bool = False
+    # All evidence-scope token groups must match for the optional tool-free
+    # explicit direct read. No matching group is a model-only capability.
+    direct_scope: tuple[str, ...] = ()
 
 
 _CAPABILITIES = (
-    ReadCapability("inference.catalogue", "inference", "Configured model catalogue and recent process-local completed response evidence if present; current active model count is unknown and this read never probes providers."),
-    ReadCapability("memora.owner_search", "memora", "Search existing FRIDAY-owned active owner-visible memory using an explicit short non-sensitive lexical term. Stored matches do not verify that historical facts remain current.", query_required=True),
-    ReadCapability("stratex.demo_snapshot", "stratex", "Read explicitly scoped single Binance Futures demo USDT wallet and open position count, with peer authenticated-account source but unverified account identity. Scorecard and legacy count comparisons plus historical ledger count are not verified position or wallet reconciliation. No equity, available balance, P&L, or trading."),
-    ReadCapability("vyralx.performance", "vyralx", "Read typed stored latest-per-tracked-video summary and current public channel statistics independently. Neither proves ownership or current Shorts count."),
-    ReadCapability("vyralx.publish_evidence", "vyralx", "Read historical stored publish ledger, typed tracked-video summary and channel evidence independently. Latest Short specifically remains unverified.", include_latest=True),
-    ReadCapability("intelx.latest_report", "intelx", "Read latest answered stored research with verified-span receipts and exact public source references, preserving omitted/truncated evidence and historical freshness. No external verification or new research."),
-    ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting."),
-    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success."),
-    ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment."),
-    ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof."),
+    ReadCapability("inference.catalogue", "inference", "Configured model catalogue and recent process-local completed response evidence if present; current active model count is unknown and this read never probes providers.", direct_scope=(r"\b(?:configured|configuration|catalogue|catalog)\b", r"\bmodels?\b")),
+    ReadCapability("memora.owner_search", "memora", "Search existing FRIDAY-owned active owner-visible memory using an explicit short non-sensitive lexical term. Stored matches do not verify that historical facts remain current.", query_required=True, direct_scope=(r"\b(?:search|query|recall from)\s+memora\s+(?:for|about)\b",)),
+    ReadCapability("stratex.demo_snapshot", "stratex", "Read explicitly scoped single Binance Futures demo USDT wallet and open position count, with peer authenticated-account source but unverified account identity. Scorecard and legacy count comparisons plus historical ledger count are not verified position or wallet reconciliation. No equity, available balance, P&L, or trading.", direct_scope=(r"\b(?:demo|paper)\b", r"\b(?:wallet|balance|positions?)\b")),
+    ReadCapability("vyralx.performance", "vyralx", "Read typed stored latest-per-tracked-video summary and current public channel statistics independently. Neither proves ownership or current Shorts count.", direct_scope=(r"\b(?:stored|recorded|existing|tracked)\b", r"\b(?:views?|likes?|comments?|analytics|metrics|subscribers?)\b")),
+    ReadCapability("vyralx.publish_evidence", "vyralx", "Read historical stored publish ledger, typed tracked-video summary and channel evidence independently. Latest Short specifically remains unverified.", include_latest=True, direct_scope=(r"\b(?:stored|recorded|existing|historical)\b", r"\b(?:latest|most recent|last)\b", r"\b(?:published|short|ledger)\b")),
+    ReadCapability("intelx.latest_report", "intelx", "Read latest answered stored research with verified-span receipts and exact public source references, preserving omitted/truncated evidence and historical freshness. No external verification or new research.", direct_scope=(r"\b(?:latest|most recent|last)\b", r"\b(?:stored|recorded|existing|answered|completed)\b", r"\b(?:research report|findings|sources|research results?)\b")),
+    ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting.", direct_scope=(r"\b(?:latest|most recent|last)\b", r"\b(?:stored|recorded|existing|completed|resolved)\b", r"\b(?:forecast|forecasts|resolution|prediction)\b")),
+    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success.", direct_scope=(r"\b(?:stored|recorded|existing|completed)\b", r"\b(?:tasks?|engineering records?)\b")),
+    ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment.", direct_scope=(r"\b(?:stored|recorded|existing)\b", r"\b(?:open|unresolved)\b", r"\b(?:findings?|vulnerabilities)\b", r"\b(?:count|number|how many)\b")),
+    ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof.", direct_scope=(r"\b(?:property registry|governed properties|governed sites)\b",)),
     ReadCapability("cortex.historical_counts", "cortex", "Read historical error/incident and total event counts for the prior 24 hours, and UTC-day cognitive-loop audit counts in the peer-authorized tenant scope. Current uptime, unresolved incidents, agent liveness, repairs and decision execution are unknown; no live probe.", cortex_history=True),
 )
 _BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
@@ -188,6 +191,53 @@ def validated_explicit_fallback(request: str) -> dict[str, Any] | None:
     try:
         validate_read_plan(proposed)
     except InvalidReadPlan:
+        return None
+    return proposed
+
+
+def validated_explicit_direct_plan(request: str) -> dict[str, Any] | None:
+    """Resolve a single clearly scoped existing read without a model.
+
+    Unlike the outage fallback, direct resolution requires a standalone
+    leading read-only declaration, one affirmative request and a registered
+    concrete evidence scope. Everything else stays on semantic planning.
+    No request text, URL or tool call is used as an execution target.
+    """
+    if not isinstance(request, str):
+        return None
+    marker = re.match(r"^\s*read[- ]only\s*[:.,]\s*", request, re.I)
+    if not marker:
+        return None
+    proposed = validated_explicit_fallback(request)
+    if not proposed:
+        return None
+    operations = validate_read_plan(proposed)
+    if len(operations) != 1:
+        return None
+    operation = operations[0]
+    if not operation.capability.direct_scope:
+        return None
+    clauses = [part.strip() for part in re.split(
+        r"[.!?;]+|\b(?:but|then|also)\b", request[marker.end():], flags=re.I
+    ) if part.strip()]
+    positive = [part for part in clauses if not re.match(
+        r"^(?:do not|don't|never|without)\b", part, re.I
+    )]
+    if len(positive) != 1:
+        return None
+    scope_text = positive[0]
+    # A second requested action/read joined into the affirmative clause
+    # needs interpretation, even when it names only one specialist.
+    if re.search(
+        r"\b(?:and|or)\s+(?:please\s+)?(?:show|tell|list|give|read|get|check|"
+        r"search|recall|report|retrieve|count|ask|find|explain|describe)\b",
+        scope_text, re.I,
+    ):
+        return None
+    if re.search(r"\b(?:close|resolve|dismiss|reject|mark|archive|remove)\b", scope_text, re.I):
+        return None
+    if not all(re.search(group, scope_text, re.I)
+               for group in operation.capability.direct_scope):
         return None
     return proposed
 
