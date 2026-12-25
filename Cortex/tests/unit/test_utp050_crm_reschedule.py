@@ -37,3 +37,9 @@ def test_replay_no_additional_update_unknown_unresolved():
     unknown = store.request_reschedule(tenant_id="tenant-a", name="Nobody",
                                        new_time="2026-12-26T10:00", request_id="req-2")
     assert unknown["status"] == "unresolved" and store.write_count == 1
+
+
+def test_m16_padded_name():
+    from cortex_api.crm_reschedule import CrmRescheduleStore
+    s=CrmRescheduleStore(); s.add_lead("t","1","Ann","x")
+    assert s.request_reschedule(tenant_id="t",name=" Ann ",new_time="y",request_id="r")["status"]=="updated"
