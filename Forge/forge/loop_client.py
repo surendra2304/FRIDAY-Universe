@@ -16,7 +16,9 @@ import copy
 
 class LoopClient:
     def __init__(self, name: str):
-        self.name = name
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("client name must be non-blank")
+        self.name = name.strip()
         self.closed = False
         self.jobs = {}
 
