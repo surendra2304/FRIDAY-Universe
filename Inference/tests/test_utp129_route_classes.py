@@ -62,3 +62,14 @@ def test_m16_blank_identities_and_mandatory_string():
           "hops": [{"name": " gateway ", "elapsed_ms": 1}]}],
         mandatory_hops=["gateway"])
     assert out["status"] == "complete"
+
+
+def test_m16_deadline_and_missing():
+    row = {"request_id": "r1", "request_class": "a", "selected_route": "x",
+           "served_route": "x", "fallback": False, "timeout": False,
+           "deadline_ms": 10, "total_elapsed_ms": 5000,
+           "hops": [{"name": "h", "elapsed_ms": 1}]}
+    r = route_class_report([row], mandatory_hops=["h"])
+    assert r["classes"]["a"]["deadline_missed_count"] == 1
+    assert route_class_report(None)["status"] == "incomplete"
+    assert route_class_report([])["status"] == "incomplete"
