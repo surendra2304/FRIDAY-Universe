@@ -132,3 +132,58 @@ def test_m16_malformed_store_and_canonical_get():
         SyntheticMemoryStore({"a": "x"})
     store = SyntheticMemoryStore({" a ": {"synthetic": True}})
     assert store.get(" a ") is not None
+
+
+def test_m16_padded_collision_refused_nothing_renamed_or_orphaned():
+    store = {"sel": {"synthetic": True},
+             " child ": {"synthetic": True, "parent_id": "sel"},
+             "child": {"synthetic": True, "parent_id": "other"}}
+    before = copy.deepcopy(store)
+    out = delete_selected_synthetic(store, "sel")
+    assert out.refused is True
+    assert out.deleted_ids == ()
+    assert store == before
+
+
+def test_m16_constructor_collision_raises_not_overwrite():
+    try:
+        SyntheticMemoryStore({" a ": {"synthetic": True, "content": "padded"},
+                              "a": {"synthetic": True, "content": "real"}})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("collision accepted")
+
+
+def test_m16_malformed_descendant_refused_not_orphaned():
+    store = {"sel": {"synthetic": True}, "child": "malformed"}
+    before = copy.deepcopy(store)
+    out = delete_selected_synthetic(store, "sel")
+    assert out.refused is True and store == before
+
+
+def test_m16_absent_path_does_not_rename_padded_keys():
+    store = {" padded ": {"synthetic": True}}
+    out = delete_selected_synthetic(store, "absent")
+    assert out.refused is True
+    assert list(store) == [" padded "]
+
+
+def test_m16_surrogate_oversize_and_hostile_refused_no_echo():
+    for bad in ("bad\ud800", "x" * 1000000):
+        store = {"sel": {"synthetic": True}, bad: {"synthetic": True}}
+        out = delete_selected_synthetic(store, "sel")
+        assert out.refused is True
+        assert bad not in str(out.as_dict())
+    from collections.abc import Mapping as _Mapping
+    class Hostile(_Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("SECRET-VALUE")
+        def __iter__(self):
+            raise RuntimeError("SECRET-VALUE")
+        def __len__(self):
+            return 1
+    store = {"sel": {"synthetic": True}, "child": Hostile()}
+    out = delete_selected_synthetic(store, "sel")
+    assert out.refused is True
+    assert "SECRET" not in str(out.as_dict())
