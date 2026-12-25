@@ -1043,6 +1043,8 @@ jobs:
           # with this recipe + PYTHONPATH: 19 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
+          # UTP-147: source-newline controls run unfiltered.
+          .venv-forge-ci/bin/python -m pytest -q tests/unit/test_utp147_source_newlines.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1053,7 +1055,6 @@ jobs:
             --job "test-forge" \
             -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
-            tests/unit/test_utp147_source_newlines.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
             tests/test_frg021_interface_binding.py \
