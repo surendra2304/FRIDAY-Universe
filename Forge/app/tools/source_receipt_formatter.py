@@ -28,17 +28,17 @@ def _valid_timestamp(value: Any) -> bool:
         return False
     if isinstance(value, (int, float)):
         try:
-            return math.isfinite(float(value)) and value >= 0
+            return math.isfinite(float(value)) and 0 <= value <= 4102444800
         except OverflowError:
             return False
     text = _clean(value)
     if not text:
         return False
     try:
-        datetime.fromisoformat(text.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return False
-    return True
+    return parsed.year <= 2100
 
 
 def format_source_receipt(receipt: Any) -> dict:
@@ -54,6 +54,10 @@ def format_source_receipt(receipt: Any) -> dict:
                 "artifact_revision": ARTIFACT_REVISION,
                 "error_code": "malformed_receipt"}
     url = _clean(receipt.get("source_url") or receipt.get("url"))
+    try:
+        url.encode("utf-8")
+    except UnicodeEncodeError:
+        url = ""
     try:
         parsed = urlparse(url)
         hostname = parsed.hostname
