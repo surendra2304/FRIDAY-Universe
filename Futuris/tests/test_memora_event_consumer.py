@@ -391,3 +391,200 @@ async def test_intelx_query_baseline_and_missing_dates_are_not_evidence():
         transport=httpx.MockTransport(handler),
     )
     assert await injector.fetch_recent_research("BTCUSDT", as_of=now) == []
+
+
+def _event(n):
+    return {"id": n, "event_id": f"synthetic-{n}", "event_type": "intelx.news",
+            "payload": {"headline": "Synthetic notice"}}
+
+
+class CursorMemora(FakeMemora):
+    """Fixture transport models the exact durable cursor, never a network call."""
+
+    def __init__(self, events, order=None):
+        super().__init__(events, order)
+        self.cursor = 0
+        self.polls = 0
+
+    def read_event_cursor(self, agent, consumer_id):
+        assert (agent, consumer_id) == ("futuris", CONSUMER_ID)
+        return {"after_id": self.cursor, "agent": agent, "consumer_id": consumer_id}
+
+    def poll_events(self, agent, after_id, limit):
+        self.polls += 1
+        assert after_id == self.cursor
+        return {"events": [event for event in self.events if event["id"] > after_id]}
+
+    def acknowledge_event(self, agent, event_id, consumer_id):
+        self.cursor = event_id
+        super().acknowledge_event(agent, event_id, consumer_id)
+        return {"status": "acknowledged", "after_id": event_id, "agent": agent,
+                "consumer_id": consumer_id}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_managed_worker_finishes_current_ack_and_fences_next(monkeypatch, cancel):
+    """Drain or outer cancellation while the synchronous ack thread is in flight."""
+    import asyncio
+    import threading
+    from futuris.integrations import memora_event_consumer as mod
+
+    entered, release = threading.Event(), threading.Event()
+    order, rows = [], {}
+
+    class HeldAck(CursorMemora):
+        def acknowledge_event(self, agent, event_id, consumer_id):
+            entered.set()
+            assert release.wait(3), "fixture ack not released"
+            return super().acknowledge_event(agent, event_id, consumer_id)
+
+    client = HeldAck([_event(1), _event(2)], order)
+    @asynccontextmanager
+    async def sessions():
+        yield FakeSession(rows, order=order)
+
+    monkeypatch.setattr(mod, "async_session_factory", sessions)
+    monkeypatch.setattr(mod.settings, "MEMORA_API_KEY", "fixture-only")
+    monkeypatch.setattr(mod.settings, "BACKGROUND_ROLE", "legacy")
+    worker = mod.MemoraEventWorker(client=client, interval=60)
+    task = worker.start()
+    try:
+        assert await asyncio.to_thread(entered.wait, 2)
+        assert order == ["local_commit"]
+        if cancel:
+            task.cancel()
+            await asyncio.sleep(0)
+        pending = await worker.drain(.01)
+        assert pending == {"admission_fenced": True, "local_quiescent": False,
+                           "in_flight": True, "last_batch": "in_progress",
+                           "durable_parity_verified": False, "handoff_ready": False}
+        assert not task.done()
+    finally:
+        release.set()
+    settled = await worker.drain(2)
+    assert settled["local_quiescent"] is True
+    assert settled["last_batch"] == "admitted_work_settled"
+    assert settled["durable_parity_verified"] is False and settled["handoff_ready"] is False
+    assert order == ["local_commit", "ack"]
+    assert client.cursor == 1 and client.polls == 1
+    assert list(rows) == ["synthetic-1"]
+    if cancel:
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        await task
+    with pytest.raises(RuntimeError, match="cannot self-promote"):
+        worker.start()
+    # Restart using the same durable stores only consumes the untouched event.
+    assert await mod.consume_memora_events_once(client) == 1
+    assert list(rows) == ["synthetic-1", "synthetic-2"]
+    assert client.acks == [1, 2]
+
+
+@pytest.mark.asyncio
+async def test_failed_ack_leaves_durable_row_for_replay(monkeypatch):
+    import asyncio
+    import threading
+    from futuris.integrations import memora_event_consumer as mod
+
+    rows, order = {}, []
+    failed = threading.Event()
+    class LostAck(CursorMemora):
+        def acknowledge_event(self, agent, event_id, consumer_id):
+            if not failed.is_set():
+                failed.set()
+                raise RuntimeError("synthetic transport failure")
+            return super().acknowledge_event(agent, event_id, consumer_id)
+    client = LostAck([_event(1)], order)
+
+    @asynccontextmanager
+    async def sessions():
+        yield FakeSession(rows, order=order)
+
+    monkeypatch.setattr(mod, "async_session_factory", sessions)
+    monkeypatch.setattr(mod.settings, "MEMORA_API_KEY", "fixture-only")
+    monkeypatch.setattr(mod.settings, "BACKGROUND_ROLE", "legacy")
+    worker = mod.MemoraEventWorker(client=client, interval=60)
+    worker.start()
+    assert await asyncio.to_thread(failed.wait, 2)
+    receipt = await worker.drain(2)
+    assert receipt["local_quiescent"] is True and receipt["last_batch"] == "unverified"
+    assert not receipt["handoff_ready"] and not receipt["durable_parity_verified"]
+    assert order == ["local_commit"] and client.cursor == 0 and not client.acks
+    assert await mod.consume_memora_events_once(client) == 1
+    assert order == ["local_commit", "ack"], "replay must not duplicate durable row"
+    assert list(rows) == ["synthetic-1"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_receipt", [
+    {}, {"status": "acknowledged", "after_id": 2},
+    {"status": "acknowledged", "after_id": True},
+    {"status": "acknowledged", "after_id": 1, "consumer_id": "other"},
+])
+async def test_ambiguous_ack_never_admits_next_event(monkeypatch, bad_receipt):
+    from futuris.integrations import memora_event_consumer as mod
+    rows = {}
+    class BadAck(CursorMemora):
+        def acknowledge_event(self, *args):
+            return bad_receipt
+    @asynccontextmanager
+    async def sessions():
+        yield FakeSession(rows)
+    monkeypatch.setattr(mod, "async_session_factory", sessions)
+    with pytest.raises(RuntimeError, match="acknowledgement was unverified"):
+        await mod.consume_memora_events_once(BadAck([_event(1), _event(2)]))
+    assert list(rows) == ["synthetic-1"]
+
+
+@pytest.mark.asyncio
+async def test_application_lifespan_uses_managed_worker_and_drains(monkeypatch):
+    import asyncio
+    import importlib
+    import threading
+    from types import SimpleNamespace
+    from futuris.integrations import memora_event_consumer as mod
+    application = importlib.import_module("futuris.api.app")
+    entered, release = threading.Event(), threading.Event()
+    rows = {}
+    class HeldAck(CursorMemora):
+        def acknowledge_event(self, agent, event_id, consumer_id):
+            entered.set()
+            assert release.wait(3)
+            return super().acknowledge_event(agent, event_id, consumer_id)
+    client = HeldAck([_event(1), _event(2)])
+    worker = mod.MemoraEventWorker(client=client, interval=60)
+    @asynccontextmanager
+    async def sessions():
+        yield FakeSession(rows)
+    monkeypatch.setattr(mod, "async_session_factory", sessions)
+    monkeypatch.setattr(mod, "MemoraEventWorker", lambda: worker)
+    monkeypatch.setattr(application, "sys", SimpleNamespace(modules={}))
+    monkeypatch.setattr(mod.settings, "MEMORA_API_KEY", "fixture-only")
+    monkeypatch.setattr(mod.settings, "BACKGROUND_ROLE", "legacy")
+    monkeypatch.setattr(mod.settings, "SCHEDULER_ENABLED", False)
+    monkeypatch.setattr(mod.settings, "SELF_HEALING_ENABLED", False)
+    monkeypatch.setattr(mod.settings, "STARTUP_DEMO_SEED_ENABLED", False)
+    context = application.app.router.lifespan_context(application.app)
+    await context.__aenter__()
+    close = None
+    try:
+        assert application.app.state.memora_event_worker is worker
+        assert await asyncio.to_thread(entered.wait, 2)
+        close = asyncio.create_task(context.__aexit__(None, None, None))
+        for _ in range(20):
+            if worker.receipt()["admission_fenced"]:
+                break
+            await asyncio.sleep(.01)
+        assert worker.receipt()["in_flight"] is True
+        assert worker.receipt()["admission_fenced"] is True
+        assert not close.done()
+    finally:
+        release.set()
+        if close is None:
+            await context.__aexit__(None, None, None)
+        else:
+            await close
+    assert worker.receipt()["local_quiescent"] is True
+    assert client.cursor == 1 and list(rows) == ["synthetic-1"]

@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import math
 import os
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -56,12 +57,22 @@ def _result_ok(result: Any) -> bool:
     return isinstance(result, dict) and result.get("status") not in {"error", "failed"}
 
 
-async def consume_memora_events_once(client=memora_client) -> int:
-    """Persist/skip events in feed order, acknowledging only after durable handling."""
+async def consume_memora_events_once(
+    client=memora_client, *, stop_requested: Callable[[], bool] = lambda: False
+) -> int:
+    """Commit and acknowledge each admitted event before admitting the next.
+
+    A stop request fences subsequent events, not the current transaction or
+    synchronous acknowledgement dispatched through to_thread.
+    """
+    if stop_requested():
+        return 0
     cursor = await asyncio.to_thread(client.read_event_cursor, "futuris", CONSUMER_ID)
     if not _result_ok(cursor) or not isinstance(cursor.get("after_id"), int):
         raise RuntimeError("Memora event cursor is unavailable")
 
+    if stop_requested():
+        return 0
     feed = await asyncio.to_thread(client.poll_events, "futuris", cursor["after_id"], 100)
     if not _result_ok(feed) or not isinstance(feed.get("events"), list):
         raise RuntimeError("Memora event feed is unavailable")
@@ -69,7 +80,9 @@ async def consume_memora_events_once(client=memora_client) -> int:
     subscribed = subscribed_domains()
     handled = 0
     for event in feed["events"]:
-        if not isinstance(event, dict) or not isinstance(event.get("id"), int):
+        if stop_requested():
+            break
+        if not isinstance(event, dict) or type(event.get("id")) is not int:
             raise RuntimeError("Memora returned a malformed event; cursor was not advanced")
         event_id = event["id"]
         event_type = event.get("event_type")
@@ -109,8 +122,17 @@ async def consume_memora_events_once(client=memora_client) -> int:
         # Other event types are deliberately ignored by this consumer, but must
         # still be acknowledged in order to avoid blocking later IntelX notices.
         ack = await asyncio.to_thread(client.acknowledge_event, "futuris", event_id, CONSUMER_ID)
-        if not _result_ok(ack):
-            raise RuntimeError(f"Memora did not acknowledge event {event_id}")
+        if (
+            not _result_ok(ack)
+            or ack.get("status") not in {"acknowledged", "ok"}
+            or type(ack.get("after_id")) is not int
+            or ack["after_id"] != event_id
+            or ack.get("agent", "futuris") != "futuris"
+            or ack.get("consumer_id", CONSUMER_ID) != CONSUMER_ID
+        ):
+            # An advanced/ambiguous cursor may belong to another process.
+            # Do not report this event acknowledged or admit another event.
+            raise RuntimeError("Memora acknowledgement was unverified")
         handled += 1
     return handled
 
@@ -246,18 +268,105 @@ async def _persist_notice_to_memora(event: dict[str, Any], payload: dict[str, An
         raise RuntimeError("Memora did not return a durable memory receipt")
 
 
+class MemoraEventWorker:
+    """Single-use local consumer lifecycle; never claims fleet-wide ownership."""
+
+    def __init__(self, *, client=memora_client, interval: float = POLL_INTERVAL_SECONDS):
+        self.client = client
+        self.interval = interval
+        self._stop = asyncio.Event()
+        self._runner: asyncio.Task | None = None
+        self._batch: asyncio.Task | None = None
+        self._last_batch = "not_started"
+
+    def start(self) -> asyncio.Task | None:
+        if settings.BACKGROUND_ROLE != "legacy" or not settings.MEMORA_API_KEY:
+            return None
+        if self._stop.is_set():
+            raise RuntimeError("A drained consumer cannot self-promote")
+        if self._runner is None:
+            self._runner = asyncio.create_task(self._run(), name="futuris-memora-consumer")
+        return self._runner
+
+    @staticmethod
+    def _pending(task: asyncio.Task | None) -> bool:
+        return task is not None and not task.done()
+
+    def receipt(self) -> dict[str, Any]:
+        """Content-free local evidence, explicitly not a promotion receipt."""
+        pending = self._pending(self._runner) or self._pending(self._batch)
+        return {
+            "admission_fenced": self._stop.is_set(),
+            "local_quiescent": self._stop.is_set() and not pending,
+            "in_flight": self._pending(self._batch),
+            "last_batch": self._last_batch,
+            "durable_parity_verified": False,
+            "handoff_ready": False,
+        }
+
+    async def drain(self, timeout_seconds: float) -> dict[str, Any]:
+        """Fence new events and wait without cancelling the current operation."""
+        self._stop.set()
+        tasks = {task for task in (self._runner, self._batch) if self._pending(task)}
+        if tasks:
+            await asyncio.wait(tasks, timeout=max(0.0, timeout_seconds))
+        return self.receipt()
+
+    async def wait_for_local_quiescence(self) -> dict[str, Any]:
+        """Shutdown path only: do not dispose resources under admitted work."""
+        self._stop.set()
+        tasks = {task for task in (self._runner, self._batch) if self._pending(task)}
+        if tasks:
+            await asyncio.wait(tasks)
+        return self.receipt()
+
+    async def _run(self) -> None:
+        while not self._stop.is_set():
+            self._last_batch = "in_progress"
+            batch = asyncio.create_task(
+                consume_memora_events_once(self.client, stop_requested=self._stop.is_set)
+            )
+            self._batch = batch
+            try:
+                count = await asyncio.shield(batch)
+                self._last_batch = "admitted_work_settled"
+                if count:
+                    logger.info("memora_events_consumed", count=count, consumer_id=CONSUMER_ID)
+            except asyncio.CancelledError:
+                # A thread performing an ACK does not stop when its asyncio
+                # waiter is cancelled. Close admission and retain the task,
+                # never pretend it completed until its actual outcome is known.
+                self._stop.set()
+                try:
+                    await asyncio.shield(batch)
+                    self._last_batch = "admitted_work_settled"
+                except asyncio.CancelledError:
+                    # Repeated cancellation cannot establish an acknowledgement.
+                    self._last_batch = "unverified"
+                    raise
+                except Exception as exc:
+                    self._last_batch = "unverified"
+                    logger.warning("memora_event_consumer_retry", error=type(exc).__name__)
+                finally:
+                    if not batch.done():
+                        self._last_batch = "unverified"
+                raise
+            except Exception as exc:
+                self._last_batch = "unverified"
+                logger.warning("memora_event_consumer_retry", error=type(exc).__name__)
+            finally:
+                if batch.done():
+                    self._batch = None
+            if not self._stop.is_set():
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.interval)
+                except TimeoutError:
+                    pass
+
+
 async def memora_event_worker() -> None:
-    """Long-running cloud worker; transient errors leave the cursor unchanged."""
-    if not settings.MEMORA_API_KEY:
-        logger.warning("memora_event_consumer_disabled_missing_futuris_credential")
-        return
-    while True:
-        try:
-            count = await consume_memora_events_once()
-            if count:
-                logger.info("memora_events_consumed", count=count, consumer_id=CONSUMER_ID)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            logger.warning("memora_event_consumer_retry", error=type(exc).__name__)
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+    """Compatibility entrypoint using the same managed consumer."""
+    worker = MemoraEventWorker()
+    task = worker.start()
+    if task is not None:
+        await task

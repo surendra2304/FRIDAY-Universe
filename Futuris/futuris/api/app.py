@@ -191,6 +191,8 @@ async def lifespan(_app: FastAPI):
         globals()["_running_scheduler"] = scheduler
 
     background_tasks: list[asyncio.Task] = []
+    event_worker = None
+    _app.state.memora_event_worker = None
     if background_enabled and "pytest" not in sys.modules and settings.SELF_HEALING_ENABLED:
         from futuris.infra.self_healing import self_healing_loop
 
@@ -198,10 +200,12 @@ async def lifespan(_app: FastAPI):
             asyncio.create_task(self_healing_loop(settings.SELF_HEALING_INTERVAL_SECONDS))
         )
     if background_enabled and "pytest" not in sys.modules:
-        from futuris.integrations.memora_event_consumer import memora_event_worker
+        from futuris.integrations.memora_event_consumer import MemoraEventWorker
 
         if settings.MEMORA_API_KEY:
-            background_tasks.append(asyncio.create_task(memora_event_worker()))
+            event_worker = MemoraEventWorker()
+            event_worker.start()
+            _app.state.memora_event_worker = event_worker
 
         if should_seed_demo_on_startup(settings.APP_ENV, settings.STARTUP_DEMO_SEED_ENABLED):
 
@@ -225,6 +229,15 @@ async def lifespan(_app: FastAPI):
             background_tasks.append(asyncio.create_task(_bg_seed()))
 
     yield
+    if event_worker is not None:
+        receipt = await event_worker.drain(timeout_seconds=5.0)
+        if not receipt["local_quiescent"]:
+            # Never close the database beneath an admitted commit/ack. The
+            # service manager may still impose a shutdown deadline; an
+            # incomplete drain is not an authority transfer.
+            logger.warning("memora_event_consumer_drain_pending")
+            receipt = await event_worker.wait_for_local_quiescence()
+        logger.info("memora_event_consumer_local_drain", **receipt)
     if scheduler is not None:
         await scheduler.shutdown()
     globals()["_running_scheduler"] = None
