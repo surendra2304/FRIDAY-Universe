@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import unicodedata
 from dataclasses import replace
 from typing import Protocol
 
@@ -122,9 +123,13 @@ class HardenedGateway:
         # A caller-set limit passes through unchanged; an unset limit is
         # replaced by the configured default and reported, never silently
         # invented downstream.
+        if type(request.model) is str and request.model.strip() != request.model:
+            request = replace(request, model=request.model.strip())
+        if request.stream:
+            raise ValueError("Use stream() for streaming requests")
         if request.max_tokens is None:
-            if self.config.default_max_tokens <= 0:
-                raise ValueError("default_max_tokens must be positive")
+            if type(self.config.default_max_tokens) is not int or not 0 < self.config.default_max_tokens <= 1000000:
+                raise ValueError("default_max_tokens must be a positive integer")
             request = replace(request, max_tokens=self.config.default_max_tokens)
             self.trace.emit(
                 "token_budget_defaulted",
@@ -136,8 +141,6 @@ class HardenedGateway:
         elif isinstance(request.max_tokens, bool) or not isinstance(request.max_tokens, int) or request.max_tokens <= 0:
             raise ValueError("max_tokens must be a positive integer")
         self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
-        if request.stream:
-            raise ValueError("Use stream() for streaming requests")
 
         cache_plan = self._cache_plan(request)
         # Cache hits must remain available while providers are unhealthy and must not
@@ -160,8 +163,21 @@ class HardenedGateway:
                     # provenance and records cached status; an entry
                     # without provenance is evicted, never relabelled
                     # with the requested model.
-                    if not isinstance(cached_fields.get("provider"),str) or not cached_fields.get("provider").strip() or not isinstance(cached_fields.get("model"),str) or not cached_fields.get("model").strip() or cached_fields.get("model").strip() != request.model:
+                    def _clean_identity(value):
+                        if type(value) is not str:
+                            return None
+                        cleaned = value.strip()
+                        if not cleaned or len(cleaned) > 512 or any(
+                                unicodedata.category(ch).startswith("C")
+                                for ch in cleaned):
+                            return None
+                        return cleaned
+                    provider = _clean_identity(cached_fields.get("provider"))
+                    model = _clean_identity(cached_fields.get("model"))
+                    if provider is None or model is None or model != request.model:
                         raise ValueError("cached entry missing serving provenance")
+                    cached_fields["provider"] = provider
+                    cached_fields["model"] = model
                     cached_fields["cached"] = True
                     cached_result = CompletionResult(**cached_fields)
                     if request.response_schema is not None:
