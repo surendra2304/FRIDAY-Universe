@@ -1,0 +1,76 @@
+name: Memora exact live Unicode owner read review
+on:
+  push:
+    branches: ['dot/memora-live-unicode-receipt-review-20261225']
+permissions:
+  contents: read
+jobs:
+  exact-unicode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact live preimage, narrow candidate and unchanged policy
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4108567cfa9aeafd9cab55c1bab14427e08026f0"
+          test "$(git rev-parse HEAD^:Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
+          test "$(git hash-object Memora/core/memory/owner_lexical_search.py)" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
+          test "$(git hash-object Memora/tests/test_owner_unicode_live_preimage.py)" = "a7847091127e76c0aff397891383f3d4fc24845c"
+          test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
+          test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "24fa7b7fcf337cf26818693e6c5d97088afad54f"
+          test "$(git hash-object Memora/core/memory/search_service.py)" = "6825438cf61bde234347dd4b30d92c3a0a8876c2"
+          test "$(git hash-object Memora/core/policy/engine.py)" = "cd261b565f66909ce0fc32ef6ae53bac8e489b2a"
+          test "$(git hash-object Memora/core/memory/pipeline/poison_detector.py)" = "35b80c5be39cb0e4183613ba7f393129ccd1ea82"
+          test "$(git hash-object Memora/core/memory/bm25.py)" = "ddeaa0688c7f7873e19cdbef67765ff5f9677983"
+          diff -u <(printf '%s\n' '.github/workflows/memora-owner-unicode-live-review.yml' 'Memora/core/memory/owner_lexical_search.py' 'Memora/tests/test_owner_unicode_live_preimage.py') <(git diff --name-only HEAD^ HEAD | sort)
+          python - <<'PY'
+          import ast, hashlib, pathlib, subprocess, unicodedata
+          producer = pathlib.Path("Memora/core/memory/owner_lexical_search.py").read_bytes()
+          consumer = subprocess.check_output(["git","show","6ee12735e1f04682de1c4ff58eb2a3c4381385df:FRIDAY/src/friday/agent/specialist_result_reads.py"])
+          assert hashlib.sha1(("blob "+str(len(consumer))+"\0").encode()+consumer).hexdigest() == "dc2e965bf652bbe1baee84eebaa36af427a759ae"
+          def extract(source, name):
+              node = next(x for x in ast.parse(source).body if isinstance(x, ast.FunctionDef) and x.name == name)
+              ns = {"unicodedata":unicodedata}
+              exec(compile(ast.Module(body=[node],type_ignores=[]),"<reviewed helper>","exec"),ns)
+              return ns[name]
+          p = extract(producer,"_lexical_tokens")
+          c = extract(consumer,"_memory_lexical_tokens")
+          examples = ["తెలుగు","తిలుగు","ప్రాజెక్ట్ నీలం","Café CAFE","a\u0301bc","_abc","123","\u0301abc","","Hello FRIDAY"]
+          assert all(set(p(s)) == c(s) for s in examples)
+          print("10/10 lexical token parity with exact deployed FRIDAY consumer")
+          PY
+      - name: Install isolated fixture dependencies
+        working-directory: Memora
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Reproduce actual mounted Unicode false match on live preimage
+        working-directory: Memora
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=core/memory/owner_lexical_search.py
+          cp "$file" "$RUNNER_TEMP/owner-lexical-forward.py"
+          trap 'cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"' EXIT
+          git show HEAD^:Memora/core/memory/owner_lexical_search.py > "$file"
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py::test_unicode_owner_search_exact_words 2>&1 | tee "$RUNNER_TEMP/preimage.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test "$result" -eq 1
+          grep -F 'AssertionError: UNICODE_FALSE_MATCH_PREIMAGE' "$RUNNER_TEMP/preimage.log"
+          cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"
+          test "$(git hash-object "$file")" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
+          trap - EXIT
+      - name: Actual router Unicode, auth, receipts and owner lifecycle fixtures (no network)
+        working-directory: Memora
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py tests/test_owner_lifecycle_live_preimage.py

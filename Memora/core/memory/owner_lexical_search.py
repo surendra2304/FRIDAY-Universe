@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
+import unicodedata
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
@@ -33,8 +33,29 @@ def _receipt(status: str, reason: str, count: int = 0) -> None:
 
 
 
+def _lexical_tokens(text: str) -> list[str]:
+    """Keep literal Unicode words, including combining marks after letters.
+
+    The public FRIDAY reader independently checks these same word boundaries.
+    Do not normalize canonically equivalent strings here: the SQL prefilter
+    below is deliberately literal, and cannot attest transformed equivalence.
+    """
+    tokens: list[str] = []
+    word: list[str] = []
+    for char in text.lower():
+        kind = unicodedata.category(char)[0]
+        if kind in {"L", "N"} or (kind == "M" and word):
+            word.append(char)
+        elif word:
+            tokens.append("".join(word))
+            word = []
+    if word:
+        tokens.append("".join(word))
+    return tokens
+
+
 def _terms(query: str) -> list[str]:
-    tokens = list(dict.fromkeys(re.findall(r"[^\W_]+", query.lower())))
+    tokens = list(dict.fromkeys(_lexical_tokens(query)))
     if not tokens or len(tokens) > MAX_TERMS or any(len(term) > 64 for term in tokens):
         raise HTTPException(status_code=422, detail="Provide one to eight lexical query terms")
     return tokens
@@ -61,7 +82,7 @@ def _read(actor_name: str, query: str, limit: int, min_score: float, purpose: st
         for record in candidates[:MAX_CANDIDATES]:
             # SQL wildcard prefilter is deliberately narrowed again to complete
             # lexical tokens. No substring-only, graph or semantic expansion.
-            record_terms = set(re.findall(r"[^\W_]+", (record.content_text or "").lower()))
+            record_terms = set(_lexical_tokens(record.content_text or ""))
             if not all(term in record_terms for term in terms):
                 continue
             if not _passes_retrieval_filters(
