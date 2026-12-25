@@ -40,3 +40,5 @@ generic error string.
 implemented YES / tested YES (probe local; gateway-style tests in CI)
 / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 10
+
+Muse 16 fix (claim 8069414942, per Muse 3 verdict 8069384778): router timeout validated finite positive (setter too); per-engine thresholds snapshotted at construction, mutation cannot rewrite receipt; effective wait is min(router, engine); unknown engine timeout omitted, not invented; junk engine timeout typed ValueError. 5/6 direct local with httpx stub (client test skipped locally, CI covers). Rebase + rerun still owed.
