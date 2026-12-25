@@ -193,15 +193,15 @@ class DecisionRecommendationSystem:
             record = self._record_rejection(problem_statement, decider, missing)
             raise HTTPException(
                 422,
-                "Incomplete decision matrix: missing scores for "
-                + ", ".join(missing)
-                + ". Supply a score for every alternative-by-criterion cell "
-                "before requesting a recommendation. "
-                # UTP-037: the refusal receipt ID travels with the 422 so
-                # the caller can correlate exactly one rejected_incomplete
-                # decision-log record; no selection or score is emitted.
-                f"Receipt ID: {record.recommendation_id} "
-                "(status rejected_incomplete).",
+                {
+                    "message": "Incomplete decision matrix: missing scores for "
+                    + ", ".join(missing)
+                    + ". Supply a score for every alternative-by-criterion cell "
+                    "before requesting a recommendation.",
+                    "receipt_id": record.recommendation_id,
+                    "status": "rejected_incomplete",
+                    "missing_cells": missing,
+                },
             )
 
         # Calculate weighted scores for each alternative. Completeness is
@@ -582,7 +582,8 @@ class DecisionRecommendationSystem:
                     # UTP-037: receipt read-back — id + outcome status so a
                     # rejected_incomplete refusal is findable by receipt ID.
                     "recommendation_id": r.recommendation_id,
-                    "outcome_status": r.outcome.get("status", "unknown"),
+                    "outcome_status": r.outcome.get("status", "unknown") if isinstance(r.outcome, dict) else "unknown",
+                    "receipt_id": r.recommendation_id,
                     "problem": r.problem_statement[:50],
                     "best": r.best_alternative,
                     "confidence": r.confidence,
