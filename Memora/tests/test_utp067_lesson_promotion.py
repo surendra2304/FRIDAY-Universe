@@ -65,3 +65,16 @@ def test_unsupported_or_ambiguous_never_promotes():
     ):
         assert sched.sweep([candidate])[0]["status"] == "not_promoted"
     assert sched.snapshot()["promotion_count"] == 0
+
+
+def test_m16_blank_identities_not_promoted():
+    good = {"lesson_id": " l1 ", "source_ids": [" s1 ", "s1"],
+            "eligible": True, "supported": True,
+            "intended_scope": " scope ", "allowed_readers": [" owner "],
+            "text": " lesson "}
+    out = LessonPromotionScheduler().sweep([good])[0]
+    assert out["status"] == "promoted" and out["lesson_id"] == "l1"
+    for bad in ({**good, "allowed_readers": "owner"},
+                {**good, "source_ids": [" "]},
+                {**good, "text": " "}):
+        assert LessonPromotionScheduler().sweep([bad])[0]["status"] == "not_promoted"
