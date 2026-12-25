@@ -1,0 +1,67 @@
+name: FRIDAY scoped device API mount and real worker contract
+on:
+  push:
+    branches: [dot/friday-scoped-device-api-mount-review-20261225]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline-api-mount:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Exact deployed contact parent, unchanged UI and worker-exact shared source
+        if: github.event_name == 'push' || github.head_ref == 'dot/friday-scoped-device-api-mount-review-20261225'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5198d5bf44946e210d0a8ee032b678caf45a6920"
+          test "$(git diff --name-only 5198d5bf44946e210d0a8ee032b678caf45a6920 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/friday-scoped-device-api-mount-review.yml' 'FRIDAY/src/friday/remote/voice_device_actions.py' 'FRIDAY/src/friday/remote/device_pairing.py' 'FRIDAY/src/friday/remote/scoped_device_transport.py' 'FRIDAY/src/friday/voice/owner_session.py' 'FRIDAY/src/friday/remote/device_action_admission.py' 'FRIDAY/src/friday/remote/device_api_mount.py' 'FRIDAY/src/friday/api/server.py' 'FRIDAY/tests/test_scoped_device_api_mount.py' | sort)"
+          test "$(git hash-object FRIDAY/src/friday/persona/contact.py)" = "6cbb45dad50ec58a9b1873b8be2b7a63d1e4f6d6"
+          test "$(git rev-parse 5198d5bf44946e210d0a8ee032b678caf45a6920:FRIDAY/ui)" = "$(git rev-parse HEAD:FRIDAY/ui)"
+          test "$(git hash-object FRIDAY/src/friday/remote/voice_device_actions.py)" = "86928f113606a054a6b615fca6e0e6e148d58caf"
+          test "$(git hash-object FRIDAY/src/friday/remote/device_pairing.py)" = "3756487a75fc6f06105c7d5c3895b5fcd08e628d"
+          test "$(git hash-object FRIDAY/src/friday/remote/scoped_device_transport.py)" = "8f7a7d3c9a03ff5f13bf8802e6e913e4c245ea84"
+          test "$(git hash-object FRIDAY/src/friday/voice/owner_session.py)" = "2142853038fd91198ee3da3053c1c35a5d076d36"
+          test "$(git hash-object FRIDAY/src/friday/remote/device_action_admission.py)" = "5a6ba4a6810256649d08f052dccfaef63d80b0f3"
+          test "$(git hash-object FRIDAY/src/friday/remote/device_api_mount.py)" = "f70322e60b87ed702ab694c720829c2898d7f447"
+          test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "03985d21919ee57d1737e2a4b5eb5aa95aa098d5"
+          test "$(git hash-object FRIDAY/tests/test_scoped_device_api_mount.py)" = "97a369a4df19f4fbeab90a42aca78573ac8c17ea"
+          echo "27fb152c42b950eff3211f116f506845dc5c4ff81a02bdea17dae8bd5fdb2fc0  FRIDAY/src/friday/voice/owner_session.py" | sha256sum -c -
+      - name: Pin actual deployed worker and reviewed desktop client; no local device
+        run: |
+          set -euo pipefail
+          git show 2221cb8dd3c200e7b539904384f7d2e2f3ccc999:FRIDAY/src/friday/voice/device_action_worker.py > "$RUNNER_TEMP/device_worker_fixture.py"
+          git show e116627bacbda67430c9c49ef6191e199da814ce:FRIDAY/scripts/laptop_bridge_client.py > "$RUNNER_TEMP/device_client_fixture.py"
+          git show 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e:FRIDAY/src/friday/persona/contact.py > "$RUNNER_TEMP/deployed_contact_fixture.py"
+          test "$(git hash-object "$RUNNER_TEMP/device_worker_fixture.py")" = "8c14d49c54fdd27d6ef71b47ed917898da769edc"
+          test "$(git hash-object "$RUNNER_TEMP/device_client_fixture.py")" = "452b8145955bcdab76bb892abe956a2300458987"
+          test "$(git hash-object "$RUNNER_TEMP/deployed_contact_fixture.py")" = "a78eab03ad41f354debc6595d4a2b223e2fc1515"
+      - name: Install native pinned SDK and API dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt livekit-agents==1.8.11 pytest pytest-asyncio pytest-socket
+      - name: Actual mounted scoped admission, worker final-event and inert desktop receipt
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+          FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
+          FRIDAY_SCOPED_DEVICE_API_ENABLED: "0"
+          FRIDAY_VOICE_DEVICE_ACTION_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH" FRIDAY_ENV=testing FRIDAY_LLM_PROVIDER=mock FRIDAY_INTENT_CLASSIFIER=off FRIDAY_MEMORY_BACKEND=sqlite FRIDAY_EMBEDDING_PROVIDER=none FRIDAY_AUTONOMOUS_MODE=false FRIDAY_FULL_ACCESS_MODE=false FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED=0 FRIDAY_SCOPED_DEVICE_API_ENABLED=0 FRIDAY_VOICE_DEVICE_ACTION_ENABLED=0 FRIDAY_DEVICE_WORKER_FIXTURE="$RUNNER_TEMP/device_worker_fixture.py" FRIDAY_DEVICE_CLIENT_FIXTURE="$RUNNER_TEMP/device_client_fixture.py" FRIDAY_DEPLOYED_CONTACT_FIXTURE="$RUNNER_TEMP/deployed_contact_fixture.py" python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_scoped_device_api_mount.py tests/test_contact_ingress.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py
