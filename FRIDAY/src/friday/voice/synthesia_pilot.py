@@ -215,7 +215,7 @@ async def _close(resource, name):
         LOG.warning("Avatar pilot cleanup unavailable: %s", name)
 
 
-async def start_avatar_then_session(avatar, session, agent, room, config, *, may_start=lambda: True):
+async def start_avatar_then_session(avatar, session, agent, room, config, *, owner_identity, may_start=lambda: True):
     """Reviewed seam for FRIDAY _start: attach before AgentSession.start.
 
     Never skip waiting for the avatar to join, since async init failure on
@@ -226,7 +226,10 @@ async def start_avatar_then_session(avatar, session, agent, room, config, *, may
         livekit_api_secret=config.livekit_secret), timeout=65)
     if not may_start():
         raise PilotDenied("Pilot admission changed during avatar startup")
-    await asyncio.wait_for(session.start(agent=agent, room=room, record=False),
+    from livekit.agents import RoomInputOptions
+    await asyncio.wait_for(session.start(agent=agent, room=room, record=False,
+        room_input_options=RoomInputOptions(participant_identity=owner_identity,
+            video_enabled=False, text_enabled=False)),
                            timeout=20)
 
 
@@ -283,7 +286,7 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
             stop.set()
 
         await start_avatar_then_session(avatar, session, agent, ctx.room, config,
-            may_start=lambda: not stop.is_set() and set(ctx.room.remote_participants) == {identity, AVATAR_IDENTITY})
+            owner_identity=identity, may_start=lambda: not stop.is_set() and set(ctx.room.remote_participants) == {identity, AVATAR_IDENTITY})
         if stop.is_set():
             return "ended"
         # User speaks first; this avoids imposing bilingual canned greetings.
