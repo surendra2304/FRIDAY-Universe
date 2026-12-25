@@ -38,3 +38,10 @@ def test_m16_padded_provenance():
     from futuris.upgrade.measured_accuracy import census
     r=census([{"id":" a ","provenance":" verified_observed ","correct":"false"}])
     assert r["measured_count"]==1 and r["measured_accuracy"]==0
+
+
+def test_m16_unhashable_provenance_excluded():
+    out = census([{"id": "a", "provenance": [], "correct": True}, {"id": "b", "provenance": "verified_observed", "correct": True}])
+    assert out["measured_count"] == 1
+    assert out["excluded"][0]["category"] is None
+    assert out["excluded"][0]["reason"] == "not_independently_measured"
