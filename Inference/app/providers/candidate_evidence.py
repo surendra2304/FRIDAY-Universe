@@ -56,13 +56,17 @@ class CandidateEvidence:
 
 def _clean_str(value: Any) -> str | None:
     if isinstance(value, str) and value.strip():
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
         return value.strip()
     return None
 
 
 def _clean_count(value: Any) -> int | None:
     # bool is an int subclass; True is not a graded-example count.
-    if isinstance(value, bool) or not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int) or value > 1000000:
         return None
     return value
 
@@ -83,10 +87,16 @@ def evaluate_candidate(
     ):
         raise ValueError("minimum_graded_examples must be a positive int")
 
-    model_id = _clean_str(measurement.get("model_id"))
-    fixture_version = _clean_str(measurement.get("fixture_version"))
-    graded_examples = _clean_count(measurement.get("graded_examples"))
-    serve_status = _clean_str(measurement.get("serve_status"))
+    if not isinstance(measurement, Mapping):
+        measurement = {}
+    try:
+        model_id = _clean_str(measurement.get("model_id"))
+        fixture_version = _clean_str(measurement.get("fixture_version"))
+        graded_examples = _clean_count(measurement.get("graded_examples"))
+        serve_status = _clean_str(measurement.get("serve_status"))
+    except Exception:
+        model_id = fixture_version = serve_status = None
+        graded_examples = None
 
     reasons: list[str] = []
     if model_id is None:
@@ -139,18 +149,51 @@ def evaluate_candidates(
     # Deliberately never mutated; accepted so callers can pass the live
     # catalogue and verify by identity/equality that it is untouched.
     _ = catalogue
-    return [
-        evaluate_candidate(
+    if measurements is None or isinstance(measurements, (str, bytes, Mapping)):
+        return []
+    try:
+        items = list(measurements)
+    except Exception:
+        return []
+    results = []
+    seen_models = set()
+    for measurement in items:
+        result = evaluate_candidate(
             measurement,
             baseline_fixture_version=baseline_fixture_version,
             minimum_graded_examples=minimum_graded_examples,
         )
-        for measurement in measurements
-    ]
+        if result.model_id in seen_models and result.model_id is not None:
+            result = CandidateEvidence(
+                model_id=result.model_id,
+                fixture_version=result.fixture_version,
+                graded_examples=result.graded_examples,
+                serve_status=result.serve_status,
+                qualified=False, eligible_for_approval=False,
+                reasons=result.reasons + ("duplicate model measurement",),
+                catalogue_changed=False)
+        seen_models.add(result.model_id)
+        results.append(result)
+    return results
 
 
 def present_for_approval(
     results: Iterable[CandidateEvidence],
 ) -> list[CandidateEvidence]:
     """Only fully supported candidates may be presented for approval."""
-    return [r for r in results if r.eligible_for_approval]
+    if results is None or isinstance(results, (str, bytes, Mapping)):
+        return []
+    try:
+        items = list(results)
+    except Exception:
+        return []
+    presented = []
+    for r in items:
+        if not isinstance(r, CandidateEvidence):
+            continue
+        if (r.qualified is True and r.eligible_for_approval is True
+                and _clean_str(r.model_id) and _clean_str(r.fixture_version)
+                and _clean_count(r.graded_examples) is not None
+                and r.serve_status == SERVED and not r.reasons):
+            presented.append(r)
+    return presented
