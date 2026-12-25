@@ -41,3 +41,8 @@ def test_empty_scope_is_empty_not_invented():
 def test_nan_relevance_excluded():
     result = rank_scoped([{"id":"a","scope":"team","relevance":float("nan")},{"id":"b","scope":"team","relevance":0.5}], allowed_scope="team")
     assert [r["id"] for r in result["ordering"]] == ["b"]
+
+
+def test_hidden_truthy_excluded():
+    result = rank_scoped([{"id":"a","scope":"team","relevance":9,"hidden":"true"},{"id":"b","scope":"team","relevance":0.5}], allowed_scope="team")
+    assert [r["id"] for r in result["ordering"]] == ["b"]
