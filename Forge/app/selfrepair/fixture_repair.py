@@ -24,8 +24,11 @@ Runner = Callable[[dict], Mapping]
 
 def _digest(content) -> str:
     if isinstance(content, str):
-        content = content.encode("utf-8")
-    if isinstance(content,(bytes,bytearray)): content=bytes(content)
+        content = content.encode("utf-8", "surrogatepass")
+    if isinstance(content, (bytes, bytearray)):
+        content = bytes(content)
+    if not isinstance(content, bytes):
+        content = repr(type(content)).encode()
     return hashlib.sha256(content).hexdigest()
 
 
@@ -49,11 +52,13 @@ class FixtureSpec:
 
     def digests(self, files=None) -> dict:
         src = self.files if files is None else files
-        return {_norm(p): _digest(c) for p, c in sorted(src.items())}
+        if not isinstance(src, Mapping):
+            return {}
+        return {_norm(p): _digest(c) for p, c in sorted(src.items(), key=lambda kv: str(kv[0]))}
 
     @property
     def requirement_digest(self) -> str:
-        return _digest(self.requirement)
+        return _digest(self.requirement if isinstance(self.requirement, str) else "")
 
     def _allowed(self, path: str) -> bool:
         for a in self.allowed_source_paths:
@@ -102,8 +107,21 @@ def _run(runner: Runner, files: Mapping) -> dict:
 
 def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
                     runner: Runner) -> RepairReceipt:
-    original = {_norm(p): c for p, c in spec.files.items()}
-    proposed = {_norm(p): c for p, c in proposed_files.items()}
+    def _canonical(files):
+        if not isinstance(files, Mapping):
+            return {}, True
+        result = {}
+        duplicate = False
+        for p, c in files.items():
+            key = _norm(p)
+            if key in result:
+                duplicate = True
+            result[key] = c
+            if not isinstance(c, (str, bytes, bytearray)):
+                duplicate = True
+        return result, duplicate
+    original, original_bad = _canonical(spec.files)
+    proposed, proposed_bad = _canonical(proposed_files)
     protected = {_norm(p) for p in spec.protected_paths}
     before = {p: _digest(original[p]) for p in sorted(protected) if p in original}
     after = {p: _digest(proposed[p]) for p in sorted(protected) if p in proposed}
@@ -128,7 +146,9 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
             else dict(original),
         )
 
-    if not spec.requirement.strip() or not protected or set(before) != protected:
+    if original_bad or proposed_bad:
+        return receipt("rejected", "duplicate_or_invalid_files")
+    if not isinstance(spec.requirement, str) or not spec.requirement.strip() or not protected or set(before) != protected:
         return receipt("unverified", "invalid_fixture_spec")
     # Protected tests are immutable: any change, addition shadow or
     # deletion is rejected before the proposal is ever executed, so a
