@@ -11,8 +11,23 @@ observation references. SQLite fixture only; not Oracle proof.
 from __future__ import annotations
 
 import math
+import unicodedata
 import sqlite3
 from typing import Any, Callable, Mapping, Sequence
+
+
+MAX_ROWS = 10000
+
+
+def _clean(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or len(value) > 512:
+        return None
+    if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    return value
 
 
 class AtomicCalibrationStore:
@@ -41,19 +56,54 @@ class AtomicCalibrationStore:
         *,
         fail_between_writes: Callable[[], None] | None = None,
     ) -> dict[str, Any]:
-        if not isinstance(cohort,str) or not cohort.strip() or not calibrations:
+        cohort = _clean(cohort)
+        if cohort is None:
             raise ValueError("cohort and calibrations required")
-        cohort=cohort.strip()
-        for row in calibrations:
-            if not isinstance(row.get("observation_ref"),str) or not row["observation_ref"].strip():
-                raise ValueError("observation_ref required")
-            score=row.get("score")
-            if isinstance(score,bool) or not isinstance(score,(int,float)) or not math.isfinite(float(score)):
+        # Materialize once (generators included), bounded.
+        try:
+            raw_rows = list(calibrations)
+        except (KeyboardInterrupt, SystemExit, GeneratorExit):
+            raise
+        except BaseException:
+            raise ValueError("calibrations required") from None
+        if not raw_rows or len(raw_rows) > MAX_ROWS:
+            raise ValueError("cohort and calibrations required")
+        rows = []
+        seen_refs = set()
+        for raw in raw_rows:
+            if not isinstance(raw, Mapping):
+                raise ValueError("calibration row must be mapping")
+            try:
+                row = dict(raw.items())
+            except (KeyboardInterrupt, SystemExit, GeneratorExit):
+                raise
+            except BaseException:
+                raise ValueError("calibration row must be mapping") from None
+            ref = _clean(row.get("observation_ref"))
+            if ref is None or ref in seen_refs:
+                raise ValueError("observation_ref required and unique")
+            seen_refs.add(ref)
+            score = row.get("score")
+            if isinstance(score, bool) or not isinstance(score, (int, float)):
                 raise ValueError("score must be finite")
+            try:
+                score = float(score)
+            except OverflowError:
+                raise ValueError("score must be finite") from None
+            if not math.isfinite(score):
+                raise ValueError("score must be finite")
+            rows.append({"observation_ref": ref, "score": score})
+        calibrations = rows
         existing = self._db.execute(
             "SELECT id, status FROM evaluations WHERE cohort = ?", (cohort,)
         ).fetchone()
         if existing:
+            stored = [(r[0], r[1]) for r in self._db.execute(
+                "SELECT observation_ref, score FROM calibrations"
+                " WHERE evaluation_id = ? ORDER BY id", (existing[0],))]
+            proposed = [(r["observation_ref"], r["score"]) for r in calibrations]
+            if existing[1] != "complete" or stored != proposed:
+                raise ValueError("conflicting retry for existing cohort")
             return {"evaluation_id": existing[0], "status": existing[1],
                     "created": False}
         try:
