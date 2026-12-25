@@ -29,7 +29,7 @@ def _clean_name(name):
     if name != name.strip():
         return None
     cleaned = unicodedata.normalize("NFKC", name).strip()
-    if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
+    if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
         return None
     try:
         cleaned.encode("utf-8")
