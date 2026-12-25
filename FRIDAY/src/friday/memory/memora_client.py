@@ -568,10 +568,9 @@ class MemoraClient:
     def _capture_turn(self, agent_name: str, user_input: str, agent_output: str) -> None:
         """Best-effort session-capture event for one turn (TASK-MEM-029).
 
-        Called from record_interaction on every path (remote success,
-        remote miss, local-only) so every turn is captured exactly once.
-        Never raises; a miss is logged at WARNING and the turn's own
-        record is unaffected. The content is the already-sanitized turn
+        Called only after an accepted, scoped remote episodic receipt with
+        no policy/security refusal. A miss is logged at WARNING and the
+        receipt is unaffected. The content is the already-sanitized turn
         text, truncated to the capture router's 20000-char limit.
         """
         if not self.remote_enabled:
@@ -615,6 +614,56 @@ class MemoraClient:
             except Exception as e:
                 logger.debug(f"Memora local-only interaction record failed: {type(e).__name__}")
 
+    @staticmethod
+    def _interaction_receipt_verified(result: Any, code: int, agent_name: str) -> bool:
+        """Check the wire receipt, not just HTTP success; durability is a separate fact."""
+        if not isinstance(result, dict):
+            return False
+        expected = ("partial_failure", "partial_security_rejection") if code == 207 else ("success",)
+        if result.get("status") not in expected:
+            return False
+        owner = agent_name.strip().lower()
+        backend = result.get("storage_backend")
+        ids, receipts = result.get("memory_ids"), result.get("receipts")
+        count = result.get("recorded_count")
+        skipped, rejected = result.get("skipped"), result.get("security_rejections")
+        episodic = result.get("episodic_recorded")
+        if not (
+            type(count) is int and count > 0
+            and isinstance(ids, list) and isinstance(receipts, list)
+            and len(ids) == len(receipts) == count
+            and all(isinstance(mid, str) and bool(mid.strip()) for mid in ids)
+            and type(result.get("storage_durable")) is bool
+            and (
+                (backend == "oracle" and result["storage_durable"] is True
+                 and result.get("storage_durability") == "shared_durable")
+                or (backend == "sqlite" and result["storage_durable"] is False
+                    and result.get("storage_durability") == "process_local")
+            )
+            and isinstance(result.get("agent"), str) and result["agent"].strip().lower() == owner
+            and isinstance(result.get("owner_agent"), str)
+            and result["owner_agent"].strip().lower() == owner
+            and result.get("scope") == "PRIVATE"
+            and type(episodic) is bool
+            and isinstance(skipped, list) and all(isinstance(row, dict) for row in skipped)
+            and isinstance(rejected, list) and all(isinstance(row, dict) for row in rejected)
+        ):
+            return False
+        for mid, receipt in zip(ids, receipts):
+            if not (
+                isinstance(receipt, dict) and receipt.get("id") == mid
+                and isinstance(receipt.get("owner_agent"), str)
+                and receipt["owner_agent"].strip().lower() == owner
+                and receipt.get("scope") == "PRIVATE"
+                and receipt.get("storage_backend") == backend
+            ):
+                return False
+        if result["status"] == "success":
+            return episodic and not skipped and not rejected
+        if result["status"] == "partial_failure":
+            return bool(skipped and not rejected)
+        return bool(rejected)
+
     def record_interaction(
         self,
         agent_name: str,
@@ -623,7 +672,7 @@ class MemoraClient:
         event_type: str = "dialogue",
         tags: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """Record turn to Memora, extracting facts & preferences after credential sanitization."""
+        """Record a turn; rejected or ambiguously dispatched writes never replay locally."""
         user_clean = self.sanitize_for_persistence(user_input)
         agent_clean = self.sanitize_for_persistence(agent_output)
 
@@ -635,48 +684,53 @@ class MemoraClient:
                 "event_type": event_type,
                 "tags": tags or ["dialogue", "turn"],
             }
+            dispatched = False
             try:
                 url = f"{self.base_url}/v1/memories/record-interaction"
                 headers = self._remote_headers(agent_name, json_body=True)
-                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
-                # TASK-REL-031: interaction recording is a write; it gets the
-                # write budget, not the 3.5s generic one, and its failure is
-                # logged at WARNING (was DEBUG — invisible in production).
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                             headers=headers, method="POST")
+                # Once urlopen is attempted, an exception or invalid receipt
+                # cannot prove the server did not commit. Never repeat the turn.
+                dispatched = True
                 with urllib.request.urlopen(req, timeout=self.write_timeout) as resp:
-                    if resp.status == 207:
-                        # A partial response proves the server processed the turn.
-                        # Never retry the whole turn locally just because its
-                        # receipt is unknown, malformed or only partly successful.
-                        try:
-                            result = json.loads(resp.read().decode("utf-8"))
-                        except Exception:
-                            return {"status": "remote_partial_unverified"}
-                        if not isinstance(result, dict) or result.get("status") not in (
-                            "partial_failure", "partial_security_rejection"
-                        ):
-                            return {"status": "remote_partial_unverified"}
-                        if result["status"] == "partial_failure":
-                            try:
-                                self._capture_turn(agent_name, user_clean, agent_clean)
-                            except Exception:
-                                logger.warning("Best-effort capture failed after a partial Memora receipt.")
-                        return result
-                    if resp.status in (200, 201):
+                    code = resp.status
+                    if code not in (200, 201, 207):
+                        if code in (400, 401, 403, 422):
+                            return {"status": "remote_rejected", "http_status": code}
+                        return {"status": "remote_receipt_unverified", "http_status": code}
+                    unknown = "remote_partial_unverified" if code == 207 else "remote_receipt_unverified"
+                    try:
                         result = json.loads(resp.read().decode("utf-8"))
-                        self._capture_turn(agent_name, user_clean, agent_clean)
-                        return result
-                    logger.warning(f"Memora remote interaction write returned HTTP {resp.status}; recording locally.")
-            except Exception as e:
-                logger.warning(f"Memora remote interaction write error: {type(e).__name__}; recording locally.")
+                        verified = self._interaction_receipt_verified(result, code, agent_name)
+                    except Exception:
+                        return {"status": unknown}
+                    if not verified:
+                        return {"status": unknown}
+                    # Session capture is a separate write. Only capture an
+                    # accepted episodic turn with no explicit remote refusal.
+                    denied = any(row.get("reason") == "policy_denied" for row in result["skipped"])
+                    if result["episodic_recorded"] and not result["security_rejections"] and not denied:
+                        try:
+                            self._capture_turn(agent_name, user_clean, agent_clean)
+                        except Exception:
+                            logger.warning("Best-effort capture failed after a Memora receipt.")
+                    return result
+            except urllib.error.HTTPError as exc:
+                if dispatched:
+                    if exc.code in (400, 401, 403, 422):
+                        return {"status": "remote_rejected", "http_status": exc.code}
+                    return {"status": "remote_receipt_unverified", "http_status": exc.code}
+                # No remote attempt occurred. The explicitly local path is safe.
+                logger.warning("Memora interaction request preparation failed before dispatch.")
+            except Exception as exc:
+                if dispatched:
+                    logger.warning("Memora interaction receipt unverified: %s", type(exc).__name__)
+                    return {"status": "remote_receipt_unverified"}
+                logger.warning("Memora interaction request preparation failed before dispatch.")
 
-        # TASK-MEM-029: the same turn is the session-capture loop's input.
-        # Every interaction already flows through here, so this is the
-        # capture service's production caller — no per-call-site wiring.
-        # Best-effort and independent of the record above: a capture miss
-        # never changes this method's result or raises into the caller.
-        # (The success path above captures before its early return.)
-        self._capture_turn(agent_name, user_clean, agent_clean)
-
+        # Remote disabled or no dispatch occurred. This is the only local
+        # fallback; do not initiate a separate remote capture on this path.
         local_result = self._record_locally(agent_name, user_clean, agent_clean)
         return {**local_result, "status": "local_only" if local_result.get("status") == "success" else local_result.get("status"), "cloud": False}
 

@@ -79,7 +79,11 @@ class _StubMemora:
         if path in self.fail_paths:
             raise urllib.error.URLError("stub memora down")
         bodies = {
-            "/v1/memories/record-interaction": (201, {"status": "success", "recorded_count": 1}),
+            "/v1/memories/record-interaction": (201, {"status": "success", "agent": "friday", "owner_agent": "friday", "scope": "PRIVATE",
+                "recorded_count": 1, "memory_ids": ["fixture-id"],
+                "receipts": [{"id": "fixture-id", "owner_agent": "friday", "scope": "PRIVATE", "storage_backend": "sqlite"}],
+                "episodic_recorded": True, "skipped": [], "security_rejections": [],
+                "storage_backend": "sqlite", "storage_durable": False, "storage_durability": "process_local"}),
             "/v1/memories/learn-outcome": (200, {"status": "success", "guidelines": []}),
             "/v1/skills/outcomes": (200, {"stored": True, "id": "rec-skill-1", "pattern_key": "x", "outcome": "success"}),
             "/v1/user-model/field": (200, {"updated": True, "previous_value": None, "version": 1}),
@@ -341,11 +345,11 @@ def test_record_interaction_capture_miss_does_not_change_result(client, monkeypa
     assert ("POST", "/v1/capture/events") in stub.paths()
 
 
-def test_record_interaction_captures_even_when_record_fails(client, monkeypatch):
+def test_record_interaction_ambiguous_failure_does_not_replay_or_capture(client, monkeypatch):
     stub = _StubMemora(monkeypatch, fail_paths={"/v1/memories/record-interaction"})
     result = client.record_interaction("friday", "open the browser", "done, Boss")
-    assert result["cloud"] is False
-    assert ("POST", "/v1/capture/events") in stub.paths()
+    assert result == {"status": "remote_receipt_unverified"}
+    assert stub.paths() == [("POST", "/v1/memories/record-interaction")]
 
 
 def test_compress_session_posts_process_session_id(client, stub):

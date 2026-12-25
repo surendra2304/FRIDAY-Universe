@@ -192,7 +192,8 @@ def test_environment_invalid_degrades_both_probes() -> None:
 def test_peer_mesh_unknown_does_not_degrade() -> None:
     """peer_mesh is optional (§2.4): unknown never changes top-level status."""
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"UNVERIFIED": 2}}
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"UNVERIFIED": 2}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
         resp = _client().get("/health")
