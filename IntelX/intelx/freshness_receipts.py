@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 @dataclass
@@ -37,7 +37,7 @@ class FreshnessStore:
             raise ValueError("timestamp must be ISO")
         if parsed.tzinfo is None:
             raise ValueError("timestamp must be timezone-aware")
-        if parsed.year > 2030:
+        if parsed > datetime(2027,1,1,tzinfo=timezone.utc):
             raise ValueError("timestamp implausibly in future")
         return parsed
 
@@ -55,8 +55,8 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if re.search(r"(secret|token|password|api[_-]?key)", source, re.I):
-            raise ValueError("source invalid")
+        if any(re.search(r"(secret|token|password|api[_-]?key)", v, re.I) for v in (source, revision)):
+            raise ValueError("fields invalid")
         source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
         observed_dt = self._parse_ts(observed_at)
         attempted_dt = self._parse_ts(attempted_at)
@@ -106,6 +106,8 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
+        if re.search(r"(secret|token|password|api[_-]?key)", consumer, re.I):
+            raise ValueError("consumer invalid")
         consumer,delivered_at=consumer.strip(),delivered_at.strip()
         delivered_dt = self._parse_ts(delivered_at)
         if self._last_persisted_at is not None and delivered_dt < self._parse_ts(self._last_persisted_at):
@@ -113,6 +115,7 @@ class FreshnessStore:
         if self._last_delivered_at is not None and delivered_dt < self._parse_ts(self._last_delivered_at):
             raise ValueError("delivered_at would regress")
         if self._current is None:
+            self._last_delivered_at = delivered_at
             return {
                 "status": "missing_evidence",
                 "consumer": consumer,
@@ -138,6 +141,8 @@ class FreshnessStore:
 
     def freshness(self) -> dict:
         """Public freshness metadata, observation vs attempt separate."""
+        if self._current is not None and (not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None):
+            raise ValueError("state invalid")
         return {
             "record": dict(self._current) if self._current else None,
             "source_observed_at": (
