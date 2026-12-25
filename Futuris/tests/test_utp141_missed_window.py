@@ -64,3 +64,24 @@ def test_unknown_window_and_bad_count(tmp_path):
         led.complete("nope", output_count=1, run_started_at=0, run_finished_at=1)
     with pytest.raises(ValueError):
         led.complete("w1", output_count=-1, run_started_at=0, run_finished_at=1)
+
+
+def test_m16_fabricated_persisted_and_bad_bounds_rejected(tmp_path):
+    import json
+    led = _ledger(tmp_path)
+    assert mod.WindowLedger(tmp_path / "empty.json").coverage()["complete"] is False
+    for bad in (True, float("nan"), float("inf"), "1"):
+        with pytest.raises(ValueError):
+            led.expect("wx", bad, 999)
+    for started in (-1, 60, 1000, float("nan"), "1", True):
+        with pytest.raises(ValueError):
+            led.complete("w1", output_count=1, run_started_at=started, run_finished_at=61)
+    for badnow in (float("nan"), float("inf"), "x", None, True):
+        with pytest.raises(ValueError):
+            led.sweep(now=badnow)
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps({"schema": mod.SCHEMA, "windows": {"w9": {
+        "window_id": "w9", "start": 0, "end": 60, "status": "completed",
+        "output_count": 999, "run_started_at": 1000, "run_finished_at": 1001}}}))
+    with pytest.raises(mod.WindowLedgerUnavailableError):
+        mod.WindowLedger(path)
