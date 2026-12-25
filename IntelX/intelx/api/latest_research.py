@@ -94,7 +94,8 @@ def _contains_private_url_parameters(url) -> bool:
 def _public_reference(value) -> bool:
     """Syntactic public reference gate; no DNS lookup or fetch is performed."""
     if (not isinstance(value, str) or not value or len(value) > 2048
-            or any(ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value):
+            or any(ord(c) <= 32 or ord(c) == 127 for c in value)
+            or any(c in value for c in ("\\", "<", ">"))):
         return False
     try:
         url = urlsplit(value)
@@ -320,7 +321,7 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         if len(findings) >= limit:
             truncated = True
             continue
-        ref = {"id": source.id, "title": str(source.title or "Source")[:300], "url": source.location,
+        ref = {"id": source.id, "title": (str(source.title or "").strip()[:300] or "Source"), "url": source.location,
                "trust_tier": _enum_value(source.trust_tier)}
         sources[source.id] = ref
         findings.append({

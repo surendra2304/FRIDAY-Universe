@@ -21,10 +21,10 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     chron_before=now-timedelta(hours=72)
     def seed_run(db,id,owner,hours,status=RunStatus.COMPLETED):
      db.add(ResearchRun(id=id,objective="Synthetic "+id,created_by=owner,status=status,outcome=RunOutcome.ANSWERED,created_at=chron_before,started_at=chron_before,completed_at=now-timedelta(hours=hours) if status==RunStatus.COMPLETED else None))
-    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None,source_text=None,claim_text=None,chunk_end=None,retrieved_at=None,document_at=None,claim_at=None,evidence_at=None):
+    def seed_claim(db,run,id,*,bad_quote=False,bad_evidence=False,private=False,origin=ClaimOrigin.EXTRACTED,location=None,source_title="Synthetic source",source_text=None,claim_text=None,chunk_end=None,retrieved_at=None,document_at=None,claim_at=None,evidence_at=None):
      text=source_text or "The synthetic benchmark achieved 42 points."
      source="src-"+id;doc="doc-"+id;chunk="chunk-"+id
-     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title="Synthetic source",retrieved_at=retrieved_at or chron_before))
+     db.add(Source(id=source,kind=SourceKind.WEB,location=location or ("http://127.0.0.1/private" if private else "https://example.org/"+id),fingerprint=id,trust_tier=TrustTier.STANDARD,title=source_title,retrieved_at=retrieved_at or chron_before))
      db.add(Document(id=doc,source_id=source,text=text,created_at=document_at or chron_before))
      end=len(text) if chunk_end is None else chunk_end
      db.add(Chunk(id=chunk,document_id=doc,idx=0,start_char=0,end_char=end,text=text[:end]))
@@ -71,13 +71,15 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      report(db,"other",["otherclaim"])
      # Deduplicated source/document may predate this run; the supporting
      # record is made after the early report but before a second valid report.
-     seed_claim(db,"new","good",retrieved_at=chron_before-timedelta(days=2),
+     seed_claim(db,"new","good",source_title="   ",retrieved_at=chron_before-timedelta(days=2),
                 document_at=chron_before-timedelta(days=1),evidence_at=chron_before+timedelta(minutes=3))
      db.add(Finding(id="valid-good-report",run_id="new",conclusion="Synthetic valid later report",confidence=.9,
                     claim_ids_json=["good"],created_at=chron_before+timedelta(minutes=4)))
      seed_claim(db,"new","badquote",bad_quote=True)
      seed_claim(db,"new","badref",private=True)
      seed_claim(db,"new","credentialref",location="https://example.org/report?X-Amz-Signature=synthetic-private-value")
+     seed_claim(db,"new","angle-path",location="https://example.org/<synthetic>")
+     seed_claim(db,"new","angle-query",location="https://example.org/report?q=synthetic>")
      seed_claim(db,"new","badev",bad_evidence=True)
      seed_claim(db,"new","inference",origin=ClaimOrigin.INFERRED)
      seed_claim(db,"new","crosschunk",chunk_end=12)
@@ -98,7 +100,7 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
      seed_claim(db,"new","late-finding")
      db.add(Finding(id="late-finding-row",run_id="new",conclusion="Synthetic later finding",confidence=.9,
                     claim_ids_json=["late-finding"],created_at=now-timedelta(minutes=5)))
-     report(db,"new",["good","badquote","badref","credentialref","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost","future-source","late-source","late-doc","late-claim","late-evidence","source-after-document",
+     report(db,"new",["good","badquote","badref","credentialref","angle-path","angle-query","badev","inference","otherclaim","crosschunk","numeric-sign","numeric-scale","oddhost","future-source","late-source","late-doc","late-claim","late-evidence","source-after-document",
                        "document-after-claim","evidence-before-claim","claim-before-run","report-before-evidence"])
      db.commit()
     r,d=read();assert r.status_code==200 and d["status"]=="ok" and d["run_id"]=="new",d
@@ -110,6 +112,9 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
     assert "some_stored_evidence_has_inconsistent_causal_order" in d["reasons"]
     good_result = next(x for x in d["findings"] if x["claim_id"] == "good")
     assert good_result["report_ids"] == ["valid-good-report"]
+    assert good_result["citations"][0]["title"] == "Source"
+    assert next(x for x in d["sources"] if x["id"] == "src-good")["title"] == "Source"
+    assert not any(label in r.text for label in ("angle-path", "angle-query", "<synthetic>", "synthetic>"))
     assert not any(label in r.text for label in ("future-source","late-source","late-doc","late-claim","late-evidence","late-finding",
           "source-after-document","document-after-claim","evidence-before-claim","claim-before-run","report-before-evidence"))
     assert len(d["sources"])==2 and all(x["url"].startswith("https://example.org") for x in d["sources"])
@@ -340,10 +345,12 @@ def test_public_reference_rejects_credential_parameters():
         "https://example.org/report#id_token=synthetic",
         "https://example.org/report?X-Goog-Credential=synthetic",
         "http://127.0.0.1/report",
+        "https://example.org/<synthetic>",
+        "https://example.org/report?q=synthetic>",
     ):
         assert not m._public_reference(url), url
     for url in ("https://example.org/report", "https://example.org/search?q=weather#section",
-                "https://example.org/article?id=123"):
+                "https://example.org/article?id=123", "https://example.org/%3Csynthetic%3E"):
         assert m._public_reference(url), url
 
 
