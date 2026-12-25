@@ -49,3 +49,9 @@ def test_conflicting_replay_rejected_and_no_accuracy_claim():
     snap = sched.snapshot()
     assert snap["accuracy_claim"] == "not_claimed"
     assert all(r["accuracy_claim"] == "not_claimed" for r in snap["receipts"])
+
+
+def test_nan_cap_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        FitCostScheduler(cap_units=float("nan"))
