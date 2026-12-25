@@ -32,10 +32,18 @@ def classify_intent(
     honoured when it arrives within the deadline from an available
     provider.
     """
+    def _clean(v):
+        if not isinstance(v, str) or not v.strip():
+            return None
+        try:
+            v.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
+        return v.strip()
     evidence = {
-        "request_id": request_id,
-        "provider_id": provider_id,
-        "model_id": model_id,
+        "request_id": _clean(request_id),
+        "provider_id": _clean(provider_id),
+        "model_id": _clean(model_id),
         "elapsed_ms": elapsed_ms,
         "deadline_ms": deadline_ms,
     }
@@ -49,8 +57,7 @@ def classify_intent(
     if type(provider_available) is not bool:
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "invalid_provider_available"}
-    if not all(isinstance(v, str) and v.strip()
-               for v in (request_id, provider_id, model_id)):
+    if not all(_clean(v) for v in (request_id, provider_id, model_id)):
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "invalid_identity"}
     if not provider_available:
@@ -59,9 +66,16 @@ def classify_intent(
     if elapsed_ms > deadline_ms:
         return {**evidence, "outcome": "timeout", "intent": None,
                 "dispatch": False, "reason": "deadline_exceeded"}
-    intent = result.get("intent") if isinstance(result, Mapping) else None
-    confidence = result.get("confidence") if isinstance(result, Mapping) else None
-    if not isinstance(intent, str) or not intent.strip():
+    try:
+        intent = result.get("intent") if isinstance(result, Mapping) else None
+        confidence = result.get("confidence") if isinstance(result, Mapping) else None
+        ambiguous = result.get("ambiguous", False) if isinstance(result, Mapping) else False
+        out_of_scope = result.get("out_of_scope", False) if isinstance(result, Mapping) else False
+    except Exception:
+        return {**evidence, "outcome": "clarification", "intent": None,
+                "dispatch": False, "reason": "invalid_result"}
+    intent = _clean(intent)
+    if intent is None:
         return {**evidence, "outcome": "clarification", "intent": None,
                 "dispatch": False, "reason": "no_intent_classified"}
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
@@ -74,14 +88,26 @@ def classify_intent(
     except OverflowError:
         return {**evidence, "outcome": "clarification", "intent": None,
                 "dispatch": False, "reason": "invalid_confidence"}
-    if False:
-        return {**evidence, "outcome": "clarification", "intent": None,
-                "dispatch": False, "reason": "no_intent_classified"}
-    if result.get("ambiguous"):
+    if type(ambiguous) is not bool or type(out_of_scope) is not bool:
+        return {**evidence, "outcome": "clarification", "intent": intent,
+                "dispatch": False, "reason": "invalid_flags"}
+    if out_of_scope:
+        return {**evidence, "outcome": "clarification", "intent": intent,
+                "dispatch": False, "reason": "out_of_scope"}
+    if ambiguous:
         return {**evidence, "outcome": "clarification",
-                "intent": result["intent"], "dispatch": False,
+                "intent": intent, "dispatch": False,
                 "reason": "ambiguous_intent"}
+    if confidence < 0.5:
+        return {**evidence, "outcome": "clarification", "intent": intent,
+                "dispatch": False, "reason": "low_confidence"}
+    if intent not in {"check_status"}:
+        return {**evidence, "outcome": "clarification", "intent": intent,
+                "dispatch": False, "reason": "unknown_intent"}
+    if deadline_ms == 0:
+        return {**evidence, "outcome": "timeout", "intent": None,
+                "dispatch": False, "reason": "deadline_exceeded"}
     return {**evidence, "outcome": "completion",
-            "intent": result["intent"],
-            "confidence": result.get("confidence"),
+            "intent": intent,
+            "confidence": confidence,
             "dispatch": True, "reason": "classified_within_deadline"}
