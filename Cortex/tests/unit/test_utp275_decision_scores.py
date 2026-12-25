@@ -74,5 +74,8 @@ def test_large_finite_scores_total_overflow_refused():
     assert out["reason"] == "non_finite_total"
 
 
-def test_m16_ci_trigger():
-    assert True
+
+def test_m16_nan_score():
+    from cortex.decision.score_guard import DecisionMatrix
+    m=DecisionMatrix(choices=["a"],criteria=["k"])
+    assert m.set_score(choice="a",criterion="k",value=float("nan"))["accepted"] is False
