@@ -143,3 +143,12 @@ def test_m16_lowercase_stage():
     receipt = asyncio.run(
         run_checker_with_deadline(control, stage="Tests", deadline_seconds=1.0))
     assert receipt["status"] != "passed"
+
+
+def test_m16_exact_float_deadline():
+    async def control():
+        return {"passed": True, "tests_executed": 1}
+
+    receipt = asyncio.run(
+        run_checker_with_deadline(control, stage="tests", deadline_seconds=1))
+    assert receipt["status"] != "passed"
