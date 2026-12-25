@@ -200,3 +200,90 @@ def test_real_route_rejects_signed_wrong_target_then_accepts_fresh_valid_target(
             assert results["r"].status_code==200
             assert results["r"].json()["effect_verified"] is False
             assert results["r"].json()["automatic_retry"] is False
+
+
+def test_actual_worker_scoped_metadata_final_and_mounted_paired_receipt():
+    from types import SimpleNamespace
+    from friday.voice.device_action_worker import WorkerDeviceActionSession
+
+    c,actions=setup()
+    with c:
+        token=pairing(c)
+        policy=lc.ScopedLaptopPolicy(DEV,app_ids=("kcalc",),allow_browser=True)
+        with c.websocket_connect(P+"/connect/"+DEV,headers={"x-friday-device-token":token}) as ws:
+            ws.send_json(policy.hello()); assert policy.accept_welcome(ws.receive_json())
+            e=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
+            peer=SimpleNamespace(identity=e["identity"],sid="participant-fixture",
+                                 metadata=e["worker_metadata"])
+            room=SimpleNamespace(name=e["room"],remote_participants={peer.identity:peer})
+            old, current = object(), object()
+            state={"session":old}
+            requests=[]
+            async def transport(body,proof):
+                requests.append(body)
+                reply=await asyncio.to_thread(post,c,body,proof)
+                return reply.json()
+            ctl=WorkerDeviceActionSession(room,lambda:state["session"],transport,enabled=True,key=KEY)
+            request="Please open KCalc"
+            intent={"action":"open_app","arguments":{"app_id":"kcalc"}}
+            denied={"status":"denied","acknowledged":False,"effect_verified":False,"automatic_retry":False}
+            ctl.capture_final(request,1,old)
+            state["session"]=current
+            assert asyncio.run(ctl.execute(request,intent,current))==denied
+            ctl.capture_final(request,2,current)
+            assert asyncio.run(ctl.execute("Please open Kate",intent,current))==denied
+            assert asyncio.run(ctl.execute(request,{"action":"open_app","arguments":{"app_id":"kate"}},current))==denied
+            assert not requests
+            results={}
+            def work():results["result"]=asyncio.run(ctl.execute(request,intent,current))
+            thread=threading.Thread(target=work,daemon=True);thread.start()
+            cmd=ws.receive_json()
+            assert cmd["command"]=="open_app" and cmd["args"]=={"app_id":"kcalc"}
+            with patch.object(lc,"_scoped_app_path",return_value="/fixture/kcalc"),patch.object(lc.subprocess,"Popen") as spawn:
+                receipt=frame(policy,cmd)
+                spawn.assert_called_once()
+            ws.send_json(receipt);thread.join(3);assert not thread.is_alive()
+            assert results["result"]=={"status":"client_acknowledged","acknowledged":True,
+                "client_reported_ok":True,"effect_verified":False,"automatic_retry":False}
+            assert asyncio.run(ctl.execute(request,intent,current))==denied
+            assert len(requests)==1
+
+
+@pytest.mark.parametrize("case",["disabled","legacy_metadata","forged_scope","mixed_enrollment","second_peer","changed_sid","new_session","expired_turn"])
+def test_worker_never_dispatches_unverified_scope_or_stale_current_turn(case):
+    from types import SimpleNamespace
+    from friday.voice.device_action_worker import WorkerDeviceActionSession
+    c,actions=setup()
+    with c:
+        token=pairing(c)
+        e=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
+        peer=SimpleNamespace(identity=e["identity"],sid="participant-fixture",metadata=e["worker_metadata"])
+        room=SimpleNamespace(name=e["room"],remote_participants={peer.identity:peer})
+        session=object();state={"session":session};clock=[1.0]
+        async def transport(*args):
+            raise AssertionError("unverified action reached transport")
+        ctl=WorkerDeviceActionSession(room,lambda:state["session"],transport,enabled=case!="disabled",
+                                      key=KEY,monotonic=lambda:clock[0])
+        if case=="legacy_metadata":
+            peer.metadata=e["metadata"]
+        if case=="forged_scope":
+            data=json.loads(peer.metadata)
+            data["friday_device_scope"] += "bad"
+            peer.metadata=json.dumps(data)
+        if case=="mixed_enrollment":
+            other=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
+            data=json.loads(peer.metadata)
+            data["friday_device_scope"]=json.loads(other["worker_metadata"])["friday_device_scope"]
+            peer.metadata=json.dumps(data)
+        if case=="second_peer":
+            room.remote_participants["extra"]=object()
+        message="Please open KCalc"
+        ctl.capture_final(message,1,session)
+        if case=="changed_sid":
+            peer.sid="replacement"
+        if case=="new_session":
+            state["session"]=object()
+        if case=="expired_turn":
+            clock[0]=32.0
+        result=asyncio.run(ctl.execute(message,{"action":"open_app","arguments":{"app_id":"kcalc"}},state["session"]))
+        assert result["status"]=="denied" and result["effect_verified"] is False

@@ -7,6 +7,7 @@ No live worker enrollment or production mount is enabled by this module.
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import threading
 import unicodedata
@@ -19,7 +20,7 @@ from pydantic import BaseModel, ConfigDict
 
 from friday.voice.owner_session import (
     VoiceOwnerSessionRegistry, VoiceOwnerDenied, make_voice_bridge_assertion,
-    usable_voice_signing_key,
+    usable_voice_signing_key, verify_owner_session_metadata, _sign, _verify, _unique,
 )
 from .device_pairing import DevicePairingDenied, _public_browser_url
 from .scoped_device_transport import build_scoped_router
@@ -122,6 +123,61 @@ def make_worker_action_assertion(key, metadata, *, room, identity, participant_s
         participant_sid=participant_sid,message=message,operation="device_action")
 
 
+ 
+def _scoped_worker_metadata(key, enrollment, device_id, capabilities, app_ids, expires_at):
+    """Attach a dedicated signed action scope for authenticated RTC admission.
+
+    Legacy owner-room metadata is retained for existing explicit signer tests;
+    only this envelope can bind a device action worker. Admission remains an
+    owner-authenticated API responsibility; a client cannot mint this token.
+    """
+    owner_metadata = enrollment["metadata"]
+    owner_token = verify_owner_session_metadata(
+        key, owner_metadata, room=enrollment["room"], identity=enrollment["identity"])
+    claim = {
+        "owner_token_sha256": hashlib.sha256(owner_token.encode()).hexdigest(),
+        "room": enrollment["room"], "identity": enrollment["identity"],
+        "device_id": device_id, "capabilities": sorted(capabilities),
+        "app_ids": sorted(app_ids), "expires_at": expires_at,
+    }
+    return json.dumps({
+        "friday_owner_session": owner_token,
+        "friday_device_scope": _sign(key, "friday-device-room-v1", claim),
+    }, sort_keys=True, separators=(",", ":"))
+
+
+def verify_worker_device_metadata(key, metadata, *, room, identity, now=None):
+    """Return exact trusted device scope and legacy owner metadata or deny."""
+    import hashlib
+    import time
+    if not isinstance(metadata, str) or len(metadata) > 8192:
+        raise DevicePairingDenied("missing signed device enrollment")
+    try:
+        obj = json.loads(metadata, object_pairs_hook=_unique)
+        if not isinstance(obj, dict) or set(obj) != {"friday_owner_session", "friday_device_scope"}:
+            raise DevicePairingDenied("missing signed device enrollment")
+        original = json.dumps({"friday_owner_session": obj["friday_owner_session"]})
+        token = verify_owner_session_metadata(key, original, room=room, identity=identity, now=now)
+        claim = _verify(key, "friday-device-room-v1", obj["friday_device_scope"])
+        current = int(time.time()) if now is None else now
+        if (set(claim) != {"owner_token_sha256", "room", "identity", "device_id", "capabilities",
+                          "app_ids", "expires_at"}
+                or claim["owner_token_sha256"] != hashlib.sha256(token.encode()).hexdigest()
+                or claim["room"] != room or claim["identity"] != identity
+                or type(claim["expires_at"]) is not int or claim["expires_at"] <= current
+                or not isinstance(claim["device_id"], str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}", claim["device_id"])
+                or not isinstance(claim["capabilities"], list)
+                or not claim["capabilities"] or not all(isinstance(v, str) and v in {"open_app", "open_url"}
+                    for v in claim["capabilities"])
+                or not isinstance(claim["app_ids"], list) or not all(isinstance(v, str) and _APP.fullmatch(v)
+                    for v in claim["app_ids"])):
+            raise DevicePairingDenied("invalid signed device scope")
+        return original, claim
+    except (ValueError, TypeError, KeyError, VoiceOwnerDenied):
+        raise DevicePairingDenied("invalid signed device enrollment") from None
+
+
 @dataclass(frozen=True)
 class _Enrollment:
     binding: object
@@ -161,8 +217,12 @@ class VoiceDeviceActions:
                     self._enrolled.pop(sid,None)
             result=self.registry.issue(self.key,owner_key_verified=True)
             self._enrolled[result["session_id"]]=_Enrollment(binding,min(result["expires_at"],binding.expires_at))
-        return {**result,"device_id":device_id,"capabilities":sorted(binding.capabilities & {"open_app","open_url"}),
-                "app_ids":sorted(binding.app_ids),"scope":"voice_device_action_only"}
+        capabilities = binding.capabilities & {"open_app", "open_url"}
+        return {**result,"device_id":device_id,"capabilities":sorted(capabilities),
+                "app_ids":sorted(binding.app_ids),"scope":"voice_device_action_only",
+                "worker_metadata": _scoped_worker_metadata(
+                    self.key, result, device_id, capabilities, binding.app_ids,
+                    min(result["expires_at"], binding.expires_at))}
 
     def revoke(self, session_id, *, explicit_owner_verified):
         if explicit_owner_verified is not True:
