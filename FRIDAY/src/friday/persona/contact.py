@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Any
@@ -53,6 +54,29 @@ _CONTACTS = {
     ("వింటున్నావా",): ("telugu", "presence"),
 }
 
+# Compositional whole-turn social grammar. Optional conversational modifiers
+# are accepted only in these complete question shapes, not as general
+# action classifiers. The actual reply is generated from the current text.
+_SOCIAL_GRAMMAR = (
+    ("english", "presence", re.compile(
+        r"(?:are you (?:still )?(?:here|there|around|with me|listening|available|online)"
+        r"|you (?:still )?(?:here|there|around)|did you get (?:this|my message))"
+    )),
+    ("english", "greeting", re.compile(
+        r"(?:how (?:are you|are things|is everything)(?: doing| going)?(?: today| lately| this morning| this evening)?"
+        r"|how have you been(?: lately)?"
+        r"|how(?:'s| is) (?:it|everything|your (?:day|morning|evening|week)) (?:going|been)"
+        r"|what(?:'s| is) (?:up|new)(?: today| lately)?)"
+    )),
+    ("telugu", "presence", re.compile(
+        r"(?:(?:inka )?(?:unnav|unnavu|unnava|unnavaa|vintunnava)|(?:ఇంకా )?(?:ఉన్నావు|ఉన్నావా|వింటున్నావా))"
+    )),
+    ("telugu", "greeting", re.compile(
+        r"(?:(?:ee roju |ivala )?(?:ela|elaa|yela) (?:unnav|unnavu|unnaav|unnara)(?: today)?"
+        r"|(?:ఈ రోజు |ఇవాళ )?ఎలా (?:ఉన్నావు|ఉన్నావ్|ఉన్నారు)|ఏంటి సంగతి|enti sangathi)"
+    )),
+)
+
 
 @dataclass(frozen=True)
 class ContactTurn:
@@ -84,7 +108,11 @@ def match_contact_turn(text: str) -> ContactTurn | None:
         return ContactTurn(greeting_language, "greeting")
     matched = _CONTACTS.get(tuple(words))
     if matched is None:
-        return None
+        form = " ".join(words)
+        matched = next(((language, kind) for language, kind, pattern in _SOCIAL_GRAMMAR
+                        if pattern.fullmatch(form)), None)
+        if matched is None:
+            return None
     language, kind = matched
     if greeting_language == "telugu":
         language = "telugu"
