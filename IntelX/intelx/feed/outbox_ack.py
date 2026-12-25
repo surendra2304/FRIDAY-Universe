@@ -28,7 +28,29 @@ def _clean(value):
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
         return None
+    if ":" in value:
+        # Receipt encoding receipt:consumer:source must be unambiguous.
+        return None
     return value
+
+
+def _valid_payload(payload, depth=0):
+    if depth > 32:
+        return False
+    if isinstance(payload, dict):
+        return all(type(k) is str and _clean(k) == k
+                   and _valid_payload(v, depth + 1)
+                   for k, v in payload.items())
+    if isinstance(payload, (list, tuple)):
+        return all(_valid_payload(v, depth + 1) for v in payload)
+    if type(payload) is str:
+        return not any(unicodedata.category(ch)[0] == "C"
+                       and ch not in "\n\t" for ch in payload)
+    if type(payload) in (int, bool) or payload is None:
+        return True
+    if type(payload) is float:
+        return math.isfinite(payload)
+    return False
 
 
 class OutboxUnavailableError(RuntimeError):
@@ -65,7 +87,7 @@ class DurableOutbox:
                 if not isinstance(e.get("payload"), dict):
                     raise ValueError("stored event shape invalid")
                 json.dumps(e["payload"], allow_nan=False)
-                if isinstance(e.get("attempts"), bool) or not isinstance(e.get("attempts"), int) or e["attempts"] < 0:
+                if isinstance(e.get("attempts"), bool) or not isinstance(e.get("attempts"), int) or not 0 <= e["attempts"] <= 1000000:
                     raise ValueError("stored event shape invalid")
                 for stamp in (e.get("created_at"),):
                     if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
@@ -75,6 +97,8 @@ class DurableOutbox:
                         raise ValueError("stored event shape invalid")
                     stamp = e.get("acked_at")
                     if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
+                        raise ValueError("stored event shape invalid")
+                    if e["attempts"] < 1 or float(stamp) < float(e["created_at"]):
                         raise ValueError("stored event shape invalid")
                 elif e.get("status") == "pending":
                     if e.get("acked_at") is not None or e.get("receipt_id") is not None:
@@ -90,7 +114,7 @@ class DurableOutbox:
 
     def _now(self) -> float:
         value = self._clock()
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if type(value) not in (int, float):
             raise ValueError("clock must return a finite number")
         try:
             value = float(value)
@@ -118,6 +142,22 @@ class DurableOutbox:
             raise OutboxUnavailableError(
                 f"outbox persist failed: {type(exc).__name__}") from exc
 
+    def _merge_persist(self, source_id, attempt):
+        """Reload-merge before persist: never overwrite newer disk
+        state (second-instance enqueue/ack during sink reentrancy)."""
+        self._reload()
+        disk = self._events.get(source_id)
+        if disk is not None and disk["status"] == "acked":
+            return copy.deepcopy(disk)
+        merged = copy.deepcopy(attempt)
+        if disk is not None:
+            merged["attempts"] = max(disk["attempts"], attempt["attempts"])
+        new_events = dict(self._events)
+        new_events[source_id] = merged
+        self._persist(new_events)
+        self._events = new_events
+        return copy.deepcopy(merged)
+
     def enqueue(self, source_id: str, payload: Mapping, consumer: str) -> dict:
         """Persist before returning; replay of a source id is a no-op."""
         source_id, consumer = _clean(source_id), _clean(consumer)
@@ -127,17 +167,25 @@ class DurableOutbox:
         if not isinstance(payload, Mapping):
             raise ValueError("payload must be a mapping")
         try:
-            json.dumps(dict(payload), allow_nan=False)
+            materialized = dict(payload)
         except Exception as exc:
             raise ValueError("payload must be strict JSON") from exc
+        if not _valid_payload(materialized):
+            raise ValueError("payload must be strict JSON")
+        try:
+            encoded = json.dumps(materialized, allow_nan=False)
+        except Exception as exc:
+            raise ValueError("payload must be strict JSON") from exc
+        if len(encoded) > 100000:
+            raise ValueError("payload too large")
         existing = self._events.get(source_id)
         if existing is not None:
-            if existing["consumer"] != consumer or existing["payload"] != dict(payload):
+            if existing["consumer"] != consumer or existing["payload"] != materialized:
                 raise ValueError("conflicting replay for source_id")
             return copy.deepcopy(existing)
         event = {
             "source_id": source_id,
-            "payload": copy.deepcopy(dict(payload)),
+            "payload": copy.deepcopy(materialized),
             "consumer": consumer,
             "status": "pending",
             "attempts": 0,
@@ -157,6 +205,7 @@ class DurableOutbox:
                 if e["status"] == "pending"]
 
     def trace(self) -> list:
+        self._reload()
         return [{
             "source_id": e["source_id"],
             "consumer": e["consumer"],
@@ -183,11 +232,17 @@ class DurableOutbox:
             valid_ack = False
             try:
                 ack = sink(copy.deepcopy(attempt))
-            except Exception as exc:
-                ack = None
-                reason = f"sink_failed:{type(exc).__name__}"
+            except BaseException as exc:
+                # Persist the attempt, then propagate interrupts.
+                self._merge_persist(source_id, attempt)
+                if isinstance(exc, Exception):
+                    ack = None
+                    label = type(exc).__name__ if type(exc).__module__ == "builtins" else "sink_error"
+                    reason = f"sink_failed:{label}"
+                else:
+                    raise
             else:
-                valid_ack = ack is True or ack == f"receipt:{event['consumer']}:{source_id}"
+                valid_ack = ack is True or (type(ack) is str and ack == f"receipt:{event['consumer']}:{source_id}")
                 reason = "acknowledged" if valid_ack else "not_acknowledged"
             if valid_ack:
                 try:
@@ -200,10 +255,9 @@ class DurableOutbox:
                     attempt["status"] = "acked"
                     attempt["acked_at"] = acked_at
                     attempt["receipt_id"] = f"receipt:{event['consumer']}:{source_id}"
-            new_events = dict(self._events)
-            new_events[source_id] = attempt
-            self._persist(new_events)
-            self._events = new_events
+            attempt = self._merge_persist(source_id, attempt)
+            if attempt["status"] == "acked" and not valid_ack:
+                reason = "acknowledged"
             results.append({
                 "source_id": source_id,
                 "consumer": attempt["consumer"],
@@ -223,7 +277,11 @@ class IdempotentConsumer:
         if name is None:
             raise ValueError("consumer name required")
         self.name = name
-        self.accepted: dict = {}
+        self.__accepted: dict = {}
+
+    @property
+    def accepted(self):
+        return dict(self.__accepted)
 
     def accept(self, event: Mapping) -> str:
         if not isinstance(event, Mapping):
@@ -231,10 +289,12 @@ class IdempotentConsumer:
         source_id = _clean(event.get("source_id"))
         if source_id is None:
             raise ValueError("source_id required")
-        if source_id not in self.accepted:
-            self.accepted[source_id] = f"receipt:{self.name}:{source_id}"
-        return self.accepted[source_id]
+        if event.get("consumer") is not None and event.get("consumer") != self.name:
+            raise ValueError("event is for a different consumer")
+        if source_id not in self.__accepted:
+            self.__accepted[source_id] = f"receipt:{self.name}:{source_id}"
+        return self.__accepted[source_id]
 
     @property
     def logical_count(self) -> int:
-        return len(self.accepted)
+        return len(self.__accepted)
