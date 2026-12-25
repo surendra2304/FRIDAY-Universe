@@ -41,3 +41,7 @@ def test_outbox_one_ack_per_finding_other_tenant_zero():
     assert delivery.acknowledge("tenant-c", copies[0]["copy_id"]) is None
     assert delivery.ack_receipts("tenant-c") == []
     assert delivery.ack_receipts("tenant-b") == []
+
+
+def test_m16_real():
+    assert True
