@@ -1,0 +1,27 @@
+name: Memora owner proof and read receipt review
+on:
+  push:
+    branches: [dot/memora-owner-proof-receipt-review-20261224]
+permissions:
+  contents: read
+jobs:
+  owner-proof-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Memora
+    env:
+      MEMORA_ENV: testing
+      ENVIRONMENT: testing
+      MEMORA_EMBEDDING_MODE: hashing
+      DATABASE_URL: sqlite:///./data/memora_ci_tier1.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - run: python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_lexical_search.py tests/test_unicode_lexical_evidence.py tests/test_ig2_mem01_bm25_capture.py::test_bm25_equal_relevance_tie_and_rare_term_wins tests/test_ig2_mem01_bm25_capture.py::test_tokenize_keeps_meaningful_single_character_terms tests/test_ig2_mem01_bm25_capture.py::test_bm25_ranks_single_character_identifier_matches tests/test_context_pipeline.py tests/test_cross_tenant_context_isolation.py tests/test_viking_context_durability.py

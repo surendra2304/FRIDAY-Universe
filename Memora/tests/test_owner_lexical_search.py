@@ -60,7 +60,7 @@ def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch, caplog):
     _record(test_db, ns, f, "Other tenant deployment runbook.", tenant_id="foreign")
     _record(test_db, ns, f, "Superseded deployment runbook.", lifecycle_state=LifecycleState.SUPERSEDED)
     _record(test_db, ns, f, "Expired deployment runbook.", expires_at=datetime.now(timezone.utc)-timedelta(days=1))
-    _record(test_db, ns, f, "Tampered deployment runbook.", provenance={"hmac_signature":"bogus"})
+    tampered_id = _record(test_db, ns, f, "Tampered deployment runbook.", provenance={"hmac_signature":"bogus"})
     monkeypatch.setattr(lane, "SessionLocal", sessionmaker(bind=test_db.get_bind()))
     def forbidden(*a, **k):
         raise AssertionError("hybrid/external path called")
@@ -90,6 +90,7 @@ def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch, caplog):
     assert any("status=200 reason=completed_empty count=0" in x for x in receipts)
     assert any("status=422 reason=invalid_query count=0" in x for x in receipts)
     assert all(private not in " ".join(receipts) for private in ("deployment", "runbook", "Synthetic", "friday", good))
+    assert tampered_id not in caplog.text
 
 
 async def _pending_case(monkeypatch, disconnect):
@@ -385,3 +386,54 @@ async def test_stalled_owner_read_has_bounded_replacement_and_never_reuses_owner
             for event in release:
                 event.set()
             await asyncio.gather(*waiters, return_exceptions=True)
+
+
+def test_owner_search_rejects_conflicting_duplicate_header_proofs_before_read(monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(monkeypatch)
+    calls=[]
+    monkeypatch.setattr(lane, "_read", lambda *args: calls.append(args) or [])
+    base=[("X-Agent-Name","friday"),("Authorization","Bearer synthetic-test-friday")]
+    cases=[
+        base+[("X-Agent-Name","intelx")],
+        base+[("X-Agent-Name","friday")],
+        base+[("Authorization","Bearer synthetic-test-intelx")],
+        base+[("X-API-Key","synthetic-test-friday")],
+        base+[("X-API-Key","")],
+        [("X-Agent-Name","friday"),("X-API-Key","synthetic-test-friday"),("X-API-Key","synthetic-test-intelx")],
+        [("X-Agent-Name","friday, intelx"),base[1]],
+        base+[("X-Access-Purpose","one"),("X-Access-Purpose","two")],
+        base+[("X-On-Behalf-Of",""),("X-On-Behalf-Of","friday")],
+    ]
+    with TestClient(app) as c:
+        for headers in cases:
+            r=c.get(URL,params={"q":"fixture"},headers=headers)
+            assert r.status_code==401, r.text
+            assert "synthetic-test" not in r.text
+        assert calls==[]
+        for headers in (base,[("X-Agent-Name","friday"),("X-API-Key","synthetic-test-friday")]):
+            assert c.get(URL,params={"q":"fixture"},headers=headers).status_code==200
+        assert len(calls)==2 and all(call[0]=="friday" for call in calls)
+
+
+@pytest.mark.parametrize("status,detail,expected,reason",[
+    (503,{"internal":"fixture-private"},503,"owner_lexical_store_unavailable"),
+    (403,"fixture-private",503,"owner_lexical_store_unavailable"),
+    (422,"fixture-private",503,"owner_lexical_store_unavailable"),
+    (500,{"trace":"fixture-private"},503,"owner_lexical_store_unavailable"),
+    (503,{"status":"unavailable","reason":"owner_lexical_candidate_limit"},503,"owner_lexical_candidate_limit"),
+    (403,"Memory identity unavailable",403,None),
+])
+def test_owner_search_sanitizes_internal_http_failure(monkeypatch,caplog,status,detail,expected,reason):
+    from fastapi import HTTPException
+    from fastapi.testclient import TestClient
+    app=_app(monkeypatch)
+    def fail(*a):raise HTTPException(status,detail=detail)
+    monkeypatch.setattr(lane,"_read",fail)
+    caplog.set_level("INFO",logger=lane.logger.name)
+    with TestClient(app) as c:
+        r=c.get(URL,params={"q":"fixture"},headers=HEADERS)
+        assert r.status_code==expected
+        if reason:assert r.json()["detail"]["reason"]==reason
+        assert "fixture-private" not in r.text
+    assert "fixture-private" not in caplog.text

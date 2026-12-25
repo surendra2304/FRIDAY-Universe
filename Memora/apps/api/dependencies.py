@@ -198,12 +198,21 @@ def get_actor_header(
     )
 
 def get_owner_search_actor(
+    request: Request,
     x_agent_name: Optional[str] = Header(default=None, alias="X-Agent-Name"),
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
     x_on_behalf_of: Optional[str] = Header(default=None, alias="X-On-Behalf-Of"),
 ) -> str:
-    """Owner-only stored reads require a distinct named credential, even in dev."""
+    """Owner-only stored reads require one unambiguous named credential."""
+    # Do not let HTTP header ordering choose the identity, credential or
+    # policy purpose. Reject even identical duplicates before store checkout.
+    for name in ("x-agent-name", "x-api-key", "authorization", "x-on-behalf-of", "x-access-purpose"):
+        values = request.headers.getlist(name)
+        if len(values) > 1 or (name != "x-access-purpose" and any("," in value for value in values)):
+            raise HTTPException(status_code=401, detail="Ambiguous owner-search headers")
+    if x_api_key is not None and authorization is not None:
+        raise HTTPException(status_code=401, detail="Use one owner-search credential")
     if x_on_behalf_of is not None:
         raise HTTPException(status_code=403, detail="Delegated owner-search is not permitted")
     agent = (x_agent_name or "").strip().lower()

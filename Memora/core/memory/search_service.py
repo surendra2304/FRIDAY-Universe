@@ -67,7 +67,12 @@ def _passes_retrieval_filters(
         from core.security.provenance import verify_memory_signature
         if not verify_memory_signature(record):
             import logging
-            logging.getLogger(__name__).warning("MemoryRecord %s failed cryptographic provenance verification; discarding tampered record.", record.id)
+            if emit_denial_event:
+                logging.getLogger(__name__).warning("MemoryRecord %s failed cryptographic provenance verification; discarding tampered record.", record.id)
+            else:
+                # Owner-only read receipts must not disclose record IDs (even
+                # invalid ones) in operational logs.
+                logging.getLogger(__name__).warning("Owner-read discarded a record with invalid provenance.")
             return False
     # Policy Gate Check
     if actor:

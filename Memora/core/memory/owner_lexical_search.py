@@ -149,13 +149,17 @@ async def owner_lexical_search(actor_name: str, query: str, limit: int, min_scor
     try:
         results = task.result()
     except HTTPException as exc:
-        if exc.status_code == 403:
+        # Only the two known local policy outcomes cross the HTTP boundary.
+        # Store/adapters may raise HTTPException themselves with arbitrary
+        # internal details; those must not escape even to a valid owner key.
+        if exc.status_code == 403 and exc.detail == "Memory identity unavailable":
             _receipt("403", "identity_unavailable")
-        elif exc.status_code == 503:
+            raise HTTPException(403, "Memory identity unavailable") from None
+        if exc.status_code == 503 and exc.detail == {"status": "unavailable", "reason": "owner_lexical_candidate_limit"}:
             _receipt("503", "candidate_scan_unavailable")
-        else:
-            _receipt(str(exc.status_code), "request_unavailable")
-        raise
+            raise _unavailable("owner_lexical_candidate_limit") from None
+        _receipt("503", "store_unavailable")
+        raise _unavailable("owner_lexical_store_unavailable") from None
     except Exception:
         _receipt("503", "store_unavailable")
         raise _unavailable("owner_lexical_store_unavailable") from None
