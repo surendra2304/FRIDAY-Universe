@@ -81,3 +81,9 @@ def test_surrogate_and_unhashable_typed():
                        outcome="pass", artifact="bad\ud800x")
     assert out["status"] == "invalid"
     assert store.read_receipt(["r"], requester="a")["status"] == "not_available"
+
+
+def test_m16_padded_owner():
+    from forge.experiment_evidence import EvidenceStore
+    s=EvidenceStore(); s.record(run_id="r",owner="ann",revision="1",outcome="ok",artifact="x")
+    assert s.read_receipt("r",requester=" ann ")["status"]=="ok"
