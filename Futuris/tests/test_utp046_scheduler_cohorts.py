@@ -114,3 +114,13 @@ def test_m16_alpha_only_credential_id_rejected():
     import pytest
     with pytest.raises(ValueError):
         verify_scheduler_and_scoring(expected_window_ids=["abcdefghijklmnopqrst"], receipts=[], outcomes={}, scored_forecast_ids=set())
+
+
+def test_m16_chron_exact_long_digit_windows():
+    big_a = "w" + "9" * 30 + "1"
+    big_b = "w" + "9" * 30 + "2"
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=[big_b, big_a],
+        receipts=[WindowReceipt(big_b, ("f2",)), WindowReceipt(big_a, ("f1",))],
+        outcomes={"f1": 1.0, "f2": 2.0}, scored_forecast_ids={"f1"})
+    assert report["scoring_persistence"]["cohort_window_id"] == big_a
