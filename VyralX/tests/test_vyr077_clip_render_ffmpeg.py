@@ -218,3 +218,65 @@ def test_factory_rejects_ambiguous_owner_receipt_before_render(tmp_path, monkeyp
         lp.execute_render_plan(plan, data_root=data)
     earliest_render_boundary.assert_not_called()
     assert list(renders.iterdir()) == []
+
+
+def test_factory_receipt_exact_stable_bytes(tmp_path):
+    import hashlib
+
+    artifact = tmp_path / "opaque.bin"
+    payload = b"opaque review fixture"
+    artifact.write_bytes(payload)
+    assert lp._file_receipt(artifact) == {
+        "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload),
+    }
+
+
+def test_factory_receipt_rejects_same_size_changed_ctime(tmp_path, monkeypatch):
+    import os
+    from app.services import youtube
+
+    artifact = tmp_path / "opaque.bin"
+    artifact.write_bytes(b"a" * (2 * 1024 * 1024))
+    original = artifact.stat()
+    real_identity = youtube._render_identity
+    calls = 0
+
+    def mutate_after_initial_identity(source):
+        nonlocal calls
+        identity = real_identity(source)
+        calls += 1
+        if calls == 1:
+            with artifact.open("r+b") as writer:
+                writer.write(b"b" * 64)
+            os.utime(artifact, ns=(original.st_atime_ns, original.st_mtime_ns))
+            assert artifact.stat().st_size == original.st_size
+            assert artifact.stat().st_mtime_ns == original.st_mtime_ns
+            assert artifact.stat().st_ctime_ns != original.st_ctime_ns
+        return identity
+
+    monkeypatch.setattr(youtube, "_render_identity", mutate_after_initial_identity)
+    with pytest.raises(PermissionError, match="Render changed while hashing"):
+        lp._file_receipt(artifact)
+    assert calls == 2
+
+
+@pytest.mark.parametrize("mode", ["leaf", "parent", "fifo"])
+def test_factory_receipt_rejects_unsafe_path(tmp_path, mode):
+    import os
+
+    real = tmp_path / "real"
+    real.mkdir()
+    artifact = real / "opaque.bin"
+    artifact.write_bytes(b"opaque review fixture")
+    if mode == "leaf":
+        path = tmp_path / "linked.bin"
+        path.symlink_to(artifact)
+    elif mode == "parent":
+        parent = tmp_path / "linked"
+        parent.symlink_to(real, target_is_directory=True)
+        path = parent / artifact.name
+    else:
+        path = tmp_path / "fifo"
+        os.mkfifo(path)
+    with pytest.raises(PermissionError):
+        lp._file_receipt(path)

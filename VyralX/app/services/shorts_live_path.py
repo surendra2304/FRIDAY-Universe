@@ -293,26 +293,13 @@ def _review_paths(plan: dict[str, Any], render_root: Path) -> tuple[Path, Path, 
 
 
 def _file_receipt(path: Path) -> dict[str, Any]:
-    """Hash only a nonempty regular file, never follow a symlink."""
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
-        initial = os.fstat(fd)
-        if not stat.S_ISREG(initial.st_mode) or initial.st_size <= 0:
-            raise ValueError("review artifact is missing or empty")
-        digest = hashlib.sha256()
-        total = 0
-        while True:
-            chunk = os.read(fd, 1024 * 1024)
-            if not chunk:
-                break
-            total += len(chunk)
-            digest.update(chunk)
-        final = os.fstat(fd)
-        if total != initial.st_size or final.st_size != total or initial.st_mtime_ns != final.st_mtime_ns:
-            raise ValueError("review artifact changed while being sealed")
-        return {"sha256": digest.hexdigest(), "bytes": total}
-    finally:
-        os.close(fd)
+    """Seal a nonempty regular file using the shared no-follow identity guard."""
+    from app.services.youtube import _hash_render_identity
+
+    digest, identity = _hash_render_identity(path)
+    if identity[2] <= 0:
+        raise ValueError("review artifact is missing or empty")
+    return {"sha256": digest, "bytes": identity[2]}
 
 
 def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...]) -> None:
