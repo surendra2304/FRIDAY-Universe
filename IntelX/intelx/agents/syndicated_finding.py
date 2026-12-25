@@ -16,12 +16,24 @@ from typing import Any, Iterable, Mapping
 
 class SyndicatedDelivery:
     def __init__(self, subscribers: Mapping[str, Iterable[str]]) -> None:
-        self._subs = {tenant: set() if isinstance(topics,(str,bytes)) else {t.strip() for t in topics if isinstance(t,str) and t.strip()} for tenant, topics in subscribers.items()}
+        self._subs = {}
+        if isinstance(subscribers, Mapping):
+            for tenant, topics in subscribers.items():
+                if not isinstance(tenant, str) or not tenant.strip():
+                    continue
+                if topics is None or isinstance(topics, (str, bytes)):
+                    cleaned_topics = set()
+                else:
+                    try:
+                        cleaned_topics = {t.strip() for t in topics if isinstance(t, str) and t.strip()}
+                    except TypeError:
+                        cleaned_topics = set()
+                self._subs[tenant.strip()] = cleaned_topics
         self._copies: dict[str, dict[str, Any]] = {}
         self._acks: dict[tuple[str, str], dict[str, Any]] = {}
 
     def deliver(self, finding: Mapping[str, Any]) -> list[dict[str, Any]]:
-        if not isinstance(finding, Mapping) or not isinstance(finding.get("finding_id"),str) or not finding["finding_id"].strip() or not isinstance(finding.get("topic"),str) or not finding["topic"].strip() or not isinstance(finding.get("provenance"),str) or not finding["provenance"].strip():
+        if not isinstance(finding, Mapping) or not isinstance(finding.get("finding_id"),str) or not finding["finding_id"].strip() or not isinstance(finding.get("topic"),str) or not finding["topic"].strip() or not isinstance(finding.get("provenance"),str) or not finding["provenance"].strip() or not isinstance(finding.get("upstream_id"),str) or not finding["upstream_id"].strip() or not isinstance(finding.get("persisted_id"),str) or not finding["persisted_id"].strip():
             return []
         topic = finding["topic"].strip()
         delivered = []
@@ -35,8 +47,8 @@ class SyndicatedDelivery:
                 "copy_id": copy_id,
                 "tenant": tenant,
                 "finding_id": finding["finding_id"].strip(),
-                "upstream_id": finding.get("upstream_id"),
-                "persisted_id": finding.get("persisted_id"),
+                "upstream_id": finding["upstream_id"].strip(),
+                "persisted_id": finding["persisted_id"].strip(),
                 "topic": topic,
                 "provenance": finding["provenance"].strip(),
             }
