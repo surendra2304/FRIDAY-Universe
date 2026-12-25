@@ -64,3 +64,8 @@ def test_invalid_pools_unknown_never_crash_or_fabricate():
     assert view["unknown_pools"] == len(bad)
     assert view["total_configured"] == 0
     assert view["total_eligible"] == 0
+
+
+def test_m16_bool_count():
+    from app.providers.provider_readiness import aggregate_readiness
+    assert aggregate_readiness([{"pool_id":"p","configured":True,"eligible":0}])["pools"][0]["status"]=="unknown"
