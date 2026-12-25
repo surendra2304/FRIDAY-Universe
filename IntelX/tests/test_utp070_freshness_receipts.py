@@ -156,3 +156,12 @@ def test_m16_attempted_before_persisted_rejected():
     store._last_attempted_at = "2026-12-24T05:30:00Z"
     with pytest.raises(ValueError):
         store.freshness()
+
+
+def test_m16_consume_before_attempt_rejected():
+    import pytest as _pt
+    s = FreshnessStore()
+    s.write(source="src", observed_at="2026-12-25T05:00:00Z", revision="r1",
+            attempted_at="2026-12-25T06:00:00Z", fail=True)
+    with _pt.raises(ValueError):
+        s.consume(consumer="c1", delivered_at="2026-12-25T05:30:00Z")
