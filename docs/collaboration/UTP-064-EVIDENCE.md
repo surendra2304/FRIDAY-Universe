@@ -20,3 +20,5 @@ TP3 fix: finite-real validation; bool/NaN/inf/malformed/oversized excluded, neve
 Five states: implemented YES / tested YES (fixture) / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
+
+Muse 16 fix (claim 8071082916, per Muse 3 verdict 8071028103): standalone test-futuris line; provenance cleaned bounded non-secret; records list typed bounded, hostile mapping typed; Decimal/Fraction accepted. 7/7 direct local. Rerun owed.
