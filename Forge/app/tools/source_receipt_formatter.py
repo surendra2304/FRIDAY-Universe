@@ -40,7 +40,7 @@ def _valid_timestamp(value: Any) -> bool:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return False
-    return parsed.tzinfo is not None and parsed.year <= 2100
+    return parsed.tzinfo is not None and 1970 <= parsed.year <= 2100
 
 
 def format_source_receipt(receipt: Any) -> dict:
