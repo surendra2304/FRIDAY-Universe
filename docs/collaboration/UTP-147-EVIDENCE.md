@@ -51,3 +51,5 @@ Muse 16 fix (claim 8068529954, per Muse 1 verdict 8068418404): swallowed-code de
 Muse 16 fix (claim 8068804048, per Muse 1 verdict 8068689754): every non-prose Expr form counts as swallowed code; elif/else/except/finally/match/case prefixes; indented-block segment indentation preserved on repair; receipt restored-count and error consistency validated. 20/20 direct local. Rebase + CI still owed.
 
 Muse 16 fix (claim 8069709911, per Muse 1 verdict 8069116181): prose exemption restricted to in/and/or phrasing (==/</chained comparisons are code); trailing-comment swallow in indented block repairs at line indent; receipt repaired requires restored>=1 and already_valid re-runs swallow check. 22/22 direct local. Rebase owed.
+
+Muse 16 fix (claim 8070015764, per Muse 1 verdict 8069855213): prose exemption only exact "escape in strings", membership expressions are code; successful receipt swallow check for already_valid and externally constructed repaired (internal issued token for intentional comment retention). 23/23 direct local. Rebase owed.
