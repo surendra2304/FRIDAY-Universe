@@ -80,3 +80,11 @@ def test_m16_unexpected_window_receipt_rejected():
             expected_window_ids=["w1"],
             receipts=[WindowReceipt("wX", ("f1",))],
             outcomes={}, scored_forecast_ids=set())
+
+
+def test_m16_evidence_class_allowlist():
+    import pytest
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=["w1"], receipts=[WindowReceipt("w1", ("f1",))],
+            outcomes={}, scored_forecast_ids=set(), evidence_class="api_key=abc")
