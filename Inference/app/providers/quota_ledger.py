@@ -147,15 +147,18 @@ class QuotaLedger:
         # providers with no entry here have no declared limit and are
         # never capped by invention.
         self._daily_limits: dict[str, int] = {"gemini": GEMINI_DAILY_REQUEST_LIMIT}
-        for provider, limit in (daily_limits or {}).items():
-            if isinstance(provider, str) and provider.strip() and isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
-                self._daily_limits[provider.lower().strip()] = limit
+        if type(daily_limits) is dict:
+            for provider, limit in daily_limits.items():
+                if type(provider) is str and provider.strip() and type(limit) is int and 0 < limit <= 10000000:
+                    key = provider.lower().strip()
+                    if key not in self._daily_limits or key == "gemini":
+                        self._daily_limits[key] = limit
         try:
             warn_ok = warn_fraction is not None and not isinstance(warn_fraction, bool) and isinstance(warn_fraction, (int, float)) and warn_fraction == warn_fraction and abs(float(warn_fraction)) != float("inf")
         except Exception:
             warn_ok = False
         self._warn_fraction = (
-            min(1.0, max(0.0, float(warn_fraction))) if warn_ok else WARN_FRACTION
+            min(1.0, max(0.01, float(warn_fraction))) if warn_ok else WARN_FRACTION
         )
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
@@ -353,6 +356,8 @@ class QuotaLedger:
         next Pacific midnight and is never claimed before it arrives.
         """
         try:
+            if now is not None and type(now) not in (int, float):
+                raise ValueError("invalid now")
             when = time.time() if now is None else float(now)
             if when != when or abs(when) == float("inf") or when < 0 or when > 4102444800:
                 raise ValueError("invalid now")
@@ -360,9 +365,11 @@ class QuotaLedger:
             return {"provider": provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown",
                     "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
                     "allowed": False, "status_code": 400, "state": "invalid_now",
-                    "used": None, "warning": False}
+                    "used": None, "warning": False,
+                    "limit_requests_per_day": None, "window_reset_utc": None,
+                    "seconds_to_reset": None, "warning_fraction": self._warn_fraction}
         prov = provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown"
-        model_norm = model.strip() if isinstance(model, str) and model.strip() else "unknown"
+        model_norm = model.strip().lower() if type(model) is str and model.strip() and len(model) <= 512 else "unknown"
         limit = self._daily_limits.get(prov)
         reset_ts = next_reset_ts(when)
         base: dict[str, Any] = {
@@ -380,8 +387,10 @@ class QuotaLedger:
                 else "no_declared_limit"
             )
             return {**base, "allowed": True, "status_code": 200, "state": state,
-                    "used": None, "warning": False}
-        fp = key_fp if key_fp is not None else key_fingerprint(api_key)
+                    "used": None, "warning": False,
+                    "limit_requests_per_day": None, "window_reset_utc": None,
+                    "seconds_to_reset": None, "warning_fraction": self._warn_fraction}
+        fp = key_fp if type(key_fp) is str and key_fp.strip() and len(key_fp) <= 512 else (None if key_fp is not None else key_fingerprint(api_key))
         with self._lock:
             self._prune(when)
             if fp is not None:
