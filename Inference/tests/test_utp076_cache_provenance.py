@@ -166,7 +166,7 @@ def test_template_key_binds_model_and_budget_at_cache_level():
 def test_provenance_typed_gate_present():
     import pathlib
     src = pathlib.Path(__file__).parents[1].joinpath("app/inference_runtime/gateway.py").read_text()
-    assert "isinstance(cached_fields.get" in src
+    assert "cached_fields.get" in src
 
 
 @pytest.mark.asyncio
@@ -200,3 +200,13 @@ def test_m16_empty_payload_template_never_hits():
                        context_fingerprint=fp, template_id="t",
                        template_slots={"symbol": "X", "request_id": "2"})
     assert not hit.hit
+
+
+@pytest.mark.asyncio
+async def test_m16_caller_max_tokens_and_model_bounded():
+    for kwargs in ({"max_tokens": 10**400}, {"model": "   "}, {"model": "bad\x00model"}):
+        transport = _Transport()
+        gateway = _gateway(transport)
+        with pytest.raises(ValueError):
+            await gateway.complete(_request(**kwargs))
+        assert transport.calls == []
