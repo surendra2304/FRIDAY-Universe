@@ -207,8 +207,14 @@ async def test_actual_separate_worker_to_api_signed_read(monkeypatch, caplog):
         finally:
             reader.close()
     markers=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_")]
-    assert markers==["VOICE_ACCEPTANCE_API signed_result=stratex_stored_aggregate_confirmed",
-                     "VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=stratex_stored_aggregate_confirmed"]
+    expected=["VOICE_ACCEPTANCE_API signed_result=stratex_stored_aggregate_confirmed"]
+    # The cumulative API workflow pins 317 (API-only marker) and a9
+    # (API plus worker markers) separately. Assert exact receipt count/type.
+    marker_mode=os.environ.get("VOICE_WORKER_REVIEW_EXPECT_MARKERS","both")
+    assert marker_mode in {"api_only","both"}
+    if marker_mode=="both":
+        expected.append("VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=stratex_stored_aggregate_confirmed")
+    assert markers==expected
     assert all("321.25" not in m and "PA_fixture" not in m and message not in m for m in markers)
 
 

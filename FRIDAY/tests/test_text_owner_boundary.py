@@ -38,6 +38,7 @@ class FixtureModel:
 def harness():
     import friday.memory.memora_client as memora_module
     import friday.memory.hygiene as hygiene
+    from friday.persona import public_text
     calls={"memory":[],"generic":[],"peer":[],"history":[]}
     def recall(*a,**kw):
         calls["memory"].append("recall")
@@ -73,6 +74,8 @@ def harness():
             (server,"_begin_conversation_entry",begin),(server,"_finalize_conversation_entry",AsyncMock()),
             (server,"_record_contact_history",contact_history),(server,"agent",SimpleNamespace(llm=model,process_message=generic)),
             (server,"fleet_client",fleet),(memora_module,"memora_client",memory),
+            (public_text,"_public_primary_provider",lambda provider:provider),
+            (public_text,"_PUBLIC_BUDGET",public_text.PublicBudget()),
             (hygiene,"is_memory_noise",lambda _:False),(hygiene,"is_experience_hit",lambda _:False),
         ]:stack.enter_context(patch.object(obj,name,value))
         stack.enter_context(patch.object(specialist_result_reads.httpx,"AsyncClient",side_effect=lambda **kw:real(transport=httpx.MockTransport(peer),**kw)))
@@ -274,3 +277,89 @@ def test_explicit_key_direct_command_retains_owner_memory(harness):
                     json={"command":"Remember: my synthetic notebook is blue."})
     assert r.status_code==200,r.text
     assert h.calls["memory"]==["record"] and r.json()["metadata"]["memory_store"] is True
+
+
+@pytest.mark.asyncio
+async def test_model_slot_preserves_current_context_never_crosses_owner_to_guest():
+    from contextvars import ContextVar
+    from friday.core.model_call_slot import SingleModelCall, ModelBusy
+    import asyncio
+    import threading
+    scope=ContextVar("fixture_owner_scope",default="guest")
+    slot=SingleModelCall("fixture-context")
+    entered=threading.Event();release=threading.Event()
+    def owner():
+        assert scope.get()=="owner-A"
+        entered.set();release.wait(5)
+        return scope.get()
+    token=scope.set("owner-A")
+    task=asyncio.create_task(slot.call(owner,timeout=5))
+    scope.reset(token)
+    try:
+        assert await asyncio.to_thread(entered.wait,1)
+        with pytest.raises(ModelBusy):await slot.call(scope.get,timeout=0.1)
+        assert scope.get()=="guest"
+        release.set()
+        assert await task=="owner-A"
+        assert await slot.call(scope.get,timeout=1)=="guest"
+    finally:
+        release.set()
+
+
+def test_public_primary_is_single_configured_attempt_no_fallback(monkeypatch):
+    from friday.persona import public_text
+    from friday.core import config
+    from friday.llm.gemini_provider import GeminiLLMProvider
+    from friday.llm.fallback_chain_provider import ExhaustionFailoverProvider
+    primary=GeminiLLMProvider(api_key="synthetic-fixture-key",credential_pool=None,
+                             model="gemini-3.6-flash",max_tokens=2048,max_retries=5)
+    fallback=GeminiLLMProvider(api_key="unused-fixture-key",credential_pool=None,
+                              model="different-model",max_tokens=2048)
+    monkeypatch.setattr(config,"get_settings",lambda:SimpleNamespace(llm_provider="gemini",gemini_model="gemini-3.6-flash",llm_model="gemini-3.6-flash"))
+    restricted=public_text._public_primary_provider(ExhaustionFailoverProvider(primary,fallback))
+    assert restricted is not primary and restricted is not fallback
+    assert restricted.model==primary.model and restricted.max_retries==0 and restricted.credential_pool is None
+    assert restricted.max_tokens==512 and restricted.thinking_level=="low"
+    assert primary.max_retries==5
+    primary.model="unreviewed-fallback"
+    with pytest.raises(RuntimeError):public_text._public_primary_provider(primary)
+    with pytest.raises(RuntimeError):public_text._public_primary_provider(SimpleNamespace())
+
+
+def test_public_budget_reserves_at_most_4_per_minute_24_hourly_48_daily():
+    from friday.persona.public_text import PublicBudget
+    now=[0.0]; budget=PublicBudget(clock=lambda:now[0])
+    for _ in range(6):
+        for _ in range(4):budget.reserve()
+        with pytest.raises(RuntimeError):budget.reserve()
+        now[0]+=61
+    with pytest.raises(RuntimeError):budget.reserve()
+    now[0]=7200
+    for _ in range(6):
+        for _ in range(4):budget.reserve()
+        now[0]+=61
+    now[0]=12000
+    with pytest.raises(RuntimeError):budget.reserve()
+    now[0]=86401
+    budget.reserve()
+
+
+@pytest.mark.parametrize("name", [
+    "agent_fleet.css","agent_fleet.js","api_client.js","app.js","conversation_history.js",
+    "dashboard.html","dashboard_new.html","friday_character.js","index.html","memory_panel.js",
+    "rsvp.html","task_card.js","voice_module.js","voice_system.js","workflow_canvas.js",
+])
+def test_exact_legacy_frontend_assets_remain_available(name):
+    assert TestClient(server.app).get("/static/"+name).status_code==200
+
+
+@pytest.mark.parametrize("name", ["server.py","owner_read_session.py","stratex_aggregate_receipt.py",
+                                  ".env","credentials.md","__pycache__/server.pyc",
+                                  "%2e%2e/server.py","dashboard.html/../server.py"])
+def test_static_mount_does_not_serve_source_or_hidden_paths(name):
+    assert TestClient(server.app).get("/static/"+name).status_code in (403,404)
+
+
+def test_modern_root_route_is_independent_of_legacy_static_allowlist():
+    r=TestClient(server.app).get("/")
+    assert r.status_code==200 and r.headers.get("x-friday-surface")=="friday-ai"

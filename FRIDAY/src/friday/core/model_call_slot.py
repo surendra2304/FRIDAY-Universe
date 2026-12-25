@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import copy_context
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
 from typing import Any, Callable
@@ -26,7 +27,10 @@ class SingleModelCall:
         with self._lock:
             if self._running is not None and not self._running.done():
                 raise ModelBusy("model call still running")
-            future = self._executor.submit(fn, *args, **kwargs)
+            # Preserve this request's trusted local authorization context,
+            # exactly as asyncio.to_thread did; never copy another turn.
+            context = copy_context()
+            future = self._executor.submit(context.run, fn, *args, **kwargs)
             self._running = future
         future.add_done_callback(self._finished)
         wrapped = asyncio.wrap_future(future)

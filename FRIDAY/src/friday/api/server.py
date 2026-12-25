@@ -833,7 +833,19 @@ app.add_middleware(
 # __file__-relative (not cwd-relative) so importing the server module from any
 # working directory — including pytest from the repo root — cannot break the app.
 _API_STATIC_DIR = Path(__file__).resolve().parent
-app.mount("/static", StaticFiles(directory=str(_API_STATIC_DIR)), name="static")
+_LEGACY_ASSETS = frozenset(["agent_fleet.css","agent_fleet.js","api_client.js","app.js","conversation_history.js","dashboard.html","dashboard_new.html","friday_character.js","index.html","memory_panel.js","rsvp.html","task_card.js","voice_module.js","voice_system.js","workflow_canvas.js"])
+
+
+class _LegacyAssetFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        # Only the intentionally shipped frontend files; mounting the Python
+        # module directory itself must never make source or hidden files public.
+        if path not in _LEGACY_ASSETS:
+            raise HTTPException(status_code=404, detail="Not Found")
+        return await super().get_response(path, scope)
+
+
+app.mount("/static", _LegacyAssetFiles(directory=str(_API_STATIC_DIR)), name="static")
 
 @app.middleware("http")
 async def _dashboard_cache_headers(request: Request, call_next):
@@ -3925,7 +3937,7 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             # separate-action gate. The model grants no action authority.
             if disposition == "conversation":
                 from friday.persona.public_text import reply_public_text
-                response = await reply_public_text(raw_cmd, getattr(agent, "llm", None))
+                response = await reply_public_text(raw_cmd, getattr(agent, "llm", None), trusted_owner=True)
                 response["metadata"]["semantic_disposition"] = "conversation"
                 return response
             return semantic
@@ -5805,19 +5817,17 @@ async def _has_full_text_owner(request) -> bool:
         return False
 
 
-async def _reply_public_text_turn(message: str) -> dict[str, Any]:
+async def _reply_public_text_turn(message: str, *, trusted_owner: bool = False) -> dict[str, Any]:
     """No shared history, private memory, specialist or action dispatcher."""
-    from friday.persona.contact import match_contact_turn, reply_contact
-    from friday.persona.public_text import reply_public_text, public_refusal
+    from friday.persona.contact import match_contact_turn
+    from friday.persona.public_text import reply_public_text, reply_public_contact, public_refusal
     from friday.security.scrubber import redact_secrets
     if _contact_security_veto(message) or redact_secrets(message) != message:
         return public_refusal(reason="sensitive")
     contact = match_contact_turn(message)
     if contact is not None:
-        reply = await reply_contact(message, contact, getattr(agent, "llm", None), "there")
-        reply["metadata"].update(response_only_public=True, private_context=False)
-        return reply
-    return await reply_public_text(message, getattr(agent, "llm", None))
+        return await reply_public_contact(message, contact, getattr(agent, "llm", None), trusted_owner=trusted_owner)
+    return await reply_public_text(message, getattr(agent, "llm", None), trusted_owner=trusted_owner)
 
 
 async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
@@ -5830,7 +5840,7 @@ async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
     if _contact_security_veto(message) or redact_secrets(message) != message:
         return public_refusal(reason="sensitive")
     if match_contact_turn(message) is not None:
-        return await _reply_public_text_turn(message)
+        return await _reply_public_text_turn(message, trusted_owner=True)
     # Preserve the existing explicit no-call/mixed-action veto. The model
     # chooses capabilities from the catalogue, not a specialist name regex.
     proposed = match_read_plan(message)
@@ -5842,7 +5852,7 @@ async def _reply_scoped_text_read(message: str) -> dict[str, Any]:
         fleet_client, message, owner_read_authorized=True,
     )
     if result["metadata"].get("semantic_disposition") == "conversation":
-        result = await reply_public_text(message, getattr(agent, "llm", None))
+        result = await reply_public_text(message, getattr(agent, "llm", None), trusted_owner=True)
         result["metadata"]["semantic_disposition"] = "conversation"
     return result
 
