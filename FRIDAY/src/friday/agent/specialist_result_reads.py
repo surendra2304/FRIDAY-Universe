@@ -310,10 +310,85 @@ async def _inference(client, base, headers):
     return summary + " Models without a recorded completion have unverified recent activity; that is not a live availability verdict. " + unknown
 
 
+def _legacy_vyralx_sample(obj: Any) -> str | None:
+    """Exact old S5 contract; rows are not unique/latest videos.
+
+    Do not reinterpret malformed new-schema responses as legacy. None means
+    this is not the exact legacy shape; validation errors still fail closed.
+    """
+    keys = {"total_videos_tracked", "total_views", "total_likes", "total_comments",
+            "aggregate_engagement_rate", "cohorts", "top_performers", "bottom_performers"}
+    if not isinstance(obj, dict) or set(obj) != keys:
+        return None
+    tiers = {"breakout", "strong", "healthy", "underperforming"}
+    count, views, likes, comments = (obj[k] for k in
+        ("total_videos_tracked", "total_views", "total_likes", "total_comments"))
+    # Individual metrics are database integers; bound aggregate arithmetic.
+    max_metric = (2**63 - 1) * 100
+    if type(count) is not int or not 0 <= count <= 100 or any(
+        type(v) is not int or not 0 <= v <= max_metric for v in (views, likes, comments)):
+        raise ReadError("legacy stored sample counts invalid")
+
+    def engagement(v: int, l: int, c: int) -> float:
+        return round(min(100.0, (l + c) / v * 100.0), 2) if v else 0.0
+
+    def rate_matches(actual: Any, v: int, l: int, c: int) -> bool:
+        return (type(actual) in (int, float) and 0 <= actual <= 100
+                and actual == engagement(v, l, c))
+
+    cohorts = obj["cohorts"]
+    if (not rate_matches(obj["aggregate_engagement_rate"], views, likes, comments)
+            or not isinstance(cohorts, dict) or set(cohorts) != tiers
+            or any(type(c) is not int or not 0 <= c <= count for c in cohorts.values())
+            or sum(cohorts.values()) != count):
+        raise ReadError("legacy stored sample engagement or cohort mismatch")
+    top, bottom = obj["top_performers"], obj["bottom_performers"]
+    if (not isinstance(top, list) or not isinstance(bottom, list)
+            or len(top) != min(5, count) or len(bottom) != min(5, max(0, count - 5))):
+        raise ReadError("legacy stored sample performer coverage invalid")
+    row_keys = {"youtube_video_id", "publish_job_id", "title", "view_count",
+                "like_count", "comment_count", "engagement_rate", "performance_tier"}
+    observed_cohorts = dict.fromkeys(tiers, 0)
+    observed_totals = [0, 0, 0]
+    for row in top + bottom:
+        if not isinstance(row, dict) or set(row) != row_keys:
+            raise ReadError("legacy stored sample row shape invalid")
+        rcounts = [row[k] for k in ("view_count", "like_count", "comment_count")]
+        if (any(type(v) is not int or not 0 <= v <= 2**63 - 1 for v in rcounts)
+                or not rate_matches(row["engagement_rate"], *rcounts)):
+            raise ReadError("legacy stored sample row counts invalid")
+        tier = row["performance_tier"]
+        if not isinstance(tier, str) or tier not in tiers:
+            raise ReadError("legacy stored sample row cohort invalid")
+        observed_cohorts[tier] += 1
+        for i, v in enumerate(rcounts):
+            observed_totals[i] += v
+    totals = [views, likes, comments]
+    if (any(a > b for a, b in zip(observed_totals, totals))
+            or any(observed_cohorts[t] > cohorts[t] for t in tiers)
+            or (len(top) + len(bottom) == count
+                and (observed_totals != totals or observed_cohorts != cohorts))):
+        raise ReadError("legacy stored sample totals contradict bounded rows")
+    # Never expose peer titles, IDs, or individual performer rows. They were
+    # used only for shape/aggregate consistency, not as identity evidence.
+    return (f"Legacy stored analytics sample: {count} metric row(s) from at most 100 highest-view stored rows; "
+            f"{views:,} sampled views, {likes:,} sampled likes, {comments:,} sampled comments, "
+            f"{obj['aggregate_engagement_rate']:g}% sampled engagement. "
+            "Rows may repeat videos; observation dates, freshness, channel ownership, unique/current video counts "
+            "and live channel-wide totals are unknown. This is partial historical sample evidence only.")
+
+
 async def _vyralx_stored(client, base, headers):
     # The typed producer checks latest distinct snapshots over its entire
     # bounded scope. Never substitute a raw 500-row slice for that evidence.
     obj = await _get_json(client, base, "/api/analytics/summary", headers)
+    legacy = _legacy_vyralx_sample(obj)
+    if legacy is not None:
+        # Compatibility exists only on the configured authenticated VyralX read.
+        credential = headers.get("X-API-Key")
+        if not isinstance(credential, str) or not credential.strip():
+            raise ReadError("legacy stored summary requires configured VyralX credential")
+        raise PartialRead(legacy)
     if (not isinstance(obj, dict) or obj.get("source") != "stored_video_metrics"
             or obj.get("scope") != "latest_snapshot_per_distinct_tracked_video_id"
             or obj.get("channel_totals_verified") is not False
@@ -401,11 +476,11 @@ async def _vyralx(client, base, headers, include_latest: bool = False):
         jobs.append(_vyralx_ledger(client, base, headers))
     values = await asyncio.gather(*jobs, return_exceptions=True)
     labels = ["Stored performance unavailable", "Current YouTube channel statistics unavailable", "Stored publish ledger unavailable"]
-    lines = [labels[i]+". No new task was dispatched." if isinstance(x, Exception) else x for i,x in enumerate(values)]
+    lines = [str(x) if isinstance(x, PartialRead) else labels[i]+". No new task was dispatched." if isinstance(x, Exception) else x for i,x in enumerate(values)]
     if include_latest:
         lines.append("Most recent published Short specifically: unavailable; neither historical jobs nor public channel counts prove Shorts format or latest ordering.")
     result = " ".join(lines)
-    if all(isinstance(x, Exception) for x in values):
+    if all(isinstance(x, Exception) and not isinstance(x, PartialRead) for x in values):
         raise ReadError("all VyralX result sources unavailable")
     if any(isinstance(x, Exception) for x in values) or include_latest:
         raise PartialRead(result)
