@@ -87,9 +87,9 @@ class CitedResearchRouter:
             source.encode("utf-8"); topic.encode("utf-8")
         except UnicodeEncodeError:
             return {"accepted": False, "reason": "invalid_source"}
-        if isinstance(observed, bool) or not isinstance(observed, (int, float)) \
-                or (isinstance(observed, float) and not math.isfinite(observed)) \
-                or (isinstance(observed, int) and abs(observed) > 10**15):
+        if type(observed) not in (int, float) \
+                or (type(observed) is float and not math.isfinite(observed)) \
+                or abs(observed) > 4102444800:
             return {"accepted": False, "reason": "invalid_observed_at"}
         if observed < 0 or observed > time.time() + 300:
             return {"accepted": False, "reason": "invalid_observed_at"}
