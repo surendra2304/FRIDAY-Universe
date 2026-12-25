@@ -1,0 +1,22 @@
+{
+  "claim": "Free model google/lyria-4 listed on OpenRouter ($0 prompt / $0 completion pricing): Full-length songs are priced at $0.10 per song. Lyria 4 is Google's music generation model, available through the Gemini API. Generate full-length songs (45 seconds to 5 minutes) in 48...",
+  "date": "2026-12-15",
+  "discovered_at": "2026-12-25",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "openrouter-google-lyria-4",
+  "kind": "model",
+  "name": "Google: Lyria 4",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from openrouter on 2026-12-25. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "OPENROUTER_API_KEY",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model_id": "google/lyria-4",
+    "provider": "openrouter"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "openrouter",
+  "source_url": "https://openrouter.ai/api/v1/models",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}

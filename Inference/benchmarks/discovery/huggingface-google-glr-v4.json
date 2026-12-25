@@ -1,0 +1,22 @@
+{
+  "claim": "New model google/glr-v4 published on Hugging Face by google, 95312 downloads",
+  "date": "2026-12-16",
+  "discovered_at": "2026-12-25",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-google-glr-v4",
+  "kind": "model",
+  "name": "google/glr-v4",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-25. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "google/glr-v4",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/google/glr-v4",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
