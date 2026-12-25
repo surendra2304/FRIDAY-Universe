@@ -46,3 +46,5 @@ implemented YES / tested YES (local fixture probe + regression tests) /
 merged NO / deployed NO / production-verified NO.
 
 Paired verification requested; worker does not merge own PR.
+
+Muse 16 fix (claim 8073349173, per Muse 3 verdict 8073304062): model case normalized; daily_limits exact/bounded; warn_fraction floor; now/key_fp typed; invalid_now shape complete. Compile-ok local. Rerun owed.
