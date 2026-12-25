@@ -1,0 +1,96 @@
+name: FRIDAY explicit owner text sealed aggregate review
+on:
+  push:
+    branches: ['dot/friday-owner-text-stored-aggregate-review-20261225']
+permissions:
+  contents: read
+jobs:
+  owner-text-aggregate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a9a46e356775f6784b92d56523758a222ec5f368
+          path: paired-live-worker
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 317325b62090f1c2f87d88b3471b4e772a750355
+          path: paired-previous-worker
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Verify exact current API ancestry and worker scope
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "cc13491cd939839fc9f283e2e1d8ceb195300b0d"
+          git merge-base --is-ancestor 92e93defcfa211d9cef22e4ae20e6c8310152f05 HEAD
+          test "$(git -C paired-live-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
+          test "$(git -C paired-previous-worker rev-parse HEAD)" = "317325b62090f1c2f87d88b3471b4e772a750355"
+          test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
+          test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "8e7d079f98d49465f8d3210bde6b19f9dd2092aa"
+          git diff --exit-code 92e93defcfa211d9cef22e4ae20e6c8310152f05 HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/api/owner_read_session.py' ':!FRIDAY/src/friday/agent/specialist_read_contracts.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/src/friday/agent/specialist_result_reads.py' ':!FRIDAY/tests/test_specialist_read_diagnostics.py' ':!FRIDAY/tests/test_owner_text_stored_aggregate.py' ':!.github/workflows/friday-owner-text-stored-aggregate-review.yml'
+      - name: Install isolated synthetic fixture dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
+      - name: Actual mounted owner text aggregate, prior privacy, strict demo and signed voice contracts
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-live-worker" VOICE_WORKER_REVIEW_EXPECT_MARKERS=both python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_specialist_read_diagnostics.py tests/test_owner_text_stored_aggregate.py tests/test_text_owner_boundary.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_specialist_semantic_planner.py tests/test_specialist_read_contracts.py tests/test_vyralx_legacy_sample.py tests/test_stratex_sealed_receipt.py tests/test_stratex_systemd_receiver_credentials.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_voice_acceptance_metadata.py
+      - name: Prior exact separate worker also keeps signed receipt contract
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-previous-worker" VOICE_WORKER_REVIEW_EXPECT_MARKERS=api_only python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_signed_voice_specialist_read.py tests/test_voice_acceptance_metadata.py
+      - name: Seal exact API-only source and deployed rollback
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,subprocess,hashlib,json,zipfile
+          old_ref="92e93defcfa211d9cef22e4ae20e6c8310152f05"
+          current=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          prefix="FRIDAY/src/friday/"
+          def tree(ref):
+              files={}
+              raw=subprocess.check_output(["git","ls-tree","-rz",ref,"--",prefix])
+              for row in raw.split(b"\0"):
+                  if not row:continue
+                  meta,path=row.split(b"\t",1);mode,kind,_=meta.split()
+                  assert mode in (b"100644",b"100755") and kind==b"blob"
+                  path=path.decode("utf-8");relative=path.removeprefix(prefix)
+                  assert relative and not relative.startswith("/") and ".." not in pathlib.PurePosixPath(relative).parts
+                  files[relative]=subprocess.check_output(["git","show",ref+":"+path])
+              return files
+          def sha(raw):return hashlib.sha256(raw).hexdigest()
+          def digest(files):
+              return sha(json.dumps(sorted((p,len(b),sha(b)) for p,b in files.items()),separators=(",",":"),ensure_ascii=False).encode())
+          old=tree(old_ref);new=tree(current)
+          assert len(old)==590 and sum(map(len,old.values()))==9462953
+          assert digest(old)=="f26d4ee84ff225613398b0516c366c8deb34db1f196ad89f4294c6801cab8ad8"
+          delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
+          assert delta=={"api/server.py","api/owner_read_session.py","agent/specialist_read_contracts.py","routing/specialist_semantic_planner.py","agent/specialist_result_reads.py"}
+          assert len(new)==590
+          out=pathlib.Path("owner-text-aggregate-package");out.mkdir()
+          def seal(name,files):
+              entries=[]
+              with zipfile.ZipFile(out/name,"w",zipfile.ZIP_DEFLATED) as z:
+                  for p,b in sorted(files.items()):
+                      info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
+                      z.writestr(info,b);entries.append({"path":p,"bytes":len(b),"sha256":sha(b)})
+              return {"archive_sha256":sha((out/name).read_bytes()),"tree_digest":digest(files),"bytes":sum(len(b) for b in files.values()),"file_count":len(files),"files":entries}
+          manifest={"schema":"friday-owner-text-aggregate-api-only.v1","source_commit":current,"active_api_preimage":old_ref,"paired_worker_compatibility_tests":["a9a46e356775f6784b92d56523758a222ec5f368","317325b62090f1c2f87d88b3471b4e772a750355"],"api_forward":seal("api-forward.zip",new),"api_rollback":seal("api-rollback.zip",old),"api_changed_paths":sorted(delta),"note":"Review only; existing explicit for1 evidence scope, no voice reuse, raw-key generic expansion, DB, credentials, action, UI or worker bundle. Existing strict demo evidence and sealed slot validation unchanged. Generic specialist failures have bounded content-free diagnostics; no retries. No live provider or trade."}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print(json.dumps({k:{x:v[x] for x in ("archive_sha256","tree_digest","bytes","file_count")} for k,v in manifest.items() if k in ("api_forward","api_rollback")},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: owner-text-aggregate-api-forward-rollback
+          path: owner-text-aggregate-package/
+          if-no-files-found: error

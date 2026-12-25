@@ -175,6 +175,33 @@ class ReadError(Exception):
     pass
 
 
+class RemoteReadError(ReadError):
+    """Transport-only diagnosis. Never carry upstream body, headers or URL."""
+    def __init__(self, status: int):
+        if status in (401, 403):
+            self.kind = "authorization_denied"
+            detail = "access was denied; verify the configured read credential and permission"
+        elif status == 404:
+            self.kind = "endpoint_not_found"
+            detail = "the configured read endpoint was not found; verify the deployed route and version"
+        elif status == 429:
+            self.kind = "rate_limited"
+            detail = "the service rate-limited this read; wait for its read allowance before trying again"
+        elif status == 503:
+            self.kind = "temporarily_unavailable"
+            detail = "the service reported this read unavailable; check its readiness before trying again"
+        elif 500 <= status <= 599:
+            self.kind = "service_error"
+            detail = "the service returned an error; check its stored-read readiness"
+        elif 300 <= status <= 399:
+            self.kind = "unexpected_redirect"
+            detail = "the configured endpoint redirected; verify its route, without following the redirect"
+        else:
+            self.kind = "request_rejected"
+            detail = "the service did not accept this read; verify its read contract"
+        super().__init__(f"HTTP {status}: {detail}")
+
+
 class PartialRead(ReadError):
     """Validated partial evidence; not confirmation of every requested field."""
     pass
@@ -213,7 +240,7 @@ async def _get_bytes(client: httpx.AsyncClient, base: str, endpoint: str, header
         async with client.stream("GET", base.rstrip("/") + endpoint, headers=headers, params=params) as response:
             status = response.status_code
             if status != 200:
-                raise ReadError(f"HTTP {status}")
+                raise RemoteReadError(status)
             data = bytearray()
             async for chunk in response.aiter_bytes():
                 data.extend(chunk)
@@ -1186,6 +1213,7 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     started = time.perf_counter()
     attempted = False
     partial = False
+    failure_kind = None
     if not allowed or peer not in _ENDPOINTS:
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.", "metadata": {"success": False, "fast_path": True, "read_only": True, "agent_id": peer, "specialist_result_confirmed": False}}
     if peer == "stratex" and stratex_stored_aggregate:
@@ -1248,10 +1276,25 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
         success = True
     except PartialRead as exc:
         answer, success, partial = str(exc), False, True
+        failure_kind = "partial_evidence"
+    except RemoteReadError as exc:
+        answer, success = f"Stored result unavailable: {exc}. No new task was dispatched.", False
+        failure_kind = exc.kind
+    except (asyncio.TimeoutError, httpx.TimeoutException):
+        answer, success = "Stored result unavailable: the read deadline elapsed; check service responsiveness before trying again. No new task was dispatched.", False
+        failure_kind = "read_timeout"
+    except httpx.TransportError:
+        answer, success = "Stored result unavailable: the configured service could not be reached reliably; check its connection before trying again. No new task was dispatched.", False
+        failure_kind = "transport_error"
     except ReadError as exc:
         answer, success = f"Stored result unavailable: {exc}. No new task was dispatched.", False
-    except Exception as exc:
-        answer, success = f"Stored result unavailable ({type(exc).__name__}). No new task was dispatched.", False
+        failure_kind = "read_unverified"
+    except (ValueError, TypeError, OverflowError):
+        answer, success = "Stored result unavailable: the response could not be validated against the read contract. No new task was dispatched.", False
+        failure_kind = "invalid_response"
+    except Exception:
+        answer, success = "Stored result unavailable: the read failed without a verified result. No new task was dispatched.", False
+        failure_kind = "read_failed"
     finally:
         _read_receipts.reset(token)
     if peer == "vyralx" and include_latest and not success and not partial:
@@ -1259,7 +1302,7 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     return {"reply": answer, "metadata": {"success": success, "fast_path": True, "read_only": True, "agent_id": peer,
             "specialist_result_confirmed": success, "partial_evidence": partial, "read_endpoint": read_endpoint,
             "read_endpoints": ([_ENDPOINTS[peer], "/api/analytics/channel-current"] + (["/api/analytics/publish-ledger"] if include_latest else [])) if peer == "vyralx" else [read_endpoint], "method": "GET",
-            "request_attempted": attempted, "http_receipts": receipts, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
+            "request_attempted": attempted, "read_failure_kind": failure_kind, "http_receipts": receipts, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
 
 
 async def reply_read_plan(fleet: Any, plan: dict[str, Any]) -> dict[str, Any]:

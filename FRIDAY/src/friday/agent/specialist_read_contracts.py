@@ -42,13 +42,20 @@ _CAPABILITIES = (
     ReadCapability("cortex.historical_counts", "cortex", "Read historical error/incident and total event counts for the prior 24 hours, and UTC-day cognitive-loop audit counts in the peer-authorized tenant scope. Current uptime, unresolved incidents, agent liveness, repairs and decision execution are unknown; no live probe.", cortex_history=True),
 )
 _BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
-# Only the signed voice ingress may opt in. Never exposed to a generic model plan.
-_VOICE_AGGREGATE = ReadCapability("stratex.stored_aggregate", "stratex",
-    "Stored daemon headline balance/equity with unknown currency, account scope, demo status and observation time; no attested wallet or live result.")
+# Only separately authenticated voice or explicit owner text evidence may opt in.
+# Generic/public catalogues never expose this sealed local receipt.
+_SEALED_AGGREGATE = ReadCapability("stratex.stored_aggregate", "stratex",
+    "Stored daemon headline aggregate balance/equity only, with unknown currency, account scope, demo status and actual observation time. Use only for unqualified or explicitly stored aggregate; not for wallet, positions, profit, live or attested demo requests. No new task or trade.")
 
 
-def discover_read_capabilities() -> list[dict[str, Any]]:
-    """Stable model-facing contracts: no URLs, secrets, or authority grants."""
+def _text_aggregate_allowed(requested: bool) -> bool:
+    from friday.api.owner_read_session import owner_text_read_authorized
+    return requested is True and owner_text_read_authorized.get() is True
+
+
+def discover_read_capabilities(*, allow_text_aggregate: bool = False) -> list[dict[str, Any]]:
+    """Stable model-facing contracts; a proof-scoped text catalogue is separate."""
+    capabilities = (_CAPABILITIES + (_SEALED_AGGREGATE,)) if _text_aggregate_allowed(allow_text_aggregate) else _CAPABILITIES
     return [
         {
             "capability_id": entry.capability_id,
@@ -62,7 +69,7 @@ def discover_read_capabilities() -> list[dict[str, Any]]:
                 "additionalProperties": False,
             },
         }
-        for entry in _CAPABILITIES
+        for entry in capabilities
     ]
 
 
@@ -76,8 +83,10 @@ class InvalidReadPlan(ValueError):
     pass
 
 
-def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False) -> tuple[ReadOperation, ...]:
+def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False, allow_text_aggregate: bool = False) -> tuple[ReadOperation, ...]:
     """Validate an entire untrusted proposal before executing even one read."""
+    if allow_voice_aggregate is True and allow_text_aggregate is True:
+        raise InvalidReadPlan("distinct read scopes cannot be combined")
     if not isinstance(plan, dict) or set(plan) != {"operations"}:
         raise InvalidReadPlan("invalid plan shape")
     operations = plan["operations"]
@@ -90,10 +99,12 @@ def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False) -> tup
             raise InvalidReadPlan("invalid operation shape")
         ident = raw["capability_id"]
         cap = _BY_ID.get(ident) if isinstance(ident, str) else None
-        if allow_voice_aggregate is True and ident == _VOICE_AGGREGATE.capability_id:
-            cap = _VOICE_AGGREGATE
+        if (allow_voice_aggregate is True or _text_aggregate_allowed(allow_text_aggregate)) and ident == _SEALED_AGGREGATE.capability_id:
+            cap = _SEALED_AGGREGATE
         if cap is None or cap.peer in seen_peers:
             raise InvalidReadPlan("unsupported or duplicate specialist operation")
+        if cap == _SEALED_AGGREGATE and _text_aggregate_allowed(allow_text_aggregate) and len(operations) != 1:
+            raise InvalidReadPlan("text aggregate requires one isolated read")
         args = raw["arguments"]
         if not isinstance(args, dict):
             raise InvalidReadPlan("arguments must be an object")
@@ -284,7 +295,42 @@ def validated_signed_voice_plan(request: str) -> dict[str, Any] | None:
             or re.search(r"\b(?:and|or)\b", clean, re.I)
             or not re.match(r"^\s*(?:(?:hey\s+)?friday[, ]+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:what(?:['’]s|\s+is)|tell|show|give|get|check|read|report)\b", clean, re.I)):
         return None
-    return {"operations":[{"capability_id":_VOICE_AGGREGATE.capability_id,"arguments":{}}]}
+    return {"operations":[{"capability_id":_SEALED_AGGREGATE.capability_id,"arguments":{}}]}
+
+
+# Explicit evidence constraints only. These veto an incompatible model proposal;
+# they never select the aggregate or infer an unnamed specialist. The typed
+# reader always labels all unverified dimensions, independent of the planner.
+_TEXT_AGGREGATE_EXCLUDED_SCOPE = re.compile(
+    r"\b(?:demo|paper|live|real|wallet|available|usdt|usd|inr|eur|currency|"
+    r"profit|pnl|p&l|loss|positions?|orders?|fills?|fees?|venue|account|"
+    r"reconciliation|reconciled|history|historical|previous|yesterday|"
+    r"leverage|margin|drawdown|remember|forget|memory|correct|goal)\b|[$₹€£]|"
+    r"డెమో|పేపర్|లైవ్|వాలెట్|లాభం|లాభాలు|నష్టం|పొజిషన్|కరెన్సీ|ఖాతా|నిన్న|చరిత్ర",
+    re.I,
+)
+
+
+def text_aggregate_scope_compatible(request: str, plan: Any) -> bool:
+    """Conservatively reject incompatible/mixed evidence, never route by phrase."""
+    try:
+        ops = validate_read_plan(plan, allow_text_aggregate=True)
+    except InvalidReadPlan:
+        return False
+    selected = any(op.capability == _SEALED_AGGREGATE for op in ops)
+    if not selected:
+        return True
+    if len(ops) != 1 or not _text_aggregate_allowed(True):
+        return False
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return False
+    if readers._NO_CALL.search(request):
+        return False
+    clean = readers._read_only_clauses(request)
+    return not any(pattern.search(clean) for pattern in (
+        _TEXT_AGGREGATE_EXCLUDED_SCOPE, readers._WRITE_TERMS, readers._SECRET_INTENT,
+        readers._SECRET_LITERAL, readers._NO_CALL,
+    ))
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:
@@ -294,7 +340,7 @@ def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, 
     separately verify the response body. Partial evidence needs at least one
     successful known read, never an unrelated or mutating receipt.
     """
-    if cap == _VOICE_AGGREGATE:
+    if cap == _SEALED_AGGREGATE:
         from friday.api.stratex_aggregate_receipt import verify_cached_stratex_aggregate_witness
         verified = (meta.get("source_receipt_verified") is True
                     and meta.get("method") == "LOCAL_READ"
@@ -339,6 +385,7 @@ def _rejected() -> dict[str, Any]:
 
 async def execute_discovered_read_plan(
     fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool, allow_voice_aggregate: bool = False,
+    allow_text_aggregate: bool = False,
 ) -> dict[str, Any]:
     """Execute typed existing-result reads, not a model-selected action.
 
@@ -349,7 +396,8 @@ async def execute_discovered_read_plan(
     if owner_read_authorized is not True:
         return _rejected()
     try:
-        operations = validate_read_plan(proposed_plan, allow_voice_aggregate=allow_voice_aggregate)
+        operations = validate_read_plan(proposed_plan, allow_voice_aggregate=allow_voice_aggregate,
+                                        allow_text_aggregate=allow_text_aggregate)
     except InvalidReadPlan:
         return _rejected()
 
@@ -359,7 +407,7 @@ async def execute_discovered_read_plan(
             return await readers.reply_single_read(
                 fleet, cap.peer, True, query=op.query, include_latest=cap.include_latest,
                 **({"cortex_history": True} if cap.cortex_history else {}),
-                **({"stratex_stored_aggregate": True} if cap == _VOICE_AGGREGATE else {}),
+                **({"stratex_stored_aggregate": True} if cap == _SEALED_AGGREGATE else {}),
             )
         except Exception:
             # One unavailable specialist must not fabricate or erase another.
@@ -387,7 +435,7 @@ async def execute_discovered_read_plan(
             partial = partial and any_receipt and not confirmed
             if (meta.get("success") is True or meta.get("specialist_result_confirmed") is True or meta.get("partial_evidence") is True) and not (confirmed or partial):
                 result = {**result, "reply": ("Stored result unavailable: required sealed receipt provenance not verified. No new task was dispatched."
-                                               if caps[ident] == _VOICE_AGGREGATE else
+                                               if caps[ident] == _SEALED_AGGREGATE else
                                                "Stored result unavailable: required GET provenance not verified. No new task was dispatched.")}
             results[ident] = {
                 "confirmed": confirmed,
@@ -395,7 +443,7 @@ async def execute_discovered_read_plan(
                 "http_receipts": meta.get("http_receipts", []),
                 "read_endpoints": meta.get("read_endpoints", []),
                 "request_attempted": meta.get("request_attempted") is True,
-                **({"method": "LOCAL_READ", "source_receipt_verified": confirmed} if caps[ident] == _VOICE_AGGREGATE else {}),
+                **({"method": "LOCAL_READ", "source_receipt_verified": confirmed} if caps[ident] == _SEALED_AGGREGATE else {}),
                 "automatic_retry": False,
             }
             lines.append(f"**{ident}**: {result['reply']}")
