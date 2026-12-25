@@ -75,3 +75,10 @@ def test_m16_exact_dict_record_required():
         pass
     r = attribute_evidence(Hostile(evidence_id="e1", declared_producer="p", event_writer="w"), {"p": ["w"]})
     assert r["verified"] is False
+
+
+def test_m16_exact_str_producer_required():
+    class Hostile(str):
+        pass
+    r = attribute_evidence({"evidence_id": "e1", "declared_producer": Hostile("p"), "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
