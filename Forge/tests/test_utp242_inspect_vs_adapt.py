@@ -71,3 +71,9 @@ def test_whitespace_id_and_string_bools_denied():
 def test_m16_reference_truthy():
     from app.selfrepair.inspect_vs_adapt import adapt_utility
     assert adapt_utility({"utility_id":"u","owned":True,"adapt_authorized":True,"license":"MIT","reference_only":"false"},artifact_text="x")["adapted"] is False
+
+
+def test_m16_reference_only_truthy_stays_read_only():
+    card = {"utility_id": "u", "owned": True, "adapt_authorized": True,
+            "license": "MIT", "reference_only": "yes"}
+    assert adapt_utility(card, artifact_text="x")["adapted"] is False
