@@ -115,3 +115,10 @@ def test_m16_padded_consumer_rejected():
 def test_m16_padded_retrieve_rejected():
     r = CitedResearchRouter()
     assert r.retrieve(" c ") == []
+
+
+def test_m16_credential_payload_dropped():
+    r = CitedResearchRouter()
+    r.subscribe("c", ["t"])
+    r.ingest({"event_id": "e", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": {"note": "token-abc"}})
+    assert r.retrieve("c")[0]["payload"]["note"] is None
