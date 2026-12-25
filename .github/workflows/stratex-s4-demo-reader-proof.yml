@@ -1,0 +1,78 @@
+name: Stratex S4 exact-base additive demo snapshot reader proof
+on:
+  push:
+    branches: [dot/stratex-s4-read-only-demo-route-20261225]
+permissions:
+  contents: read
+jobs:
+  native-read-only-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact live clean source and minimal additive change
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "7a602beec1eebfa4dede4a8bf856396aa232e6e0"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/stratex-s4-demo-reader-proof.yml' 'Stratex/api/friday_supervision.py' 'Stratex/api/demo_snapshot.py' 'Stratex/demo_risk_evidence.py' 'Stratex/tests/test_s4_demo_snapshot_read_only.py' | sort)"
+          test "$(git rev-parse HEAD^:Stratex/api/friday_supervision.py)" = "e685784032150a8689f0dfc07e6420b584750c6b"
+          test "$(git hash-object Stratex/api/demo_snapshot.py)" = "2a9f4c0cebbcc19164816b00a15c8c4226b9a8db"
+          test "$(git hash-object Stratex/demo_risk_evidence.py)" = "1b41cbbd068db67977d7682b438213818269c0b6"
+          test "$(git hash-object Stratex/daemon_book.py)" = "83128d11b4798bfce7a21cb7351c7ca9c2a7d7a9"
+          test "$(git hash-object Stratex/atomic_io.py)" = "2403d84d68c078a0ddceea0807e7f39527e098f2"
+          test "$(git hash-object Stratex/measurement/fill_ledger.py)" = "0009e2003fd837dd2fe5bb93ac2f07e115a004d2"
+          test "$(git hash-object Stratex/security_hardening.py)" = "51c401f84f849612e49a8da9fde84b05a8d5054d"
+          test "$(git hash-object Stratex/config.py)" = "7ffaaa1032639ea7796e6607eb628941f27b20b2"
+      - name: Install existing Stratex native test dependencies
+        working-directory: Stratex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio fastapi pytest-socket
+      - name: Mounted Flask route, exact live-base heartbeat fixture, no network
+        working-directory: Stratex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_s4_demo_snapshot_read_only.py
+      - name: Seal exact additive reader candidate and rollback preimage, no daemon
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,subprocess,zipfile
+          from pathlib import Path
+          prior="7a602beec1eebfa4dede4a8bf856396aa232e6e0"
+          candidate=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          root="Stratex/"
+          paths=["api/friday_supervision.py","api/demo_snapshot.py","demo_risk_evidence.py"]
+          out=Path(os.environ["RUNNER_TEMP"])/"stratex-s4-read-only-route-review";out.mkdir()
+          def h(b):return hashlib.sha256(b).hexdigest()
+          def pack(name,rev,paths):
+              receipt={};archive=out/name
+              with zipfile.ZipFile(archive,"x",compression=zipfile.ZIP_DEFLATED) as z:
+                  for p in paths:
+                      blob=subprocess.check_output(["git","rev-parse",rev+":"+root+p],text=True).strip()
+                      data=subprocess.check_output(["git","show",rev+":"+root+p])
+                      assert hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()==blob
+                      info=zipfile.ZipInfo(p,(1980,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
+                      z.writestr(info,data);receipt[p]={"bytes":len(data),"sha256":h(data),"git_blob_sha1":blob,"mode":"100644"}
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None and set(z.namelist())==set(paths)
+                  for p in paths:assert h(z.read(p))==receipt[p]["sha256"]
+              return {"revision":rev,"archive":name,"archive_sha256":h(archive.read_bytes()),"files":receipt}
+          for p in paths[1:]:
+              assert subprocess.run(["git","cat-file","-e",prior+":"+root+p],capture_output=True).returncode!=0
+          m={"schema":"stratex-s4-additive-read-only-demo-route/v1","candidate":pack("reader-candidate.zip",candidate,paths),"rollback":pack("reader-preimage.zip",prior,paths[:1]),"rollback_new_paths_absent":paths[1:],"daemon_dashboard_write_forbidden":True,"live_deployment_authorized":False,"current_daemon_attestation":"absent_at_last_observation","scope":"authenticated local stored demo wallet/count evidence only, no equity/P&L/order/venue request","install_constraint":"Preserve actual S4 dirty dashboard/daemon and running trading service; review only. No synthetic evidence; unavailable remains 503/null."}
+          (out/"release-plan.json").write_text(json.dumps(m,sort_keys=True,indent=2)+"\n")
+          PY
+          sha256sum "$RUNNER_TEMP/stratex-s4-read-only-route-review/"*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stratex-s4-read-only-route-review
+          path: ${{ runner.temp }}/stratex-s4-read-only-route-review/
+          if-no-files-found: error
+          retention-days: 7
