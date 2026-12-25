@@ -108,3 +108,8 @@ def test_malformed_providers_shape_typed_not_raise():
         receipt = route("prompt", providers=bad, deadline_seconds=5)
         assert receipt["complete"] is False, bad
         assert receipt["error_code"] == "invalid_request", bad
+
+
+def test_m16_blank_prompt():
+    from app.providers.routing_receipt import route,FakeProvider
+    assert route(" ",providers=[FakeProvider("p","m","a")],deadline_seconds=1)["status"]=="invalid_request"
