@@ -94,3 +94,7 @@ def test_m16_aliasing_verbatim_and_conflict_replay():
 def test_m16_secret_text_not_promoted():
     bad = dict(ELIGIBLE, lesson_id="sec1", text="api_key=abc123")
     assert LessonPromotionScheduler().sweep([bad])[0]["status"] == "not_promoted"
+
+
+def test_m16_exact_candidate_and_padded_text():
+    assert LessonPromotionScheduler().sweep([{**ELIGIBLE, "text": " padded "}])[0]["status"] == "not_promoted"
