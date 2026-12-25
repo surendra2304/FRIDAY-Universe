@@ -50,3 +50,9 @@ def test_scan_local_files_missing_is_unavailable(tmp_path):
 def test_m16_blank_marker():
     from sentinel.security.synthetic_secret import classify_change_range
     assert classify_change_range([]," ")["status"]=="invalid_input"
+
+
+def test_m16_scan_local_files_none_paths_invalid():
+    for bad in (None, "x.txt", 123):
+        rep = scan_local_files(bad, MARKER)
+        assert rep["status"] == "invalid_input" and rep["clean"] is False
