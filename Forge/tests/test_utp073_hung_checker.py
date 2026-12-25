@@ -88,3 +88,14 @@ def test_m16_result_redacted_and_battery_bound():
     assert battery_verdict([{"status": "passed", "passed": True, "executed": True}])["verified"] is False
     assert battery_verdict([out])["verified"] is True
     assert battery_verdict([out] * 200000)["verified"] is False
+
+
+def test_m16_credential_screen_and_replay_dedupe():
+    async def leaky():
+        return {"passed": True, "note": "hunter2-password-value"}
+    out = asyncio.run(run_checker_with_deadline(leaky, stage="s", deadline_seconds=1.0))
+    assert "hunter2" not in str(out)
+    assert battery_verdict([out, out])["verified"] is False
+    assert battery_verdict(iter([out]))["verified"] is True
+    bad = asyncio.run(run_checker_with_deadline(leaky, stage="SECRET-VALUE", deadline_seconds=1.0))
+    assert bad["status"] == "invalid" and bad["stage"] is None
