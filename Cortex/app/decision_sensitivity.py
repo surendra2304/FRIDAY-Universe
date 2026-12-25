@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import sys
+import unicodedata
 from typing import Any, Mapping
 
 _MAX_NAME = 128
@@ -52,6 +53,8 @@ def _clean_name(value):
     cleaned = value.strip()
     if not cleaned or len(cleaned) > _MAX_NAME:
         raise ValueError("invalid name")
+    if any(unicodedata.category(c).startswith("C") for c in cleaned):
+        raise ValueError("invalid name")
     try:
         cleaned.encode("utf-8")
     except UnicodeEncodeError:
@@ -62,11 +65,21 @@ def _clean_name(value):
 def _materialize(mapping):
     if not isinstance(mapping, Mapping):
         raise ValueError("mapping required")
+    items = []
+    too_large = False
     try:
-        items = list(mapping.items())
-    except Exception:
+        for item in mapping.items():
+            items.append(item)
+            if len(items) > _MAX_ITEMS:
+                too_large = True
+                break
+    except (KeyboardInterrupt, SystemExit, GeneratorExit):
+        raise
+    except BaseException:
+        # Hostile items() errors (incl. non-interrupt BaseException)
+        # become typed, without echoing secret text.
         raise ValueError("invalid mapping") from None
-    if not items or len(items) > _MAX_ITEMS:
+    if too_large or not items:
         raise ValueError("invalid mapping size")
     return items
 
