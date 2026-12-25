@@ -72,19 +72,26 @@ class CurrentCallEnd:
         self.uncertain = False
         self.revoke_private = revoke_private
         self.scheduled = None
+        self.final_authority = None
 
-    def _scope_valid(self, session: Any) -> bool:
+    def _scope_participant(self, session: Any):
         if session is None or session is not self.current_session():
-            return False
+            return None
         if self.job.room is not self.room or getattr(self.room, "name", None) != self.room_name:
-            return False
+            return None
         if not isinstance(self.room_name, str) or not self.room_name.startswith("friday-"):
-            return False
+            return None
         suffix = self.room_name.removeprefix("friday-")
         if not suffix or len(suffix) > 32 or not all(c.isalnum() or c == "-" for c in suffix):
-            return False
+            return None
         participants = list(self.room.remote_participants.values())
-        return len(participants) == 1 and getattr(participants[0], "identity", None) == f"owner-{suffix}"
+        if len(participants) != 1:
+            return None
+        participant = participants[0]
+        identity, sid = getattr(participant, "identity", None), getattr(participant, "sid", None)
+        if identity != f"owner-{suffix}" or not isinstance(sid, str) or not sid:
+            return None
+        return identity, sid
 
     def _matching_turn(self, request: str, session: Any) -> tuple[str, int, float] | None:
         if not isinstance(request, str) or not request or len(request) > 400:
@@ -100,14 +107,24 @@ class CurrentCallEnd:
             return None
         return text, seq, stamp
 
+    def capture_final(self, session: Any, request: str) -> bool:
+        """Capture sole actual participant identity *and SID* on the positive final."""
+        self.final_authority = None
+        try:
+            observed = self._matching_turn(request, session)
+            participant = self._scope_participant(session)
+            if observed is None or participant is None:
+                return False
+            self.final_authority = (observed, participant)
+            return True
+        except Exception:
+            return False
+
     def observe_final(self, session: Any, request: str) -> None:
         """A provider tool may arrive before its transcript final; never require it."""
-        if self.closed or self.pending or self.uncertain or not is_clear_call_end(request):
+        if self.closed or self.uncertain or not self.capture_final(session, request):
             return
-        try:
-            if self._matching_turn(request, session) is None or not self._scope_valid(session):
-                return
-        except Exception:
+        if self.pending:
             return
         if self.scheduled is not None and not self.scheduled.done():
             return
@@ -121,7 +138,9 @@ class CurrentCallEnd:
 
     def _still_valid(self, session, request, observed):
         try:
-            return self._scope_valid(session) and self._matching_turn(request, session) == observed
+            participant = self._scope_participant(session)
+            return (participant is not None and self._matching_turn(request, session) == observed
+                    and self.final_authority == (observed, participant))
         except Exception:
             return False
 
@@ -167,7 +186,7 @@ class CurrentCallEnd:
             return "The previous close was not confirmed; do not retry automatically."
         try:
             observed = self._matching_turn(request, session)
-            valid = observed is not None and self._scope_valid(session)
+            valid = observed is not None and self._still_valid(session, request, observed)
         except Exception:
             valid = False
         if not valid:

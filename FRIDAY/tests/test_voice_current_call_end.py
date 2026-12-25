@@ -10,7 +10,7 @@ from friday.voice.call_control import CurrentCallEnd, make_end_current_call_tool
 class Job:
     def __init__(self):
         self.room = SimpleNamespace(name="friday-12345678", remote_participants={
-            "owner-12345678": SimpleNamespace(identity="owner-12345678"),
+            "owner-12345678": SimpleNamespace(identity="owner-12345678",sid="PA_fixture"),
         })
         self.deleted = 0
         self.fail = False
@@ -44,6 +44,7 @@ def fixture():
     job, session = Job(), object()
     state = {"turn": ("That's all, see you later.", 1, 50.0, session), "session": session}
     controller = CurrentCallEnd(job, lambda: state["session"], lambda: state["turn"], clock=lambda: 51.0)
+    assert controller.capture_final(session, state["turn"][0])
     return job, session, state, controller
 
 
@@ -53,6 +54,7 @@ async def test_semantic_tool_current_request_farewell_then_delete_once(fixture, 
     job, session, state, ctl = fixture
     state["turn"] = (utterance, 1, 50.0, session)
     ctx = Context(session)
+    assert ctl.capture_final(session,utterance)
     assert await ctl.end(ctx, utterance) == "Current voice room was closed."
     assert ctx.played == job.deleted == 1
     assert ctl.closed
@@ -86,6 +88,7 @@ async def test_unverified_turn_or_room_is_rejected(fixture, case):
 async def test_changed_turn_during_farewell_prevents_disconnect(fixture):
     job, session, state, ctl = fixture
     original = state["turn"][0]
+    assert ctl.capture_final(session,original)
     ctx = Context(session, lambda: state.update(turn=("Wait, one more thing", 2, 50.5, session)))
     assert "changed" in await ctl.end(ctx, original)
     assert job.deleted == 0
@@ -96,6 +99,7 @@ async def test_failed_delete_is_not_success_or_automatically_retried(fixture):
     job, session, state, ctl = fixture
     job.fail = True
     request = state["turn"][0]
+    assert ctl.capture_final(session,request)
     assert "not confirmed" in await ctl.end(Context(session), request)
     assert not ctl.closed and ctl.uncertain
     assert "not confirmed" in await ctl.end(Context(session), request)
@@ -120,6 +124,7 @@ async def test_rebuilt_session_cannot_reuse_recent_old_session_final(fixture):
     assert "Call not ended" in await ctl.end(ctx, request)
     assert ctx.played == job.deleted == 0
     state["turn"] = (request, 2, 50.5, new_session)
+    assert ctl.capture_final(new_session,request)
     assert await ctl.end(ctx, request) == "Current voice room was closed."
     assert ctx.played == job.deleted == 1
 
@@ -180,6 +185,7 @@ async def test_acknowledgement_must_be_actual_sdk_response(fixture):
         return None
     job.api.room.delete_room=swallowed
     utterance=state["turn"][0]
+    assert ctl.capture_final(session,utterance)
     assert "not confirmed" in await ctl.end(Context(session),utterance)
     assert ctl.uncertain and not ctl.closed and job.deleted==1
     ctl.observe_final(session,utterance)
@@ -191,13 +197,14 @@ async def test_private_room_current_binding_revoke_then_ack(fixture):
     job,session,state,_=fixture
     job.room.name="friday-owner-"+"a"*26
     peer="owner-owner-"+"a"*26
-    job.room.remote_participants={peer:SimpleNamespace(identity=peer)}
+    job.room.remote_participants={peer:SimpleNamespace(identity=peer,sid="PA_fixture")}
     called=[]
     async def revoke(current):
         assert current is session and job.deleted==0
         called.append(True)
         return True
     ctl=CurrentCallEnd(job,lambda:session,lambda:state["turn"],clock=lambda:51.0,revoke_private=revoke)
+    assert ctl.capture_final(session,state["turn"][0])
     assert await ctl.end(Context(session),state["turn"][0])=="Current voice room was closed."
     assert called==[True] and job.deleted==1
 
@@ -207,5 +214,28 @@ async def test_private_revoke_uncertain_does_not_trap_user_in_call(fixture):
     job,session,state,_=fixture
     async def failed(_): return False
     ctl=CurrentCallEnd(job,lambda:session,lambda:state["turn"],clock=lambda:51.0,revoke_private=failed)
+    assert ctl.capture_final(session,state["turn"][0])
     reply=await ctl.end(Context(session),state["turn"][0])
     assert "revocation was not confirmed" in reply and ctl.closed and job.deleted==1
+
+
+@pytest.mark.asyncio
+async def test_same_identity_replacement_sid_cannot_inherit_old_final(fixture):
+    job,session,state,ctl=fixture
+    request=state["turn"][0]
+    assert ctl.capture_final(session,request)
+    peer=next(iter(job.room.remote_participants.values()))
+    peer.sid="PA_replacement"
+    assert "not verified" in await ctl.end(Context(session),request)
+    assert job.deleted==0
+
+
+@pytest.mark.asyncio
+async def test_sid_change_during_playout_prevents_actual_delete(fixture):
+    job,session,state,ctl=fixture
+    request=state["turn"][0]
+    assert ctl.capture_final(session,request)
+    peer=next(iter(job.room.remote_participants.values()))
+    ctx=Context(session,lambda:setattr(peer,"sid","PA_replacement"))
+    assert "changed" in await ctl.end(ctx,request)
+    assert job.deleted==0
