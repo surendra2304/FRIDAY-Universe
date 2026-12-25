@@ -134,3 +134,14 @@ def test_m16_forged_no_current_and_temporal():
     store2._last_persisted_at = "2026-12-24T09:00:00Z"
     with pytest.raises(ValueError):
         store2.freshness()
+
+
+def test_m16_delivered_before_persisted_rejected():
+    import pytest
+    store = FreshnessStore()
+    store._current = {"source": "src", "source_observed_at": "2026-12-24T05:00:00Z",
+                      "authoring_revision": "r"}
+    store._last_persisted_at = "2026-12-24T06:00:00Z"
+    store._last_delivered_at = "2026-12-24T05:30:00Z"
+    with pytest.raises(ValueError):
+        store.freshness()
