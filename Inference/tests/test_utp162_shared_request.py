@@ -41,3 +41,9 @@ def test_retry_clean_call_completes():
     outcome = pool.finish("k")
     assert outcome["status"] == "completed"
     assert outcome["delivered_to"] == ["A"] and len(calls) == 1
+
+
+def test_m16_blank_caller():
+    from app.shared_request import SharedRequest
+    r=SharedRequest(lambda: 1); r.join("  "); r.join("ann")
+    assert r.complete()["delivered_to"]==["ann"]
