@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 import unicodedata
 from dataclasses import replace
@@ -123,8 +124,17 @@ class HardenedGateway:
         # A caller-set limit passes through unchanged; an unset limit is
         # replaced by the configured default and reported, never silently
         # invented downstream.
-        if type(request.model) is str and request.model.strip() != request.model:
-            request = replace(request, model=request.model.strip())
+        if type(request.model) is not str:
+            raise ValueError("model must be text")
+        cleaned_model = unicodedata.normalize("NFKC", request.model).strip()
+        if not cleaned_model or len(cleaned_model) > 512 or any(
+                unicodedata.category(ch).startswith("C") for ch in cleaned_model):
+            raise ValueError("model invalid")
+        try:
+            cleaned_model.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("model invalid") from None
+        request = replace(request, model=cleaned_model)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")
         if request.max_tokens is None:
@@ -138,7 +148,7 @@ class HardenedGateway:
                 tenant=request.tenant_id,
                 max_tokens=request.max_tokens,
             )
-        elif isinstance(request.max_tokens, bool) or not isinstance(request.max_tokens, int) or request.max_tokens <= 0:
+        elif type(request.max_tokens) is not int or not 0 < request.max_tokens <= 1000000:
             raise ValueError("max_tokens must be a positive integer")
         self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
 
@@ -176,6 +186,26 @@ class HardenedGateway:
                     model = _clean_identity(cached_fields.get("model"))
                     if provider is None or model is None or model != request.model:
                         raise ValueError("cached entry missing serving provenance")
+                    text = cached_fields.get("text")
+                    if type(text) is not str or len(text) > 1000000:
+                        raise ValueError("cached text invalid")
+                    try:
+                        text.encode("utf-8")
+                    except UnicodeEncodeError:
+                        raise ValueError("cached text invalid") from None
+                    usage = cached_fields.get("usage")
+                    if usage is not None and (type(usage) is not dict or any(
+                            type(k) is not str or type(v) not in (int, float)
+                            or not math.isfinite(v) or v < 0
+                            for k, v in usage.items())):
+                        raise ValueError("cached usage invalid")
+                    cost = cached_fields.get("cost_usd", cached_fields.get("cost"))
+                    if cost is not None and (type(cost) not in (int, float)
+                            or not math.isfinite(cost) or cost < 0):
+                        raise ValueError("cached cost invalid")
+                    finish = cached_fields.get("finish_reason")
+                    if finish is not None and _clean_identity(finish) is None:
+                        raise ValueError("cached finish_reason invalid")
                     cached_fields["provider"] = provider
                     cached_fields["model"] = model
                     cached_fields["cached"] = True
