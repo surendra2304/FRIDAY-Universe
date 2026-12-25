@@ -122,12 +122,21 @@ def test_legacy_direct_command_does_not_read_owner_memory(harness):
 
 
 @pytest.mark.parametrize("headers",["scoped","raw"])
-def test_owner_natural_language_read_without_specialist_name_uses_typed_model(harness,headers):
+def test_owner_natural_language_financial_read_respects_scoped_versus_raw_authority(harness,headers):
     h=harness;h.model.disposition="read"
     auth=scoped_headers() if headers=="scoped" else {"x-friday-api-key":SECRET}
     r=h.client.post("/api/chat",headers=auth,json={"message":"How many positions are currently open?"})
     assert r.status_code==200,r.text
     body=r.json()
+    if headers=="scoped":
+        assert body["metadata"]["semantic_disposition"]=="clarify"
+        assert body["metadata"]["action_authorized"] is False
+        assert h.calls["peer"]==[]
+        r=h.client.post("/api/chat",headers=auth,json={"message":"How many Stratex demo positions are currently open?"})
+        assert r.status_code==200,r.text
+        body=r.json()
+    # The legacy full-key owner path remains unchanged. Scoped evidence
+    # authority requires the explicit supported Stratex demo source.
     assert body["metadata"]["semantic_disposition"]=="read"
     assert body["metadata"]["action_authorized"] is False
     assert "HTTP 404" in body["reply"]

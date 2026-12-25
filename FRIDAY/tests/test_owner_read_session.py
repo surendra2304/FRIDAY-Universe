@@ -113,8 +113,16 @@ def test_actual_owner_text_chat_partial_evidence_and_malformed_plan():
          patch.object(server, "fleet_client", fleet), \
          patch.object(specialist_result_reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handler), **kw)):
         body = _mint(client).json()
+        # A scoped private evidence turn may not substitute a demo wallet
+        # for an unspecified current Stratex balance, even in a mixed plan.
+        wrong = client.post("/api/chat", headers=_headers(body),
+                            json={"message":"What is the current Stratex balance, and which models are in Inference?"})
+        assert wrong.status_code==200 and wrong.json()["metadata"]["semantic_disposition"]=="clarify"
+        assert calls==[]
+        # Explicit typed demo evidence and independently named catalogue
+        # preserve the existing partial-success/provenance semantics.
         r = client.post("/api/chat", headers=_headers(body),
-                        json={"message":"What is the current Stratex balance, and which models are in Inference?"})
+                        json={"message":"What is the current Stratex demo balance; which configured models are in Inference?"})
         assert r.status_code == 200, r.text
         result = r.json()
         assert result["metadata"]["semantic_disposition"] == "read", result

@@ -574,6 +574,7 @@ def test_signed_voice_negative_and_unbound_quoted_scope_before_model(message,ide
     ("Can I know my Stratex stored balance?",AGG),
     ("Hey FRIDAY! Could you tell me the Stratex balance?",AGG),
     ("Read-only: show Stratex balance.",AGG),
+    ("Stratex balance entha?",AGG),
     ("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",AGG),
     ("స్ట్రాటెక్స్ వద్ద ఎంత డబ్బు ఉంది?",AGG),
     ("Stratex Binance Futures USDT demo wallet balance?",DEMO),
