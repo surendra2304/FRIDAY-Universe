@@ -79,7 +79,13 @@ AGENT_MAP = {
     "friday-bridge": (2, "friday-bridge.service")
 }
 
-mcp = FastMCP("FRIDAY-Cloud-Engineering-Bridge", host="0.0.0.0", port=8011)
+# Sessions: the bridge is called mostly by one-shot CLI clients, each opening a
+# new MCP session. The SDK default session_idle_timeout is 1800 s, so sessions
+# piled up (495 created in 10 min on 2026-12-25 00:47 IST), pushed the process
+# over MemoryHigh=350M and stalled the public gateway 00:23-00:37 IST. 300 s is
+# safe for live calls: the idle timer only starts when no request is in flight.
+mcp = FastMCP("FRIDAY-Cloud-Engineering-Bridge", host="0.0.0.0", port=8011,
+              session_idle_timeout=300)
 
 # Disable transport security DNS rebinding blocks for public reverse proxying
 mcp.settings.transport_security = TransportSecuritySettings(
