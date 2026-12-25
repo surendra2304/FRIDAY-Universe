@@ -454,9 +454,11 @@ class SynthesizerAgent(BaseAgent):
                         or 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
                     conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         excerpt_findings.append(
@@ -500,9 +502,12 @@ class SynthesizerAgent(BaseAgent):
                         c.get("confidence", 0.85) if isinstance(c, dict) else 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
+                    conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         grounded_findings.append(
                             {
@@ -685,7 +690,7 @@ class SynthesizerAgent(BaseAgent):
         result_findings = [
             DraftFinding(
                 statement=gf.get("statement") or gf.get("conclusion") or "",
-                confidence=max(0.05, min(0.95, float(gf.get("confidence", 0.8) or 0.8))),
+                confidence=(lambda v: max(0.05, min(0.95, v)) if type(v) in (int, float) and math.isfinite(float(v)) else 0.05)(gf.get("confidence", 0.8)),
                 confidence_label=gf.get("confidence_label") or "Moderate",
                 claim_ids=_normalize_claim_ids(gf.get("claim_ids")),
             )
