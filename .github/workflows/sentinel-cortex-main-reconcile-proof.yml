@@ -12,14 +12,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Cortex source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "d647c2bff411687a22ac546047b8d2e3c48be026"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/agent_budgets.py)" = "40c9240502685e823c46720394ccefd435c8e9cc"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/friday_router.py)" = "ec8d43e177e055619dfbc7a97826633ba9d81449"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/main.py)" = "a4da0e6e0256d41d9f6c58461ffe8c19c9e2aedb"
@@ -39,7 +40,7 @@ jobs:
           test "$(git hash-object Cortex/tests/unit/test_act_and_learn_layers.py)" = "5807bbd979865f6e9042b308fc9838c1d72ca5f7"
           test "$(git hash-object Cortex/tests/unit/test_cor014_unconfigured_probe.py)" = "59de6d6164ee13ba0aef41680fccc3559e9b5a75"
           test "$(git hash-object Cortex/tests/unit/test_e2e_tier1.py)" = "665dff2af22f5d62e76669676320b41b9b960390"
-          test "$(git hash-object Cortex/tests/unit/test_friday_integration.py)" = "21766ae6e545d329a6defc272b6f0c386f0d3683"
+          test "$(git hash-object Cortex/tests/unit/test_friday_integration.py)" = "2fd746eaf4f87d2203217926347f1c555765b779"
           test "$(git hash-object Cortex/tests/unit/test_ig2_cor_agent_budgets.py)" = "27ea1f4d440498e9be699117fb65abe5ca1fe856"
           test "$(git hash-object Cortex/tests/unit/test_property_registry_provenance.py)" = "fea8d4fe08273df9f1cb12f39eb1fe25a2df4c36"
           test "$(git hash-object Cortex/tests/unit/test_webhook_receipt_evidence.py)" = "76ed2b6c83b8f346fc9e5d2345c34872c32f16cc"
@@ -62,14 +63,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Sentinel source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "d647c2bff411687a22ac546047b8d2e3c48be026"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "24ca61fec2a40e098490e8a7624baf5e0b534fc7"
           test "$(git hash-object Sentinel/sentinel/apps/api/main.py)" = "339c3c62420dd78ea297aabf1104e3d6201e69bb"
           test "$(git hash-object Sentinel/sentinel/storage/repositories/in_memory.py)" = "e2bd8e0d2649c5b47736c8d6eaba55ea85800a1f"

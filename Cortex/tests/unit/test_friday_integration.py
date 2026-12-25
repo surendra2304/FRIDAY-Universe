@@ -926,7 +926,10 @@ def test_friday_incident_storage_failure_is_not_an_empty_success(monkeypatch, ca
     try:
         response = _client_with_auth_and_db(mock_db).get("/v1/friday/incidents")
         assert response.status_code == 503
-        assert response.json() == {"detail": "Historical incident evidence is temporarily unavailable."}
+        message = "Historical incident evidence is temporarily unavailable."
+        assert response.json() == {
+            "detail": message, "error": "HTTP_503", "message": message, "success": False,
+        }
         assert "synthetic sensitive driver detail" not in caplog.text
     finally:
         app.dependency_overrides.clear()
