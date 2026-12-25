@@ -19,3 +19,6 @@ jobs:
       - run: PYTHONPATH=FRIDAY/src python -m pytest --noconftest --disable-socket --allow-unix-socket -q FRIDAY/tests/test_synthesia_pilot.py
 
       - run: node --test FRIDAY/pilot/synthesia/pilot.test.cjs
+      - run: |
+          npm install --prefix /tmp/friday-avatar-browser livekit-client@2.15.0 --ignore-scripts
+          test -s /tmp/friday-avatar-browser/node_modules/livekit-client/dist/livekit-client.umd.min.js
