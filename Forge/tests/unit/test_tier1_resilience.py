@@ -873,13 +873,13 @@ def test_probe_acquire_failure_skip_logged_and_counted(monkeypatch, caplog):
 
 @pytest.mark.asyncio
 async def test_late_sync_thread_cannot_overwrite_newer_success(monkeypatch):
-    """Muse 3 NEEDS WORK: timed-out run's late thread stays stale."""
+    """Muse 3 NEEDS WORK: real sequence, timed-out run then newer run."""
     import asyncio as _asyncio
     import time as _time
 
     from app.api import health as health_module
 
-    monkeypatch.setattr(health_module, "HEALTH_PROBE_WAIT_SECONDS", 0.01)
+    monkeypatch.setattr(health_module, "HEALTH_PROBE_WAIT_SECONDS", 0.05)
     monkeypatch.setattr(
         health_module,
         "_LAST_PROBE",
@@ -894,26 +894,44 @@ async def test_late_sync_thread_cannot_overwrite_newer_success(monkeypatch):
         def get_effective_url(self):
             return "oracle+oracledb://u:p@host:1522/?service_name=X"
 
-    def _slow_sync(manager, run_id=None):
-        _time.sleep(0.05)
-        if run_id is None or run_id == health_module._CURRENT_PROBE_RUN_ID:
+    calls = {"n": 0}
+
+    def _sync(manager, run_id=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            _time.sleep(0.2)  # late thread from timed-out run
+            if run_id is None or run_id == health_module._CURRENT_PROBE_RUN_ID:
+                health_module._LAST_PROBE = {
+                    "state": False, "evidence": "late",
+                    "checked_at": _time.monotonic(), "observed_at": None,
+                    "detail": "DATABASE_UNREACHABLE",
+                    "error": "OperationalError",
+                }
+        else:
             health_module._LAST_PROBE = {
-                "state": False, "evidence": "late",
+                "state": True, "evidence": "SELECT 1 succeeded",
                 "checked_at": _time.monotonic(), "observed_at": None,
-                "detail": "DATABASE_UNREACHABLE", "error": "OperationalError",
+                "detail": None, "error": None,
             }
 
     monkeypatch.setattr(health_module, "db_manager", _Mgr())
-    monkeypatch.setattr(health_module, "_run_probe_sync", _slow_sync)
-    await health_module._run_probe()  # times out
-    first_id = health_module._CURRENT_PROBE_RUN_ID
-    # A newer run starts (never-reused id) and succeeds.
-    health_module._CURRENT_PROBE_RUN_ID = first_id + 1
-    health_module._LAST_PROBE = {
-        "state": True, "evidence": "SELECT 1 succeeded",
-        "checked_at": _time.monotonic(), "observed_at": None,
-        "detail": None, "error": None,
-    }
-    await _asyncio.sleep(0.08)  # late thread finishes
-    assert health_module._CURRENT_PROBE_RUN_ID == first_id + 1
+    monkeypatch.setattr(health_module, "_run_probe_sync", _sync)
+    await health_module._run_probe()  # times out at 0.05s
+    await health_module._run_probe()  # real newer run, succeeds fast
     assert health_module._LAST_PROBE["state"] is True
+    await _asyncio.sleep(0.25)  # late thread finishes
+    assert health_module._LAST_PROBE["state"] is True
+
+
+def test_probe_skip_counter_lock_reset_exposed(monkeypatch):
+    from app.api import health as health_module
+    health_module.reset_probe_acquire_skip_count()
+    assert health_module.probe_acquire_skip_count() == 0
+    assert health_module._PROBE_CONNECTION_GUARD.acquire(blocking=False)
+    try:
+        health_module._run_probe_sync(health_module.db_manager)
+    finally:
+        health_module._PROBE_CONNECTION_GUARD.release()
+    assert health_module.probe_acquire_skip_count() == 1
+    health_module.reset_probe_acquire_skip_count()
+    assert health_module.probe_acquire_skip_count() == 0

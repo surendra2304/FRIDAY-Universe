@@ -51,6 +51,7 @@ _PROBE_CONNECTION_GUARD = threading.Lock()
 _PROBE_WORKER_TASK: "asyncio.Task | None" = None
 _CURRENT_PROBE_RUN_ID = 0
 _PROBE_ACQUIRE_SKIP_COUNT = 0
+_PROBE_SKIP_LOCK = threading.Lock()
 
 _DEAD_CONNECTION_MARKERS = (
     "ora-03113",
@@ -117,6 +118,17 @@ def _close_probe_connection() -> None:
         _close_probe_connection_locked()
 
 
+def probe_acquire_skip_count() -> int:
+    with _PROBE_SKIP_LOCK:
+        return _PROBE_ACQUIRE_SKIP_COUNT
+
+
+def reset_probe_acquire_skip_count() -> None:
+    global _PROBE_ACQUIRE_SKIP_COUNT
+    with _PROBE_SKIP_LOCK:
+        _PROBE_ACQUIRE_SKIP_COUNT = 0
+
+
 def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
     """Run one probe, reusing the dedicated connection when possible.
 
@@ -128,10 +140,12 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
 
     acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
     if not acquired:
-        _PROBE_ACQUIRE_SKIP_COUNT += 1
+        with _PROBE_SKIP_LOCK:
+            _PROBE_ACQUIRE_SKIP_COUNT += 1
+            _skips = _PROBE_ACQUIRE_SKIP_COUNT
         logger.warning(
             "Forge liveness probe skipped: connection guard busy (skips=%d)",
-            _PROBE_ACQUIRE_SKIP_COUNT,
+            _skips,
         )
         return
     try:
@@ -388,7 +402,13 @@ async def _run_probe() -> None:
         logger.warning("Forge liveness database probe timed out")
         # Do not reset the run id: the late sync thread must stay stale.
         # Slice B: never overwrite a newer successful result.
-        if _LAST_PROBE.get("state") and (_LAST_PROBE.get("checked_at") or 0.0) > _start_checked_at:
+        try:
+            _checked = float(_LAST_PROBE.get("checked_at") or 0.0)
+        except (TypeError, ValueError):
+            _checked = 0.0
+        if _checked != _checked:  # NaN
+            _checked = 0.0
+        if _LAST_PROBE.get("state") and _checked >= _start_checked_at and _checked > 0.0:
             return
         _LAST_PROBE = {
             "state": False,
@@ -465,12 +485,16 @@ def start_probe_worker(manager: Any) -> None:
 
 
 def stop_probe_worker() -> None:
-    """Cancel the background probe worker."""
-    global _PROBE_WORKER_TASK
+    """Cancel the background probe worker and in-flight refresh."""
+    global _PROBE_WORKER_TASK, _PROBE_TASK
     task = _PROBE_WORKER_TASK
     _PROBE_WORKER_TASK = None
     if task is not None and not task.done():
         task.cancel()
+    probe_task = _PROBE_TASK
+    _PROBE_TASK = None
+    if probe_task is not None and not probe_task.done():
+        probe_task.cancel()
 
 
 def _observed_at() -> str:
