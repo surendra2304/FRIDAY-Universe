@@ -200,3 +200,8 @@ def test_m16_exact_bool_fail():
 def test_m16_exact_current_state():
     store, _ = _seeded()
     assert store.freshness()["source"] == "synthetic-feed"
+
+
+def test_m16_lowercase_identity():
+    store, _ = _seeded()
+    assert store.freshness()["source"].islower()
