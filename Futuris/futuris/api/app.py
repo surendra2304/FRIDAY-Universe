@@ -4,6 +4,7 @@ import asyncio
 import math
 import re
 import time
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
@@ -103,8 +104,6 @@ def iter_route_paths(application: FastAPI) -> set[str]:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Initialize storage and background workers without fabricating production telemetry."""
-    import sys
-
     from futuris.storage.db import STARTUP_DB_BUDGET_SECONDS, warm_pool
 
     async def _startup_db_init() -> None:

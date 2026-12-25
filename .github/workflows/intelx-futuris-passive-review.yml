@@ -1,7 +1,7 @@
 name: IntelX and Futuris passive-role isolated review
 on:
   push:
-    branches: ["dot/futuris-event-consumer-drain-review-20261225"]
+    branches: ["dot/futuris-event-drain-native-acceptance-20261225"]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - name: Verify parent and no other component changed
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "bf3f5076848f1e33eaa820614106750fedbe8095"
+          test "$(git rev-parse HEAD^)" = "8e0c1f257e39a5a47a5441a7d7508348a94825b3"
           git diff --exit-code HEAD^ HEAD -- . ':!IntelX' ':!Futuris' ':!.github/workflows/intelx-futuris-passive-review.yml'
       - name: Install native fixture dependencies
         working-directory: ${{ matrix.agent }}

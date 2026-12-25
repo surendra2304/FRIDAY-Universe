@@ -123,6 +123,7 @@ async def test_default_subscription_persists_every_domain(monkeypatch):
     )
     assert await consume_memora_events_once(client) == 2
     assert sorted(rows) == ["intelx-a-all", "intelx-b-all"]
+    assert persisted == []  # already durable in Memora; do not repost the feed
     assert client.acks == [1, 2]
 
 
@@ -141,6 +142,8 @@ async def test_narrowed_subscription_acks_but_does_not_persist(monkeypatch):
     )
     assert await consume_memora_events_once(client) == 3
     assert list(rows) == ["intelx-b-all"]
-    assert persisted == ["intelx-b-all"]
+    # The source event is already durable in Memora. Only the scoped inbox
+    # row is added; a second external write is neither needed nor safe.
+    assert persisted == []
     # Every event is acknowledged in order — skipped ones cannot jam the feed.
     assert client.acks == [1, 2, 3]
