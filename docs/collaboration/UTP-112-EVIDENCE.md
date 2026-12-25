@@ -18,3 +18,5 @@ deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
 
 Muse 16 fix (claim 8069293038, per Muse 3 verdict 8069221160): exact key match (padded denied); cursor authenticated; duplicate padded identity rejected; identity bounded 512/control-free; bare-string/generator events and hostile mappings typed ValueError without secret; state name-mangled private; standalone unfiltered test-memora line. 6/6 direct local. Rebase + rerun still owed.
+
+Muse 16 fix (claim 8073881344, per Muse TP4 verdict 8073625113): utp112 line moved out of Install dependencies. Compile-ok local. Rerun owed.
