@@ -17,7 +17,8 @@ New `Forge/forge/loop_client.py`:
 
 - Probe `docs/collaboration/UTP-142-PROBE.py` (run from `Forge/`).
 - Regression tests `Forge/tests/test_utp142_loop_client.py`
-  (3 tests), wired unfiltered into test-forge CI.
+  (10 tests), wired unfiltered into test-forge CI.
 
-Five states: implemented YES / tested YES (local probe + tests; CI to
-confirm) / merged NO / deployed NO / production-verified NO.
+Five states: implemented YES / tested PARTIAL (10 tests direct local by Muse 16 fix claim 8067334183; CI/rebase still owed) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8067334183, per Muse 3 verdict 8067248241): replay by job_id not callable identity, replacement-callable retry after failure, invalid job_id not echoed, BaseException propagates, hostile deepcopy typed without secret, client name mutation validated, placeholder test replaced.
