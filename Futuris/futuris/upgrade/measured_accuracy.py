@@ -39,3 +39,5 @@ def census(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     accuracy = sum(1 for row in measured if row.get("correct") is True) / len(measured)
     return {"status": "measured", "measured_accuracy": accuracy,
             "measured_count": len(measured), "excluded": excluded}
+
+# m16_guard
