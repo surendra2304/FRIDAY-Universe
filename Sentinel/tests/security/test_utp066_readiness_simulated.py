@@ -124,3 +124,14 @@ def test_strict_bool_and_malformed():
     assert dependency_report(None)["invalid"]["state"] == "unavailable"
     assert finding_evidence_class({"evidence_origin": "observed", "status": "verified", "simulated": "true"}) == "simulated"
     assert finding_counts("abc")["total"] == 0
+
+
+def test_m16_strict_ok_empty_and_simulated_variants():
+    rep = FailClosedHealth().check(audit_ok="false", persistence_ok=1,
+                                   signing_key_ok="yes", policy_loaded=True)
+    assert rep.ok is False
+    assert dependency_report({})["invalid"]["state"] == "unavailable"
+    assert dependency_report({" db": False, "db ": True})["db"]["state"] == "unavailable"
+    assert finding_evidence_class({"evidence_origin": "observed", "status": "verified",
+                                   "data_source": "demo_dataset"}) == "simulated"
+    assert "SECRET" not in str(dependency_report({"db": False}, reasons={"db": "SECRET-VALUE"}))
