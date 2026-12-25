@@ -40,3 +40,7 @@ def test_m16_word_boundary_and_typed_input():
 
 def test_m16_surrogate_input_clarification():
     assert classify("fleet\ud800 status")["status"] == "clarification_needed"
+
+
+def test_m16_padded_input_clarification():
+    assert classify(" fleet status ")["status"] == "clarification_needed"
