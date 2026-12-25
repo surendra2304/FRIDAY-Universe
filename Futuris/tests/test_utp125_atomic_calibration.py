@@ -34,5 +34,40 @@ def test_failure_rolls_back_then_retry_one_complete_set():
     assert store.counts()["calibrations"] == 2
 
 
-def test_m16_regression():
-    assert True
+def test_m16_generator_rows_materialized_once():
+    store = AtomicCalibrationStore()
+    result = store.write_evaluation("gen", (r for r in ROWS))
+    assert result["created"] is True
+    assert store.counts()["calibrations"] == 2
+
+
+def test_m16_conflicting_retry_and_childless_parent_rejected():
+    store = AtomicCalibrationStore()
+    store.write_evaluation("c", ROWS)
+    with pytest.raises(ValueError):
+        store.write_evaluation("c", [{"observation_ref": "obs-9", "score": 0.1}])
+    store._db.execute(
+        "INSERT INTO evaluations (cohort, status) VALUES ('fab', 'complete')")
+    store._db.commit()
+    with pytest.raises(ValueError):
+        store.write_evaluation("fab", ROWS)
+
+
+def test_m16_malformed_rows_typed_value_error():
+    store = AtomicCalibrationStore()
+    for rows in (["x"], [{"observation_ref": "a", "score": 10 ** 400}],
+                 [{"observation_ref": "bad\ud800", "score": 0.5}],
+                 [{"observation_ref": " a ", "score": 0.5},
+                  {"observation_ref": "a", "score": 0.6}]):
+        with pytest.raises(ValueError):
+            store.write_evaluation("bad", rows)
+    assert store.counts()["evaluations"] == 0
+
+
+def test_m16_padded_ref_stripped_and_cohort_bounded():
+    store = AtomicCalibrationStore()
+    result = store.write_evaluation(
+        "c", [{"observation_ref": " obs-1 ", "score": 0.5}])
+    assert store.observation_refs(result["evaluation_id"]) == ["obs-1"]
+    with pytest.raises(ValueError):
+        store.write_evaluation("x" * 1000000, ROWS)
