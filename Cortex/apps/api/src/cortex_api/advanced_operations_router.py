@@ -589,14 +589,17 @@ async def dispatch_signed_webhook(
     """Dispatch an authenticated HMAC-SHA256 signed outbound webhook."""
     tenant_id = user["tenant_id"]
 
-    receipt = await _webhook_dispatcher.dispatch(
-        endpoint_url=payload.endpoint_url,
-        event_type=payload.event_type,
-        payload_data=payload.payload_data,
-        secret=payload.webhook_secret,
-        tenant_id=tenant_id,
-        max_retries=payload.max_retries,
-    )
+    try:
+        receipt = await _webhook_dispatcher.dispatch(
+            endpoint_url=payload.endpoint_url,
+            event_type=payload.event_type,
+            payload_data=payload.payload_data,
+            secret=payload.webhook_secret,
+            tenant_id=tenant_id,
+            max_retries=payload.max_retries,
+        )
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Tenant isolation mismatch.") from None
     return receipt.model_dump()
 # ── 10. Dynamic Feature Flags Governor ────────────────────────────────────────
 

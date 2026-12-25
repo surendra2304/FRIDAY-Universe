@@ -69,3 +69,67 @@ async def test_mounted_webhook_receipt_reports_last_observed_attempt(
     assert len(dispatcher.delivery_history) == 1
     assert dispatcher.delivery_history[0].model_dump() == receipt
     assert all(request.url.host == "fixture.invalid" for request in calls)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload_data,expected_status", [
+    ({"value": 1}, 200),
+    ({"tenant_id": "fixture-tenant", "value": 1}, 200),
+    ({"tenant_id": None}, 403),
+    ({"tenant_id": False}, 403),
+    ({"tenant_id": 0}, 403),
+    ({"tenant_id": ""}, 403),
+    ({"tenant_id": []}, 403),
+    ({"tenant_id": "other-private-tenant"}, 403),
+    ({"tenant_id": True}, 403),
+])
+async def test_mounted_webhook_rejects_invalid_nested_tenant(
+    monkeypatch, payload_data, expected_status,
+):
+    """The authenticated tenant is authoritative; no invalid data reaches transport."""
+    import json
+
+    calls = []
+
+    def transport(request):
+        calls.append(request)
+        return httpx.Response(200, text="fixture delivered", request=request)
+
+    dispatcher = CryptographicWebhookDispatcher()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as mock_client:
+        original_dispatch = dispatcher.dispatch
+
+        async def dispatch_without_network(**kwargs):
+            return await original_dispatch(**kwargs, client=mock_client, backoff_base_seconds=0)
+
+        monkeypatch.setattr(dispatcher, "dispatch", dispatch_without_network)
+        monkeypatch.setattr(operations, "_webhook_dispatcher", dispatcher)
+        route = next(r for r in operations.router.routes
+                     if getattr(r, "endpoint", None) is operations.dispatch_signed_webhook)
+        assert route.path == "/v1/integrations/webhooks/dispatch"
+        app = FastAPI()
+        app.include_router(operations.router)
+        assert len(route.dependant.dependencies) == 1
+        app.dependency_overrides[route.dependant.dependencies[0].call] = lambda: {"tenant_id": "fixture-tenant"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture") as client:
+            response = await client.post(route.path, json={
+                "endpoint_url": "https://fixture.invalid/hook",
+                "event_type": "fixture.event",
+                "payload_data": payload_data,
+                "webhook_secret": "synthetic-signing-fixture",
+                "max_retries": 1,
+            })
+
+    assert response.status_code == expected_status
+    if expected_status == 403:
+        assert response.json() == {"detail": "Tenant isolation mismatch."}
+        assert not calls
+        assert not dispatcher.delivery_history
+    else:
+        assert len(calls) == len(dispatcher.delivery_history) == 1
+        assert calls[0].url.host == "fixture.invalid"
+        assert calls[0].headers["X-Cortex-Tenant-Id"] == "fixture-tenant"
+        body = json.loads(calls[0].content)
+        assert body["tenant_id"] == "fixture-tenant"
+        assert body["data"] == payload_data
+        assert response.json()["status"] == "DELIVERED"

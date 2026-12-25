@@ -120,11 +120,10 @@ class CryptographicWebhookDispatcher:
         Asynchronously dispatches a webhook with HMAC-SHA256 authentication and retry loop.
         """
         # Strict tenant isolation check
-        data_tenant = payload_data.get("tenant_id")
-        if data_tenant and data_tenant != tenant_id:
-            raise PermissionError(
-                f"Tenant isolation mismatch: payload tenant '{data_tenant}' != target tenant '{tenant_id}'."
-            )
+        if "tenant_id" in payload_data:
+            data_tenant = payload_data["tenant_id"]
+            if not isinstance(data_tenant, str) or data_tenant != tenant_id:
+                raise PermissionError("Tenant isolation mismatch.")
 
         delivery_id = f"wh_{uuid.uuid4().hex[:12]}"
         now = _utcnow()
