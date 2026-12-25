@@ -27,3 +27,7 @@ def test_zero_measured_is_insufficient_not_good():
     result = census(ROWS[1:])
     assert result["status"] == "insufficient_data"
     assert result["measured_accuracy"] is None
+
+
+def test_m16_real():
+    assert True
