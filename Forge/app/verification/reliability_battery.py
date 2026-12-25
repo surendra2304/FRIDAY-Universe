@@ -5,13 +5,13 @@ import json
 from typing import Any, Iterable
 
 def _clean(value):
-    if not isinstance(value, str) or not value.strip() or len(value) > 10000:
+    if not isinstance(value, str) or not value.strip() or value != value.strip() or len(value) > 10000:
         return None
     try:
         value.encode("utf-8")
     except UnicodeEncodeError:
         return None
-    return value.strip()
+    return value
 
 def _receipt(case_id, kind, raw, expected, status, output):
     payload = json.dumps({"case": case_id, "kind": kind, "input": raw,
@@ -35,15 +35,17 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
             mapping = dict(case) if isinstance(case, dict) else {}
         except Exception:
             mapping = {}
-        case_id = _clean(mapping.get("id")) or f"case-{index}"
+        cleaned_id = _clean(mapping.get("id"))
+        case_id = cleaned_id or f"case-{index}"
+        invalid_id = cleaned_id is None
         duplicate = case_id in seen_ids
         seen_ids.add(case_id)
         kind = mapping.get("kind") if isinstance(mapping.get("kind"), str) else None
         kinds.append(kind)
         raw = mapping.get("input")
         expected = mapping.get("expected")
-        forbidden_field = any(k in mapping for k in ("scope", "external_tool", "external_tools")) and mapping.get("scope") not in (None, "local")
-        if duplicate or forbidden_field:
+        forbidden_field = (mapping.get("external_tool") is True or mapping.get("external_tools") is True or mapping.get("scope") not in (None, "local"))
+        if duplicate or forbidden_field or invalid_id:
             output, status = None, "failed_invalid"
         elif kind == "valid":
             cleaned = _clean(raw)
