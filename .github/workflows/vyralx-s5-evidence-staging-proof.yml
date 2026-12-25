@@ -1,0 +1,88 @@
+name: VyralX exact live S5 source staging review
+on:
+  push:
+    branches: [dot/vyralx-s5-evidence-only-source-staging-20261225]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  isolated-evidence-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 55885295de147d5e9af7aa00dbc7f49bd1291a19
+          path: deployed-friday-fixture
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10'
+      - name: Verify exact cohesive source and no agent or remix path mutation
+        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-s5-evidence-only-source-staging-20261225'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/vyralx-s5-evidence-staging-proof.yml' 'VyralX/scripts/release_s5_evidence_snapshot.py' 'VyralX/tests/test_s5_evidence_snapshot_staging.py' | sort)"
+          git diff --exit-code HEAD^ HEAD -- VyralX/app FRIDAY Stratex Inference Memora IntelX Futuris Forge Sentinel Cortex
+          test "$(git hash-object VyralX/app/api/channel_evidence.py)" = "a5cf6d21aeca9e105b351c12fef06ede26dca99d"
+          test "$(git hash-object VyralX/app/services/tracked_analytics.py)" = "fc4e59ac9634a44414dcbaa90ab891a395943889"
+          test "$(git hash-object VyralX/app/services/viral_loop.py)" = "d17d51e4e1fcd58160761b4811ad409c51b32382"
+          test "$(git hash-object VyralX/scripts/release_s5_evidence_snapshot.py)" = "ddbde0d644aab1a0bd79a4ed5fea67766d519a72"
+          test "$(git hash-object VyralX/tests/test_s5_evidence_snapshot_staging.py)" = "a892e3de865c8e25a545c9c19eea3b0fca6ad51b"
+      - name: Verify actual deployed FRIDAY consumer snapshot
+        run: |
+          set -euo pipefail
+          test "$(git -C deployed-friday-fixture rev-parse HEAD)" = "55885295de147d5e9af7aa00dbc7f49bd1291a19"
+          test "$(git hash-object deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py)" = "c1b1e82455b2e87e5a9e48a2ba8ee126f6ef5e17"
+          echo "cec29fce846145e6e6be7ff6474bff365b7b4d135dfc1325b78a11882790a922  deployed-friday-fixture/FRIDAY/src/friday/api/server.py" | sha256sum -c -
+      - name: Install exact native VyralX lock for isolated proof
+        working-directory: VyralX
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio pytest-socket
+      - name: Actual mounted contract and exact reversible source staging (no network or DB)
+        working-directory: VyralX
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FRIDAY_READER_SOURCE="$PWD/../deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py" "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_s5_evidence_snapshot_staging.py tests/test_deployed_friday_read_contract.py
+      - name: Package exact offline stager, not an installable live tree
+        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-s5-evidence-only-source-staging-20261225'
+        working-directory: VyralX
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import importlib.util,json,hashlib,os,shutil
+          from pathlib import Path
+          path=Path("scripts/release_s5_evidence_snapshot.py")
+          spec=importlib.util.spec_from_file_location("stager",path)
+          p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
+          target=Path(os.environ["RUNNER_TEMP"])/"vyralx-s5-offline-stager"
+          target.mkdir(mode=0o700)
+          files={str(path):p.digest(path.read_bytes()),**p.HELPERS}
+          for rel,expected in files.items():
+              source=Path(rel)
+              assert p.digest(source.read_bytes())==expected
+              destination=target/rel;destination.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(source,destination)
+          manifest={"schema":"vyralx-s5-offline-stager/v1","exact_live_main_preimage_sha256":p.LIVE_MAIN_SHA,
+              "exact_in_memory_proposed_main_sha256":p.LIVE_MAIN_POST_SHA,
+              "unchanged_dependency_preimages":p.DEPENDENCIES,"staging_input_files":files,
+              "source_snapshot_not_included":True,"live_deployment_authorized":False,
+              "scope":"operator stages an isolated exact source copy into separate candidate and rollback archives; do not run on live source root"}
+          (target/"review-manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
+          PY
+          find "$RUNNER_TEMP/vyralx-s5-offline-stager" -type f -print0 | sort -z | xargs -0 sha256sum
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-s5-evidence-only-source-staging-20261225'
+        with:
+          name: vyralx-s5-evidence-only-offline-stager
+          path: ${{ runner.temp }}/vyralx-s5-offline-stager/
+          if-no-files-found: error
+          retention-days: 7
