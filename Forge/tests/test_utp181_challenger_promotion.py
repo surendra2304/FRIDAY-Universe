@@ -25,3 +25,10 @@ def test_qualifying_threshold_tie_and_failed_champion():
     assert result["reason"] == "exact_threshold_tie_incumbent"
     broken = Candidate("broken", None, False, 0, 100.0)
     assert judge(broken, strong, threshold=5)["promoted"] == "strong"
+
+
+def test_m16_usable_validation():
+    champ = Candidate("champ", "a", True, 1, 1.0)
+    assert judge(champ, Candidate("x", " ", True, 1, 2.0), threshold=0.1)["reason"] == "challenger_not_usable"
+    assert judge(champ, Candidate("x", "a", "yes", 1, 2.0), threshold=0.1)["reason"] == "challenger_not_usable"
+    assert judge(champ, Candidate("x", "a", True, 1, 0.0), threshold=-5)["reason"] == "invalid_threshold"
