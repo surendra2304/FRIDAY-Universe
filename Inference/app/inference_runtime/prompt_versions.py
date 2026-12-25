@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Sequence
 
 MIN_EXAMPLES = 3
+_ISSUED = object()
 GRADER_VERSION = "required-fields-v1"
 
 
@@ -31,7 +32,7 @@ class PromptVersionError(ValueError):
 def _clean(value, label):
     if type(value) is not str:
         raise PromptVersionError(f"{label} must be text")
-    cleaned = value.strip()
+    cleaned = unicodedata.normalize("NFKC", value).strip().casefold()
     if not cleaned or len(cleaned) > 512 or any(
             unicodedata.category(ch).startswith("C") for ch in cleaned):
         raise PromptVersionError(f"{label} is invalid")
@@ -56,9 +57,9 @@ class PromptVersion:
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _clean(self.name, "prompt name"))
         object.__setattr__(self, "version", _clean(self.version, "prompt version"))
-        if type(self.template) is not str or not self.template.strip():
-            raise PromptVersionError("prompt template must not be empty")
-        if type(self.required_fields) not in (tuple, list):
+        if type(self.template) is not str or not self.template.strip() or len(self.template) > 100000:
+            raise PromptVersionError("prompt template invalid")
+        if type(self.required_fields) not in (tuple, list) or len(self.required_fields) > 1000:
             raise PromptVersionError("required_fields must be a sequence")
         fields = tuple(_clean(f, "required field") for f in self.required_fields)
         if len(set(fields)) != len(fields):
@@ -92,7 +93,22 @@ class PromptExample:
             raise PromptVersionError("example payload/expected malformed") from None
         if not expected:
             raise PromptVersionError("example must declare at least one required field")
-        expected = {_clean(k, "expected field"): v for k, v in expected.items()}
+        cleaned_expected = {}
+        for k, v in expected.items():
+            cleaned_key = _clean(k, "expected field")
+            if cleaned_key in cleaned_expected:
+                raise PromptVersionError("expected fields must be unique")
+            cleaned_expected[cleaned_key] = v
+        expected = cleaned_expected
+        def _validate_keys(value):
+            if isinstance(value, dict):
+                for k, v in value.items():
+                    _clean(k, "payload key")
+                    _validate_keys(v)
+            elif isinstance(value, (list, tuple)):
+                for v in value:
+                    _validate_keys(v)
+        _validate_keys(payload)
         object.__setattr__(self, "payload", payload)
         object.__setattr__(self, "expected", expected)
 
@@ -163,10 +179,11 @@ class ComparisonResult:
     rows: tuple[ComparisonRow, ...] = ()
     live_default_before: str = ""
     live_default_after: str = ""
+    _token: object = field(default=None, repr=False, compare=False)
 
     @property
     def promotable(self) -> bool:
-        return self.decision == "evidence_candidate"
+        return self._token is _ISSUED and self.decision == "evidence_candidate"
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -206,11 +223,12 @@ class PromptRegistry:
             return prompt
 
     def get(self, name: str, version: str) -> PromptVersion:
+        key = (_clean(name, "prompt name"), _clean(version, "prompt version"))
         with self._lock:
             try:
-                return self._versions[(name, version)]
+                return self._versions[key]
             except KeyError:
-                raise PromptVersionError(f"unknown prompt version {name}@{version}") from None
+                raise PromptVersionError("unknown prompt version") from None
 
     def versions(self, name: str) -> tuple[str, ...]:
         with self._lock:
@@ -237,6 +255,7 @@ class PromptRegistry:
         min_examples: int = MIN_EXAMPLES,
     ) -> ComparisonResult:
         before = self.live_default(name)
+        versions_before = dict(self._versions)
         baseline = self.get(name, baseline_version)
         candidate = self.get(name, candidate_version)
 
@@ -249,6 +268,7 @@ class PromptRegistry:
                 rows=rows,
                 live_default_before=before,
                 live_default_after=self.live_default(name),
+                _token=_ISSUED,
             )
 
         if baseline_version == candidate_version:
@@ -317,6 +337,10 @@ class PromptRegistry:
                     )
                 )
 
+        if self._versions != versions_before:
+            with self._lock:
+                self._versions = versions_before
+            return finish("blocked", "runner mutated registry; restored", tuple(rows))
         if self.live_default(name) != before:
             with self._lock:
                 if before:
