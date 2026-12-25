@@ -16,12 +16,11 @@ import json
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from app.config import Settings
-from app.database import Base
-from app.models import PublishJob
+from app.models import PublishJob, Source
 from app.services import viral_loop
 from app.services.source_analysis import SpeechReport
 from app.services.viral_discovery import Candidate
@@ -141,11 +140,25 @@ def test_long_candidate_gets_no_second_pass(monkeypatch):
 
 @pytest.fixture()
 def db():
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    session = sessionmaker(bind=engine)()
-    yield session
-    session.close()
+    """Inert in-process rows for routing evidence; no database engine is opened."""
+    class FakeSession:
+        def __init__(self):
+            self.jobs = []
+        def query(self, model):
+            if model is PublishJob:
+                return SimpleNamespace(all=lambda: list(self.jobs))
+            assert model is Source.source_url
+            return SimpleNamespace(all=lambda: [])
+        def get(self, model, ident):
+            assert model is PublishJob
+            return next((job for job in self.jobs if job.id == ident), None)
+        def add(self, job):
+            assert isinstance(job, PublishJob)
+            job.id = len(self.jobs) + 1
+            self.jobs.append(job)
+        def commit(self):
+            pass
+    return FakeSession()
 
 
 def _settings(tmp_path: Path) -> Settings:
@@ -212,6 +225,11 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
     monkeypatch.setattr(viral_loop, "get_settings", lambda: settings)
     monkeypatch.setattr(viral_loop, "trending_candidates", lambda **kw: list(pool))
     monkeypatch.setattr(viral_loop, "discover_candidates_api", lambda **kw: [])
+    monkeypatch.setattr(viral_loop, "discover_reddit_candidates", lambda *a, **kw: [])
+    monkeypatch.setattr(viral_loop.scene_analysis, "wait_for_vision_pacing", lambda *a: 0)
+    blocked = Mock(side_effect=AssertionError("remote media or generated commentary forbidden"))
+    monkeypatch.setattr(viral_loop.vr, "download_source_video", blocked)
+    monkeypatch.setattr(viral_loop.vr, "download_audio_only", blocked)
     monkeypatch.setattr(
         approved_existing_source, "authorized_audio_probe",
         lambda candidate, db, settings, folder: nullcontext(Path(f"/tmp/{candidate.video_id}.m4a")),
@@ -221,10 +239,11 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
         viral_loop.viral_framing, "produce_framed_short", fake_produce("subtitle_only")
     )
     monkeypatch.setattr(
-        viral_loop.vr, "produce_viral_short", fake_produce("commentary")
+        viral_loop.vr, "produce_viral_short", blocked
     )
 
     summary = viral_loop.run_viral_loop_cycle(db)
+    blocked.assert_not_called()
 
     assert summary["status"] == "COMPLETED"
     # The flipped candidate is framed on the second pass's transcript;

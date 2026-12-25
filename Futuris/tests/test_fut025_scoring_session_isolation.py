@@ -193,7 +193,11 @@ def _forecast(
         confidence=ConfidenceLevel.MEDIUM,
         model_version="statsforecast.Naive:v1.0",
         review_at=as_of + timedelta(hours=24),
-        predictive_distribution={"p5": 90.0, "p50": 100.0, "p95": 110.0},
+        predictive_distribution={
+            "p5": prediction - 10.0,
+            "p50": prediction,
+            "p95": prediction + 10.0,
+        },
         evidence_class=EvidenceClass.LIVE,
         evidence_source="fut025 test fixture",
     )

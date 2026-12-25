@@ -1,7 +1,7 @@
 name: Nine specialist exact scoped current-main review
 on:
   push:
-    branches: ["dot/specialist-fleet-current-main-review-20261225"]
+    branches: ["dot/specialist-fleet-native-fixtures-successor-20261225"]
 permissions:
   contents: read
 jobs:
@@ -12,17 +12,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Forge source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
           test "$(git hash-object Forge/tests/test_health_generation_reconciliation.py)" = "f376241db3b86fa35922783a7e631df8540d3297"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Forge
         run: |
@@ -41,21 +42,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Sentinel source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "24ca61fec2a40e098490e8a7624baf5e0b534fc7"
           test "$(git hash-object Sentinel/sentinel/apps/api/main.py)" = "339c3c62420dd78ea297aabf1104e3d6201e69bb"
           test "$(git hash-object Sentinel/sentinel/storage/repositories/in_memory.py)" = "e2bd8e0d2649c5b47736c8d6eaba55ea85800a1f"
           test "$(git hash-object Sentinel/sentinel/storage/repositories/interfaces.py)" = "490f67f1bf1dcc802c44245cee759e7f0f74f9a9"
           test "$(git hash-object Sentinel/sentinel/storage/repositories/oracle.py)" = "688742062671d3e558d7c0f3c008b305c012c920"
           test "$(git hash-object Sentinel/tests/test_findings_summary.py)" = "b2fd554981daba8aa549875fdca23f751ed51dc6"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Sentinel
         run: |
@@ -74,14 +76,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Cortex source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/agent_budgets.py)" = "40c9240502685e823c46720394ccefd435c8e9cc"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/friday_router.py)" = "ec8d43e177e055619dfbc7a97826633ba9d81449"
           test "$(git hash-object Cortex/apps/api/src/cortex_api/main.py)" = "a4da0e6e0256d41d9f6c58461ffe8c19c9e2aedb"
@@ -105,7 +108,7 @@ jobs:
           test "$(git hash-object Cortex/tests/unit/test_ig2_cor_agent_budgets.py)" = "27ea1f4d440498e9be699117fb65abe5ca1fe856"
           test "$(git hash-object Cortex/tests/unit/test_property_registry_provenance.py)" = "fea8d4fe08273df9f1cb12f39eb1fe25a2df4c36"
           test "$(git hash-object Cortex/tests/unit/test_webhook_receipt_evidence.py)" = "76ed2b6c83b8f346fc9e5d2345c34872c32f16cc"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Cortex
         run: |
@@ -124,14 +127,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Stratex source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Stratex/paper_engine/paper_fill_reconciliation.py)" = "8fdc4c167934846e25466498819601e560546e17"
           test "$(git hash-object Stratex/paper_engine/portfolio.py)" = "1d2316084b6755362f7febf16462e252c845936d"
           test "$(git hash-object Stratex/paper_engine/reconciliation.py)" = "8cbf86e7e135397ea267d8726585bdf7a7ef3760"
@@ -151,7 +155,7 @@ jobs:
           test "$(git hash-object Stratex/tests/test_supervision_portfolio_evidence.py)" = "684a862883a982b5e1388f0d951c526751cee6ed"
           test "$(git hash-object Stratex/tests/test_daemon_scorecard_provenance.py)" = "ad139a7c7abefd1bc5cd7c286abe12cfd5d374a3"
           test "$(git hash-object Stratex/tests/test_str_ans_001_supervision_scorecard.py)" = "de8b1cafe247509fefaef36367e918d59cb80d83"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Stratex
         run: |
@@ -170,14 +174,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed VyralX source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object VyralX/app/services/approved_existing_source.py)" = "51f8f04830c6509fbeaba18fc32196ef2cbebb7a"
           test "$(git hash-object VyralX/app/services/remix_flow.py)" = "464a625e6c297fb7f0a65f0b8b24875e43d2311f"
           test "$(git hash-object VyralX/app/services/renderer.py)" = "7b66b043f062d6f2f5981e898663ed6bee582966"
@@ -188,13 +193,13 @@ jobs:
           test "$(git hash-object VyralX/tests/test_approved_existing_source_producer.py)" = "1600bb3d405f9c2e41d6a9a51a5dcd7d5029947a"
           test "$(git hash-object VyralX/tests/test_viral_framing.py)" = "717f01971bace1c46dc283822facf8e9ac1027e0"
           test "$(git hash-object VyralX/tests/test_viral_loop.py)" = "e8db9ca75d44bd89606c6499ddbcfd1ae3033bc9"
-          test "$(git hash-object VyralX/tests/test_viral_loop_audition.py)" = "ce8581905268cd88e090bc8ea77819ff87099d0d"
+          test "$(git hash-object VyralX/tests/test_viral_loop_audition.py)" = "cdc46d87566e0bd358d558dda6005bb3b9ceb464"
           test "$(git hash-object VyralX/tests/test_vyr045_caption_wiring.py)" = "072ca1cbbbcb9fc774993f468e392392a8c6ec24"
           test "$(git hash-object VyralX/tests/test_vyr077_clip_render_ffmpeg.py)" = "b59ed931e0b014d6ad1891fab681c0b58ae5d971"
           test "$(git hash-object VyralX/tests/test_vyr077_shorts_live_path.py)" = "34307ff13890f0e58b28ef125359b8932337692b"
           test "$(git hash-object VyralX/tests/test_vyralx_rights_conflict.py)" = "977a1c669a4cb5acdd273437bffb8a633e3da316"
           test "$(git hash-object VyralX/tests/test_vyralx_source_cache.py)" = "31fd21dca4019e2aabe19effadf407689713fcbc"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: VyralX
         run: |
@@ -208,7 +213,7 @@ jobs:
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_clip_render_ffmpeg.py
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_shorts_live_path.py
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_approved_existing_source_producer.py tests/test_vyralx_rights_conflict.py tests/test_vyralx_source_cache.py
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py -k 'not test_cycle_flip_cannot_reach_commentary'
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_viral_framing.py::test_framed_path_rejects_ineligible_source_before_settings_or_downloads tests/test_viral_framing.py::test_produce_framed_short_records_bgm_real_track
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr045_caption_wiring.py -k framed
 
@@ -219,19 +224,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Inference source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Inference/app/api/friday_routes.py)" = "330e982d5aaa5192cf3a483f582bb43bdc2b6ac8"
           test "$(git hash-object Inference/app/providers/gateway.py)" = "f85a392741cd19ec46554128465b9275da5e9631"
           test "$(git hash-object Inference/tests/test_friday_stream_limits.py)" = "30ec10f98f2a99db93c6c4a957b5792de0303efc"
           test "$(git hash-object Inference/tests/test_openai_gateway.py)" = "41f4d023f829265962475fb8f354b096e759a8d0"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Inference
         run: |
@@ -251,19 +257,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Memora source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "46fc14cbbfbd5ad4a3f413464255b7a732576442"
           test "$(git hash-object Memora/core/memory/context/builder.py)" = "2cc10a61ac47d7642ac58747773ea4160eaf8837"
           test "$(git hash-object Memora/tests/test_predictive_recall_integrity.py)" = "ff4e2b72e54563b92019f5bd4a7e6e1470081d6f"
           test "$(git hash-object Memora/tests/test_record_interaction_partial_receipts.py)" = "aa19e86716b732bb123227c2668ad91475375bd8"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Memora
         run: |
@@ -282,14 +289,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed IntelX source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object IntelX/intelx/api/canonical_projection.py)" = "ad6315e5576ecddbd46b54a4065e1d6e03178c25"
           test "$(git hash-object IntelX/intelx/api/latest_research.py)" = "b5fe4a94df5eaa8c32347e9b9c564ad024d6c480"
           test "$(git hash-object IntelX/intelx/api/router.py)" = "1100489432f9b4e1235306f5f8fc0b31fb11e13a"
@@ -300,7 +308,7 @@ jobs:
           test "$(git hash-object IntelX/tests/test_latest_research_report.py)" = "d64f5a6d9d409c3d57618548aa6d928837508f64"
           test "$(git hash-object IntelX/tests/test_legacy_lookup_citation_scope.py)" = "748088eec0c663a9c31c58f1cb2dbeb61f177e3c"
           test "$(git hash-object IntelX/tests/test_owner_source_provenance.py)" = "e4ecb3813d23c22192c7927eea96b1d5219e329e"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: IntelX
         run: |
@@ -319,21 +327,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Verify exact main parent and reviewed Futuris source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git rev-parse HEAD^)" = "68c356513253a6f09ae9bcc615e6330a4ec46fc0"
+          test "$(git rev-parse HEAD^^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           test "$(git hash-object Futuris/futuris/api/routers/friday.py)" = "144f5abd45a851eeb5e243cef301b16f8fbebd6f"
           test "$(git hash-object Futuris/futuris/api/routers/latest_forecast.py)" = "93459b322946ba8a0405b86928f3af166618ff49"
           test "$(git hash-object Futuris/futuris/infra/config.py)" = "c89dc9a238e02023c0cf90744edcea003f341255"
           test "$(git hash-object Futuris/futuris/services/forecast_tracker.py)" = "0e802b70d87580d0e23c40e33fbdf89014090a9f"
           test "$(git hash-object Futuris/tests/api/test_latest_forecast_read.py)" = "f90220fa346cf43dd7d5f76aa20d6639f523cd18"
           test "$(git hash-object Futuris/tests/test_fut006_forecast_tracker.py)" = "f7a2ac1a07f822e74be612020b576d7df13a8708"
-          git diff --exit-code HEAD^ HEAD -- FRIDAY
+          test "$(git hash-object Futuris/tests/test_fut025_scoring_session_isolation.py)" = "e78dac2196daa2869a1279865d78a089c7a7c532"
+          git diff --exit-code HEAD^^ HEAD -- FRIDAY
       - name: Install isolated native test dependencies
         working-directory: Futuris
         run: |
@@ -345,3 +355,4 @@ jobs:
           set -euo pipefail
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_fut006_forecast_tracker.py -k 'nominal_level_is_backed_by_exact_stored_bounds'
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/api/test_latest_forecast_read.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_fut025_scoring_session_isolation.py

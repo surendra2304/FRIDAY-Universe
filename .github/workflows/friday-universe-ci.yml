@@ -1575,6 +1575,7 @@ jobs:
           .venv-futuris-scoped/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
           DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut006_forecast_tracker.py -k nominal_level_is_backed_by_exact_stored_bounds
           DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/api/test_latest_forecast_read.py
+          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut025_scoring_session_isolation.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-INT-037: tests/integrations/test_memora_cloud_fallback_keys_futuris.py
@@ -1708,7 +1709,7 @@ jobs:
           .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr077_clip_render_ffmpeg.py
           .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr077_shorts_live_path.py
           .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_approved_existing_source_producer.py tests/test_vyralx_rights_conflict.py tests/test_vyralx_source_cache.py
-          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py -k 'not test_cycle_flip_cannot_reach_commentary'
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py
           .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_viral_framing.py::test_framed_path_rejects_ineligible_source_before_settings_or_downloads tests/test_viral_framing.py::test_produce_framed_short_records_bgm_real_track
           .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr045_caption_wiring.py -k framed
           # TASK-REL-086: on failure the wrapper prints the failing test
