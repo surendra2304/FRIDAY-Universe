@@ -105,3 +105,8 @@ def test_m16_padded_identity_rejected():
     r = CitedResearchRouter()
     out = r.ingest({"event_id": " e ", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True})
     assert out["accepted"] is False
+
+
+def test_m16_padded_consumer_rejected():
+    r = CitedResearchRouter()
+    assert r.subscribe(" c ", ["t"])["accepted"] is False
