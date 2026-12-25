@@ -215,7 +215,7 @@ async def _close(resource, name):
         LOG.warning("Avatar pilot cleanup unavailable: %s", name)
 
 
-async def start_avatar_then_session(avatar, session, agent, room, config):
+async def start_avatar_then_session(avatar, session, agent, room, config, *, may_start=lambda: True):
     """Reviewed seam for FRIDAY _start: attach before AgentSession.start.
 
     Never skip waiting for the avatar to join, since async init failure on
@@ -224,6 +224,8 @@ async def start_avatar_then_session(avatar, session, agent, room, config):
     await asyncio.wait_for(avatar.start(session, room=room,
         livekit_url=config.livekit_url, livekit_api_key=config.livekit_key,
         livekit_api_secret=config.livekit_secret), timeout=65)
+    if not may_start():
+        raise PilotDenied("Pilot admission changed during avatar startup")
     await asyncio.wait_for(session.start(agent=agent, room=room, record=False),
                            timeout=20)
 
@@ -237,14 +239,14 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
     if not _ACTIVE_LOCK.acquire(blocking=False):
         raise PilotDenied("Pilot already active")
     avatar = session = None
-    connected = False
+    attempted_connect = False
     stop = asyncio.Event()
     try:
         room_name = ctx.job.room.name
         identity = registry.consume(config, ctx.job.metadata, room_name)
         from livekit.agents import AutoSubscribe
+        attempted_connect = True
         await asyncio.wait_for(ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY), 15)
-        connected = True
         if ctx.room.name != room_name:
             raise PilotDenied("Pilot room mismatch")
         participant = await asyncio.wait_for(ctx.wait_for_participant(identity=identity), 15)
@@ -267,6 +269,8 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
         def _room_disconnected(*_):
             stop.set()
 
+        if stop.is_set() or set(ctx.room.remote_participants) != {identity}:
+            raise PilotDenied("Pilot admission changed before startup")
         session, agent = session_factory(config)
         avatar = avatar_factory(config)
         @avatar.on("error")
@@ -278,7 +282,8 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
         def _avatar_end(*_):
             stop.set()
 
-        await start_avatar_then_session(avatar, session, agent, ctx.room, config)
+        await start_avatar_then_session(avatar, session, agent, ctx.room, config,
+            may_start=lambda: not stop.is_set() and set(ctx.room.remote_participants) == {identity, AVATAR_IDENTITY})
         if stop.is_set():
             return "ended"
         # User speaks first; this avoids imposing bilingual canned greetings.
@@ -291,14 +296,19 @@ async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,
 
     finally:
         # Release output routing before closing session and then room.
-        await _close(avatar, "avatar")
-        await _close(session, "agent session")
-        if connected:
+        try:
             try:
-                await asyncio.wait_for(ctx.room.disconnect(), timeout=5)
+                await _close(avatar, "avatar")
+            finally:
+                await _close(session, "agent session")
+        finally:
+            try:
+                if attempted_connect:
+                    await asyncio.wait_for(ctx.room.disconnect(), timeout=5)
             except Exception:
                 LOG.warning("Avatar pilot room close unverified")
-        _ACTIVE_LOCK.release()
+            finally:
+                _ACTIVE_LOCK.release()
 
 
 async def entrypoint(ctx):
