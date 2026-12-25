@@ -63,3 +63,14 @@ def test_invalid_matrix_typed_value_error():
         except ValueError:
             continue
         raise AssertionError((options, weights))
+
+
+def test_m16_extreme_weights_and_scores_finite():
+    import math
+    result = measure_sensitivity(
+        {"a": {"x": 1, "y": 0}, "b": {"x": 0, "y": 0}},
+        {"x": 1e308, "y": 1e308})
+    assert all(math.isfinite(v) for v in result["base_scores"].values())
+    assert result["base_scores"]["a"] == 0.5
+    assert measure_sensitivity({"a": {"x": 1e308}}, {"x": 1e308})["base_scores"]["a"] == 1e308
+    assert measure_sensitivity({"a": {"x": 1}}, {"x": 5e-324})["base_scores"]["a"] == 1
