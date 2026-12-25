@@ -29,9 +29,13 @@ def _digest(content) -> str:
 
 
 def _norm(path: str) -> str:
-    p = str(path).replace("\\", "/").strip()
+    if not isinstance(path, str) or not path.strip():
+        return "__invalid__"
+    p = path.replace("\\", "/").strip()
     while p.startswith("./"):
         p = p[2:]
+    if p.startswith("/") or ".." in p.split("/"):
+        return "__traversal__/" + p
     return p
 
 
@@ -89,11 +93,10 @@ class RepairReceipt:
 
 def _run(runner: Runner, files: Mapping) -> dict:
     result = runner(dict(files))
-    return {
-        "passed": int(result["passed"]),
-        "total": int(result["total"]),
-        "actual": result.get("actual"),
-    }
+    passed, total = result["passed"], result["total"]
+    if isinstance(passed,bool) or isinstance(total,bool) or not isinstance(passed,int) or not isinstance(total,int) or not (0 <= passed <= total):
+        raise ValueError("invalid runner counts")
+    return {"passed": passed, "total": total, "actual": result.get("actual")}
 
 
 def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
