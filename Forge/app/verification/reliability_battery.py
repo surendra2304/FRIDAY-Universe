@@ -32,7 +32,7 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
     kinds = []
     for index, case in enumerate(case_list):
         try:
-            mapping = dict(case) if isinstance(case, dict) else {}
+            mapping = dict(case) if type(case) is dict else {}
         except Exception:
             mapping = {}
         cleaned_id = _clean(mapping.get("id"))
@@ -40,7 +40,7 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
         invalid_id = cleaned_id is None
         duplicate = case_id.lower() in seen_ids
         seen_ids.add(case_id.lower())
-        kind = mapping.get("kind") if isinstance(mapping.get("kind"), str) else None
+        kind = mapping.get("kind") if type(mapping.get("kind")) is str else None
         kinds.append(kind)
         raw = mapping.get("input")
         expected = mapping.get("expected")
