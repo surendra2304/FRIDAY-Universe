@@ -51,5 +51,41 @@ def test_allowed_noop_executes_once_under_expected_identity():
     assert gate.audit_events == []
 
 
-def test_m16_regression():
-    assert True
+def test_m16_denied_replay_no_duplicate_audit_and_marker_redacted_everywhere():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    kwargs = dict(identity=f"agent-b-{MARKER}", credential_marker=MARKER,
+                  request_id=f"req-{MARKER}", reason=f"denied {MARKER}",
+                  action=lambda: 1)
+    first = gate.run(**kwargs)
+    second = gate.run(**kwargs)
+    assert len(gate.audit_events) == 1
+    assert first["audit_event"]["correlation_id"] == second["audit_event"]["correlation_id"]
+    assert MARKER not in json.dumps(gate.audit_events)
+    assert MARKER not in json.dumps(first)
+
+
+def test_m16_surrogate_malformed_typed_refusal_and_reason_bounded():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    result = gate.run(identity="bad\ud800", credential_marker=None,
+                      request_id="req", reason="x" * 1000000,
+                      action=lambda: 1)
+    assert result["status"] == "refused"
+    assert len(result["reason"]) <= 512
+    json.dumps(result)
+
+
+def test_m16_action_failure_typed_no_secret_and_state_private():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    def boom():
+        raise RuntimeError("SECRET-VALUE")
+    result = gate.run(identity="agent-a", credential_marker=None,
+                      request_id="req", reason="in_scope", action=boom)
+    assert result["status"] == "failed"
+    assert "SECRET-VALUE" not in json.dumps(result)
+    gate.audit_events.append({"forged": True})
+    assert gate.audit_events == []
+    try:
+        gate.executions = 99
+    except AttributeError:
+        pass
+    assert gate.executions == 0
