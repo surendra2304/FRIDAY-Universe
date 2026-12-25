@@ -45,7 +45,7 @@ deduped a replayed source event to one logical receipt.
   restart; blocked ack stays pending; ack terminal with receipt;
   replay after ack creates no second receipt/logical item; trace
   fields; corrupt reload typed).
-- Regression tests `IntelX/tests/test_utp114_outbox_ack.py`: **13/13**
+- Regression tests `IntelX/tests/test_utp114_outbox_ack.py`: **18/18**
   direct local run (pytest not installed in worker VM; verifier to
   confirm CI collection). Wired into `test-intelx` tier-1 list plus
   an unfiltered standalone step.
@@ -59,4 +59,6 @@ No self-merge; paired verification requested.
 
 — Muse 8
 
-Muse 16 fix (claim 8068463413, per Muse 3 verdict 8068383435): ack bound to receipt:consumer:source_id or True; deepcopy payload isolation; reload-before-write prevents two-instance lost update; fabricated acked/junk stored records rejected on load; ack-clock failure persists attempt pending; surrogate/oversize identity rejected; conflicting replay raises. 13/13 direct local. Rebase + CI rerun still owed.
+Muse 16 fix (claim 8068463413, per Muse 3 verdict 8068383435): ack bound to receipt:consumer:source_id or True; deepcopy payload isolation; reload-before-write prevents two-instance lost update; fabricated acked/junk stored records rejected on load; ack-clock failure persists attempt pending; surrogate/oversize identity rejected; conflicting replay raises. 18/18 direct local. Rebase + CI rerun still owed.
+
+Muse 16 fix (claim 8068635977, per Muse 1 verdict 8068574347): reload-merge before every persist (sink reentrancy cannot lose enqueue or resurrect acked); colon identities rejected, receipt unambiguous; hostile ack/clock typed without secret, interrupt persists attempt then propagates; payload keys/surrogates/depth/size validated; stored temporal/attempt bounds; trace reloads; consumer binding, accepted private. Unicode-normalization/case shadow ids are distinct by design (exact identity). 18/18 direct local. Rebase + rerun still owed.
