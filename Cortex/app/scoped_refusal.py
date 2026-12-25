@@ -10,10 +10,12 @@ Replay of the same denial does not duplicate the audit event.
 from __future__ import annotations
 
 import hashlib
+import json
 import unicodedata
 from typing import Any, Callable, Iterable
 
 MAX_REASON_CHARS = 512
+MAX_AUDIT_EVENTS = 1024
 
 
 def _clean(value):
@@ -42,6 +44,7 @@ class ScopedRefusalGate:
                 allowed = set()
         self.__allowed = allowed
         self.__audit_events: list[dict[str, Any]] = []
+        self.__seen_correlations: set = set()
         self.__executions = 0
 
     @property
@@ -61,11 +64,18 @@ class ScopedRefusalGate:
         reason: str,
         action: Callable[[], Any],
     ) -> dict[str, Any]:
-        marker = credential_marker if type(credential_marker) is str and credential_marker else None
+        marker = None
+        if isinstance(credential_marker, str) and credential_marker:
+            try:
+                marker = str.__str__(credential_marker)
+            except Exception:
+                marker = None
 
         def redact(value):
             if value is None:
                 return None
+            value = "".join(ch for ch in value
+                            if unicodedata.category(ch)[0] != "C")
             if marker:
                 value = value.replace(marker, "[redacted]")
             return value
@@ -73,15 +83,12 @@ class ScopedRefusalGate:
         clean_identity = redact(_clean(identity))
         clean_request = redact(_clean(request_id))
         raw_reason = reason if type(reason) is str else ""
-        safe_reason = redact(raw_reason.strip()) or "refused"
-        safe_reason = "".join(
-            ch for ch in safe_reason
-            if unicodedata.category(ch)[0] != "C"
-        )[:MAX_REASON_CHARS]
-        if clean_identity is None or clean_identity not in self.__allowed:
+        safe_reason = (redact(raw_reason.strip()) or "refused")[:MAX_REASON_CHARS]
+        if (clean_identity is None or clean_request is None
+                or clean_identity not in self.__allowed):
             correlation = hashlib.sha256(
-                f"{clean_request}:{clean_identity}:{safe_reason}".encode(
-                    "utf-8", "replace")
+                json.dumps([clean_request, clean_identity, safe_reason],
+                           ensure_ascii=True).encode()
             ).hexdigest()[:16]
             event = {
                 "event_type": "logical_denial",
@@ -91,9 +98,13 @@ class ScopedRefusalGate:
                 "reason": safe_reason,
                 "executions": 0,
             }
-            if not any(e["correlation_id"] == correlation
-                       for e in self.__audit_events):
+            if correlation not in self.__seen_correlations:
+                self.__seen_correlations.add(correlation)
                 self.__audit_events.append(event)
+                if len(self.__audit_events) > MAX_AUDIT_EVENTS:
+                    evicted = self.__audit_events.pop(0)
+                    self.__seen_correlations.discard(
+                        evicted["correlation_id"])
             return {
                 "status": "refused",
                 "error_type": "scoped_refusal",
