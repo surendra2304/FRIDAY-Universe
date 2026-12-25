@@ -1160,6 +1160,7 @@ jobs:
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-inference-ci/bin/python -m pytest tests/test_utp076_cache_provenance.py -q
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
@@ -1191,7 +1192,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_utp076_cache_provenance.py tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
