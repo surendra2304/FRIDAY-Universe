@@ -46,9 +46,26 @@ class SourceNewlineRepair:
 
     def __post_init__(self):
         # This repair never runs tests; a receipt claiming otherwise
-        # is forged and cannot be constructed.
+        # is forged and cannot be constructed. Fields must also be
+        # internally consistent: repaired/already_valid receipts carry
+        # parseable source, failed receipts carry none.
         if self.tests_passed:
             raise ValueError("tests_passed cannot be claimed by this repair")
+        if self.status not in ("already_valid", "repaired", "failed"):
+            raise ValueError("unknown repair status")
+        if type(self.parsed) is not bool:
+            raise ValueError("parsed must be bool")
+        if self.status == "failed":
+            if self.parsed or self.source is not None:
+                raise ValueError("failed receipt cannot claim parsed source")
+        else:
+            if not self.parsed or type(self.source) is not str:
+                raise ValueError("successful receipt requires parsed source")
+            try:
+                ast.parse(self.source)
+            except (SyntaxError, UnicodeEncodeError, ValueError):
+                raise ValueError(
+                    "successful receipt source does not parse") from None
 
 
 def _parses(source: str) -> str | None:
@@ -127,18 +144,90 @@ def _restore_structural_newlines(source: str, restore_in_comments: bool = False)
     return "".join(out), restored
 
 
+def _segment_is_code(segment: str) -> bool:
+    """True when text after a comment literal \\n is a real statement.
+
+    Parses the segment: assignments of every form, assert/del/global/
+    raise/pass, walrus, yield, calls and unicode identifiers all parse
+    as meaningful statements. Bare words/constants (intended comment
+    escapes like "# use \\n escape") do not. Incomplete compound
+    headers (with/async def/@decorator) are caught by prefix.
+    """
+    text = segment.strip()
+    if not text:
+        return False
+    if text.startswith("@"):
+        return True
+    if re.match(r"(?:async\s+def|with|if|for|while|try|class|def)\b", text):
+        return True
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, UnicodeEncodeError, ValueError):
+        # Invalid code-like text (e.g. "x = = 1") still must not be
+        # certified valid; bare prose with "=" is rare in comments.
+        return bool(_CODE_LIKE.search(text)) or "=" in text
+    for node in tree.body:
+        if isinstance(node, ast.Expr):
+            # Bare prose parses as Name/Compare/BoolOp of names
+            # ("escape in strings"); only call/yield/await/walrus
+            # expressions are code.
+            if isinstance(node.value, (ast.Call, ast.Yield, ast.YieldFrom,
+                                       ast.Await, ast.NamedExpr)):
+                return True
+            continue
+        return True
+    return False
+
+
 def _comment_swallows_code(source: str) -> bool:
-    """True when a comment holds literal \\n followed by code-like text."""
+    """True when any comment literal \\n segment holds code."""
     try:
         tokens = tokenize.generate_tokens(io.StringIO(source).readline)
         for tok in tokens:
             if tok.type == tokenize.COMMENT and "\\n" in tok.string:
-                after = tok.string.split("\\n", 1)[1]
-                if _CODE_LIKE.search(after):
-                    return True
+                for segment in tok.string.split("\\n")[1:]:
+                    if _segment_is_code(segment):
+                        return True
     except (tokenize.TokenError, SyntaxError, UnicodeEncodeError, ValueError):
         return False
     return False
+
+
+def _repair_swallowed(source: str):
+    """Restore code segments after comment literals; prose stays comment."""
+    lines = source.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+    edits = []
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        for tok in tokens:
+            if tok.type != tokenize.COMMENT or "\\n" not in tok.string:
+                continue
+            segments = tok.string.split("\\n")
+            rebuilt = [segments[0]]
+            restored = 0
+            for segment in segments[1:]:
+                if _segment_is_code(segment):
+                    rebuilt.append(segment.strip())
+                    restored += 1
+                else:
+                    rebuilt.append("#" + segment)
+            if restored:
+                start = offsets[tok.start[0] - 1] + tok.start[1]
+                end = offsets[tok.end[0] - 1] + tok.end[1]
+                edits.append((start, end, "\n".join(rebuilt), restored))
+    except (tokenize.TokenError, SyntaxError, UnicodeEncodeError, ValueError):
+        return None
+    if not edits:
+        return None
+    candidate = source
+    total = 0
+    for start, end, text, restored in sorted(edits, reverse=True):
+        candidate = candidate[:start] + text + candidate[end:]
+        total += restored
+    return candidate, total
 
 
 def repair_source_newlines(source: str) -> SourceNewlineRepair:
@@ -159,10 +248,19 @@ def repair_source_newlines(source: str) -> SourceNewlineRepair:
         # never certify already_valid. Repair it, or fail ambiguous
         # when the swallowed text is itself invalid.
         if _comment_swallows_code(source):
-            restored_result = _restore_structural_newlines(
-                source, restore_in_comments=True)
+            restored_result = _repair_swallowed(source) or \
+                _restore_structural_newlines(
+                    source, restore_in_comments=True)
             if restored_result is not None:
                 candidate, restored = restored_result
+                if restored and _parses(candidate) is not None:
+                    # Segments after a comment literal often carry a
+                    # leading space ("# note \\n x = 1"); retry with
+                    # restored lines dedented.
+                    dedented = "\n".join(
+                        line.lstrip() for line in candidate.split("\n"))
+                    if _parses(dedented) is None:
+                        candidate = dedented
                 if restored and _parses(candidate) is None:
                     return SourceNewlineRepair(
                         status="repaired", source=candidate, parsed=True,
