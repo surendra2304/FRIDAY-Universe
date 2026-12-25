@@ -15,14 +15,16 @@ never eligible, and never crashes the report.
 
 from __future__ import annotations
 
-import math
+import math, re, unicodedata
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Iterable, Mapping
 
 _MAX_ABS = 1e308
 
 
 def _finite_real(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
         return None
     try:
         number = float(value)
@@ -47,8 +49,13 @@ def interval_coverage_report(
     records are unresolved/excluded and never crash the report.
     """
     level = _finite_real(interval_level_pct)
-    if level is None or not 0 < level < 100 \
-            or not isinstance(provenance, str) or not provenance.strip():
+    prov_ok = isinstance(provenance, str) and provenance.strip() and len(provenance) <= 512 and not re.search(r"(secret|token|password|api[_-]?key)", provenance, re.I) and not any(unicodedata.category(ch).startswith("C") for ch in provenance)
+    if prov_ok:
+        try:
+            provenance.encode("utf-8")
+        except UnicodeEncodeError:
+            prov_ok = False
+    if level is None or not 0 < level < 100 or not prov_ok:
         return {"status": "invalid_request", "eligible_observed": 0,
                 "covered": 0, "unresolved": 0, "coverage_fraction": None,
                 "coverage_pct": None, "interval_level_pct": None,
@@ -59,12 +66,18 @@ def interval_coverage_report(
     eligible = 0
     covered = 0
     unresolved = 0
-    try:
-        iterator = iter(records) if records is not None else iter(())
-    except TypeError:
-        iterator = iter(())
-    for record in iterator:
+    if type(records) not in (list, tuple) or len(records) > 100000:
+        return {"status": "invalid_request", "eligible_observed": 0,
+                "covered": 0, "unresolved": 0, "coverage_fraction": None,
+                "coverage_pct": None, "interval_level_pct": None,
+                "provenance": None, "summary": "Invalid records."}
+    for record in records:
         if not isinstance(record, Mapping):
+            unresolved += 1
+            continue
+        try:
+            record = dict(record.items())
+        except Exception:
             unresolved += 1
             continue
         observed = _finite_real(
