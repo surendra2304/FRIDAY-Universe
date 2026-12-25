@@ -30,3 +30,5 @@ Muse 16 fix (claim 8070547078, per Muse 3 verdict 8070491678): attempted monoton
 Muse 16 fix (claim 8070900546, per Muse 1 verdict 8070853711): secret screen revision/consumer; missing_evidence records delivered_at; freshness state shape checked; future bound 2027-01-01. 7/7 direct local. Rerun owed.
 
 Muse 16 fix (claim 8071150958, per Muse 1 verdict 8071008670): freshness values validated; consumer control screened; NFKC secret screen; lower bound 2020-01-01. 8/8 direct local. Rerun owed.
+
+Muse 16 fix (claim 8071382127, per Muse 1 verdict 8071358959): freshness validation with/without current; padded/NUL source rejected; persisted-before-observed rejected; spaced secret screen. 9/9 direct local. Rerun owed.
