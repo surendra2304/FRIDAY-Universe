@@ -18,6 +18,7 @@ from friday.agent.specialist_read_contracts import (
     execute_discovered_read_plan,
     validate_read_plan,
     validated_explicit_fallback,
+    validated_explicit_direct_plan,
     InvalidReadPlan,
 )
 
@@ -141,6 +142,24 @@ class SpecialistSemanticPlanner:
         if owner_read_authorized is not True:
             decision = SpecialistReadDecision("denied", reason="owner read authorization missing")
         else:
+            # Only a single explicit, typed evidence contract can skip
+            # intent inference. It still passes the same authenticated
+            # typed executor and GET provenance checks.
+            try:
+                direct = validated_explicit_direct_plan(request)
+            except Exception:
+                direct = None
+            if direct is not None:
+                result = await execute_discovered_read_plan(
+                    fleet, direct, owner_read_authorized=True,
+                )
+                metadata = result.get("metadata") or {}
+                return {**result, "metadata": {
+                    **metadata, "semantic_disposition": "read",
+                    "planning_source": "validated_explicit_direct_read",
+                    "semantic_planning_attempted": False,
+                    "action_authorized": False, "automatic_retry": False,
+                }}
             try:
                 decision = await asyncio.wait_for(
                     asyncio.to_thread(self.plan, request, owner_read_authorized=True), timeout=_MODEL_PLAN_TIMEOUT_SECONDS
