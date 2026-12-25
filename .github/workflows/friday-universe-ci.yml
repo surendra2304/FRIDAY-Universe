@@ -717,6 +717,9 @@ jobs:
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f8_post_plan_valid_payload
+          # UTP-157 (Muse 002 fix of #4799): standalone unfiltered line so
+          # collection never depends on the explicit list / testmon.
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp157_decision_sensitivity.py
 
       # TASK-REL-088: FRIDAY tier-1 tests. Own venv from
       # TASK-INF-032: tests/test_llm_escalation.py rides in this
