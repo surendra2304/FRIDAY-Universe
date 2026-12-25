@@ -20,7 +20,7 @@ def test_matching_identity_ack_advances_cursor_once():
     assert receipt["cursor"] == 1
     # Replay ack does not advance again.
     assert feed.acknowledge("agent-a", "fake-key-a", "e1")["cursor"] == 1
-    assert feed.cursor("agent-b") == 0
+    assert feed.cursor("agent-b", "fake-key-b") == 0
 
 
 def test_wrong_and_missing_identity_denied():
@@ -36,7 +36,7 @@ def test_wrong_and_missing_identity_denied():
         {"agent-a": {"key": None, "events": [{"event_id": "e1"}]}})
     with pytest.raises(IdentityDenied):
         feed2.acknowledge("agent-a", "fake-key-a", "e1")
-    assert feed.cursor("agent-a") == 0
+    assert feed.cursor("agent-a", "fake-key-a") == 0
 
 
 def test_typed_identity_and_duplicate_events():
@@ -46,3 +46,42 @@ def test_typed_identity_and_duplicate_events():
         feed.access(True, True, True)
     with pytest.raises(IdentityDenied):
         feed.access([], "k", [])
+
+
+def test_m16_padded_key_denied_and_cursor_authenticated():
+    feed = make_feed()
+    with pytest.raises(IdentityDenied):
+        feed.access("agent-a", " fake-key-a ", "e1")
+    with pytest.raises(IdentityDenied):
+        feed.cursor("agent-a")
+    with pytest.raises(IdentityDenied):
+        feed.cursor("agent-a", "wrong")
+    assert feed.cursor("agent-a", "fake-key-a") == 0
+
+
+def test_m16_duplicate_padded_identity_rejected():
+    with pytest.raises(ValueError):
+        IdentityScopedFeed({"agent-a": {"key": "k1", "events": []},
+                            " agent-a ": {"key": "k2", "events": []}})
+
+
+def test_m16_surrogate_oversize_and_hostile_typed():
+    feed = IdentityScopedFeed(
+        {"agent-a": {"key": "k", "events": [{"event_id": "e1"}]}})
+    with pytest.raises(IdentityDenied):
+        feed.access("x" * 1000000, "k", "e1")
+    with pytest.raises(ValueError):
+        IdentityScopedFeed({"agent-a": {"key": "k", "events": "e1"}})
+    with pytest.raises(ValueError):
+        IdentityScopedFeed(
+            {"agent-a": {"key": "k", "events": (e for e in [])}})
+
+    class Hostile(dict):
+        def items(self):
+            raise RuntimeError("SECRET-VALUE")
+
+    try:
+        IdentityScopedFeed({"agent-a": Hostile(key="k", events=[])})
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "SECRET-VALUE" not in str(exc)
