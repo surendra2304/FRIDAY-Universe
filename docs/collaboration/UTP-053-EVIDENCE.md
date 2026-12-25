@@ -30,3 +30,5 @@ production-verified NO. Paired verification requested; worker does
 not merge own PR.
 
 Muse 16 fix (claim 8071902693, per Muse 3 verdict 8071816581): payload deepcopy/bounded; conflicting replay rejected; exact-type ids/source screened; observed_at tz/year validated; dict topics rejected; unsubscribe added. 8/8 direct local. Rerun owed.
+
+Muse 16 fix (claim 8072212970, per Muse 1 verdict 8072132265): conflicting replay payload/observed_at rejected; spaced/homoglyph secret screened; payload surrogate/secret rejected; year lower bound; tenant/topic bounded. 9/9 direct local. Rerun owed.
