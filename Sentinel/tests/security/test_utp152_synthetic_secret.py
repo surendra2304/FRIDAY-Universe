@@ -45,3 +45,8 @@ def test_scan_local_files_missing_is_unavailable(tmp_path):
     assert rep["finding_count"] == 1
     assert rep["status"] == "unavailable" and rep["clean"] is False
     assert MARKER not in json.dumps(rep)
+
+
+def test_m16_blank_marker():
+    from sentinel.security.synthetic_secret import classify_change_range
+    assert classify_change_range([]," ")["status"]=="invalid_input"
