@@ -108,3 +108,10 @@ def test_m16_bounds_enforced():
         IdentityScopedFeed({f"agent-{i}": {"key": "k", "events": []} for i in range(1001)})
     with pytest.raises(ValueError):
         IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": f"e{i}"} for i in range(1001)]}})
+
+
+def test_m16_exact_type_and_secret_fields():
+    feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1", "token": "x", "nested": {"a": 1}}]}})
+    event = feed.access("agent-a", "k", "e1")
+    assert "token" not in event
+    assert "nested" not in event
