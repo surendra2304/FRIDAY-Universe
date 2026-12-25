@@ -27,7 +27,7 @@ def attribute_evidence(record: Mapping[str, Any],
         evidence_id = record.get("id")
     if isinstance(evidence_id, bool) or (isinstance(evidence_id, float) and evidence_id != evidence_id):
         return _unknown(None, "invalid_evidence_id")
-    if isinstance(evidence_id, str):
+    if type(evidence_id) is str:
         evidence_id = evidence_id.strip()
         if len(evidence_id) > 512:
             return _unknown(None, "invalid_evidence_id")
@@ -45,7 +45,7 @@ def attribute_evidence(record: Mapping[str, Any],
     declared = set()
     for candidate in (record.get("declared_producer"), record.get("producer")):
         if candidate:
-            if not isinstance(candidate, str):
+            if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
                 if len(candidate) > 512:
@@ -59,9 +59,9 @@ def attribute_evidence(record: Mapping[str, Any],
     if not isinstance(_decls, (list, tuple)):
         _decls = ()
     for extra in _decls[:100]:
-        candidate = extra.get("producer") if isinstance(extra, dict) else extra
+        candidate = extra.get("producer") if type(extra) is dict else extra
         if candidate:
-            if not isinstance(candidate, str):
+            if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
                 if len(candidate) > 512:
@@ -78,7 +78,7 @@ def attribute_evidence(record: Mapping[str, Any],
     producer = next(iter(declared))
 
     writer = record.get("event_writer") or record.get("writer")
-    if isinstance(writer, str):
+    if type(writer) is str:
         writer = writer.strip()
         if len(writer) > 512:
             return _unknown(evidence_id, "invalid_event_writer")
@@ -86,14 +86,14 @@ def attribute_evidence(record: Mapping[str, Any],
             writer.encode()
         except UnicodeEncodeError:
             return _unknown(evidence_id, "invalid_event_writer")
-    if writer and not isinstance(writer, str):
+    if writer and type(writer) is not str:
         return _unknown(evidence_id, "invalid_event_writer")
     if not writer:
         return _unknown(evidence_id, "missing_event_writer")
     permitted = permitted_writers.get(producer, ()) if type(permitted_writers) is dict else ()
     if not isinstance(permitted, (list, tuple, set, frozenset)):
         permitted = ()
-    if writer not in {x.strip() for x in permitted if isinstance(x, str) and x.strip()}:
+    if writer not in {x.strip() for x in permitted if type(x) is str and x.strip() and len(x) <= 512}:
         return _unknown(evidence_id, "event_writer_not_permitted")
 
     return {"evidence_id": evidence_id, "producer": producer,
