@@ -15,7 +15,7 @@ from typing import Any, Iterable
 class SimulatedProviderPools:
     def __init__(self, pool_ids: Iterable[str], *,
                  recovery_seconds: float = 60.0) -> None:
-        self._states = {pool_id: "healthy" for pool_id in pool_ids}
+        self._states = {pool_id.strip(): "healthy" for pool_id in pool_ids if isinstance(pool_id,str) and pool_id.strip()} if not isinstance(pool_ids,(str,bytes)) else {}
         self._recover_at: dict[str, float] = {}
         self._recovery_seconds = recovery_seconds
         self.calls: dict[str, int] = {pool_id: 0 for pool_id in self._states}
