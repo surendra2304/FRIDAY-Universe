@@ -49,3 +49,5 @@ expectations.
   (spec tables, prior verified outputs) is the integration follow-up.
 - Call-source keying is exact-text; equivalent spellings need the same
   normalization the extractor emits.
+
+Muse 16 fix (claim 8072907469, per Muse 3 verdict 8072651270): blank/None call unresolved; reference keys bounded; int-vs-float strict. Compile-ok local. Rerun owed.
