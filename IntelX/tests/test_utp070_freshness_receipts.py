@@ -205,3 +205,8 @@ def test_m16_exact_current_state():
 def test_m16_lowercase_identity():
     store, _ = _seeded()
     assert store.freshness()["source"].islower()
+
+
+def test_m16_lowercase_consumer():
+    store, _ = _seeded()
+    assert store.freshness()["source"].islower()
