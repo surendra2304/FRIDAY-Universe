@@ -1,0 +1,44 @@
+name: Stratex current-main paper proof
+on:
+  push:
+    branches: ["dot/stratex-paper-main-reconcile-native-proof-20261225"]
+permissions:
+  contents: read
+jobs:
+  isolated-paper-main-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact ten reviewed paper postimages
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "db407160803cb103b9e26ce3a4c55d925d5e0b39"
+          git diff --exit-code HEAD^ HEAD -- Stratex
+          test "$(git hash-object Stratex/paper_engine/paper_fill_reconciliation.py)" = "8fdc4c167934846e25466498819601e560546e17"
+          test "$(git hash-object Stratex/paper_engine/portfolio.py)" = "1d2316084b6755362f7febf16462e252c845936d"
+          test "$(git hash-object Stratex/paper_engine/reconciliation.py)" = "8cbf86e7e135397ea267d8726585bdf7a7ef3760"
+          test "$(git hash-object Stratex/paper_forward_runner.py)" = "d7e7ba72eeb176e0fa640f4e312a09e199855dfb"
+          test "$(git hash-object Stratex/tests/test_paper_fill_reconciliation.py)" = "cdd3bc16a996d529e803b43499de356a3170a571"
+          test "$(git hash-object Stratex/tests/test_paper_frozen_experiment_evidence.py)" = "6c71fb94f89d6de4bcef81fa2599f0357f73c6bc"
+          test "$(git hash-object Stratex/tests/test_paper_snapshot_recovery.py)" = "b19480714bda299be23dd1a3985eec04f8a7898d"
+          test "$(git hash-object Stratex/paper_runner_supervisor.py)" = "58b946463bb2743dd812570eadc98240b12e51b4"
+          test "$(git hash-object Stratex/tests/test_paper_supervisor_heartbeat_integrity.py)" = "77e009bd6dab398492c87b39d2fab1fc08bad99f"
+          test "$(git hash-object Stratex/tests/test_persistence_robustness.py)" = "3a0e53b251b7ea49dbf07f27f179318e39fb9b62"
+          sha256sum Stratex/paper_engine/paper_fill_reconciliation.py Stratex/paper_engine/portfolio.py Stratex/paper_engine/reconciliation.py Stratex/paper_forward_runner.py Stratex/tests/test_paper_fill_reconciliation.py Stratex/tests/test_paper_frozen_experiment_evidence.py Stratex/tests/test_paper_snapshot_recovery.py Stratex/paper_runner_supervisor.py Stratex/tests/test_paper_supervisor_heartbeat_integrity.py Stratex/tests/test_persistence_robustness.py
+      - name: Install ordinary native test dependencies
+        working-directory: Stratex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio fastapi
+      - name: Run actual paper recovery, replay, snapshot and supervisor fixtures without network
+        working-directory: Stratex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONPATH="$PWD/.." PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_paper_frozen_experiment_evidence.py tests/test_paper_fill_reconciliation.py tests/test_paper_snapshot_recovery.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead
