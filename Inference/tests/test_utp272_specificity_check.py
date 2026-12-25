@@ -29,3 +29,10 @@ def test_repeatable_typed_output():
     second = classify("recall memory of fleet status")
     assert first == second
     assert first["dispatched"] is False
+
+
+def test_m16_word_boundary_and_typed_input():
+    assert classify("statusquo buildings")["status"] == "clarification_needed"
+    assert classify("write  code")["category"] == "build"
+    assert classify(None)["status"] == "clarification_needed"
+    assert classify("do not remember this")["status"] == "clarification_needed"
