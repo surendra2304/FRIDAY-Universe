@@ -63,3 +63,11 @@ def test_m16_typed_validation_and_oldest_by_id():
         verify_scheduler_and_scoring(
             expected_window_ids=["w1"], receipts=[WindowReceipt("w1", ("f1",))],
             outcomes={"f1": float("nan")}, scored_forecast_ids={"f1"})
+
+
+def test_m16_chronological_cohort():
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=["w10", "w2"],
+        receipts=[WindowReceipt("w10", ("f10",)), WindowReceipt("w2", ("f2",))],
+        outcomes={"f10": 1.0, "f2": 2.0}, scored_forecast_ids={"f2"})
+    assert report["scoring_persistence"]["cohort_window_id"] == "w2"
