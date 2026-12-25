@@ -98,3 +98,48 @@ def test_m16_lone_surrogate_typed_failure():
     assert result.status == "failed"
     assert result.parsed is False
     assert result.error
+
+
+def test_m16_comment_swallow_with_other_code_repaired():
+    corrupted = "# c\\nx = 1\ny = 2\n"
+    result = repair_source_newlines(corrupted)
+    assert result.status == "repaired"
+    namespace = {}
+    exec(result.source, namespace)
+    assert namespace["x"] == 1 and namespace["y"] == 2
+
+
+def test_m16_comment_swallow_invalid_code_fails_not_valid():
+    result = repair_source_newlines("# c\\nx = = 1\ny = 2\n")
+    assert result.status == "failed"
+    assert result.parsed is False
+
+
+def test_m16_intended_comment_escape_stays_valid():
+    source = "# use \\n escape in strings\nx = 1\n"
+    result = repair_source_newlines(source)
+    assert result.status == "already_valid"
+    assert result.source == source
+
+
+def test_m16_hostile_str_subclass_typed_no_secret():
+    class Hostile(str):
+        def __contains__(self, item):
+            raise ValueError("SECRET-VALUE")
+    result = repair_source_newlines(Hostile("x = 1\n"))
+    assert result.status == "failed"
+    assert "SECRET" not in str(result)
+
+
+def test_m16_receipt_tests_passed_forge_rejected_and_size_bounded():
+    from app.recovery.source_newlines import SourceNewlineRepair
+    try:
+        SourceNewlineRepair(status="repaired", source="x=1", parsed=True,
+                            tests_passed=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("forged receipt accepted")
+    result = repair_source_newlines("x = 1\n" + "# pad\n" * 300000)
+    assert result.status == "failed"
+    assert result.error == "source too large"
