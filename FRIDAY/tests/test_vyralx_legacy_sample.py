@@ -122,5 +122,9 @@ async def test_typed_contract_preserved_and_legacy_always_partial_even_when_chan
     assert partial["metadata"]["specialist_result_confirmed"] is False
     assert "sampled views" in partial["reply"] and "channel views" in partial["reply"]
     stale=copy.deepcopy(data);stale["checked_at"]="2020-01-01T00:00:00Z"
-    result,_=await via_reader(stale)
+    result,_=await via_reader(stale,channel=channel)
     assert result["metadata"]["partial_evidence"] is True and "sampled views" not in result["reply"] and "Stored performance unavailable" in result["reply"]
+
+    unavailable,_=await via_reader(stale)
+    assert unavailable["metadata"]["partial_evidence"] is False
+    assert "sampled views" not in unavailable["reply"]
