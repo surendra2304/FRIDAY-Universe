@@ -110,7 +110,6 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
     record = _normalize_paper_fill(fill)
     fill_id = record["fill_id"]
 
-    existing_records: list[dict[str, Any]] = []
     try:
         existing_records = read_paper_fills(ledger_path)
     except Exception as exc:  # pragma: no cover - defensive read failure path
@@ -120,10 +119,18 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
             ledger_path,
             type(exc).__name__,
         )
+        # An unreadable ledger cannot substantiate a new idempotent receipt.
+        # Do not append blindly and risk creating duplicate evidence.
+        return None
 
-    for existing in existing_records:
-        if existing.get("fill_id") == fill_id:
-            return existing
+    matches = [existing for existing in existing_records if existing.get("fill_id") == fill_id]
+    if matches:
+        if len(matches) == 1 and _same_fill_receipt(matches[0], record):
+            return matches[0]
+        # Conflicting or ambiguous existing identities are not a successful
+        # replay. Keep the immutable ledger and let the caller see failure.
+        logger.error("PAPER FILL LEDGER REPLAY CONFLICT")
+        return None
 
     try:
         return append_paper_fill(record, path=ledger_path)
@@ -139,6 +146,21 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
             flush=True,
         )
         return None
+
+
+def _same_fill_receipt(existing: dict[str, Any], incoming: dict[str, Any]) -> bool:
+    # Compare the exact persisted payload representation, not Python equality
+    # (which treats True and 1 alike). The writer generates created_at_utc
+    # when omitted; a caller-supplied timestamp remains part of the evidence.
+    prior = dict(existing)
+    if "created_at_utc" not in incoming:
+        prior.pop("created_at_utc", None)
+    try:
+        return json.dumps(prior, sort_keys=True, allow_nan=False, default=str) == json.dumps(
+            incoming, sort_keys=True, allow_nan=False, default=str
+        )
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        return False
 
 
 def _unique_json_object(pairs):

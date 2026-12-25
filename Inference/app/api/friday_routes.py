@@ -5,7 +5,7 @@ import json
 import time
 import uuid
 from contextlib import aclosing
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -19,7 +19,6 @@ from app.providers.errors import TimeoutError as ProviderTimeoutError
 from app.providers.gateway import model_gateway
 from app.providers.unified_manager import UnifiedExecutionRequest, unified_provider_manager
 from app.security.prompt_isolation import scrub_credentials
-from app.utils.confidence import CURATED_ENTRY_CONFIDENCE
 from app.utils.errors import correlation_id, internal_error
 from app.utils.ids import generate_task_id
 from app.utils.logger import logger
@@ -85,6 +84,10 @@ class FridayRequest(BaseModel):
     require_evidence: bool = Field(default=True, description="Enforce fact-checking and evidence provenance")
     caller_id: str = Field(default="friday_core", description="Identifier of the FRIDAY caller sub-module")
     no_cache: bool = Field(default=False, description="Bypass L1 in-memory response cache")
+    cache_scope: Literal["private", "public"] = Field(
+        default="private",
+        description="Explicitly opt in to generated response caching only for public, context-free requests",
+    )
     fast_lane: bool = Field(default=True, description="Enforce ultra-fast single-specialist dispatch (< 500ms SLA)")
 
 
@@ -102,6 +105,59 @@ class FridayResponse(BaseModel):
     latency_seconds: float
     total_tokens: int
     provenance: dict[str, Any] = Field(default_factory=dict, description="Audit trail and deliberation lineage")
+
+
+def _public_response_cache_scope(request: FridayRequest) -> dict[str, Any] | None:
+    """Only explicit public, context-free, non-evidence-required requests may reuse text.
+
+    The underlying MultiLevelCache deliberately has wildcard and normalized
+    keys. Repeat the exact prompt/caller/policy in the extra scope, which is
+    present on every fallback key, and version it so prior broad entries miss.
+    Caller ID here is a cache label, not authentication or tenant authorization.
+    """
+    if (request.no_cache or request.cache_scope != "public"
+            or request.context_data or request.require_evidence):
+        return None
+    policy = {
+        "caller_id": request.caller_id,
+        "require_evidence": request.require_evidence,
+        "max_latency": request.max_latency,
+        "max_budget": request.max_budget,
+        "fast_lane": request.fast_lane,
+    }
+    try:
+        encoded = json.dumps(policy, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        exact_prompt = request.question.encode("utf-8")
+    except (ValueError, UnicodeError):
+        return None
+    return {
+        "scope_version": "friday-public-exact-v1",
+        "exact_prompt_sha256": hashlib.sha256(exact_prompt).hexdigest(),
+        "policy_sha256": hashlib.sha256(encoded).hexdigest(),
+    }
+
+
+def _read_public_response_cache(
+    request: FridayRequest, scope: dict[str, Any], *, mode: str, namespace: str,
+) -> FridayResponse | None:
+    start = time.perf_counter()
+    cached_data = perf_cache.get_query(
+        request.question, mode=mode, caller_id=request.caller_id,
+        extra=scope, namespace=namespace,
+    )
+    cached = _as_friday_response(cached_data)
+    if (cached is None or not cached.answer.strip()
+            or cached.provenance.get("caller_id") != request.caller_id):
+        return None
+    # Never mutate stored evidence or present a fixed fabricated hit latency.
+    response = cached.model_copy(deep=True)
+    response.provenance["stored_answer_latency_seconds"] = cached.latency_seconds
+    response.provenance["total_tokens_scope"] = "stored_answer_generation"
+    response.latency_seconds = time.perf_counter() - start
+    response.provenance["cached"] = True
+    response.provenance["cache_tier"] = "L1_IN_MEMORY"
+    response.provenance["cache_scope"] = "public_exact_policy"
+    return response
 
 
 def _fast_lane_confidence(exec_res: Any) -> tuple[float, str]:
@@ -163,42 +219,14 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
     if not request.question.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
-    # 0. Check Instant Grounding Knowledge Base (< 0.05ms)
-    if not request.no_cache:
-        grounded_ans = perf_cache.get_grounded_answer(request.question)
-        if grounded_ans:
-            return FridayResponse(
-                task_id=generate_task_id(),
-                run_id="instant_grounding",
-                answer=grounded_ans,
-                mode_used="instant_grounding",
-                confidence=CURATED_ENTRY_CONFIDENCE,
-                unresolved_disagreements=[],
-                key_evidence=["Ecosystem core topology verification"],
-                agents_used=["system_architect"],
-                models_used=["instant-knowledge-core"],
-                latency_seconds=0.0001,
-                total_tokens=len(grounded_ans.split()),
-                provenance={
-                    "caller_id": request.caller_id,
-                    "platform": "Inference",
-                    "version": VERSION,
-                    "cached": True,
-                    "cache_tier": "L0_INSTANT_GROUNDING",
-                    "fast_lane": True,
-                },
-            )
-
-    # 1. Check L1 In-Memory Response Cache (Sub-millisecond hit path)
-    if not request.no_cache:
-        cached_data = perf_cache.get_query(
-            request.question, mode="auto", caller_id=request.caller_id,
-            extra=_context_scope(request.context_data), namespace=FRIDAY_ASK_NS)
-        cached_resp = _as_friday_response(cached_data)
+    # The substring-based curated grounding table is not exact request
+    # evidence or policy-scoped. FRIDAY never uses it as a generated answer.
+    cache_scope = _public_response_cache_scope(request)
+    if cache_scope is not None:
+        cached_resp = _read_public_response_cache(
+            request, cache_scope, mode="auto", namespace=FRIDAY_ASK_NS,
+        )
         if cached_resp is not None:
-            cached_resp.latency_seconds = 0.0005
-            cached_resp.provenance["cached"] = True
-            cached_resp.provenance["cache_tier"] = "L1_IN_MEMORY"
             return cached_resp
 
     # Sub-second Fast-lane bypass for FRIDAY and peer agents
@@ -266,14 +294,14 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
                     "finish_reason": exec_res.finish_reason,
                 }
             )
-            if not request.no_cache:
+            if cache_scope is not None and resp.answer.strip():
                 perf_cache.set_query(
                     question=request.question,
                     mode="auto",
                     value=resp.model_dump(),
                     caller_id=request.caller_id,
                     ttl=600.0,
-                    extra=_context_scope(request.context_data),
+                    extra=cache_scope,
                     namespace=FRIDAY_ASK_NS,
                 )
             return resp
@@ -320,14 +348,14 @@ async def friday_ask(request: FridayRequest) -> FridayResponse:
         )
 
         # Store in L1 cache for subsequent identical queries (180s TTL)
-        if not request.no_cache:
+        if cache_scope is not None and resp.answer.strip():
             perf_cache.set_query(
                 question=request.question,
                 mode="auto",
                 value=resp.model_dump(),
                 caller_id=request.caller_id,
                 ttl=180.0,
-                extra=_context_scope(request.context_data),
+                extra=cache_scope,
                 namespace=FRIDAY_ASK_NS
             )
 
@@ -362,16 +390,12 @@ async def friday_debate(request: FridayRequest) -> FridayResponse:
     if not request.question.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
-    # Check L1 In-Memory Response Cache
-    if not request.no_cache:
-        cached_data = perf_cache.get_query(
-            request.question, mode="debate", caller_id=request.caller_id,
-            extra=_context_scope(request.context_data), namespace=FRIDAY_DEBATE_NS)
-        cached_resp = _as_friday_response(cached_data)
+    cache_scope = _public_response_cache_scope(request)
+    if cache_scope is not None:
+        cached_resp = _read_public_response_cache(
+            request, cache_scope, mode="debate", namespace=FRIDAY_DEBATE_NS,
+        )
         if cached_resp is not None:
-            cached_resp.latency_seconds = 0.001
-            cached_resp.provenance["cached"] = True
-            cached_resp.provenance["cache_tier"] = "L1_IN_MEMORY"
             return cached_resp
 
     orch_req = OrchestrationRequest(
@@ -409,14 +433,14 @@ async def friday_debate(request: FridayRequest) -> FridayResponse:
         )
 
         # Store debate consensus in L1 cache (300s TTL)
-        if not request.no_cache:
+        if cache_scope is not None and resp.answer.strip():
             perf_cache.set_query(
                 question=request.question,
                 mode="debate",
                 value=resp.model_dump(),
                 caller_id=request.caller_id,
                 ttl=300.0,
-                extra=_context_scope(request.context_data),
+                extra=cache_scope,
                 namespace=FRIDAY_DEBATE_NS
             )
 
