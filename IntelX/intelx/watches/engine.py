@@ -927,6 +927,9 @@ class WatchService:
         now = now or datetime.now(UTC)
         result = PollResult(watch_id=watch.id)
         section = self.store.section(watch.id)
+        # UTP-040: persist the poll instant so armed status can report a
+        # real next-due schedule instead of silence/health as proof.
+        section["last_poll_at"] = now.isoformat()
         first_run = not section["seen"]
 
         items: list[FeedItem] = []
@@ -1017,6 +1020,72 @@ class WatchService:
             result.below_threshold,
         )
         return result
+
+    def watch_status(
+        self,
+        watch: WatchDefinition,
+        *,
+        now: datetime | None = None,
+        delivered_envelope_ids: set[str] | None = None,
+    ) -> dict[str, Any]:
+        """UTP-040: armed vs delivery-pending vs delivered, distinctly.
+
+        A watch with no outbox envelopes is ``armed_waiting`` — positive
+        evidence is the watch ID, its poll interval, last poll, and next
+        due instant, with zero delivery receipts. An envelope in the
+        outbox is ``delivery_pending`` until the drainer/sink acknowledges
+        its envelope_id (``delivered_envelope_ids``); only then is the
+        watch ``delivered``. Silence or health alone proves neither.
+        Receipts correlate by envelope_id/dedupe_key and carry the source
+        link plus the observation (published) timestamp.
+        """
+        now = now or datetime.now(UTC)
+        delivered = delivered_envelope_ids or set()
+        section = self.store.section(watch.id)
+        last_poll_raw = section.get("last_poll_at")
+        try:
+            last_poll = (
+                datetime.fromisoformat(last_poll_raw) if last_poll_raw else None
+            )
+        except ValueError:
+            last_poll = None
+        next_due = (
+            last_poll + timedelta(seconds=watch.poll_interval_seconds)
+            if last_poll is not None
+            else now
+        )
+        envelopes = [
+            e for e in read_outbox_envelopes(self.outbox.path)["envelopes"]
+            if e.get("watch_id") == watch.id
+        ]
+        receipts = [
+            {
+                "envelope_id": e.get("envelope_id"),
+                "dedupe_key": e.get("dedupe_key"),
+                "url": e.get("url"),
+                "observed_at": e.get("published_at"),
+                "fired_at": e.get("fired_at"),
+                "delivery_state": (
+                    "delivered" if e.get("envelope_id") in delivered else "pending"
+                ),
+            }
+            for e in envelopes
+        ]
+        if not receipts:
+            state = "armed_waiting"
+        elif any(r["delivery_state"] == "pending" for r in receipts):
+            state = "delivery_pending"
+        else:
+            state = "delivered"
+        return {
+            "watch_id": watch.id,
+            "state": state,
+            "enabled": watch.enabled,
+            "poll_interval_seconds": watch.poll_interval_seconds,
+            "last_poll_at": last_poll.isoformat() if last_poll else None,
+            "next_due_at": next_due.isoformat(),
+            "delivery_receipts": receipts,
+        }
 
     # -- TASK-INT-014: Universe intel feed --------------------------------
 
