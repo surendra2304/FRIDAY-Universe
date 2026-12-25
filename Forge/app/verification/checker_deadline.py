@@ -35,7 +35,7 @@ def _bind(receipt):
 async def run_checker_with_deadline(checker, *, stage, deadline_seconds):
     stage_clean = _clean_stage(stage)
     try:
-        deadline_ok = (type(deadline_seconds) in (int, float)
+        deadline_ok = (type(deadline_seconds) is float
                        and math.isfinite(float(deadline_seconds))
                        and 0 < deadline_seconds <= 3600)
     except OverflowError:
