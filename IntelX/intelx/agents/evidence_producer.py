@@ -29,7 +29,7 @@ def attribute_evidence(record: Mapping[str, Any],
         evidence_id = record.get("id")
     if isinstance(evidence_id, str):
         evidence_id = evidence_id.strip()
-    if evidence_id is None or evidence_id == "":
+    if evidence_id is None or evidence_id == "" or isinstance(evidence_id,bool):
         return _unknown(None, "missing_evidence_id")
     try:
         hash(evidence_id)
