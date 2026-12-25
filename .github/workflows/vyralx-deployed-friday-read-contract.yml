@@ -1,0 +1,40 @@
+name: VyralX exact deployed FRIDAY read contract review
+on:
+  push:
+    branches: [dot/vyralx-deployed-reader-contract-20261225]
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e
+          path: deployed-friday-fixture
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact cohesive parent, deployed consumer and no other agent changes
+        run: |
+          test "$(git rev-parse HEAD^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          git diff --exit-code HEAD^ HEAD -- FRIDAY Forge Sentinel Cortex Stratex Inference Memora IntelX Futuris
+          test "$(git -C deployed-friday-fixture rev-parse HEAD)" = "5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e"
+          test "$(git hash-object deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py)" = "c1b1e82455b2e87e5a9e48a2ba8ee126f6ef5e17"
+          echo "cec29fce846145e6e6be7ff6474bff365b7b4d135dfc1325b78a11882790a922  deployed-friday-fixture/FRIDAY/src/friday/api/server.py" | sha256sum -c -
+      - name: Install native VyralX test requirements
+        working-directory: VyralX
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio pytest-socket
+      - name: Actual mounted VyralX routes and exact FRIDAY consumer without network or DB
+        working-directory: VyralX
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FRIDAY_READER_SOURCE="$PWD/../deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py" "$PWD/.venv-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_deployed_friday_read_contract.py
