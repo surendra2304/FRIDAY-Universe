@@ -302,24 +302,49 @@ def _file_receipt(path: Path) -> dict[str, Any]:
     return {"sha256": digest, "bytes": identity[2]}
 
 
-def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...]) -> None:
+def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, render_root: Path) -> None:
     """No-clobber installation with the review receipt linked last.
 
     Failed attempts remove only links this attempt created, preserving
     earlier files or any replacement. A crash before the final receipt is
     not a completed review export and a repeated name is refused.
     """
+    from app.services.youtube import _open_parent_nofollow
+
     parent = final[0].parent
-    parent.mkdir(parents=True, exist_ok=True)
-    if parent != parent.resolve():
+    relative = parent.relative_to(render_root)
+    if ".." in relative.parts or any(target.parent != parent for target in final):
         raise ValueError("review destination parent changed")
-    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    # Create/open nested destination directories relative to retained
+    # no-follow directory descriptors, never through caller pathnames.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with _open_parent_nofollow(render_root / ".review-root") as root_fd:
+        directory = os.dup(root_fd)
     installed = []
     try:
+        for part in relative.parts:
+            try:
+                os.mkdir(part, mode=0o700, dir_fd=directory)
+            except FileExistsError:
+                pass
+            child = os.open(part, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
         for source, target in zip(staged, final):
-            original = source.stat(follow_symlinks=False)
-            os.link(source, target.name, dst_dir_fd=directory, follow_symlinks=False)
-            installed.append((target.name, original.st_dev, original.st_ino))
+            with _open_parent_nofollow(source) as source_dir:
+                original = os.stat(source.name, dir_fd=source_dir, follow_symlinks=False)
+                if not stat.S_ISREG(original.st_mode):
+                    raise ValueError("review staging file is not regular")
+                os.link(source.name, target.name, src_dir_fd=source_dir,
+                        dst_dir_fd=directory, follow_symlinks=False)
+                installed.append((target.name, original.st_dev, original.st_ino))
+        # The held descriptor may have been renamed away from its canonical
+        # path. Do not report a review destination that no longer points to it.
+        with _open_parent_nofollow(final[0]) as observed:
+            actual = os.fstat(directory)
+            named = os.fstat(observed)
+            if (actual.st_dev, actual.st_ino) != (named.st_dev, named.st_ino):
+                raise ValueError("review destination directory changed")
         os.fsync(directory)
     except BaseException:
         for name, device, inode in reversed(installed):
@@ -356,19 +381,18 @@ def verify_factory_review_artifact(
             raise ValueError("invalid review receipt")
         # Read once via a non-following descriptor, hash the exact bounded
         # bytes that will be parsed, never reopen a mutable receipt.
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 8192:
+        from app.services.youtube import _open_regular_render, _render_identity
+
+        with _open_regular_render(path) as stream:
+            identity = _render_identity(stream)
+            if not 0 < identity[2] <= 8192:
                 raise ValueError("invalid receipt file")
-            with os.fdopen(fd, "rb", closefd=False) as stream:
-                raw = stream.read(8193)
-            if (len(raw) != info.st_size or len(raw) > 8192
+            raw = stream.read(8193)
+            if (len(raw) != identity[2] or len(raw) > 8192
+                    or _render_identity(stream) != identity
                     or hashlib.sha256(raw).hexdigest() != expected_receipt_sha256):
                 raise ValueError("receipt bytes changed")
             data = json.loads(raw)
-        finally:
-            os.close(fd)
         if (
             not isinstance(data, dict) or data.get("version") != 1
             or data.get("status") != "pending_review"
@@ -486,6 +510,7 @@ def execute_render_plan(
                 _commit_review_files(
                     (staged_srt, staged_ass, staged_video, staged_receipt),
                     (subtitle_file, ass_file, destination, receipt_file),
+                    render_root=render_root,
                 )
     except (OSError, ValueError, RuntimeError, TypeError) as exc:
         raise LivePathError("authorized local export failed; no review receipt issued") from exc

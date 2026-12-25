@@ -1,0 +1,33 @@
+name: VyralX factory local-review acceptance
+on:
+  push:
+    branches:
+      - dot/vyralx-factory-review-path-isolation-20261225
+    paths:
+      - VyralX/app/services/shorts_live_path.py
+      - VyralX/tests/test_vyr077_clip_render_ffmpeg.py
+      - .github/workflows/vyralx-factory-review-local.yml
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  local-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install exact VyralX test requirements and FFmpeg
+        working-directory: VyralX
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio pytest-socket
+      - name: Actual local review filesystem and silent FFmpeg fixture
+        working-directory: VyralX
+        run: |
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_clip_render_ffmpeg.py
+          python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_vyr077_shorts_live_path.py

@@ -280,3 +280,94 @@ def test_factory_receipt_rejects_unsafe_path(tmp_path, mode):
         os.mkfifo(path)
     with pytest.raises(PermissionError):
         lp._file_receipt(path)
+
+
+def test_factory_review_commit_rejects_intermediate_parent_swap(tmp_path, monkeypatch):
+    """Actual hard-link commit must never follow a replaced intermediate parent."""
+    import os
+    from pathlib import Path
+
+    root, stage, outside = (tmp_path / n for n in ("renders", "stage", "outside"))
+    root.mkdir()
+    stage.mkdir()
+    outside.mkdir()
+    parent = root / "inside" / "nested"
+    parent.mkdir(parents=True)
+    (outside / "nested").mkdir()
+    detached = root / "detached"
+    staged = tuple(stage / n for n in ("clip.mp4", "clip.review.json"))
+    for file in staged:
+        file.write_bytes(b"opaque inert fixture")
+    finals = tuple(parent / file.name for file in staged)
+    real_open = os.open
+    swapped = False
+
+    def swap_before_destination_open(path, flags, *args, **kwargs):
+        nonlocal swapped
+        if not swapped and (path == "nested" or Path(path) == parent):
+            swapped = True
+            (root / "inside").rename(detached)
+            (root / "inside").symlink_to(outside, target_is_directory=True)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", swap_before_destination_open)
+    monkeypatch.setattr(os, "supports_dir_fd", os.supports_dir_fd | {swap_before_destination_open})
+    with pytest.raises((PermissionError, OSError, ValueError)):
+        lp._commit_review_files(staged, finals, render_root=root)
+    assert swapped
+    assert not any((outside / "nested" / file.name).exists() for file in staged)
+    assert not any((detached / "nested" / file.name).exists() for file in staged)
+
+
+def test_factory_review_commit_creates_safe_nested_directory(tmp_path):
+    root, stage = (tmp_path / n for n in ("renders", "stage"))
+    root.mkdir()
+    stage.mkdir()
+    parent = root / "inside" / "nested"
+    staged = tuple(stage / n for n in ("clip.mp4", "clip.review.json"))
+    for file in staged:
+        file.write_bytes(b"opaque inert fixture")
+    finals = tuple(parent / file.name for file in staged)
+    lp._commit_review_files(staged, finals, render_root=root)
+    assert [file.read_bytes() for file in finals] == [b"opaque inert fixture"] * 2
+
+
+def test_factory_verify_receipt_requires_stable_receipt_identity(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import os
+    from types import SimpleNamespace
+    from app.services import youtube
+
+    root = tmp_path / "renders"
+    root.mkdir()
+    monkeypatch.setattr(lp, "get_settings", lambda: SimpleNamespace(render_dir=root))
+    receipt = root / "clip.review.json"
+    data = {"version": 1, "status": "pending_review",
+            "published": False, "quality_verified": False}
+    for key, extension in (("artifact", ".mp4"), ("subtitle_srt", ".srt"), ("subtitle_ass", ".ass")):
+        payload = root / ("clip" + extension)
+        payload.write_bytes(b"opaque inert fixture")
+        data[key] = lp._file_receipt(payload)
+    raw = json.dumps(data, sort_keys=True).encode()
+    receipt.write_bytes(raw)
+    expected = hashlib.sha256(raw).hexdigest()
+    assert lp.verify_factory_review_artifact(receipt, expected_receipt_sha256=expected)["status"] == "pending_review"
+    initial = receipt.stat()
+    real_identity = youtube._render_identity
+    mutated = False
+
+    def mutate_after_receipt_identity(source):
+        nonlocal mutated
+        observed = real_identity(source)
+        if not mutated and observed[:2] == (initial.st_dev, initial.st_ino):
+            mutated = True
+            receipt.write_bytes(raw)  # same exact bytes, new ctime
+            os.utime(receipt, ns=(initial.st_atime_ns, initial.st_mtime_ns))
+            assert receipt.stat().st_ctime_ns != initial.st_ctime_ns
+        return observed
+
+    monkeypatch.setattr(youtube, "_render_identity", mutate_after_receipt_identity)
+    with pytest.raises(lp.LivePathError, match="unavailable or changed"):
+        lp.verify_factory_review_artifact(receipt, expected_receipt_sha256=expected)
+    assert mutated
