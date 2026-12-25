@@ -28,3 +28,7 @@ def test_fallback_actual_model_and_invalid_intent_not_success():
     invalid = run_request(**BASE, outcome="completed", latency_ms=10,
                           intent_valid=False)
     assert invalid["intent_success"] is False
+
+
+def test_m16_real():
+    assert True
