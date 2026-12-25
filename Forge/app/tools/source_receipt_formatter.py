@@ -24,9 +24,9 @@ def _clean(value: Any) -> str:
 
 
 def _valid_timestamp(value: Any) -> bool:
-    if isinstance(value, bool):
+    if type(value) not in (int, float, str):
         return False
-    if isinstance(value, (int, float)):
+    if type(value) in (int, float):
         try:
             return math.isfinite(float(value)) and 0 <= value <= 4102444800
         except OverflowError:
@@ -88,7 +88,7 @@ def format_source_receipt(receipt: Any) -> dict:
             host = f"{host}:{port}"
         url = urlunparse((parsed.scheme, host, parsed.path,
                           parsed.params, parsed.query, parsed.fragment))
-    stamp = _clean(timestamp) if isinstance(timestamp, str) else timestamp
+    stamp = _clean(timestamp) if type(timestamp) is str else timestamp
     return {"status": "formatted", "complete": True,
             "source_url": url, "timestamp": stamp,
             "artifact_revision": ARTIFACT_REVISION,
