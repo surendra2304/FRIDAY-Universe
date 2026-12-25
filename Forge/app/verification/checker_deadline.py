@@ -1,13 +1,13 @@
 """UTP-073: stop waiting for a hung checker without marking passed."""
 from __future__ import annotations
-import asyncio, copy, hashlib, hmac, json, math, secrets, time, unicodedata
+import asyncio, copy, hashlib, hmac, json, math, re, secrets, time, unicodedata
 from typing import Any, Awaitable, Callable, Iterable, Mapping
 
 def _clean_stage(stage):
     if type(stage) is not str:
         return None
-    cleaned = stage.strip()
-    if not cleaned or len(cleaned) > 512 or any(
+    cleaned = unicodedata.normalize("NFKC", stage).strip()
+    if not cleaned or len(cleaned) > 512 or re.search(r"(secret|token|password|api[_-]?key)", cleaned, re.I) or any(
             unicodedata.category(ch).startswith("C") for ch in cleaned):
         return None
     return cleaned
@@ -18,7 +18,7 @@ def _json_safe(value):
         text = json.dumps(copy.deepcopy(value))
     except Exception:
         return None
-    if len(text) > 8192 or "secret" in text.lower() or "token" in text.lower():
+    if len(text) > 8192 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", text), re.I):
         return {"redacted": True}
     try:
         text.encode("utf-8")
@@ -89,10 +89,14 @@ def battery_verdict(receipts):
         rows = [None]
     else:
         try:
-            rows = list(receipts)[:1000] if len(receipts) <= 1000 else [None]
+            rows = []
+            for row in receipts:
+                rows.append(row)
+                if len(rows) > 1000:
+                    rows = [None]; break
         except Exception:
             rows = [None]
-    executed = 0; failed = 0
+    executed = 0; failed = 0; seen = set()
     for row in rows:
         try:
             row = dict(row.items())
@@ -105,7 +109,11 @@ def battery_verdict(receipts):
         consistent = (bound and row.get("executed") is True and
                       ((status == "passed" and passed is True) or
                        (status == "failed" and passed is False)))
-        if consistent:
+        key = (row.get("stage"), row.get("binding"))
+        if consistent and key in seen:
+            failed += 1
+        elif consistent:
+            seen.add(key)
             executed += 1
             if passed is not True:
                 failed += 1
