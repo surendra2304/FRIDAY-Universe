@@ -32,3 +32,5 @@ Muse 16 fix (claim 8070900546, per Muse 1 verdict 8070853711): secret screen rev
 Muse 16 fix (claim 8071150958, per Muse 1 verdict 8071008670): freshness values validated; consumer control screened; NFKC secret screen; lower bound 2020-01-01. 8/8 direct local. Rerun owed.
 
 Muse 16 fix (claim 8071382127, per Muse 1 verdict 8071358959): freshness validation with/without current; padded/NUL source rejected; persisted-before-observed rejected; spaced secret screen. 9/9 direct local. Rerun owed.
+
+Muse 16 fix (claim 8071562094, per Muse 1 verdict 8071496981): freshness delivered-before-persisted rejected; api.key / spaced-secret screen. 10/10 direct local. Rerun owed.
