@@ -42,3 +42,5 @@ and scoring never establish skill).
 
 - Receipts are caller-supplied; wiring to live scheduler persistence
   and score read-back repositories is the integration follow-up.
+
+Muse 16 fix (claim 8072277303, per Muse 3 verdict 8072225906): chronological cohort; empty expected rejected; distinct_receipts expected-only; duplicate outcome keys rejected; evidence_class/IDs bounded; hostile outcomes typed. 4/4 direct local. Rerun owed.
