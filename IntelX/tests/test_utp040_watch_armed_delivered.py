@@ -136,3 +136,15 @@ def test_disabled_watch_is_never_reported_armed(tmp_path: Path) -> None:
     assert status["armed"] is False
     assert status["state"] == "disabled"
     assert status["delivery_receipts"] == []
+
+
+def test_m16_never_polled_not_armed_waiting(tmp_path: Path) -> None:
+    watch = make_watch()
+    service = WatchService(
+        state_path=tmp_path / "state.json",
+        outbox_path=tmp_path / "outbox.jsonl",
+        fetcher=FakeFetcher(UNCHANGED_FEED),
+    )
+    status = service.status(watch)
+    assert status["state"] == "never_polled"
+    assert service.record_delivery(watch, ["x"]) is None
