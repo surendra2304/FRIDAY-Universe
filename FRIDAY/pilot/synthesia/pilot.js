@@ -2,23 +2,30 @@
 const $ = id => document.getElementById(id);
 let room = null, generation = 0, cutoff = null;
 const media = $("media");
+async function closeRoom(current) {
+  if (!current) return;
+  // Disconnect immediately even if microphone disable is blocked by a pending permission prompt.
+  await Promise.allSettled([
+    Promise.resolve().then(() => current.localParticipant.setMicrophoneEnabled(false)),
+    Promise.resolve().then(() => current.disconnect())
+  ]);
+}
 async function stop(message = "Disconnected") {
   ++generation;
   clearTimeout(cutoff);
   const current = room;
   room = null;
   $("stop").disabled = true;
-  $("start").disabled = false;
+  $("start").disabled = true;
   $("file").value = "";
   $("consent").checked = false;
   for (const el of media.querySelectorAll("video,audio")) {
     el.pause(); el.srcObject = null; el.remove();
   }
   $("status").textContent = message;
-  if (current) {
-    try { await current.localParticipant.setMicrophoneEnabled(false); } catch {}
-    try { await current.disconnect(); } catch {}
-  }
+  const stopped = generation;
+  await closeRoom(current);
+  if (stopped === generation) $("start").disabled = false;
 }
 $("stop").onclick = () => stop();
 $("start").onclick = async () => {
@@ -29,18 +36,22 @@ $("start").onclick = async () => {
   const g = ++generation;
   $("start").disabled = true;
   $("stop").disabled = false;
+  let attemptRoom = null;
   try {
     const join = JSON.parse(await $("file").files[0].text());
-    $("file").value = "";
     if (g !== generation) return;
-    if (!join || !/^wss:\/\//.test(join.url) || typeof join.token !== "string" ||
+    $("file").value = "";
+    if (!join || typeof join.url !== "string" || typeof join.token !== "string" ||
         join.avatar_identity !== "friday-pilot-avatar" ||
         !Number.isFinite(join.expires_at) || Date.now()/1000 >= join.expires_at) throw Error();
+    const endpoint = new URL(join.url);
+    if (endpoint.protocol !== "wss:" || !endpoint.hostname || endpoint.username ||
+        endpoint.password || endpoint.search || endpoint.hash) throw Error();
     const LK = window.LivekitClient;
     const current = new LK.Room({adaptiveStream: false});
-    room = current;
+    room = attemptRoom = current;
     const subscribe = (pub, participant) => {
-      if (participant.identity === join.avatar_identity &&
+      if (g === generation && participant.identity === join.avatar_identity &&
           ["audio","video"].includes(pub.kind)) pub.setSubscribed(true);
     };
     current.on(LK.RoomEvent.TrackPublished, subscribe);
@@ -62,17 +73,18 @@ $("start").onclick = async () => {
     });
     await current.connect(join.url, join.token, {autoSubscribe:false});
     join.token = null;
-    if (g !== generation) { await current.disconnect(); return; }
+    if (g !== generation) { await closeRoom(current); return; }
     for (const participant of current.remoteParticipants.values())
       for (const pub of participant.trackPublications.values()) subscribe(pub, participant);
     await current.startAudio();
-    if (g !== generation) { await current.disconnect(); return; }
+    if (g !== generation) { await closeRoom(current); return; }
     await current.localParticipant.setMicrophoneEnabled(true);
-    if (g !== generation) { await current.disconnect(); return; }
+    if (g !== generation) { await closeRoom(current); return; }
     $("status").textContent = "Connected. Speak to FRIDAY. Stop ends this pilot.";
     cutoff = setTimeout(() => stop("Pilot time limit reached"), 100000);
   } catch {
     if (g === generation) await stop("Pilot unavailable; no automatic retry");
+    else if (attemptRoom) await closeRoom(attemptRoom);
   }
 };
-window.addEventListener("pagehide", () => { if (room) room.disconnect(); });
+window.addEventListener("pagehide", () => { void stop("Page closed"); });

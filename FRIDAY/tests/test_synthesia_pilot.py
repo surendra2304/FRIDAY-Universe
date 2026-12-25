@@ -191,3 +191,20 @@ def test_actual_worker_entrypoint(config, case):
         else:
             assert f.order[-3:] == ["avatar_close","session_close","disconnect"]
     assert not p._ACTIVE_LOCK.locked()
+
+@pytest.mark.parametrize("url", ["https://example.invalid", "wss://example.invalid"])
+def test_configured_livekit_secure_url_normalized_to_browser_contract(config, url):
+    env = {
+        "FRIDAY_SYNTHESIA_PILOT_ENABLED": "1",
+        "FRIDAY_SYNTHESIA_PILOT_AVATAR_ID": config.avatar_id,
+        "SYNTHESIA_API_KEY": config.synthesia_key,
+        "FRIDAY_SYNTHESIA_PILOT_SIGNING_KEY": config.signing_key,
+        "LIVEKIT_URL": url,
+        "LIVEKIT_API_KEY": config.livekit_key,
+        "LIVEKIT_API_SECRET": config.livekit_secret,
+        "FRIDAY_SYNTHESIA_PILOT_GEMINI_KEY": config.gemini_key,
+        "FRIDAY_VOICE_LIVE_MODEL": config.model,
+    }
+    loaded = p.PilotConfig.from_env(env)
+    assert loaded.livekit_url == "wss://example.invalid"
+    assert p.issue_local_join(loaded, explicit_operator_consent=True)["url"] == loaded.livekit_url

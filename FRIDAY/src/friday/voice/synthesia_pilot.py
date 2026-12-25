@@ -88,7 +88,7 @@ class PilotConfig:
         if env.get("SYNTHESIA_API_URL", "").strip() not in (
                 "", "https://developers.synthesia.io"):
             raise PilotDenied("Unexpected Synthesia API endpoint")
-        return cls(avatar, synthesia, signing, url, lk_key, lk_secret, gemini,
+        return cls(avatar, synthesia, signing, p._replace(scheme="wss").geturl(), lk_key, lk_secret, gemini,
                    model, env.get("FRIDAY_VOICE_NAME", "Aoede").strip() or "Aoede")
 
 
