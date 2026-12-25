@@ -15,6 +15,8 @@ import time
 from collections import Counter
 from typing import Any, Iterable
 
+from atomic_io import append_jsonl, encode_jsonl_record, locked_path
+
 PAPER_ONLY = True
 DEFAULT_TOLERANCE_BPS = 20.0
 DEFAULT_STALE_SECONDS = 300.0
@@ -94,57 +96,69 @@ def _stable_fill_id(fill: dict[str, Any]) -> str:
 
 def _normalize_paper_fill(fill: dict[str, Any]) -> dict[str, Any]:
     record = dict(fill)
+    # The caller may omit paper-only provenance (this is the paper writer),
+    # but explicitly conflicting evidence cannot be relabelled as a fill.
+    if record.get("paper_only", PAPER_ONLY) is not True or record.get("status", "FILLED") != "FILLED":
+        raise ValueError("not an explicitly compatible paper fill")
+    supplied_id = record.get("fill_id")
+    if supplied_id is not None and (not isinstance(supplied_id, str)
+                                     or not supplied_id or supplied_id != supplied_id.strip()):
+        raise ValueError("invalid paper fill identity")
+    if supplied_id is None and (not _finite(record.get("fill_time"))
+                                or float(record["fill_time"]) < 0):
+        raise ValueError("stable paper fill identity unavailable")
     record["fill_id"] = _stable_fill_id(record)
     record["paper_only"] = PAPER_ONLY
     record.setdefault("status", "FILLED")
-    return record
+    # Normalize the exact representation the strict append writer will store,
+    # including numpy scalars/datetimes, and reject non-finite/unsupported input
+    # before the ledger can be touched.
+    return json.loads(encode_jsonl_record(record))
 
 
 def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dict[str, Any] | None:
-    """Record one paper fill once, using its stable fill id for idempotency.
-
-    A write failure is logged loudly and returns None. The paper flow must keep
-    working; a fill is never silently dropped and never marked reconciled here.
-    """
+    """Record one paper fill once, atomically across cooperative writers."""
     ledger_path = path or paper_fill_ledger_path()
-    record = _normalize_paper_fill(fill)
+    try:
+        record = _normalize_paper_fill(fill)
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        logger.error("PAPER FILL LEDGER INVALID RECEIPT")
+        return None
     fill_id = record["fill_id"]
 
     try:
-        existing_records = read_paper_fills(ledger_path)
-    except Exception as exc:  # pragma: no cover - defensive read failure path
-        logger.error(
-            "PAPER FILL LEDGER READ FAILED fill_id=%s path=%s error=%s",
-            fill_id,
-            ledger_path,
-            type(exc).__name__,
-        )
-        # An unreadable ledger cannot substantiate a new idempotent receipt.
-        # Do not append blindly and risk creating duplicate evidence.
-        return None
-
-    matches = [existing for existing in existing_records if existing.get("fill_id") == fill_id]
-    if matches:
-        if len(matches) == 1 and _same_fill_receipt(matches[0], record):
-            return matches[0]
-        # Conflicting or ambiguous existing identities are not a successful
-        # replay. Keep the immutable ledger and let the caller see failure.
-        logger.error("PAPER FILL LEDGER REPLAY CONFLICT")
-        return None
-
-    try:
-        return append_paper_fill(record, path=ledger_path)
+        # Lock the entire read/compare/append, not merely the final write.
+        # append_paper_fill uses the same re-entrant cross-process lock.
+        with locked_path(ledger_path):
+            try:
+                existing_records = read_paper_fills(ledger_path)
+            except Exception as exc:
+                logger.error("PAPER FILL LEDGER READ FAILED fill_id=%s path=%s error=%s",
+                             fill_id, ledger_path, type(exc).__name__)
+                return None
+            if any(existing.get("reconciliation_reason") == "corrupt_fill_record"
+                   for existing in existing_records):
+                # A corrupt physical row may hide this very identity. Do not
+                # append or claim an exact replay while the ledger is unreadable.
+                logger.error("PAPER FILL LEDGER READ FAILED corrupt record")
+                return None
+            matches = [existing for existing in existing_records if existing.get("fill_id") == fill_id]
+            if matches:
+                if len(matches) == 1 and _same_fill_receipt(matches[0], record):
+                    return matches[0]
+                logger.error("PAPER FILL LEDGER REPLAY CONFLICT")
+                return None
+            try:
+                return append_paper_fill(record, path=ledger_path)
+            except Exception as exc:
+                logger.error("PAPER FILL LEDGER WRITE FAILED fill_id=%s path=%s error=%s",
+                             fill_id, ledger_path, type(exc).__name__)
+                print(f"PAPER FILL LEDGER WRITE FAILED fill_id={fill_id} path={ledger_path} error={type(exc).__name__}",
+                      flush=True)
+                return None
     except Exception as exc:
-        logger.error(
-            "PAPER FILL LEDGER WRITE FAILED fill_id=%s path=%s error=%s",
-            fill_id,
-            ledger_path,
-            type(exc).__name__,
-        )
-        print(
-            f"PAPER FILL LEDGER WRITE FAILED fill_id={fill_id} path={ledger_path} error={type(exc).__name__}",
-            flush=True,
-        )
+        # A lock failure never permits an unlocked fallback append.
+        logger.error("PAPER FILL LEDGER LOCK FAILED error=%s", type(exc).__name__)
         return None
 
 
@@ -226,16 +240,11 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
 
 
 def append_paper_fill(fill: dict[str, Any], path: str | None = None) -> dict[str, Any]:
-    """Append one paper-only fill record and return the normalized record."""
+    """Append a paper-only fill through the common durable JSONL writer."""
     ledger_path = path or paper_fill_ledger_path()
-    record = dict(fill)
-    record["paper_only"] = PAPER_ONLY
-    record.setdefault("status", "FILLED")
-    record.setdefault("fill_id", f"paper-fill-{int(time.time() * 1000)}")
+    record = _normalize_paper_fill(fill)
     record.setdefault("created_at_utc", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    os.makedirs(os.path.dirname(os.path.abspath(ledger_path)), exist_ok=True)
-    with open(ledger_path, "a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, sort_keys=True, default=str) + "\n")
+    append_jsonl(ledger_path, record, fsync=True)
     return record
 
 
