@@ -68,3 +68,15 @@ async def test_synthesis_failure_is_unsynthesized_receipt():
         objective="cell energy density", claims=_claims())
     assert r.synthesis_state == "synthesized"
     assert f.synthesis_state == "unsynthesized"
+
+
+def test_m16_draft_finding_validation():
+    from intelx.agents.synthesizer import DraftFinding
+    out = DraftFinding.model_validate({"statement": 123, "confidence": float("nan"),
+                                       "claim_ids": "claim-1"})
+    assert isinstance(out.statement, str)
+    assert out.confidence == 0.05
+    assert out.claim_ids == ["claim-1"]
+    out2 = DraftFinding.model_validate({"statement": "x", "confidence": 0.9,
+                                        "claim_ids": ["a", " a ", "a"]})
+    assert out2.claim_ids == ["a"]
