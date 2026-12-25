@@ -215,3 +215,32 @@ def test_muse1_residuals7():
         validate_profile(bad()); assert False
     except ValueError:
         pass
+
+
+def test_m16_residuals8_caller_value_error_typed_no_secret():
+    def bad():
+        yield PROFILE[0]
+        raise ValueError("SECRET-VALUE")
+    try:
+        validate_profile(bad()); assert False
+    except ValueError as exc:
+        assert "SECRET-VALUE" not in str(exc)
+
+
+def test_m16_residuals8_interrupt_exit_propagate():
+    for exc_type in (KeyboardInterrupt, SystemExit, GeneratorExit):
+        def bad(exc_type=exc_type):
+            yield PROFILE[0]
+            raise exc_type()
+        try:
+            validate_profile(bad()); assert False
+        except exc_type:
+            pass
+
+
+def test_m16_residuals8_unordered_profile_rejected():
+    for prof in (set(PROFILE), frozenset(PROFILE)):
+        try:
+            validate_profile(prof); assert False
+        except ValueError:
+            pass
