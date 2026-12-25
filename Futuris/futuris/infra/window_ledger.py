@@ -14,6 +14,7 @@ synthetic output is counted as real and no forecast-quality claim is made.
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -31,13 +32,43 @@ class WindowConflictError(ValueError):
     """A window id was reused with different bounds."""
 
 
-def _check_window(window_id: str, start: float, end: float) -> None:
+def _finite(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _check_window(window_id: str, start: float, end: float) -> str:
     if not isinstance(window_id, str) or not window_id.strip():
         raise ValueError("window_id must be a non-empty string")
-    if not (isinstance(start, (int, float)) and isinstance(end, (int, float))):
-        raise ValueError("window bounds must be numbers")
+    if not (_finite(start) and _finite(end)):
+        raise ValueError("window bounds must be finite numbers")
     if end <= start:
         raise ValueError("window end must be after start")
+    return window_id.strip()
+
+
+def _validate_record(window_id, rec) -> None:
+    if not isinstance(window_id, str) or window_id != window_id.strip() or not window_id:
+        raise ValueError("bad window id")
+    if not isinstance(rec, dict):
+        raise ValueError("record must be a mapping")
+    if rec.get("window_id") != window_id:
+        raise ValueError("window_id mismatch")
+    _check_window(window_id, rec.get("start"), rec.get("end"))
+    status = rec.get("status")
+    if status not in STATUSES:
+        raise ValueError("bad status")
+    output = rec.get("output_count")
+    started = rec.get("run_started_at")
+    finished = rec.get("run_finished_at")
+    if status == "completed":
+        if not isinstance(output, int) or isinstance(output, bool) or output < 0:
+            raise ValueError("bad output_count")
+        if not (_finite(started) and _finite(finished)) or finished < started:
+            raise ValueError("bad run timestamps")
+        if started < rec["start"] or started >= rec["end"]:
+            raise ValueError("run outside window")
+    elif output is not None or started is not None or finished is not None:
+        raise ValueError("non-completed record carries run data")
 
 
 class WindowLedger:
@@ -49,8 +80,10 @@ class WindowLedger:
         if self._path.exists():
             try:
                 data = json.loads(self._path.read_text(encoding="utf-8"))
-                if data.get("schema") != SCHEMA or not isinstance(data.get("windows"), dict):
+                if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("windows"), dict):
                     raise ValueError("bad schema")
+                for wid, rec in data["windows"].items():
+                    _validate_record(wid, rec)
                 self._windows = data["windows"]
             except Exception as exc:
                 raise WindowLedgerUnavailableError(f"corrupt window ledger: {exc}") from exc
@@ -80,7 +113,7 @@ class WindowLedger:
     # -- recording -------------------------------------------------------
     def expect(self, window_id: str, start: float, end: float) -> dict[str, Any]:
         """Register an expected window. Idempotent; conflicting bounds rejected."""
-        _check_window(window_id, start, end)
+        window_id = _check_window(window_id, start, end)
         existing = self._windows.get(window_id)
         if existing is not None:
             if existing["start"] != start or existing["end"] != end:
@@ -102,13 +135,20 @@ class WindowLedger:
         A completed window replay returns the original record (no duplicate
         run). A missed window can never be completed after the fact.
         """
+        if not isinstance(window_id, str) or not window_id.strip():
+            raise ValueError("window_id must be a non-empty string")
+        window_id = window_id.strip()
         rec = self._windows.get(window_id)
         if rec is None:
             raise KeyError(f"unknown window {window_id!r}; register it with expect() first")
         if not isinstance(output_count, int) or isinstance(output_count, bool) or output_count < 0:
             raise ValueError("output_count must be a non-negative measured count")
+        if not (_finite(run_started_at) and _finite(run_finished_at)):
+            raise ValueError("run timestamps must be finite numbers")
         if run_finished_at < run_started_at:
             raise ValueError("run_finished_at before run_started_at")
+        if rec["status"] == "expected" and (run_started_at < rec["start"] or run_started_at >= rec["end"]):
+            raise ValueError("run_started_at outside window")
         if rec["status"] == "completed":
             return dict(rec)  # replay: original receipt, no duplicate run
         if rec["status"] == "missed":
@@ -129,6 +169,8 @@ class WindowLedger:
         Returns the newly-missed records. Completed windows are untouched,
         so recovery never rewrites older coverage.
         """
+        if not _finite(now):
+            raise ValueError("sweep now must be a finite number")
         windows = dict(self._windows)
         newly = []
         for wid, rec in windows.items():
@@ -141,7 +183,9 @@ class WindowLedger:
 
     # -- reporting -------------------------------------------------------
     def get(self, window_id: str) -> dict[str, Any] | None:
-        rec = self._windows.get(window_id)
+        if not isinstance(window_id, str):
+            return None
+        rec = self._windows.get(window_id.strip())
         return dict(rec) if rec else None
 
     def coverage(self) -> dict[str, Any]:
@@ -159,7 +203,7 @@ class WindowLedger:
             "missed": counts["missed"],
             "expected": counts["expected"],
             "measured_output_count": outputs,
-            "complete": counts["missed"] == 0 and counts["expected"] == 0,
+            "complete": len(self._windows) > 0 and counts["missed"] == 0 and counts["expected"] == 0,
             "missed_window_ids": sorted(
                 w for w, r in self._windows.items() if r["status"] == "missed"),
         }
