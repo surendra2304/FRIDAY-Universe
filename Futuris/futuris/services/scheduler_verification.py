@@ -30,6 +30,10 @@ def _valid_id(value) -> str:
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
     if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk-", "ghp_", "bearer")) or "=" in cleaned:
         raise ValueError("ids must not be secret-shaped")
+    if not any(c.isdigit() for c in cleaned) and len(cleaned) > 16:
+        raise ValueError("ids must not be credential-shaped")
+    if not all(c.isalnum() or c in "-_:.T" for c in cleaned):
+        raise ValueError("ids must use allowed characters")
     if any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
         raise ValueError("ids must not contain control characters")
     try:
