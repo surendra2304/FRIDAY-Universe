@@ -143,3 +143,61 @@ def test_m16_tie_signaled_and_padded_identity_matches():
     assert result["is_tie"] is True
     assert result["tied_winners"] == ["a", "b"]
     assert all(s["is_tie"] for s in result["scenarios"])
+
+
+def test_m16_control_zero_width_names_rejected():
+    for options, weights in [
+            ({"a\x00b": {"x": 1}}, {"x": 1}),
+            ({"a": {"x\nFAKE": 1}}, {"x\nFAKE": 1}),
+            ({"a\u200bb": {"x": 1}}, {"x": 1}),
+            ({"a": {"x": 1}}, {"x\ufeff": 1})]:
+        try:
+            measure_sensitivity(options, weights)
+        except ValueError:
+            continue
+        raise AssertionError((options, weights))
+
+
+def test_m16_materialize_bounded_at_257th_item():
+    from collections.abc import Mapping
+    consumed = []
+    class Hostile(Mapping):
+        def __getitem__(self, key):
+            raise KeyError(key)
+        def __iter__(self):
+            return iter(())
+        def __len__(self):
+            return 0
+        def items(self):
+            for i in range(100000):
+                consumed.append(i)
+                yield (f"k{i}", 1.0)
+    try:
+        measure_sensitivity({"a": {"x": 1}}, Hostile())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("oversize mapping accepted")
+    assert len(consumed) == 257
+
+
+def test_m16_items_base_exception_typed_no_secret():
+    from collections.abc import Mapping
+    class Boom(BaseException):
+        pass
+    class Hostile(Mapping):
+        def __getitem__(self, key):
+            raise KeyError(key)
+        def __iter__(self):
+            return iter(())
+        def __len__(self):
+            return 0
+        def items(self):
+            yield ("x", 1.0)
+            raise Boom("secret-text")
+    try:
+        measure_sensitivity({"a": {"x": 1}}, Hostile())
+    except ValueError as exc:
+        assert "secret-text" not in str(exc)
+    else:
+        raise AssertionError("hostile items accepted")
