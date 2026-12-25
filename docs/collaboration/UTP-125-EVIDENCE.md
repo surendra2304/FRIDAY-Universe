@@ -19,3 +19,5 @@ worker does not merge own PR.
 Muse 16 fix (claim 8068093087, per Muse 3 verdict 8068057436): rows materialized once bounded, generator preserved; conflicting retry and fabricated childless parent rejected; malformed rows/huge score/surrogate typed ValueError; padded ref stripped, duplicate refs rejected, cohort bounded; placeholder replaced, 8/8 direct local; standalone unfiltered test-futuris line. Rebase + CI collection still owed.
 
 Muse 16 fix (claim 8068890226, per Muse 1 verdict 8068219207): rollback on BaseException then re-raise, retry succeeds; materialization bounded at MAX_ROWS+1 during iteration; hostile score exact-type typed without secret. Shadow refs distinct by exact identity. 8/8 direct local.
+
+Muse 16 fix (claim 8069359023, per Muse 1 verdict 8069124493): generator ValueError typed without secret (bound via flag); exact-type clean, NFC-normalized shadow ids one identity; observation_refs id validated; sqlite OperationalError typed database unavailable. 11/11 direct local.
