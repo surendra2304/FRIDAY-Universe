@@ -255,8 +255,12 @@ def test_factory_receipt_rejects_same_size_changed_ctime(tmp_path, monkeypatch):
         return identity
 
     monkeypatch.setattr(youtube, "_render_identity", mutate_after_initial_identity)
-    with pytest.raises(PermissionError, match="Render changed while hashing"):
+    # The shared safe-open context wraps filesystem errors while preserving
+    # their cause. Check the actual identity-mismatch reason, not just denial.
+    with pytest.raises(PermissionError, match="File path is unsafe or unreadable") as rejected:
         lp._file_receipt(artifact)
+    assert isinstance(rejected.value.__cause__, PermissionError)
+    assert str(rejected.value.__cause__) == "Render changed while hashing"
     assert calls == 2
 
 
