@@ -11,7 +11,7 @@ import copy
 import pytest
 
 from app.providers.candidate_evidence import (
-    evaluate_candidate,
+    CandidateEvidence, evaluate_candidate,
     evaluate_candidates,
     present_for_approval,
 )
@@ -135,3 +135,12 @@ def test_gate_rejects_an_unnamed_baseline_or_minimum():
         evaluate_candidate(
             _full(), baseline_fixture_version=BASELINE, minimum_graded_examples=0
         )
+
+
+def test_m16_forged_evidence_not_presented():
+    forged = CandidateEvidence(model_id=None, fixture_version=None,
+                               graded_examples=None, serve_status=None,
+                               qualified=False, eligible_for_approval=True)
+    assert present_for_approval([forged]) == []
+    assert evaluate_candidates("x", baseline_fixture_version="v1",
+                               minimum_graded_examples=1) == []
