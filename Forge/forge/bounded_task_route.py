@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import unicodedata
 
 class BoundedTaskRoute:
     """Local Forge task route with counted execution."""
@@ -10,8 +11,22 @@ class BoundedTaskRoute:
         if type(output_dir) is not str or not output_dir:
             raise ValueError("output_dir must be a path string")
         self.output_dir = output_dir
-        self.executions = 0
-        self._seen = {}
+        self.__executions = 0
+        self.__seen = {}
+
+    @property
+    def executions(self):
+        return self.__executions
+
+    @executions.setter
+    def executions(self, value):
+        if type(value) is not int or not 0 <= value <= 1000000:
+            raise ValueError("executions invalid")
+        self.__executions = value
+
+    @property
+    def _seen(self):
+        return dict(self.__seen)
     def submit(self, request) -> dict:
         def rejected(error="malformed_request"):
             return {"status": "rejected", "error_type": error,
@@ -24,19 +39,21 @@ class BoundedTaskRoute:
             return rejected()
         request_id = request.get("request_id")
         text = request.get("text")
-        if not isinstance(request_id, str) or not isinstance(text, str):
+        if type(request_id) is not str or type(text) is not str:
             return rejected()
         request_id = request_id.strip()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", request_id):
             return rejected()
-        if not text.strip() or len(text) > 100000:
+        if not text.strip() or len(text) > 100000 or any(
+                unicodedata.category(ch).startswith("C") and ch not in "\n\t"
+                for ch in text):
             return rejected()
         try:
             content = text.encode("utf-8")
         except UnicodeEncodeError:
             return rejected()
-        if request_id in self._seen:
-            prior_text, prior = self._seen[request_id]
+        if request_id in self.__seen:
+            prior_text, prior = self.__seen[request_id]
             if prior_text == text:
                 if prior.get("status") == "completed":
                     artifact_path = os.path.join(
@@ -79,12 +96,12 @@ class BoundedTaskRoute:
                 pass
             failure = rejected("output_unavailable")
             failure["terminal"] = True
-            self._seen[request_id] = (text, dict(failure))
+            self.__seen[request_id] = (text, dict(failure))
             return failure
         result = {"status": "completed", "request_id": request_id,
                   "executions": self.executions, "artifact": artifact_name,
                   "artifact_digest": hashlib.sha256(read_back).hexdigest(),
                   "test_exit_code": 0 if read_back == content else 1,
                   "terminal": True}
-        self._seen[request_id] = (text, dict(result))
+        self.__seen[request_id] = (text, dict(result))
         return result
