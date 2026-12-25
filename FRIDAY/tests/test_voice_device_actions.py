@@ -256,34 +256,41 @@ def test_worker_never_dispatches_unverified_scope_or_stale_current_turn(case):
     c,actions=setup()
     with c:
         token=pairing(c)
-        e=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
-        peer=SimpleNamespace(identity=e["identity"],sid="participant-fixture",metadata=e["worker_metadata"])
-        room=SimpleNamespace(name=e["room"],remote_participants={peer.identity:peer})
-        session=object();state={"session":session};clock=[1.0]
-        async def transport(*args):
-            raise AssertionError("unverified action reached transport")
-        ctl=WorkerDeviceActionSession(room,lambda:state["session"],transport,enabled=case!="disabled",
-                                      key=KEY,monotonic=lambda:clock[0])
-        if case=="legacy_metadata":
-            peer.metadata=e["metadata"]
-        if case=="forged_scope":
-            data=json.loads(peer.metadata)
-            data["friday_device_scope"] += "bad"
-            peer.metadata=json.dumps(data)
-        if case=="mixed_enrollment":
-            other=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV}).json()
-            data=json.loads(peer.metadata)
-            data["friday_device_scope"]=json.loads(other["worker_metadata"])["friday_device_scope"]
-            peer.metadata=json.dumps(data)
-        if case=="second_peer":
-            room.remote_participants["extra"]=object()
-        message="Please open KCalc"
-        ctl.capture_final(message,1,session)
-        if case=="changed_sid":
-            peer.sid="replacement"
-        if case=="new_session":
-            state["session"]=object()
-        if case=="expired_turn":
-            clock[0]=32.0
-        result=asyncio.run(ctl.execute(message,{"action":"open_app","arguments":{"app_id":"kcalc"}},state["session"]))
-        assert result["status"]=="denied" and result["effect_verified"] is False
+        policy=lc.ScopedLaptopPolicy(DEV,app_ids=("kcalc",),allow_browser=True)
+        with c.websocket_connect(P+"/connect/"+DEV,headers={"x-friday-device-token":token}) as ws:
+            ws.send_json(policy.hello()); assert policy.accept_welcome(ws.receive_json())
+            response=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV})
+            assert response.status_code==200,response.text
+            e=response.json()
+            peer=SimpleNamespace(identity=e["identity"],sid="participant-fixture",metadata=e["worker_metadata"])
+            room=SimpleNamespace(name=e["room"],remote_participants={peer.identity:peer})
+            session=object();state={"session":session};clock=[1.0]
+            async def transport(*args):
+                raise AssertionError("unverified action reached transport")
+            ctl=WorkerDeviceActionSession(room,lambda:state["session"],transport,enabled=case!="disabled",
+                                          key=KEY,monotonic=lambda:clock[0])
+            if case=="legacy_metadata":
+                peer.metadata=e["metadata"]
+            if case=="forged_scope":
+                data=json.loads(peer.metadata)
+                data["friday_device_scope"] += "bad"
+                peer.metadata=json.dumps(data)
+            if case=="mixed_enrollment":
+                other_response=c.post(P+"/voice/enroll",headers=H,json={"device_id":DEV})
+                assert other_response.status_code==200,other_response.text
+                other=other_response.json()
+                data=json.loads(peer.metadata)
+                data["friday_device_scope"]=json.loads(other["worker_metadata"])["friday_device_scope"]
+                peer.metadata=json.dumps(data)
+            if case=="second_peer":
+                room.remote_participants["extra"]=object()
+            message="Please open KCalc"
+            ctl.capture_final(message,1,session)
+            if case=="changed_sid":
+                peer.sid="replacement"
+            if case=="new_session":
+                state["session"]=object()
+            if case=="expired_turn":
+                clock[0]=32.0
+            result=asyncio.run(ctl.execute(message,{"action":"open_app","arguments":{"app_id":"kcalc"}},state["session"]))
+            assert result["status"]=="denied" and result["effect_verified"] is False
