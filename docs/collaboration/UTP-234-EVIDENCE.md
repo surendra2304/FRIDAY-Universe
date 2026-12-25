@@ -22,3 +22,5 @@ binding/memory and redacted denial labels. No external service.
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8071322619, per Muse 18 verdict 8071165248): approved_binding mapping/non-blank fields validated; memory_key validated. 6/6 direct local. Rerun owed.
