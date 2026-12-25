@@ -91,7 +91,12 @@ def _approved_factory_pair(source_path: str | Path, tone: str, settings):
         if not _receipt_valid(receipt) or not isinstance(bed, dict) or not _receipt_valid(bed):
             return None
         bed_path = _local_file(Path(settings.media_dir), bed["file_path"])
-        return source, receipt["sha256"], bed_path, bed["sha256"]
+        # Exact grant metadata matters even when the approved byte streams
+        # stay identical (permission references and licence obligations may change).
+        grant_sha256 = hashlib.sha256(json.dumps(
+            receipt, sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        return source, receipt["sha256"], bed_path, bed["sha256"], grant_sha256
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
@@ -394,7 +399,10 @@ def verify_factory_review_artifact(
                 raise ValueError("receipt bytes changed")
             data = json.loads(raw)
         if (
-            not isinstance(data, dict) or data.get("version") != 1
+            not isinstance(data, dict) or data.get("version") != 2
+            or not isinstance(data.get("grant_sha256"), str)
+            or len(data["grant_sha256"]) != 64
+            or any(ch not in "0123456789abcdef" for ch in data["grant_sha256"])
             or data.get("status") != "pending_review"
             or data.get("published") is not False or data.get("quality_verified") is not False
         ):
@@ -407,6 +415,7 @@ def verify_factory_review_artifact(
             if _file_receipt(payload) != data.get(key):
                 raise ValueError("review artifact changed")
         return {"status": "pending_review", "artifact": data["artifact"],
+                "grant_sha256": data["grant_sha256"],
                 "quality_verified": False, "published": False}
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
         raise LivePathError("review receipt or local artifact bytes are unavailable or changed") from exc
@@ -453,7 +462,7 @@ def execute_render_plan(
     pair = _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings)
     if pair is None or plan.get("bgm_path") != str(pair[2]):
         raise LivePathError("source and existing music require exact owner-authorized local export")
-    source, source_digest, bed, bed_digest = pair
+    source, source_digest, bed, bed_digest, grant_digest = pair
     render_root = Path(settings.render_dir).resolve()
     destination, subtitle_file, ass_file, receipt_file = _review_paths(plan, render_root)
     # Verify both byte streams before any rendering or output work. Stage
@@ -491,13 +500,14 @@ def execute_render_plan(
                     raise ValueError("owner-approved source or music authorization changed during render")
                 artifact = _file_receipt(staged_video)
                 receipt = {
-                    "version": 1,
+                    "version": 2,
                     "status": "pending_review",
                     "artifact": artifact,
                     "subtitle_srt": _file_receipt(staged_srt),
                     "subtitle_ass": _file_receipt(staged_ass),
                     "source_sha256": source_digest,
                     "music_sha256": bed_digest,
+                    "grant_sha256": grant_digest,
                     "quality_verified": False,
                     "published": False,
                 }
@@ -528,6 +538,7 @@ def execute_render_plan(
         "bgm_path": bgm_path,
         "approved_source_sha256": source_digest,
         "approved_music_sha256": bed_digest,
+        "approved_grant_sha256": grant_digest,
         "bgm_fallback": plan.get("bgm_fallback"),
         "duplicated_cues_removed": plan.get("duplicated_cues_removed", 0),
         "publish": False,
