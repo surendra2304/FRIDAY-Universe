@@ -10,9 +10,15 @@ file inode or mount the state directory. The oneshot OpenFile setting opens
 the exact path anew each time, passes one named descriptor, and the sender
 rejects any other fd, wrong uid/gid, writable or nonregular fd, foreign path,
 symlink-resolved path or deleted/replaced inode. The whole live project tree is
-inaccessible to the sandboxed DynamicUser. The sender only queries systemd
-MainPID/ActiveState/SubState, which unprivileged metadata preflight verified
-available; there is no os.kill or other signal.
+inaccessible to the sandboxed DynamicUser. The live DynamicUser D-Bus query failed closed; sender now reads only the
+fixed root-owned, read-only nondelegated daemon-unit cgroup. Actual host
+preflight independently matched that unit's sole PID to systemd MainPID,
+active/running; each sender read requires a coherent sole populated,
+unfrozen member both before and after heartbeat capture. This is unit
+membership evidence, not a fresh systemd MainPID claim. No bus, signal or
+privileged helper. The active atomic writer publishes ISO timestamp and
+finite numeric updated_at epoch; both and FD mtime must cohere and be fresh.
+Pulse publication is never treated as the underlying wallet observation.
 
 Future deployment prerequisites:
 

@@ -1,7 +1,8 @@
 """Systemd OpenFile-only reader for the isolated aggregate publisher.
 
-No pathname open, project-tree access, sibling state reads, or signals.
-Every oneshot receives a new read-only heartbeat descriptor from PID1.
+No heartbeat pathname open, project-tree access, sibling state reads, or signals.
+Every oneshot receives a new read-only heartbeat descriptor from PID1; only
+fixed read-only unit cgroup metadata is opened independently.
 """
 from __future__ import annotations
 
@@ -11,7 +12,6 @@ import json
 import math
 import os
 import stat
-import subprocess
 from typing import Any
 
 _MAX_AGE=60
@@ -19,6 +19,7 @@ _MAX_BYTES=1024*1024
 _EXPECTED_PATH="/opt/friday_universe/Stratex/state/daemon_heartbeat.json"
 _EXPECTED_UID=1000  # Exact S4 owner preflight; different owner fails closed.
 _EXPECTED_GID=1000
+_DAEMON_CGROUP='/sys/fs/cgroup/system.slice/Stratex-Daemon.service'
 
 
 class StoredAggregateUnavailable(ValueError):
@@ -78,31 +79,74 @@ def _read_heartbeat():
     return _read_fd(3,_EXPECTED_PATH,_EXPECTED_UID,_EXPECTED_GID)
 
 
-def _active_daemon_pid():
-    """Read only exact unit status metadata. No zero-signal liveness probe."""
+def _parse_cgroup_member(procs: bytes, events: bytes) -> int:
+    """Require a single live unit member, not a heartbeat or MainPID assertion."""
+    lines=procs.splitlines()
+    if (len(lines)!=1 or not lines[0].isdigit() or len(lines[0])>10
+            or set(events.splitlines())!={b'populated 1',b'frozen 0'}
+            or len(events.splitlines())!=2):
+        raise ValueError("unverified cgroup membership")
+    pid=int(lines[0])
+    if not 1<pid<2**31 or str(pid).encode()!=lines[0]:
+        raise ValueError("invalid sole process")
+    return pid
+
+
+def _read_cgroup_pair(dirfd,path,uid,gid):
+    values=[]
+    for name,mode in (("cgroup.procs",0o644),("cgroup.events",0o444)):
+        fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=dirfd)
+        try:
+            before=os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid!=uid or before.st_gid!=gid
+                    or stat.S_IMODE(before.st_mode)!=mode
+                    or not os.fstatvfs(fd).f_flag&os.ST_RDONLY
+                    or os.readlink(f"/proc/self/fd/{fd}")!=path+"/"+name):
+                raise ValueError("untrusted cgroup metadata")
+            raw=os.read(fd,129)
+            after=os.fstat(fd)
+            if (not 0<len(raw)<=128
+                    or (before.st_dev,before.st_ino,before.st_uid,before.st_gid,before.st_mode)!=
+                       (after.st_dev,after.st_ino,after.st_uid,after.st_gid,after.st_mode)):
+                raise ValueError("changed cgroup metadata")
+            values.append(raw)
+        finally:
+            os.close(fd)
+    return tuple(values)
+
+
+def _read_unit_member_at(path,uid,gid):
+    """Exact read-only, root-managed unit cgroup; two coherent observations."""
+    dirfd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
-        result=subprocess.run(
-            ["systemctl","show","Stratex-Daemon.service","--property=MainPID",
-             "--property=ActiveState","--property=SubState"],
-            capture_output=True,text=True,check=True,timeout=1,
-        )
-        if len(result.stdout)>512:
-            raise ValueError("unexpected metadata")
-        fields={}
-        for line in result.stdout.splitlines():
-            k,v=line.split("=",1)
-            if k in fields:
-                raise ValueError("duplicate metadata")
-            fields[k]=v
-        if (set(fields)!={"MainPID","ActiveState","SubState"}
-                or fields["ActiveState"]!="active" or fields["SubState"]!="running"
-                or not fields["MainPID"].isascii() or not fields["MainPID"].isdecimal()):
-            raise ValueError("daemon not active")
-        pid=int(fields["MainPID"])
-        if not 1<pid<2**31:
-            raise ValueError("invalid daemon pid")
-        return pid
-    except (OSError,subprocess.SubprocessError,ValueError,OverflowError):
+        before=os.fstat(dirfd)
+        if (not stat.S_ISDIR(before.st_mode) or before.st_uid!=uid or before.st_gid!=gid
+                or stat.S_IMODE(before.st_mode)!=0o755
+                or not os.fstatvfs(dirfd).f_flag&os.ST_RDONLY
+                or os.readlink(f"/proc/self/fd/{dirfd}")!=path):
+            raise ValueError("untrusted unit cgroup")
+        first=_read_cgroup_pair(dirfd,path,uid,gid)
+        second=_read_cgroup_pair(dirfd,path,uid,gid)
+        after=os.fstat(dirfd)
+        if (first!=second or (before.st_dev,before.st_ino,before.st_uid,before.st_gid,before.st_mode)!=
+                (after.st_dev,after.st_ino,after.st_uid,after.st_gid,after.st_mode)):
+            raise ValueError("changed unit membership")
+        return _parse_cgroup_member(*first)
+    finally:
+        os.close(dirfd)
+
+
+def _unit_member_pid():
+    """Independently observed sole active member of the fixed daemon unit cgroup.
+
+    The actual S4 unit is non-delegated and root-controlled. A populated,
+    unfrozen cgroup with one member gives a bounded unit-PID observation,
+    not a claim that this process independently queried systemd MainPID.
+    Empty, multiple, changing, inaccessible or nonmatching members fail.
+    """
+    try:
+        return _read_unit_member_at(_DAEMON_CGROUP,0,0)
+    except (OSError,ValueError,OverflowError,TypeError):
         raise StoredAggregateUnavailable("DAEMON_PID_UNVERIFIED") from None
 
 
@@ -124,25 +168,43 @@ def _finite(value: Any) -> bool:
 
 def read_stored_aggregate() -> dict[str, Any]:
     """Return only current publication evidence, never a verified live wallet."""
+    unit_pid_before = _unit_member_pid()
     hb, mtime = _read_heartbeat()
     pid = hb.get("pid")
-    if type(pid) is not int or pid <= 1 or pid != _active_daemon_pid():
+    if type(pid) is not int or pid <= 1 or pid != unit_pid_before:
         raise StoredAggregateUnavailable("DAEMON_PID_UNVERIFIED")
     now = datetime.now(timezone.utc)
     try:
         published = _utc(hb.get("timestamp"))
-        if "updated_at" in hb and _utc(hb["updated_at"]) != published:
-            raise ValueError("conflicting publication timestamps")
+        updated = hb.get("updated_at")
+        # Exact active writer uses epoch seconds for updated_at and ISO UTC
+        # for timestamp. Its heartbeat pulse advances both together without
+        # refreshing the stored underlying risk observation. An older ISO
+        # form is accepted only when it equals the publication timestamp.
+        if type(updated) is str:
+            if _utc(updated)!=published:
+                raise ValueError("conflicting publication timestamps")
+            updated_epoch=published.timestamp()
+        elif _finite(updated):
+            updated_epoch=float(updated)
+        else:
+            raise ValueError("updated epoch unavailable")
         age = (now - published).total_seconds()
         file_age = now.timestamp() - mtime
+        updated_age=now.timestamp()-updated_epoch
         if not (0 <= age <= _MAX_AGE and 0 <= file_age <= _MAX_AGE
-                and abs(published.timestamp() - mtime) <= 5):
+                and 0 <= updated_age <= _MAX_AGE
+                and abs(published.timestamp() - mtime) <= 5
+                and abs(published.timestamp()-updated_epoch)<=5
+                and abs(mtime-updated_epoch)<=5):
             raise ValueError("heartbeat stale")
     except (ValueError, TypeError, OverflowError, OSError):
         raise StoredAggregateUnavailable("DAEMON_PUBLICATION_UNVERIFIED") from None
     balance, equity = hb.get("total_balance"), hb.get("total_equity")
     if not _finite(balance) or not _finite(equity):
         raise StoredAggregateUnavailable("AGGREGATE_VALUES_UNVERIFIED")
+    if pid != _unit_member_pid():
+        raise StoredAggregateUnavailable("DAEMON_PID_UNVERIFIED")
     return {
         "schema": "stratex.stored_aggregate.v1",
         "source": "daemon_heartbeat",

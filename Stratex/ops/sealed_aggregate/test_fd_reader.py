@@ -44,7 +44,7 @@ def test_real_descriptor_reopens_atomic_replacement_and_filters_projection(tmp_p
         data,mtime=read(path)
         assert data["total_balance"]==456.5
         monkeypatch.setattr(reader,"_read_heartbeat",lambda:(data,mtime))
-        monkeypatch.setattr(reader,"_active_daemon_pid",lambda:42)
+        monkeypatch.setattr(reader,"_unit_member_pid",lambda:42)
         out=reader.read_stored_aggregate()
         assert out["total_balance"]==456.5 and out["total_equity"]==124.5
         assert out["observed_at"] is None and out["currency_basis"] is None
@@ -99,40 +99,92 @@ def test_exact_systemd_fd_environment_contract(monkeypatch):
     assert calls==[(3,reader._EXPECTED_PATH,1000,1000)]
 
 
-@pytest.mark.parametrize("status",[
-    "MainPID=0\nActiveState=active\nSubState=running\n",
-    "MainPID=42\nActiveState=inactive\nSubState=dead\n",
-    "MainPID=42\nActiveState=active\nSubState=exited\n",
-    "MainPID=42\nMainPID=43\nActiveState=active\nSubState=running\n",
-    "MainPID=42\nActiveState=active\nSubState=running\nExtra=x\n",
-    "MainPID=wrong\nActiveState=active\nSubState=running\n",
-    None,
+@pytest.mark.parametrize("procs,events",[
+    (b"",b"populated 1\nfrozen 0\n"),
+    (b"42\n43\n",b"populated 1\nfrozen 0\n"),
+    (b"0\n",b"populated 1\nfrozen 0\n"),
+    (b"042\n",b"populated 1\nfrozen 0\n"),
+    (b"bad\n",b"populated 1\nfrozen 0\n"),
+    (b"42\n",b"populated 0\nfrozen 0\n"),
+    (b"42\n",b"populated 1\nfrozen 1\n"),
+    (b"42\n",b"populated 1\n"),
+    (b"42\n",b"populated 1\nfrozen 0\nfrozen 0\n"),
 ])
-def test_untrusted_unit_status_or_permission_error_fails_closed(monkeypatch,status):
-    calls=[]
-    def fake(args,**kwargs):
-        calls.append((args,kwargs))
-        if status is None: raise PermissionError("PRIVATE_FIXTURE")
-        return SimpleNamespace(stdout=status)
-    monkeypatch.setattr(reader.subprocess,"run",fake)
-    with pytest.raises(reader.StoredAggregateUnavailable,match="DAEMON_PID_UNVERIFIED"):
-        reader._active_daemon_pid()
-    assert len(calls)==1 and calls[0][1]["timeout"]==1
+def test_malformed_or_nonsole_cgroup_rejected(procs,events):
+    with pytest.raises(ValueError):
+        reader._parse_cgroup_member(procs,events)
 
 
-def test_active_unit_pid_must_match_recorded_pid_without_signals(tmp_path,monkeypatch):
+def setup_cgroup(tmp_path,monkeypatch):
+    d=tmp_path/"unit";d.mkdir(mode=0o755);d.chmod(0o755)
+    p=d/"cgroup.procs";p.write_text("42\n");p.chmod(0o644)
+    e=d/"cgroup.events";e.write_text("populated 1\nfrozen 0\n");e.chmod(0o444)
+    # Native temp-file source tests simulate ro mount metadata; actual
+    # S4 DynamicUser cgroup read-only mount is independently verified.
+    monkeypatch.setattr(reader.os,"fstatvfs",lambda _:SimpleNamespace(f_flag=os.ST_RDONLY))
+    return d,p,e
+
+
+def test_exact_cgroup_metadata_native_and_race(tmp_path,monkeypatch):
+    d,p,e=setup_cgroup(tmp_path,monkeypatch)
+    assert reader._read_unit_member_at(str(d),os.getuid(),os.getgid())==42
+    with pytest.raises(ValueError):
+        reader._read_unit_member_at(str(d),os.getuid()+1,os.getgid())
+    p.chmod(0o666)
+    with pytest.raises(ValueError):
+        reader._read_unit_member_at(str(d),os.getuid(),os.getgid())
+    p.chmod(0o644)
+    seen=[]
+    def changing(*args):
+        seen.append(True)
+        return ((b"42\n" if len(seen)==1 else b"43\n"),b"populated 1\nfrozen 0\n")
+    monkeypatch.setattr(reader,"_read_cgroup_pair",changing)
+    with pytest.raises(ValueError):
+        reader._read_unit_member_at(str(d),os.getuid(),os.getgid())
+    assert len(seen)==2
+
+
+def test_cgroup_pid_match_is_independent_no_signals(tmp_path,monkeypatch):
     path=tmp_path/"heartbeat.json";write(path,hb(pid=42))
     monkeypatch.setattr(reader,"_read_heartbeat",lambda:read(path))
     def forbidden(*a,**k): raise AssertionError("no signal check")
     monkeypatch.setattr(os,"kill",forbidden)
-    def query(args,**kwargs):
-        assert args==["systemctl","show","Stratex-Daemon.service","--property=MainPID","--property=ActiveState","--property=SubState"]
-        return SimpleNamespace(stdout="MainPID=43\nActiveState=active\nSubState=running\n")
-    monkeypatch.setattr(reader.subprocess,"run",query)
+    called=[]
+    def member(path,uid,gid):
+        called.append((path,uid,gid));return 43
+    monkeypatch.setattr(reader,"_read_unit_member_at",member)
     with pytest.raises(reader.StoredAggregateUnavailable,match="DAEMON_PID_UNVERIFIED"):
         reader.read_stored_aggregate()
-    monkeypatch.setattr(reader.subprocess,"run",lambda *a,**k:SimpleNamespace(stdout="MainPID=42\nActiveState=active\nSubState=running\n"))
+    assert called==[(reader._DAEMON_CGROUP,0,0)]
+    monkeypatch.setattr(reader,"_read_unit_member_at",lambda *a:42)
     assert reader.read_stored_aggregate()["total_balance"]==123.25
+    def unavailable(*args):raise PermissionError("PRIVATE_FIXTURE")
+    monkeypatch.setattr(reader,"_read_unit_member_at",unavailable)
+    with pytest.raises(reader.StoredAggregateUnavailable,match="DAEMON_PID_UNVERIFIED"):
+        reader._unit_member_pid()
+
+
+@pytest.mark.parametrize("case",["epoch_ok","legacy_iso","missing","bool","badstr","stale","future","mismatch"])
+def test_actual_writer_epoch_and_iso_mtime_coherence(tmp_path,monkeypatch,case):
+    path=tmp_path/"heartbeat.json";row=hb()
+    epoch=datetime.fromisoformat(row["timestamp"]).timestamp()
+    row["updated_at"]=epoch
+    if case=="legacy_iso":row["updated_at"]=row["timestamp"]
+    elif case=="missing":row.pop("updated_at")
+    elif case=="bool":row["updated_at"]=True
+    elif case=="badstr":row["updated_at"]="malformed"
+    elif case=="stale":row["updated_at"]=epoch-120
+    elif case=="future":row["updated_at"]=epoch+120
+    elif case=="mismatch":row["updated_at"]=epoch-20
+    write(path,row)
+    monkeypatch.setattr(reader,"_read_heartbeat",lambda:read(path))
+    monkeypatch.setattr(reader,"_unit_member_pid",lambda:42)
+    if case in {"epoch_ok","legacy_iso"}:
+        out=reader.read_stored_aggregate()
+        assert out["published_at"]==row["timestamp"] and out["observed_at"] is None
+    else:
+        with pytest.raises(reader.StoredAggregateUnavailable,match="DAEMON_PUBLICATION_UNVERIFIED"):
+            reader.read_stored_aggregate()
 
 
 @pytest.mark.parametrize("case",["old_file","old_timestamp","future","wrong_amount"])
@@ -147,6 +199,14 @@ def test_stale_and_malformed_projection(tmp_path,monkeypatch,case):
     write(path,data)
     if case=="old_file": os.utime(path,(now.timestamp()-120,now.timestamp()-120))
     monkeypatch.setattr(reader,"_read_heartbeat",lambda:read(path))
-    monkeypatch.setattr(reader,"_active_daemon_pid",lambda:42)
+    monkeypatch.setattr(reader,"_unit_member_pid",lambda:42)
     with pytest.raises(reader.StoredAggregateUnavailable):
+        reader.read_stored_aggregate()
+
+def test_unit_member_changes_across_heartbeat_capture(tmp_path,monkeypatch):
+    path=tmp_path/"heartbeat.json";write(path,hb(pid=42))
+    monkeypatch.setattr(reader,"_read_heartbeat",lambda:read(path))
+    members=iter([42,43])
+    monkeypatch.setattr(reader,"_unit_member_pid",lambda:next(members))
+    with pytest.raises(reader.StoredAggregateUnavailable,match="DAEMON_PID_UNVERIFIED"):
         reader.read_stored_aggregate()

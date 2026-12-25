@@ -1,4 +1,4 @@
-name: Stratex S4 isolated systemd ACL signer and pinned egress
+name: Stratex S4 independently scoped cgroup and coherent publication proof
 on:
   push:
     branches:
@@ -20,13 +20,14 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "e0bab96dcdd14050f00ac21841a3c72c16317011"
-          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "8e3b2c0aeb947c1ee7d85e3ec8de50917a99d873"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "1c4d5c9eda5edb4fa9f08324e4dfea8d223ea58b"
           test "$(git hash-object Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py)" = "0251db9cd2be30d422e02078c88ce0dee444b4d2"
           cmp FRIDAY/src/friday/agent/stratex_aggregate_sealed.py Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py
           test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "364c58fc8e9ce193099a41bde0aa8b9571cbef99"
           test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "83b1495d3b7da5bb32fadbea4e59ebde3030b660"
           test "$(git hash-object Stratex/ops/sealed_aggregate/stratex-sealed-aggregate.service)" = "9a945055c2a93aa342198c0304cf19feab5c1df1"
           test "$(git hash-object Stratex/ops/sealed_aggregate/test_acl_publisher.py)" = "906b69dee974f3c28cda82b18c20566d743d52bf"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/test_fd_reader.py)" = "14bb8fa5bccd70b1241cbfc848f469db232e52f2"
       - name: Native S4 crypto41 FD/ACL/TLS regression, no network
         working-directory: Stratex/ops/sealed_aggregate
         run: |
