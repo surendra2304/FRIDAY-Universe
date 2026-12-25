@@ -42,3 +42,12 @@ def test_m16_blank_client_name_rejected():
     import pytest
     with pytest.raises(ValueError):
         LoopClient(" ")
+
+
+def test_m16_conflict_retry_private():
+    from forge.loop_client import LoopClient
+    c=LoopClient("a")
+    assert c.run("j", lambda: 1)["status"]=="completed"
+    assert c.run("j", lambda: 2)["status"]=="conflict"
+    c.jobs["x"]={"status":"completed"}
+    assert "x" not in c.jobs
