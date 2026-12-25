@@ -674,3 +674,52 @@ def test_latest_read_known_resolution_rule_must_apply_to_target(monkeypatch):
             assert body["prediction_is_not_authorization"] is True
             assert body["executable_commands"] == []
             assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
+
+
+
+def test_latest_read_winkler_requires_matching_finite_percentile_bounds(monkeypatch):
+    # The original score fixture's in-range outcome makes the arithmetic
+    # agree at every nominal level, so interval-source evidence is the
+    # deciding factor. All data stays in the existing isolated fixture.
+    cases = (
+        (None, .9, "adapter_default", True),
+        ({"p50": 2}, .9, "adapter_default", True),
+        ({"p5": 0, "p95": 4}, .9, "predictive_distribution:p5/p95", True),
+        ({"p10": 0, "p90": 4}, .8, "predictive_distribution:p10/p90", True),
+        ({"p25": 0, "p75": 4}, .5, "predictive_distribution:p25/p75", True),
+        ({"p5": -1, "p95": 5, "p10": 0, "p90": 4}, .8, "predictive_distribution:p10/p90", True),
+        ({"p10": 1, "p90": 3}, .8, "predictive_distribution:p10/p90", False),
+        ({"p5": 0}, .9, "adapter_default", False),
+        ({"p5": 4, "p95": 0}, .9, "predictive_distribution:p5/p95", False),
+        ({"p5": None, "p95": 4}, .9, "predictive_distribution:p5/p95", False),
+        ({"p5": "0", "p95": 4}, .9, "predictive_distribution:p5/p95", False),
+    )
+    monkeypatch.setattr(latest_forecast, "_now_utc", lambda: NOW + timedelta(hours=32))
+    for distribution, nominal, nominal_source, valid in cases:
+        def seed(session):
+            f = forecast(session, state="resolved")
+            f.predictive_distribution = distribution
+            o = outcome(session, f, actual=3.0)
+            s = score(session, f, o)
+            s.nominal_level = nominal
+            s.nominal_level_source = nominal_source
+            return str(f.forecast_id), str(s.score_id)
+        with _fixture(monkeypatch, seed) as (fetch, db, sql, ids):
+            response = _call(fetch, suffix="?resolved_only=true")
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["forecast"]["forecast_id"] == ids[0]
+            assert body["resolution"]["status"] == "recorded"
+            assert body["evaluation"]["status"] == ("recorded" if valid else "inconsistent")
+            if valid:
+                assert body["evaluation"]["score_id"] == ids[1]
+                assert body["evaluation"]["nominal_level"] == nominal
+                assert body["evaluation"]["nominal_level_source"] == nominal_source
+                assert body["evaluation"]["winkler"] == 4.0
+            else:
+                assert body["evaluation"]["score_id"] is None
+                assert body["evaluation"]["nominal_level"] is None
+                assert body["evaluation"]["winkler"] is None
+            assert body["prediction_is_not_authorization"] is True
+            assert body["executable_commands"] == []
+            assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
