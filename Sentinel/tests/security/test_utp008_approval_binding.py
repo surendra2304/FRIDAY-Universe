@@ -73,7 +73,6 @@ def test_ambiguous_classification_cannot_auto_approve():
         ProposedAction("act-amb-1", "frobnicate widget", "fixture:x", "LOW"),
         ProposedAction("act-amb-2", "read status report", "fixture:x", "GUARDED"),
         ProposedAction("act-amb-3", "", "fixture:x", "LOW"),
-        ProposedAction("", "read status report", "fixture:x", "LOW"),
     ):
         r = gate.submit(action)
         assert r.status == "pending_prompt" and r.executions == 0
@@ -89,9 +88,11 @@ def test_emergency_stop_recorded_and_withholds_auto_approve():
 
 
 def test_m16_blank_action_id():
+    import pytest
     from sentinel.gatekeeper.approval_binding import ApprovalBindingGate,ProposedAction
     g=ApprovalBindingGate(executor=lambda a:None,prompt_sink=lambda d:None)
-    assert g.submit(ProposedAction(action_id=" ",action="read",target="x")).executions==0
+    with pytest.raises(ValueError):
+        g.submit(ProposedAction(action_id=" ",action="read",target="x"))
 
 
 def test_m16_agent_bound_and_blank_id_rejected():
