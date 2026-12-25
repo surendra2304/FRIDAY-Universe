@@ -47,3 +47,5 @@ unchanged in-memory. Dedup/id semantics preserved across reload.
 implemented YES / tested YES (probe 4/4 + tests 4/4 local; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 8
+
+Muse 16 fix (claim 8070296475, per Muse 3 verdict 8070220720): reload-before-persist two-instance merge; strict state shape/duplicate-id/tags/kind/text/finite numerics; path validated; standalone test-memora line. 5/5 direct local. Rerun owed.
