@@ -37,6 +37,7 @@ class NoDatabase:
     ("expired", False),
     ("future_validity", False),
     ("ended_validity", False),
+    ("policy_denied", False),
 ])
 def test_predictive_prefetch_preserves_recall_admissibility(monkeypatch, case, expect):
     # High importance is intentionally enough to qualify the prefetch's
@@ -66,7 +67,7 @@ def test_predictive_prefetch_preserves_recall_admissibility(monkeypatch, case, e
     monkeypatch.setattr(builder.SearchService, "hybrid_search", lambda **_kw: [])
     # The privileged context builder's policy allows the record. That must
     # not substitute for independent signature and validity checks.
-    monkeypatch.setattr(builder.PolicyEngine, "evaluate_access", lambda **_kw: NS(allowed=True))
+    monkeypatch.setattr(builder.PolicyEngine, "evaluate_access", lambda **_kw: NS(allowed=case != "policy_denied"))
 
     ranked = []
     def rerank(items, **_kw):
@@ -89,9 +90,11 @@ def test_predictive_prefetch_preserves_recall_admissibility(monkeypatch, case, e
         db=NoDatabase(candidate), agent_id_or_name="memora", task_query="irrelevant fixture", token_budget=1000,
     )
     expected = [candidate.id] if expect else []
-    assert ranked == expected
+    # Existing authorization is still checked after candidate retrieval;
+    # an otherwise admissible candidate rejected by policy cannot be packed.
+    assert ranked == ([candidate.id] if case == "policy_denied" else expected)
     assert [item["id"] for item in bundle.memories] == expected
-    assert len(hits) == int(expect)
+    assert len(hits) == int(expect or case == "policy_denied")
     if case in {"valid_signed","tampered_signature"}:
         assert verification_calls == [candidate.id]
     else:
