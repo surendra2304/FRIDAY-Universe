@@ -167,3 +167,18 @@ def test_m16_noncanonical_allowed_paths_rejected():
                                   "tests/test_sample.py": TESTS}, runner)
         assert r.decision == "unverified"
         assert r.reason == "invalid_fixture_spec"
+
+
+def test_m16_hostile_mapping_rejected():
+    from collections.abc import Mapping
+
+    class Hostile(Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("caller text")
+        def __iter__(self):
+            raise RuntimeError("caller text")
+        def __len__(self):
+            return 1
+
+    r = evaluate_repair(spec(), Hostile(), runner)
+    assert r.decision == "rejected"
