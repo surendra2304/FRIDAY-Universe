@@ -87,3 +87,8 @@ def test_m16_far_future_and_surrogate_rejected():
          "timestamp": "2999-01-01T00:00:00Z"})["complete"] is False
     assert format_source_receipt(
         {"source_url": "https://example.com", "timestamp": 99999999999})["complete"] is False
+
+
+def test_m16_ipv6_userinfo_keeps_brackets():
+    r = format_source_receipt({"source_url": "https://u:p@[::1]:8443/x", "timestamp": 1})
+    assert r["source_url"] == "https://[::1]:8443/x"
