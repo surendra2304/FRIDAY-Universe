@@ -51,3 +51,8 @@ def test_m16_surrogate_route_not_echoed():
     r = compare_ingress(authorized_routes=["a"], declared=[{"route": "\ud800", "exposure": "private"}])
     assert "\ud800" not in str(r)
     assert r["status"] == "deviations_found"
+
+
+def test_m16_oversize_route_not_echoed():
+    r = compare_ingress(authorized_routes=["a"], declared=[{"route": "x" * 100000, "exposure": "private"}])
+    assert "x" * 1000 not in str(r)
