@@ -79,3 +79,14 @@ def test_m16_nan_score():
     from cortex.decision.score_guard import DecisionMatrix
     m=DecisionMatrix(choices=["a"],criteria=["k"])
     assert m.set_score(choice="a",criterion="k",value=float("nan"))["accepted"] is False
+
+
+def test_m16_blank_choice_and_bare_string_rejected():
+    import pytest
+    for kwargs in ({"choices": "ab", "criteria": ["k"]},
+                   {"choices": [" "], "criteria": ["k"]},
+                   {"choices": ["a"], "criteria": "k"}):
+        with pytest.raises(ValueError):
+            DecisionMatrix(**kwargs)
+    matrix = DecisionMatrix(choices=[" a "], criteria=[" k "])
+    assert matrix.set_score(choice="a", criterion="k", value=1)["accepted"]
