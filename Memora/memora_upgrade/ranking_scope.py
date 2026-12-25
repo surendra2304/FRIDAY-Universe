@@ -21,7 +21,7 @@ def rank_scoped(records: list, *, allowed_scope: str, config: dict | None = None
     for r in records:
         if not isinstance(r, Mapping): continue
         scope=r.get("scope")
-        if not isinstance(scope,str) or scope.strip()!=allowed_scope or r.get("hidden") is True: continue
+        if not isinstance(scope,str) or scope.strip()!=allowed_scope or bool(r.get("hidden")): continue
         rid=r.get("id")
         if not isinstance(rid,str) or not rid.strip() or rid.strip() in seen: continue
         seen.add(rid.strip())
