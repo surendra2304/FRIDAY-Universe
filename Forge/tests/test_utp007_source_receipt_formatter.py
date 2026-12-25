@@ -127,3 +127,8 @@ def test_m16_userinfo_url_rejected():
 def test_m16_pre_epoch_timestamp_rejected():
     out = format_source_receipt({"source_url": "https://example.com/a", "timestamp": "1960-01-01T00:00:00+00:00"})
     assert out["complete"] is False
+
+
+def test_m16_credential_path_prefix_rejected():
+    out = format_source_receipt({"source_url": "https://example.com/sk_live_x", "timestamp": 1})
+    assert out["complete"] is False
