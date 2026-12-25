@@ -70,3 +70,32 @@ def test_nan_timeout_rejected():
     import pytest
     with pytest.raises(ValueError):
         arxiv_engine(timeout_s=float("nan"))
+
+
+def test_m16_router_timeout_validated():
+    for bad in (float("nan"), float("inf"), True, "5", None, 0, -1, 10**400):
+        with pytest.raises(ValueError):
+            MultiEngineSearch(engines={}, timeout_s=bad)
+
+
+@pytest.mark.asyncio
+async def test_m16_receipt_snapshot_and_engine_threshold_enforced():
+    async def slow(query, cap):
+        await asyncio.sleep(0.3)
+        return [SearchResult(url="https://example.test/b", title="B", snippet="s")]
+
+    slow.timeout_s = 0.05
+    router = MultiEngineSearch(engines={"slow": slow}, timeout_s=5.0)
+    slow.timeout_s = 999  # mutation must not rewrite receipt/threshold
+    result = await router.search_detailed("quantum")
+    assert result.to_dict()["engine_timeouts"] == {"slow": 0.05}
+    assert result.errors["slow"] == "typed_timeout:slow:0.05s"
+
+
+def test_m16_junk_engine_timeout_typed():
+    async def fn(query, cap):
+        return []
+
+    fn.timeout_s = float("nan")
+    with pytest.raises(ValueError):
+        MultiEngineSearch(engines={"x": fn}, timeout_s=5.0)
