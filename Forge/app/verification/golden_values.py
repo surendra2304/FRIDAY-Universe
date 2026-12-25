@@ -619,13 +619,16 @@ def verify_against_reference(
             pairs = list(pairs)
         except TypeError:
             pairs = []
-    revision_ok = isinstance(reference_revision, str) and bool(reference_revision.strip()) and reference_revision == reference_revision.strip()
-    reference = reference_values if isinstance(reference_values, dict) else {}
+    revision_ok = type(reference_revision) is str and bool(reference_revision.strip()) and reference_revision == reference_revision.strip() and len(reference_revision) <= 512
+    reference = reference_values if type(reference_values) is dict else {}
+    reference = {k: v for k, v in reference.items() if type(k) is str and k.strip() and len(k) <= 512}
     available = bool(reference) and revision_ok and bool(pairs)
     seen_calls = set()
     duplicate_calls = set()
     for pair in pairs:
         call = getattr(pair, "call_source", None)
+        if type(call) is not str or not call.strip() or len(call) > 512:
+            call = None
         if call in seen_calls:
             duplicate_calls.add(call)
         seen_calls.add(call)
@@ -634,7 +637,7 @@ def verify_against_reference(
             if isinstance(left, bool) or isinstance(right, bool):
                 return False
             if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-                return left == right
+                return False
             return False
         return left == right
     outcomes: list[dict[str, Any]] = []
