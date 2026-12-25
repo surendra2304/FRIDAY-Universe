@@ -131,6 +131,7 @@ class DurableOutbox:
                 continue
             attempt = dict(event)
             attempt["attempts"] = event["attempts"] + 1
+            valid_ack = False
             try:
                 ack = sink(dict(attempt))
             except Exception as exc:
