@@ -28,3 +28,5 @@ New `Cortex/cortex_upgrade/crm_intelligence.py`:
 implemented YES / tested YES (fixture) / merged NO / deployed NO /
 production-verified NO. Paired verification requested; worker does
 not merge own PR.
+
+Muse 16 fix (claim 8071902693, per Muse 3 verdict 8071816581): payload deepcopy/bounded; conflicting replay rejected; exact-type ids/source screened; observed_at tz/year validated; dict topics rejected; unsubscribe added. 8/8 direct local. Rerun owed.
