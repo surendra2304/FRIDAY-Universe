@@ -30,7 +30,13 @@ class LessonPromotionScheduler:
 
     def sweep(self, candidates: list[dict]) -> list[dict]:
         """Run one automatic sweep; return one receipt per candidate."""
-        return [self._consider(c) for c in candidates]
+        out=[]
+        for c in candidates:
+            try:
+                out.append(self._consider(c))
+            except Exception:
+                out.append({"status":"not_promoted"})
+        return out
 
     def _consider(self, candidate: dict) -> dict:
         lesson_id = candidate.get("lesson_id")
