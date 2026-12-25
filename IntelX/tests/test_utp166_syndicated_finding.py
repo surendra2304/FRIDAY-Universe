@@ -53,3 +53,10 @@ def test_m16_padded_finding():
     d=SyndicatedDelivery({"t1":["news"]})
     out=d.deliver({"finding_id":" f1 ","topic":" news ","provenance":" src "})
     assert out and out[0]["finding_id"]=="f1"
+
+
+def test_m16_blank_provenance_ids_and_none_topics():
+    delivery = SyndicatedDelivery({"tenant-a": None})
+    finding = {"finding_id": "f1", "topic": "x", "provenance": "p",
+               "upstream_id": " ", "persisted_id": "p1"}
+    assert delivery.deliver(finding) == []
