@@ -123,7 +123,7 @@ FROZEN_MIN_TRADES = 30
 
 from data_client import MarketDataClient
 from features import add_features
-from atomic_io import StateFileError, atomic_write_json, load_json_state, locked_path, read_jsonl
+from atomic_io import StateFileError, atomic_write_json, atomic_write_text, load_json_state, locked_path, read_jsonl
 from logger import get_logger
 from market_data_quality import UNUSABLE, sanitize_ohlcv
 from paper_engine.experiment_config import (
@@ -239,11 +239,22 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
     git_sha = _get_git_sha()
 
     # ── Resume existing experiment ─────────────────────────────────────────
-    if os.path.exists(EXPERIMENT_ID_FILE):
-        with open(EXPERIMENT_ID_FILE) as f:
-            exp_id = f.read().strip()
+    if os.path.lexists(EXPERIMENT_ID_FILE):
+        if os.path.islink(EXPERIMENT_ID_FILE) or not os.path.isfile(EXPERIMENT_ID_FILE):
+            raise StateFileError("Frozen experiment recovery pointer is not a regular file.")
+        try:
+            with open(EXPERIMENT_ID_FILE, encoding="utf-8") as f:
+                pointer = f.read(130)
+                exp_id = pointer.strip()
+        except (OSError, UnicodeError) as exc:
+            raise StateFileError("Frozen experiment recovery pointer is unreadable.") from exc
+        if (len(pointer) > 129 or not exp_id or len(exp_id) > 128
+                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in exp_id)):
+            raise StateFileError("Frozen experiment recovery pointer has an invalid identity.")
         exp_path = os.path.join(EXPERIMENT_DIR, f"{exp_id}.json")
-        if os.path.exists(exp_path):
+        if os.path.islink(exp_path):
+            raise StateFileError("Frozen experiment recovery config is not a regular file.")
+        if os.path.isfile(exp_path):
             cfg = FrozenExperimentConfig.load(exp_id, EXPERIMENT_DIR)
             if cfg.experiment_id != exp_id:
                 raise StateFileError("Frozen experiment identity does not match the recovery pointer.")
@@ -266,10 +277,12 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
                     f"ABORTED experiment {cfg.experiment_id[:8]} after code revision "
                     f"change {cfg.git_sha[:8]}->{git_sha[:8]}; prior records preserved."
                 )
-            else:
+            elif cfg.status in ("COMPLETED", "ABORTED"):
                 logger.info(f"Experiment {exp_id[:8]} is {cfg.status} — creating fresh experiment.")
+            else:
+                raise StateFileError("Frozen experiment recovery status is not a known terminal or running state.")
         else:
-            logger.warning(f"Experiment ID file found but config missing: {exp_path}")
+            raise StateFileError("Frozen experiment recovery config is missing or is not a regular file.")
 
     # ── Create new experiment ──────────────────────────────────────────────
     cfg = FrozenExperimentConfig(
@@ -305,8 +318,7 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
     register_experiment(cfg, os.path.join(EXPERIMENT_DIR, "registry.json"))
 
     # Persist experiment ID for crash recovery
-    with open(EXPERIMENT_ID_FILE, "w") as f:
-        f.write(cfg.experiment_id)
+    atomic_write_text(EXPERIMENT_ID_FILE, cfg.experiment_id)
 
     logger.info(
         f"NEW experiment started: {cfg.experiment_id[:8]} "
