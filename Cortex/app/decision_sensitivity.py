@@ -15,13 +15,23 @@ from typing import Any, Mapping
 
 
 def _scores(options, weights):
-    total = sum(weights.values())
-    if total <= 0:
+    max_weight = max(weights.values())
+    if max_weight <= 0:
         raise ValueError("weights must sum positive")
-    return {
-        name: sum(weights[c] * scores.get(c, 0.0) for c in weights) / total
-        for name, scores in options.items()
-    }
+    normalized = {c: w / max_weight for c, w in weights.items()}
+    total = sum(normalized.values())
+    scale = max((abs(float(v)) for scores in options.values()
+                 for v in scores.values()), default=0.0)
+    if scale == 0:
+        return {name: 0.0 for name in options}
+    result = {}
+    for name, scores in options.items():
+        value = sum(normalized[c] * (float(scores.get(c, 0.0)) / scale)
+                    for c in normalized) / total * scale
+        if not math.isfinite(value):
+            raise ValueError("non-finite score")
+        result[name] = value
+    return result
 
 
 def _winner(scores):
@@ -59,6 +69,27 @@ def measure_sensitivity(
             raise ValueError("incomplete matrix")
         if any(not _finite(v) for v in scores.values()):
             raise ValueError("scores must be finite")
+    clean_weights = {}
+    for key, value in weights.items():
+        cleaned = key.strip()
+        if cleaned in clean_weights:
+            raise ValueError("duplicate criterion identity")
+        clean_weights[cleaned] = float(value)
+    clean_options = {}
+    for name, scores in options.items():
+        cleaned_name = name.strip()
+        if cleaned_name in clean_options:
+            raise ValueError("duplicate option identity")
+        clean_scores = {}
+        for key, value in scores.items():
+            cleaned = key.strip() if isinstance(key, str) else key
+            if cleaned in clean_scores:
+                raise ValueError("duplicate criterion identity")
+            clean_scores[cleaned] = float(value)
+        if set(clean_scores) != set(clean_weights):
+            raise ValueError("incomplete matrix")
+        clean_options[cleaned_name] = clean_scores
+    options, weights = clean_options, clean_weights
     base_scores = _scores(options, weights)
     original_winner = _winner(base_scores)
     scenarios = []
@@ -66,8 +97,9 @@ def measure_sensitivity(
     for criterion in sorted(weights):
         for direction, multiplier in (("decrease", factor),
                                       ("increase", 1.0 + factor)):
-            scenario_weights = dict(weights)
-            scenario_weights[criterion] = weights[criterion] * multiplier
+            max_weight = max(weights.values())
+            scenario_weights = {c: w / max_weight for c, w in weights.items()}
+            scenario_weights[criterion] = scenario_weights[criterion] * multiplier
             scores = _scores(options, scenario_weights)
             winner = _winner(scores)
             shift = abs(scores[original_winner] - base_scores[original_winner])
