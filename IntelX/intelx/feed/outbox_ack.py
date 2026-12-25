@@ -15,8 +15,20 @@ import os
 import copy
 import math
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Callable, Mapping, Optional
+
+
+def _clean(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or len(value) > 512:
+        return None
+    if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    return value
 
 
 class OutboxUnavailableError(RuntimeError):
@@ -28,21 +40,53 @@ class DurableOutbox:
         self._path = Path(path)
         self._clock = clock or (lambda: 0.0)
         self._events: dict = {}
-        if self._path.exists():
-            try:
-                raw = json.loads(self._path.read_text(encoding="utf-8"))
-                events = raw["events"]
-                if not isinstance(events, dict):
-                    raise ValueError("events not a mapping")
-                for k, e in events.items():
-                    if not isinstance(e, dict) or e.get("source_id") != k or e.get("status") not in ("pending", "acked") or not isinstance(e.get("consumer"), str):
+        self._reload()
+
+    def _reload(self) -> None:
+        """Reload validated disk state (two instances must not lose updates)."""
+        if not self._path.exists():
+            return
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            events = raw["events"]
+            if not isinstance(events, dict) or set(raw) != {"events"}:
+                raise ValueError("events not a mapping")
+            for k, e in events.items():
+                if not isinstance(e, dict):
+                    raise ValueError("stored event shape invalid")
+                if set(e) != {"source_id", "payload", "consumer", "status",
+                              "attempts", "created_at", "acked_at",
+                              "receipt_id"}:
+                    raise ValueError("stored event shape invalid")
+                if _clean(k) != k or e.get("source_id") != k:
+                    raise ValueError("stored event shape invalid")
+                if _clean(e.get("consumer")) != e.get("consumer"):
+                    raise ValueError("stored event shape invalid")
+                if not isinstance(e.get("payload"), dict):
+                    raise ValueError("stored event shape invalid")
+                json.dumps(e["payload"], allow_nan=False)
+                if isinstance(e.get("attempts"), bool) or not isinstance(e.get("attempts"), int) or e["attempts"] < 0:
+                    raise ValueError("stored event shape invalid")
+                for stamp in (e.get("created_at"),):
+                    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
                         raise ValueError("stored event shape invalid")
-                self._events = events
-            except Exception as exc:
-                # A corrupt store must never reload as empty: pending
-                # events would silently vanish.
-                raise OutboxUnavailableError(
-                    f"outbox reload failed: {type(exc).__name__}") from exc
+                if e.get("status") == "acked":
+                    if e.get("receipt_id") != f"receipt:{e['consumer']}:{k}":
+                        raise ValueError("stored event shape invalid")
+                    stamp = e.get("acked_at")
+                    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
+                        raise ValueError("stored event shape invalid")
+                elif e.get("status") == "pending":
+                    if e.get("acked_at") is not None or e.get("receipt_id") is not None:
+                        raise ValueError("stored event shape invalid")
+                else:
+                    raise ValueError("stored event shape invalid")
+            self._events = copy.deepcopy(events)
+        except OutboxUnavailableError:
+            raise
+        except Exception as exc:
+            raise OutboxUnavailableError(
+                f"outbox reload failed: {type(exc).__name__}") from exc
 
     def _now(self) -> float:
         value = self._clock()
@@ -76,9 +120,10 @@ class DurableOutbox:
 
     def enqueue(self, source_id: str, payload: Mapping, consumer: str) -> dict:
         """Persist before returning; replay of a source id is a no-op."""
-        if not isinstance(source_id, str) or not source_id.strip() or not isinstance(consumer, str) or not consumer.strip():
+        source_id, consumer = _clean(source_id), _clean(consumer)
+        if source_id is None or consumer is None:
             raise ValueError("source_id and consumer are required")
-        source_id, consumer = source_id.strip(), consumer.strip()
+        self._reload()
         if not isinstance(payload, Mapping):
             raise ValueError("payload must be a mapping")
         try:
@@ -87,7 +132,9 @@ class DurableOutbox:
             raise ValueError("payload must be strict JSON") from exc
         existing = self._events.get(source_id)
         if existing is not None:
-            return dict(existing)
+            if existing["consumer"] != consumer or existing["payload"] != dict(payload):
+                raise ValueError("conflicting replay for source_id")
+            return copy.deepcopy(existing)
         event = {
             "source_id": source_id,
             "payload": copy.deepcopy(dict(payload)),
@@ -102,10 +149,11 @@ class DurableOutbox:
         new_events[source_id] = event
         self._persist(new_events)  # durable before acknowledgement
         self._events = new_events
-        return dict(event)
+        return copy.deepcopy(event)
 
     def pending(self) -> list:
-        return [dict(e) for e in self._events.values()
+        self._reload()
+        return [copy.deepcopy(e) for e in self._events.values()
                 if e["status"] == "pending"]
 
     def trace(self) -> list:
@@ -124,27 +172,34 @@ class DurableOutbox:
         ``sink(event)`` returns a receipt id (str) or True on ack;
         False/None or an exception leaves the event pending.
         """
+        self._reload()
         results = []
         for source_id in sorted(self._events):
             event = self._events[source_id]
             if event["status"] != "pending":
                 continue
-            attempt = dict(event)
+            attempt = copy.deepcopy(event)
             attempt["attempts"] = event["attempts"] + 1
             valid_ack = False
             try:
-                ack = sink(dict(attempt))
+                ack = sink(copy.deepcopy(attempt))
             except Exception as exc:
                 ack = None
                 reason = f"sink_failed:{type(exc).__name__}"
             else:
-                valid_ack = ack is True or (isinstance(ack, str) and ack.strip() and (not ack.startswith("receipt:") or ack.split(":")[1:2] == [event["consumer"]]))
+                valid_ack = ack is True or ack == f"receipt:{event['consumer']}:{source_id}"
                 reason = "acknowledged" if valid_ack else "not_acknowledged"
             if valid_ack:
-                attempt["status"] = "acked"
-                attempt["acked_at"] = self._now()
-                attempt["receipt_id"] = ack if isinstance(ack, str) \
-                    else f"receipt:{source_id}"
+                try:
+                    acked_at = self._now()
+                except Exception:
+                    # Clock failure must not lose the attempt: persist
+                    # it pending with the incremented attempt count.
+                    reason = "clock_failed"
+                else:
+                    attempt["status"] = "acked"
+                    attempt["acked_at"] = acked_at
+                    attempt["receipt_id"] = f"receipt:{event['consumer']}:{source_id}"
             new_events = dict(self._events)
             new_events[source_id] = attempt
             self._persist(new_events)
@@ -164,15 +219,18 @@ class IdempotentConsumer:
     """Consumer-side dedupe: one logical accept per source id."""
 
     def __init__(self, name: str):
-        if not isinstance(name, str) or not name.strip():
+        name = _clean(name)
+        if name is None:
             raise ValueError("consumer name required")
-        self.name = name.strip()
+        self.name = name
         self.accepted: dict = {}
 
     def accept(self, event: Mapping) -> str:
-        if not isinstance(event, Mapping) or not isinstance(event.get("source_id"), str) or not event["source_id"].strip():
+        if not isinstance(event, Mapping):
             raise ValueError("source_id required")
-        source_id = event["source_id"].strip()
+        source_id = _clean(event.get("source_id"))
+        if source_id is None:
+            raise ValueError("source_id required")
         if source_id not in self.accepted:
             self.accepted[source_id] = f"receipt:{self.name}:{source_id}"
         return self.accepted[source_id]
