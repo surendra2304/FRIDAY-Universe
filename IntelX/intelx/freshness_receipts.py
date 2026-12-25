@@ -103,6 +103,7 @@ class FreshnessStore:
 
     def consume(self, *, consumer: str, delivered_at: str) -> dict:
         """Consumer readback correlated to the stored current item."""
+        if type(consumer) is not str or not consumer.strip() or len(delivered_at) > 512 if type(delivered_at) is str else False: raise ValueError("consumer fields invalid")
         if type(consumer) is not str or not consumer.strip() or len(consumer) > 512 or ":" in consumer or type(delivered_at) is not str or not delivered_at.strip():
             raise ValueError("consumer fields invalid")
         try:
