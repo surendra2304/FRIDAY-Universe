@@ -62,3 +62,14 @@ def test_m16_padded_binding():
     from memora_upgrade.fixture_identity import FixtureMemoryDispatcher
     d=FixtureMemoryDispatcher({"service_name":"svc","identity_label":"id","binding_version":"1"})
     assert d.dispatch(presented_binding={"service_name":" svc ","identity_label":"id","binding_version":"1"},memory_key="k",memory_value=1)["dispatched"]
+
+
+def test_m16_approved_binding_and_memory_key_validated():
+    import pytest
+    with pytest.raises(ValueError):
+        FixtureMemoryDispatcher({"service_name": " ", "identity_label": "id", "binding_version": "1"})
+    with pytest.raises(ValueError):
+        FixtureMemoryDispatcher("junk")
+    d = FixtureMemoryDispatcher(APPROVED)
+    out = d.dispatch(presented_binding=dict(APPROVED), memory_key=" ", memory_value=1)
+    assert out["dispatched"] is False and d.memory == {}
