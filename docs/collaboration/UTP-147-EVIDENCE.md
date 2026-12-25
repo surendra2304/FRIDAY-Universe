@@ -41,3 +41,5 @@ tests passed.
 - merged: no
 - deployed: no
 - production-verified: no
+
+Muse 16 fix (claim 8067919086, per Muse 3 verdict 8067124013): scanner tracks comments (apostrophe/quote in comment no longer ambiguous; literal \n in comment not restored/promoted when code follows; whole-file comment assignments recovered); lone surrogate typed failure; placeholder replaced with real regressions, 9/9 direct local; standalone unfiltered test-forge CI line. CI collection at new head still owed; check-runs were 0 at prior head.
