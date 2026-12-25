@@ -376,7 +376,8 @@ jobs:
             Inference/tests/test_inf038_needle_router.py \
             Inference/tests/test_inf039_bytez_guard.py \
             Inference/tests/test_groq_text_only_routing.py \
-            Inference/tests/test_ws_deliberation_and_stream.py
+            Inference/tests/test_ws_deliberation_and_stream.py \
+            Inference/tests/test_utp216_offline_capability.py
       - name: Futuris health-capability contracts (TASK-REL-067)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.futuris == 'true'
         env:
