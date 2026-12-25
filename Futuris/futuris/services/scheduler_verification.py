@@ -27,6 +27,8 @@ def _valid_id(value) -> str:
     if type(value) is not str or not value.strip() or len(value) > 512:
         raise ValueError("ids must be non-blank strings")
     cleaned = value.strip()
+    if any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
+        raise ValueError("ids must not contain control characters")
     try:
         cleaned.encode("utf-8")
     except UnicodeEncodeError:
@@ -60,7 +62,7 @@ def verify_scheduler_and_scoring(
     expected = _id_list(expected_window_ids, "expected_window_ids")
     if not expected:
         raise ValueError("expected_window_ids must not be empty")
-    if type(evidence_class) is not str or not evidence_class.strip() or len(evidence_class) > 512:
+    if type(evidence_class) is not str or not evidence_class.strip() or evidence_class != evidence_class.strip() or len(evidence_class) > 512:
         raise ValueError("evidence_class invalid")
     try:
         evidence_class.encode("utf-8")
@@ -95,6 +97,8 @@ def verify_scheduler_and_scoring(
             raise ValueError("receipts must be WindowReceipt records")
         window_id = _valid_id(receipt.window_id)
         forecast_ids = tuple(_id_list(receipt.forecast_ids, "forecast_ids"))
+        if window_id not in expected:
+            raise ValueError("unexpected window receipt")
         if window_id in by_window and by_window[window_id] != forecast_ids:
             raise ValueError(f"conflicting receipts for window {window_id!r}")
         by_window[window_id] = forecast_ids
@@ -106,7 +110,7 @@ def verify_scheduler_and_scoring(
     import re as _re
     def _chron(w):
         m = _re.findall(r"\d+", w)
-        return tuple(int(x) for x in m) if m else (0,)
+        return (tuple(int(x) for x in m), w) if m else ((0,), w)
     for window_id in sorted(expected, key=_chron):
         forecast_ids = by_window.get(window_id) or ()
         with_outcome = [f for f in forecast_ids if f in clean_outcomes]
