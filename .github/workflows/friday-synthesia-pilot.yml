@@ -17,3 +17,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r FRIDAY/requirements-synthesia-pilot.txt pytest pytest-socket
       - run: PYTHONPATH=FRIDAY/src python -m pytest --noconftest --disable-socket --allow-unix-socket -q FRIDAY/tests/test_synthesia_pilot.py
+
+      - run: node --test FRIDAY/pilot/synthesia/pilot.test.cjs
