@@ -26,7 +26,7 @@ _SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 def _clean_name(name):
     if type(name) is not str:
         return None
-    if name != name.strip():
+    if name != name.strip() or name != name.lower():
         return None
     cleaned = unicodedata.normalize("NFKC", name).strip()
     if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
