@@ -49,3 +49,5 @@ tests in CI) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 10
 
 Muse 16 fix (claim 8069836020, per Muse 3 verdict 8069777428): default_max_tokens exact-int validated; cached provider/model cleaned/bounded, padded request model normalized; stream check before defaulting trace; empty-payload template identity never hits; standalone test-inference line. 8 tests in file. Rebase + rerun owed.
+
+Muse 16 fix (claim 8070481434, per Muse 1 verdict 8070130225): caller max_tokens capped; model cleaned/validated; cached text/usage/cost/finish_reason validated. Compile-ok local, full pytest deps not run. Rebase + rerun owed.
