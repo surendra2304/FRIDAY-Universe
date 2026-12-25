@@ -140,9 +140,9 @@ def make_voice_bridge_assertion(
     """Trusted worker only. Exact live participant fields, never model inputs."""
     current = int(time.time()) if now is None else now
     token = verify_owner_session_metadata(key, metadata, room=room, identity=identity, now=current)
-    if operation not in ("chat", "revoke") or not isinstance(message, str) or not message or len(message) > 6000:
+    if operation not in ("chat", "revoke", "device_action") or not isinstance(message, str) or not message or len(message) > 6000:
         raise VoiceOwnerDenied("invalid voice request")
-    return _sign(key, "friday-owner-turn-v1", {
+    return _sign(key, "friday-owner-device-turn-v1" if operation == "device_action" else "friday-owner-turn-v1", {
         "session": token, "room": room, "identity": identity,
         "participant_sid": _checked_id(participant_sid), "iat": current,
         "nonce": secrets.token_hex(16), "operation": operation,
@@ -162,7 +162,8 @@ class _Session:
 class VoiceOwnerSessionRegistry:
     """Store only short-lived bindings; lock issuance and consume atomically."""
 
-    def __init__(self):
+    def __init__(self, *, device_action_only: bool = False):
+        self._device_action_only = device_action_only is True
         self._sessions: dict[str, _Session] = {}
         self._lock = threading.Lock()
 
@@ -203,10 +204,12 @@ class VoiceOwnerSessionRegistry:
 
     def consume(self, key: str, assertion: Any, *, message: str, operation: str = "chat", now: int | None = None) -> VoiceOwnerBinding:
         current = int(time.time()) if now is None else now
-        turn = _verify(key, "friday-owner-turn-v1", assertion)
+        if self._device_action_only != (operation == "device_action"):
+            raise VoiceOwnerDenied("separate device-action authority required")
+        turn = _verify(key, "friday-owner-device-turn-v1" if self._device_action_only else "friday-owner-turn-v1", assertion)
         if set(turn) != {"session", "room", "identity", "participant_sid", "iat", "nonce", "operation", "message_sha256"}:
             raise VoiceOwnerDenied("invalid turn claims")
-        if operation not in ("chat", "revoke") or turn["operation"] != operation:
+        if operation not in ("chat", "revoke", "device_action") or turn["operation"] != operation:
             raise VoiceOwnerDenied("voice operation mismatch")
         if type(turn["iat"]) is not int or not 0 <= current - turn["iat"] <= _ASSERTION_TTL:
             raise VoiceOwnerDenied("voice assertion expired")

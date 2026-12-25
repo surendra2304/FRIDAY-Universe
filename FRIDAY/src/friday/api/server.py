@@ -7014,6 +7014,17 @@ async def mcp_messages_endpoint(request: Request, _: None = Depends(_require_con
         })
 
 
+# Scoped voice device operations are separate from ordinary laptop/control APIs.
+# Default-off; only exact explicit owner pairing and dedicated worker proof.
+if os.getenv("FRIDAY_SCOPED_DEVICE_API_ENABLED") == "1":
+    from friday.remote.device_api_mount import mount_scoped_device_api
+    if _control_secret_is_usable(_control_secret()):
+        _scoped_device_api = mount_scoped_device_api(
+            app, env=os.environ, owner_secret=_control_secret(),
+            owner_dependency=_require_private_history_access,
+        )
+
+
 # =========================================================================
 # Laptop Reverse Tunnel (cloud FRIDAY -> owner's laptop)
 # =========================================================================
