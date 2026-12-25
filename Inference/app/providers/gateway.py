@@ -352,6 +352,8 @@ def validate_response_schema(content: str, schema) -> list[str]:
     """
     if not schema:
         return []
+    if not isinstance(schema, dict):
+        return ["malformed schema: not a mapping"]
     import json as _json
 
     try:
@@ -417,7 +419,7 @@ def validate_response_schema(content: str, schema) -> list[str]:
             for idx, item in enumerate(val):
                 check(item, sch["items"], f"{path}[{idx}]")
 
-    check(value, dict(schema), "$")
+    check(value, schema, "$")
     return errors
 
 
