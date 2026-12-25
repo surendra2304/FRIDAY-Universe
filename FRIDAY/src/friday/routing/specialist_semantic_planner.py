@@ -13,6 +13,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
+from friday.core.model_call_slot import ModelBusy, SingleModelCall
+
 from friday.agent.specialist_read_contracts import (
     discover_read_capabilities,
     execute_discovered_read_plan,
@@ -26,6 +28,7 @@ from friday.agent.specialist_read_contracts import (
 # Set only by the authenticated HTTP ingress, reset at the end of its turn.
 owner_specialist_read_authorized = ContextVar("owner_specialist_read_authorized", default=False)
 _MODEL_PLAN_TIMEOUT_SECONDS = 10.0
+_MODEL_SLOT = SingleModelCall("specialist-plan")
 
 
 def names_discovered_specialist(request: str) -> bool:
@@ -165,10 +168,10 @@ class SpecialistSemanticPlanner:
                     "action_authorized": False, "automatic_retry": False,
                 }}
             try:
-                decision = await asyncio.wait_for(
-                    asyncio.to_thread(self.plan, request, owner_read_authorized=True), timeout=_MODEL_PLAN_TIMEOUT_SECONDS
+                decision = await _MODEL_SLOT.call(
+                    self.plan, request, owner_read_authorized=True, timeout=_MODEL_PLAN_TIMEOUT_SECONDS
                 )
-            except asyncio.TimeoutError:
+            except (asyncio.TimeoutError, ModelBusy):
                 decision = SpecialistReadDecision("unavailable", reason="model planning deadline")
         fallback = None
         if decision.disposition == "unavailable" and owner_read_authorized is True:

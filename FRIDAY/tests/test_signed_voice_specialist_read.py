@@ -156,7 +156,8 @@ def test_signature_must_bind_exact_utterance_and_aggregate_is_voice_only():
 
 
 @pytest.mark.asyncio
-async def test_actual_separate_worker_to_api_signed_read(monkeypatch):
+async def test_actual_separate_worker_to_api_signed_read(monkeypatch, caplog):
+    caplog.set_level("INFO")
     import importlib.util, os, sys
     from pathlib import Path
     root=Path(os.environ["VOICE_WORKER_REVIEW_ROOT"])/"FRIDAY/src/friday/voice"
@@ -205,3 +206,26 @@ async def test_actual_separate_worker_to_api_signed_read(monkeypatch):
                 assert calls==[]
         finally:
             reader.close()
+    markers=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_")]
+    expected=["VOICE_ACCEPTANCE_API signed_result=stratex_stored_aggregate_confirmed"]
+    # The cumulative API workflow pins 317 (API-only marker) and a9
+    # (API plus worker markers) separately. Assert exact receipt count/type.
+    marker_mode=os.environ.get("VOICE_WORKER_REVIEW_EXPECT_MARKERS","both")
+    assert marker_mode in {"api_only","both"}
+    if marker_mode=="both":
+        expected.append("VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=stratex_stored_aggregate_confirmed")
+    assert markers==expected
+    assert all("321.25" not in m and "PA_fixture" not in m and message not in m for m in markers)
+
+
+def test_signed_result_marker_only_after_valid_authenticated_receipt(caplog):
+    caplog.set_level("INFO")
+    def forbidden(req):raise AssertionError("no HTTP fallback")
+    response=request_fixture("What is my Stratex balance?",forbidden,receipt_patch={"currency_basis":"USDT"})
+    assert response.status_code==200 and response.json()["metadata"]["success"] is False
+    markers=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_API")]
+    assert markers==["VOICE_ACCEPTANCE_API signed_result=read_not_confirmed"]
+    caplog.clear()
+    response=request_fixture("What is my Stratex balance?",forbidden,use_proof=False)
+    assert response.status_code==401
+    assert not [r for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_API")]

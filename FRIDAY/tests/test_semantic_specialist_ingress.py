@@ -65,7 +65,8 @@ def test_keyless_control_token_never_establishes_private_semantic_owner_context(
         with patch.object(server, "_control_secret", return_value="synthetic-owner-key-123456789"), \
              patch.object(server, "_control_secret_is_usable", return_value=True), \
              patch.object(server, "_origin_allowed", return_value=True), \
-             patch.object(server, "execute_command", side_effect=inspect_scope):
+             patch.object(server, "_reply_public_text_turn", side_effect=inspect_scope), \
+             patch.object(server, "execute_command", AsyncMock(side_effect=AssertionError("legacy token cannot enter private dispatch"))):
             response = TestClient(server.app).post("/api/chat", headers={"x-friday-control-token":"legacy-fixture"},
                                                    json={"message": "what is the current stratex balance"})
         assert response.status_code == 200
