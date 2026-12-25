@@ -1,0 +1,32 @@
+name: Sentinel bounded stored count recovery review
+on:
+  push:
+    branches: [dot/sentinel-bounded-count-recovery-review-20261225]
+permissions:
+  contents: read
+jobs:
+  sentinel-count-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact reviewed base and unchanged other agents
+        run: |
+          test "$(git rev-parse HEAD^)" = "2f493b0b30ab164c4fe0093ab8ae4401f58043e6"
+          git diff --exit-code HEAD^ HEAD -- FRIDAY Forge Cortex
+      - name: Install isolated native test dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Run synthetic owner/count and actual mounted API regressions
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_findings_summary.py
