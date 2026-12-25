@@ -38,3 +38,10 @@ def test_invalid_likelihood_impact_rejected():
                              likelihood=likelihood, impact=impact)
     degraded = truthful_risk_report(lambda: (_ for _ in ()).throw(ConnectionError("secret-token")))
     assert degraded["error"] == "ConnectionError"
+
+
+def test_m16_get_report_no_regenerate_and_forged():
+    fw = RiskAssessmentFramework()
+    fw.get_report(); n = fw.get_report()["total_reports"]
+    assert fw.get_report()["total_reports"] == n
+    assert truthful_risk_report(lambda: {"ok": True, "complete": True, "total_risks": 999})["data_status"] == "degraded"
