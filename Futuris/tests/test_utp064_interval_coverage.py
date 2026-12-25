@@ -77,3 +77,12 @@ def test_invalid_level_provenance_inverted():
     assert interval_coverage_report(rec, provenance="  ")["status"] == "invalid_request"
     out = interval_coverage_report([{"lower": 10, "upper": 0, "observed": 5}])
     assert out["status"] == "insufficient_data" and out["unresolved"] == 1
+
+
+def test_m16_provenance_records_and_decimal():
+    from decimal import Decimal
+    rec = [{"lower": Decimal("0"), "upper": Decimal("10"), "observed": Decimal("5")}]
+    assert interval_coverage_report(rec)["covered"] == 1
+    assert interval_coverage_report(rec, provenance="SECRET-VALUE")["status"] == "invalid_request"
+    assert interval_coverage_report("junk")["status"] == "invalid_request"
+    assert interval_coverage_report(None)["status"] == "invalid_request"
