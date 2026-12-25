@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import copy
 import tempfile
 from pathlib import Path
 from typing import Callable, Mapping, Optional
@@ -59,14 +60,17 @@ class DurableOutbox:
 
     def enqueue(self, source_id: str, payload: Mapping, consumer: str) -> dict:
         """Persist before returning; replay of a source id is a no-op."""
-        if not str(source_id).strip() or not str(consumer).strip():
+        if not isinstance(source_id, str) or not source_id.strip() or not isinstance(consumer, str) or not consumer.strip():
             raise ValueError("source_id and consumer are required")
+        source_id, consumer = source_id.strip(), consumer.strip()
+        if not isinstance(payload, Mapping):
+            raise ValueError("payload must be a mapping")
         existing = self._events.get(source_id)
         if existing is not None:
             return dict(existing)
         event = {
             "source_id": source_id,
-            "payload": dict(payload),
+            "payload": copy.deepcopy(dict(payload)),
             "consumer": consumer,
             "status": "pending",
             "attempts": 0,
@@ -113,8 +117,9 @@ class DurableOutbox:
                 ack = None
                 reason = f"sink_failed:{type(exc).__name__}"
             else:
-                reason = "acknowledged" if ack else "not_acknowledged"
-            if ack:
+                valid_ack = ack is True or (isinstance(ack, str) and ack.strip())
+                reason = "acknowledged" if valid_ack else "not_acknowledged"
+            if ack is True or (isinstance(ack, str) and ack.strip()):
                 attempt["status"] = "acked"
                 attempt["acked_at"] = self._clock()
                 attempt["receipt_id"] = ack if isinstance(ack, str) \
@@ -138,11 +143,15 @@ class IdempotentConsumer:
     """Consumer-side dedupe: one logical accept per source id."""
 
     def __init__(self, name: str):
-        self.name = name
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("consumer name required")
+        self.name = name.strip()
         self.accepted: dict = {}
 
     def accept(self, event: Mapping) -> str:
-        source_id = event["source_id"]
+        if not isinstance(event, Mapping) or not isinstance(event.get("source_id"), str) or not event["source_id"].strip():
+            raise ValueError("source_id required")
+        source_id = event["source_id"].strip()
         if source_id not in self.accepted:
             self.accepted[source_id] = f"receipt:{self.name}:{source_id}"
         return self.accepted[source_id]
