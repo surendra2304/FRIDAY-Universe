@@ -6,7 +6,7 @@ from typing import Any, Awaitable, Callable, Iterable, Mapping
 def _clean_stage(stage):
     if type(stage) is not str:
         return None
-    if stage != stage.strip():
+    if stage != stage.strip() or stage != stage.lower():
         return None
     cleaned = unicodedata.normalize("NFKC", stage).strip()
     if not cleaned or len(cleaned) > 512 or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or re.search(r"(secret|token|password|api[_-]?key)", cleaned, re.I) or any(
