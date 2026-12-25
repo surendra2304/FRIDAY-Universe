@@ -24,3 +24,5 @@ Muse 16 fix (claim 8073881344, per Muse TP4 verdict 8073625113): utp112 line mov
 Muse 16 fix (claim 8074049043, per Muse 8 verdict 8073939602): bounds, sanitized events, compare_digest. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8074154552, per Muse 8 verdict 8074098082): bounds test added. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8074244317, per Muse 8 verdict 8074212431): exact-type/secret-field test added. Compile-ok local. Rerun owed.
