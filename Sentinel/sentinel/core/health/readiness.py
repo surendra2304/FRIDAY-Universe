@@ -20,7 +20,7 @@ ASSURANCE_NOTE = (
     "and does not verify any finding."
 )
 
-_SIMULATED_ORIGINS = frozenset({"simulated", "synthetic", "simulated_demo_dataset", "demo", "demo_dataset", "simulated-demo", "simulated demo", "synthetic_dataset"})
+_SIMULATED_ORIGINS = frozenset({"simulated", "synthetic", "simulated_demo_dataset", "demo", "demo_dataset", "simulated-demo", "simulated demo", "synthetic_dataset", "mock", "fixture", "test", "sample", "seeded", "synthetic-dataset"})
 _SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 
 def _clean_name(name):
@@ -48,7 +48,7 @@ def dependency_report(
     bare ``False`` a consumer could read as merely informational).
     """
     try:
-        items = list(checks.items()) if isinstance(checks, dict) else None
+        items = list(checks.items()) if isinstance(checks, dict) and len(checks) <= 1000 else None
     except Exception:
         items = None
     if not items:
@@ -104,8 +104,10 @@ def finding_evidence_class(finding: Any) -> str:
     requires BOTH an observed origin and a verified status; anything
     else (including unclassified origin) is recorded but unverified.
     """
-    origin = str(_finding_field(finding, "evidence_origin") or "").strip().lower()
-    data_source = str(_finding_field(finding, "data_source") or "").strip().lower()
+    def _txt(v):
+        return v.strip().lower() if type(v) is str else ""
+    origin = _txt(_finding_field(finding, "evidence_origin"))
+    data_source = _txt(_finding_field(finding, "data_source"))
     if (
         origin in _SIMULATED_ORIGINS
         or data_source in _SIMULATED_ORIGINS
@@ -113,7 +115,8 @@ def finding_evidence_class(finding: Any) -> str:
     ):
         return "simulated"
     status = _finding_field(finding, "status")
-    status_value = str(getattr(status, "value", status) or "").strip().lower()
+    raw_status = getattr(status, "value", status)
+    status_value = raw_status.strip().lower() if type(raw_status) is str else ""
     if origin == "observed" and status_value == "verified":
         return "verified"
     return "recorded_unverified"
@@ -122,12 +125,9 @@ def finding_evidence_class(finding: Any) -> str:
 def finding_counts(findings: Any) -> dict[str, int]:
     """Status-level counts with simulated findings kept out of verified."""
     counts = {"total": 0, "verified": 0, "simulated": 0, "recorded_unverified": 0}
-    if isinstance(findings, (str, bytes, dict)) or findings is None:
+    if type(findings) not in (list, tuple) or len(findings) > 100000:
         return counts
-    try:
-        items = list(findings)
-    except TypeError:
-        return counts
+    items = findings
     for finding in items:
         counts["total"] += 1
         counts[finding_evidence_class(finding)] += 1
@@ -136,6 +136,9 @@ def finding_counts(findings: Any) -> dict[str, int]:
 
 @dataclass(frozen=True, slots=True)
 class HealthReport:
+    def __post_init__(self):
+        object.__setattr__(self, "security_assurance", SECURITY_ASSURANCE_NOT_CLAIMED)
+        object.__setattr__(self, "ok", bool(self.checks) and all(v is True for v in self.checks.values()))
     ok: bool
     checks: dict[str, bool]
     generated_at: float
