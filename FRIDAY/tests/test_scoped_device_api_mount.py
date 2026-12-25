@@ -66,11 +66,12 @@ def test_actual_defaultoff_config_denies_without_mount(change):
     app=FastAPI()
     assert mount_scoped_device_api(app,env={**ENV,**change},owner_secret=CONTROL,
         owner_dependency=server._require_private_history_access) is None
-    assert not any(getattr(r,"path","").startswith(BASE) for r in app.routes)
+    assert not any(path.startswith(BASE) for path in app.openapi()["paths"])
+    assert TestClient(app).get(BASE+"/devices").status_code==404
 
 
 def test_normal_api_import_disabled_and_duplicate_mount_denied(mounted):
-    assert not any(getattr(r,"path","").startswith(BASE) for r in server.app.routes)
+    assert not any(path.startswith(BASE) for path in server.app.openapi()["paths"])
     app,_=mounted
     with pytest.raises(RuntimeError,match="already mounted"):
         mount_scoped_device_api(app,env=ENV,owner_secret=CONTROL,

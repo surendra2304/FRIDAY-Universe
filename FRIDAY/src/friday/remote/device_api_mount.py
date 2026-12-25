@@ -52,7 +52,11 @@ def mount_scoped_device_api(app, *, env: Mapping[str,str], owner_secret: str,
         return None
     # Reject mounting twice: separate route/authority instances would create
     # inconsistent one-shot pairing/enrollment state.
-    if any(getattr(route,"path","").startswith(PREFIX+"/") for route in app.routes):
+    # FastAPI versions may represent included routers as lazy wrappers, so
+    # checking route.path alone is insufficient. State binds this factory
+    # to exactly one authority instance in the actual app.
+    if (getattr(app.state,"friday_scoped_device_api_mounted",False)
+            or any(getattr(route,"path","").startswith(PREFIX+"/") for route in app.routes)):
         raise RuntimeError("scoped device API is already mounted")
     async def explicit_owner(request: Request, response: Response):
         # Require exactly one ordinary explicit owner credential. Never accept
@@ -75,4 +79,5 @@ def mount_scoped_device_api(app, *, env: Mapping[str,str], owner_secret: str,
     router, transport, actions = build_voice_device_candidate(
         auth,explicit_owner,worker_dependency,key,enabled=True,rtc_token_issuer=issuer)
     app.include_router(router)
+    app.state.friday_scoped_device_api_mounted = True
     return auth,transport,actions

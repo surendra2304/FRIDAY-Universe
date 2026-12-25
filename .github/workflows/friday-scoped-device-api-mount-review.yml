@@ -23,7 +23,8 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/friday-scoped-device-api-mount-review-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5198d5bf44946e210d0a8ee032b678caf45a6920"
+          test "$(git rev-parse HEAD^)" = "6d27a8a016836cfa44d6934076fd39d7868c12d1"
+          test "$(git rev-parse HEAD^^)" = "5198d5bf44946e210d0a8ee032b678caf45a6920"
           test "$(git diff --name-only 5198d5bf44946e210d0a8ee032b678caf45a6920 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/friday-scoped-device-api-mount-review.yml' 'FRIDAY/src/friday/remote/voice_device_actions.py' 'FRIDAY/src/friday/remote/device_pairing.py' 'FRIDAY/src/friday/remote/scoped_device_transport.py' 'FRIDAY/src/friday/voice/owner_session.py' 'FRIDAY/src/friday/remote/device_action_admission.py' 'FRIDAY/src/friday/remote/device_api_mount.py' 'FRIDAY/src/friday/api/server.py' 'FRIDAY/tests/test_scoped_device_api_mount.py' | sort)"
           test "$(git hash-object FRIDAY/src/friday/persona/contact.py)" = "6cbb45dad50ec58a9b1873b8be2b7a63d1e4f6d6"
           test "$(git rev-parse 5198d5bf44946e210d0a8ee032b678caf45a6920:FRIDAY/ui)" = "$(git rev-parse HEAD:FRIDAY/ui)"
@@ -32,9 +33,9 @@ jobs:
           test "$(git hash-object FRIDAY/src/friday/remote/scoped_device_transport.py)" = "8f7a7d3c9a03ff5f13bf8802e6e913e4c245ea84"
           test "$(git hash-object FRIDAY/src/friday/voice/owner_session.py)" = "2142853038fd91198ee3da3053c1c35a5d076d36"
           test "$(git hash-object FRIDAY/src/friday/remote/device_action_admission.py)" = "5a6ba4a6810256649d08f052dccfaef63d80b0f3"
-          test "$(git hash-object FRIDAY/src/friday/remote/device_api_mount.py)" = "f70322e60b87ed702ab694c720829c2898d7f447"
+          test "$(git hash-object FRIDAY/src/friday/remote/device_api_mount.py)" = "c3eb08130a390ce96ccc0906537392e9e8c97fc5"
           test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "03985d21919ee57d1737e2a4b5eb5aa95aa098d5"
-          test "$(git hash-object FRIDAY/tests/test_scoped_device_api_mount.py)" = "97a369a4df19f4fbeab90a42aca78573ac8c17ea"
+          test "$(git hash-object FRIDAY/tests/test_scoped_device_api_mount.py)" = "922ac9d7196ea0773b9e0923958560f1c4a1bfd0"
           echo "27fb152c42b950eff3211f116f506845dc5c4ff81a02bdea17dae8bd5fdb2fc0  FRIDAY/src/friday/voice/owner_session.py" | sha256sum -c -
       - name: Pin actual deployed worker and reviewed desktop client; no local device
         run: |
