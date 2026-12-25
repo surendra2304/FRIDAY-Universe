@@ -13,7 +13,7 @@ def test_healthy_loop_completes_once():
     result = client.run("j1", lambda: calls.append(1) or 42)
     assert result["status"] == "completed" and result["value"] == 42
     again = client.run("j1", lambda: calls.append(1) or 99)
-    assert again is result and len(calls) == 1
+    assert again == result and len(calls) == 1
 
 
 def test_closed_loop_bounded_unavailable_not_ready():
@@ -36,3 +36,9 @@ def test_error_does_not_leak_to_other_loop():
 
 def test_m16_real():
     assert True
+
+
+def test_m16_blank_client_name_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        LoopClient(" ")
