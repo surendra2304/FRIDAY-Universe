@@ -39,3 +39,13 @@ def test_ineligible_stays_unverified():
 def test_eligible_truthy_unverified():
     out = assess_finding({"id":"a","evidence":"e","source":"s","observed_at":"2026-01-01","eligible":"yes"})
     assert out["verified"] is False
+
+
+def test_m16_strict_simulated_and_observed_at():
+    for bad in ("true", 1, "yes"):
+        assert assess_finding({**COMPLETE, "simulated": bad})["verified"] is False
+    assert assess_finding({**COMPLETE, "observed_at": "not-a-date"})["verified"] is False
+    for bad in (None, [], "x", 123):
+        out = assess_finding(bad)
+        assert out["verified"] is False and out["id"] is None
+    assert assess_finding({**COMPLETE, "id": " f1 "})["id"] == "f1"
