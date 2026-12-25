@@ -112,7 +112,7 @@ class FreshnessStore:
             raise ValueError("consumer invalid") from None
         if re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
-        if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip():
+        if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip() or delivered_at != delivered_at.lower():
             raise ValueError("consume fields must be exact")
         delivered_dt = self._parse_ts(delivered_at)
         if self._last_persisted_at is not None and delivered_dt < self._parse_ts(self._last_persisted_at):
