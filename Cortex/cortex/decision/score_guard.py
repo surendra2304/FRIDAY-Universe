@@ -18,12 +18,33 @@ from typing import Any, Mapping, Optional, Sequence
 class DecisionMatrix:
     def __init__(self, *, choices: Sequence[str],
                  criteria: Sequence[str]) -> None:
-        self.choices = list(choices)
-        self.criteria = list(criteria)
+        self.choices = self._validated(choices, "choices")
+        self.criteria = self._validated(criteria, "criteria")
         self.cells: dict[tuple[str, str], float] = {}
+
+    @staticmethod
+    def _validated(values, name):
+        if values is None or isinstance(values, (str, bytes)):
+            raise ValueError(f"{name} must be a collection of non-blank strings")
+        try:
+            items = list(values)
+        except TypeError:
+            raise ValueError(f"{name} must be a collection of non-blank strings")
+        result = []
+        for item in items:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(f"{name} must be non-blank strings")
+            cleaned = item.strip()
+            if cleaned not in result:
+                result.append(cleaned)
+        if not result:
+            raise ValueError(f"{name} must not be empty")
+        return result
 
     def set_score(self, *, choice: str, criterion: str,
                   value: Any) -> dict[str, Any]:
+        choice = choice.strip() if isinstance(choice, str) else choice
+        criterion = criterion.strip() if isinstance(criterion, str) else criterion
         if choice not in self.choices:
             return {"accepted": False, "reason": "unknown_choice"}
         if criterion not in self.criteria:
@@ -42,6 +63,10 @@ class DecisionMatrix:
                 "value": numeric}
 
     def get_score(self, choice: str, criterion: str) -> Optional[float]:
+        if isinstance(choice, str):
+            choice = choice.strip()
+        if isinstance(criterion, str):
+            criterion = criterion.strip()
         return self.cells.get((choice, criterion))
 
     def recommend(self) -> dict[str, Any]:
