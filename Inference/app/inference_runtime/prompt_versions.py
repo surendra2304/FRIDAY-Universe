@@ -12,8 +12,10 @@ local stubs and spend nothing.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+import unicodedata
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Sequence
@@ -24,6 +26,16 @@ GRADER_VERSION = "required-fields-v1"
 
 class PromptVersionError(ValueError):
     """Typed failure for registry/comparison misuse."""
+
+
+def _clean(value, label):
+    if type(value) is not str:
+        raise PromptVersionError(f"{label} must be text")
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > 512 or any(
+            unicodedata.category(ch).startswith("C") for ch in cleaned):
+        raise PromptVersionError(f"{label} is invalid")
+    return cleaned
 
 
 def _digest(text: str) -> str:
@@ -42,14 +54,16 @@ class PromptVersion:
     required_fields: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not self.name.strip() or not self.version.strip():
-            raise PromptVersionError("prompt name and version are required")
-        if not self.template.strip():
+        object.__setattr__(self, "name", _clean(self.name, "prompt name"))
+        object.__setattr__(self, "version", _clean(self.version, "prompt version"))
+        if type(self.template) is not str or not self.template.strip():
             raise PromptVersionError("prompt template must not be empty")
-        if len(set(self.required_fields)) != len(self.required_fields):
+        if type(self.required_fields) not in (tuple, list):
+            raise PromptVersionError("required_fields must be a sequence")
+        fields = tuple(_clean(f, "required field") for f in self.required_fields)
+        if len(set(fields)) != len(fields):
             raise PromptVersionError("required_fields must be unique")
-        if any(not f.strip() for f in self.required_fields):
-            raise PromptVersionError("required_fields must not be blank")
+        object.__setattr__(self, "required_fields", fields)
 
     @property
     def digest(self) -> str:
@@ -68,10 +82,19 @@ class PromptExample:
     expected: Mapping[str, Any]
 
     def __post_init__(self) -> None:
-        if not self.fixture_id.strip() or not self.fixture_version.strip() or not self.kind.strip():
-            raise PromptVersionError("fixture id, version and kind are required")
-        if not self.expected:
+        object.__setattr__(self, "fixture_id", _clean(self.fixture_id, "fixture id"))
+        object.__setattr__(self, "fixture_version", _clean(self.fixture_version, "fixture version"))
+        object.__setattr__(self, "kind", _clean(self.kind, "fixture kind"))
+        try:
+            payload = copy.deepcopy(dict(self.payload.items()))
+            expected = copy.deepcopy(dict(self.expected.items()))
+        except Exception:
+            raise PromptVersionError("example payload/expected malformed") from None
+        if not expected:
             raise PromptVersionError("example must declare at least one required field")
+        expected = {_clean(k, "expected field"): v for k, v in expected.items()}
+        object.__setattr__(self, "payload", payload)
+        object.__setattr__(self, "expected", expected)
 
 
 @dataclass(frozen=True)
@@ -83,13 +106,16 @@ class GradeResult:
 
 def grade_required_fields(output: Any, example: PromptExample) -> GradeResult:
     """Deterministic grader: every required field present with exact value."""
-    if not isinstance(output, Mapping):
+    try:
+        output = dict(output.items())
+    except Exception:
         return GradeResult(False, tuple(sorted(example.expected)))
     breached = tuple(
         sorted(
             name
             for name, want in example.expected.items()
-            if name not in output or output[name] != want
+            if name not in output or type(output[name]) is not type(want)
+            or output[name] != want
         )
     )
     return GradeResult(not breached, breached)
@@ -227,8 +253,16 @@ class PromptRegistry:
 
         if baseline_version == candidate_version:
             return finish("invalid_input", "baseline and candidate versions are identical")
-        if min_examples < 1:
-            return finish("invalid_input", "min_examples must be positive")
+        if type(min_examples) is not int or min_examples < MIN_EXAMPLES:
+            return finish("invalid_input", "min_examples below floor")
+        try:
+            examples = list(examples)
+        except Exception:
+            return finish("invalid_input", "examples malformed")
+        if any(type(e) is not PromptExample for e in examples):
+            return finish("invalid_input", "examples malformed")
+        if not set(baseline.required_fields) <= set(candidate.required_fields):
+            return finish("blocked", "candidate drops required fields")
         if len(examples) < min_examples:
             return finish(
                 "insufficient_data",
@@ -253,9 +287,14 @@ class PromptRegistry:
                 error = ""
                 output: Any = None
                 try:
-                    output = runner(prompt, example)
+                    isolated = PromptExample(
+                        example.fixture_id, example.fixture_version,
+                        example.kind, copy.deepcopy(dict(example.payload)),
+                        copy.deepcopy(dict(example.expected)))
+                    output = runner(prompt, isolated)
                 except Exception as exc:  # runner failure is a breached row, not a pass
-                    error = f"{type(exc).__name__}: {exc}"
+                    label = type(exc).__name__
+                    error = label if type(exc).__module__ == "builtins" else "runner_failed"
                 grade = (
                     GradeResult(False, tuple(sorted(example.expected)))
                     if error
@@ -278,6 +317,13 @@ class PromptRegistry:
                     )
                 )
 
+        if self.live_default(name) != before:
+            with self._lock:
+                if before:
+                    self._live_default[name.strip()] = before
+                else:
+                    self._live_default.pop(name.strip(), None)
+            return finish("blocked", "runner changed live default; restored", tuple(rows))
         candidate_rows = [r for r in rows if r.prompt_version == candidate_version]
         baseline_rows = [r for r in rows if r.prompt_version == baseline_version]
         breached = [r for r in candidate_rows if not r.passed]
