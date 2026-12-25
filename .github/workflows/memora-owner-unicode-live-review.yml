@@ -68,13 +68,45 @@ jobs:
           grep -F 'AssertionError: UNICODE_FALSE_MATCH_PREIMAGE' "$RUNNER_TEMP/preimage.log"
           # Separate process prevents fixture-global memory/provenance caches
           # from making the legacy lifecycle check depend on test order.
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py 2>&1 | tee "$RUNNER_TEMP/baseline-lifecycle.log"
+          lifecycle=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$lifecycle" > "$RUNNER_TEMP/baseline-lifecycle-status"
+          if [ "$lifecycle" -ne 0 ]; then
+            test "$lifecycle" -eq 1
+            grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/baseline-lifecycle.log"
+            grep -F 'assert [] ==' "$RUNNER_TEMP/baseline-lifecycle.log"
+            echo 'PRE-EXISTING lifecycle write/recall failure independently reproduced on exact live preimage; not part of this Unicode repair.'
+          fi
           cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"
           test "$(git hash-object "$file")" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
           trap - EXIT
-      - name: Actual router Unicode, auth, receipts and owner lifecycle fixtures (no network)
+      - name: Actual router Unicode, auth, receipt and poison fixtures (no network)
         working-directory: Memora
         run: |
           set -euo pipefail
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py
+      - name: Legacy owner lifecycle comparison (known baseline failure must remain visible)
+        working-directory: Memora
+        run: |
+          set -euo pipefail
+          # The lifecycle check is a separate non-regression probe, not a
+          # completion claim. Compare against its exact live baseline.
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py 2>&1 | tee "$RUNNER_TEMP/candidate-lifecycle.log"
+          lifecycle=${PIPESTATUS[0]}
+          set -e
+          baseline=$(cat "$RUNNER_TEMP/baseline-lifecycle-status")
+          if [ "$lifecycle" -eq 0 ]; then
+            echo 'Candidate legacy lifecycle probe passed.'
+            echo 'Candidate fixture legacy lifecycle probe passed.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            test "$baseline" -eq 1
+            test "$lifecycle" -eq 1
+            grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/candidate-lifecycle.log"
+            grep -F 'assert [] ==' "$RUNNER_TEMP/candidate-lifecycle.log"
+            echo 'KNOWN UNRESOLVED: exact live baseline and candidate both failed legacy IntelX write/recall at line 82; no lifecycle-completion claim.'
+            echo 'KNOWN UNRESOLVED: lexical Unicode/auth/receipt tests passed; legacy IntelX write/recall fixture still fails identically on exact live baseline and candidate. Not a complete Memora lifecycle fix.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
