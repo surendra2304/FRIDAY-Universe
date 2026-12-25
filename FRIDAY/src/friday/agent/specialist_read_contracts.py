@@ -8,6 +8,7 @@ network targets. Existing specialist readers remain the source of validation.
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -100,6 +101,95 @@ def validate_read_plan(plan: Any) -> tuple[ReadOperation, ...]:
         seen_peers.add(cap.peer)
         validated.append(ReadOperation(cap, term))
     return tuple(validated)
+
+
+def validated_explicit_fallback(request: str) -> dict[str, Any] | None:
+    """Resolve an explicit, already-supported read without a model.
+
+    Reuse the existing peer/topic safety grammar and the registered typed
+    contracts; never infer an unnamed specialist, default private search,
+    unsupported operation, endpoint or result. This is only a bounded
+    fallback for unavailable planning, not authority to execute actions.
+    """
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return None
+    # Restrict degraded mode to a clear read-only request. The semantic
+    # planner remains responsible for all other natural-language intent.
+    if not re.search(r"\bread[- ]only\b", request, re.I):
+        return None
+    from friday.security.scrubber import redact_secrets
+    if (redact_secrets(request) != request
+            or readers._SECRET_INTENT.search(request)
+            or readers._SECRET_LITERAL.search(request)
+            or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I)):
+        return None
+
+    # Legacy routing removes negative clauses. In degraded mode do not
+    # let a compound exception/redirect hide a positive action. The
+    # normal "do not run X or create Y" scope remains valid.
+    for clause in re.split(r"[.!?;]+|\b(?:but|then|also)\b", request, flags=re.I):
+        if re.match(r"^\s*(?:do not|don't|never|without)\b", clause, re.I):
+            if re.search(r"[,]|\b(?:instead|unless|except|however|although|please)\b", clause, re.I):
+                return None
+
+    legacy = readers.match_read_plan(request)
+    if not legacy or legacy.get("allowed") is not True:
+        return None
+    peers = legacy.get("peers")
+    if not isinstance(peers, list) or not peers:
+        return None
+    clean = readers._read_only_clauses(request)
+    if readers._WRITE_TERMS.search(clean) or re.search(
+        r"\b(?:repair|fix|install|uninstall|enable|disable|shutdown|reboot|click|"
+        r"type|navigate|visit|book|apply|pay|transfer|connect|disconnect|"
+        r"schedule|set up|turn (?:on|off)|share|record|capture|browse|"
+        r"open\s+(?!(?:findings?|security findings?|positions?)\b)|"
+        r"recommend|compare|best|should|why|how to|what if)\b", clean, re.I
+    ):
+        return None
+
+    operations = []
+    for peer in peers:
+        candidates = [
+            cap for cap in _CAPABILITIES if cap.peer == peer
+            and not cap.cortex_history
+            and cap.include_latest == (
+                peer == "vyralx" and legacy.get("vyralx_latest") is True
+            )
+        ]
+        if len(candidates) != 1:
+            return None
+        cap = candidates[0]
+        args = {}
+        if cap.query_required:
+            # The older reader's deployment-runbook default is not an
+            # explicit owner search. Never substitute it on a timeout.
+            if not re.search(r"\b(?:search|query|recall from)\s+memora\s+(?:for|about)\s+[^;!?]+", request, re.I):
+                return None
+            query = legacy.get("query")
+            if not readers._valid_memory_query(query):
+                return None
+            args["query"] = query
+        # Do not substitute a registry list for a historical scope, or
+        # a wallet count for equity/profit/every-venue evidence.
+        if peer == "cortex" and re.search(
+            r"\b(?:historical|incidents?|events?|uptime|errors?|cognitive[- ]loop)\b", clean, re.I
+        ):
+            return None
+        if peer == "stratex" and re.search(
+            r"\b(?:profit|pnl|equity|available balance|all venues|all accounts|live)\b", clean, re.I
+        ):
+            return None
+        # Current model activity is not evidenced by the catalogue.
+        # The normal typed reader can report the unknown activity status,
+        # but no claim about provider execution is added by this fallback.
+        operations.append({"capability_id": cap.capability_id, "arguments": args})
+    proposed = {"operations": operations}
+    try:
+        validate_read_plan(proposed)
+    except InvalidReadPlan:
+        return None
+    return proposed
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:

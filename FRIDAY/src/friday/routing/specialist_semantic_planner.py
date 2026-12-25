@@ -17,11 +17,13 @@ from friday.agent.specialist_read_contracts import (
     discover_read_capabilities,
     execute_discovered_read_plan,
     validate_read_plan,
+    validated_explicit_fallback,
     InvalidReadPlan,
 )
 
 # Set only by the authenticated HTTP ingress, reset at the end of its turn.
 owner_specialist_read_authorized = ContextVar("owner_specialist_read_authorized", default=False)
+_MODEL_PLAN_TIMEOUT_SECONDS = 10.0
 
 
 def names_discovered_specialist(request: str) -> bool:
@@ -141,10 +143,29 @@ class SpecialistSemanticPlanner:
         else:
             try:
                 decision = await asyncio.wait_for(
-                    asyncio.to_thread(self.plan, request, owner_read_authorized=True), timeout=10.0
+                    asyncio.to_thread(self.plan, request, owner_read_authorized=True), timeout=_MODEL_PLAN_TIMEOUT_SECONDS
                 )
             except asyncio.TimeoutError:
                 decision = SpecialistReadDecision("unavailable", reason="model planning deadline")
+        fallback = None
+        if decision.disposition == "unavailable" and owner_read_authorized is True:
+            try:
+                fallback = validated_explicit_fallback(request)
+            except Exception:
+                # The local resolver is bounded and must not turn an
+                # unavailable model into an unverified read or action.
+                fallback = None
+        if fallback is not None:
+            result = await execute_discovered_read_plan(
+                fleet, fallback, owner_read_authorized=True,
+            )
+            metadata = result.get("metadata") or {}
+            return {**result, "metadata": {
+                **metadata, "semantic_disposition": "read",
+                "planning_source": "validated_explicit_read_fallback",
+                "semantic_planning_unavailable": True,
+                "action_authorized": False, "automatic_retry": False,
+            }}
         if decision.has_valid_read:
             result = await execute_discovered_read_plan(
                 fleet, decision.plan, owner_read_authorized=owner_read_authorized,
