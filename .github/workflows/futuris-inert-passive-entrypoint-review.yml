@@ -1,0 +1,36 @@
+name: Futuris inert passive entrypoint review
+on:
+  push:
+    branches: [dot/futuris-inert-passive-entrypoint-20261225]
+permissions:
+  contents: read
+jobs:
+  fut-inert-passive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact additive scope and unchanged legacy application
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git hash-object Futuris/futuris/api/entrypoint.py)" = "d2d4caaaa54e9509de701c140eb9b039c1921f52"
+          test "$(git hash-object Futuris/tests/test_inert_passive_entrypoint.py)" = "bf67f55c4c803d0561319fcf677002894e52f83a"
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 3
+          git diff --exit-code HEAD^ HEAD -- Futuris/futuris/api/app.py Futuris/futuris/infra/config.py Futuris/futuris/storage FRIDAY Forge Sentinel Cortex IntelX Memora Stratex VyralX Inference
+      - name: Install only inert ASGI test runtime (no database, provider or forecasting SDKs)
+        working-directory: Futuris
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check uvicorn==0.54.0 starlette==1.11.2 httpx==0.28.1 pytest==9.2.0 python-dotenv==1.2.4
+      - name: Real Uvicorn Unix socket lifecycle, fail-closed roles and no business imports
+        working-directory: Futuris
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$PWD/.venv-proof/bin/python" -m pytest --noconftest -p no:cacheprovider -o addopts='' -q tests/test_inert_passive_entrypoint.py
