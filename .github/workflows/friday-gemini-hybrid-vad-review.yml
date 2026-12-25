@@ -12,18 +12,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
       - name: Verify exact reviewed predecessor and narrow source changes
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
+          test "$(git rev-parse HEAD^^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
           test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = a861f172ac00252fccdaede5c662e79854588f28
-          test "$(git hash-object FRIDAY/src/friday/voice/gemini_hybrid_vad.py)" = c3f30ccbcc4da771987aa96f55a28485e204e132
-          test "$(git hash-object FRIDAY/tests/test_gemini_hybrid_vad.py)" = 2c02b5df51a7ee4891103e2fb5dbcd44a1867ae4
-          git diff --stat HEAD^ HEAD
+          test "$(git hash-object FRIDAY/src/friday/voice/gemini_hybrid_vad.py)" = 37689d105e0ffa35916d66186fd241661d3582f5
+          test "$(git hash-object FRIDAY/tests/test_gemini_hybrid_vad.py)" = 2759aaec8d6c895b30ebfd957f4f8d8be5777f9b
+          git diff --stat HEAD^^ HEAD
       - name: Install exact deployed voice and local native VAD pins
         working-directory: FRIDAY
         run: python -m pip install -r requirements.txt livekit==1.2.0 livekit-api==1.2.2 livekit-protocol==1.1.31 livekit-agents==1.8.11 livekit-plugins-google==1.8.10 livekit-plugins-silero==1.8.10 onnxruntime==1.23.2 google-genai==2.33.0 pytest pytest-asyncio respx aiosqlite pytest-socket

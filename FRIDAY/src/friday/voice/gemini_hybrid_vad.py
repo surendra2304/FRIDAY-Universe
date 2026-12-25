@@ -22,6 +22,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from google.genai import types
+from pydantic import Field
 from livekit import rtc
 from livekit.agents import vad as lk_vad
 from livekit.plugins.google.realtime import realtime_api as sdk
@@ -69,6 +70,12 @@ def _above_floor(frame: rtc.AudioFrame) -> bool:
         return math.sqrt(sum(int(s) * int(s) for s in samples) / len(samples)) >= _ENERGY_FLOOR
     except Exception:
         return False
+
+
+class _EpochAudio(types.LiveClientRealtimeInput):
+    # Same typed PCM shape/counters as upstream, but never carry old audio
+    # from an abandoned sender epoch into a new provider connection.
+    hybrid_epoch: int = Field(exclude=True)
 
 
 @dataclass(frozen=True)
@@ -128,16 +135,18 @@ class HybridRealtimeSession(sdk.RealtimeSession):
         self._wire_samples = 0
         self._last_energy_sample = -1
         self._turn_serial = 0
+        self._last_vad_index = 0
         self._turn_start = -1
         self._local_speaking = False
         self._last_attempted_turn = 0
         self._provider_input_sample = -1
         self._provider_completed_sample = -1
         self._hybrid_counts = Counter({name: 0 for name in (
-            "sender_epochs", "local_speech_start", "local_speech_end",
+            "sender_epochs", "audio_rejected_epoch", "local_speech_start", "local_speech_end",
             "end_queued", "end_attempted", "end_send_returned",
             "end_rejected_epoch", "end_rejected_duplicate", "end_rejected_stale",
             "end_rejected_provider_complete", "end_rejected_short_or_unsettled",
+            "stale_vad_event",
             "provider_input_event", "provider_input_nonempty", "provider_input_finished",
             "provider_interim_event", "provider_interim_nonempty",
             "provider_interim_finished_flag", "provider_waiting_for_input",
@@ -196,6 +205,7 @@ class HybridRealtimeSession(sdk.RealtimeSession):
         self._wire_samples = 0
         self._last_energy_sample = -1
         self._turn_serial = 0
+        self._last_vad_index = 0
         self._turn_start = -1
         self._local_speaking = False
         self._last_attempted_turn = 0
@@ -222,7 +232,8 @@ class HybridRealtimeSession(sdk.RealtimeSession):
         # analyze *those same* PCM blocks; never replay or store audio here.
         for resampled in self._resample_audio(frame):
             for block in self._bstream.write(resampled.data.tobytes()):
-                self._send_client_event(types.LiveClientRealtimeInput(
+                self._send_client_event(_EpochAudio(
+                    hybrid_epoch=self._hybrid_epoch,
                     audio=types.Blob(
                         data=block.data.tobytes(),
                         mime_type=f"audio/pcm;rate={sdk.INPUT_AUDIO_SAMPLE_RATE}",
@@ -267,9 +278,19 @@ class HybridRealtimeSession(sdk.RealtimeSession):
                               lk_vad.VADEventType.END_OF_SPEECH):
             return
         idx = event.samples_index
-        if type(idx) is not int or not 0 < idx <= self._wire_samples:
+        if (type(idx) is not int or not 0 < idx <= self._wire_samples
+                or not math.isfinite(event.speech_duration)
+                or not math.isfinite(event.silence_duration)
+                or event.speech_duration < 0 or event.silence_duration < 0):
             self._hybrid_counts["invalid_vad_index"] += 1
             return
+        # Both START and END are monotonically indexed within the captured
+        # PCM epoch. A replayed old START/END pair cannot rearm a turn after
+        # its original EOS was sent, even if the sender is otherwise idle.
+        if idx <= self._last_vad_index:
+            self._hybrid_counts["stale_vad_event"] += 1
+            return
+        self._last_vad_index = idx
         if event.type == lk_vad.VADEventType.START_OF_SPEECH:
             if self._local_speaking:
                 return
@@ -369,6 +390,17 @@ class HybridRealtimeSession(sdk.RealtimeSession):
                     self._hybrid_counts["end_attempted"] += 1
                     await session.send_realtime_input(audio_stream_end=True)
                     self._hybrid_counts["end_send_returned"] += 1
+                elif isinstance(msg, _EpochAudio):
+                    # Epoch zero was queued before the initial connection;
+                    # keep that valid onset for the first sender. Reconnects
+                    # must never send abandoned prior-connection PCM.
+                    if msg.hybrid_epoch != epoch and not (
+                        msg.hybrid_epoch == 0 and epoch == 1
+                    ):
+                        self._hybrid_counts["audio_rejected_epoch"] += 1
+                        continue
+                    if msg.audio is not None:
+                        await session.send_realtime_input(audio=msg.audio)
                 elif isinstance(msg, types.LiveClientContent):
                     await session.send_client_content(
                         turns=msg.turns,

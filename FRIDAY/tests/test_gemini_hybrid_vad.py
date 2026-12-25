@@ -157,9 +157,11 @@ def event(kind, idx, speech=.25, silence=0):
 
 async def speech_start(session, stream):
     frames(session, 5, 2200)
-    stream.push_event(event(lk_vad.VADEventType.START_OF_SPEECH,
-                            session._wire_samples, speech=.2))
+    start = event(lk_vad.VADEventType.START_OF_SPEECH,
+                  session._wire_samples, speech=.2)
+    stream.push_event(start)
     await wait_for(lambda: session._local_speaking)
+    return start
 
 
 async def speech_end(session, stream):
@@ -590,4 +592,103 @@ def test_real_genai_receive_preserves_new_model_metadata_without_promoting_inter
         finally:
             await finish(session, task)
         assert socket.closed
+    asyncio.run(go())
+
+def test_replayed_start_end_pair_cannot_rearm_completed_turn(no_provider):
+    async def go():
+        session = make_model().session()
+        wire = Wire()
+        task, stream = await sender(session, wire)
+        try:
+            start = await speech_start(session, stream)
+            end = await speech_end(session, stream)
+            await wait_for(lambda: wire.events.count("end") == 1)
+            # A stale pair (not just duplicate END) cannot synthesize a new
+            # turn serial in an idle/otherwise current sender.
+            stream.push_event(start)
+            stream.push_event(end)
+            await wait_for(lambda: session._hybrid_counts["stale_vad_event"] == 2)
+            assert session._turn_serial == 1
+            assert session._hybrid_counts["end_queued"] == 1
+            # Legitimate immediately following speech with newer sample
+            # indexes still passes and receives exactly one marker.
+            next_start = await speech_start(session, stream)
+            next_end = await speech_end(session, stream)
+            await wait_for(lambda: wire.events.count("end") == 2)
+            assert next_start.samples_index > end.samples_index
+            assert next_end.samples_index > next_start.samples_index
+            assert session._turn_serial == 2
+            assert session._hybrid_counts["end_queued"] == 2
+        finally:
+            await finish(session, task)
+    asyncio.run(go())
+
+
+def test_native_go_away_retains_queue_but_old_pcm_never_crosses_epoch(no_provider):
+    class SlowWire(Wire):
+        def __init__(self):
+            super().__init__()
+            self.audio_started = asyncio.Event()
+            self.gate = asyncio.Event()
+
+        async def send_realtime_input(self, **kwargs):
+            if "audio" in kwargs and not self.audio_started.is_set():
+                self.audio_started.set()
+                await self.gate.wait()
+            await super().send_realtime_input(**kwargs)
+
+    async def go():
+        session = make_model().session()
+        # Audio captured before initial WebSocket sender is valid onset and
+        # is tagged epoch0, not discarded during first connection.
+        frames(session, 3, 1800)
+        wire1 = SlowWire()
+        task1, stream1 = await sender(session, wire1)
+        epoch1 = session._hybrid_epoch
+        assert epoch1 == 1
+        await wait_for(lambda: wire1.audio_started.is_set())
+        # Deliver the initial queued onset, then block the sender on a later
+        # audio event so upstream go_away can leave queued PCM behind.
+        wire1.gate.set()
+        await wait_for(lambda: wire1.events.count("audio") == 3)
+        assert stream1.frames == []
+        # Use a new blocking gate for a current-epoch in-flight send.
+        wire1.audio_started.clear()
+        wire1.gate.clear()
+        frames(session, 4, 2500)
+        await wait_for(lambda: wire1.audio_started.is_set())
+        session._unsent_item_ids.add("ctx")
+        session._send_client_event(sdk._ChatCtxContent(
+            turns=[types.Content(role="user", parts=[types.Part(text="fixture")])],
+            turn_complete=False, item_ids={"ctx"},
+        ))
+        q = session._msg_ch
+        # This actual installed native handler sets close directly, unlike
+        # _mark_restart_needed; queued stale PCM can survive to a new sender.
+        session._handle_go_away(types.LiveServerGoAway(time_left="1s"))
+        assert session._session_should_close.is_set() and session._msg_ch is q
+        task1.cancel()
+        await asyncio.gather(task1, return_exceptions=True)
+        assert stream1.closed and not q.empty()
+        # Audio captured while no current provider connection remains
+        # tagged epoch1 and must not be relabeled epoch2.
+        frames(session, 2, 2700)
+        wire2 = Wire()
+        task2, stream2 = await sender(session, wire2)
+        try:
+            assert session._hybrid_epoch == 2 and stream2 is not stream1
+            await wait_for(lambda: "client_content" in wire2.events
+                           and session._hybrid_counts["audio_rejected_epoch"] >= 5)
+            # Chat/tool semantics preserved; no stale audio across the epoch.
+            assert "ctx" not in session._unsent_item_ids
+            assert "audio" not in wire2.events
+            assert "end" not in wire2.events
+            await speech_start(session, stream2)
+            await speech_end(session, stream2)
+            await wait_for(lambda: wire2.events.count("end") == 1)
+            assert wire2.events == ["client_content"] + ["audio"] * 30 + ["end"]
+        finally:
+            await finish(session, task2)
+        assert stream2.closed
+
     asyncio.run(go())
