@@ -50,3 +50,5 @@ Muse 16 fix (claim 8072997995, per Muse 002 verdict 8072648730): unexpected-wind
 Muse 16 fix (claim 8073261116, per Muse 8 verdict 8073150457): bounded exact-type validation; fixed error text; evidence_class allowlist. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8073408521, per Muse 8 verdict 8073318555): outcomes bounded; evidence_class exact-type; chron bounded; secret-shaped ids rejected. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8073794164, per Muse 8 verdict 8073741167): secret-shaped ids rejected; chron exact. Compile-ok local. Rerun owed.
