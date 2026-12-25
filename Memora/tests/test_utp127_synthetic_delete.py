@@ -123,3 +123,12 @@ def test_padded_parent_deleted():
     store = {"sel": {"synthetic": True}, "child": {"synthetic": True, "parent_id": " sel "}}
     out = delete_selected_synthetic(store, "sel")
     assert out.deleted_ids == ("child", "sel")
+
+
+def test_m16_malformed_store_and_canonical_get():
+    import pytest
+    assert delete_selected_synthetic("x", "a").refused is True
+    with pytest.raises(ValueError):
+        SyntheticMemoryStore({"a": "x"})
+    store = SyntheticMemoryStore({" a ": {"synthetic": True}})
+    assert store.get(" a ") is not None
