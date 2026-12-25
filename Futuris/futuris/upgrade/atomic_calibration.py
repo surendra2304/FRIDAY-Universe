@@ -128,10 +128,13 @@ class AtomicCalibrationStore:
             raise ValueError("database unavailable") from None
         if existing:
             proposed = [(r["observation_ref"], r["score"]) for r in calibrations]
-            if existing[1] != "complete" and not stored:
-                # Recovery: an incomplete childless row is not a
+            if existing[1] != "complete" or not stored:
+                # Recovery: incomplete or childless row is not a
                 # completed set; remove it and write the real one.
                 try:
+                    self._db.execute(
+                        "DELETE FROM calibrations WHERE evaluation_id = ?",
+                        (existing[0],))
                     self._db.execute(
                         "DELETE FROM evaluations WHERE id = ?",
                         (existing[0],))
@@ -153,8 +156,9 @@ class AtomicCalibrationStore:
             if fail_between_writes is not None:
                 try:
                     fail_between_writes()
-                except sqlite3.OperationalError:
-                    # Callback error, distinct from a real lock.
+                except (KeyboardInterrupt, SystemExit, GeneratorExit):
+                    raise
+                except BaseException:
                     raise ValueError("write callback failed") from None
             for row in calibrations:
                 self._db.execute(
