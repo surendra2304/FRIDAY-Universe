@@ -20,7 +20,7 @@ def _unknown(evidence_id, reason):
 
 def attribute_evidence(record: Mapping[str, Any],
                        permitted_writers: Mapping[str, Collection[str]]):
-    if not isinstance(record, Mapping):
+    if type(record) is not dict:
         return _unknown(None, "invalid_record")
     evidence_id = record.get("evidence_id")
     if evidence_id is None:
@@ -90,7 +90,7 @@ def attribute_evidence(record: Mapping[str, Any],
         return _unknown(evidence_id, "invalid_event_writer")
     if not writer:
         return _unknown(evidence_id, "missing_event_writer")
-    permitted = permitted_writers.get(producer, ()) if isinstance(permitted_writers, Mapping) else ()
+    permitted = permitted_writers.get(producer, ()) if type(permitted_writers) is dict else ()
     if not isinstance(permitted, (list, tuple, set, frozenset)):
         permitted = ()
     if writer not in {x.strip() for x in permitted if isinstance(x, str) and x.strip()}:
