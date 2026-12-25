@@ -243,3 +243,20 @@ def test_m16_trailing_comment_swallow_in_indented_block_repairs():
         "def f():\n    y = 2  # c\\n x = 1\n    return y\n")
     assert result.status == "repaired"
     assert "    x = 1" in result.source
+
+
+def test_m16_membership_expressions_are_code_and_repaired_receipt():
+    from app.recovery.source_newlines import SourceNewlineRepair
+    for swallowed in ("alpha not in beta", "alpha in beta in gamma",
+                      "alpha and beta in gamma"):
+        result = repair_source_newlines(f"# c\\n {swallowed}\ny = 2\n")
+        assert result.status == "repaired", swallowed
+    prose = repair_source_newlines("# use \\n escape in strings\ny = 2\n")
+    assert prose.status == "already_valid"
+    try:
+        SourceNewlineRepair(status="repaired",
+                            source="# c\\n x = 1\ny = 2\n", parsed=True,
+                            structural_newlines_restored=1)
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
