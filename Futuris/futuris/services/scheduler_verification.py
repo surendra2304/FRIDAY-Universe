@@ -27,6 +27,9 @@ def _valid_id(value) -> str:
     if type(value) is not str or not value.strip() or len(value) > 512:
         raise ValueError("ids must be non-blank strings")
     cleaned = value.strip()
+    _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
+    if any(t in _low for t in ("apikey", "password", "secret", "token=")):
+        raise ValueError("ids must not be secret-shaped")
     if any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
         raise ValueError("ids must not contain control characters")
     try:
@@ -61,7 +64,7 @@ def verify_scheduler_and_scoring(
     expected = _id_list(expected_window_ids, "expected_window_ids")
     if not expected:
         raise ValueError("expected_window_ids must not be empty")
-    if evidence_class not in ("synthetic", "live", "demo", "recorded"):
+    if type(evidence_class) is not str or evidence_class not in ("synthetic", "live", "demo", "recorded"):
         raise ValueError("evidence_class invalid")
     try:
         evidence_class.encode("utf-8")
@@ -70,7 +73,7 @@ def verify_scheduler_and_scoring(
     if type(receipts) not in (list, tuple) or len(receipts) > 10000:
         raise ValueError("receipts must be a bounded collection")
     receipt_list = list(receipts)
-    if type(outcomes) is not dict:
+    if type(outcomes) is not dict or len(outcomes) > 10000:
         raise ValueError("outcomes must be a mapping")
     clean_outcomes = {}
     for key, value in outcomes.items():
@@ -106,7 +109,7 @@ def verify_scheduler_and_scoring(
     import re as _re
     def _chron(w):
         m = _re.findall(r"\d+", w)
-        return (tuple(int(x) for x in m), w) if m else ((0,), w)
+        return (tuple(int(x[:18]) for x in m[:8]), w) if m else ((0,), w)
     for window_id in sorted(expected, key=_chron):
         forecast_ids = by_window.get(window_id) or ()
         with_outcome = [f for f in forecast_ids if f in clean_outcomes]
