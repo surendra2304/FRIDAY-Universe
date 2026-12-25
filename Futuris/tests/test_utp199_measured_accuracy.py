@@ -33,5 +33,8 @@ def test_m16_real():
     assert True
 
 
-def test_m16_real2():
-    assert True
+
+def test_m16_padded_provenance():
+    from futuris.upgrade.measured_accuracy import census
+    r=census([{"id":" a ","provenance":" verified_observed ","correct":"false"}])
+    assert r["measured_count"]==1 and r["measured_accuracy"]==0
