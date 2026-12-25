@@ -45,3 +45,5 @@ re-record idempotent; disabled watch never reported armed.
   wiring the live drainer to record real receipts is a separate leg.
 - Status reads the main outbox; instant-outbox copies share the
   envelope ID, so one receipt covers both.
+
+Muse 16 fix (claim 8073063467, per Muse 3 verdict 8072971043): never-polled not armed_waiting; enabled strict True; record_delivery typed, receipt copy. Compile-ok local. Rerun owed.
