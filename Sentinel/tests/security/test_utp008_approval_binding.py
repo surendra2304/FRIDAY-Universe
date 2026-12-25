@@ -92,3 +92,17 @@ def test_m16_blank_action_id():
     from sentinel.gatekeeper.approval_binding import ApprovalBindingGate,ProposedAction
     g=ApprovalBindingGate(executor=lambda a:None,prompt_sink=lambda d:None)
     assert g.submit(ProposedAction(action_id=" ",action="read",target="x")).executions==0
+
+
+def test_m16_agent_bound_and_blank_id_rejected():
+    import pytest
+    base = ProposedAction(action_id="a1", action="x", target="t",
+                          agent_name="agent-a")
+    other = ProposedAction(action_id="a1", action="x", target="t",
+                           agent_name="agent-b")
+    assert base.fingerprint() != other.fingerprint()
+    with pytest.raises(ValueError):
+        ProposedAction(action_id="  ", action="x", target="t").fingerprint()
+    with pytest.raises(ValueError):
+        ProposedAction(action_id="a2", action="x", target="t",
+                       details={1: "x"}).fingerprint()
