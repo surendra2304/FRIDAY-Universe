@@ -23,8 +23,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
@@ -65,8 +66,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Sentinel/sentinel/api/findings_summary.py)" = "5b01c98888cda76494d38e6262839d22f0ca153f"
@@ -103,8 +105,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git diff --name-only 4da639356c952cf9d0bd902c005c8dca2e4ebde5 HEAD -- Cortex | paste -sd ' ' -)" = "Cortex/apps/api/src/cortex_api/friday_router.py Cortex/tests/unit/test_friday_integration.py"
@@ -159,8 +162,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Stratex/atomic_io.py)" = "2403d84d68c078a0ddceea0807e7f39527e098f2"
@@ -211,8 +215,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object VyralX/app/services/approved_existing_source.py)" = "51f8f04830c6509fbeaba18fc32196ef2cbebb7a"
@@ -269,8 +274,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Inference/app/api/friday_routes.py)" = "330e982d5aaa5192cf3a483f582bb43bdc2b6ac8"
@@ -315,8 +321,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "3acf1b4c53977f5a70b7e5d085f4fcb96045da07"
@@ -356,8 +363,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git diff --name-only c509a343825f1d26eec57a02ba7f3f84d75bc073 HEAD -- IntelX | paste -sd ' ' -)" = "IntelX/intelx/api/latest_research.py IntelX/tests/test_latest_research_report.py"
@@ -399,8 +407,9 @@ jobs:
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-deployed-reader-contract-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
-          test "$(git rev-parse HEAD^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
+          test "$(git rev-parse HEAD^)" = "60a59600cabd072c30409543003962fef1f0bd4b"
+          test "$(git rev-parse HEAD^^)" = "ebdd58f570e372210bcc57f60abed977394b5f26"
+          test "$(git rev-parse HEAD^^^)" = "2b36c20a1cc0d553d4daeead235e847b2dd8ac5f"
           test "$(git merge-base HEAD 4e1f1673cd8b5f3ac774b22606bc6875c61ab660)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
           git diff --exit-code 2b36c20a1cc0d553d4daeead235e847b2dd8ac5f HEAD -- FRIDAY Forge Sentinel Cortex Inference Memora IntelX Futuris Stratex tests
           test "$(git hash-object Futuris/futuris/api/routers/friday.py)" = "144f5abd45a851eeb5e243cef301b16f8fbebd6f"
