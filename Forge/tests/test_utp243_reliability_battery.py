@@ -63,3 +63,9 @@ def test_m16_extra_permission_refused():
         assert run_battery([case])["results"][0]["status"] == "failed_invalid"
     dup = [{"id": "A", "kind": "valid", "input": "a", "expected": "A"}, {"id": "a", "kind": "valid", "input": "a", "expected": "A"}]
     assert run_battery(dup)["results"][1]["status"] == "failed_invalid"
+
+
+def test_m16_exact_case_mapping():
+    class Hostile(dict):
+        pass
+    assert run_battery([Hostile(id="a", kind="valid", input="hi", expected="HI")])["results"][0]["status"] == "failed_invalid"
