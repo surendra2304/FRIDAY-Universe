@@ -176,3 +176,42 @@ def test_m16_receipt_field_consistency_validated():
             pass
         else:
             raise AssertionError(kwargs)
+
+
+def test_m16_expr_forms_and_compound_headers_not_valid():
+    forms = ["x[0]", "x.y", "x + 1", "-x", "x if y else z", "lambda: 1",
+             "[i for i in y]", "{1, 2}", "'docstring'", "x == 1",
+             "not x", "x and y", "elif x:", "except ValueError:",
+             "match x:", "case 1:"]
+    for form in forms:
+        result = repair_source_newlines(f"# c\\n{form}\ny = 2\n")
+        assert result.status != "already_valid", form
+
+
+def test_m16_indented_block_swallow_repaired_with_indent():
+    source = "def f():\n    # c\\n    x = 1\n    return x\n"
+    result = repair_source_newlines(source)
+    assert result.status == "repaired", result
+    namespace = {}
+    exec(result.source, namespace)
+    assert namespace["f"]() == 1
+
+
+def test_m16_receipt_restored_and_error_validated():
+    from app.recovery.source_newlines import SourceNewlineRepair
+    for kwargs in (
+        {"status": "repaired", "source": "x = 1", "parsed": True,
+         "structural_newlines_restored": -5},
+        {"status": "repaired", "source": "x = 1", "parsed": True,
+         "structural_newlines_restored": "SECRET"},
+        {"status": "already_valid", "source": "x = 1", "parsed": True,
+         "error": "SECRET-ERROR"},
+        {"status": "failed", "source": None, "parsed": False,
+         "error": 123},
+    ):
+        try:
+            SourceNewlineRepair(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(kwargs)
