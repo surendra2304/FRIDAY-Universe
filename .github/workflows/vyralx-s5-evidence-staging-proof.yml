@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   isolated-evidence-staging:
+    needs: s5-python310-minimal-route
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -15,7 +16,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: 55885295de147d5e9af7aa00dbc7f49bd1291a19
@@ -23,19 +24,20 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.10'
+          python-version: '3.11'
       - name: Verify exact cohesive source and no agent or remix path mutation
         if: github.event_name == 'push' || github.head_ref == 'dot/vyralx-s5-evidence-only-source-staging-20261225'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
-          test "$(git diff --name-only HEAD^ HEAD | sort)" = "$(printf '%s\n' '.github/workflows/vyralx-s5-evidence-staging-proof.yml' 'VyralX/scripts/release_s5_evidence_snapshot.py' 'VyralX/tests/test_s5_evidence_snapshot_staging.py' | sort)"
-          git diff --exit-code HEAD^ HEAD -- VyralX/app FRIDAY Stratex Inference Memora IntelX Futuris Forge Sentinel Cortex
+          test "$(git rev-parse HEAD^)" = "eed6887e0f4232ccd1a87721619569d6d779cc5f"
+          test "$(git rev-parse HEAD^^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git diff --name-only 5eb075d97b962217d95aca2bb7e1e0a008e47af9 HEAD | sort)" = "$(printf '%s\n' '.github/workflows/vyralx-s5-evidence-staging-proof.yml' 'VyralX/scripts/release_s5_evidence_snapshot.py' 'VyralX/tests/test_s5_evidence_snapshot_staging.py' | sort)"
+          git diff --exit-code 5eb075d97b962217d95aca2bb7e1e0a008e47af9 HEAD -- VyralX/app FRIDAY Stratex Inference Memora IntelX Futuris Forge Sentinel Cortex
           test "$(git hash-object VyralX/app/api/channel_evidence.py)" = "a5cf6d21aeca9e105b351c12fef06ede26dca99d"
           test "$(git hash-object VyralX/app/services/tracked_analytics.py)" = "fc4e59ac9634a44414dcbaa90ab891a395943889"
           test "$(git hash-object VyralX/app/services/viral_loop.py)" = "d17d51e4e1fcd58160761b4811ad409c51b32382"
           test "$(git hash-object VyralX/scripts/release_s5_evidence_snapshot.py)" = "ddbde0d644aab1a0bd79a4ed5fea67766d519a72"
-          test "$(git hash-object VyralX/tests/test_s5_evidence_snapshot_staging.py)" = "a892e3de865c8e25a545c9c19eea3b0fca6ad51b"
+          test "$(git hash-object VyralX/tests/test_s5_evidence_snapshot_staging.py)" = "172dd9ab629d60d236094d406aaf711739d8bf7c"
       - name: Verify actual deployed FRIDAY consumer snapshot
         run: |
           set -euo pipefail
@@ -86,3 +88,62 @@ jobs:
           path: ${{ runner.temp }}/vyralx-s5-offline-stager/
           if-no-files-found: error
           retention-days: 7
+
+  s5-python310-minimal-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 55885295de147d5e9af7aa00dbc7f49bd1291a19
+          path: deployed-friday-fixture
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Exact installed S5 route dependencies only; no media dependency upgrade
+        working-directory: VyralX
+        run: |
+          set -euo pipefail
+          python -m venv .venv-s5-proof
+          cat > "$RUNNER_TEMP/s5-route-pins.txt" <<'PINS'
+          fastapi==0.161.1
+          starlette==1.7.0
+          sqlalchemy==2.0.55
+          pydantic==2.14.1
+          pydantic-settings==2.15.0
+          pydantic-core==2.50.1
+          annotated-types==0.8.0
+          typing-extensions==4.16.0
+          typing-inspection==0.4.4
+          python-dotenv==1.2.4
+          greenlet==3.5.6
+          httpx==0.28.1
+          httpcore==1.0.9
+          anyio==4.15.1
+          h11==0.16.0
+          certifi==2026.10.19
+          idna==3.20
+          sniffio==1.3.1
+          exceptiongroup==1.3.1
+          PINS
+          .venv-s5-proof/bin/python -m pip install --disable-pip-version-check -r "$RUNNER_TEMP/s5-route-pins.txt" pytest pytest-asyncio pytest-socket
+          .venv-s5-proof/bin/python - "$RUNNER_TEMP/s5-route-pins.txt" <<'PY'
+          import importlib.metadata as m,sys
+          from pathlib import Path
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              name,ver=line.split("==")
+              assert m.version(name)==ver,(name,m.version(name),ver)
+          print("Exact observed S5 route dependency versions verified")
+          PY
+      - name: Actual source patch fixture and deployed typed consumer under S5 Python
+        working-directory: VyralX
+        run: |
+          set -euo pipefail
+          test "$(git -C ../deployed-friday-fixture rev-parse HEAD)" = "55885295de147d5e9af7aa00dbc7f49bd1291a19"
+          test "$(git hash-object ../deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py)" = "c1b1e82455b2e87e5a9e48a2ba8ee126f6ef5e17"
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FRIDAY_READER_SOURCE="$PWD/../deployed-friday-fixture/FRIDAY/src/friday/agent/specialist_result_reads.py" "$PWD/.venv-s5-proof/bin/python" -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_s5_evidence_snapshot_staging.py

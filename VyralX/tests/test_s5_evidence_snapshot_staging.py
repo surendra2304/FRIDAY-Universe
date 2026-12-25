@@ -1,10 +1,13 @@
 """Exact-live preimage transformer, custom route preservation and inert mounted evidence checks."""
 import ast
+import asyncio
+import os
 import importlib.util
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 import zipfile
 
 import pytest
@@ -101,7 +104,25 @@ def test_generated_patch_mounts_actual_reviewed_read_helpers(monkeypatch):
         ledger=c.get("/api/analytics/publish-ledger",headers=headers).json()
         assert ledger["source"]=="stored_publish_jobs" and ledger["current_channel_count_verified"] is False
         assert ledger["distinct_uploaded_video_ids"]==1
-    assert len(calls)==2
+        # Exact deployed FRIDAY read functions, exercised on the *actual*
+        # patched route fixture under S5's installed Python 3.10 dependencies.
+        source=Path(os.environ["FRIDAY_READER_SOURCE"]).read_text(encoding="utf-8")
+        names={"ReadError","PartialRead","_strict_observation_time","_vyralx_stored","_vyralx_channel","_vyralx_ledger","_vyralx"}
+        nodes=[node for node in ast.parse(source).body if isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in names]
+        assert len(nodes)==len(names)
+        async def get_json(_client,_base,path,headers):
+            response=c.get(path,headers=headers)
+            assert response.status_code==200
+            return response.json()
+        ns={"asyncio":asyncio,"datetime":datetime,"timezone":timezone,"Any":Any,"_get_json":get_json}
+        exec(compile(ast.Module(body=nodes,type_ignores=[]),"<exact deployed reader>","exec"),ns)
+        with pytest.raises(ns["_vyralx"].__globals__["PartialRead"]) as partial:
+            asyncio.run(ns["_vyralx"](None,"",headers,include_latest=True))
+        assert "1 distinct tracked video(s): 12 views, 2 likes, 1 comments" in str(partial.value)
+        assert "Current YouTube channel statistics unavailable" in str(partial.value)
+        assert "Historical publish ledger" in str(partial.value)
+        assert "Most recent published Short specifically: unavailable" in str(partial.value)
+    assert len(calls)==4
 
 
 def _snapshot(tmp_path,monkeypatch):
