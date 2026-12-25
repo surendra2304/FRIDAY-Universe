@@ -78,3 +78,14 @@ def test_m16_blank_identities_not_promoted():
                 {**good, "source_ids": [" "]},
                 {**good, "text": " "}):
         assert LessonPromotionScheduler().sweep([bad])[0]["status"] == "not_promoted"
+
+
+def test_m16_aliasing_verbatim_and_conflict_replay():
+    sched = LessonPromotionScheduler()
+    first = sched.sweep([dict(ELIGIBLE, text="  verbatim  ")])[0]
+    assert first["text"] == "  verbatim  "
+    first["source_ids"].append("evil")
+    assert sched.snapshot()["promotions"][0]["source_ids"] == ["src-1", "src-2"]
+    replay = sched.sweep([dict(ELIGIBLE, eligible=False)])[0]
+    assert replay["replayed"] is True and replay["conflict"] is True
+    assert sched.sweep([dict(ELIGIBLE, lesson_id="x9", source_ids={"s": 1})])[0]["status"] == "not_promoted"
