@@ -268,3 +268,33 @@ def test_verified_current_signed_read_marker_no_result_text(caplog):
     messages=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_WORKER")]
     assert messages==["VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=stratex_stored_aggregate_confirmed"]
     assert all("PRIVATE" not in m and "123456789" not in m for m in messages)
+
+
+def test_public_room_private_requests_get_safe_website_handoff_without_dispatch():
+    async def go():
+        calls = []
+        def handler(req):
+            calls.append(req.method)
+            raise AssertionError("unverified public caller reached private endpoint")
+        peer = SimpleNamespace(identity="public-fixture", sid="PA_public", metadata="{}")
+        room = SimpleNamespace(name="friday-public-fixture", remote_participants={peer.identity: peer})
+        session = object()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False) as client:
+            reader = OwnerVoiceReader(room, lambda: session, lambda: None,
+                                      key=KEY, client=client, wall_clock=lambda: NOW)
+            try:
+                for seq, request in enumerate(("Read my stored research summary",
+                                               "Find my private project memories",
+                                               "Show my recorded specialist task status"), 1):
+                    reader.capture_final(request, seq, session)
+                    response = await reader.execute(request, session)
+                    assert "not verified" in response
+                    assert "Start private line" in response
+                    assert "owner-key field" in response
+                    assert "Never say your key aloud or send it in chat" in response
+                    assert KEY not in response and request not in response
+                    assert reader.bound is None and reader.used_seq == 0
+                assert calls == []
+            finally:
+                reader.close()
+    asyncio.run(go())

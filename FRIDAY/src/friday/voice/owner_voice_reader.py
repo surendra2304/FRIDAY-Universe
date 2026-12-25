@@ -16,7 +16,9 @@ from friday.voice.owner_session import (
 _log = logging.getLogger(__name__)
 _URL = "http://127.0.0.1:10000/api/voice/chat"
 _ORIGIN = "http://127.0.0.1:10000"
-_DENIED = "Private voice access is not verified for this current request."
+_DENIED = ("Private voice access is not verified for this current request. "
+           "We can still chat here. On the FRIDAY website, choose Start private line "
+           "and authenticate in its owner-key field. Never say your key aloud or send it in chat.")
 _UNCERTAIN = "The private request was not confirmed. I will not automatically retry."
 _MAX_REPLY = 65536
 
