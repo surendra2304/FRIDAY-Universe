@@ -1,79 +1,112 @@
-"""UTP-071: route priority alerts and routine digest items.
-
-Versioned fixture rules classify each item: material items produce one
-instant alert, routine items queue for a digest flushed at the digest
-boundary. Replays (seen event IDs) and stale items are suppressed with
-a recorded reason and produce no additional sends. The sink is a mock
-list only — no real messages are sent and no production switch exists
-here. Urgency and source links are never invented: an item without a
-source link is skipped with a reason.
-"""
-
+"""UTP-071: route priority alerts and routine digest items."""
 from __future__ import annotations
-
+import copy, re, unicodedata
 from datetime import datetime, timedelta
 from typing import Any, Mapping
+from urllib.parse import urlparse
 
 RULES_VERSION = "utp071-v1"
+_SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 
+def _clean(value, limit):
+    if type(value) is not str:
+        return None
+    cleaned = unicodedata.normalize("NFKC", value).strip()
+    if not cleaned or len(cleaned) > limit or any(
+            unicodedata.category(ch).startswith("C") for ch in cleaned):
+        return None
+    try:
+        cleaned.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return cleaned
 
 class AlertDigestRouter:
     def __init__(self, *, max_age: timedelta = timedelta(hours=24)) -> None:
+        if type(max_age) is not timedelta or max_age <= timedelta(0):
+            raise ValueError("max_age invalid")
         self.max_age = max_age
         self._seen: set[str] = set()
         self._digest_queue: list[dict[str, Any]] = []
-        self.alerts: list[dict[str, Any]] = []      # mock sink
-        self.digests: list[dict[str, Any]] = []     # mock sink
-        self.skips: list[dict[str, Any]] = []
+        self._alerts: list[dict[str, Any]] = []
+        self._digests: list[dict[str, Any]] = []
+        self._skips: list[dict[str, Any]] = []
 
-    def _skip(self, item: Mapping[str, Any], reason: str) -> dict[str, Any]:
-        record = {"event_id": item.get("event_id"), "reason": reason,
-                  "rules_version": RULES_VERSION}
-        self.skips.append(record)
+    @property
+    def alerts(self): return copy.deepcopy(self._alerts)
+    @property
+    def digests(self): return copy.deepcopy(self._digests)
+    @property
+    def skips(self): return copy.deepcopy(self._skips)
+
+    def _skip(self, event_id, reason):
+        record = {"event_id": event_id, "reason": reason, "rules_version": RULES_VERSION}
+        self._skips.append(record)
         return {"action": "skipped", **record}
 
-    def process(self, item: Mapping[str, Any], *, now: datetime) -> dict[str, Any]:
+    def process(self, item, *, now):
+        if type(now) is not datetime:
+            return self._skip(None, "invalid_now")
         if not isinstance(item, Mapping):
-            return {"action": "skipped", "event_id": None,
-                    "reason": "malformed_item", "rules_version": RULES_VERSION}
-        event_id = item.get("event_id")
-        if not isinstance(event_id, str) or not event_id.strip():
-            return self._skip(item, "missing_event_id")
-        event_id = event_id.strip()
+            return self._skip(None, "malformed_item")
+        try:
+            item = dict(item.items())
+        except Exception:
+            return self._skip(None, "malformed_item")
+        event_id = _clean(item.get("event_id"), 512)
+        if event_id is None:
+            return self._skip(None, "missing_event_id")
         if event_id in self._seen:
-            return self._skip(item, "replay_duplicate")
-        link = item.get("link") or item.get("url") or item.get("source_url")
-        if not isinstance(link, str) or not link.strip():
-            return self._skip(item, "missing_source_link")
-        link = link.strip()
-        observed = item.get("observed_at") or item.get("timestamp")
-        if not isinstance(observed, datetime):
+            return self._skip(event_id, "replay_duplicate")
+        if len(self._seen) >= 10000:
+            return self._skip(event_id, "capacity_exceeded")
+        link = _clean(item.get("link") or item.get("url") or item.get("source_url"), 2048)
+        if link is None:
+            return self._skip(event_id, "missing_source_link")
+        parsed = urlparse(link)
+        if parsed.scheme != "https" or not parsed.netloc or _SECRET.search(link):
             self._seen.add(event_id)
-            return self._skip(item, "missing_observed_at")
+            return self._skip(event_id, "invalid_source_link")
+        title = _clean(item.get("title"), 512) if item.get("title") is not None else None
+        if item.get("title") is not None and title is None:
+            self._seen.add(event_id)
+            return self._skip(event_id, "invalid_title")
+        observed = item.get("observed_at") or item.get("timestamp")
+        if type(observed) is not datetime:
+            self._seen.add(event_id)
+            return self._skip(event_id, "missing_observed_at")
         if (observed.tzinfo is None) != (now.tzinfo is None):
             self._seen.add(event_id)
-            return self._skip(item, "timezone_mismatch")
+            return self._skip(event_id, "timezone_mismatch")
         if observed > now:
             self._seen.add(event_id)
-            return self._skip(item, "future_observation")
+            return self._skip(event_id, "future_observation")
         if now - observed > self.max_age:
             self._seen.add(event_id)
-            return self._skip(item, "stale")
+            return self._skip(event_id, "stale")
+        material = item.get("material")
+        priority = item.get("priority")
+        priority_clean = _clean(priority, 64).casefold() if type(priority) is str else None
+        if (material is not None and type(material) is not bool) or (
+                priority is not None and priority_clean not in ("material", "routine")):
+            self._seen.add(event_id)
+            return self._skip(event_id, "invalid_priority")
         self._seen.add(event_id)
-        entry = {"event_id": event_id, "title": item.get("title"),
-                 "link": link, "observed_at": observed,
-                 "rules_version": RULES_VERSION}
-        if item.get("material") is True or item.get("priority") == "material":
-            self.alerts.append(entry)
-            return {"action": "instant_alert", **entry}
+        entry = {"event_id": event_id, "title": title, "link": link,
+                 "observed_at": observed, "rules_version": RULES_VERSION}
+        if material is True or priority_clean == "material":
+            self._alerts.append(entry)
+            return {"action": "instant_alert", **copy.deepcopy(entry)}
         self._digest_queue.append(entry)
-        return {"action": "queued_for_digest", **entry}
+        return {"action": "queued_for_digest", **copy.deepcopy(entry)}
 
-    def flush_digest(self, *, now: datetime) -> dict[str, Any] | None:
-        if not self._digest_queue:
+    def flush_digest(self, *, now):
+        if type(now) is not datetime or not self._digest_queue:
             return None
-        digest = {"items": list(self._digest_queue), "sent_at": now,
+        if any(now < item["observed_at"] for item in self._digest_queue):
+            return None
+        digest = {"items": copy.deepcopy(self._digest_queue), "sent_at": now,
                   "rules_version": RULES_VERSION}
         self._digest_queue.clear()
-        self.digests.append(digest)
+        self._digests.append(copy.deepcopy(digest))
         return digest
