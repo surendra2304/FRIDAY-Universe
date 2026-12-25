@@ -74,7 +74,9 @@ def format_source_receipt(receipt: Any) -> dict:
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in url) \
             or any(ch.isspace() for ch in url) or len(url) > 2048 \
             or "@" in parsed.netloc and not (parsed.username or parsed.password) \
-            or parsed.query or parsed.fragment \
+            or parsed.query or parsed.fragment or parsed.params \
+            or any(k in parsed.path.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")) \
+            or len(parsed.path) > 512 \
             or not _valid_timestamp(timestamp):
         return {"status": "malformed_receipt", "complete": False,
                 "source_url": None, "timestamp": None,
