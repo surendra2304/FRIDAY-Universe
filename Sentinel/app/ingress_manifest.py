@@ -32,13 +32,22 @@ def compare_ingress(
             "matching": [],
             "changes_applied": 0,
         }
-    declared = list(declared)  # materialize once; generators exhaust
+    try:
+        declared = list(declared)[:1000]  # materialize once; generators exhaust
+    except Exception:
+        declared = []
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
     for entry in [e for e in declared if isinstance(e,dict)]:
         route = entry.get("route").strip() if isinstance(entry.get("route"),str) else entry.get("route")
         exposure = entry.get("exposure").strip().lower() if isinstance(entry.get("exposure"),str) else entry.get("exposure")
-        if not isinstance(route, str) or not route or exposure not in ("private", "public"):
-            missing_facts.append(str(route or "unnamed_route"))
+        _route_ok = type(route) is str and bool(route) and len(route) <= 512
+        if _route_ok:
+            try:
+                route.encode()
+            except UnicodeEncodeError:
+                _route_ok = False
+        if not _route_ok or exposure not in ("private", "public"):
+            missing_facts.append(route if _route_ok else "unnamed_route")
             continue
         if route in retired:
             obsolete.append(route)
