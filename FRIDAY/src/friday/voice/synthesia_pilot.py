@@ -226,7 +226,7 @@ async def start_avatar_then_session(avatar, session, agent, room, config, *, own
         livekit_api_secret=config.livekit_secret), timeout=65)
     if not may_start():
         raise PilotDenied("Pilot admission changed during avatar startup")
-    from livekit.agents import RoomInputOptions
+    from livekit.agents.voice.room_io import RoomInputOptions
     await asyncio.wait_for(session.start(agent=agent, room=room, record=False,
         room_input_options=RoomInputOptions(participant_identity=owner_identity,
             video_enabled=False, text_enabled=False)),
