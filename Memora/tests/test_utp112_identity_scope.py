@@ -101,3 +101,10 @@ def test_m16_secret_event_fields_stripped():
     event = feed.access("agent-a", "k", "e1")
     assert "secret" not in event
     assert event["payload"] == "ok"
+
+
+def test_m16_bounds_enforced():
+    with pytest.raises(ValueError):
+        IdentityScopedFeed({f"agent-{i}": {"key": "k", "events": []} for i in range(1001)})
+    with pytest.raises(ValueError):
+        IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": f"e{i}"} for i in range(1001)]}})
