@@ -13,6 +13,7 @@ Three separate reports, never conflated:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any, Mapping, Sequence
 
 
@@ -20,6 +21,32 @@ from typing import Any, Mapping, Sequence
 class WindowReceipt:
     window_id: str
     forecast_ids: tuple[str, ...]
+
+
+def _valid_id(value) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("ids must be non-blank strings")
+    cleaned = value.strip()
+    try:
+        cleaned.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("ids must not contain lone surrogates")
+    return cleaned
+
+
+def _id_list(values, name) -> list[str]:
+    if values is None or isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a collection of ids")
+    try:
+        items = list(values)
+    except TypeError:
+        raise ValueError(f"{name} must be a collection of ids")
+    result = []
+    for item in items:
+        cleaned = _valid_id(item)
+        if cleaned not in result:
+            result.append(cleaned)
+    return result
 
 
 def verify_scheduler_and_scoring(
@@ -30,40 +57,62 @@ def verify_scheduler_and_scoring(
     scored_forecast_ids: set[str] | frozenset[str],
     evidence_class: str = "synthetic",
 ) -> dict[str, Any]:
-    by_window = {r.window_id: r for r in receipts}
-    present = [w for w in expected_window_ids if w in by_window]
-    missing = [w for w in expected_window_ids if w not in by_window]
-
-    # Oldest eligible cohort: earliest expected window, in order, that
-    # has at least one forecast with an observed outcome present.
+    expected = _id_list(expected_window_ids, "expected_window_ids")
+    if receipts is None or isinstance(receipts, (str, bytes)):
+        raise ValueError("receipts must be a collection")
+    try:
+        receipt_list = list(receipts)
+    except TypeError:
+        raise ValueError("receipts must be a collection")
+    if not isinstance(outcomes, Mapping):
+        raise ValueError("outcomes must be a mapping")
+    clean_outcomes = {}
+    for key, value in outcomes.items():
+        cleaned = _valid_id(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("outcomes must be finite numbers")
+        try:
+            finite = math.isfinite(float(value))
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ValueError("outcomes must be finite numbers")
+        clean_outcomes[cleaned] = value
+    scored = set(_id_list(scored_forecast_ids, "scored_forecast_ids"))
+    by_window: dict[str, tuple[str, ...]] = {}
+    for receipt in receipt_list:
+        if not isinstance(receipt, WindowReceipt):
+            raise ValueError("receipts must be WindowReceipt records")
+        window_id = _valid_id(receipt.window_id)
+        forecast_ids = tuple(_id_list(receipt.forecast_ids, "forecast_ids"))
+        if window_id in by_window and by_window[window_id] != forecast_ids:
+            raise ValueError(f"conflicting receipts for window {window_id!r}")
+        by_window[window_id] = forecast_ids
+    present = [w for w in expected if by_window.get(w)]
+    missing = [w for w in expected if not by_window.get(w)]
     cohort_window = None
     cohort_ids: list[str] = []
     unscored_no_outcome: list[str] = []
-    for window_id in expected_window_ids:
-        receipt = by_window.get(window_id)
-        if receipt is None:
-            continue
-        with_outcome = [f for f in receipt.forecast_ids if f in outcomes]
+    for window_id in sorted(expected):
+        forecast_ids = by_window.get(window_id) or ()
+        with_outcome = [f for f in forecast_ids if f in clean_outcomes]
         if with_outcome:
             cohort_window = window_id
             cohort_ids = with_outcome
-            unscored_no_outcome = [f for f in receipt.forecast_ids
-                                   if f not in outcomes]
+            unscored_no_outcome = [f for f in forecast_ids if f not in clean_outcomes]
             break
-
-    persisted = bool(cohort_ids) and all(
-        f in scored_forecast_ids for f in cohort_ids)
+    persisted = bool(cohort_ids) and all(f in scored for f in cohort_ids)
     return {
         "scheduled_coverage": {
-            "expected": list(expected_window_ids),
+            "expected": expected,
             "present": present,
             "missing": missing,
-            "distinct_receipts": len({r.window_id for r in receipts}),
+            "distinct_receipts": len(by_window),
         },
         "scoring_persistence": {
             "cohort_window_id": cohort_window,
             "forecast_ids": cohort_ids,
-            "outcomes": {f: outcomes[f] for f in cohort_ids},
+            "outcomes": {f: clean_outcomes[f] for f in cohort_ids},
             "unscored_no_outcome": unscored_no_outcome,
             "persisted": persisted,
         },
