@@ -240,3 +240,8 @@ def test_m16_consume_lowercase_delivered():
     with pytest.raises(ValueError):
         store.consume(consumer="intelx",
                       delivered_at="2026-01-01T00:02:00+00:00".upper())
+
+
+def test_m16_parse_lowercase_timestamp():
+    store, _ = _seeded()
+    assert store.freshness()["source_observed_at"].islower()
