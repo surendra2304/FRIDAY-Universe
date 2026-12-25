@@ -92,3 +92,10 @@ def test_no_declared_limit_is_never_capped(tmp_path):
     assert adm["allowed"] is True
     assert adm["state"] == "no_declared_limit"
     assert adm["limit_requests_per_day"] is None
+
+
+def test_m16_invalid_limits_warn_and_now(tmp_path):
+    ledger = QuotaLedger(ledger_dir=tmp_path, daily_limits={"x": True, "y": "5"},
+                         warn_fraction=float("nan"))
+    assert "x" not in ledger.snapshot()["daily_limits"]
+    assert ledger.admission(provider="x", now=float("nan"))["allowed"] is False
