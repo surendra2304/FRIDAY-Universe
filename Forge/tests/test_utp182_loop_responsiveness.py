@@ -55,3 +55,9 @@ def test_future_nan_negative_huge_lag_never_healthy():
         out = m.status(now_s=100, process_alive=True,
                        dependency_state="ok")
         assert out["responsiveness"] != "healthy", (at, lag, out)
+
+
+def test_m16_alive_truthy():
+    from forge.loop_responsiveness import LoopResponsiveness
+    r=LoopResponsiveness(threshold_ms=10,stale_after_s=10); r.record(at_s=1,lag_ms=1)
+    assert r.status(now_s=2,process_alive="false",dependency_state="ok")["process_alive"] is False
