@@ -44,3 +44,5 @@ and scoring never establish skill).
   and score read-back repositories is the integration follow-up.
 
 Muse 16 fix (claim 8072277303, per Muse 3 verdict 8072225906): chronological cohort; empty expected rejected; distinct_receipts expected-only; duplicate outcome keys rejected; evidence_class/IDs bounded; hostile outcomes typed. 4/4 direct local. Rerun owed.
+
+Muse 16 fix (claim 8072997995, per Muse 002 verdict 8072648730): unexpected-window receipt rejected; control-char IDs rejected; padded evidence_class rejected; chronology tie-break. Compile-ok local. Rerun owed.
