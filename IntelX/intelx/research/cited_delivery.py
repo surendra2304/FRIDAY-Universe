@@ -22,11 +22,11 @@ def _safe_payload(v, depth=0):
     if v is None or type(v) in (bool, int, float):
         return v
     if type(v) is str:
-        return None if any(k in v.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")) else (v[:4096] if _encodable(v) else None)
+        return None if any(k in v.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")) else (v[:4096] if _encodable(v) else None)
     if type(v) is list:
         return [_safe_payload(x, depth+1) for x in v[:100]]
     if type(v) is dict:
-        return {k[:512]: _safe_payload(val, depth+1) for k, val in list(v.items())[:100] if type(k) is str and _encodable(k) and not any(x in k.lower() for x in ("token", "secret", "password", "api_key", "apikey", "credential"))}
+        return {k[:512]: _safe_payload(val, depth+1) for k, val in list(v.items())[:100] if type(k) is str and _encodable(k) and not any(x in k.lower() for x in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj"))}
     return None
 
 def _encodable(v):
@@ -77,7 +77,7 @@ class CitedResearchRouter:
             topic.strip() if type(topic) is str else topic,
             source.strip() if type(source) is str else source,
             correlation.strip() if type(correlation) is str else correlation)
-        if any(k in (event_id+" "+str(source)+" "+str(correlation)).lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")):
+        if any(k in (event_id+" "+str(source)+" "+str(correlation)).lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
             return {"accepted": False, "reason": "invalid_event_id"}
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
