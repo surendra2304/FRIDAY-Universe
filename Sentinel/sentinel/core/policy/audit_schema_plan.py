@@ -23,15 +23,21 @@ def plan_digest(plan: Mapping[str, Any]) -> str:
 
 
 def _valid_names(value: Any, *, allow_empty: bool) -> list[str] | None:
-    if not isinstance(value, (list, tuple)):
+    if type(value) not in (list, tuple) or len(value) > 100:
         return None
     if not value and not allow_empty:
         return None
     names = []
     for item in value:
-        if not isinstance(item, str) or not item.strip():
+        if type(item) is not str or not item.strip() or item != item.strip() or len(item) > 512:
             return None
-        names.append(item.strip())
+        try:
+            item.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
+        if item.lower() in {n.lower() for n in names}:
+            return None
+        names.append(item)
     return names
 
 
@@ -55,9 +61,12 @@ def validate_audit_schema_plan(
     present_tables: Sequence[str],
     legacy_mismatches: Sequence[str] = (),
 ) -> dict[str, Any]:
-    if not isinstance(plan, Mapping):
+    if type(plan) is not dict:
         return _invalid("invalid_plan:plan_not_mapping")
-    if isinstance(plan.get("version"), bool):
+    if set(plan) - {"version", "required_tables", "optional_tables"}:
+        return _invalid("invalid_plan:extra_fields")
+    _version = plan.get("version")
+    if not ((type(_version) is int and 1 <= _version <= 100) or (type(_version) is str and 0 < len(_version) <= 32 and _version == _version.strip())):
         return _invalid("invalid_plan:version_bool")
     try:
         json.dumps(plan, sort_keys=True, allow_nan=False)
