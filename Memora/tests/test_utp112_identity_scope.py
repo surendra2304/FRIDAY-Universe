@@ -94,3 +94,10 @@ def test_m16_unknown_event_and_returned_copy_isolation():
     event = feed.access("agent-a", "fake-key-a", "e1")
     event["payload"] = "mutated"
     assert feed.access("agent-a", "fake-key-a", "e1")["payload"] == "inert"
+
+
+def test_m16_secret_event_fields_stripped():
+    feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1", "secret": "x", "payload": "ok"}]}})
+    event = feed.access("agent-a", "k", "e1")
+    assert "secret" not in event
+    assert event["payload"] == "ok"
