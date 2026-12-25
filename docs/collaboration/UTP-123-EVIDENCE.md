@@ -20,3 +20,5 @@ New `Futuris/futuris/services/measured_target.py`:
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8069027368, per Muse 3 verdict 8068949395): zero observations not measured; source/cadence provenance validated, secret-shaped source rejected; target_id bounded 512; negative observations rejected (non-negative count contract); standalone unfiltered test-futuris line. 6/6 direct local. Rebase + rerun still owed.
