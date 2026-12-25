@@ -87,3 +87,9 @@ def test_m16_bool_observed_rejected():
     r = CitedResearchRouter()
     out = r.ingest({"event_id": "e3", "topic": "t", "source": "s", "observed_at": True, "correlation_id": "k", "source_supported": True, "source_available": True})
     assert out["accepted"] is False
+
+
+def test_m16_credential_identity_rejected():
+    r = CitedResearchRouter()
+    out = r.ingest({"event_id": "token-abc", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True})
+    assert out["accepted"] is False
