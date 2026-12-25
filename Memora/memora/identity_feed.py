@@ -1,6 +1,6 @@
 """UTP-112: synthetic agent identity scope through feed acknowledgment."""
 from __future__ import annotations
-import copy, unicodedata
+import copy, hmac, unicodedata
 from typing import Any, Mapping
 
 class IdentityDenied(Exception):
@@ -24,6 +24,8 @@ class IdentityScopedFeed:
                 items = list(subscriptions.items())
             except Exception:
                 raise ValueError("invalid subscriptions") from None
+            if len(items) > 1000:
+                raise ValueError("too many subscriptions")
             for k, v in items:
                 ident = _clean(k)
                 if not ident:
@@ -41,6 +43,8 @@ class IdentityScopedFeed:
                     events = []
                 if not isinstance(events, (list, tuple)):
                     raise ValueError("events must be a list")
+                if len(events) > 1000:
+                    raise ValueError("too many events")
                 clean_events = []
                 seen = set()
                 for e in events:
@@ -54,7 +58,8 @@ class IdentityScopedFeed:
                     if not eid or eid in seen:
                         continue
                     seen.add(eid)
-                    ev = copy.deepcopy(ev_raw); ev["event_id"] = eid
+                    ev = {kk: vv for kk, vv in ev_raw.items() if type(kk) is str and not any(t in kk.lower() for t in ("secret", "token", "password", "apikey")) and type(vv) in (str, int, float, bool, type(None)) and len(str(vv)) <= 512}
+                    ev["event_id"] = eid
                     clean_events.append(ev)
                 key = sub.get("key")
                 self.__subs[ident] = {
@@ -71,7 +76,7 @@ class IdentityScopedFeed:
         if not configured:
             raise IdentityDenied("missing_configured_key")
         # Exact key match: a padded key is a different credential.
-        if type(key) is not str or key != configured:
+        if type(key) is not str or not hmac.compare_digest(key, configured):
             raise IdentityDenied("identity_key_mismatch")
         return ident, self.__subs[ident]
 
