@@ -1,0 +1,14 @@
+[Unit]
+Description=Pulse-aligned read-only Stratex aggregate sender trigger (bounded trial)
+ConditionPathExists=/run/stratex-sealed-aggregate-trial/enabled
+ConditionPathExists=/opt/friday_universe/Stratex/state/daemon_heartbeat.json
+
+[Path]
+PathChanged=/opt/friday_universe/Stratex/state/daemon_heartbeat.json
+Unit=stratex-sealed-aggregate.service
+# Active writer default is 15 s, plus prompt snapshot publications. A burst
+# beyond eight triggers per minute fails only this path unit; the independent
+# existing manual timer continues on the same serialized oneshot.
+TriggerLimitIntervalSec=60s
+TriggerLimitBurst=8
+# Deliberately no [Install]: never enable at boot.

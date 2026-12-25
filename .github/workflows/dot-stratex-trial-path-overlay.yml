@@ -1,0 +1,53 @@
+name: Stratex bounded path trial overlay proof
+on:
+  push:
+    branches:
+      - 'dot/stratex-path-trial-overlay-20261225'
+permissions:
+  contents: read
+jobs:
+  trial-overlay-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify unchanged exact publisher and fallback units
+        run: |
+          set -euo pipefail
+          cd Stratex/ops/sealed_aggregate
+          test "$(sha256sum publisher.py | cut -d' ' -f1)" = a1fa112e585cfabf115854a22286e8dff27502769d16ad59cd4910b7749837ba
+          test "$(sha256sum stored_aggregate.py | cut -d' ' -f1)" = d1d395b54da2a88412c80941f3c5c50858aebbd05f7fccce30e21d06261f5b7c
+          test "$(sha256sum stratex-sealed-aggregate.service | cut -d' ' -f1)" = 7b02116543e155e3605c06ffe0e1ca998af5b021e55df8962addb2600815a449
+          test "$(sha256sum stratex-sealed-aggregate.timer | cut -d' ' -f1)" = 3fb79aedad5d4c1fa617a9102e67106f0cdc5ad9d2dae579b9953c26301b032f
+      - name: Root-only offline stop guard and unit contract
+        working-directory: Stratex/ops/sealed_aggregate/trial
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- "$(which python)" -B -m unittest -v test_trial_expiry
+      - name: Seal review-only overlay (no keys or production data)
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,zipfile,subprocess
+          base=pathlib.Path('Stratex/ops/sealed_aggregate/trial')
+          output=pathlib.Path('trial-path-overlay-artifact');output.mkdir()
+          names=['stratex-sealed-aggregate.path','stratex-sealed-aggregate.service.d/trial-gate.conf','stratex-sealed-aggregate.timer.d/trial-gate.conf','expire_trial.py','README.md']
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          rows=[]
+          with zipfile.ZipFile(output/'overlay.zip','w',zipfile.ZIP_DEFLATED) as archive:
+            for n in sorted(names):
+              b=(base/n).read_bytes();i=zipfile.ZipInfo(n,date_time=(2026,12,25,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;i.external_attr=0o444<<16
+              archive.writestr(i,b);rows.append((n,len(b),sha(b)))
+          manifest={'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'source_tree':'cf70ee29 immutable sidecar unchanged','overlay_files':rows,'overlay_digest':sha(json.dumps(rows,separators=(',',':')).encode()),'archive_sha256':sha((output/'overlay.zip').read_bytes()),'default':'inactive; no marker; no boot enable'}
+          (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print(json.dumps(manifest))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: review-only-path-overlay
+          path: trial-path-overlay-artifact/
+          if-no-files-found: error
