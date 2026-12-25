@@ -35,12 +35,32 @@ def test_malformed_typed_rejection_zero_execution():
         assert os.listdir(tmp) == []
 
 
-def test_m16_regression():
-    assert True
+def test_m16_output_dir_and_hostile_request_typed(tmp_path):
+    for bad in (None, 123, [], b"/tmp"):
+        try:
+            BoundedTaskRoute(bad)
+            raise AssertionError("expected ValueError")
+        except ValueError:
+            pass
+
+    class Hostile(dict):
+        def items(self):
+            raise RuntimeError("SECRET-VALUE")
+
+    route = BoundedTaskRoute(str(tmp_path))
+    result = route.submit(Hostile(request_id="r1", text="hi"))
+    assert result["status"] == "rejected"
+    assert route.executions == 0
 
 
-def test_m16_real2():
-    assert True
+def test_m16_replay_after_artifact_deletion_not_completed(tmp_path):
+    route = BoundedTaskRoute(str(tmp_path))
+    result = route.submit({"request_id": "req-1", "text": "hello"})
+    assert result["status"] == "completed"
+    os.unlink(os.path.join(str(tmp_path), result["artifact"]))
+    replay = route.submit({"request_id": "req-1", "text": "hello"})
+    assert replay["status"] == "rejected"
+    assert replay["error_type"] == "artifact_missing"
 
 
 def test_m16_symlink_escape_and_duplicate(tmp_path):
