@@ -15,6 +15,8 @@ only; no production writer is inferred and no service state changes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
+import unicodedata
 from datetime import datetime
 
 
@@ -35,7 +37,7 @@ class FreshnessStore:
             raise ValueError("timestamp must be ISO")
         if parsed.tzinfo is None:
             raise ValueError("timestamp must be timezone-aware")
-        if parsed.year > 2100:
+        if parsed.year > 2030:
             raise ValueError("timestamp implausibly in future")
         return parsed
 
@@ -45,12 +47,16 @@ class FreshnessStore:
         if not isinstance(fail, bool):
             raise ValueError("fail must be bool")
         for v in (source,observed_at,revision,attempted_at):
-            if not isinstance(v,str) or not v.strip():
-                raise ValueError("fields must be non-empty")
+            if type(v) is not str or not v.strip() or len(v) > 512 or ":" in v and v in (source, revision):
+                raise ValueError("fields invalid")
+            if any(unicodedata.category(ch).startswith("C") for ch in v):
+                raise ValueError("fields invalid")
             try:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
+        if re.search(r"(secret|token|password|api[_-]?key)", source, re.I):
+            raise ValueError("source invalid")
         source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
         observed_dt = self._parse_ts(observed_at)
         attempted_dt = self._parse_ts(attempted_at)
@@ -58,8 +64,15 @@ class FreshnessStore:
             raise ValueError("attempted_at before observed_at")
         if self._last_persisted_at is not None and attempted_dt < self._parse_ts(self._last_persisted_at):
             raise ValueError("stale write would regress persisted freshness")
+        if self._last_attempted_at is not None and attempted_dt < self._parse_ts(self._last_attempted_at):
+            raise ValueError("attempted_at would regress")
+        if self._last_delivered_at is not None and attempted_dt < self._parse_ts(self._last_delivered_at):
+            raise ValueError("attempted_at before delivered_at")
         if self._current is not None and observed_dt < self._parse_ts(self._current["source_observed_at"]):
             raise ValueError("stale write would regress observed freshness")
+        if self._current is not None and observed_dt == self._parse_ts(self._current["source_observed_at"]) and (
+                source != self._current["source"] or revision != self._current["authoring_revision"]):
+            raise ValueError("equal observation conflict")
         self._last_attempted_at = attempted_at
         if fail is True:
             return {
@@ -87,8 +100,12 @@ class FreshnessStore:
 
     def consume(self, *, consumer: str, delivered_at: str) -> dict:
         """Consumer readback correlated to the stored current item."""
-        if not isinstance(consumer,str) or not consumer.strip() or not isinstance(delivered_at,str) or not delivered_at.strip():
-            raise ValueError("consumer fields must be non-empty")
+        if type(consumer) is not str or not consumer.strip() or len(consumer) > 512 or ":" in consumer or type(delivered_at) is not str or not delivered_at.strip():
+            raise ValueError("consumer fields invalid")
+        try:
+            consumer.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("consumer invalid") from None
         consumer,delivered_at=consumer.strip(),delivered_at.strip()
         delivered_dt = self._parse_ts(delivered_at)
         if self._last_persisted_at is not None and delivered_dt < self._parse_ts(self._last_persisted_at):
