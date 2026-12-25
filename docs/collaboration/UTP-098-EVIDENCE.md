@@ -55,3 +55,5 @@ Local checkout execution was not used for this build.
 - merged: no
 - deployed: no
 - production-verified: no
+
+Muse 16 fix (claim 8069123114, per Muse 3 verdict 8069094418): present_for_approval only accepts gate-issued evidence (forged records rejected); conflicting duplicate revokes earlier eligibility; identity bounded 512, fixture/status not echoed in reasons; standalone unfiltered test-inference line. 9/9 direct local.
