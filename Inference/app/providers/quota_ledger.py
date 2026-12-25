@@ -59,11 +59,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -102,6 +103,13 @@ def key_fingerprint(api_key: str | None) -> str | None:
 def pacific_date(ts: float) -> str:
     """The Pacific-calendar date (ISO) containing epoch ``ts``."""
     return datetime.fromtimestamp(ts, tz=PACIFIC).date().isoformat()
+
+
+def _finite_ts(value) -> bool:
+    try:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def next_reset_ts(ts: float) -> float:
@@ -144,6 +152,8 @@ class QuotaLedger:
         self._events_recorded = 0
         self._events_replayed = 0
         self._persist_failures = 0
+        if now is not None and not _finite_ts(now):
+            raise ValueError("now must be a finite number")
         self._load_today(time.time() if now is None else float(now))
 
     # ------------------------------------------------------------------
@@ -161,10 +171,11 @@ class QuotaLedger:
         yesterday's date and snapshot/prune exclude them from today.
         """
         lines: list[str] = []
-        for ts in (now - 86400.0, now):
+        today = date.fromisoformat(pacific_date(now))
+        for day in dict.fromkeys((today - timedelta(days=1), today)):
             try:
                 lines.extend(
-                    self._path_for(pacific_date(ts))
+                    self._path_for(day.isoformat())
                     .read_text(encoding="utf-8").splitlines())
             except OSError:
                 continue
@@ -337,6 +348,8 @@ class QuotaLedger:
 
     def snapshot(self, now: float | None = None) -> dict[str, Any]:
         """The full current usage picture, as served at ``GET /v1/quota``."""
+        if now is not None and not _finite_ts(now):
+            raise ValueError("now must be a finite number")
         when = time.time() if now is None else float(now)
         today = pacific_date(when)
         reset_ts = next_reset_ts(when)
