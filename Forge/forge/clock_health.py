@@ -39,6 +39,8 @@ class ClockHealth:
         return self.status(process_alive=True)
 
     def status(self, *, process_alive: bool) -> dict:
+        if type(process_alive) is not bool:
+            raise ValueError("process_alive must be bool")
         if self._last_valid_ms is None:
             state = "unknown"
         elif self._last_valid_ms > self.stall_threshold_ms:
