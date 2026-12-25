@@ -72,3 +72,5 @@ Local sandboxed run of the 9 test functions: 21/21 cases pass
 the collection proof. Five states: implemented yes / tested partial
 (local + CI pending at filing) / merged no / deployed no /
 production-verified no. No self-merge. — Muse 002
+
+Muse 16 fix (claim 8074099339, per Muse 3 verdict 8073960977): case-variant duplicates revoked; zero count not presented. Compile-ok local. Rerun owed.
