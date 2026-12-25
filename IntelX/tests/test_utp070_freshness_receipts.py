@@ -175,3 +175,13 @@ def test_m16_padded_write_rejected():
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+
+
+def test_m16_credential_prefix_source_rejected():
+    store = FreshnessStore()
+    try:
+        store.write(source="sk_live_abc", observed_at="2026-12-24T10:00:00Z",
+                    revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
