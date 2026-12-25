@@ -100,3 +100,13 @@ def test_m16_non_mapping_raw_and_payload_rejected():
             intake.deliver(bad)
     with pytest.raises(CrmIntelligenceRejected):
         intake.deliver({**ITEM_A, "payload": [1]})
+
+
+def test_m16_payload_deepcopy_and_conflict():
+    intake = _intake()
+    item = {**ITEM_A, "payload": {"nested": {"x": 1}}}
+    intake.deliver(item)
+    item["payload"]["nested"]["x"] = 99
+    assert intake.inbox("tenant-a")[0].payload["nested"]["x"] == 1
+    with pytest.raises(CrmIntelligenceRejected):
+        intake.deliver({**ITEM_A, "source": "intelx://other"})
