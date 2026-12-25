@@ -91,3 +91,8 @@ def test_garbage_observed_at_rejected():
     for bad in ("not-a-date", "2026-13-99T99:99:99Z", "yesterday"):
         with pytest.raises(CrmIntelligenceRejected):
             intake.deliver({**ITEM_A, "observed_at": bad})
+
+
+def test_m16_blank_topic():
+    s=SubscriptionStore(); s.subscribe(tenant_id="t",topic="pipeline")
+    assert s.is_subscribed(tenant_id="t",topic=" pipeline ")
