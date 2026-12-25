@@ -1704,6 +1704,28 @@ def _activity_handling():
     return genai_types.ActivityHandling.NO_INTERRUPTION
 
 
+def _new_configured_realtime_model(kwargs: dict):
+    # Default is the existing reviewed Gemini Live worker. The hybrid EOS
+    # extension is explicitly opt-in and does not activate a new provider,
+    # credential, model name, or paid entitlement.
+    if os.getenv("FRIDAY_VOICE_HYBRID_VAD_ENABLED") == "1":
+        try:
+            from friday.voice.gemini_hybrid_vad import HybridRealtimeModel, HybridUnavailable
+        except ImportError as exc:
+            logger.warning("VOICE hybrid VAD unavailable type=%s; retaining provider AAD",
+                           type(exc).__name__)
+        else:
+            try:
+                model = HybridRealtimeModel(**kwargs)
+            except HybridUnavailable as exc:
+                logger.warning("VOICE hybrid VAD unavailable type=%s; retaining provider AAD",
+                               type(exc).__name__)
+            else:
+                logger.info("VOICE explicit Gemini hybrid VAD adapter enabled")
+                return model
+    return _lk_google.realtime.RealtimeModel(**kwargs)
+
+
 def _build_realtime_model(key: str, instructions: str):
     """Construct the Gemini Live realtime model on an ALREADY-verified key.
 
@@ -1749,7 +1771,7 @@ def _build_realtime_model(key: str, instructions: str):
         _OPTIONAL_KWARGS = ("realtime_input_config", "input_audio_transcription", "language")
         while True:
             try:
-                model = _lk_google.realtime.RealtimeModel(**kwargs)
+                model = _new_configured_realtime_model(kwargs)
                 break
             except TypeError:
                 dropped = next((k for k in _OPTIONAL_KWARGS if k in kwargs), None)
