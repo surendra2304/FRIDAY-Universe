@@ -380,7 +380,7 @@ async def read_latest_forecast(
             raise _unavailable()
         if (
             _detached_inflight is None and _READ_MAX_AGE_SECONDS > 0
-            and time.monotonic() - _inflight_started > _READ_MAX_AGE_SECONDS
+            and time.monotonic() - _inflight_started >= _READ_MAX_AGE_SECONDS
         ):
             _abandoned_reads.add(_inflight)
             _detached_inflight = _inflight
@@ -395,10 +395,18 @@ async def read_latest_forecast(
     elif _inflight_selection != resolved_only:
         raise _unavailable()
     task = _inflight
+    # Capture the task's own start before waiting: its done callback resets
+    # the global slot and a subsequent request may already own that slot.
+    started = _inflight_started
     # asyncio.wait does NOT cancel pending tasks on timeout or waiter
     # cancellation; cancelling SQLAlchemy checkout previously lost slots.
     done, _ = await asyncio.wait({task}, timeout=_READ_TIMEOUT_SECONDS)
-    if not done or task in _abandoned_reads:
+    if (not done or task in _abandoned_reads
+            or (_READ_MAX_AGE_SECONDS > 0
+                and time.monotonic() - started >= _READ_MAX_AGE_SECONDS)):
+        # Joining a still-pending SELECT before the age ceiling does not
+        # make its eventual completion fresh. Never publish an old receipt,
+        # including when another stalled checkout occupies the detached slot.
         raise _unavailable()
     try:
         return task.result()

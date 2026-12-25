@@ -1,0 +1,35 @@
+name: Futuris bounded latest owner read age review
+on:
+  push:
+    branches: [dot/futuris-latest-read-age-review-20261225]
+permissions:
+  contents: read
+jobs:
+  futuris-read-age:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact reviewed parent and scope
+        run: |
+          test "$(git rev-parse HEAD^)" = "2f493b0b30ab164c4fe0093ab8ae4401f58043e6"
+          git diff --exit-code HEAD^ HEAD -- FRIDAY IntelX
+      - name: Install isolated native test dependencies
+        working-directory: Futuris
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
+      - name: Run exact stored-read and scoring regressions without network or credentials
+        working-directory: Futuris
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_fut006_forecast_tracker.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --noconftest --disable-socket --allow-unix-socket -q tests/test_score_numeric_integrity.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/api/test_latest_forecast_read.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_fut025_scoring_session_isolation.py
