@@ -11,10 +11,14 @@ from fastapi.testclient import TestClient
 from friday.api import server
 from friday.voice import owner_session
 from friday.agent import specialist_result_reads, specialist_read_contracts
+from friday.agent import stratex_aggregate_sealed as sealed_codec
+from friday.api import stratex_aggregate_receipt as receipt_module
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 KEY = "synthetic-voice-key-0123456789-abcd"
 BASE = "https://fixture.invalid"
-PATH = "/v1/friday/supervision/stored-aggregate"
+PATH = "stratex.sealed_receipt_slot"
 
 
 def aggregate():
@@ -32,12 +36,26 @@ def aggregate():
     }}
 
 
+def sealed_fixture(receipt_patch=None):
+    signer=Ed25519PrivateKey.generate()
+    recipient=X25519PrivateKey.generate()
+    slot=receipt_module.ReceiptSlot()
+    data=aggregate()["data"]
+    data.update(receipt_patch or {})
+    try:
+        raw=sealed_codec.seal(data,signer,recipient.public_key(),datetime.now(timezone.utc))
+        slot.accept(raw,signer.public_key(),recipient)
+    except sealed_codec.ReceiptInvalid:
+        assert receipt_patch is not None
+    return slot,(signer.public_key(),recipient)
+
+
 class ForbiddenProvider:
     def generate(self,*a,**k):
         raise AssertionError("explicit signed read must not run a provider")
 
 
-def request_fixture(message, handler, *, mutate=None, use_proof=True):
+def request_fixture(message, handler, *, mutate=None, use_proof=True, receipt_patch=None):
     registry = owner_session.VoiceOwnerSessionRegistry()
     room = registry.issue(KEY, owner_key_verified=True)
     proof = owner_session.make_voice_bridge_assertion(
@@ -47,7 +65,10 @@ def request_fixture(message, handler, *, mutate=None, use_proof=True):
     real = httpx.AsyncClient
     fleet = SimpleNamespace(stratex_url=BASE,stratex_key="fixture",
                             inference_url=BASE,inference_key="fixture")
-    with patch.object(owner_session,"voice_owner_sessions",registry), \
+    slot,pins=sealed_fixture(receipt_patch)
+    with patch.object(receipt_module,"_SLOT",slot), \
+         patch.object(receipt_module,"_PINS",pins), \
+         patch.object(owner_session,"voice_owner_sessions",registry), \
          patch.object(server,"_voice_owner_signing_key",return_value=KEY), \
          patch.object(server,"agent",SimpleNamespace(llm=ForbiddenProvider())), \
          patch.object(server,"fleet_client",fleet), \
@@ -70,11 +91,10 @@ def test_signed_unqualified_balance_routes_exact_aggregate(message):
     calls=[]
     def handler(req):
         calls.append((req.method,req.url.path))
-        assert req.headers["X-API-Key"]=="fixture"
-        return httpx.Response(200,json=aggregate())
+        raise AssertionError("sealed stored aggregate must not call any peer")
     result=request_fixture(message,handler)
     assert result.status_code==200,result.text
-    assert calls==[("GET",PATH)]
+    assert calls==[]
     body=result.json()
     assert body["metadata"]["action_authorized"] is False
     assert body["metadata"]["semantic_disposition"]=="read"
@@ -89,9 +109,8 @@ def test_signed_unqualified_balance_routes_exact_aggregate(message):
 ])
 def test_invalid_aggregate_never_exposes_amount(field,value):
     def handler(req):
-        payload=aggregate();payload["data"][field]=value
-        return httpx.Response(200,json=payload)
-    result=request_fixture("What is my Stratex balance?",handler).json()
+        raise AssertionError("no HTTP fallback")
+    result=request_fixture("What is my Stratex balance?",handler,receipt_patch={field:value}).json()
     assert result["metadata"]["success"] is False
     assert "321.25" not in result["reply"] and "unavailable" in result["reply"].lower()
 
@@ -161,13 +180,16 @@ async def test_actual_separate_worker_to_api_signed_read(monkeypatch):
     calls=[]
     def handler(req):
         calls.append(req.url.path)
-        return httpx.Response(200,json=aggregate())
+        raise AssertionError("no HTTP fallback")
     real=httpx.AsyncClient
     fleet=SimpleNamespace(stratex_url=BASE,stratex_key="fixture")
     async with real(transport=httpx.ASGITransport(app=server.app,client=("127.0.0.1",50000))) as bridge:
         reader=wr.OwnerVoiceReader(room,lambda:session,lambda:None,key=KEY,client=bridge)
         try:
-            with patch.object(owner_session,"voice_owner_sessions",registry), \
+            slot,pins=sealed_fixture()
+            with patch.object(receipt_module,"_SLOT",slot), \
+                 patch.object(receipt_module,"_PINS",pins), \
+                 patch.object(owner_session,"voice_owner_sessions",registry), \
                  patch.object(server,"_voice_owner_signing_key",return_value=KEY), \
                  patch.object(server,"agent",SimpleNamespace(llm=ForbiddenProvider())), \
                  patch.object(server,"fleet_client",fleet), \
@@ -180,6 +202,6 @@ async def test_actual_separate_worker_to_api_signed_read(monkeypatch):
                 answer=await reader.execute(message,session)
                 assert "321.25" in answer and "unverified" in answer
                 assert "not verified" in await reader.execute(message,session)
-                assert calls==[PATH]
+                assert calls==[]
         finally:
             reader.close()

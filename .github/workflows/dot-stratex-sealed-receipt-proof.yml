@@ -1,0 +1,46 @@
+name: Sealed Stratex producer receipt and signed owner read proof
+on:
+  push:
+    branches:
+      - 'dot/stratex-sealed-receipt-proof-20261225'
+permissions:
+  contents: read
+jobs:
+  native-sealed-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e2c385ce0ad5f55bcf84d308a79adda6a5428600
+          path: paired-voice-worker
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Verify exact mounted source and duplicate sidecar codec
+        run: |
+          set -euo pipefail
+          test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "364c58fc8e9ce193099a41bde0aa8b9571cbef99"
+          test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "83b1495d3b7da5bb32fadbea4e59ebde3030b660"
+          test "$(git hash-object FRIDAY/src/friday/agent/stratex_aggregate_sealed.py)" = "0251db9cd2be30d422e02078c88ce0dee444b4d2"
+          test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "024abad03b611e7e880c1e4b2dde6775407cfadf"
+          test "$(git hash-object FRIDAY/src/friday/agent/specialist_read_contracts.py)" = "01d692424737228cfd2e6b1dd98558657bc4a7b3"
+          cmp FRIDAY/src/friday/agent/stratex_aggregate_sealed.py Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py
+          test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "ecde124c51e1e01ed55a48b8e90e516110e7dbdd"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "df9d0a0983018402479c7bc0e12ce6d7549a263f"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/daemon_book.py)" = "83128d11b4798bfce7a21cb7351c7ca9c2a7d7a9"
+          test "$(git hash-object FRIDAY/tests/test_stratex_sealed_receipt.py)" = "23bfaa626132f4f0f3e526a8191100f3ea84b0e7"
+          test "$(git hash-object FRIDAY/tests/test_signed_voice_specialist_read.py)" = "a1fe07a467bc47c718601c577542a4b69025e94f"
+          test "$(git -C paired-voice-worker rev-parse HEAD)" = "e2c385ce0ad5f55bcf84d308a79adda6a5428600"
+      - name: Install exact synthetic proof dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
+      - name: Network-isolated receiver, publisher, signed-owner and prior typed read tests
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-voice-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_stratex_sealed_receipt.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_semantic_specialist_ingress.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py

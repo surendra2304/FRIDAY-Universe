@@ -294,8 +294,16 @@ def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, 
     separately verify the response body. Partial evidence needs at least one
     successful known read, never an unrelated or mutating receipt.
     """
-    expected = {"/v1/friday/supervision/stored-aggregate" if cap == _VOICE_AGGREGATE else
-                "/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
+    if cap == _VOICE_AGGREGATE:
+        from friday.api.stratex_aggregate_receipt import verify_cached_stratex_aggregate_witness
+        verified = (meta.get("source_receipt_verified") is True
+                    and meta.get("method") == "LOCAL_READ"
+                    and meta.get("request_attempted") is False
+                    and meta.get("http_receipts") == []
+                    and meta.get("read_endpoints") == ["stratex.sealed_receipt_slot"]
+                    and verify_cached_stratex_aggregate_witness(meta.get("_sealed_receipt_witness")))
+        return verified, verified
+    expected = {"/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
     if cap.peer == "vyralx":
         expected.add("/api/analytics/channel-current")
         if cap.include_latest:
@@ -378,13 +386,16 @@ async def execute_discovered_read_plan(
             confirmed = claimed and complete_receipts
             partial = partial and any_receipt and not confirmed
             if (meta.get("success") is True or meta.get("specialist_result_confirmed") is True or meta.get("partial_evidence") is True) and not (confirmed or partial):
-                result = {**result, "reply": "Stored result unavailable: required GET provenance not verified. No new task was dispatched."}
+                result = {**result, "reply": ("Stored result unavailable: required sealed receipt provenance not verified. No new task was dispatched."
+                                               if caps[ident] == _VOICE_AGGREGATE else
+                                               "Stored result unavailable: required GET provenance not verified. No new task was dispatched.")}
             results[ident] = {
                 "confirmed": confirmed,
                 "partial_evidence": partial,
                 "http_receipts": meta.get("http_receipts", []),
                 "read_endpoints": meta.get("read_endpoints", []),
                 "request_attempted": meta.get("request_attempted") is True,
+                **({"method": "LOCAL_READ", "source_receipt_verified": confirmed} if caps[ident] == _VOICE_AGGREGATE else {}),
                 "automatic_retry": False,
             }
             lines.append(f"**{ident}**: {result['reply']}")

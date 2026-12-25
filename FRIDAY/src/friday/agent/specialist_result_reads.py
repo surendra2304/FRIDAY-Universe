@@ -889,10 +889,13 @@ async def _stratex(client, base, headers):
     return result + " Reconciliation unverified: position identities and ledger-to-wallet match are not established. No order, strategy, or trade action requested."
 
 
-async def _stratex_stored_aggregate(client, base, headers):
-    """A stored daemon aggregate, never an attested balance or live observation."""
-    obj = await _get_json(client, base, "/v1/friday/supervision/stored-aggregate", headers)
-    data = obj.get("data") if isinstance(obj, dict) and obj.get("status") == "SUCCESS" else None
+async def _stratex_stored_aggregate():
+    """Read the dedicated authenticated producer slot, never an HTTP fallback."""
+    from friday.api.stratex_aggregate_receipt import read_cached_stratex_aggregate_with_witness
+    result = read_cached_stratex_aggregate_with_witness()
+    if result is None:
+        raise ReadError("authenticated stored Stratex aggregate receipt unavailable or expired")
+    data, witness = result
     fields = {"schema", "source", "evidence_scope", "total_balance", "total_equity",
               "published_at", "heartbeat_age_seconds", "file_age_seconds", "read_at",
               "observed_at", "observation_status", "daemon_pid", "daemon_pid_match",
@@ -926,11 +929,12 @@ async def _stratex_stored_aggregate(client, base, headers):
             and abs((read_at-published).total_seconds()-data["heartbeat_age_seconds"]) <= 2):
         raise ReadError("stored Stratex publication stale or inconsistent")
     # Never imply currency, current venue observation, profit, or reconciliation.
-    return (f"Stratex's latest stored daemon aggregate reports balance {data['total_balance']:,} "
+    answer = (f"Stratex's latest stored daemon aggregate reports balance {data['total_balance']:,} "
             f"and equity {data['total_equity']:,}, published {published.isoformat()}. "
             "Currency, account scope, demo status, actual balance observation time, "
             "and wallet-ledger reconciliation are unverified. This is not an attested "
             "wallet balance, live venue read, or profit calculation. No new task or trade was dispatched.")
+    return answer, witness
 
 
 async def _forge(client, base, headers):
@@ -1085,8 +1089,26 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     partial = False
     if not allowed or peer not in _ENDPOINTS:
         return {"reply": "The read-only request is ambiguous, sensitive or conflicts with a change request. No task was dispatched.", "metadata": {"success": False, "fast_path": True, "read_only": True, "agent_id": peer, "specialist_result_confirmed": False}}
-    read_endpoint = ("/v1/friday/supervision/stored-aggregate" if peer == "stratex" and stratex_stored_aggregate else
-                     "/v1/friday/health_summary" if peer == "cortex" and cortex_history else _ENDPOINTS[peer])
+    if peer == "stratex" and stratex_stored_aggregate:
+        # Called only by the owner-authorized typed aggregate contract.
+        # No network, fleet credential, legacy status, or verified-wallet fallback.
+        witness = None
+        try:
+            answer, witness = await _stratex_stored_aggregate()
+            confirmed = True
+        except ReadError as exc:
+            answer, confirmed = f"Stored result unavailable: {exc}. No new task was dispatched.", False
+        except Exception as exc:
+            answer, confirmed = f"Stored result unavailable ({type(exc).__name__}). No new task was dispatched.", False
+        return {"reply": answer, "metadata": {
+            "success": confirmed, "fast_path": True, "read_only": True, "agent_id": peer,
+            "specialist_result_confirmed": confirmed, "partial_evidence": False,
+            "read_endpoint": "stratex.sealed_receipt_slot", "read_endpoints": ["stratex.sealed_receipt_slot"],
+            "method": "LOCAL_READ", "source_receipt_verified": confirmed, "request_attempted": False,
+            "_sealed_receipt_witness": witness,
+            "http_receipts": [], "duration_ms": int((time.perf_counter() - started) * 1000),
+            "automatic_retry": False}}
+    read_endpoint = ("/v1/friday/health_summary" if peer == "cortex" and cortex_history else _ENDPOINTS[peer])
     receipts = []
     token = _read_receipts.set((peer, receipts))
     try:
@@ -1118,8 +1140,6 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
                   "stratex": _stratex, "memora": _memora, "forge": _forge, "sentinel": _sentinel, "cortex": _cortex}[peer]
         if peer == "cortex" and cortex_history:
             reader = _cortex_history
-        if peer == "stratex" and stratex_stored_aggregate:
-            reader = _stratex_stored_aggregate
         async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=4.0), trust_env=False, follow_redirects=False) as client:
             attempted = True
             operation = (reader(client, base, headers, query or "FRIDAY deployment runbook") if peer == "memora"

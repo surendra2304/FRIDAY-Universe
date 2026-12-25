@@ -6029,6 +6029,10 @@ async def _require_browser_vision_owner(request: Request) -> None:
 
 app.include_router(create_browser_vision_router(_require_browser_vision_owner))
 
+# Dedicated default-disabled sealed Stratex receipt intake; no public read.
+from friday.api.stratex_aggregate_receipt import create_sealed_stratex_router
+app.include_router(create_sealed_stratex_router())
+
 
 @app.get("/api/screenshot")
 @app.post("/api/screenshot")
