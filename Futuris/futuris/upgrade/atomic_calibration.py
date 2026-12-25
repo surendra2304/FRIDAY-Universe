@@ -20,9 +20,10 @@ MAX_ROWS = 10000
 
 
 def _clean(value):
-    if not isinstance(value, str):
+    if type(value) is not str:
         return None
-    value = value.strip()
+    # NFC-normalize: shadow ids (NFC vs NFD) are one identity.
+    value = unicodedata.normalize("NFC", value).strip()
     if not value or len(value) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
@@ -61,17 +62,19 @@ class AtomicCalibrationStore:
             raise ValueError("cohort and calibrations required")
         # Materialize once (generators included), bounded.
         raw_rows = []
+        too_many = False
         try:
             for raw in calibrations:
                 raw_rows.append(raw)
                 if len(raw_rows) > MAX_ROWS:
-                    raise ValueError("cohort and calibrations required")
-        except ValueError:
-            raise
+                    too_many = True
+                    break
         except (KeyboardInterrupt, SystemExit, GeneratorExit):
             raise
         except BaseException:
             raise ValueError("calibrations required") from None
+        if too_many:
+            raise ValueError("cohort and calibrations required")
         if not raw_rows:
             raise ValueError("cohort and calibrations required")
         rows = []
@@ -127,6 +130,9 @@ class AtomicCalibrationStore:
                     (evaluation_id, row["observation_ref"], float(row["score"])),
                 )
             self._db.commit()
+        except sqlite3.OperationalError:
+            self._db.rollback()
+            raise ValueError("database unavailable") from None
         except BaseException:
             self._db.rollback()
             raise
@@ -146,6 +152,8 @@ class AtomicCalibrationStore:
                 "orphans": orphans}
 
     def observation_refs(self, evaluation_id: int) -> list[str]:
+        if type(evaluation_id) is not int or not 1 <= evaluation_id <= 2**63 - 1:
+            raise ValueError("evaluation_id must be a positive int")
         return [r[0] for r in self._db.execute(
             "SELECT observation_ref FROM calibrations"
             " WHERE evaluation_id = ? ORDER BY id", (evaluation_id,))]
