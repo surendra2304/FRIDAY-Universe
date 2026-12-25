@@ -60,11 +60,11 @@ class LessonPromotionScheduler:
             }
         lesson_id = candidate.get("lesson_id")
         if not isinstance(lesson_id, str) or not lesson_id.strip():
-            raise ValueError("lesson_id must be non-empty")
+            return {"lesson_id": None, "status": "not_promoted", "reason": "invalid_candidate", "source_ids": [], "intended_scope": None, "allowed_readers": [], "visibility_broadened": False, "replayed": False}
         try:
             lesson_id.encode("utf-8")
         except UnicodeEncodeError:
-            raise ValueError("lesson_id must be valid Unicode")
+            return {"lesson_id": None, "status": "not_promoted", "reason": "invalid_candidate", "source_ids": [], "intended_scope": None, "allowed_readers": [], "visibility_broadened": False, "replayed": False}
         lesson_id = lesson_id.strip()
         prior = self._promotions.get(lesson_id)
         if prior is not None:
