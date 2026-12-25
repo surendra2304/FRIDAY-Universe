@@ -24,3 +24,5 @@ New `IntelX/intelx/freshness_receipts.py` — `FreshnessStore`
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8070547078, per Muse 3 verdict 8070491678): attempted monotonic vs attempted/delivered; equal-observed conflict rejected; future bound 2030; consumer/source cleaned bounded no colon/secret. 6/6 direct local. Rebase + rerun owed.
