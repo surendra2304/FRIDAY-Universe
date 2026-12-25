@@ -152,3 +152,37 @@ async def test_scheduler_jobs_direct_trigger():
     refreshed = await scheduler.forecast_refresh_job()
     assert len(refreshed) == 1
     assert refreshed[0].target == "service:checkout:capacity_exceedance_24h"
+
+
+@pytest.mark.asyncio
+async def test_native_scheduler_callback_drain_fences_new_jobs():
+    import asyncio
+    scheduler = ForecastScheduler()
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def synthetic():
+        nonlocal calls
+        calls += 1
+        entered.set()
+        await release.wait()
+
+    scheduler.ingest_job = synthetic
+    scheduler.start()
+    try:
+        # The callable registered with actual APScheduler is exercised here.
+        callback = scheduler.scheduler.get_job("ingest_job").func
+        task = asyncio.create_task(callback())
+        await entered.wait()
+        assert not await scheduler.drain(0.01)
+        assert not task.cancelled()
+        await callback()
+        assert calls == 1
+        release.set()
+        assert await task is None
+        assert await scheduler.drain(1)
+        with pytest.raises(RuntimeError):
+            scheduler.start()
+    finally:
+        release.set()
+        await scheduler.shutdown()

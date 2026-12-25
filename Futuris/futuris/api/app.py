@@ -55,6 +55,7 @@ from futuris.api.routers.webhooks import router as webhooks_router
 from futuris.demo.seed import DemoSeeder
 from futuris.demo.startup_policy import should_seed_demo_on_startup
 from futuris.infra.config import settings
+from futuris.infra.background_role import PassiveRoleBoundary
 from futuris.infra.events import event_emitter
 from futuris.infra.logging import configure_logging, get_logger
 from futuris.infra.metrics import metrics_endpoint
@@ -165,7 +166,8 @@ async def lifespan(_app: FastAPI):
     # The unattended agent loop must actually run: without it nothing refreshes
     # forecasts, sweeps lifecycles or backtests unless a human calls the API.
     scheduler = None
-    if "pytest" not in sys.modules and settings.SCHEDULER_ENABLED:
+    background_enabled = settings.BACKGROUND_ROLE == "legacy"
+    if background_enabled and "pytest" not in sys.modules and settings.SCHEDULER_ENABLED:
         from futuris.infra.scheduler import ForecastScheduler
         from futuris.storage import db as storage_db
 
@@ -189,13 +191,13 @@ async def lifespan(_app: FastAPI):
         globals()["_running_scheduler"] = scheduler
 
     background_tasks: list[asyncio.Task] = []
-    if "pytest" not in sys.modules and settings.SELF_HEALING_ENABLED:
+    if background_enabled and "pytest" not in sys.modules and settings.SELF_HEALING_ENABLED:
         from futuris.infra.self_healing import self_healing_loop
 
         background_tasks.append(
             asyncio.create_task(self_healing_loop(settings.SELF_HEALING_INTERVAL_SECONDS))
         )
-    if "pytest" not in sys.modules:
+    if background_enabled and "pytest" not in sys.modules:
         from futuris.integrations.memora_event_consumer import memora_event_worker
 
         if settings.MEMORA_API_KEY:
@@ -328,6 +330,7 @@ app.add_middleware(
 )
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(PassiveRoleBoundary, role=settings.BACKGROUND_ROLE)
 
 
 # 2. Register Global Error Envelope Handlers

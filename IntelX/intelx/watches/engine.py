@@ -1106,6 +1106,7 @@ class WatchRunner:
         self.domains = domains
         self._task: asyncio.Task | None = None
         self._running = False
+        self._wake = asyncio.Event()
 
     async def _loop(self) -> None:
         enabled = [
@@ -1119,21 +1120,40 @@ class WatchRunner:
         )
         while self._running:
             for watch in enabled:
+                if not self._running:
+                    break
                 try:
                     await self.service.poll_once(watch)
                 except Exception:
                     logger.exception("[WatchRunner] Poll failed for %s", watch.id)
             if self._running:
-                await asyncio.sleep(min(w.poll_interval_seconds for w in enabled))
+                try:
+                    await asyncio.wait_for(
+                        self._wake.wait(),
+                        timeout=min((w.poll_interval_seconds for w in enabled), default=1800),
+                    )
+                except TimeoutError:
+                    pass
 
     async def start(self) -> None:
-        if self._running:
+        if self._running or (self._task is not None and not self._task.done()):
             return
+        self._wake.clear()
         self._running = True
         self._task = asyncio.create_task(self._loop())
 
+    async def drain(self, timeout_seconds: float) -> bool:
+        """Fence new polls; never cancel an in-progress poll on timeout."""
+        self._running = False
+        self._wake.set()
+        if self._task is None:
+            return True
+        done, _ = await asyncio.wait({self._task}, timeout=timeout_seconds)
+        return bool(done) and not self._task.cancelled() and self._task.exception() is None
+
     async def stop(self) -> None:
         self._running = False
+        self._wake.set()
         if self._task:
             self._task.cancel()
             try:

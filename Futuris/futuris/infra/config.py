@@ -31,6 +31,11 @@ class Settings(BaseSettings):
         default=60.0,
         description="Seconds between self-assessment passes.",
     )
+    BACKGROUND_ROLE: Literal["legacy", "passive"] = Field(
+        default="legacy",
+        validation_alias=AliasChoices("FUTURIS_BACKGROUND_ROLE", "BACKGROUND_ROLE"),
+        description="Passive suppresses all autonomous jobs and event acknowledgements; no automatic promotion.",
+    )
     SCHEDULER_ENABLED: bool = Field(
         default=True,
         description="Run the unattended ingestion/refresh/lifecycle scheduler in-process.",

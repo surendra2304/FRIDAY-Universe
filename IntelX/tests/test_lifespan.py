@@ -191,3 +191,27 @@ async def test_lifespan_shutdown_exception_resilience():
 
         # Verify fallback dispose was attempted despite the exception
         assert mock_dispose.call_count >= 1
+
+
+@pytest.mark.asyncio
+async def test_passive_profile_suppresses_every_autonomous_hook():
+    from contextlib import ExitStack
+    config = Settings(
+        BACKGROUND_ROLE="passive", RUN_EMBEDDED_WORKER=True,
+        ENABLE_NEWS_INGESTER=True, ENABLE_AUTONOMOUS_RESEARCH=True,
+        ENABLE_STANDING_WATCHES=True, ENABLE_HEADLINE_WATCH=True,
+        ENABLE_AI_RADAR=True, ENABLE_DEMO_SEEDER=True,
+    )
+    with ExitStack() as stack:
+        stack.enter_context(patch("intelx.app.lifespan.get_settings", return_value=config))
+        hooks = [
+            stack.enter_context(patch(f"intelx.app.lifespan.{name}.start", new_callable=AsyncMock))
+            for name in ("worker_hook", "news_hook", "auto_research_hook", "watch_hook",
+                         "headline_hook", "ai_radar_hook")
+        ]
+        seed = stack.enter_context(patch("intelx.db.demo_seeder.auto_seed_demonstrations_if_empty",
+                                       new_callable=AsyncMock))
+        async with lifespan(FastAPI()):
+            for hook in hooks:
+                hook.assert_not_awaited()
+            seed.assert_not_awaited()

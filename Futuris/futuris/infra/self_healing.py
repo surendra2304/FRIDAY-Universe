@@ -196,6 +196,13 @@ class SelfHealingSupervisor:
         from futuris.api import app as app_module
 
         scheduler = getattr(app_module, "_running_scheduler", None)
+        if settings.BACKGROUND_ROLE == "passive":
+            return SubsystemCheck(
+                name="scheduler",
+                state="unconfigured",
+                detail="passive background role; no unattended jobs are running in this process",
+                evidence_class=EvidenceClass.LIVE.value,
+            )
         if not settings.SCHEDULER_ENABLED:
             return SubsystemCheck(
                 name="scheduler",

@@ -33,6 +33,8 @@ class OrchestrationWorker:
         self._failure_count = 0
         self._active_job_id: str | None = None
         self._active_lock = asyncio.Lock()
+        self._admission = asyncio.Lock()
+        self._draining = False
 
     @property
     def is_running(self) -> bool:
@@ -60,6 +62,12 @@ class OrchestrationWorker:
 
     async def run_once(self, session_factory: Any | None = None) -> bool:
         """Attempt to claim and execute a single research job."""
+        async with self._admission:
+            if self._draining:
+                return False
+            return await self._run_admitted(session_factory)
+
+    async def _run_admitted(self, session_factory: Any | None = None) -> bool:
         factory = session_factory or get_sessionmaker()
 
         # 1. Claim job in its own transaction
@@ -118,20 +126,21 @@ class OrchestrationWorker:
 
     async def drain(self, timeout_seconds: float = 5.0) -> bool:
         """Stop accepting new jobs and wait for the currently executing job to finish."""
+        self._draining = True
         self.stop()
-        if self._active_job_id is None:
-            return True
         try:
             async with asyncio.timeout(timeout_seconds):
-                while self._active_job_id is not None:
-                    await asyncio.sleep(0.1)
-            return True
+                async with self._admission:
+                    return self._active_job_id is None
         except TimeoutError:
             logger.warning(f"Worker drain timed out with active job: {self._active_job_id}")
             return False
 
     async def start(self) -> None:
         """Run the persistent polling loop until cancelled."""
+        if self._admission.locked():
+            raise RuntimeError("Cannot start a worker with an undrained iteration")
+        self._draining = False
         self._running = True
         self._shutdown_event.clear()
         factory = get_sessionmaker()

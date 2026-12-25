@@ -414,6 +414,10 @@ class Settings(BaseSettings):
         default=False,
         description="Seed fake demonstration runs on startup (disabled by default to ensure only genuine research)",
     )
+    BACKGROUND_ROLE: Literal["legacy", "passive"] = Field(
+        default="legacy",
+        description="Passive suppresses all autonomous startup hooks; no automatic promotion.",
+    )
     RUN_EMBEDDED_WORKER: bool | None = Field(
         default=None,
         description="Run the worker inside the API process; defaults on outside production only",

@@ -143,3 +143,40 @@ async def test_worker_drain_and_lifecycle():
     worker.stop()
     await task
     assert not worker.is_running
+
+
+@pytest.mark.asyncio
+async def test_drain_fences_claim_in_flight_before_active_job_visible():
+    """A committed claim is not lost in the drain-before-active-ID window."""
+    from types import SimpleNamespace
+    from contextlib import asynccontextmanager
+    entered, release = asyncio.Event(), asyncio.Event()
+    commits = 0
+    engine = AsyncMock()
+    worker = OrchestrationWorker(engine=engine)
+
+    async def claim(_session):
+        entered.set()
+        await release.wait()
+        return SimpleNamespace(id="synthetic-claim", objective="Synthetic")
+
+    class Session:
+        async def commit(self):
+            nonlocal commits
+            commits += 1
+
+    @asynccontextmanager
+    async def factory():
+        yield Session()
+
+    worker.claim_next_job = claim
+    iteration = asyncio.create_task(worker.run_once(factory))
+    await entered.wait()
+    assert worker.active_job_id is None
+    assert not await worker.drain(timeout_seconds=0.01)
+    release.set()
+    assert await iteration
+    assert await worker.drain(timeout_seconds=1)
+    assert not await worker.run_once(factory)
+    assert commits == 2
+    engine.execute_run.assert_awaited_once()

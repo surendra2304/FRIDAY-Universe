@@ -1,0 +1,45 @@
+name: IntelX and Futuris passive-role isolated review
+on:
+  push:
+    branches: ["dot/intelx-futuris-passive-review-20261225"]
+permissions:
+  contents: read
+jobs:
+  native-boundaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [IntelX, Futuris]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify parent and no other component changed
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          git diff --exit-code HEAD^ HEAD -- . ':!IntelX' ':!Futuris' ':!.github/workflows/intelx-futuris-passive-review.yml'
+      - name: Install native fixture dependencies
+        working-directory: ${{ matrix.agent }}
+        run: |
+          set -euo pipefail
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
+      - name: Execute explicit no-network IntelX native fixtures
+        if: matrix.agent == 'IntelX'
+        working-directory: IntelX
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_background_role_boundary.py tests/test_lifespan.py tests/test_orchestration_worker.py tests/test_standing_watches.py
+      - name: Execute explicit no-network Futuris native fixtures
+        if: matrix.agent == 'Futuris'
+        working-directory: Futuris
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/test_background_role_boundary.py tests/test_scheduler_and_pipeline.py tests/upgrade/test_scheduler.py

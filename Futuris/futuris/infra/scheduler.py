@@ -272,6 +272,8 @@ class ForecastScheduler:
             ),
         ]
         self._in_flight_tasks: set[asyncio.Task] = set()
+        self._admitted_jobs: set[asyncio.Task] = set()
+        self._draining = False
         # TASK-FUT-025: the standalone 30-minute scoring job and a sweep's
         # tail-call scoring pass are two APScheduler job ids calling the
         # same function in one process. Serialise the scoring body so the
@@ -1403,6 +1405,37 @@ class ForecastScheduler:
             logger.warning("stream_risk_pulse_job_failed", error=str(exc))
             return {}
 
+    def _guard_job(self, job):
+        async def admitted():
+            if self._draining:
+                return None
+            task = asyncio.current_task()
+            if task is None:
+                raise RuntimeError("Scheduled job has no task")
+            self._admitted_jobs.add(task)
+            try:
+                return await job()
+            finally:
+                self._admitted_jobs.discard(task)
+        return admitted
+
+    async def drain(self, timeout_seconds: float) -> bool:
+        """Pause admission and wait, without cancellation, for admitted jobs."""
+        self._draining = True
+        if self.scheduler.running:
+            self.scheduler.pause()
+        deadline = asyncio.get_running_loop().time() + timeout_seconds
+        while self._admitted_jobs or self._in_flight_tasks:
+            tasks = set(self._admitted_jobs) | set(self._in_flight_tasks)
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                return False
+            _, pending = await asyncio.wait(tasks, timeout=remaining)
+            if pending:
+                return False
+            await asyncio.sleep(0)
+        return True
+
     def start(self) -> None:
         """Start scheduler with registered recurring jobs.
 
@@ -1413,39 +1446,41 @@ class ForecastScheduler:
         so a trigger delayed by seconds still runs once instead of being
         dropped.
         """
+        if self._draining:
+            raise RuntimeError("A drained scheduler cannot self-promote")
         anchor = datetime.now(UTC)
         self.scheduler.add_job(
-            self.ingest_job,
+            self._guard_job(self.ingest_job),
             "interval",
             minutes=15,
             id="ingest_job",
             start_date=anchor + timedelta(seconds=0),
         )
         self.scheduler.add_job(
-            self.forecast_refresh_job, "interval", minutes=60, id="forecast_refresh_job"
+            self._guard_job(self.forecast_refresh_job), "interval", minutes=60, id="forecast_refresh_job"
         )
         self.scheduler.add_job(
-            self.universe_provider_refresh_job,
+            self._guard_job(self.universe_provider_refresh_job),
             "interval",
             minutes=60,
             id="universe_provider_refresh_job",
         )
         self.scheduler.add_job(
-            self.lifecycle_sweep_job,
+            self._guard_job(self.lifecycle_sweep_job),
             "interval",
             minutes=30,
             id="lifecycle_sweep_job",
             start_date=anchor + timedelta(seconds=60),
         )
         self.scheduler.add_job(
-            self.calibration_sweep_job,
+            self._guard_job(self.calibration_sweep_job),
             "interval",
             minutes=30,
             id="calibration_sweep_job",
             start_date=anchor + timedelta(seconds=120),
         )
         self.scheduler.add_job(
-            self.forecast_scoring_job,
+            self._guard_job(self.forecast_scoring_job),
             "interval",
             minutes=30,
             id="forecast_scoring_job",
@@ -1454,13 +1489,13 @@ class ForecastScheduler:
             coalesce=True,
         )
         self.scheduler.add_job(
-            self.stream_risk_pulse_job,
+            self._guard_job(self.stream_risk_pulse_job),
             "interval",
             minutes=5,
             id="stream_risk_pulse_job",
             start_date=anchor + timedelta(seconds=240),
         )
-        self.scheduler.add_job(self.backtest_nightly_job, "cron", hour=2, id="backtest_nightly_job")
+        self.scheduler.add_job(self._guard_job(self.backtest_nightly_job), "cron", hour=2, id="backtest_nightly_job")
         self.scheduler.start()
         logger.info("scheduler_started")
 

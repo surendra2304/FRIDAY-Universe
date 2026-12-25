@@ -209,6 +209,7 @@ ai_radar_hook = AiRadarHook()
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup, database initialization, and shutdown lifecycle."""
     settings = get_settings()
+    background_enabled = settings.BACKGROUND_ROLE == "legacy"
 
     # 1. Setup structured logging
     setup_logging(level="INFO")
@@ -276,7 +277,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("API keys seeded from settings.")
 
     # 3.6 Seed demonstration research runs if explicitly enabled (default false)
-    if getattr(settings, "ENABLE_DEMO_SEEDER", False):
+    if background_enabled and getattr(settings, "ENABLE_DEMO_SEEDER", False):
         from intelx.db.demo_seeder import auto_seed_demonstrations_if_empty
 
         async with sessionmaker() as session:
@@ -287,30 +288,30 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     run_embedded_worker = settings.RUN_EMBEDDED_WORKER
     if run_embedded_worker is None:
         run_embedded_worker = not settings.is_production()
-    if run_embedded_worker:
+    if background_enabled and run_embedded_worker:
         await worker_hook.start()
 
     # Log the resolved switch on every boot. This makes production's effective
     # configuration observable when a systemd drop-in or EnvironmentFile is
     # expected to enable the cross-domain IntelX feed.
     logger.info("News ingester enabled=%s", settings.ENABLE_NEWS_INGESTER)
-    if settings.ENABLE_NEWS_INGESTER:
+    if background_enabled and settings.ENABLE_NEWS_INGESTER:
         await news_hook.start()
         logger.info("Continuous news ingestion started.")
 
-    if settings.ENABLE_AUTONOMOUS_RESEARCH:
+    if background_enabled and settings.ENABLE_AUTONOMOUS_RESEARCH:
         await auto_research_hook.start()
         logger.info("Autonomous research engine started.")
 
-    if settings.ENABLE_STANDING_WATCHES:
+    if background_enabled and settings.ENABLE_STANDING_WATCHES:
         await watch_hook.start()
         logger.info("IntelX standing watches started.")
 
-    if settings.ENABLE_HEADLINE_WATCH:
+    if background_enabled and settings.ENABLE_HEADLINE_WATCH:
         await headline_hook.start()
         logger.info("IntelX headline watch started.")
 
-    if settings.ENABLE_AI_RADAR:
+    if background_enabled and settings.ENABLE_AI_RADAR:
         await ai_radar_hook.start()
         logger.info("IntelX AI radar started.")
 

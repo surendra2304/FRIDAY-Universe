@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from intelx.api.router import root_api_router
 from intelx.app.lifespan import lifespan
+from intelx.app.background_role import PassiveRoleBoundary
 from intelx.app.middleware import RequestContextMiddleware
 from intelx.core.errors import (
     IntelXError,
@@ -55,4 +56,5 @@ def create_app() -> FastAPI:
     app.include_router(root_api_router)
     app.include_router(web_router)
 
+    app.add_middleware(PassiveRoleBoundary, role=settings.BACKGROUND_ROLE)
     return app

@@ -394,3 +394,39 @@ def test_burst_instant_class_never_loses_slot_to_digest(tmp_path: Path) -> None:
     assert result.alerted_instant == 1
     assert len(result.suppressed_budget) == 1
     assert result.suppressed_budget[0]["title"].startswith("Binance says")
+
+
+def test_watch_drain_waits_for_poll_checkpoint_and_fences_next(tmp_path):
+    from intelx.watches.engine import WatchRunner
+
+    async def scenario():
+        entered, release = asyncio.Event(), asyncio.Event()
+        service = make_service(tmp_path, fixture_fetcher())
+        original = service.poll_once
+        calls = 0
+
+        async def held(watch):
+            nonlocal calls
+            calls += 1
+            entered.set()
+            await release.wait()
+            return await original(fixture_watch(), now=NOW)
+
+        service.poll_once = held
+        runner = WatchRunner(service)
+        await runner.start()
+        await entered.wait()
+        assert not await runner.drain(0.01)
+        assert not runner._task.cancelled()
+        await runner.start()  # must not restart while the old poll is blocked
+        release.set()
+        assert await runner.drain(1)
+        assert calls == 1
+        assert (tmp_path / "outbox.jsonl").is_file()
+        assert (tmp_path / "state.json").is_file()
+        # Recreated service sees the saved checkpoint and suppresses replay.
+        restored = make_service(tmp_path, fixture_fetcher())
+        replay = await restored.poll_once(fixture_watch(), now=NOW)
+        assert not replay.alerted
+
+    asyncio.run(scenario())
