@@ -29,8 +29,12 @@ class FreshnessStore:
     def write(self, *, source: str, observed_at: str, revision: str,
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
+        for v in (source,observed_at,revision,attempted_at):
+            if not isinstance(v,str) or not v.strip():
+                raise ValueError("fields must be non-empty")
+        source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
         self._last_attempted_at = attempted_at
-        if fail:
+        if fail is True:
             return {
                 "status": "write_failed",
                 "source": source,
@@ -56,6 +60,9 @@ class FreshnessStore:
 
     def consume(self, *, consumer: str, delivered_at: str) -> dict:
         """Consumer readback correlated to the stored current item."""
+        if not isinstance(consumer,str) or not consumer.strip() or not isinstance(delivered_at,str) or not delivered_at.strip():
+            raise ValueError("consumer fields must be non-empty")
+        consumer,delivered_at=consumer.strip(),delivered_at.strip()
         if self._current is None:
             return {
                 "status": "missing_evidence",
