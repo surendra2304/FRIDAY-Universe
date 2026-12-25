@@ -25,6 +25,7 @@ Runner = Callable[[dict], Mapping]
 def _digest(content) -> str:
     if isinstance(content, str):
         content = content.encode("utf-8")
+    if isinstance(content,(bytes,bytearray)): content=bytes(content)
     return hashlib.sha256(content).hexdigest()
 
 
