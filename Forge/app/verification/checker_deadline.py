@@ -73,7 +73,7 @@ async def run_checker_with_deadline(checker, *, stage, deadline_seconds):
     except Exception as exc:
         return receipt("error", False, False, "not_required",
                        error=type(exc).__name__ if type(exc).__module__=="builtins" else "checker_failed")
-    if isinstance(result, Mapping):
+    if type(result) is dict:
         try:
             result_map = dict(result.items())
         except Exception:
