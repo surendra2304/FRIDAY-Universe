@@ -59,7 +59,7 @@ def reconcile(decisions: Any, receipts: Any, *, window_start: Any,
     failed: set[tuple[str, str]] = set()
     for record in receipts if isinstance(receipts, list) else []:
         key = _key(record)
-        status = record.get("status") if isinstance(record, dict) else None
+        status = record.get("status").strip().lower() if isinstance(record, dict) and isinstance(record.get("status"),str) else None
         if key is None or key not in eligible:
             continue
         if status == "delivered":
