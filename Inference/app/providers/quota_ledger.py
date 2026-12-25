@@ -362,11 +362,12 @@ class QuotaLedger:
                     "allowed": False, "status_code": 400, "state": "invalid_now",
                     "used": None, "warning": False}
         prov = provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown"
+        model_norm = model.strip() if isinstance(model, str) and model.strip() else "unknown"
         limit = self._daily_limits.get(prov)
         reset_ts = next_reset_ts(when)
         base: dict[str, Any] = {
             "provider": prov,
-            "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
+            "model": model_norm,
             "limit_requests_per_day": limit,
             "warning_fraction": self._warn_fraction,
             "window_reset_utc": _iso_utc(reset_ts),
@@ -384,7 +385,7 @@ class QuotaLedger:
         with self._lock:
             self._prune(when)
             if fp is not None:
-                key = (prov, fp, model or "unknown", pacific_date(when))
+                key = (prov, fp, model_norm, pacific_date(when))
                 bucket = dict(self._daily.get(key) or _new_bucket())
             else:
                 # Fleet view (gateway pre-call check, key not yet chosen):
@@ -393,7 +394,7 @@ class QuotaLedger:
                 # exhausted. No buckets yet means nothing spent.
                 buckets = [
                     dict(b) for (p, _fp, m, d), b in self._daily.items()
-                    if p == prov and m == (model or "unknown") and d == pacific_date(when)
+                    if p == prov and m == model_norm and d == pacific_date(when)
                 ]
                 if not buckets:
                     bucket = _new_bucket()
