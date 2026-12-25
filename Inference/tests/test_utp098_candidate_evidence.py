@@ -173,3 +173,11 @@ def test_m16_identity_bounded_and_fixture_not_echoed():
         minimum_graded_examples=MIN_GRADED)
     assert result.model_id is None
     assert "SECRET-TOKEN" not in " ".join(result.reasons)
+
+
+def test_m16_case_variant_duplicate_revoked():
+    results = evaluate_candidates(
+        [{"model_id": "candidate-a", "fixture_version": "fx-1", "graded_examples": 10, "serve_status": "served"},
+         {"model_id": "Candidate-A", "fixture_version": "fx-1", "graded_examples": 10, "serve_status": "served"}],
+        baseline_fixture_version="fx-1", minimum_graded_examples=5)
+    assert present_for_approval(results) == []
