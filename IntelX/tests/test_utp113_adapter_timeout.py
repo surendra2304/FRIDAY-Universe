@@ -64,3 +64,9 @@ async def test_below_threshold_succeeds_above_typed_timeout():
     assert [r.title for r in result.results] == ["A"]  # matching data
     assert result.errors["slow"] == "typed_timeout:slow:0.05s"
     assert result.per_engine == {"fast": 1, "slow": 0}
+
+
+def test_nan_timeout_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        arxiv_engine(timeout_s=float("nan"))
