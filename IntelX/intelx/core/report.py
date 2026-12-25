@@ -163,11 +163,6 @@ def filter_and_ground_findings(
                 claim_id = str(_get_val(claim, "id", resolved_id) or resolved_id)
                 integrity = integrity_by_claim.get(claim_id)
                 if integrity is not None and integrity.grounding_ok:
-                    if not finding_material_words_supported(finding_text, claim):
-                        saw_inference_only = False
-                        if integrity_reason is None:
-                            integrity_reason = "Citation integrity check failed: finding introduces words absent from the verified claim or quote"
-                        continue
                     valid_supporting_claims.append(claim)
                     valid_supporting_ids.append(claim_id)
                 elif integrity is not None:
@@ -190,8 +185,7 @@ def filter_and_ground_findings(
                 valid_supporting_claims.append(claim)
 
         if valid_supporting_claims and integrity_by_claim is not None:
-            finding_text = f.get("statement") or f.get("conclusion") or ""
-            if isinstance(finding_text, str) and finding_text.strip():
+            if finding_text.strip():
                 polarity_support = [
                     (claim, cid)
                     for claim, cid in zip(valid_supporting_claims, valid_supporting_ids)
@@ -206,15 +200,29 @@ def filter_and_ground_findings(
                 valid_supporting_claims = [claim for claim, _ in polarity_support]
                 valid_supporting_ids = [cid for _, cid in polarity_support]
             finding_numbers = _numeric_assertions(finding_text)
-            supported_numbers = set()
-            for claim in valid_supporting_claims:
-                supported_numbers.update(
-                    _numeric_assertions(_get_val(claim, "text", "")) &
-                    _numeric_assertions(_get_val(claim, "quote", ""))
-                )
-            if valid_supporting_claims and finding_numbers - supported_numbers:
-                integrity_reason = "Citation integrity check failed: finding states numeric values absent from verified claim wording or quote"
-                valid_supporting_claims.clear()
+            if valid_supporting_claims:
+                numeric_support = [
+                    (claim, cid)
+                    for claim, cid in zip(valid_supporting_claims, valid_supporting_ids)
+                    if finding_numbers <= (
+                        _numeric_assertions(_get_val(claim, "text", ""))
+                        & _numeric_assertions(_get_val(claim, "quote", ""))
+                    )
+                ]
+                if not numeric_support:
+                    integrity_reason = "Citation integrity check failed: one verified claim and its quote must support every stated numeric value"
+                valid_supporting_claims = [claim for claim, _ in numeric_support]
+                valid_supporting_ids = [cid for _, cid in numeric_support]
+            if valid_supporting_claims:
+                lexical_support = [
+                    (claim, cid)
+                    for claim, cid in zip(valid_supporting_claims, valid_supporting_ids)
+                    if finding_material_words_supported(finding_text, claim)
+                ]
+                if not lexical_support:
+                    integrity_reason = "Citation integrity check failed: finding introduces words absent from the verified claim or quote"
+                valid_supporting_claims = [claim for claim, _ in lexical_support]
+                valid_supporting_ids = [cid for _, cid in lexical_support]
 
         if valid_supporting_claims:
             if integrity_by_claim is None:

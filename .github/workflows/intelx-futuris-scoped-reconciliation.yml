@@ -28,6 +28,11 @@ jobs:
     defaults:
       run:
         working-directory: Futuris
+    env:
+      # Main requires an explicit Oracle-shaped URL at import; no engine
+      # connects to this placeholder, and pytest-socket denies INET sockets.
+      DATABASE_URL: oracle+oracledb://fixture:fixture@localhost:1521/dummy
+      APP_ENV: testing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0

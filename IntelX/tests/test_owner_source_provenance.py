@@ -63,10 +63,13 @@ class TestStrictSourceEvidence(unittest.TestCase):
         bad=NS(grounding_ok=False,is_inference=False,exists=True,span_verified=False,failures=["bad"])
         cases=[
             ("Revenue was 250 million.",["a"],{"a":a},{"a":good},True,["a"]),
-            ("Revenue reached 250.00 million",["a"],{"a":a},{"a":good},True,["a"]),
+            ("Revenue was 250.00 million",["a"],{"a":a},{"a":good},True,["a"]),
+            # Numeric equality alone cannot verify a changed predicate.
+            ("Revenue reached 250.00 million",["a"],{"a":a},{"a":good},False,[]),
             ("Growth was -5%",["a"],{"a":a},{"a":good},True,["a"]),
             ("250 million and 250 million",["a"],{"a":a},{"a":good},True,["a"]),
-            ("250 million; 1000 users",["a","b"],{"a":a,"b":b},{"a":good,"b":good},True,["a","b"]),
+            ("250 million; 1000 users",["a","b"],{"a":a,"b":b},{"a":good,"b":good},False,[]),
+            ("1000 users",["a","b"],{"a":a,"b":b},{"a":good,"b":good},True,["b"]),
             ("Revenue was 251 million",["a"],{"a":a},{"a":good},False,[]),
             ("Revenue was 250 billion",["a"],{"a":a},{"a":good},False,[]),
             ("Growth was +5 percent.",["a"],{"a":a},{"a":good},False,[]),
