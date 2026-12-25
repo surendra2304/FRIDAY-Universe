@@ -1186,6 +1186,7 @@ jobs:
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           .venv-inference-ci/bin/python -m pytest -q tests/test_mesh_peers_gateway.py tests/test_instant_stream_integrity.py tests/test_inf006_template_ttl_bounds.py tests/test_inf008_failover_drill.py tests/test_catalogue_completion_evidence.py tests/test_speculative_race_drain.py tests/test_speculative_request_isolation.py tests/test_inf_canon_03_vision_capability.py::test_non_vision_selection_unchanged tests/test_ig_inf01_long_context_routing.py::test_ranked_models_without_requirement_match_rel043_ranking
           .venv-inference-ci/bin/python -m pytest -q tests/test_openai_gateway.py
+          .venv-inference-ci/bin/python -m pytest -q tests/test_friday_stream_limits.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
