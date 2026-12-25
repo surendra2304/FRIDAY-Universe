@@ -41,6 +41,18 @@ try{
  await page.getByText("synthetic reply",{exact:true}).waitFor({timeout:12000});
  const chat=calls.filter(x=>x.path==="/api/chat");
  assert.equal(chat.length,1);assert.ok(chat[0].control);assert.ok(chat[0].owner);assert.equal(chat[0].raw,undefined);
+ await page.getByLabel("Write a message to FRIDAY").fill("Quote my last message.");
+ await page.getByRole("button",{name:"Send message"}).click();
+ await page.getByText("Open Unlock history to read saved messages.",{exact:false}).waitFor({timeout:12000});
+ assert.equal(calls.filter(x=>x.path==="/api/chat").length,1);
+ await page.getByLabel("Write a message to FRIDAY").fill("Quote my last message and delete my tasks.");
+ await page.getByRole("button",{name:"Send message"}).click();
+ await page.waitForFunction(()=>document.body.innerText.includes("synthetic reply"));
+ await new Promise(r=>setTimeout(r,200));
+ const compound=calls.filter(x=>x.path==="/api/chat");
+ assert.equal(compound.length,2);
+ assert.equal(compound[1].raw,undefined);
+ assert.ok(compound[1].owner);
  assert.equal(calls.filter(x=>x.path==="/api/control/session").length,2);
  assert.ok(calls.some(x=>x.path==="/api/v1/conversation/history"&&x.raw==="synthetic-explicit"));
  assert.ok(calls.every(x=>x.raw!=="legacy-synthetic"));

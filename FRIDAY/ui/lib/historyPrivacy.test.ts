@@ -38,23 +38,26 @@ try {
   status = 401;
   await assert.rejects(fetchHistory(5),(e:any)=>e.code==="control-key-rejected");
   assert.equal(calls.length,2); // no retry via token or remote override
-  const recall = "Quote my immediately preceding message in this chat exactly. Read-only; do not use web search or create tasks.";
+  const recall = "Quote my immediately preceding message in this chat exactly.";
   status=200;
-  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-auth-required");
-  assert.equal(calls.length,2); // no key or message sent to ?api= foreign origin
+  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-history-read-required");
+  assert.equal(calls.length,2); // no generic chat request or raw elevation
   window.location.search="";
-  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-auth-required");
   await authenticateControlSession("synthetic-owner-key");
-  await sendChat(recall);
+  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-history-read-required");
+  assert.equal(calls.length,2);
+  const composite = "Quote my last message and delete my tasks.";
+  await sendChat(composite);
   assert.equal(calls.length,3);
   assert.equal(calls[2].url,"/api/chat");
-  assert.equal(new Headers(calls[2].init?.headers).get("X-FRIDAY-API-Key"),"synthetic-owner-key");
+  assert.equal(new Headers(calls[2].init?.headers).get("X-FRIDAY-API-Key"),null);
+  assert.ok(new Headers(calls[2].init?.headers).get("X-FRIDAY-Owner-Read-Token"));
   assert.equal(calls[2].init?.redirect,"error");
   assert.equal(calls[2].init?.mode,"same-origin");
   assert.equal(calls[2].init?.cache,"no-store");
   status=401;
-  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-key-rejected");
-  assert.equal(calls.length,4); // no legacy-token retry
+  await assert.rejects(sendChat(composite),(e:any)=>e.code==="control-key-rejected");
+  assert.equal(calls.length,4); // no generic action retry or raw-key fallback
 } finally {
   globalThis.fetch=previousFetch;
   if(previousWindow) Object.defineProperty(globalThis,"window",previousWindow);

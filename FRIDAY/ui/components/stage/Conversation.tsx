@@ -159,6 +159,10 @@ export function Conversation({
       // Authentication failure is explicit; restore the rejected text only
       // if the user hasn’t already typed a newer draft.
       setDraft(current => current.trim() ? current : result.text);
+      if (result.error.code === "control-history-read-required") {
+        appendError("Open Unlock history to read saved messages. Chat does not automatically use full owner authority.");
+        return;
+      }
       if (result.error.code === "control-unavailable") {
         appendError("The owner session is unavailable. Your rejected message remains in the composer if it was empty. Reconnect before sending it.");
         return;

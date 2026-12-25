@@ -11,6 +11,7 @@ export const CONTROL_KEY_STORAGE = "friday_prime_key";
 export type ControlAuthCode =
   | "control-auth-required" // no key in this browser; the gate must ask for one
   | "control-key-rejected" // explicit owner credential was refused
+  | "control-history-read-required" // use explicit private history view, never elevate chat
   | "control-unavailable"; // the backend cannot mint right now (503 / network)
 
 export class ControlAuthError extends Error {

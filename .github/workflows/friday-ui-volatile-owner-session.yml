@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   ui-owner-session:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
@@ -31,3 +31,29 @@ jobs:
           trap 'kill $!' EXIT
           for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/auth-browser.mjs
+      - name: Seal verified static export
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          root=pathlib.Path("out")
+          entries=[]
+          for p in sorted(root.rglob("*")):
+              if p.is_symlink(): raise SystemExit("Unexpected symlink")
+              if p.is_file():
+                  b=p.read_bytes()
+                  entries.append((p.relative_to(root).as_posix(),len(b),hashlib.sha256(b).hexdigest()))
+          assert entries
+          digest=hashlib.sha256(json.dumps(entries,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
+          m={"source_commit":__import__("os").environ["GITHUB_SHA"],"files":entries,"canonical_tree_sha256":digest}
+          pathlib.Path("ui-verified-manifest.json").write_text(json.dumps(m,indent=2)+"\n")
+          with zipfile.ZipFile("ui-verified-export.zip","w",zipfile.ZIP_DEFLATED) as z:
+              for rel,_,_ in entries:z.write(root/rel,rel)
+          print("STATIC_EXPORT files",len(entries),"bytes",sum(i[1] for i in entries),"tree",digest,"archive",hashlib.sha256(pathlib.Path("ui-verified-export.zip").read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friday-ui-volatile-owner-session-verified
+          path: |
+            FRIDAY/ui/ui-verified-export.zip
+            FRIDAY/ui/ui-verified-manifest.json
+          if-no-files-found: error

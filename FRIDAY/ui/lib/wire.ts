@@ -300,33 +300,12 @@ export async function sendChat(message: string, externalSignal?: AbortSignal): P
   externalSignal?.addEventListener("abort", cancel, { once: true });
   const timer = setTimeout(cancel, CHAT_CEILING_MS);
   try {
-    // The backend enforces strict owner-key authorization when exact
-    // retained history is requested. Route likely recall phrases using
-    // the explicit key only on the fixed same-origin chat endpoint. This
-    // is a convenience hint, never the authorization boundary.
-    const key = readStoredControlKey();
-    const recallCandidate = /\b(?:previous|preceding|last|first|earliest|most recent|second|third|older)\s+(?:user\s+)?(?:message|word|question|sentence|turn|phrase)\b|\bwhat\s+did\s+i\s+(?:say|ask|write|send)\s+(?:immediately\s+)?(?:before\s+this|last)\b/i.test(message);
-    if (recallCandidate && typeof window !== "undefined" && apiBase() !== window.location.origin) {
-      throw new ControlAuthError("control-auth-required", "Exact retained history requires the original same-origin FRIDAY chat.");
-    }
-    if (recallCandidate && !key) throw new ControlAuthError("control-auth-required","Exact retained history requires explicit owner verification.");
-    if (recallCandidate && key) {
-      const res = await abortAware(fetch("/api/chat", {
-        method: "POST",
-        body: JSON.stringify({ message }),
-        signal: controller.signal,
-        headers: { "Content-Type": "application/json", "X-FRIDAY-API-Key": key },
-        cache: "no-store",
-        credentials: "same-origin",
-        mode: "same-origin",
-        redirect: "error",
-      }), controller.signal);
-      if (res.status === 401 || res.status === 403) {
-    clearControlSession();
-        throw new ControlAuthError("control-key-rejected", "The owner key is required for exact retained chat history.");
-      }
-      if (!res.ok) await throwForBadResponse(res);
-      return (await res.json()) as ChatReply;
+    // Retained history has a dedicated explicit private GET. The generic
+    // chat endpoint must never receive a raw key inferred from message text.
+    // Recognize only a complete exact-history read to explain the safe path.
+    const wholeHistoryRead = /^(?:please\s+)?(?:quote|repeat|show|read(?:\s+back)?)\s+(?:me\s+)?(?:my\s+|the\s+)?(?:immediately\s+)?(?:previous|preceding|last|first|earliest|most recent|second|third|older)\s+(?:user\s+)?(?:message|word|question|sentence|turn|phrase)(?:\s+(?:in this chat|exactly|verbatim))*[.!?]?$/i.test(message.trim());
+    if (wholeHistoryRead) {
+      throw new ControlAuthError("control-history-read-required", "Use the explicit private history view to read retained messages.");
     }
     return await abortAware(requestJson<ChatReply>(
       "/api/chat",
