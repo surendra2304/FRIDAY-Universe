@@ -185,3 +185,100 @@ def test_m16_surrogate_oversize_identity_and_conflicting_replay():
             pass
         else:
             raise AssertionError("conflicting replay unflagged")
+
+
+def test_m16_sink_reentrancy_no_lost_enqueue_or_ack_resurrection():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        box.enqueue("evt-1", {}, "c")
+        def sink(event):
+            other = DurableOutbox(_path(tmp))
+            other.enqueue("evt-2", {}, "c")
+            return False
+        box.deliver(sink)
+        ids = sorted(e["source_id"] for e in DurableOutbox(_path(tmp)).pending())
+        assert ids == ["evt-1", "evt-2"]
+        def acking_sink(event):
+            other = DurableOutbox(_path(tmp))
+            other.deliver(lambda e: True)
+            return False
+        box.deliver(acking_sink)
+        assert DurableOutbox(_path(tmp)).pending() == []
+
+
+def test_m16_colon_identity_rejected_receipt_unambiguous():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        for args in (("c", {}, "a:b"), ("b:c", {}, "a")):
+            try:
+                box.enqueue(*args)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(args)
+
+
+def test_m16_hostile_ack_and_interrupt_persist_attempt():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        box.enqueue("evt-1", {}, "c")
+        class Hostile:
+            def __eq__(self, other):
+                raise ValueError("SECRET-VALUE")
+        res = box.deliver(lambda e: Hostile())
+        assert res[0]["status"] == "pending" and res[0]["attempts"] == 1
+        def interrupt(event):
+            raise KeyboardInterrupt
+        try:
+            box.deliver(interrupt)
+        except KeyboardInterrupt:
+            pass
+        else:
+            raise AssertionError("interrupt swallowed")
+        assert DurableOutbox(_path(tmp)).pending()[0]["attempts"] == 2
+
+
+def test_m16_payload_validation_bounds():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        deep = cur = {}
+        for _ in range(60):
+            cur["n"] = {}
+            cur = cur["n"]
+        for payload in ({"x": "bad\ud800"}, {1: "x"}, deep, {"x": "y" * 200000}):
+            try:
+                box.enqueue("evt-1", payload, "c")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("bad payload accepted")
+
+
+def test_m16_stored_temporal_bounds_and_trace_reload_and_consumer_binding():
+    import json as _json
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _path(tmp)
+        with open(path, "w") as fh:
+            _json.dump({"events": {"evt-1": {
+                "source_id": "evt-1", "payload": {}, "consumer": "c",
+                "status": "acked", "attempts": 0, "created_at": 10.0,
+                "acked_at": 5.0, "receipt_id": "receipt:c:evt-1"}}}, fh)
+        try:
+            DurableOutbox(path)
+        except OutboxUnavailableError:
+            pass
+        else:
+            raise AssertionError("fabricated ack loaded")
+    with tempfile.TemporaryDirectory() as tmp:
+        a = DurableOutbox(_path(tmp))
+        a.enqueue("evt-1", {}, "consumer-a")
+        b = DurableOutbox(_path(tmp))
+        b.deliver(lambda e: True)
+        assert a.trace()[0]["status"] == "acked"
+        consumer = IdempotentConsumer("consumer-b")
+        try:
+            consumer.accept({"source_id": "evt-1", "consumer": "consumer-a"})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("wrong consumer accepted")
