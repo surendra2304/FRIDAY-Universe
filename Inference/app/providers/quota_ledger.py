@@ -148,11 +148,14 @@ class QuotaLedger:
         # never capped by invention.
         self._daily_limits: dict[str, int] = {"gemini": GEMINI_DAILY_REQUEST_LIMIT}
         for provider, limit in (daily_limits or {}).items():
-            if limit is not None and int(limit) > 0:
-                self._daily_limits[str(provider).lower().strip()] = int(limit)
+            if isinstance(provider, str) and provider.strip() and isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
+                self._daily_limits[provider.lower().strip()] = limit
+        try:
+            warn_ok = warn_fraction is not None and not isinstance(warn_fraction, bool) and isinstance(warn_fraction, (int, float)) and warn_fraction == warn_fraction and abs(float(warn_fraction)) != float("inf")
+        except Exception:
+            warn_ok = False
         self._warn_fraction = (
-            WARN_FRACTION if warn_fraction is None
-            else min(1.0, max(0.0, float(warn_fraction)))
+            min(1.0, max(0.0, float(warn_fraction))) if warn_ok else WARN_FRACTION
         )
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
@@ -256,8 +259,8 @@ class QuotaLedger:
             event = {
                 "ts": when,
                 "date": pacific_date(when),
-                "provider": (provider or "unknown").lower().strip(),
-                "model": model or "unknown",
+                "provider": provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown",
+                "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
                 "key_fp": key_fp if key_fp is not None else key_fingerprint(api_key),
                 "outcome": outcome if outcome in OUTCOMES else "error",
                 "prompt_tokens": prompt_tokens,
@@ -349,13 +352,21 @@ class QuotaLedger:
         no declared limit are always admitted. The reset boundary is the
         next Pacific midnight and is never claimed before it arrives.
         """
-        when = time.time() if now is None else float(now)
-        prov = (provider or "unknown").lower().strip()
+        try:
+            when = time.time() if now is None else float(now)
+            if when != when or abs(when) == float("inf") or when < 0 or when > 4102444800:
+                raise ValueError("invalid now")
+        except Exception:
+            return {"provider": provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown",
+                    "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
+                    "allowed": False, "status_code": 400, "state": "invalid_now",
+                    "used": None, "warning": False}
+        prov = provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown"
         limit = self._daily_limits.get(prov)
         reset_ts = next_reset_ts(when)
         base: dict[str, Any] = {
             "provider": prov,
-            "model": model or "unknown",
+            "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
             "limit_requests_per_day": limit,
             "warning_fraction": self._warn_fraction,
             "window_reset_utc": _iso_utc(reset_ts),
