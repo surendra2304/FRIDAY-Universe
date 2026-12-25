@@ -190,10 +190,17 @@ class OwnerVoiceReader:
         if not isinstance(data, dict) or not isinstance(data.get("metadata"), dict):
             return None
         meta = data["metadata"]
-        if (meta.get("semantic_disposition") != "read"
-                or meta.get("action_authorized") is not False
+        disposition = meta.get("semantic_disposition")
+        if (meta.get("action_authorized") is not False
                 or meta.get("read_only") is not True):
             return _DENIED
+        if disposition != "read":
+            # Bounded, truthful no-result response from the signed read route.
+            # Never relay action-shaped or success-claiming non-read content.
+            if (disposition not in {"clarify", "conversation", "action", "denied", "unavailable"}
+                    or meta.get("success") is not False
+                    or meta.get("agent_results") != {}):
+                return _DENIED
         reply = data.get("reply")
         return reply if isinstance(reply, str) and reply.strip() and len(reply) <= 6000 else None
 
