@@ -4,7 +4,7 @@ import sys
 
 from app.verification.golden_values import (
     extract_golden_pairs,
-    verify_against_reference,
+    GoldenPair, verify_against_reference,
 )
 
 REFERENCE = {"add(2, 3)": 5, "add(10, 20)": 30, "mul(6, 7)": 42}
@@ -54,3 +54,17 @@ def test_mutated_impl_still_fails_and_expectations_unchanged(tmp_path):
     by_call = {o["call"]: o for o in report["outcomes"]}
     assert by_call["add(2, 3)"]["status"] == "accepted"
     assert by_call["add(10, 20)"]["status"] == "flagged"
+
+
+def test_m16_strict_reference_types_and_empty():
+    pair = GoldenPair(file="tests/test_x.py", test_name="test_x",
+                      function="f", call_source="f()", expected_source="True",
+                      expected=True, seg_lineno=1, seg_col=0,
+                      seg_end_lineno=1, seg_end_col=4)
+    out = verify_against_reference([pair], {"f()": 1},
+                                   reference_revision="rev1")
+    assert out["status"] == "flagged"
+    assert verify_against_reference([], {"f()": 1},
+                                    reference_revision="rev1")["status"] == "unresolved"
+    assert verify_against_reference([pair], {"f()": True},
+                                    reference_revision=" ")["status"] == "unresolved"
