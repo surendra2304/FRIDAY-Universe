@@ -383,8 +383,11 @@ def test_review_recheck_rejects_changed_bytes_against_original_receipt(approved_
         lp.verify_factory_review_artifact(result["review_receipt"], expected_receipt_sha256=result["review_receipt_sha256"])
 
 
-@pytest.mark.parametrize("mode", ["source_revoked", "bed_revoked", "grant_changed", "manifest_removed"])
+@pytest.mark.parametrize("mode", ["source_revoked", "bed_revoked", "grant_changed", "manifest_removed",
+                                   "source_permission_replaced", "bed_permission_replaced", "license_replaced"])
 def test_factory_revoked_in_flight_never_issues_review_artifact(approved_factory, mode):
+    import hashlib
+    import json
     from pathlib import Path
     s = approved_factory
     final = Path(s.plan["destination"])
@@ -401,6 +404,15 @@ def test_factory_revoked_in_flight_never_issues_review_artifact(approved_factory
         elif mode == "grant_changed":
             s.row["sha256"] = "0" * 64
             s.save()
+        elif mode == "source_permission_replaced":
+            s.row["permission_reference"] = "replacement owner source permission 456"
+            s.save()
+        elif mode == "bed_permission_replaced":
+            s.row["existing_music_bed"]["permission_reference"] = "replacement owner audio permission 456"
+            s.save()
+        elif mode == "license_replaced":
+            s.row["license_name"] = "public domain"
+            s.save()
         else:
             s.manifest.unlink()
         return str(destination)
@@ -415,3 +427,66 @@ def test_factory_revoked_in_flight_never_issues_review_artifact(approved_factory
     assert not final.with_suffix(".ass").exists()
     assert not final.with_suffix(".review.json").exists()
     assert not list(s.renders.glob(".vyralx-review-*"))
+    if mode in {"source_permission_replaced", "bed_permission_replaced", "license_replaced"}:
+        # The new valid grant is not permanently denied; it requires a new
+        # review render, and its own exact receipt.
+        result = lp.execute_render_plan(s.plan, data_root=s.root)
+        proof = lp.verify_factory_review_artifact(
+            result["review_receipt"], expected_receipt_sha256=result["review_receipt_sha256"])
+        expected_grant = hashlib.sha256(json.dumps(s.row, sort_keys=True,
+            separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+        assert result["approved_grant_sha256"] == proof["grant_sha256"] == expected_grant
+        assert result["review_status"] == "pending_review" and result["publish"] is False
+
+
+
+@pytest.mark.parametrize("phase", ["artifact_hash", "receipt_link", "directory_fsync"])
+def test_factory_grant_changed_at_local_commit_boundary(approved_factory, monkeypatch, phase):
+    """A review grant cannot change between completed render and receipt persistence."""
+    import os
+    import stat
+    from pathlib import Path
+    s = approved_factory
+    final = Path(s.plan["destination"])
+    real_receipt, real_link, real_fsync = lp._file_receipt, os.link, os.fsync
+    changed = False
+
+    def replace_grant():
+        nonlocal changed
+        if not changed:
+            changed = True
+            # Same exact source and bed bytes, valid replacement authorization.
+            s.row["permission_reference"] = "replacement exact approval during commit 789"
+            s.save()
+
+    def hash_then_replace(path):
+        result = real_receipt(path)
+        if phase == "artifact_hash" and Path(path).suffix == ".mp4":
+            replace_grant()
+        return result
+
+    def link_then_replace(source, target, *args, **kwargs):
+        result = real_link(source, target, *args, **kwargs)
+        if phase == "receipt_link" and str(target).endswith(".review.json"):
+            replace_grant()
+        return result
+
+    def fsync_then_replace(fd):
+        result = real_fsync(fd)
+        if phase == "directory_fsync" and stat.S_ISDIR(os.fstat(fd).st_mode):
+            replace_grant()
+        return result
+
+    monkeypatch.setattr(lp, "_file_receipt", hash_then_replace)
+    monkeypatch.setattr(os, "link", link_then_replace)
+    monkeypatch.setattr(os, "fsync", fsync_then_replace)
+    with pytest.raises(lp.LivePathError, match="no review receipt issued"):
+        lp.execute_render_plan(s.plan, data_root=s.root)
+    assert changed
+    assert s.render.call_count == 1
+    s.synth.assert_not_called()
+    for suffix in (".mp4", ".srt", ".ass", ".review.json"):
+        assert not final.with_suffix(suffix).exists()
+    assert not list(s.renders.glob(".vyralx-review-*"))
+    assert s.source.read_bytes() == b"opaque source bytes"
+    assert s.bed.read_bytes() == b"opaque existing music bytes"

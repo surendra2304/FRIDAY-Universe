@@ -781,3 +781,84 @@ def test_paper_fill_replay_requires_exact_existing_receipt_and_readable_ledger(
     assert not append_attempts
     assert "synthetic private read detail" not in caplog.text
     assert path.read_bytes() == before
+
+
+def _atomic_replay_fixture(**changes):
+    fill={"fill_id":"fixture-atomic","symbol":"SYNTHETIC","side":"BUY","quantity":1,
+          "fill_price":100.0,"fill_time":1000.0,"reference_price":100.0,
+          "reference_time":1000.0,"status":"FILLED"}
+    fill.update(changes)
+    return fill
+
+
+def _atomic_replay_worker(path, start, result, price):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once
+    start.wait(10)
+    result.put(record_paper_fill_once(_atomic_replay_fixture(fill_price=price),path=path))
+
+
+def test_concurrent_paper_receipts_have_one_durable_identity(tmp_path):
+    import multiprocessing as mp
+    from paper_engine.paper_fill_reconciliation import read_paper_fills
+    ctx=mp.get_context("spawn")
+    path=str(tmp_path/"paper.jsonl")
+    start=ctx.Event()
+    result=ctx.Queue()
+    prices=[100.0,100.0,100.0,101.0,101.0,101.0]
+    workers=[ctx.Process(target=_atomic_replay_worker,args=(path,start,result,price)) for price in prices]
+    try:
+        for worker in workers:worker.start()
+        start.set()
+        receipts=[result.get(timeout=15) for _ in workers]
+        for worker in workers:
+            worker.join(10)
+            assert worker.exitcode==0
+        rows=read_paper_fills(path)
+        assert len(rows)==1
+        winners=[r for r in receipts if r is not None]
+        assert len(winners)==3
+        assert all(r==rows[0] for r in winners)
+        assert receipts.count(None)==3
+    finally:
+        for worker in workers:
+            if worker.is_alive():worker.terminate()
+            worker.join(5)
+
+
+def test_corrupt_existing_paper_ledger_cannot_attest_replay_or_new_fill(tmp_path, caplog):
+    from paper_engine import paper_fill_reconciliation as module
+    path=tmp_path/"paper.jsonl"
+    f=_atomic_replay_fixture()
+    assert module.record_paper_fill_once(f,path=str(path))
+    with path.open("ab") as h:h.write(b'{"fill_id":"fixture-hidden"')
+    before=path.read_bytes()
+    for candidate in (f, _atomic_replay_fixture(fill_id="fixture-hidden"),
+                      _atomic_replay_fixture(fill_id="fixture-new")):
+        assert module.record_paper_fill_once(candidate,path=str(path)) is None
+        assert path.read_bytes()==before
+    assert "PAPER FILL LEDGER READ FAILED" in caplog.text
+
+
+@pytest.mark.parametrize("changes",[
+    {"paper_only":False},{"status":"CANCELLED"},{"fill_id":True},{"fill_id":" bad "},
+    {"fill_id":None,"fill_time":None},{"fill_price":float("nan")},
+    {"reference_price":float("inf")},{"nested":{"bad":float("inf")}},
+])
+def test_paper_writer_never_relabels_or_persists_invalid_receipt(tmp_path,changes):
+    from paper_engine import paper_fill_reconciliation as module
+    path=tmp_path/"paper.jsonl"
+    candidate=_atomic_replay_fixture(**changes)
+    assert module.record_paper_fill_once(candidate,path=str(path)) is None
+    assert not path.exists()
+    with pytest.raises((ValueError,TypeError)):
+        module.append_paper_fill(candidate,path=str(path))
+    assert not path.exists()
+
+
+def test_paper_writer_lock_failure_never_falls_back_to_append(tmp_path,monkeypatch):
+    from paper_engine import paper_fill_reconciliation as module
+    path=tmp_path/"paper.jsonl"
+    monkeypatch.setattr(module,"locked_path",lambda *a: (_ for _ in ()).throw(OSError("fixture lock failure")))
+    monkeypatch.setattr(module,"append_paper_fill",lambda *a,**k: pytest.fail("unlocked append"))
+    assert module.record_paper_fill_once(_atomic_replay_fixture(),path=str(path)) is None
+    assert not path.exists()

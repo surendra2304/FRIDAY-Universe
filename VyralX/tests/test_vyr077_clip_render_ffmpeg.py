@@ -95,6 +95,7 @@ def test_real_approved_review_render_with_separate_configured_roots(tmp_path, mo
     assert proof["status"] == "pending_review"
     assert proof["quality_verified"] is False and proof["published"] is False
     assert result["artifact"]["sha256"] == sha256(output)
+    assert proof["grant_sha256"] == result["approved_grant_sha256"]
     assert not list(renders.glob(".vyralx-review-*"))
 
     probe = json.loads(subprocess.check_output(
@@ -347,7 +348,7 @@ def test_factory_verify_receipt_requires_stable_receipt_identity(tmp_path, monke
     root.mkdir()
     monkeypatch.setattr(lp, "get_settings", lambda: SimpleNamespace(render_dir=root))
     receipt = root / "clip.review.json"
-    data = {"version": 1, "status": "pending_review",
+    data = {"version": 2, "grant_sha256": "a" * 64, "status": "pending_review",
             "published": False, "quality_verified": False}
     for key, extension in (("artifact", ".mp4"), ("subtitle_srt", ".srt"), ("subtitle_ass", ".ass")):
         payload = root / ("clip" + extension)
@@ -357,6 +358,14 @@ def test_factory_verify_receipt_requires_stable_receipt_identity(tmp_path, monke
     receipt.write_bytes(raw)
     expected = hashlib.sha256(raw).hexdigest()
     assert lp.verify_factory_review_artifact(receipt, expected_receipt_sha256=expected)["status"] == "pending_review"
+    legacy = dict(data)
+    legacy["version"] = 1
+    legacy.pop("grant_sha256")
+    old_bytes = json.dumps(legacy, sort_keys=True).encode()
+    receipt.write_bytes(old_bytes)
+    with pytest.raises(lp.LivePathError, match="unavailable or changed"):
+        lp.verify_factory_review_artifact(receipt, expected_receipt_sha256=hashlib.sha256(old_bytes).hexdigest())
+    receipt.write_bytes(raw)
     initial = receipt.stat()
     real_identity = youtube._render_identity
     mutated = False

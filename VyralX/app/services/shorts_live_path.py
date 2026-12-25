@@ -34,7 +34,7 @@ import os
 import stat
 import tempfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from app.config import get_settings
 from app.services import captions, renderer, shorts_factory, shorts_generator
@@ -91,7 +91,12 @@ def _approved_factory_pair(source_path: str | Path, tone: str, settings):
         if not _receipt_valid(receipt) or not isinstance(bed, dict) or not _receipt_valid(bed):
             return None
         bed_path = _local_file(Path(settings.media_dir), bed["file_path"])
-        return source, receipt["sha256"], bed_path, bed["sha256"]
+        # Exact grant metadata matters even when the approved byte streams
+        # stay identical (permission references and licence obligations may change).
+        grant_sha256 = hashlib.sha256(json.dumps(
+            receipt, sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        return source, receipt["sha256"], bed_path, bed["sha256"], grant_sha256
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
@@ -302,7 +307,10 @@ def _file_receipt(path: Path) -> dict[str, Any]:
     return {"sha256": digest, "bytes": identity[2]}
 
 
-def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, render_root: Path) -> None:
+def _commit_review_files(
+    staged: tuple[Path, ...], final: tuple[Path, ...], *, render_root: Path,
+    validate_grant: Callable[[], None] | None = None,
+) -> None:
     """No-clobber installation with the review receipt linked last.
 
     Failed attempts remove only links this attempt created, preserving
@@ -331,6 +339,10 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
             os.close(directory)
             directory = child
         for source, target in zip(staged, final):
+            # The review receipt is last. A valid grant at render completion
+            # is not continuing authority during later hash/fsync work.
+            if target == final[-1] and validate_grant is not None:
+                validate_grant()
             with _open_parent_nofollow(source) as source_dir:
                 original = os.stat(source.name, dir_fd=source_dir, follow_symlinks=False)
                 if not stat.S_ISREG(original.st_mode):
@@ -346,6 +358,11 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
             if (actual.st_dev, actual.st_ino) != (named.st_dev, named.st_ino):
                 raise ValueError("review destination directory changed")
         os.fsync(directory)
+        if validate_grant is not None:
+            # Recheck after persistence while attempt-owned rollback is still
+            # possible. This proves only the observed review boundary, not
+            # continuing authorization or publication approval.
+            validate_grant()
     except BaseException:
         for name, device, inode in reversed(installed):
             try:
@@ -354,6 +371,10 @@ def _commit_review_files(staged: tuple[Path, ...], final: tuple[Path, ...], *, r
                     os.unlink(name, dir_fd=directory)
             except OSError:
                 pass
+        try:
+            os.fsync(directory)
+        except OSError:
+            pass
         raise
     finally:
         os.close(directory)
@@ -394,7 +415,10 @@ def verify_factory_review_artifact(
                 raise ValueError("receipt bytes changed")
             data = json.loads(raw)
         if (
-            not isinstance(data, dict) or data.get("version") != 1
+            not isinstance(data, dict) or data.get("version") != 2
+            or not isinstance(data.get("grant_sha256"), str)
+            or len(data["grant_sha256"]) != 64
+            or any(ch not in "0123456789abcdef" for ch in data["grant_sha256"])
             or data.get("status") != "pending_review"
             or data.get("published") is not False or data.get("quality_verified") is not False
         ):
@@ -407,6 +431,7 @@ def verify_factory_review_artifact(
             if _file_receipt(payload) != data.get(key):
                 raise ValueError("review artifact changed")
         return {"status": "pending_review", "artifact": data["artifact"],
+                "grant_sha256": data["grant_sha256"],
                 "quality_verified": False, "published": False}
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
         raise LivePathError("review receipt or local artifact bytes are unavailable or changed") from exc
@@ -453,7 +478,7 @@ def execute_render_plan(
     pair = _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings)
     if pair is None or plan.get("bgm_path") != str(pair[2]):
         raise LivePathError("source and existing music require exact owner-authorized local export")
-    source, source_digest, bed, bed_digest = pair
+    source, source_digest, bed, bed_digest, grant_digest = pair
     render_root = Path(settings.render_dir).resolve()
     destination, subtitle_file, ass_file, receipt_file = _review_paths(plan, render_root)
     # Verify both byte streams before any rendering or output work. Stage
@@ -487,17 +512,20 @@ def execute_render_plan(
                     raise ValueError("renderer returned a different artifact")
                 # A review render may take minutes. Do not issue a receipt if
                 # the owner revoked or replaced the exact source/bed grant meanwhile.
-                if _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings) != pair:
-                    raise ValueError("owner-approved source or music authorization changed during render")
+                def validate_grant():
+                    if _approved_factory_pair(plan.get("source_path"), plan.get("bgm_tone"), settings) != pair:
+                        raise ValueError("owner-approved source or music authorization changed during local review")
+                validate_grant()
                 artifact = _file_receipt(staged_video)
                 receipt = {
-                    "version": 1,
+                    "version": 2,
                     "status": "pending_review",
                     "artifact": artifact,
                     "subtitle_srt": _file_receipt(staged_srt),
                     "subtitle_ass": _file_receipt(staged_ass),
                     "source_sha256": source_digest,
                     "music_sha256": bed_digest,
+                    "grant_sha256": grant_digest,
                     "quality_verified": False,
                     "published": False,
                 }
@@ -510,7 +538,7 @@ def execute_render_plan(
                 _commit_review_files(
                     (staged_srt, staged_ass, staged_video, staged_receipt),
                     (subtitle_file, ass_file, destination, receipt_file),
-                    render_root=render_root,
+                    render_root=render_root, validate_grant=validate_grant,
                 )
     except (OSError, ValueError, RuntimeError, TypeError) as exc:
         raise LivePathError("authorized local export failed; no review receipt issued") from exc
@@ -528,6 +556,7 @@ def execute_render_plan(
         "bgm_path": bgm_path,
         "approved_source_sha256": source_digest,
         "approved_music_sha256": bed_digest,
+        "approved_grant_sha256": grant_digest,
         "bgm_fallback": plan.get("bgm_fallback"),
         "duplicated_cues_removed": plan.get("duplicated_cues_removed", 0),
         "publish": False,
