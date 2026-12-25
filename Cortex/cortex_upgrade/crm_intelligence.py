@@ -50,6 +50,10 @@ class SubscriptionStore:
     def subscribe(self, tenant_id: str, topics) -> None:
         if type(tenant_id) is not str or len(tenant_id) > 512:
             raise CrmIntelligenceRejected("tenant_id invalid")
+        try:
+            tenant_id.encode("utf-8")
+        except UnicodeEncodeError:
+            raise CrmIntelligenceRejected("tenant_id invalid") from None
         tenant = tenant_id.strip()
         if not tenant:
             raise CrmIntelligenceRejected("tenant_id is required")
@@ -62,7 +66,7 @@ class SubscriptionStore:
         except Exception:
             raise CrmIntelligenceRejected(
                 "topics must be a collection of topic strings")
-        if any(not isinstance(t, str) or not t.strip() for t in topic_list):
+        if len(topic_list) > 1000 or any(type(t) is not str or not t.strip() or len(t) > 512 for t in topic_list):
             raise CrmIntelligenceRejected(
                 "every topic must be a non-empty string")
         cleaned = frozenset(t.strip() for t in topic_list)
@@ -112,6 +116,13 @@ class CrmIntelligenceIntake:
             raise CrmIntelligenceRejected("payload must be a mapping")
         if payload is not None and len(repr(payload)) > 100000:
             raise CrmIntelligenceRejected("payload too large")
+        if payload is not None:
+            try:
+                repr(payload).encode("utf-8")
+            except UnicodeEncodeError:
+                raise CrmIntelligenceRejected("payload invalid") from None
+            if re.search(r"(secret|token|password|api[ _.-]?key)", repr(payload), re.I):
+                raise CrmIntelligenceRejected("payload invalid")
         def _s(v):
             if type(v) is not str or len(v) > 512:
                 return ""
@@ -119,7 +130,7 @@ class CrmIntelligenceIntake:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 return ""
-            if re.search(r"(secret|token|password|api[ _.-]?key)", unicodedata.normalize("NFKC", v), re.I):
+            if re.search(r"(secret|token|password|api[ _.-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t)", unicodedata.normalize("NFKC", v).translate(str.maketrans({"Е":"E","е":"e","А":"A","а":"a","О":"O","о":"o"})), re.I):
                 return ""
             return v.strip()
         event_id = _s(raw.get("event_id"))
@@ -143,7 +154,7 @@ class CrmIntelligenceIntake:
             )
         try:
             _dt = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
-            if _dt.tzinfo is None or "T" not in observed_at or _dt.year > 2027:
+            if _dt.tzinfo is None or "T" not in observed_at or _dt.year > 2027 or _dt.year < 2020:
                 raise ValueError
         except ValueError:
             raise CrmIntelligenceRejected(
@@ -171,7 +182,8 @@ class CrmIntelligenceIntake:
             key = (tenant_id, item.event_id)
             existing = self._receipts.get(key)
             if existing is not None:
-                if existing.topic != item.topic or existing.source != item.source:
+                _prior = next((i for i in self._inboxes.get(tenant_id, []) if i.event_id == item.event_id), None)
+                if existing.topic != item.topic or existing.source != item.source or existing.observed_at != item.observed_at or (_prior is not None and dict(_prior.payload) != dict(item.payload)):
                     raise CrmIntelligenceRejected("conflicting replay")
                 receipts.append(existing)
                 continue
@@ -195,5 +207,9 @@ class CrmIntelligenceIntake:
     def receipt_count(self, tenant_id: str) -> int:
         if type(tenant_id) is not str or len(tenant_id) > 512:
             raise CrmIntelligenceRejected("tenant_id invalid")
+        try:
+            tenant_id.encode("utf-8")
+        except UnicodeEncodeError:
+            raise CrmIntelligenceRejected("tenant_id invalid") from None
         tenant = tenant_id.strip()
         return sum(1 for (t, _event) in self._receipts if t == tenant)
