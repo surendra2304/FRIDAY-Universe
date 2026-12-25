@@ -56,3 +56,9 @@ def test_reopen_same_fixture_labels_stay_redacted():
     assert denied["dispatched"] is False
     assert denied["reason"] == "missing_binding:service_name"
     assert reopened.memory == {"fixture-key": "fixture-value"}
+
+
+def test_m16_padded_binding():
+    from memora_upgrade.fixture_identity import FixtureMemoryDispatcher
+    d=FixtureMemoryDispatcher({"service_name":"svc","identity_label":"id","binding_version":"1"})
+    assert d.dispatch(presented_binding={"service_name":" svc ","identity_label":"id","binding_version":"1"},memory_key="k",memory_value=1)["dispatched"]
