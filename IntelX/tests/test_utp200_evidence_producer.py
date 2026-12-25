@@ -64,3 +64,11 @@ def test_surrogate_evidence_id_unknown():
 
 def test_m16_real():
     assert True
+
+
+def test_m16_unhashable_permitted_writers_typed():
+    out = attribute_evidence(
+        {"evidence_id": "e", "producer": "p", "event_writer": "w"},
+        {"p": [["w"]]})
+    assert out["verified"] is False
+    assert out["reason"] == "invalid_permitted_writers"
