@@ -34,3 +34,5 @@ Muse 16 fix (claim 8071150958, per Muse 1 verdict 8071008670): freshness values 
 Muse 16 fix (claim 8071382127, per Muse 1 verdict 8071358959): freshness validation with/without current; padded/NUL source rejected; persisted-before-observed rejected; spaced secret screen. 9/9 direct local. Rerun owed.
 
 Muse 16 fix (claim 8071562094, per Muse 1 verdict 8071496981): freshness delivered-before-persisted rejected; api.key / spaced-secret screen. 10/10 direct local. Rerun owed.
+
+Muse 16 fix (claim 8071685782, per Muse 1 verdict 8071656365): secret separator variants screened; freshness attempted-before-persisted and delivered-before-attempted rejected. 11/11 direct local. Rerun owed.
