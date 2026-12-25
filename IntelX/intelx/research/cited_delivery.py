@@ -15,6 +15,29 @@ import time
 from dataclasses import dataclass, field
 
 
+
+def _safe_payload(v, depth=0):
+    if depth > 4:
+        return None
+    if v is None or type(v) in (bool, int, float):
+        return v
+    if type(v) is str:
+        return v[:4096] if _encodable(v) else None
+    if type(v) is list:
+        return [_safe_payload(x, depth+1) for x in v[:100]]
+    if type(v) is dict:
+        return {k[:512]: _safe_payload(val, depth+1) for k, val in list(v.items())[:100] if type(k) is str and _encodable(k)}
+    return None
+
+def _encodable(v):
+    try:
+        v.encode("utf-8"); return True
+    except UnicodeEncodeError:
+        return False
+
+def _safe_copy(v):
+    return _safe_payload(v)
+
 @dataclass
 class CitedResearchRouter:
     subscriptions: dict = field(default_factory=dict)  # consumer -> set(topics)
@@ -85,11 +108,11 @@ class CitedResearchRouter:
         delivery = {"event_id": event_id, "topic": topic, "source": source,
                     "observed_at": observed, "correlation_id": correlation,
                     "verified": True,
-                    "payload": copy.deepcopy(event.get("payload"))}
+                    "payload": _safe_payload(event.get("payload"))}
         delivered = []
         for consumer, topics in self.subscriptions.items():
             if topic in topics:
-                self._sinks.setdefault(consumer, []).append(copy.deepcopy(delivery))
+                self._sinks.setdefault(consumer, []).append(_safe_copy(delivery))
                 delivered.append(consumer)
         return {"accepted": True, "duplicate": False, "verified": True,
                 "delivered_to": sorted(delivered)}
@@ -103,11 +126,11 @@ class CitedResearchRouter:
         items = self._sinks.get(consumer, [])
         if topic is not None:
             items = [i for i in items if i["topic"] == topic]
-        return copy.deepcopy(items)
+        return _safe_copy(items)
 
     def trace(self, consumer):
         """All subscribed observations for a consumer, in delivery order."""
         return self.retrieve(consumer)
 
     def unverified(self):
-        return copy.deepcopy(self._unverified)
+        return _safe_copy(self._unverified)
