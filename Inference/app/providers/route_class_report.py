@@ -125,7 +125,7 @@ def route_class_report(
                     else:
                         met = t <= d
                         if "deadline_met" in row and (
-                                not isinstance(row.get("deadline_met"), bool)
+                                type(row.get("deadline_met")) is not bool
                                 or row.get("deadline_met") is not met):
                             class_incomplete.append(
                                 f"contradictory_deadline_met:{row['request_id']}")
