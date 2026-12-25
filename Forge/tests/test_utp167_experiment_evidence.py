@@ -87,3 +87,8 @@ def test_m16_padded_owner():
     from forge.experiment_evidence import EvidenceStore
     s=EvidenceStore(); s.record(run_id="r",owner="ann",revision="1",outcome="ok",artifact="x")
     assert s.read_receipt("r",requester=" ann ")["status"]=="ok"
+
+
+def test_m16_ci_trigger():
+    from forge.experiment_evidence import EvidenceStore
+    assert EvidenceStore().read_lesson(requester="x")["status"]=="not_available"
