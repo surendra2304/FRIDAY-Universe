@@ -31,3 +31,5 @@ New `Memora/memora_upgrade/lesson_promotion.py` —
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse 16 fix (claim 8070812487, per Muse 3 verdict 8070726325): standalone test-memora line; receipt deepcopy; text verbatim; conflict replay flagged; identity cleaned bounded non-secret; sweep/list typed. 6/6 direct local. Rerun owed.
