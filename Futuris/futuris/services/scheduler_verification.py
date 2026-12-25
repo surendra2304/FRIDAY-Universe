@@ -24,7 +24,7 @@ class WindowReceipt:
 
 
 def _valid_id(value) -> str:
-    if not isinstance(value, str) or not value.strip():
+    if type(value) is not str or not value.strip() or len(value) > 512:
         raise ValueError("ids must be non-blank strings")
     cleaned = value.strip()
     try:
@@ -58,16 +58,26 @@ def verify_scheduler_and_scoring(
     evidence_class: str = "synthetic",
 ) -> dict[str, Any]:
     expected = _id_list(expected_window_ids, "expected_window_ids")
+    if not expected:
+        raise ValueError("expected_window_ids must not be empty")
+    if type(evidence_class) is not str or not evidence_class.strip() or len(evidence_class) > 512:
+        raise ValueError("evidence_class invalid")
+    try:
+        evidence_class.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("evidence_class invalid") from None
     if receipts is None or isinstance(receipts, (str, bytes)):
         raise ValueError("receipts must be a collection")
     try:
         receipt_list = list(receipts)
     except TypeError:
         raise ValueError("receipts must be a collection")
-    if not isinstance(outcomes, Mapping):
+    if type(outcomes) is not dict:
         raise ValueError("outcomes must be a mapping")
     clean_outcomes = {}
     for key, value in outcomes.items():
+        if _valid_id(key) in clean_outcomes:
+            raise ValueError("duplicate outcome key")
         cleaned = _valid_id(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("outcomes must be finite numbers")
@@ -93,7 +103,11 @@ def verify_scheduler_and_scoring(
     cohort_window = None
     cohort_ids: list[str] = []
     unscored_no_outcome: list[str] = []
-    for window_id in sorted(expected):
+    import re as _re
+    def _chron(w):
+        m = _re.findall(r"\d+", w)
+        return tuple(int(x) for x in m) if m else (0,)
+    for window_id in sorted(expected, key=_chron):
         forecast_ids = by_window.get(window_id) or ()
         with_outcome = [f for f in forecast_ids if f in clean_outcomes]
         if with_outcome:
@@ -107,7 +121,7 @@ def verify_scheduler_and_scoring(
             "expected": expected,
             "present": present,
             "missing": missing,
-            "distinct_receipts": len(by_window),
+            "distinct_receipts": len([w for w in expected if by_window.get(w)]),
         },
         "scoring_persistence": {
             "cohort_window_id": cohort_window,
