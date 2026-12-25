@@ -45,3 +45,12 @@ def test_nan_deadline_invalid():
     async def ok(): return {"passed": True}
     out = asyncio.run(run_checker_with_deadline(ok, stage="x", deadline_seconds=float("nan")))
     assert out["passed"] is False
+
+
+def test_m16_hung_timeout_status():
+    import asyncio
+    async def hung():
+        await asyncio.sleep(1)
+    out = asyncio.run(run_checker_with_deadline(hung, stage="s", deadline_seconds=0.01))
+    assert out["status"] == "timeout" and out["passed"] is False
+    assert battery_verdict("x")["verified"] is False
