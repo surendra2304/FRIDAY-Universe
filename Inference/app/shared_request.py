@@ -23,19 +23,36 @@ class SharedRequest:
         self.provider_invocations = 0
         self.cancellations = 0
 
+    def _valid(self, caller):
+        if not isinstance(caller, str) or not caller.strip() or caller != caller.strip():
+            return None
+        try:
+            caller.encode('utf-8')
+        except UnicodeEncodeError:
+            return None
+        return caller
+
     def join(self, caller: str):
-        self._callers.add(caller.strip()) if isinstance(caller,str) and caller.strip() else None
+        c = self._valid(caller)
+        if c is not None and not self._cancelled and self._result is None:
+            self._callers.add(c)
 
     def cancel(self, caller: str) -> dict:
-        self._callers.discard(caller.strip()) if isinstance(caller,str) else None
-        if not self._callers and self._result is None:
-            self._cancelled = True
-            self.cancellations += 1
+        c = self._valid(caller)
+        if c is not None and c in self._callers:
+            self._callers.discard(c)
+            if not self._callers and self._result is None and not self._cancelled:
+                self._cancelled = True
+                self.cancellations += 1
         return {"cancelled_caller": caller,
                 "remaining": sorted(self._callers),
                 "request_cancelled": self._cancelled}
 
     def complete(self) -> dict:
+        if self._result is not None:
+            return {"status": "completed",
+                    "delivered_to": sorted(self._callers),
+                    "result": self._result, "cached": True}
         if self._cancelled:
             return {"status": "cancelled", "delivered_to": [],
                     "cached": False}
