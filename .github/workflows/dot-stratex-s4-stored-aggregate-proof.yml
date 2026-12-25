@@ -1,0 +1,73 @@
+name: Stratex S4 exact-live-base aggregate and demo read proof
+on:
+  push:
+    branches:
+      - 'dot/stratex-s4-stored-aggregate-proof-20261225'
+permissions:
+  contents: read
+jobs:
+  native-stored-aggregate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact reviewed bytes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "a9b7961527cf7d046633ab44e1adee1f1b2d1fee"
+          test "$(git hash-object Stratex/api/friday_supervision.py)" = "c782a802c4390208bada2bdb2e919b0bddceb609"
+          test "$(git hash-object Stratex/api/stored_aggregate.py)" = "df9d0a0983018402479c7bc0e12ce6d7549a263f"
+          test "$(git hash-object Stratex/api/demo_snapshot.py)" = "2a9f4c0cebbcc19164816b00a15c8c4226b9a8db"
+          test "$(git hash-object Stratex/demo_risk_evidence.py)" = "1b41cbbd068db67977d7682b438213818269c0b6"
+          test "$(git hash-object Stratex/tests/test_s4_stored_aggregate_read_only.py)" = "6c829f322af1c18ab7505d688d5c6f4ffd79eda9"
+          test "$(git rev-parse 7a602beec1eebfa4dede4a8bf856396aa232e6e0:Stratex/api/friday_supervision.py)" = "e685784032150a8689f0dfc07e6420b584750c6b"
+      - name: Install isolated proof dependencies
+        working-directory: Stratex
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio fastapi pytest-socket
+      - name: Native authenticated route tests, no network or secrets
+        working-directory: Stratex
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_s4_stored_aggregate_read_only.py tests/test_s4_demo_snapshot_read_only.py
+      - name: Seal four-file forward and exact live rollback archive
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib, subprocess, json, hashlib, zipfile
+          base='7a602beec1eebfa4dede4a8bf856396aa232e6e0'
+          out=pathlib.Path('s4-stored-aggregate-package')
+          out.mkdir()
+          paths=('api/friday_supervision.py','api/stored_aggregate.py','api/demo_snapshot.py','demo_risk_evidence.py')
+          old=subprocess.check_output(['git','show',base+':Stratex/api/friday_supervision.py'])
+          assert hashlib.sha256(old).hexdigest()=='1a5e65a5bf8ede0ccc32cee6a49cb73a5b7ebc8f81780681b9d1ec75aa0d654a'
+          for p in paths[1:]:
+              assert subprocess.run(['git','cat-file','-e',base+':Stratex/'+p],capture_output=True).returncode!=0
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          def seal(name, files):
+              entries=[]
+              with zipfile.ZipFile(out/name,'w',zipfile.ZIP_DEFLATED) as z:
+                  for p,b in sorted(files.items()):
+                      info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0))
+                      info.compress_type=zipfile.ZIP_DEFLATED
+                      info.external_attr=0o644<<16
+                      z.writestr(info,b)
+                      entries.append({'path':p,'bytes':len(b),'sha256':sha(b)})
+              return {'sha256':sha((out/name).read_bytes()),'files':entries}
+          forward={p:(pathlib.Path('Stratex')/p).read_bytes() for p in paths}
+          manifest={'schema':'s4-api-code-only-forward-rollback.v1','source_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'live_base_commit':base,'deployment_scope':'Stratex API only; no daemon changes','forward':seal('candidate.zip',forward),'rollback':seal('rollback.zip',{'api/friday_supervision.py':old}),'rollback_remove_only':list(paths[1:]),'precondition':'Exact old supervision hash and absent new paths; drain and rollback verified before API-only restart'}
+          (out/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
+          print(json.dumps(manifest,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: s4-stored-aggregate-forward-rollback
+          path: s4-stored-aggregate-package/
+          if-no-files-found: error

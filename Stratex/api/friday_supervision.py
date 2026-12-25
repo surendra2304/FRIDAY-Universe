@@ -841,6 +841,20 @@ def get_supervision_status():
     }), 200
 
 
+@friday_supervision_bp.route("/v1/friday/supervision/stored-aggregate", methods=["GET"])
+@require_api_scope(scope=SCOPE_FRIDAY, is_control=False)
+def get_stored_aggregate():
+    """Read fresh stored publication only; never invoke engine or wallet methods."""
+    from api.stored_aggregate import StoredAggregateUnavailable, read_stored_aggregate
+
+    headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+    try:
+        data = read_stored_aggregate()
+    except StoredAggregateUnavailable as exc:
+        return jsonify({"status": "UNAVAILABLE", "reason": str(exc), "data": None}), 503, headers
+    return jsonify({"status": "SUCCESS", "data": data}), 200, headers
+
+
 @friday_supervision_bp.route("/v1/friday/supervision/demo-snapshot", methods=["GET"])
 @require_api_scope(scope=SCOPE_FRIDAY, is_control=False)
 def get_demo_snapshot():
