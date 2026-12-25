@@ -80,3 +80,9 @@ def test_m16_draft_finding_validation():
     out2 = DraftFinding.model_validate({"statement": "x", "confidence": 0.9,
                                         "claim_ids": ["a", " a ", "a"]})
     assert out2.claim_ids == ["a"]
+
+
+def test_m16_claim_ids_bare_string():
+    from intelx.agents.synthesizer import _normalize_claim_ids
+    assert _normalize_claim_ids("abc") == ["abc"]
+    assert _normalize_claim_ids([" a ", "a", 1]) == ["a"]
