@@ -117,3 +117,13 @@ async def test_virtual_manifest_entry_never_substitutes_for_a_file():
         "no file exists on disk" in reason
         for reason in report.repair_rejections.values()
     )
+
+
+def test_m16_indeterminate_and_manifest_types():
+    import inspect
+    from app.execution import completeness
+    src = inspect.getsource(completeness)
+    assert "not self.indeterminate" in src
+    assert 'isinstance(parsed.get("files"), list)' in src
+    assert completeness._normalize(123) == ""
+    assert completeness._normalize("a/b.py") == "a/b.py"
