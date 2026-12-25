@@ -1,0 +1,42 @@
+name: Futuris S6 live-preimage private read proof
+on:
+  push:
+    branches: ['dot/futuris-s6-live-preimage-read-proof-20261225']
+permissions:
+  contents: read
+jobs:
+  read-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact overlay and live source identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git hash-object Futuris/futuris/api/routers/friday.py)" = "144f5abd45a851eeb5e243cef301b16f8fbebd6f"
+          test "$(git hash-object Futuris/futuris/infra/config.py)" = "7a484220558545545c4c3e10048e5f5a0460d883"
+          test "$(git hash-object Futuris/futuris/services/forecast_tracker.py)" = "1d4fdabbf805821c54bd9f034389afa4275312a0"
+          test "$(git hash-object Futuris/futuris/api/routers/latest_forecast.py)" = "8fa769e907a93b3d8c186a9fe3ba5f8b964b323a"
+          test "$(git hash-object Futuris/futuris/storage/models.py)" = "27ef6ad42695f43e3b201720cd708d5ce352eed9"
+          test "$(git hash-object Futuris/futuris/storage/db.py)" = "64b3147f96a557c47307d1e7801d58e2f864517a"
+          test "$(git hash-object Futuris/futuris/core/enums.py)" = "a3e70fbf790d5a2619b6357cc54868c6aa34b666"
+          test "$(git hash-object Futuris/futuris/api/app.py)" = "a856033b577d6545b4752d058ae810889e103d43"
+          test "$(git hash-object Futuris/requirements.txt)" = "97c0e2704ff56fe5bc205525180fe22ba8bb1570"
+          test "$(git hash-object Futuris/pyproject.toml)" = "0048698c012d63007fa2f9d36d1bb1b17ecc56d8"
+      - name: Install native isolated fixture dependencies
+        working-directory: Futuris
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest pytest-asyncio pytest-socket aiosqlite
+      - name: Test actual mounted stored-only route against fixture store, no network
+        working-directory: Futuris
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q tests/api/test_latest_forecast_read.py
