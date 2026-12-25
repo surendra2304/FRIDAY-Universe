@@ -20,7 +20,8 @@ class ProceduralLessonRegistry:
         for lesson in self._lessons:
             if lesson.get("task") != task:
                 continue
-            if scope not in (lesson.get("approved_scopes") or []):
+            scopes=lesson.get("approved_scopes")
+            if not isinstance(scopes,(list,tuple,set)) or scope not in scopes:
                 return {"status": "denied", "lesson": None,
                         "citation": None, "action": None}
             citation = (f"{lesson['lesson_id']} v{lesson['version']}")
