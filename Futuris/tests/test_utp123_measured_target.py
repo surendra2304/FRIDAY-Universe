@@ -41,3 +41,34 @@ def test_unavailable_not_generated_as_real():
     assert result["status"] == "unavailable"
     assert result["measured"] is False
     assert result["observations"] == []
+
+
+def test_m16_zero_observations_not_measured():
+    reg = MeasuredTargetRegistry()
+    for obs in ([], None):
+        result = reg.register(target_id="t0", source="fixture-feed",
+                              cadence="daily", units="count",
+                              coverage="2026-12", observations=obs)
+        assert result["measured"] is False
+        assert result["status"] != "registered"
+
+
+def test_m16_provenance_validated_and_target_bounded():
+    reg = MeasuredTargetRegistry()
+    result = reg.register(target_id="t1", source="SECRET-TOKEN-VALUE-123456",
+                          cadence="daily", units="count",
+                          coverage="2026-12", observations=[1])
+    assert result["measured"] is False
+    result = reg.register(target_id="x" * 1000000, source="fixture-feed",
+                          cadence="daily", units="count",
+                          coverage="2026-12", observations=[1])
+    assert result["measured"] is False
+    assert result["target_id"] is None
+
+
+def test_m16_negative_observation_rejected():
+    reg = MeasuredTargetRegistry()
+    result = reg.register(target_id="t2", source="fixture-feed",
+                          cadence="daily", units="count",
+                          coverage="2026-12", observations=[-1])
+    assert result["measured"] is False
