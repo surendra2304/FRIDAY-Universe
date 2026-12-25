@@ -47,3 +47,11 @@ def test_m16_blank_caller():
     from app.shared_request import SharedRequest
     r=SharedRequest(lambda: 1); r.join("  "); r.join("ann")
     assert r.complete()["delivered_to"]==["ann"]
+
+
+def test_m16_none_result_idempotent():
+    calls = []
+    req = SharedRequest(lambda: calls.append(1))
+    req.join("a")
+    req.complete(); req.complete()
+    assert len(calls) == 1
