@@ -245,3 +245,8 @@ def test_m16_consume_lowercase_delivered():
 def test_m16_parse_lowercase_timestamp():
     store, _ = _seeded()
     assert store.freshness()["source_observed_at"].islower()
+
+
+def test_m16_parse_exact_timestamp():
+    store, _ = _seeded()
+    assert store.freshness()["source_observed_at"] == store.freshness()["source_observed_at"].strip()
