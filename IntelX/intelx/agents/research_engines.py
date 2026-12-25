@@ -31,6 +31,7 @@ call inside the existing loop, not a service.
 """
 
 from __future__ import annotations
+import math
 
 import asyncio
 import logging
@@ -73,9 +74,15 @@ def _normalise_url(url: str) -> str:
 
 
 def _validate_timeout(timeout_s: float) -> float:
-    if timeout_s <= 0:
-        raise ValueError("timeout_s must be positive")
-    return timeout_s
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)):
+        raise ValueError("timeout_s must be finite positive")
+    try:
+        value = float(timeout_s)
+    except OverflowError:
+        raise ValueError("timeout_s must be finite positive")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("timeout_s must be finite positive")
+    return value
 
 
 def _clean(text: str | None, limit: int = 500) -> str:
