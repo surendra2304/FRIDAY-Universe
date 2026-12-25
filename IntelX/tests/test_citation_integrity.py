@@ -275,6 +275,9 @@ def test_label_unbacked_findings():
     ("Acme profit was 250 million dollars.", False),
     ("Acme revenue and profit were 250 million dollars.", False),
     ("Acme revenue was 250 million dollars and acquired a rival.", False),
+    ("Acme AI revenue was 250 million dollars.", False),
+    ("Acme revenue was 250 million dollars లాభం.", False),
+    ("Acme revenues were 250 million dollars.", True),
     ("", False),
 ])
 def test_finding_cannot_launder_new_material_words_through_valid_citation(statement, expected):
