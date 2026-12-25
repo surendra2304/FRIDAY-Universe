@@ -144,3 +144,32 @@ def test_m16_forged_evidence_not_presented():
     assert present_for_approval([forged]) == []
     assert evaluate_candidates("x", baseline_fixture_version="v1",
                                minimum_graded_examples=1) == []
+
+
+def test_m16_forged_record_not_presented():
+    forged = CandidateEvidence(
+        model_id="candidate-x", fixture_version="fx-OTHER",
+        graded_examples=0, serve_status="served",
+        qualified=True, eligible_for_approval=True, reasons=())
+    assert present_for_approval([forged]) == []
+
+
+def test_m16_conflicting_duplicate_revokes_first():
+    good = {"model_id": "candidate-a", "fixture_version": BASELINE,
+            "graded_examples": MIN_GRADED, "serve_status": "served"}
+    bad = dict(good, serve_status="failed")
+    results = evaluate_candidates(
+        [good, bad], baseline_fixture_version=BASELINE,
+        minimum_graded_examples=MIN_GRADED)
+    assert present_for_approval(results) == []
+    assert all(not r.eligible_for_approval for r in results)
+
+
+def test_m16_identity_bounded_and_fixture_not_echoed():
+    result = evaluate_candidate(
+        {"model_id": "x" * 1000000, "fixture_version": "SECRET-TOKEN",
+         "graded_examples": MIN_GRADED, "serve_status": "served"},
+        baseline_fixture_version=BASELINE,
+        minimum_graded_examples=MIN_GRADED)
+    assert result.model_id is None
+    assert "SECRET-TOKEN" not in " ".join(result.reasons)
