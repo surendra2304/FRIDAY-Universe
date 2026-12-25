@@ -146,3 +146,7 @@ def test_m16_hostile_origin_bounded_and_assurance():
     from sentinel.core.health.readiness import HealthReport
     rep = HealthReport(True, {"db": False}, 0, security_assurance="verified")
     assert rep.ok is False and rep.security_assurance == "not_claimed"
+
+
+def test_m16_padded_dependency_name_invalid():
+    assert dependency_report({" db ": True})["invalid"]["state"] == "unavailable"
