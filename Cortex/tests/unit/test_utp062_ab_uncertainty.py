@@ -147,3 +147,11 @@ def test_experiment_separated_control_better_wins_as_control():
     assert result.winning_variant == "control"
     assert result.difference_ci[1] < 0
     assert result.recommended_action == "Revert to control, discard treatment"
+
+
+def test_m16_junk_params_no_winner():
+    fw = ABTestFramework()
+    out = fw.calculate_significance({"conversions": 0, "visitors": 5}, {"conversions": 5, "visitors": 5}, min_sample_size=0, significance_threshold=0.9)
+    assert out.decision != "winner"
+    out2 = fw.sequential_test("t", [], alpha=0.9)
+    assert out2.decision != "winner"
