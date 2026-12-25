@@ -70,3 +70,10 @@ def test_m16_catalogue_frozen_and_validated():
                    {"version": "v", "tiers": {"bogus": set()}}):
         with pytest.raises(ValueError):
             VerifiedCatalogue(**kwargs)
+
+
+def test_m16_huge_latency_typed():
+    import pytest
+    router = AdaptiveRouter(ProviderHealth())
+    with pytest.raises(ValueError):
+        router.record(ENDPOINTS[0], True, 10**400)
