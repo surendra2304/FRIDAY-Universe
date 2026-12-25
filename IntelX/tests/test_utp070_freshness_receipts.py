@@ -215,3 +215,8 @@ def test_m16_lowercase_consumer():
         pass
     else:
         raise AssertionError("uppercase consumer accepted")
+
+
+def test_m16_freshness_lowercase_state():
+    store, _ = _seeded()
+    assert store.freshness()["record"]["source"].islower()
