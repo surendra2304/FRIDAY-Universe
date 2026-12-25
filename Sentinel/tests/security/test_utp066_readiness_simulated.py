@@ -135,3 +135,14 @@ def test_m16_strict_ok_empty_and_simulated_variants():
     assert finding_evidence_class({"evidence_origin": "observed", "status": "verified",
                                    "data_source": "demo_dataset"}) == "simulated"
     assert "SECRET" not in str(dependency_report({"db": False}, reasons={"db": "SECRET-VALUE"}))
+
+
+def test_m16_hostile_origin_bounded_and_assurance():
+    class Bad(str):
+        def __str__(self):
+            raise ValueError("SECRET-VALUE")
+    assert finding_evidence_class({"evidence_origin": Bad("observed"), "status": "verified"}) == "recorded_unverified"
+    assert finding_counts([{"evidence_origin": "mock", "status": "verified"}])["simulated"] == 1
+    from sentinel.core.health.readiness import HealthReport
+    rep = HealthReport(True, {"db": False}, 0, security_assurance="verified")
+    assert rep.ok is False and rep.security_assurance == "not_claimed"
