@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -356,9 +357,56 @@ _VOICE_AGGREGATE_EXCLUDED_ACTION = re.compile(
 # independently prevent a mistaken model selection from exposing amounts
 # on unrelated signed utterances; the model still decides meaning.
 _VOICE_AGGREGATE_EVIDENCE = re.compile(
-    r"\b(?:balance|equity|aggregate|headline|cash|funds|amount|total)\b|"
-    r"బ్యాలెన్స్|బాలన్స్|బ్యాలన్స్|ఈక్విటీ|మొత్తం|డబ్బు|నిధులు", re.I,
+    r"\b(?:balance|equity|aggregate|cash|funds)\b|"
+    r"బ్యాలెన్స్|బాలన్స్|బ్యాలన్స్|ఈక్విటీ|డబ్బు|నిధులు", re.I,
 )
+
+
+# Native/script-mixed privacy and no-call denials for the private read
+# surface. They identify sensitive categories only, never select a tool.
+_VOICE_NATIVE_PRIVACY_VETO = re.compile(
+    r"పాస్[\u200c\u200d\s-]*వర్డ్|పాస్వర్డ్|పాస్‌వర్డ్|రహస్య|క్రెడెన్షియల్|"
+    r"ఏపీ[\u200c\u200d\s-]*ఐ\s*కీ|ఏపీఐ\s*కీ|ప్రైవేట్\s*కీ|"
+    r"యాక్సెస్\s*టోకెన్|సీక్రెట్|టోకెన్|"
+    r"కాల్\s*(?:చేయకు|చేయవద్దు|చేయొద్దు|చేయకండి)|"
+    r"పిలవ(?:కు|వద్దు|కండి)|సంప్రదించ(?:కు|వద్దు|కండి)|"
+    r"టూల్\s*(?:వాడకు|వాడవద్దు|వాడొద్దు|వాడకండి)|"
+    r"\b(?:call|contact|invoke|tool)\s+(?:cheyaku|cheyyaku|cheyoddu|"
+    r"cheyyoddu|cheyakandi|vaddu|vaadaku)\b",
+    re.I,
+)
+
+
+def _voice_ambiguous_aggregate_scope(screen: str, *, demo: bool = False) -> bool:
+    """Reject compound or residual uncertain scopes; one aggregate only."""
+    body = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", screen, flags=re.I)
+    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:]\s*", "", body, flags=re.I).strip()
+    # A balance/equity pair is the same single receipt, not two operations.
+    # This only removes a recognized evidence conjunction for the safety
+    # screen; it neither executes nor rewrites the signed/model utterance.
+    category = (r"(?:(?:wallet\s+)?balance|(?:open\s+)?positions?(?:\s+count)?|"
+                r"బ్యాలెన్స్|వాలెట్\s*బ్యాలెన్స్|పొజిషన్లు|పొజిషన్స్)" if demo else
+                r"(?:balance|equity|బ్యాలెన్స్|బ్యాలన్స్|ఈక్విటీ)")
+    body = re.sub(category + r"\s+(?:and|మరియు)\s+" + category,
+                  "aggregate", body, flags=re.I)
+    return bool(re.search(r"[;:]|[.!?]\s*\S|,|\b(?:and|or|then|also|but)\b|"
+                          r"మరియు|తర్వాత|తరువాత|కూడా|ఇంకా", body, re.I))
+
+
+def _voice_scope_screen_text(request: str) -> str:
+    """Normalize only the independent safety screen, not the signed utterance."""
+    normalized = unicodedata.normalize("NFKC", request)
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+
+
+def signed_voice_native_privacy_veto(request: Any) -> bool:
+    """Refuse privacy/no-call instructions before invoking a planner."""
+    if not isinstance(request, str):
+        return False
+    screen = _voice_scope_screen_text(request)
+    return any(pattern.search(screen) is not None for pattern in (
+        _VOICE_NATIVE_PRIVACY_VETO, readers._NO_CALL, readers._SECRET_INTENT, readers._SECRET_LITERAL,
+    ))
 
 
 def _signed_stratex_read_veto(request: Any) -> bool:
@@ -366,11 +414,13 @@ def _signed_stratex_read_veto(request: Any) -> bool:
     if not isinstance(request, str) or not 1 <= len(request) <= 6000:
         return True
     from friday.security.scrubber import redact_secrets
-    if redact_secrets(request) != request or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I):
+    screen = _voice_scope_screen_text(request)
+    if (redact_secrets(request) != request or redact_secrets(screen) != screen
+            or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", screen, re.I)):
         return True
-    return any(pattern.search(request) is not None for pattern in (
+    return any(pattern.search(screen) is not None for pattern in (
         readers._WRITE_TERMS, readers._SECRET_INTENT, readers._SECRET_LITERAL,
-        readers._NO_CALL, _VOICE_AGGREGATE_EXCLUDED_ACTION,
+        readers._NO_CALL, _VOICE_AGGREGATE_EXCLUDED_ACTION, _VOICE_NATIVE_PRIVACY_VETO,
     ))
 
 
@@ -398,14 +448,17 @@ def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
         return True
     if _signed_stratex_read_veto(request):
         return False
+    screen = _voice_scope_screen_text(request)
     if demo:
         # Do not silently convert an unqualified or unsupported venue question
         # to the single explicitly scoped demo snapshot when the model errs.
-        return bool(re.search(r"\b(?:demo|paper)\b|డెమో|పేపర్", request, re.I)
+        return bool(re.search(r"\b(?:demo|paper)\b|డెమో|పేపర్", screen, re.I)
                     and not re.search(r"\b(?:live|real|profit|pnl|p&l|equity|available|"
-                                      r"all accounts|all venues)\b|లైవ్|లాభం|నష్టం", request, re.I))
-    return (_TEXT_AGGREGATE_EXCLUDED_SCOPE.search(request) is None
-            and _VOICE_AGGREGATE_EVIDENCE.search(request) is not None)
+                                      r"all accounts|all venues)\b|లైవ్|లాభం|నష్టం", screen, re.I)
+                    and not _voice_ambiguous_aggregate_scope(screen, demo=True))
+    return (_TEXT_AGGREGATE_EXCLUDED_SCOPE.search(screen) is None
+            and _VOICE_AGGREGATE_EVIDENCE.search(screen) is not None
+            and not _voice_ambiguous_aggregate_scope(screen))
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:

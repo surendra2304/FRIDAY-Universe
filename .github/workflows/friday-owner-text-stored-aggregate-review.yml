@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 5
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: cc5c2f1eee26dbb9a2d50386792f3c550a6ed6f4
@@ -29,7 +29,7 @@ jobs:
       - name: Verify exact current API ancestry and worker scope
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "7eaa82fda7ec3eb277589c06fc6fddf3c6649c5d"
+          test "$(git rev-parse HEAD^)" = "74a60ed4130764963dec43d37af476deac53b208"
           git merge-base --is-ancestor 6ee12735e1f04682de1c4ff58eb2a3c4381385df HEAD
           test "$(git -C paired-live-worker rev-parse HEAD)" = "cc5c2f1eee26dbb9a2d50386792f3c550a6ed6f4"
           test "$(git -C paired-previous-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
