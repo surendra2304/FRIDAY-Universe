@@ -102,3 +102,8 @@ def test_m16_credential_path_rejected():
 def test_m16_bool_timestamp_rejected():
     r = format_source_receipt({"source_url": "https://example.com/x", "timestamp": True})
     assert r["complete"] is False
+
+
+def test_m16_credential_host_rejected():
+    out = format_source_receipt({"source_url": "https://token.example.com/a", "timestamp": "2026-12-25T00:00:00+00:00"})
+    assert out["accepted"] is False
