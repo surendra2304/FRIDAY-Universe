@@ -52,3 +52,9 @@ def test_m16_huge_threshold_and_lag_typed():
     with pytest.raises(ValueError):
         ClockHealth(stall_threshold_ms=10**400)
     assert ClockHealth(stall_threshold_ms=100).record(10**400)["invalid_count"] == 1
+
+
+def test_m16_process_alive_bool_only():
+    import pytest
+    with pytest.raises(ValueError):
+        ClockHealth(stall_threshold_ms=1).status(process_alive="false")
