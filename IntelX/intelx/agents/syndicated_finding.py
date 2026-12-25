@@ -34,11 +34,11 @@ class SyndicatedDelivery:
             copy = {
                 "copy_id": copy_id,
                 "tenant": tenant,
-                "finding_id": finding["finding_id"],
+                "finding_id": finding["finding_id"].strip(),
                 "upstream_id": finding.get("upstream_id"),
                 "persisted_id": finding.get("persisted_id"),
                 "topic": topic,
-                "provenance": finding.get("provenance"),
+                "provenance": finding["provenance"].strip(),
             }
             self._copies.setdefault(copy_id, copy)
             delivered.append(dict(self._copies[copy_id]))
@@ -68,4 +68,3 @@ class SyndicatedDelivery:
         return [dict(r) for (t, _), r in sorted(self._acks.items())
                 if t == tenant]
 
-# m16_guard
