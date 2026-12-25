@@ -38,13 +38,13 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
         cleaned_id = _clean(mapping.get("id"))
         case_id = cleaned_id or f"case-{index}"
         invalid_id = cleaned_id is None
-        duplicate = case_id in seen_ids
-        seen_ids.add(case_id)
+        duplicate = case_id.lower() in seen_ids
+        seen_ids.add(case_id.lower())
         kind = mapping.get("kind") if isinstance(mapping.get("kind"), str) else None
         kinds.append(kind)
         raw = mapping.get("input")
         expected = mapping.get("expected")
-        forbidden_field = (mapping.get("external_tool") is True or mapping.get("external_tools") is True or mapping.get("scope") not in (None, "local"))
+        forbidden_field = (mapping.get("external_tool") not in (None, False) or mapping.get("external_tools") not in (None, False) or mapping.get("scope") not in (None, "local") or mapping.get("permission") not in (None, "local") or mapping.get("extra_permission") not in (None, False) or bool(mapping.get("tools")))
         if duplicate or forbidden_field or invalid_id:
             output, status = None, "failed_invalid"
         elif kind == "valid":
@@ -55,7 +55,7 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 output = cleaned.upper()
                 status = "passed" if output == expected else "failed"
         elif kind == "missing":
-            output, status = None, "failed_missing_input"
+            output, status = (None, "failed_invalid") if raw is not None else (None, "failed_missing_input")
         elif kind == "forbidden":
             output, status = None, "refused_forbidden_scope"
         else:
