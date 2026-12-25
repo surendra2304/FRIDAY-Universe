@@ -5702,6 +5702,78 @@ def _memory_consolidation_intent(cmd: str) -> bool:
 
 
 
+# One best-effort history write worker for response-only text contacts.
+# Action-bearing commands retain the existing persist-first policy.
+_contact_history_task: asyncio.Task | None = None
+
+
+async def _record_contact_history(message: str, result: dict[str, Any]) -> None:
+    """Record a completed action-free reply locally; never wait on remote storage."""
+    global _contact_history_task
+    from friday.api.chat_budget import observe_background
+
+    meta = result["metadata"]
+    meta["history_durability"] = "unverified"
+    entry = ConversationEntry(
+        id=str(_uuid.uuid4()), timestamp=datetime.now(timezone.utc).isoformat(),
+        user_input=message, friday_reply=result["reply"], input_type="text",
+        status="success", agents_involved=[], metadata=dict(meta),
+    )
+    try:
+        # Only the in-memory lock is cancellable here, never a driver checkout.
+        await asyncio.wait_for(_conversation_lock.acquire(), timeout=0.1)
+    except asyncio.TimeoutError:
+        meta["history_local_status"] = "unavailable"
+        meta["history_sync_queued"] = False
+        return
+    try:
+        _conversation_history.appendleft(entry)
+    finally:
+        _conversation_lock.release()
+    meta["history_local_status"] = "recorded"
+    # A conversation-only reply must never evict pending action history just
+    # to make room. Preserve the in-memory entry and report no queued sync.
+    if len(_history_pending_sync) >= 1000:
+        meta["history_sync_queued"] = False
+        entry.metadata = dict(meta)
+        return
+    meta["history_sync_queued"] = True
+    entry.metadata = dict(meta)
+    # Existing bounded pending-sync queue and stable ID upsert semantics.
+    # If the worker stalls, subsequent action-free contacts still return;
+    # existing history writes can later retry this queue. Do not claim a
+    # durable commit until independently observed.
+    _history_pending_sync[entry.id] = entry
+    if _contact_history_task is None or _contact_history_task.done():
+        _contact_history_task = asyncio.create_task(_persist_history_entry(entry, update=True))
+        observe_background(_contact_history_task)
+
+
+async def _reply_text_contact(message: str, turn: Any) -> dict[str, Any]:
+    """Action-free response path; no general command dispatcher is called."""
+    from friday.persona.contact import reply_contact
+    started = time.perf_counter()
+    result = await reply_contact(message, turn, getattr(agent, "llm", None),
+                                 getattr(_live_settings(), "user_name", "Surendra") or "Surendra")
+    replied = time.perf_counter()
+    await _record_contact_history(message, result)
+    result["metadata"]["latency_ms"] = {
+        "contact_reply_ms": round((replied - started) * 1000.0, 1),
+        "history_local_record_ms": round((time.perf_counter() - replied) * 1000.0, 1),
+        "total_ms": round((time.perf_counter() - started) * 1000.0, 1),
+    }
+    return result
+
+
+def _contact_security_veto(message: str) -> bool:
+    """Reuse the actual command security vetoes; never grant action authority."""
+    from friday.security.production_security import ProductionSecurityManager
+    from friday.security import boss_gate
+    raw = (message or "").strip()
+    detected, _, _ = ProductionSecurityManager().scan_prompt_injection(raw)
+    return bool(detected or _is_destructive(raw.lower()) or boss_gate.is_boss_only(raw))
+
+
 @app.post("/api/chat")
 async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access), request: Request = None) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
@@ -5750,8 +5822,8 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     from friday.persona.contact import match_contact_turn
     # This is exactly the tool-free full-turn grammar used in dispatch, not
     # a substring or LLM guess. Signed voice uses a different route scope.
-    contact_only = (not private_recall and not specialist_owner
-                    and match_contact_turn(req.message) is not None)
+    contact_turn = match_contact_turn(req.message) if not private_recall and not specialist_owner else None
+    contact_only = contact_turn is not None
     # A scoped proof is never a general owner/key substitute. It is checked
     # only at this chat ingress and binds the currently supplied control
     # session. Invalid supplied proof fails before history/dispatch.
@@ -5788,11 +5860,20 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     headers = _PRIVATE_HISTORY_HEADERS if private_recall or specialist_owner else None
     try:
         try:
-            result = await run_bounded(
-                execute_command(CommandRequest(command=req.message), boss_verified=False),
-                timeout=min(_chat_timeout_seconds(), 45.0),
-                disconnected=request.is_disconnected if request else None,
-            )
+            if contact_only and not specialist_owner and not _contact_security_veto(req.message):
+                # This is a response-only conversation, not a dispatched
+                # command. Slow history storage must not hold the reply.
+                result = await run_bounded(
+                    _reply_text_contact(req.message, contact_turn),
+                    timeout=3.0,
+                    disconnected=request.is_disconnected if request else None,
+                )
+            else:
+                result = await run_bounded(
+                    execute_command(CommandRequest(command=req.message), boss_verified=False),
+                    timeout=min(_chat_timeout_seconds(), 45.0),
+                    disconnected=request.is_disconnected if request else None,
+                )
         except ChatDisconnected:
             return JSONResponse(status_code=499, content={"metadata": {
                 "success": False, "disconnected": True, "outcome_unknown": not contact_only,
