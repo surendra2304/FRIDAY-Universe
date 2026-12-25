@@ -113,7 +113,13 @@ CreateModuleFn = Callable[[str, str], Awaitable[tuple[bool, str]]]
 
 
 def _normalize(path: Any) -> str:
-    p = str(path).strip().replace("\\", "/")
+    if not isinstance(path, str):
+        return ""
+    try:
+        path.encode("utf-8")
+    except Exception:
+        return ""
+    p = path.strip().replace("\\", "/")
     while p.startswith("./"):
         p = p[2:]
     return p.lstrip("/")
@@ -183,7 +189,7 @@ def expected_modules(
     from app.agents.roles import explicit_layout_from_goal
 
     ordered: list[str] = []
-    candidates = [str(x) for x in (manifest_files or [])]
+    candidates = [x for x in (manifest_files or []) if isinstance(x, str)] if isinstance(manifest_files, (list, tuple)) else []
     candidates += explicit_layout_from_goal(
         goal or "", list(requirements or []), min_paths=1
     )
@@ -205,9 +211,9 @@ def read_manifest_files(fs, task_id: str) -> list[str]:
     except Exception:
         return []
     if isinstance(parsed, list):
-        return [str(x) for x in parsed if x]
-    if isinstance(parsed, dict) and "files" in parsed:
-        return [str(x) for x in parsed["files"] if x]
+        return [x for x in parsed if isinstance(x, str) and x.strip()]
+    if isinstance(parsed, dict) and isinstance(parsed.get("files"), list):
+        return [x for x in parsed["files"] if isinstance(x, str) and x.strip()]
     return []
 
 
@@ -220,7 +226,7 @@ def project_files(fs, task_id: str) -> set[str] | None:
     build proceed ungated, exactly as it did before this gate existed.
     """
     try:
-        return {_normalize(p) for p in fs.search_files(task_id, pattern="*", role=_GATE_ROLE)}
+        return {q for q in (_normalize(p) for p in fs.search_files(task_id, pattern="*", role=_GATE_ROLE)) if q}
     except Exception:
         return None
 
@@ -385,7 +391,7 @@ class CompletenessReport:
 
     @property
     def complete(self) -> bool:
-        return not self.missing and not self.import_errors
+        return not self.indeterminate and not self.missing and not self.import_errors
 
     def failure_message(self) -> str:
         parts: list[str] = []
@@ -497,7 +503,7 @@ class ModuleCompletenessGate:
                 try:
                     ok, message = await create(task_id, target)
                 except Exception as exc:  # a broken route must not crash the build
-                    ok, message = False, f"{type(exc).__name__}: {exc}"
+                    ok, message = False, f"{type(exc).__name__}: repair route failed"
                 if ok:
                     healed.append(target)
                     logger.info(
@@ -505,7 +511,12 @@ class ModuleCompletenessGate:
                         f"missing module '{target}' via the create route"
                     )
                 else:
-                    repair_rejections[target] = str(message)
+                    msg = message.strip()[:500] if isinstance(message, str) and message.strip() else "repair route declined without a reason"
+                    try:
+                        msg.encode("utf-8")
+                    except Exception:
+                        msg = "repair route declined (unencodable reason)"
+                    repair_rejections[target] = msg
                     logger.warning(
                         f"[Task {task_id}] Module completeness gate could not "
                         f"create '{target}': {message}"
@@ -522,7 +533,10 @@ class ModuleCompletenessGate:
                         "create route reported success but no file exists on disk",
                     )
             else:
-                missing = [m for m in missing if m not in healed]
+                # Re-list failed: cannot trust heal claims.
+                healed = []
+                for target in missing:
+                    repair_rejections.setdefault(target, "post-heal re-list failed; presence indeterminate")
 
         # Re-check imports against the post-heal disk when healing ran:
         # a creation that left a real file may resolve an import the
@@ -539,6 +553,7 @@ class ModuleCompletenessGate:
             )
         final_present_set = present_after if heal_attempted and present_after is not None else present
         report = CompletenessReport(
+            indeterminate=bool(heal_attempted and present_after is None),
             expected=expected,
             healed=healed,
             missing=missing,
@@ -563,11 +578,11 @@ class ModuleCompletenessGate:
                 payload={
                     "declared_count": report.declared_count,
                     "present_count": report.present_count,
-                    "expected": report.expected,
-                    "present": report.present,
-                    "healed": report.healed,
-                    "missing": report.missing,
-                    "repair_rejections": report.repair_rejections,
+                    "expected": list(report.expected),
+                    "present": list(report.present),
+                    "healed": list(report.healed),
+                    "missing": list(report.missing),
+                    "repair_rejections": dict(report.repair_rejections),
                     "complete": report.complete,
                 },
             )
@@ -575,18 +590,18 @@ class ModuleCompletenessGate:
                 await self.store.record_event(
                     task_id=task_id,
                     event_type="module_completeness.healed",
-                    payload={"healed": report.healed, "expected": report.expected},
+                    payload={"healed": list(report.healed), "expected": report.expected},
                 )
             if report.missing:
                 await self.store.record_event(
                     task_id=task_id,
                     event_type="module_completeness.failed",
                     payload={
-                        "missing": report.missing,
-                        "expected": report.expected,
+                        "missing": list(report.missing),
+                        "expected": list(report.expected),
                         "declared_count": report.declared_count,
                         "present_count": report.present_count,
-                        "repair_rejections": report.repair_rejections,
+                        "repair_rejections": dict(report.repair_rejections),
                     },
                 )
             if report.import_errors:
@@ -595,7 +610,7 @@ class ModuleCompletenessGate:
                     event_type="module_completeness.import_errors",
                     payload={
                         "import_errors": report.import_errors,
-                        "expected": report.expected,
+                        "expected": list(report.expected),
                     },
                 )
         except Exception:
