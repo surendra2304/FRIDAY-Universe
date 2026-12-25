@@ -3088,6 +3088,52 @@ def _format_greeting_onset(timings: dict) -> str:
     )
 
 
+async def _release_native_energy_monitor(stream) -> None:
+    """Last-resort cleanup of our own AudioStream on the pinned RTC SDK.
+
+    AudioStream.aclose() disposes its native handle and waits for EOS.
+    If EOS never settles, its SDK task can retain the FFI subscription
+    beyond the job loop. Unsubscribe only this stream's own queue, then
+    dispose/cancel its own remaining resources. Never touch shared RTC
+    queues or another session's stream.
+    """
+    if type(stream).__module__ != "livekit.rtc.audio_stream":
+        return
+    try:
+        from livekit.rtc._ffi_client import FfiClient
+        queue = getattr(stream, "_ffi_queue", None)
+        if queue is not None:
+            FfiClient.instance.queue.unsubscribe(queue)
+    except Exception as exc:
+        logger.warning("VOICE energy monitor queue detach failed type=%s", type(exc).__name__)
+    try:
+        track = getattr(stream, "_track", None)
+        unregister = getattr(track, "_unregister_audio_stream", None)
+        if callable(unregister):
+            unregister(stream)
+        handle = getattr(stream, "_ffi_handle", None)
+        if handle is not None and not getattr(handle, "disposed", False):
+            handle.dispose()
+    except Exception as exc:
+        logger.warning("VOICE energy monitor native dispose failed type=%s", type(exc).__name__)
+    task = getattr(stream, "_task", None)
+    if isinstance(task, asyncio.Task):
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def _close_input_energy_stream(stream) -> None:
+    try:
+        await asyncio.wait_for(stream.aclose(), timeout=3.0)
+    except asyncio.CancelledError:
+        await _release_native_energy_monitor(stream)
+        raise
+    except Exception as exc:
+        logger.warning("VOICE energy monitor close failed type=%s", type(exc).__name__)
+        await _release_native_energy_monitor(stream)
+
+
 async def _monitor_input_energy(track, watch: dict) -> None:
     """TASK-VOI-016: consume the owner's microphone track on a
     side stream and stamp ``watch['last_energy_ts']`` whenever a
@@ -3118,7 +3164,54 @@ async def _monitor_input_energy(track, watch: dict) -> None:
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        logger.info("VOICE input-energy monitor ended: %s", exc)
+        logger.info("VOICE input-energy monitor ended type=%s", type(exc).__name__)
+    finally:
+        # Cancelling the consumer alone does NOT close the native AudioStream;
+        # its subscribed SDK queue otherwise survives this job's event loop.
+        await _close_input_energy_stream(stream)
+
+
+class _InputEnergyMonitors:
+    """Own the per-job side streams until their native cleanup has settled."""
+
+    def __init__(self, watch: dict):
+        self._watch = watch
+        self._active: dict = {}
+        self._retiring: set = set()
+        self._closing = False
+
+    def start(self, sid, track) -> None:
+        if self._closing or not sid or sid in self._active:
+            return
+        task = asyncio.create_task(_monitor_input_energy(track, self._watch))
+        self._active[sid] = task
+
+        def finished(done) -> None:
+            if self._active.get(sid) is done:
+                self._active.pop(sid, None)
+            self._retiring.discard(done)
+            if not done.cancelled():
+                error = done.exception()
+                if error is not None:
+                    logger.warning("VOICE energy monitor task failed type=%s", type(error).__name__)
+
+        task.add_done_callback(finished)
+
+    def stop(self, sid) -> None:
+        task = self._active.pop(sid, None)
+        if task is not None and not task.done():
+            self._retiring.add(task)
+            task.cancel()  # cancel exactly once, including unsubscribe/shutdown races
+
+    async def close(self) -> None:
+        self._closing = True
+        for sid in tuple(self._active):
+            self.stop(sid)
+        pending = tuple(self._retiring)
+        if pending:
+            # A cancelled room-close waiter must not double-cancel the native
+            # stream cleanup. The actual job shutdown callback also awaits it.
+            await asyncio.shield(asyncio.gather(*pending, return_exceptions=True))
 
 
 # ---- TASK-VOI-017 (F2): frame-flow counters, permanently journaled ----
@@ -3156,6 +3249,12 @@ def _new_frame_counters(label: str) -> dict:
         # shed at enqueue by the send-path pacing guard below.
         "plugin_sent_audio_events": 0,
         "plugin_shed_silence_events": 0,
+        # Content-free energy counts, not speech recognition or provider ASR
+        # proof. Distinguish flowing silence from PCM above the existing floor.
+        "plugin_queued_energy_events": 0,
+        "plugin_queued_unknown_energy_events": 0,
+        "plugin_sent_energy_events": 0,
+        "plugin_sent_unknown_energy_events": 0,
     }
 
 
@@ -3218,12 +3317,18 @@ def _journal_frame_counters(session, reason: str, *, drop: bool = False) -> None
     logger.info(
         "VOICE frame counters [%s]: activity_push_audio=%d "
         "plugin_push_audio=%d plugin_send_audio_events=%d "
-        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d (%s)",
+        "plugin_sent_audio_events=%d plugin_shed_silence_events=%d "
+        "plugin_queued_energy_events=%d plugin_queued_unknown_energy_events=%d "
+        "plugin_sent_energy_events=%d plugin_sent_unknown_energy_events=%d (%s)",
         counters.get("label"), counters["activity_push_audio"],
         counters["plugin_push_audio"],
         counters["plugin_send_audio_events"],
         counters["plugin_sent_audio_events"],
-        counters["plugin_shed_silence_events"], reason,
+        counters["plugin_shed_silence_events"],
+        counters.get("plugin_queued_energy_events", 0),
+        counters.get("plugin_queued_unknown_energy_events", 0),
+        counters.get("plugin_sent_energy_events", 0),
+        counters.get("plugin_sent_unknown_energy_events", 0), reason,
     )
     if drop:
         _FRAME_COUNTERS.pop(id(session), None)
@@ -3311,6 +3416,24 @@ def _is_silence_audio_event(event) -> bool:
     return _frame_rms(data) < _ENERGY_RMS_FLOOR
 
 
+def _count_pcm_energy(counters: dict, audio, prefix: str) -> None:
+    """Count above-floor or unclassifiable PCM; never retain audio or text."""
+    try:
+        data = getattr(audio, "data", None)
+        if data is None and isinstance(audio, (bytes, bytearray, memoryview)):
+            data = audio
+        if data is None or len(data) < 2 or len(data) % 2:
+            suffix = "_unknown_energy_events"
+        elif _frame_rms(data) >= _ENERGY_RMS_FLOOR:
+            suffix = "_energy_events"
+        else:
+            return
+    except Exception:
+        suffix = "_unknown_energy_events"
+    key = prefix + suffix
+    counters[key] = int(counters.get(key) or 0) + 1
+
+
 def _should_shed_audio_event(counters: dict, event) -> bool:
     """The pacing decision for one audio event: shed only when the
     send path is provably behind (backlog at the shed threshold)
@@ -3354,6 +3477,7 @@ def _wrap_genai_wire_session(rt_session, counters: dict) -> None:
             result = await orig_send(*args, **kwargs)
             if audio is not None:
                 counters["plugin_sent_audio_events"] += 1
+                _count_pcm_energy(counters, audio, "plugin_sent")
             return result
 
         genai_session.send_realtime_input = _counting_send_realtime_input
@@ -3393,6 +3517,7 @@ def _wrap_plugin_session(rt_session, counters: dict) -> bool:
                     counters["plugin_shed_silence_events"] += 1
                     return None
                 counters["plugin_send_audio_events"] += 1
+                _count_pcm_energy(counters, event.audio, "plugin_queued")
             _wrap_genai_wire_session(rt_session, counters)
             return orig_send(event)
 
@@ -3818,7 +3943,7 @@ async def entrypoint(ctx: JobContext):
     # event from this scope. ``live`` shares the same watch dict.
     session_listening = asyncio.Event()
     input_watch = _new_input_watch()
-    energy_tasks: dict = {}
+    energy_monitors = _InputEnergyMonitors(input_watch)
     # TASK-VOI-022: the one-shot input-forward check tasks — one
     # per session start, each discarding itself on completion.
     input_forward_tasks: set = set()
@@ -4146,6 +4271,9 @@ async def entrypoint(ctx: JobContext):
         device_action.close()
 
     ctx.add_shutdown_callback(_private_voice_shutdown)
+    # Even failed/early-disconnected jobs must settle our own native stream
+    # teardown before LiveKit closes the job's event loop.
+    ctx.add_shutdown_callback(energy_monitors.close)
     _t_connected = time.time()  # TASK-VOI-010: greeting-timing evidence base
     greet_timing["connected"] = _t_connected  # TASK-VOI-026
     # Heartbeat truth: a job that hangs anywhere below this line must never
@@ -4177,18 +4305,13 @@ async def entrypoint(ctx: JobContext):
             if kind != audio_kind and str(kind).lower() not in ("1", "audio", "kind_audio"):
                 return
             sid = getattr(track, "sid", None) or getattr(publication, "sid", None)
-            if sid and sid not in energy_tasks:
-                energy_tasks[sid] = asyncio.ensure_future(
-                    _monitor_input_energy(track, input_watch)
-                )
+            energy_monitors.start(sid, track)
         except Exception as exc:
             logger.info("VOICE input-energy monitor not started: %s", type(exc).__name__)
 
     def _on_track_unsubscribed(track, publication, participant):
         sid = getattr(track, "sid", None) or getattr(publication, "sid", None)
-        task = energy_tasks.pop(sid, None) if sid else None
-        if task is not None and not task.done():
-            task.cancel()
+        energy_monitors.stop(sid)
 
     def _on_participant_connected(participant):
         owner_reader.membership_changed()
@@ -4369,6 +4492,7 @@ async def entrypoint(ctx: JobContext):
             "— playing the recorded notice and leaving"
         )
         await _settle_early_greeting(early_greeting["task"], greeting_state)
+        await energy_monitors.close()
         await _announce_unavailable(ctx.room)
         return
     else:
@@ -4391,6 +4515,7 @@ async def entrypoint(ctx: JobContext):
             "VOICE job unavailable: %s — playing the recorded notice and leaving", _cause
         )
         await _settle_early_greeting(early_greeting["task"], greeting_state)
+        await energy_monitors.close()
         await _announce_unavailable(ctx.room)
         return
 
@@ -4817,8 +4942,7 @@ async def entrypoint(ctx: JobContext):
         if device_action is not None:
             device_action.close()
         await _settle_early_greeting(early_greeting["task"], greeting_state)
-        for task in list(energy_tasks.values()):
-            task.cancel()
+        await energy_monitors.close()
         for task in list(input_forward_tasks):
             task.cancel()
         closer = getattr(session, "aclose", None) or getattr(session, "close", None)
@@ -5549,11 +5673,8 @@ async def entrypoint(ctx: JobContext):
                 task = live.get(task_key)
                 if task is not None and not task.done():
                     task.cancel()
-            # TASK-VOI-016: the input-energy monitors end with the job.
-            for _etask in list(energy_tasks.values()):
-                if not _etask.done():
-                    _etask.cancel()
-            energy_tasks.clear()
+            # Settle native side-stream teardown before the job loop closes.
+            await energy_monitors.close()
             current = live.get("session")
             if current is None:
                 return
