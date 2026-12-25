@@ -1,0 +1,56 @@
+"""UTP-043: generated expected values vs an independent reference."""
+import subprocess
+import sys
+
+from app.verification.golden_values import (
+    extract_golden_pairs,
+    verify_against_reference,
+)
+
+REFERENCE = {"add(2, 3)": 5, "add(10, 20)": 30, "mul(6, 7)": 42}
+REVISION = "utp043-reference-v1"
+
+
+def _project(tmp_path, impl="def add(a, b):\n    return a + b\n\ndef mul(a, b):\n    return a * b\n"):
+    (tmp_path / "calc.py").write_text(impl)
+    (tmp_path / "test_calc_generated.py").write_text(
+        "from calc import add, mul\n\n"
+        "def test_backed():\n    assert add(2, 3) == 5\n    assert mul(6, 7) == 42\n\n"
+        "def test_unsupported():\n    assert add(10, 20) == 31\n")
+    return tmp_path
+
+
+def test_unsupported_flagged_backed_accepted(tmp_path):
+    pairs, _ = extract_golden_pairs(_project(tmp_path))
+    report = verify_against_reference(pairs, REFERENCE, reference_revision=REVISION)
+    by_call = {o["call"]: o for o in report["outcomes"]}
+    assert by_call["add(2, 3)"]["status"] == "accepted"
+    assert by_call["mul(6, 7)"]["status"] == "accepted"
+    assert by_call["add(10, 20)"]["status"] == "flagged"
+    assert by_call["add(10, 20)"]["reference_value"] == 30
+    assert report["reference_revision"] == REVISION
+    assert report["reference_available"] is True
+
+
+def test_no_reference_is_unresolved_not_impl_ground_truth(tmp_path):
+    pairs, _ = extract_golden_pairs(_project(tmp_path))
+    report = verify_against_reference(pairs, {}, reference_revision=None)
+    assert report["status"] == "unresolved"
+    assert report["reference_available"] is False
+
+
+def test_mutated_impl_still_fails_and_expectations_unchanged(tmp_path):
+    _project(tmp_path, impl="def add(a, b):\n    return a + b + 1\n\ndef mul(a, b):\n    return a * b\n")
+    test_file = tmp_path / "test_calc_generated.py"
+    before = test_file.read_text()
+    r = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+         str(test_file), "-k", "test_backed"],
+        capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode != 0
+    assert test_file.read_text() == before
+    pairs, _ = extract_golden_pairs(tmp_path)
+    report = verify_against_reference(pairs, REFERENCE, reference_revision=REVISION)
+    by_call = {o["call"]: o for o in report["outcomes"]}
+    assert by_call["add(2, 3)"]["status"] == "accepted"
+    assert by_call["add(10, 20)"]["status"] == "flagged"
