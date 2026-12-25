@@ -1,6 +1,7 @@
 """Per-job signed voice reader; no legacy chat, private preload or result cache."""
 import asyncio
 import json
+import logging
 import os
 import time
 from typing import Any
@@ -12,6 +13,7 @@ from friday.voice.owner_session import (
     usable_voice_signing_key, verify_owner_session_metadata,
 )
 
+_log = logging.getLogger(__name__)
 _URL = "http://127.0.0.1:10000/api/voice/chat"
 _ORIGIN = "http://127.0.0.1:10000"
 _DENIED = "Private voice access is not verified for this current request."
@@ -156,6 +158,12 @@ class OwnerVoiceReader:
             if result is None:
                 return _UNCERTAIN
             self.exposed = True
+            if isinstance(result, tuple) and len(result) == 2:
+                reply, receipt_kind = result
+                # Only log after exact current participant/final still valid.
+                if receipt_kind in {"stratex_stored_aggregate_confirmed", "inference_catalogue_confirmed", "read_not_confirmed"}:
+                    _log.info("VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=%s", receipt_kind)
+                return reply
             return result
         except asyncio.CancelledError:
             # External cancellation propagates; stale response is never reused.
@@ -243,7 +251,10 @@ class OwnerVoiceReader:
                     or meta.get("agent_results") != {}):
                 return _DENIED
         reply = data.get("reply")
-        return reply if isinstance(reply, str) and reply.strip() and len(reply) <= 6000 else None
+        if not isinstance(reply, str) or not reply.strip() or len(reply) > 6000:
+            return None
+        from friday.voice.acceptance_metadata import signed_read_receipt_kind
+        return reply, signed_read_receipt_kind(meta)
 
 
 def make_owner_read_tool(reader: OwnerVoiceReader):

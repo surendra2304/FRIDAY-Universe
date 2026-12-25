@@ -226,3 +226,33 @@ async def test_actual_worker_final_hook_deduplicates_and_new_interim_invalidates
     session.emit("user_input_transcribed",transcript="don't end",is_final=True,item_id="three")
     assert not turn.get("last_control_turn") and len(observed)==2
     await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_actual_worker_script_marker_uses_only_enum_and_final():
+    ctx=_context();session=SyntheticSession();markers=[]
+    turn={"transcript":[],"assistant_items":[]}
+    def info(fmt,*args):
+        if fmt.startswith("VOICE_ACCEPTANCE_WORKER"):
+            markers.append(fmt%args)
+    async def publish(*args):pass
+    ctx.update(
+        logger=SimpleNamespace(info=info,error=lambda *args:None),
+        live={"session":session},greeting_state={"user_spoke":False},
+        turn=turn,input_watch={},fragment_watch={},
+        _publish_user_transcript_in_order=publish,
+        _correct_fleet_terms=lambda text:text,_fragment_user_final=lambda *args:[],
+        owner_reader=SimpleNamespace(capture_final=lambda *args:None),
+        session_listening=asyncio.Event(),
+        _append_transcript=lambda *args:None,
+    )
+    ctx["_wire_session"](session)
+    session.emit("user_input_transcribed",transcript="తెలు",is_final=False,item_id="fixture")
+    assert not markers
+    session.emit("user_input_transcribed",transcript="తెలుగు",is_final=True,item_id="fixture")
+    session.emit("user_input_transcribed",transcript="తెలుగు",is_final=True,item_id="fixture")
+    session.emit("conversation_item_added",item=SimpleNamespace(role="assistant",text_content="FRIDAY, నమస్కారం"))
+    assert markers==["VOICE_ACCEPTANCE_WORKER user_final_script=telugu_script",
+                     "VOICE_ACCEPTANCE_WORKER assistant_item_script=telugu_and_latin"]
+    assert all("తెలుగు" not in m and "fixture" not in m for m in markers)
+    await asyncio.sleep(0)

@@ -4463,6 +4463,8 @@ async def entrypoint(ctx: JobContext):
                     turn["last_control_turn"] = (
                         raw_text, turn["user_final_seq"], time.monotonic(), sess,
                     )
+                    from friday.voice.acceptance_metadata import transcript_script
+                    logger.info("VOICE_ACCEPTANCE_WORKER user_final_script=%s", transcript_script(raw_text))
                     controller = live.get("call_end")
                     if controller is not None:
                         controller.observe_final(sess, raw_text)
@@ -4527,6 +4529,9 @@ async def entrypoint(ctx: JobContext):
                     # twice in a row — defect D2).
                     _append_transcript(turn["transcript"], role, text)
             if role == "assistant" and text:
+                from friday.voice.acceptance_metadata import transcript_script
+                logger.info("VOICE_ACCEPTANCE_WORKER assistant_item_script=%s",
+                            transcript_script(getattr(item, "text_content", None)))
                 turn["pending_since"] = None
                 turn["last_assistant_ts"] = time.time()
                 # TASK-FRD-012: timestamped record for the delivery

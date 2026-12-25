@@ -242,3 +242,29 @@ def test_public_or_unverified_private_end_does_not_make_revoke_request():
             reader.close()
             await client.aclose()
     asyncio.run(go())
+
+
+def test_verified_current_signed_read_marker_no_result_text(caplog):
+    from friday.voice.acceptance_metadata import signed_read_receipt_kind
+    caplog.set_level("INFO")
+    async def go():
+        def handler(req):
+            return httpx.Response(200,json={"reply":"PRIVATE FIXTURE 123456789","metadata":{
+               "semantic_disposition":"read","read_only":True,"action_authorized":False,
+               "success":True,"plan_validated":True,"confirmed_read_count":1,
+               "agent_results":{"stratex.stored_aggregate":{
+                    "confirmed":True,"partial_evidence":False,"method":"LOCAL_READ",
+                    "source_receipt_verified":True,"request_attempted":False,"http_receipts":[],
+                    "read_endpoints":["stratex.sealed_receipt_slot"],"automatic_retry":False,
+               }}}})
+        reader, registry, peer, room, session, wall, mono, closed, client = fixture(handler)
+        try:
+            reader.capture_final(MESSAGE,1,session)
+            assert await reader.execute(MESSAGE,session)=="PRIVATE FIXTURE 123456789"
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+    messages=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_WORKER")]
+    assert messages==["VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=stratex_stored_aggregate_confirmed"]
+    assert all("PRIVATE" not in m and "123456789" not in m for m in messages)

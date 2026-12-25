@@ -239,3 +239,18 @@ async def test_sid_change_during_playout_prevents_actual_delete(fixture):
     ctx=Context(session,lambda:setattr(peer,"sid","PA_replacement"))
     assert "changed" in await ctl.end(ctx,request)
     assert job.deleted==0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("acknowledged",[True,False])
+async def test_content_free_close_marker_requires_actual_sdk_ack(fixture,caplog,acknowledged):
+    job,session,state,ctl=fixture
+    caplog.set_level("INFO")
+    utterance="FRIDAY, end the call."
+    state["turn"]=(utterance,2,50.0,session)
+    assert ctl.capture_final(session,utterance)
+    job.fail=not acknowledged
+    await ctl.end(Context(session),utterance)
+    markers=[r.getMessage() for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_WORKER")]
+    assert markers==(["VOICE_ACCEPTANCE_WORKER call_end=acknowledged private_revoke=not_applicable"] if acknowledged else ["VOICE_ACCEPTANCE_WORKER call_end=unconfirmed"])
+    assert all(utterance not in marker and job.room.name not in marker for marker in markers)

@@ -1,9 +1,13 @@
 """A session-local call control capability; no caller-selected room or biometric data."""
 import asyncio
+import logging
 import re
 import unicodedata
 import time
 from typing import Any, Callable
+
+
+_log = logging.getLogger(__name__)
 
 
 def _normalized(text: str) -> str:
@@ -212,11 +216,16 @@ class CurrentCallEnd:
                 await asyncio.wait_for(self._delete_room_verified(), timeout=5)
             except asyncio.CancelledError:
                 self.uncertain = True
+                _log.info("VOICE_ACCEPTANCE_WORKER call_end=unconfirmed")
                 raise
             except Exception:
                 self.uncertain = True
+                _log.info("VOICE_ACCEPTANCE_WORKER call_end=unconfirmed")
                 return "Current-call closure was not confirmed. Do not repeat automatically."
             self.closed = True
+            _log.info("VOICE_ACCEPTANCE_WORKER call_end=acknowledged private_revoke=%s",
+                      "confirmed" if revoke_confirmed is True else
+                      "unconfirmed" if revoke_confirmed is False else "not_applicable")
             return ("Current voice room was closed. Private binding revocation was not confirmed."
                     if revoke_confirmed is False else "Current voice room was closed.")
         finally:
