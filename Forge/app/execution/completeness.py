@@ -113,7 +113,7 @@ CreateModuleFn = Callable[[str, str], Awaitable[tuple[bool, str]]]
 
 
 def _normalize(path: Any) -> str:
-    if not isinstance(path, str):
+    if type(path) is not str or len(path) > 512:
         return ""
     try:
         path.encode("utf-8")
@@ -122,7 +122,10 @@ def _normalize(path: Any) -> str:
     p = path.strip().replace("\\", "/")
     while p.startswith("./"):
         p = p[2:]
-    return p.lstrip("/")
+    p = p.lstrip("/")
+    if ".." in p.split("/"):
+        return ""
+    return p
 
 
 def _is_expected_module(path: str, include_test_files: bool = False) -> bool:
@@ -519,7 +522,7 @@ class ModuleCompletenessGate:
                     repair_rejections[target] = msg
                     logger.warning(
                         f"[Task {task_id}] Module completeness gate could not "
-                        f"create '{target}': {message}"
+                        f"create '{target}'"
                     )
             # Trust the disk, not the route's claim: a creation that
             # reported success but left no file has not healed anything.
