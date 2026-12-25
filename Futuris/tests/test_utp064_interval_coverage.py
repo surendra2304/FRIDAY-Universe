@@ -86,3 +86,8 @@ def test_m16_provenance_records_and_decimal():
     assert interval_coverage_report(rec, provenance="SECRET-VALUE")["status"] == "invalid_request"
     assert interval_coverage_report("junk")["status"] == "invalid_request"
     assert interval_coverage_report(None)["status"] == "invalid_request"
+
+
+def test_m16_padded_provenance_invalid():
+    report = interval_coverage_report(RECORDS, provenance=" observed ")
+    assert report["status"] == "invalid_request"
