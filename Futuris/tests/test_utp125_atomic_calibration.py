@@ -71,3 +71,53 @@ def test_m16_padded_ref_stripped_and_cohort_bounded():
     assert store.observation_refs(result["evaluation_id"]) == ["obs-1"]
     with pytest.raises(ValueError):
         store.write_evaluation("x" * 1000000, ROWS)
+
+
+def test_m16_interrupt_rolls_back_and_retry_succeeds():
+    store = AtomicCalibrationStore()
+    rows = [{"observation_ref": "r1", "score": 0.5}]
+    def interrupt():
+        raise KeyboardInterrupt
+    try:
+        store.write_evaluation("cohort-a", rows,
+                               fail_between_writes=interrupt)
+    except KeyboardInterrupt:
+        pass
+    else:
+        raise AssertionError("interrupt swallowed")
+    assert store.counts() == {"evaluations": 0, "calibrations": 0,
+                               "orphans": 0}
+    result = store.write_evaluation("cohort-a", rows)
+    assert result["created"] is True
+    assert store.counts()["calibrations"] == 1
+
+
+def test_m16_materialization_bounded_during_iteration():
+    store = AtomicCalibrationStore()
+    consumed = {"n": 0}
+    def gen():
+        while True:
+            consumed["n"] += 1
+            yield {"observation_ref": f"r{consumed['n']}", "score": 0.5}
+    try:
+        store.write_evaluation("cohort-b", gen())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unbounded accepted")
+    assert consumed["n"] <= 10001
+
+
+def test_m16_hostile_score_typed_no_secret():
+    store = AtomicCalibrationStore()
+    class Hostile(float):
+        def __float__(self):
+            raise ValueError("SECRET-VALUE")
+    try:
+        store.write_evaluation(
+            "cohort-c",
+            [{"observation_ref": "r1", "score": Hostile(0.5)}])
+    except ValueError as exc:
+        assert "SECRET-VALUE" not in str(exc)
+    else:
+        raise AssertionError("hostile score accepted")
