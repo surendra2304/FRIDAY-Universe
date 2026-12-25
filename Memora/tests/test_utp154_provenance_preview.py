@@ -87,3 +87,8 @@ def test_missing_prerequisites_are_visible():
     )
     assert preview.signed is False
     assert preview.written is False
+
+
+def test_m16_padded_id():
+    from core.security.provenance_preview import preview_provenance_repair
+    assert preview_provenance_repair([{"id":" a "}]).fixtures[0].fixture_id=="a"
