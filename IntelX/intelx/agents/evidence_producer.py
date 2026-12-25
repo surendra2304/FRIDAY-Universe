@@ -74,7 +74,11 @@ def attribute_evidence(record: Mapping[str, Any],
     permitted = permitted_writers.get(producer, ())
     if isinstance(permitted, (str, bytes)) or not isinstance(permitted, Collection):
         return _unknown(evidence_id, "invalid_permitted_writers")
-    if writer not in set(permitted):
+    permitted_set = {entry.strip() for entry in permitted
+                     if isinstance(entry, str) and entry.strip()}
+    if len(permitted_set) != len(list(permitted)):
+        return _unknown(evidence_id, "invalid_permitted_writers")
+    if writer not in permitted_set:
         return _unknown(evidence_id, "event_writer_not_permitted")
 
     return {"evidence_id": evidence_id, "producer": producer,
