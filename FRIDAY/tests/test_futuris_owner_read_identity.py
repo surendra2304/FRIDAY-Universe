@@ -256,3 +256,44 @@ class TestOwnerReadIdentity(unittest.IsolatedAsyncioTestCase):
                     assert "no verified score is asserted" in result["reply"]
         assert len(self.calls) == len(cases)
         assert all(call[0] == "GET" for call in self.calls)
+
+    async def test_futuris_ambiguous_resolution_is_not_confirmed_ground_truth(self):
+        # The producer preserves an actual stored resolution row marked
+        # ambiguous, but neither a numeric actual nor event is ground truth.
+        # A conforming producer never records a score for that method.
+        cases = (
+            ("ambiguous", 4, True, "not_applicable", True, "not_applicable"),
+            ("ambiguous", None, True, "not_applicable", True, "not_applicable"),
+            ("ambiguous", None, None, "not_applicable", True, "not_applicable"),
+            ("ambiguous", 4, True, "inconsistent", True, "inconsistent"),
+            ("ambiguous", 4, True, "recorded", True, "inconsistent"),
+            ("human", 4, True, "not_evaluated", False, "not_evaluated"),
+            ("human", None, True, "not_applicable", False, "not_applicable"),
+            ("human", 4, True, "recorded", False, "recorded"),
+            ("automatic", 4, True, "not_evaluated", False, "not_evaluated"),
+            (None, 4, True, "recorded", False, "recorded"),  # legacy envelope
+        )
+        for method, actual, event, est, partial, displayed_est in cases:
+            with self.subTest(method=method, actual=actual, est=est):
+                payload = self.forecast()
+                payload["forecast"]["horizon_status"] = "past_horizon"
+                payload["resolution"].update(observed_value=actual, event_occurred=event)
+                if method is not None:
+                    payload["resolution"]["resolution_method"] = method
+                if est != "recorded":
+                    payload["evaluation"] = {"status": est}
+                result = await self.invoke("futuris", payload)
+                metadata = result["metadata"]
+                assert metadata["partial_evidence"] is partial, result
+                assert metadata["success"] is (not partial), result
+                assert metadata["specialist_result_confirmed"] is (not partial), result
+                assert "Latest stored Futuris forecast" in result["reply"]
+                assert f"Evaluation: {displayed_est}." in result["reply"]
+                assert ("Recorded outcome:" in result["reply"]) is (method != "ambiguous")
+                assert ("Absolute error:" in result["reply"]) is (displayed_est == "recorded")
+                if method == "ambiguous":
+                    assert "resolution method is ambiguous" in result["reply"]
+                    assert "ground truth are not established" in result["reply"]
+                    assert "event occurred:" not in result["reply"]
+        assert len(self.calls) == len(cases)
+        assert all(call[0] == "GET" for call in self.calls)
