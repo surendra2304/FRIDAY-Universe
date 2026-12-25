@@ -880,6 +880,7 @@ jobs:
         run: |
           python3 -m venv .venv-stratex-ci
           .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon fastapi
+          .venv-stratex-ci/bin/python -m pytest -q tests/test_paper_frozen_experiment_evidence.py tests/test_paper_fill_reconciliation.py tests/test_paper_snapshot_recovery.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
