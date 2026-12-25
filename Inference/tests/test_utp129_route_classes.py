@@ -5,17 +5,17 @@ from app.providers.route_class_report import route_class_report
 RECEIPTS = [
     {"request_id": "s1", "request_class": "simple",
      "selected_route": "local", "served_route": "local",
-     "fallback": False, "timeout": False,
+     "fallback": False, "timeout": False, "deadline_ms": 1000, "total_elapsed_ms": 55,
      "hops": [{"name": "gateway", "elapsed_ms": 5},
               {"name": "provider", "elapsed_ms": 50}]},
     {"request_id": "c1", "request_class": "complex",
      "selected_route": "primary", "served_route": "fallback",
-     "fallback": True, "timeout": False,
+     "fallback": True, "timeout": False, "deadline_ms": 1000, "total_elapsed_ms": 905,
      "hops": [{"name": "gateway", "elapsed_ms": 5},
               {"name": "provider", "elapsed_ms": 900}]},
     {"request_id": "u1", "request_class": "complex",
      "selected_route": "primary", "served_route": None,
-     "fallback": False, "timeout": True,
+     "fallback": False, "timeout": True, "deadline_ms": 1000, "total_elapsed_ms": 2005,
      "hops": [{"name": "gateway", "elapsed_ms": 5},
               {"name": "provider", "elapsed_ms": 2000}]},
 ]
@@ -59,6 +59,8 @@ def test_m16_blank_identities_and_mandatory_string():
     assert out["status"] == "incomplete"
     out = route_class_report(
         [{"request_id": "a", "request_class": "x", "selected_route": "r",
+          "served_route": "r", "fallback": False, "timeout": False,
+          "deadline_ms": 100, "total_elapsed_ms": 1,
           "hops": [{"name": " gateway ", "elapsed_ms": 1}]}],
         mandatory_hops=["gateway"])
     assert out["status"] == "complete"
