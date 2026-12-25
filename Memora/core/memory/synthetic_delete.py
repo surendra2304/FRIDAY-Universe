@@ -55,9 +55,11 @@ def _descendants(
     """All ids reachable from selected_id via parent_id links (cycle-safe)."""
     children: dict[str, list[str]] = {}
     for record_id, record in store.items():
+        if not isinstance(record_id, str) or not record_id.strip() or not isinstance(record, Mapping):
+            continue
         parent_id = record.get("parent_id")
-        if isinstance(parent_id, str) and parent_id:
-            children.setdefault(parent_id, []).append(record_id)
+        if isinstance(parent_id, str) and parent_id.strip():
+            children.setdefault(parent_id.strip(), []).append(record_id.strip())
     found: list[str] = []
     seen = {selected_id}
     queue = list(children.get(selected_id, []))
@@ -85,7 +87,13 @@ def delete_selected_synthetic(
         raise ValueError("selected_id must be named")
     selected_id = selected_id.strip()
 
+    # normalize padded keys
+    for k in list(store.keys()):
+        if isinstance(k, str) and k.strip() != k and k.strip() not in store:
+            store[k.strip()] = store.pop(k)
     selected = store.get(selected_id)
+    if selected is not None and not isinstance(selected, Mapping):
+        return SyntheticDeleteEvidence(selected_id=selected_id, refused=True, refusal_reason="malformed record")
     if selected is None:
         return SyntheticDeleteEvidence(
             selected_id=selected_id, already_absent=True
@@ -137,7 +145,9 @@ class SyntheticMemoryStore:
         }
 
     def put(self, record_id: str, record: Mapping[str, Any]) -> None:
-        self._records[record_id] = copy.deepcopy(dict(record))
+        if not isinstance(record_id, str) or not record_id.strip() or not isinstance(record, Mapping):
+            raise ValueError("record_id and mapping record required")
+        self._records[record_id.strip()] = copy.deepcopy(dict(record))
 
     def get(self, record_id: str) -> dict[str, Any] | None:
         record = self._records.get(record_id)
