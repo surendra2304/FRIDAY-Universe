@@ -34,7 +34,7 @@ def compare_ingress(
         }
     declared = list(declared)  # materialize once; generators exhaust
     unexpected_public, obsolete, missing_facts, matching = [], [], [], []
-    for entry in declared:
+    for entry in [e for e in declared if isinstance(e,dict)]:
         route = entry.get("route")
         exposure = entry.get("exposure")
         if not isinstance(route, str) or not route or exposure not in ("private", "public"):
@@ -51,7 +51,7 @@ def compare_ingress(
         else:
             # Unauthorized private route: flagged, not matching.
             unexpected_public.append(route)
-    missing_facts.extend(sorted(authorized - {e.get("route") for e in declared}))
+    missing_facts.extend(sorted(authorized - {e.get("route") for e in declared if isinstance(e,dict)}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
     return {
