@@ -123,29 +123,56 @@ def start_supervised_runner(force=False):
         return True
 
 
+def _heartbeat_timestamp(value):
+    """Parse writer timestamps, preserving the legacy naive-UTC representation."""
+    if not isinstance(value, str) or not value.strip() or "T" not in value:
+        raise ValueError("invalid heartbeat timestamp")
+    stamp = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.timezone.utc)
+    return stamp
+
+
 def get_status():
-    """Current supervisor status for /api/engine-health."""
+    """Report stored supervisor evidence, not an independent process probe."""
     if os.getenv("SUPERVISE_PAPER_RUNNER", "1") != "1":
         return {"paper_runner_status": "DISABLED", "restarts": 0}
     # Prefer the on-disk heartbeat (works across processes)
     try:
         hb = load_json_state(HEARTBEAT_FILE, expected_type=dict, quarantine=False).data
-        stamp = datetime.datetime.fromisoformat(str(hb["timestamp"]).replace("Z", "+00:00"))
-        if stamp.tzinfo is None:  # written as UTC; never interpret as local time
-            stamp = stamp.replace(tzinfo=datetime.timezone.utc)
+        stamp = _heartbeat_timestamp(hb["timestamp"])
         age = time.time() - stamp.timestamp()
-        status = hb.get("status", "UNKNOWN")
-        if status == "RUNNING" and age > HEARTBEAT_STALE_SECONDS:
-            status = "DEAD"  # heartbeat went stale — thread hung or killed
-        elif status == "RUNNING" and age < -HEARTBEAT_FUTURE_TOLERANCE_SECONDS:
-            # A heartbeat from the future proves nothing about liveness (clock
-            # skew or a hand-edited file) and would otherwise never go stale.
-            status = "DEAD"
+        status = hb.get("status")
+        restarts = hb.get("restarts")
+        valid_restarts = type(restarts) is int and restarts >= 0
+        reason = "reported_not_running"
+        if status == "RUNNING":
+            if age > HEARTBEAT_STALE_SECONDS:
+                status, reason = "DEAD", "stale_heartbeat"
+            elif age < -HEARTBEAT_FUTURE_TOLERANCE_SECONDS:
+                status, reason = "DEAD", "future_heartbeat"
+            elif (hb.get("alive") is not True or type(hb.get("pid")) is not int
+                    or hb["pid"] <= 0 or not valid_restarts):
+                status, reason = "DEAD", "inconsistent_heartbeat_identity"
+            else:
+                try:
+                    started = _heartbeat_timestamp(hb.get("started_at"))
+                except (TypeError, ValueError, OverflowError):
+                    status, reason = "DEAD", "invalid_runner_start_timestamp"
+                else:
+                    if started > stamp:
+                        status, reason = "DEAD", "invalid_runner_start_timestamp"
+                    else:
+                        reason = "reported_running"
+        elif status not in {"DEAD", "DISABLED", "STOPPED"}:
+            status, reason = "DEAD", "invalid_reported_status"
         return {
             "paper_runner_status": status,
-            "paper_runner_restarts": hb.get("restarts", 0),
+            "paper_runner_status_reason": reason,
+            "paper_runner_restarts": restarts if valid_restarts else None,
             "paper_runner_heartbeat_age_seconds": round(age, 1),
             "paper_runner_last_error": hb.get("last_error"),
         }
     except Exception:
-        return {"paper_runner_status": "DEAD", "paper_runner_restarts": _state["restarts"]}
+        return {"paper_runner_status": "DEAD", "paper_runner_restarts": _state["restarts"],
+                "paper_runner_status_reason": "heartbeat_read_unavailable"}
