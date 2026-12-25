@@ -102,3 +102,86 @@ def test_m16_sink_exception_no_unbound():
     import inspect
     from intelx.feed import outbox_ack
     assert "valid_ack = False" in inspect.getsource(outbox_ack)
+
+
+def test_m16_bare_string_ack_not_terminal():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        box.enqueue("evt-1", {}, "consumer-a")
+        res = box.deliver(lambda e: "anything")
+        assert res[0]["status"] == "pending"
+        res = box.deliver(lambda e: "receipt:consumer-a:other")
+        assert res[0]["status"] == "pending"
+
+
+def test_m16_payload_alias_isolated():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        returned = box.enqueue("evt-1", {"nested": {"x": 1}}, "c")
+        returned["payload"]["nested"]["x"] = 99
+        def mutate(event):
+            event["payload"]["nested"]["x"] = 42
+            return False
+        box.deliver(mutate)
+        assert box.pending()[0]["payload"]["nested"]["x"] == 1
+
+
+def test_m16_two_instances_no_lost_update():
+    with tempfile.TemporaryDirectory() as tmp:
+        a = DurableOutbox(_path(tmp))
+        b = DurableOutbox(_path(tmp))
+        a.enqueue("evt-a", {}, "c")
+        b.enqueue("evt-b", {}, "c")
+        assert sorted(e["source_id"] for e in DurableOutbox(_path(tmp)).pending()) == ["evt-a", "evt-b"]
+
+
+def test_m16_fabricated_acked_record_rejected_on_load():
+    import json as _json
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _path(tmp)
+        with open(path, "w") as fh:
+            _json.dump({"events": {"evt-1": {
+                "source_id": "evt-1", "payload": {}, "consumer": "c",
+                "status": "acked", "attempts": 0, "created_at": 0.0,
+                "acked_at": 0.0, "receipt_id": "receipt:other:evt-1"}}}, fh)
+        try:
+            DurableOutbox(path)
+        except OutboxUnavailableError:
+            pass
+        else:
+            raise AssertionError("fabricated ack loaded")
+
+
+def test_m16_ack_clock_failure_persists_attempt_pending():
+    with tempfile.TemporaryDirectory() as tmp:
+        calls = {"n": 0}
+        def clock():
+            calls["n"] += 1
+            if calls["n"] > 1:
+                raise RuntimeError("clock down")
+            return 1.0
+        box = DurableOutbox(_path(tmp), clock=clock)
+        box.enqueue("evt-1", {}, "c")
+        res = box.deliver(lambda e: True)
+        assert res[0]["status"] == "pending"
+        assert res[0]["attempts"] == 1
+        assert DurableOutbox(_path(tmp)).pending()[0]["attempts"] == 1
+
+
+def test_m16_surrogate_oversize_identity_and_conflicting_replay():
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp))
+        for bad in ("bad\ud800", "x" * 1000000):
+            try:
+                box.enqueue(bad, {}, "c")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("bad identity accepted")
+        box.enqueue("evt-1", {"x": 1}, "c")
+        try:
+            box.enqueue("evt-1", {"x": 2}, "c")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("conflicting replay unflagged")
