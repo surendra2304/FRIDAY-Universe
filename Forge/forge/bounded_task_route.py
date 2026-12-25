@@ -20,9 +20,7 @@ class BoundedTaskRoute:
 
     @executions.setter
     def executions(self, value):
-        if type(value) is not int or not 0 <= value <= 1000000:
-            raise ValueError("executions invalid")
-        self.__executions = value
+        raise ValueError("executions is read-only evidence")
 
     @property
     def _seen(self):
@@ -67,6 +65,8 @@ class BoundedTaskRoute:
                         return rejected("artifact_missing")
                 return dict(prior)
             return rejected("duplicate_request_id")
+        if len(self.__seen) >= 10000:
+            return rejected("capacity_exceeded")
         try:
             os.makedirs(self.output_dir, exist_ok=True)
         except OSError:
@@ -76,10 +76,13 @@ class BoundedTaskRoute:
         try:
             fd = os.open(artifact_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
         except FileExistsError:
-            return rejected("artifact_exists")
+            failure = rejected("artifact_exists")
+            failure["terminal"] = True
+            self.__seen[request_id] = (text, dict(failure))
+            return failure
         except OSError:
             return rejected("output_unavailable")
-        self.executions += 1
+        self.__executions += 1
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(content)
@@ -89,7 +92,7 @@ class BoundedTaskRoute:
             # Terminal failure: clean up the partial artifact, undo
             # the execution count, and record the outcome so retry
             # is not poisoned by artifact_exists.
-            self.executions -= 1
+            self.__executions -= 1
             try:
                 os.unlink(artifact_path)
             except OSError:
