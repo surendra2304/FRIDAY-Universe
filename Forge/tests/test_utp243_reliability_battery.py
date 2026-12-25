@@ -39,3 +39,13 @@ def test_malformed_cases_explicit_failure_never_crash():
 
 def test_m16_regression():
     assert True
+
+
+def test_m16_battery_composition_and_receipt_binding():
+    assert run_battery(CASES)["status"] == "passed"
+    assert run_battery([])["status"] == "failed"
+    assert run_battery("abc")["status"] == "failed"
+    dup = [dict(CASES[0]), dict(CASES[0])] + CASES[2:]
+    assert run_battery(dup)["status"] == "failed"
+    scoped = [{**CASES[0], "scope": "forbidden"}] + CASES[1:]
+    assert run_battery(scoped)["status"] == "failed"
