@@ -14,14 +14,14 @@ REQUIRED = ("id", "evidence", "source", "observed_at")
 
 
 def assess_finding(record: dict) -> dict:
-    missing = [k for k in REQUIRED if not record.get(k)]
-    if record.get("simulated"):
+    missing = [k for k in REQUIRED if not isinstance(record.get(k),str) or not record.get(k).strip()] if isinstance(record,dict) else list(REQUIRED)
+    if not isinstance(record,dict) or record.get("simulated") is True:
         return {"id": record.get("id"), "status": "simulated",
                 "verified": False,
                 "missing": missing + ["non_simulated_evidence"]}
-    if missing or not record.get("eligible"):
+    if missing or record.get("eligible") is not True:
         reasons = list(missing)
-        if not record.get("eligible"):
+        if record.get("eligible") is not True:
             reasons.append("eligibility")
         return {"id": record.get("id"), "status": "unverified",
                 "verified": False, "missing": reasons}
