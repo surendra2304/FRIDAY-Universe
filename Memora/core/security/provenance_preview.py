@@ -66,7 +66,7 @@ def _preview_one(
     signing_key_available: bool,
 ) -> FixturePreview:
     fixture_id = record.get("id")
-    fixture_id = fixture_id if isinstance(fixture_id, str) and fixture_id else None
+    fixture_id = fixture_id.strip() if isinstance(fixture_id, str) and fixture_id.strip() else None
     reasons: list[str] = []
     missing: list[str] = []
     if fixture_id is None:
@@ -149,7 +149,7 @@ def preview_provenance_repair(
             verifier=verifier,
             signing_key_available=signing_key_available,
         )
-        for record in records
+        for record in (records if isinstance(records,(list,tuple)) else [])
     )
     missing: list[str] = []
     for fixture in fixtures:
