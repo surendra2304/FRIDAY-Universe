@@ -131,7 +131,7 @@ def test_derive_nominal_level_sources() -> None:
         0.90,
         "predictive_distribution:p5/p95",
     )
-    assert derive_nominal_level(_forecast(dist={"p10": 92.0, "p90": 108.0})) == (
+    assert derive_nominal_level(_forecast(lower=92.0, upper=108.0, dist={"p10": 92.0, "p90": 108.0})) == (
         0.80,
         "predictive_distribution:p10/p90",
     )
@@ -182,6 +182,8 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
         "considered": 1,
         "scored": 1,
         "skipped_no_numeric_actual": 0,
+        "skipped_unverified_interval": 0,
+        "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
 
@@ -200,6 +202,8 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
         "considered": 0,
         "scored": 0,
         "skipped_no_numeric_actual": 0,
+        "skipped_unverified_interval": 0,
+        "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
 
@@ -297,3 +301,56 @@ async def test_scoring_job_registered_and_runs(db_session: AsyncSession) -> None
         assert "forecast_scoring_job" in job_ids
     finally:
         await scheduler.shutdown()
+
+
+@pytest.mark.parametrize(
+    "lower,upper,distribution,expected",
+    [
+        (90, 110, {"p5": 90, "p95": 110}, (.90, "predictive_distribution:p5/p95")),
+        (92, 108, {"p10": 92, "p90": 108}, (.80, "predictive_distribution:p10/p90")),
+        (95, 105, {"p25": 95, "p75": 105}, (.50, "predictive_distribution:p25/p75")),
+        (92, 108, {"p5": 90, "p95": 110, "p10": 92, "p90": 108}, (.80, "predictive_distribution:p10/p90")),
+        (90, 110, {"p5": 90, "p95": 110, "p10": 92, "p90": 108}, (.90, "predictive_distribution:p5/p95")),
+        (90, 110, {}, (.90, "adapter_default")),
+        (90, 110, {"p50": 100}, (.90, "adapter_default")),
+        (90, 110, {"p10": 92, "p90": 108}, None),
+        (90, 110, {"p5": 90, "p95": 110, "p10": 90, "p90": 110}, None),
+        (90, 110, {"p5": 90}, None),
+        (90, 110, {"p5": 110, "p95": 90}, None),
+        (90, 110, {"p5": None, "p95": 110}, None),
+        (90, 110, {"p5": "90", "p95": 110}, None),
+        (90, 110, {"p5": float("nan"), "p95": 110}, None),
+        (90, 110, ["p5", "p95"], None),
+    ],
+)
+def test_nominal_level_is_backed_by_exact_stored_bounds(lower, upper, distribution, expected):
+    from futuris.services.forecast_tracker import derive_nominal_level_from_distribution
+    # Malformed persisted shapes are passed directly to the shared helper,
+    # not laundered by Forecast's input-validation model.
+    assert derive_nominal_level_from_distribution(distribution, lower, upper) == expected
+    forecast = _forecast(lower=lower, upper=upper)
+    forecast = forecast.model_copy(update={"predictive_distribution": distribution})
+    observed = _outcome(forecast, 120.0)
+    score = score_forecast(forecast, observed)
+    if expected is None:
+        assert score is None
+    else:
+        assert score is not None
+        assert (score.nominal_level, score.nominal_level_source) == expected
+        assert score.winkler == pytest.approx(winkler_score(120.0, lower, upper, expected[0]))
+
+
+async def test_scoring_sweep_counts_unverified_interval_separately(db_session: AsyncSession):
+    valid = _forecast(dist={"p5": 90, "p95": 110})
+    mismatched = _forecast(dist={"p10": 92, "p90": 108})
+    await _issue_and_resolve(db_session, valid, 120.0)
+    await _issue_and_resolve(db_session, mismatched, 120.0)
+    report = await ForecastTracker(db_session).score_resolved()
+    assert report["considered"] == 2
+    assert report["scored"] == 1
+    assert report["skipped_unverified_interval"] == 1
+    assert report["skipped_no_numeric_actual"] == 0
+    assert report["skipped_duplicate"] == 0
+    repo = ForecastScoreRepository(db_session)
+    assert await repo.get_for_forecast(valid.forecast_id) is not None
+    assert await repo.get_for_forecast(mismatched.forecast_id) is None
