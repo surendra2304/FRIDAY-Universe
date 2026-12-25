@@ -40,7 +40,7 @@ class BoundedTaskRoute:
         os.makedirs(self.output_dir, exist_ok=True)
         artifact_name = f"{request['request_id']}.txt"
         artifact_path = os.path.join(self.output_dir, artifact_name)
-        content = request["text"].encode()
+        content = request["text"].encode(errors="surrogatepass")
         with open(artifact_path, "wb") as fh:
             fh.write(content)
         with open(artifact_path, "rb") as fh:
