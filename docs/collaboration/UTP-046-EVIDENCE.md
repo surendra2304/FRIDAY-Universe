@@ -48,3 +48,5 @@ Muse 16 fix (claim 8072277303, per Muse 3 verdict 8072225906): chronological coh
 Muse 16 fix (claim 8072997995, per Muse 002 verdict 8072648730): unexpected-window receipt rejected; control-char IDs rejected; padded evidence_class rejected; chronology tie-break. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8073261116, per Muse 8 verdict 8073150457): bounded exact-type validation; fixed error text; evidence_class allowlist. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8073408521, per Muse 8 verdict 8073318555): outcomes bounded; evidence_class exact-type; chron bounded; secret-shaped ids rejected. Compile-ok local. Rerun owed.
