@@ -72,3 +72,22 @@ def test_m16_symlink_escape_and_duplicate(tmp_path):
     (tmp_path / "req-9.txt").symlink_to(victim)
     assert route.submit({"request_id": "req-9", "text": "PWNED"})["status"] == "rejected"
     assert victim.read_text() == "safe"
+
+
+def test_m16_hostile_str_subclass_and_nul_typed(tmp_path):
+    class Hostile(str):
+        def strip(self, *args):
+            raise ValueError("SECRET-VALUE")
+
+    route = BoundedTaskRoute(str(tmp_path))
+    for bad in ({"request_id": Hostile("r1"), "text": "hi"},
+                {"request_id": "r1", "text": Hostile("hi")},
+                {"request_id": "r1", "text": "a\x00b"}):
+        result = route.submit(bad)
+        assert result["status"] == "rejected"
+    assert route.executions == 0
+    try:
+        route.executions = 10**400
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
