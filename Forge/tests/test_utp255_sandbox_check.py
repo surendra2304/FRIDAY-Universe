@@ -89,3 +89,8 @@ def test_generator_roots_materialized_in_proof():
         allowed_roots=(x for x in ["fixture-root"]), segments=SEGMENTS)
     assert r["status"] == "verified_static_fixture"
     assert r["proof"]["local_roots"] == ["fixture-root"]
+
+
+def test_m16_bare_roots():
+    from forge.sandbox_check import check_sandbox_manifest
+    assert check_sandbox_manifest({"local_roots":"r","side_effects":"none","files":["f"]},allowed_roots=["r"],segments=[b"x"])["status"]=="denied"
