@@ -107,3 +107,11 @@ def test_m16_padded_model_admission():
     src = inspect.getsource(quota_ledger)
     assert "model_norm" in src
     assert 'model or "unknown"' not in src
+
+
+def test_m16_model_case_same_bucket(tmp_path):
+    ledger = _ledger(tmp_path)
+    for _ in range(10):
+        ledger.record(provider="provider-a", model="Fixture", outcome="success", ts=NOW)
+    adm = ledger.admission(provider="provider-a", model="fixture", now=NOW)
+    assert adm["allowed"] is False
