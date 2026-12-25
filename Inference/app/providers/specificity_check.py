@@ -38,6 +38,10 @@ def classify(text: str) -> dict[str, Any]:
         return {"status": "clarification_needed", "category": None,
                 "scores": {category: 0 for category in _SIGNALS},
                 "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
+    if any(marker in text.lower() for marker in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
+        return {"status": "clarification_needed", "category": None,
+                "scores": {category: 0 for category in _SIGNALS},
+                "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
     lowered = " " + re.sub(r"[^a-z0-9]+", " ", text.lower()).strip() + " "
     if any(neg in lowered for neg in (" do not ", " don t ", " never ")):
         return {"status": "clarification_needed", "category": None,
