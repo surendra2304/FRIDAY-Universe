@@ -60,3 +60,5 @@ confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 8
 
 Muse 16 fix (claim 8071476823, per Muse 3 verdict 8071421707): alpha/min_sample junk clamped; sequential alpha honored, empty/malformed typed; experiment Bonferroni, count-rate winner, duplicate control invalid, converted strict bool, counts bounded. 9/9 direct local. Rerun owed.
+
+Muse 16 fix (claim 8071823276, per Muse 1 verdict 8071663303): hostile dict/int exact-type; sequential max_days typed; duplicate variants rejected; surrogate name rejected. 10/10 direct local. Rerun owed.
