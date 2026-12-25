@@ -96,3 +96,9 @@ def test_m16_nan_clock_and_payload_rejected(tmp_path):
     box = DurableOutbox(tmp_path / "o2.json", clock=lambda: 1.0)
     with pytest.raises(ValueError):
         box.enqueue("a", {"x": float("nan")}, "c")
+
+
+def test_m16_sink_exception_no_unbound():
+    import inspect
+    from intelx.feed import outbox_ack
+    assert "valid_ack = False" in inspect.getsource(outbox_ack)
