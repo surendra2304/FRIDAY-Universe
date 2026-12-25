@@ -112,3 +112,8 @@ def test_m16_credential_host_rejected():
 def test_m16_padded_url_rejected():
     out = format_source_receipt({"source_url": " https://example.com/a ", "timestamp": "2026-12-25T00:00:00+00:00"})
     assert out["complete"] is False
+
+
+def test_m16_padded_timestamp_rejected():
+    out = format_source_receipt({"source_url": "https://example.com/a", "timestamp": " 2026-12-25T00:00:00+00:00 "})
+    assert out["complete"] is False
