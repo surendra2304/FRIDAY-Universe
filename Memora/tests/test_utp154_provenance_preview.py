@@ -92,3 +92,12 @@ def test_missing_prerequisites_are_visible():
 def test_m16_padded_id():
     from core.security.provenance_preview import preview_provenance_repair
     assert preview_provenance_repair([{"id":" a "}]).fixtures[0].fixture_id=="a"
+
+
+def test_m16_non_mapping_records_and_strict_verifier():
+    out = preview_provenance_repair(
+        [None, 42, {"id": "x", "provenance": {"hmac_signature": "sig"}}],
+        verifier=lambda record: "false")
+    assert out.fixtures[0].action == "investigate_malformed_record"
+    assert out.fixtures[1].action == "investigate_malformed_record"
+    assert out.fixtures[2].action == "resign_candidate"
