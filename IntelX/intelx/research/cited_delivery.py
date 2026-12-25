@@ -77,6 +77,8 @@ class CitedResearchRouter:
             topic.strip() if type(topic) is str else topic,
             source.strip() if type(source) is str else source,
             correlation.strip() if type(correlation) is str else correlation)
+        if any(k in (event_id+" "+str(source)+" "+str(correlation)).lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")):
+            return {"accepted": False, "reason": "invalid_event_id"}
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
         if type(topic) is not str or not topic.strip() or len(topic) > 512:
