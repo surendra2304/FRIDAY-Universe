@@ -44,7 +44,7 @@ def _adapt_permitted(card: Mapping[str, Any]) -> bool:
         and card.get("owned") is True
         and card.get("adapt_authorized") is True
         and card.get("license") in _PERMITTED_LICENSES
-        and card.get("reference_only") is not True)
+        and card.get("reference_only", False) is False)
 
 
 def adapt_utility(
