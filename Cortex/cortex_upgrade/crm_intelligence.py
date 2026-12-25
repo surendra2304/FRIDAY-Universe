@@ -96,6 +96,11 @@ class CrmIntelligenceIntake:
 
     @staticmethod
     def _validate(raw: Mapping[str, Any]) -> CrmIntelligenceItem:
+        if not isinstance(raw, Mapping):
+            raise CrmIntelligenceRejected("raw item must be a mapping")
+        payload = raw.get("payload")
+        if payload is not None and not isinstance(payload, Mapping):
+            raise CrmIntelligenceRejected("payload must be a mapping")
         event_id = str(raw.get("event_id") or "").strip()
         topic = str(raw.get("topic") or "").strip()
         source = str(raw.get("source") or "").strip()
@@ -127,7 +132,7 @@ class CrmIntelligenceIntake:
             topic=topic,
             source=source,
             observed_at=observed_at,
-            payload=dict(raw.get("payload") or {}),
+            payload=dict(payload or {}),
         )
 
     def deliver(self, raw: Mapping[str, Any]) -> list[DeliveryReceipt]:
