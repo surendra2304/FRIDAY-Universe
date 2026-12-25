@@ -77,3 +77,13 @@ def test_m16_reference_only_truthy_stays_read_only():
     card = {"utility_id": "u", "owned": True, "adapt_authorized": True,
             "license": "MIT", "reference_only": "yes"}
     assert adapt_utility(card, artifact_text="x")["adapted"] is False
+
+
+def test_m16_inspect_gate_and_typed():
+    card = {"utility_id": " u ", "inputs": "a", "capabilities": ["x"],
+            "license": "MIT", "relevance": 2, "inspect_authorized": False,
+            "owned": True, "adapt_authorized": True, "reference_only": False}
+    assert inspect_utility(card)["inputs"] == []
+    assert inspect_utility({**card, "inspect_authorized": True})["inputs"] == ["a"]
+    assert inspect_utility("x")["reason"] == "malformed_card"
+    assert adapt_utility(card, artifact_text="\ud800")["reason"] == "invalid_artifact"
