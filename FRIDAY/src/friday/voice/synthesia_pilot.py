@@ -253,10 +253,35 @@ async def start_avatar_then_session(avatar, session, agent, room, config, *, own
     if not may_start():
         raise PilotDenied("Pilot admission changed during avatar startup")
     from livekit.agents.voice.room_io import RoomInputOptions
-    await asyncio.wait_for(session.start(agent=agent, room=room, record=False,
-        room_input_options=RoomInputOptions(participant_identity=owner_identity,
-            video_enabled=False, text_enabled=False)),
-                           timeout=20)
+    # AgentSession startup can itself block after a paid avatar has joined.
+    # Continue monitoring the same owner/room stop signal until the actual
+    # session admission completes, not only while avatar.start is pending.
+    session_start = asyncio.create_task(asyncio.wait_for(
+        session.start(agent=agent, room=room, record=False,
+            room_input_options=RoomInputOptions(participant_identity=owner_identity,
+                video_enabled=False, text_enabled=False)), timeout=20))
+    watcher = asyncio.create_task(stop_event.wait()) if stop_event is not None else None
+    try:
+        if watcher is not None:
+            await asyncio.wait({session_start, watcher}, return_when=asyncio.FIRST_COMPLETED)
+            if watcher.done() and not session_start.done():
+                try:
+                    await asyncio.wait_for(room.disconnect(), timeout=5)
+                except Exception:
+                    LOG.warning("Avatar pilot room close unverified during agent startup")
+                # Do not replay an uncertain provider operation or claim the
+                # underlying SDK call has ended. Preserve the existing bound;
+                # caller cleanup and uncertainty fence run on every outcome.
+                await session_start
+                raise PilotDenied("Pilot stopped during agent session startup")
+        await session_start
+    finally:
+        if watcher is not None:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
+        if not session_start.done():
+            session_start.cancel()
+            await asyncio.gather(session_start, return_exceptions=True)
 
 
 async def run_admitted_pilot(ctx, config, *, registry=_ADMISSIONS,

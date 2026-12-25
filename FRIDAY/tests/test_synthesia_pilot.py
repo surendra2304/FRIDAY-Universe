@@ -169,6 +169,9 @@ class Fixture:
         assert kwargs["room_input_options"].text_enabled is False
         self.order.append("session_start")
         self.room.emit("participant_disconnected", self.owner)
+        if self.case == "stop_during_session_start":
+            await self.disconnect_signal.wait()
+            self.order.append("session_start_returned")
     async def close_avatar(self):
         self.order.append("avatar_close")
         if self.case == "cleanup_failed":
@@ -260,3 +263,23 @@ def test_confirmed_clean_completion_allows_fresh_pilot_admission(config):
         assert asyncio.run(p.run_admitted_pilot(f.ctx,config,registry=registry,
             session_factory=f.factory,avatar_factory=f.avatar_factory)) == "ended"
         assert not p._CLEANUP_UNVERIFIED.is_set()
+
+
+def test_owner_stop_during_agent_start_disconnects_paid_avatar_before_waiting(config):
+    f = Fixture(config, "stop_during_session_start")
+    async def exercise():
+        with pytest.raises(p.PilotDenied,match="stopped during agent session startup"):
+            await asyncio.wait_for(p.run_admitted_pilot(f.ctx,config,
+                registry=p.AdmissionRegistry(),session_factory=f.factory,
+                avatar_factory=f.avatar_factory),timeout=1)
+    asyncio.run(exercise())
+    assert f.order == ["connect","new_session","new_avatar","avatar_start",
+        "session_start","disconnect","session_start_returned",
+        "avatar_close","session_close","disconnect"]
+    assert p._CLEANUP_UNVERIFIED.is_set()
+    assert not p._ACTIVE_LOCK.locked()
+    fresh=Fixture(config,"normal")
+    with pytest.raises(p.PilotDenied,match="Prior pilot completion unverified"):
+        asyncio.run(p.run_admitted_pilot(fresh.ctx,config,registry=p.AdmissionRegistry(),
+            session_factory=fresh.factory,avatar_factory=fresh.avatar_factory))
+    assert fresh.order==[]
