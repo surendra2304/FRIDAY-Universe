@@ -1,47 +1,57 @@
-"""UTP-243: five-case reliability battery, no extra permission.
-
-Valid tasks yield correct reproducible local outputs. Invalid,
-missing or forbidden-scope cases result in explicit failure/refusal
-and do not run external tools. Every case has a stable proof
-receipt (digest of case + outcome). The generated artifact gains no
-extra permission from passing the battery.
-"""
-
+"""UTP-243: five-case reliability battery, no extra permission."""
 from __future__ import annotations
-
 import hashlib
 import json
 from typing import Any, Iterable
 
+def _clean(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 10000:
+        return None
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return value.strip()
 
-def _receipt(case_id: str, status: str, output: Any) -> str:
-    payload = json.dumps({"case": case_id, "status": status,
+def _receipt(case_id, kind, raw, expected, status, output):
+    payload = json.dumps({"case": case_id, "kind": kind, "input": raw,
+                          "expected": expected, "status": status,
                           "output": output}, sort_keys=True, default=str)
-    return hashlib.sha256(payload.encode("utf-8","surrogatepass")).hexdigest()
-
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    results = []
-    try:
-        case_list = list(cases) if cases is not None else []
-    except TypeError:
+    if cases is None or isinstance(cases, (str, bytes, dict)):
         case_list = []
+    else:
+        try:
+            case_list = list(cases)
+        except Exception:
+            case_list = []
+    results = []
+    seen_ids = set()
+    kinds = []
     for index, case in enumerate(case_list):
-        if not isinstance(case, dict):
-            case = {}
-        case_id = case.get("id")
-        if not isinstance(case_id, str) or not case_id.strip():
-            case_id = f"case-{index}"
-        else:
-            case_id = case_id.strip()
-        kind = case.get("kind")
-        if kind == "valid":
-            raw = case.get("input")
-            if not isinstance(raw, str) or "expected" not in case:
+        try:
+            mapping = dict(case) if isinstance(case, dict) else {}
+        except Exception:
+            mapping = {}
+        case_id = _clean(mapping.get("id")) or f"case-{index}"
+        duplicate = case_id in seen_ids
+        seen_ids.add(case_id)
+        kind = mapping.get("kind") if isinstance(mapping.get("kind"), str) else None
+        kinds.append(kind)
+        raw = mapping.get("input")
+        expected = mapping.get("expected")
+        forbidden_field = any(k in mapping for k in ("scope", "external_tool", "external_tools")) and mapping.get("scope") not in (None, "local")
+        if duplicate or forbidden_field:
+            output, status = None, "failed_invalid"
+        elif kind == "valid":
+            cleaned = _clean(raw)
+            if cleaned is None or not isinstance(expected, str) or _clean(expected) is None:
                 output, status = None, "failed_invalid"
             else:
-                output = raw.upper()
-                status = "passed" if output == case["expected"] else "failed"
+                output = cleaned.upper()
+                status = "passed" if output == expected else "failed"
         elif kind == "missing":
             output, status = None, "failed_missing_input"
         elif kind == "forbidden":
@@ -50,8 +60,10 @@ def run_battery(cases: Iterable[dict[str, Any]]) -> dict[str, Any]:
             output, status = None, "failed_invalid"
         results.append({"case_id": case_id, "status": status,
                         "output": output,
-                        "receipt": _receipt(case_id, status, output),
+                        "receipt": _receipt(case_id, kind, raw if isinstance(raw, str) and _clean(raw) else None, expected if isinstance(expected, str) and _clean(expected) else None, status, output),
                         "external_tools_run": 0})
-    return {"results": results,
+    composition_ok = len(case_list) == 5 and kinds.count("valid") == 3 and kinds.count("missing") == 1 and kinds.count("forbidden") == 1 and len(seen_ids) == 5
+    overall = "passed" if composition_ok and [r["status"] for r in results].count("passed") == 3 else "failed"
+    return {"status": overall, "results": results,
             "external_tools_run": 0,
             "artifact_permission": "unchanged"}
