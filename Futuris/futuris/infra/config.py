@@ -195,6 +195,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("FUTURIS_FRIDAY_API_KEY", "FRIDAY_API_KEY"),
         description="FRIDAY ecosystem API Key (FRIDAY_API_KEY accepted as an alias)",
     )
+    FUTURIS_FRIDAY_SINGLE_OWNER_READS_ATTESTED: bool = Field(
+        default=False,
+        description="Enable global stored-result reads only after operator verifies this is a single-owner deployment; no tenant ownership column exists.",
+    )
     INTELX_WEBHOOK_API_KEY: str | None = Field(
         default=None,
         validation_alias=AliasChoices("INTELX_WEBHOOK_API_KEY"),

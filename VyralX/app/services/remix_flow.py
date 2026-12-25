@@ -39,6 +39,7 @@ import hashlib
 import json
 import logging
 import re
+import tempfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -113,6 +114,26 @@ def classify_license(
     name = str(license_name or "").casefold()
     url = str(license_url or "").casefold()
     text = f"{name} {url}"
+    # Restrictive metadata takes precedence over platform and permissive labels.
+    # Evaluate both fields: a permissive URL must not hide a restrictive name,
+    # and vice versa.
+    variants = re.findall(r"licenses/(by(?:-[a-z]+)*)/", url) + re.findall(
+        r"\bcc[\s-]+(by(?:-[a-z]+)*)\b", name
+    )
+    if any("nc" in variant.split("-") for variant in variants) or re.search(
+        r"\bnon[\s-]*commercial\b", name
+    ):
+        return (
+            "cc_noncommercial", False,
+            "NonCommercial licence forbids use on a monetised channel",
+        )
+    if any("nd" in variant.split("-") for variant in variants) or re.search(
+        r"\bno[\s-]*derivatives?\b", name
+    ):
+        return (
+            "cc_noderivatives", False,
+            "NoDerivatives licence forbids remixes (derivative works)",
+        )
     if platform == "owner_upload":
         return "owner", True, "the channel owner's own upload"
     if (
@@ -226,10 +247,22 @@ class ProvenanceRecord:
             raise ValueError(
                 f"provenance incomplete for {self.source_page_url!r}: missing {missing}"
             )
-        if not self.allowed or self.license_class not in ALLOWED_LICENSE_CLASSES:
-            raise ValueError(
-                f"source is not a reuse candidate: {self.decision_reason}"
-            )
+        metadata_class, metadata_allowed, metadata_reason = classify_license(
+            self.license_name, self.license_url, self.platform
+        )
+        if not metadata_allowed:
+            raise ValueError(f"source licence metadata is not reusable: {metadata_reason}")
+        # Persisted classification is a claim to validate, not independent
+        # authority. In particular CC BY-SA and CC BY/public domain are not
+        # interchangeable: a mismatched class can omit required obligations.
+        if self.allowed is not True:
+            raise ValueError("source is not an explicitly approved reuse candidate")
+        if (
+            not isinstance(self.license_class, str)
+            or self.license_class not in ALLOWED_LICENSE_CLASSES
+            or self.license_class != metadata_class
+        ):
+            raise ValueError("stored source licence class disagrees with licence metadata")
 
 
 def default_registry_path() -> Path:
@@ -401,11 +434,13 @@ def _archive_search(query: str, limit: int) -> list[ProvenanceRecord]:
         if not file_name:
             continue
         license_class, _, _ = classify_license("", hit["license_url"], "internet_archive")
-        license_name = (
-            "Creative Commons / public domain (see licence URL)"
-            if license_class != "unknown"
-            else ""
-        )
+        license_name = {
+            "public_domain": "Public Domain / CC0",
+            "cc_by": "CC BY",
+            "cc_by_sa": "CC BY-SA",
+            "cc_noncommercial": "CC BY-NC",
+            "cc_noderivatives": "CC BY-ND",
+        }.get(license_class, "")
         records.append(
             _make_record(
                 platform="internet_archive",
@@ -519,7 +554,14 @@ def discover_candidates(
         unique.append(rec)
     if record and unique:
         record_provenance(unique, registry_path)
-    return [rec for rec in unique if rec.allowed]
+    candidates: list[ProvenanceRecord] = []
+    for rec in unique:
+        try:
+            rec.require_candidate()
+        except (ValueError, TypeError):
+            continue
+        candidates.append(rec)
+    return candidates
 
 
 # --------------------------------------------------------------------------- #
@@ -531,17 +573,34 @@ def download_media(record: ProvenanceRecord, dest_dir: Path) -> Path:
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     suffix = Path(record.media_url.split("?")[0]).suffix or ".mp4"
-    destination = dest_dir / f"{record.record_id}{suffix}"
-    if destination.exists() and destination.stat().st_size > 0:
+    # The record_id identifies a source page, not the exact media asset.
+    # A new URL must not reuse the previous URL's cached bytes.
+    media_key = hashlib.sha256(record.media_url.encode("utf-8")).hexdigest()[:24]
+    destination = dest_dir / f"{record.record_id}-{media_key}{suffix}"
+    if not destination.is_symlink() and destination.is_file() and destination.stat().st_size > 0:
         return destination
-    with httpx.Client(
-        timeout=600.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
-    ) as client:
-        with client.stream("GET", record.media_url) as response:
-            response.raise_for_status()
-            with destination.open("wb") as fh:
-                for chunk in response.iter_bytes(1 << 20):
-                    fh.write(chunk)
+    temporary: Path | None = None
+    try:
+        with httpx.Client(
+            timeout=600.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        ) as client:
+            with client.stream("GET", record.media_url) as response:
+                response.raise_for_status()
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", dir=dest_dir, prefix=f".{destination.name}.",
+                    suffix=".part", delete=False,
+                ) as fh:
+                    temporary = Path(fh.name)
+                    for chunk in response.iter_bytes(1 << 20):
+                        fh.write(chunk)
+        if temporary is None or temporary.stat().st_size == 0:
+            raise ValueError("source download returned no media bytes")
+        # Publish the complete cache entry only after the stream closed.
+        # Other readers cannot mistake a partial file for a successful download.
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return destination
 
 

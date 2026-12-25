@@ -36,6 +36,8 @@ Design note: The /v1/friday/* namespace is intentionally separate from the
 without breaking regular operator clients.
 """
 
+import asyncio
+import copy
 import logging
 import os
 import sys
@@ -44,9 +46,10 @@ from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Internal package imports ──────────────────────────────────────────────────
@@ -90,7 +93,7 @@ def _utcnow() -> datetime:
 
 
 from cortex_api.agent_budgets import ledger as agent_budget_ledger
-from cortex_api.auth import verify_friday_token
+from cortex_api.auth import Role, security, verify_friday_token, verify_jwt_token
 from cortex_api.config import get_db_session
 from cortex_api.db_models import AuditRecordModel, EventModel, LeadModel, ProfileModel
 from cortex_api.tracing import get_current_trace_id
@@ -290,7 +293,7 @@ class PriorityLead(BaseModel):
 
 
 class Incident(BaseModel):
-    """An unresolved incident enriched with a root-cause hypothesis."""
+    """A historical incident event; current resolution status is not established."""
 
     incident_id: str
     event_type: str
@@ -319,16 +322,25 @@ def _infer_severity(event_type: str) -> str:
 
 def _hypothesise_root_cause(event_data: dict, event_type: str) -> str:
     """Produces a deterministic root-cause hypothesis from event signals."""
-    error_msg = event_data.get("error_message") or event_data.get("message", "")
-    if "timeout" in error_msg.lower() or "timeout" in event_type:
+    # Historical event payloads may contain null, structured, or numeric
+    # message fields. Only actual text is diagnostic evidence; an unrelated
+    # identifier containing "401" must not imply authentication failure.
+    error_msg = next(
+        (value.casefold() for key in ("error_message", "message")
+         if isinstance((value := event_data.get(key)), str) and value.strip()),
+        "",
+    )
+    event_kind = event_type.casefold()
+    http_status = event_data.get("http_status", event_data.get("status_code"))
+    if "timeout" in error_msg or "timeout" in event_kind:
         return "Likely upstream service timeout or database connection pool exhaustion."
-    if "memory" in error_msg.lower():
+    if "memory" in error_msg:
         return "Memory pressure detected — possible leak in long-running worker process."
-    if "auth" in error_msg.lower() or "401" in str(event_data):
+    if "auth" in error_msg or http_status in (401, "401"):
         return "Authentication failure — expired credentials or misconfigured OIDC issuer."
-    if "stripe" in event_type or "payment" in event_type:
+    if "stripe" in event_kind or "payment" in event_kind:
         return "Payment pipeline issue — check Stripe webhook delivery logs and idempotency keys."
-    if "db" in error_msg.lower() or "sql" in error_msg.lower():
+    if "db" in error_msg or "sql" in error_msg:
         return "Database error — inspect Alembic migration state and connection pool metrics."
     return f"Unclassified failure in '{event_type}'. Review distributed trace and worker logs."
 
@@ -454,55 +466,59 @@ async def execute_friday_command(
     response_model=HealthSummary,
     summary="CORTEX Health Summary for FRIDAY",
     description=(
-        "Returns a compact JSON health snapshot: site uptime indicator, active "
-        "incident count, active agent roster, recent error rate, and cognitive "
-        "loop activity for the last 24 hours."
+        "Returns authorized historical event and cognitive-loop counts. Current "
+        "uptime, unresolved incidents and agent liveness are not established "
+        "by these counts and remain unknown or unverified."
     ),
 )
 async def friday_health_summary(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
     db: AsyncSession = Depends(get_db_session),
+    tenant_id: str | None = Query(None, description="Optional authorized tenant scope."),
 ):
-    since = _utcnow() - timedelta(hours=24)
+    authorized_tenants = _friday_read_tenant_scope(tenant_id, friday_auth)
+    checked_at = _utcnow()
+    since = checked_at - timedelta(hours=24)
+    today_start = checked_at.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # Count error/incident events in last 24 h
-    error_count: int | None = None
-    total_events_24h: int | None = None
-    try:
-        err_stmt = select(EventModel).where(
-            EventModel.server_received_at >= since, EventModel.type.like("error.%") | EventModel.type.like("incident.%")
-        )
-        err_res = await db.execute(err_stmt)
-        error_count = len(err_res.scalars().all())
+    # Count only, within authorized tenant scope. Historic error events are
+    # not a current liveness probe or proof an incident remains unresolved.
+    async def count(statement, label):
+        try:
+            result = await db.execute(statement)
+            value = result.scalar_one()
+            if type(value) is not int or value < 0:
+                raise ValueError("invalid aggregate count")
+            return value
+        except Exception as exc:
+            logger.warning("Health summary %s count unavailable: %s", label, type(exc).__name__)
+            return None
 
-        total_stmt = select(EventModel).where(EventModel.server_received_at >= since)
-        total_res = await db.execute(total_stmt)
-        total_events_24h = len(total_res.scalars().all())
-    except Exception as exc:
-        logger.warning(f"DB query for health summary failed: {exc}")
-
-    # Count cognitive loops run today (audit records with 'cognitive_loop:' prefix)
-    loops_today: int | None = None
-    today_start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    try:
-        audit_stmt = select(AuditRecordModel).where(
-            AuditRecordModel.timestamp >= today_start, AuditRecordModel.action.like("cognitive_loop:%")
-        )
-        audit_res = await db.execute(audit_stmt)
-        loops_today = len(audit_res.scalars().all())
-    except Exception as exc:
-        logger.warning(f"DB query for audit records failed: {exc}")
-
-    uptime_indicator = (
-        "unknown"
-        if error_count is None
-        else "healthy" if error_count == 0 else "degraded" if error_count < 10 else "critical"
-    )
+    error_count = await count(
+        select(func.count(EventModel.id)).where(
+            EventModel.tenant_id.in_(authorized_tenants),
+            EventModel.server_received_at >= since,
+            EventModel.server_received_at <= checked_at,
+            EventModel.type.like("error.%") | EventModel.type.like("incident.%"),
+        ), "errors")
+    total_events_24h = await count(
+        select(func.count(EventModel.id)).where(
+            EventModel.tenant_id.in_(authorized_tenants),
+            EventModel.server_received_at >= since,
+            EventModel.server_received_at <= checked_at,
+        ), "events")
+    loops_today = await count(
+        select(func.count(AuditRecordModel.id)).where(
+            AuditRecordModel.tenant_id.in_(authorized_tenants),
+            AuditRecordModel.timestamp >= today_start,
+            AuditRecordModel.timestamp <= checked_at,
+            AuditRecordModel.action.like("cognitive_loop:%"),
+        ), "loops")
 
     return HealthSummary(
-        status="ok",
-        uptime_indicator=uptime_indicator,
-        active_incidents=error_count,
+        status="ok" if all(v is not None for v in (error_count, total_events_24h, loops_today)) else "degraded",
+        uptime_indicator="unknown",
+        active_incidents=None,
         active_agents=[
             {"id": "agent_growth", "domain": "growth", "status": "unverified"},
             {"id": "agent_sales", "domain": "sales", "status": "unverified"},
@@ -512,7 +528,7 @@ async def friday_health_summary(
         recent_errors_24h=error_count,
         total_events_24h=total_events_24h,
         cognitive_loops_today=loops_today,
-        last_checked=_utcnow().isoformat(),
+        last_checked=checked_at.isoformat(),
     )
 
 
@@ -593,24 +609,27 @@ async def friday_priority_leads(
 @router.get(
     "/incidents",
     response_model=list[Incident],
-    summary="Active Incidents for FRIDAY",
+    summary="Historical Incident Events for FRIDAY",
     description=(
-        "Returns unresolved error and incident events from the last 24 hours, "
-        "each enriched with a deterministic root-cause hypothesis generated from "
-        "event payload signals. FRIDAY uses this to prioritise reliability responses."
+        "Returns authorized historical error and incident events observed within the last 24 hours. "
+        "Root-cause hypotheses are not verified diagnoses; current incident resolution is unknown. "
+        "An empty successful list means no matching historical records, not current all-clear."
     ),
 )
 async def friday_incidents(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
     db: AsyncSession = Depends(get_db_session),
     tenant_id: str | None = Query(None, description="Optional explicit tenant; omission uses the configured FRIDAY tenant allowlist."),
+    response: Response = None,
 ):
     authorized_tenants = _friday_read_tenant_scope(tenant_id, friday_auth)
-    since = _utcnow() - timedelta(hours=24)
+    checked_at = _utcnow()
+    since = checked_at - timedelta(hours=24)
 
     try:
         stmt = select(EventModel).where(
             EventModel.server_received_at >= since,
+            EventModel.server_received_at <= checked_at,
             EventModel.type.like("error.%") | EventModel.type.like("incident.%"),
             EventModel.tenant_id.in_(authorized_tenants),
         )
@@ -618,12 +637,16 @@ async def friday_incidents(
         res = await db.execute(stmt)
         events = res.scalars().all()
     except Exception as exc:
-        logger.warning(f"DB query for incidents failed: {exc}")
-        events = []
+        logger.warning("Historical incident query unavailable: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Historical incident evidence is temporarily unavailable.",
+        ) from None
 
     incidents: list[Incident] = []
     for ev in events:
-        data = dict(ev.data or {})
+        # Keep a malformed historical record visible without inventing a payload.
+        data = dict(ev.data) if isinstance(ev.data, dict) else {}
         incidents.append(
             Incident(
                 incident_id=ev.id,
@@ -637,10 +660,11 @@ async def friday_incidents(
             )
         )
 
-    # If no real incidents, return an illustrative empty-state response
-    if not incidents:
-        incidents = []  # explicit: FRIDAY should interpret [] as "all clear"
-
+    # Preserve the existing list response, including an empty list, while
+    # stating that this is historical evidence rather than an active incident probe.
+    if response is not None:
+        response.headers["X-Cortex-Evidence-Scope"] = "historical-events"
+        response.headers["X-Cortex-Incident-Resolution"] = "unknown"
     return incidents
 
 
@@ -1410,12 +1434,18 @@ async def register_property_endpoint(
 async def list_properties_endpoint(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
 ):
-    """Lists all websites and web applications under Cortex governance."""
+    """List process-local registry entries without claiming owner identity or live health."""
     props = global_property_registry.list_properties()
     return {
+        "evidence_scope": "registry_only",
+        "registry_storage": "process_local",
+        "owner_identity_verified": False,
+        "website_ownership_verified": False,
+        "live_health_verified": False,
         "total_properties": len(props),
         "properties": [
             {
+                "registry_source": global_property_registry.registry_source(p),
                 "property_id": p.property_id,
                 "name": p.name,
                 "allowed_domains": p.allowed_domains,
@@ -1575,12 +1605,98 @@ async def self_healing_status(friday_auth: dict[str, Any] = Depends(verify_frida
     return snapshot
 
 
+_self_control_lock = asyncio.Lock()
+
+
+class SelfHealingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    apply: bool = Field(default=False, strict=True)
+    scope: str | None = None
+
+
+async def _authorize_self_control(
+    scope: str | None,
+    friday_auth: dict[str, Any],
+    credentials: HTTPAuthorizationCredentials | None,
+) -> dict[str, Any]:
+    # Existing platform-admin JWT validation, never the development mock or
+    # shared FRIDAY key alone. This is global process state, not tenant state.
+    if scope != "system" or friday_auth.get("tenant_id") != "system":
+        raise HTTPException(status_code=403, detail="Explicit system scope required.")
+    if friday_auth.get("role") != Role.FRIDAY_SYSTEM.value or "system" not in _allowed_friday_tenants():
+        raise HTTPException(status_code=403, detail="FRIDAY system control is not authorized.")
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Platform administrator authorization required.")
+    actor = await verify_jwt_token(credentials)
+    if actor.get("role") != Role.CORTEX_PLATFORM_ADMIN.value or not actor.get("sub"):
+        raise HTTPException(status_code=403, detail="Platform administrator authorization required.")
+    return actor
+
+
+async def _write_self_control_audit(
+    db: AsyncSession, actor: dict[str, Any], action: str, target: str,
+    changes: dict[str, Any],
+) -> str:
+    audit_id = f"aud_self_{uuid.uuid4().hex[:20]}"
+    try:
+        db.add(AuditRecordModel(
+            id=audit_id,
+            tenant_id="system",
+            actor_id=str(actor["sub"]),
+            action=action,
+            target_resource=target,
+            changes=redact(changes),
+            verification_status="unverified" if action.endswith("_authorized") else "verified",
+            trace_id=get_current_trace_id() or "",
+            timestamp=datetime.now(UTC),
+        ))
+        await db.commit()
+    except Exception as exc:
+        try:
+            await db.rollback()
+        except Exception:
+            pass
+        logger.warning("self-control audit unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Durable self-control audit unavailable.") from exc
+    return audit_id
+
+
 @router.post("/self_healing/run", summary="Run one self-healing cycle")
-async def self_healing_run(friday_auth: dict[str, Any] = Depends(verify_friday_token)):
-    """Probe every subsystem, attempt bounded repairs, escalate what cannot be verified."""
-    _knobs, supervisor, _model = _self_state()
-    run = await supervisor.run_cycle()
-    return run.as_dict()
+async def self_healing_run(
+    body: SelfHealingRequest | None = None,
+    friday_auth: dict[str, Any] = Depends(verify_friday_token),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: AsyncSession = Depends(get_db_session),
+):
+    """Default dry-run; manual mutations require separately authorized system scope."""
+    request = body or SelfHealingRequest()
+    knobs, supervisor, _model = _self_state()
+    if not request.apply:
+        return {"mode": "dry_run", "executed": False,
+                "self_healing_enabled": knobs.get("self_healing_enabled") is True}
+    actor = await _authorize_self_control(request.scope, friday_auth, credentials)
+    async with _self_control_lock:
+        if knobs.get("self_healing_enabled") is not True:
+            raise HTTPException(status_code=409, detail="Self-healing is disabled.")
+        audit_id = await _write_self_control_audit(
+            db, actor, "self_healing_authorized", "self_healing", {"scope": "system"},
+        )
+        # No repair before durable intent. Actual repairs may be irreversible;
+        # the intent is retained if the cycle fails or the response is lost.
+        try:
+            run = await supervisor.run_cycle()
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Repair outcome unknown; authorization audit recorded.") from exc
+        try:
+            completed_audit_id = await _write_self_control_audit(
+                db, actor, "self_healing_observed", "self_healing",
+                {"authorization_audit_id": audit_id, "checked_count": len(run.checked),
+                 "repaired_count": len(run.repaired), "escalated_count": len(run.escalated)},
+            )
+        except HTTPException as exc:
+            raise HTTPException(status_code=503, detail="Repair outcome audit unavailable; completion unverified.") from exc
+        return {**run.as_dict(), "mode": "applied", "authorization_audit_id": audit_id,
+                "completion_audit_id": completed_audit_id}
 
 
 @router.get("/self_model", summary="Honest self-model of this process")
@@ -1612,10 +1728,11 @@ class SelfModificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     proposals: list[dict[str, Any]] = Field(default_factory=list, description="[{knob, value, rationale}]")
-    apply: bool = Field(default=False, description="False = dry run (evaluate only)")
+    apply: bool = Field(default=False, strict=True, description="False = dry run (evaluate only)")
+    scope: str | None = None
     rollback: list[str] = Field(
         default_factory=list,
-        description="Knob names to restore from defaults before applying proposals (reversibility)",
+        description="Knob names to restore to recorded prior values (reversibility)",
     )
 
 
@@ -1623,71 +1740,50 @@ class SelfModificationRequest(BaseModel):
 async def self_modify_endpoint(
     body: SelfModificationRequest,
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db_session),
 ):
-    """Allow-listed, reversible, low-impact changes only; everything else is refused.
-
-    A proposal that is not on the allow-list (or is out of range) is refused with the reason.
-    Applying is explicit (``apply=true``) and irreversible changes are never on the list, so
-    the worst case is a knob the operator can reset.
-    """
-    _knobs, _supervisor, model = _self_state()
-    rolled_back: list[dict[str, Any]] = []
-    for knob_name in body.rollback:
+    """Stage reversible runtime changes; publish only after durable authorization audit."""
+    knobs, _supervisor, model = _self_state()
+    actor = None
+    if body.apply:
+        actor = await _authorize_self_control(body.scope, friday_auth, credentials)
+    async with _self_control_lock:
+        staged = copy.deepcopy(model.engine)
+        rollback_preview: list[dict[str, Any]] = []
         try:
-            rolled_back.append(model.engine.rollback(knob_name))
+            for knob_name in body.rollback:
+                rollback_preview.append(staged.rollback(knob_name, staged=True))
+            accepted, refused = staged.evaluate(body.proposals)
+            changes = [p.as_dict() for p in staged.apply(accepted, staged=True)] if body.apply else []
         except KeyError as exc:
-            raise HTTPException(status_code=400, detail=f"unknown knob '{knob_name}'") from exc
-    accepted, refused = model.engine.evaluate(body.proposals)
-    applied: list[dict[str, Any]] = []
-    if body.apply and accepted:
-        try:
-            applied = [p.as_dict() for p in model.engine.apply(accepted, db=db)]
+            raise HTTPException(status_code=400, detail="Unknown or unapplied rollback knob.") from exc
         except Exception as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        try:
-            db.add(
-                AuditRecordModel(
-                    id=f"aud_selfmod_{uuid.uuid4().hex[:10]}",
-                    tenant_id="system",
-                    actor_id="self_model",
-                    action="self_modification",
-                    target_resource="runtime_knobs",
-                    changes=redact({"applied": applied, "refused": refused}),
-                    trace_id=get_current_trace_id() or "",
-                    timestamp=datetime.now(UTC),
-                )
-            )
-            await db.commit()
-        except Exception as exc:
-            await db.rollback()
-            logger.warning("self-modification audit write failed: %s", exc)
+            raise HTTPException(status_code=409, detail="Self-modification plan could not be staged.") from exc
 
-    if rolled_back:
-        try:
-            db.add(
-                AuditRecordModel(
-                    id=f"aud_selfrollback_{uuid.uuid4().hex[:10]}",
-                    tenant_id="system",
-                    actor_id="self_model",
-                    action="self_modification_rollback",
-                    target_resource="runtime_knobs",
-                    changes=redact({"rolled_back": rolled_back}),
-                    trace_id=get_current_trace_id() or "",
-                    timestamp=datetime.now(UTC),
-                )
+        audit_id = None
+        rolled_back: list[dict[str, Any]] = []
+        if body.apply and (changes or rollback_preview):
+            # Commit the authorized planned change BEFORE mutating global state.
+            # No completion is claimed in this durable record because the process
+            # could crash between this commit and in-memory publication.
+            audit_id = await _write_self_control_audit(
+                db, actor, "self_modification_authorized", "runtime_knobs",
+                {"scope": "system", "plan_status": "authorized_not_yet_applied",
+                 "planned_changes": [{k: v for k, v in change.items() if k not in {"applied", "applied_at"}} for change in changes],
+                 "planned_rollbacks": rollback_preview},
             )
-            await db.commit()
-        except Exception as exc:  # noqa: BLE001 - audit failure must not block the rollback
-            await db.rollback()
-            logger.warning("self-modification rollback audit write failed: %s", exc)
+            model.engine.publish_staged(staged)
+            rolled_back = rollback_preview
 
-    return {
-        "mode": "applied" if body.apply else "dry_run",
-        "accepted": [p.as_dict() for p in accepted],
-        "refused": refused,
-        "applied": applied,
-        "rolled_back": rolled_back,
-        "knobs": _knobs.snapshot(),
-        "trace_id": get_current_trace_id(),
-    }
+        return {
+            "mode": "applied" if body.apply else "dry_run",
+            "accepted": [p.as_dict() for p in accepted],
+            "refused": refused,
+            "applied": changes,
+            "rolled_back": rolled_back,
+            "rollback_preview": rollback_preview,
+            "authorization_audit_id": audit_id,
+            "knobs": knobs.snapshot(),
+            "trace_id": get_current_trace_id(),
+        }

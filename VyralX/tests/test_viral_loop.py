@@ -8,6 +8,9 @@ job for review and filing it under its series.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
+from app.services import approved_existing_source
+
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,8 +67,8 @@ def _wire(monkeypatch, settings, *, pool, speech_by_id, calls):
     )
     monkeypatch.setattr(viral_loop, "discover_candidates_api", lambda **kw: [])
     monkeypatch.setattr(
-        viral_loop.vr, "download_audio_only",
-        lambda video_id, folder: Path(f"/tmp/{video_id}.m4a"),
+        approved_existing_source, "authorized_audio_probe",
+        lambda candidate, db, settings, folder: nullcontext(Path(f"/tmp/{candidate.video_id}.m4a")),
     )
     monkeypatch.setattr(
         viral_loop.vr, "detect_speech",
@@ -279,8 +282,8 @@ def _wire_vision_cycle(monkeypatch, settings, *, pool, vision, produce):
     monkeypatch.setattr(viral_loop, "trending_candidates", lambda **kw: list(pool))
     monkeypatch.setattr(viral_loop, "discover_candidates_api", lambda **kw: [])
     monkeypatch.setattr(
-        viral_loop.vr, "download_audio_only",
-        lambda video_id, folder: Path(f"/tmp/{video_id}.m4a"),
+        approved_existing_source, "authorized_audio_probe",
+        lambda candidate, db, settings, folder: nullcontext(Path(f"/tmp/{candidate.video_id}.m4a")),
     )
     monkeypatch.setattr(
         viral_loop.vr, "detect_speech",

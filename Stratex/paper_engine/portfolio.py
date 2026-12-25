@@ -35,6 +35,82 @@ def _require_amount(what: str, value) -> float:
     return number
 
 
+_SNAPSHOT_NUMERIC_FIELDS = (
+    "starting_capital", "cash", "realized_pnl", "used_margin",
+    "cumulative_fees", "cumulative_slippage", "cumulative_spread",
+    "cumulative_funding", "peak_equity", "daily_loss",
+    "daily_realized_pnl", "daily_fees", "daily_funding", "last_day_ts",
+)
+
+
+def _parse_portfolio_snapshot(raw: str) -> dict:
+    """Validate the persisted writer schema before restoring any accounting."""
+    def finite_float(token: str) -> float:
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("non-finite numeric value in portfolio snapshot")
+        return value
+
+    def reject_constant(token: str):
+        raise ValueError("non-finite JSON constant in portfolio snapshot")
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON object key in portfolio snapshot")
+            result[key] = value
+        return result
+
+    data = json.loads(raw, parse_float=finite_float, parse_constant=reject_constant,
+                      object_pairs_hook=unique_object)
+    if not isinstance(data, dict):
+        raise ValueError("portfolio snapshot must be a JSON object")
+    # The atomic writer always emits these fields. A partial object cannot
+    # establish whether a missing balance, loss or replay marker was zero.
+    for key in _SNAPSHOT_NUMERIC_FIELDS:
+        value = data.get(key)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"missing or invalid portfolio snapshot field: {key}")
+    positions = data.get("positions")
+    if not isinstance(positions, dict) or any(
+        not isinstance(position, dict) for position in positions.values()
+    ):
+        raise ValueError("missing or invalid portfolio snapshot positions")
+    # The writer stores real position fields. Accepting an arbitrary nested
+    # object can hide an open position, or make a missing/unknown direction
+    # count as a short in subsequent accounting. Withhold recovery rather
+    # than infer a status, symbol, direction, price or size from defaults.
+    known_states = {*OPEN_POSITION_STATUSES, "CLOSED", "STALE"}
+    for position_id, position in positions.items():
+        if not isinstance(position_id, str) or not position_id.strip():
+            raise ValueError("missing or invalid portfolio snapshot position ID")
+        status = position.get("status")
+        if not isinstance(status, str) or status not in known_states:
+            raise ValueError("missing or invalid portfolio snapshot position status")
+        if status not in OPEN_POSITION_STATUSES:
+            # Historical closed/stale entries are not part of active equity.
+            continue
+        symbol = position.get("symbol")
+        if not isinstance(symbol, str) or not symbol or symbol != symbol.strip():
+            raise ValueError("missing or invalid portfolio snapshot position symbol")
+        # Both open-position valuation and the existing close path need the
+        # writer's direction field. Do not guess from an absent/unknown value.
+        direction = position.get("direction")
+        if not isinstance(direction, str) or direction not in {"LONG", "SHORT", "BUY", "SELL"}:
+            raise ValueError("missing or invalid portfolio snapshot position direction")
+        for key in ("entry_price", "quantity"):
+            value = position.get(key)
+            if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"missing or invalid portfolio snapshot position {key}")
+    ids = data.get("processed_event_ids")
+    if (not isinstance(ids, list)
+            or any(not isinstance(event_id, str) or not event_id.strip() for event_id in ids)
+            or len(ids) != len(set(ids))):
+        raise ValueError("missing or invalid portfolio snapshot replay IDs")
+    return data
+
+
 class PaperPortfolio:
     """
     Central Portfolio for Capital Accounting.
@@ -396,43 +472,38 @@ class PaperPortfolio:
                 raise PersistenceError(f"Failed to atomically save portfolio: {e}")
 
     def _load(self):
-        if not os.path.exists(self.filename):
-            return
         try:
-            with open(self.filename, 'r') as f:
-                raw = f.read().strip()
+            try:
+                with open(self.filename, 'r') as f:
+                    raw = f.read().strip()
+            except FileNotFoundError:
+                return
             if not raw or raw in ("null", "[]", ""):
                 from paper_engine.exceptions import StateCorruptionError
                 raise StateCorruptionError(
                     f"Portfolio file '{self.filename}' is empty or null — "
                     "cannot distinguish between corruption and a genuine zero state."
                 )
-            data = json.loads(raw)
-            if not isinstance(data, dict):
-                from paper_engine.exceptions import StateCorruptionError
-                raise StateCorruptionError(
-                    f"Portfolio file '{self.filename}' does not contain a JSON object — "
-                    f"got {type(data).__name__}."
-                )
-            self.starting_capital = data.get("starting_capital", STARTING_PAPER_CAPITAL)
-            self.cash = data.get("cash", STARTING_PAPER_CAPITAL)
-            self.realized_pnl = data.get("realized_pnl", 0.0)
-            self.used_margin = data.get("used_margin", 0.0)
+            data = _parse_portfolio_snapshot(raw)
+            self.starting_capital = data["starting_capital"]
+            self.cash = data["cash"]
+            self.realized_pnl = data["realized_pnl"]
+            self.used_margin = data["used_margin"]
 
-            self.cumulative_fees = data.get("cumulative_fees", 0.0)
-            self.cumulative_slippage = data.get("cumulative_slippage", 0.0)
-            self.cumulative_spread = data.get("cumulative_spread", 0.0)
-            self.cumulative_funding = data.get("cumulative_funding", 0.0)
+            self.cumulative_fees = data["cumulative_fees"]
+            self.cumulative_slippage = data["cumulative_slippage"]
+            self.cumulative_spread = data["cumulative_spread"]
+            self.cumulative_funding = data["cumulative_funding"]
 
-            self.positions = data.get("positions", {})
-            self.peak_equity = data.get("peak_equity", STARTING_PAPER_CAPITAL)
-            self.daily_loss = data.get("daily_loss", 0.0)
-            self.daily_realized_pnl = data.get("daily_realized_pnl", 0.0)
-            self.daily_fees = data.get("daily_fees", 0.0)
-            self.daily_funding = data.get("daily_funding", 0.0)
-            self.last_day_ts = data.get("last_day_ts", self._get_day_start(time.time()))
-            self.processed_event_ids = set(data.get("processed_event_ids", []))
-        except (json.JSONDecodeError, ValueError, TypeError) as e:
+            self.positions = data["positions"]
+            self.peak_equity = data["peak_equity"]
+            self.daily_loss = data["daily_loss"]
+            self.daily_realized_pnl = data["daily_realized_pnl"]
+            self.daily_fees = data["daily_fees"]
+            self.daily_funding = data["daily_funding"]
+            self.last_day_ts = data["last_day_ts"]
+            self.processed_event_ids = set(data["processed_event_ids"])
+        except (json.JSONDecodeError, ValueError, TypeError, OverflowError, OSError) as e:
             from paper_engine.exceptions import StateCorruptionError
             raise StateCorruptionError(
                 f"Portfolio file '{self.filename}' is corrupted and cannot be loaded safely: {e}"

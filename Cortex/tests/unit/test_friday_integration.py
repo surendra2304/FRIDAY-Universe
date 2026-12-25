@@ -419,9 +419,11 @@ def test_friday_command_missing_required_fields_returns_422():
 # ===========================================================================
 
 
-def test_friday_health_summary_empty_db():
-    """Health summary returns valid shape and 'healthy' indicator with empty DB."""
+def test_friday_health_summary_empty_db(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    # Empty event history is not proof of current uptime or incident resolution.
     mock_db = _mock_db_empty()
+    mock_db.execute.return_value.scalar_one.return_value = 0
     try:
         client = _client_with_auth_and_db(mock_db)
         res = client.get("/v1/friday/health_summary")
@@ -429,8 +431,8 @@ def test_friday_health_summary_empty_db():
         assert res.status_code == 200, res.text
         body = res.json()
         assert body["status"] == "ok"
-        assert body["uptime_indicator"] == "healthy"
-        assert body["active_incidents"] == 0
+        assert body["uptime_indicator"] == "unknown"
+        assert body["active_incidents"] is None
         assert len(body["active_agents"]) == 4
         assert all(a["status"] == "unverified" for a in body["active_agents"])
         assert body["recent_errors_24h"] == 0
@@ -441,7 +443,8 @@ def test_friday_health_summary_empty_db():
         app.dependency_overrides.clear()
 
 
-def test_friday_health_summary_database_failure_is_unknown_not_healthy():
+def test_friday_health_summary_database_failure_is_unknown_not_healthy(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
     mock_db = AsyncMock()
     mock_db.execute.side_effect = RuntimeError("database unavailable")
     mock_db.add = MagicMock()
@@ -454,6 +457,7 @@ def test_friday_health_summary_database_failure_is_unknown_not_healthy():
 
         assert response.status_code == 200
         body = response.json()
+        assert body["status"] == "degraded"
         assert body["uptime_indicator"] == "unknown"
         assert body["active_incidents"] is None
         assert body["recent_errors_24h"] is None
@@ -464,21 +468,15 @@ def test_friday_health_summary_database_failure_is_unknown_not_healthy():
         app.dependency_overrides.clear()
 
 
-def test_friday_health_summary_degraded_with_errors():
-    """Health summary shows 'degraded' uptime_indicator when error events exist."""
+def test_friday_health_summary_degraded_with_errors(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    # Recent errors are historical evidence, not current uptime or active incidents.
     mock_db = AsyncMock()
 
-    scalars_with_errors = MagicMock()
-    scalars_with_errors.all.return_value = ["e1", "e2", "e3"]  # 3 error events
-
-    scalars_empty = MagicMock()
-    scalars_empty.all.return_value = []
-
-    # Queries: (1) error count, (2) total events, (3) audit loops
     mock_db.execute.side_effect = [
-        MagicMock(scalars=MagicMock(return_value=scalars_with_errors)),
-        MagicMock(scalars=MagicMock(return_value=scalars_with_errors)),
-        MagicMock(scalars=MagicMock(return_value=scalars_empty)),
+        MagicMock(scalar_one=MagicMock(return_value=3)),
+        MagicMock(scalar_one=MagicMock(return_value=4)),
+        MagicMock(scalar_one=MagicMock(return_value=1)),
     ]
     mock_db.add = MagicMock()
     mock_db.commit = AsyncMock()
@@ -490,8 +488,20 @@ def test_friday_health_summary_degraded_with_errors():
 
         assert res.status_code == 200
         body = res.json()
-        assert body["uptime_indicator"] == "degraded"
-        assert body["active_incidents"] == 3
+        assert body["status"] == "ok"
+        assert body["uptime_indicator"] == "unknown"
+        assert body["active_incidents"] is None
+        assert body["recent_errors_24h"] == 3
+        assert body["total_events_24h"] == 4
+        assert body["cognitive_loops_today"] == 1
+        for call in mock_db.execute.call_args_list:
+            stmt = call.args[0]
+            compiled = stmt.compile(compile_kwargs={"literal_binds": True})
+            assert "count(" in str(compiled).lower()
+            assert "tenant_id IN (\'tenant_test\')" in str(compiled)
+            assert "<=" in str(compiled)
+        mock_db.add.assert_not_called()
+        mock_db.commit.assert_not_called()
     finally:
         app.dependency_overrides.clear()
 
@@ -622,7 +632,7 @@ def test_friday_priority_leads_with_real_leads(monkeypatch):
 
 def test_friday_incidents_empty_returns_empty_list(monkeypatch):
     monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
-    """No incidents in DB → endpoint returns [] (all clear signal to FRIDAY)."""
+    """No matching historical events is not proof of current all-clear."""
     mock_db = _mock_db_empty()
     try:
         client = _client_with_auth_and_db(mock_db)
@@ -630,6 +640,8 @@ def test_friday_incidents_empty_returns_empty_list(monkeypatch):
 
         assert res.status_code == 200, res.text
         assert res.json() == []
+        assert res.headers["X-Cortex-Evidence-Scope"] == "historical-events"
+        assert res.headers["X-Cortex-Incident-Resolution"] == "unknown"
     finally:
         app.dependency_overrides.clear()
 
@@ -777,5 +789,172 @@ def test_tenant_bound_friday_identity_cannot_read_another_tenant(path, monkeypat
         response = client.get(path, params={"tenant_id": "tenant-victim"})
         assert response.status_code == 403
         mock_db.execute.assert_not_awaited()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friday_health_summary_rejects_unconfigured_or_unapproved_scope(monkeypatch):
+    monkeypatch.delenv("FRIDAY_ALLOWED_TENANTS", raising=False)
+    mock_db = _mock_db_empty()
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        assert client.get("/v1/friday/health_summary").status_code == 503
+        mock_db.execute.assert_not_called()
+        monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+        assert client.get("/v1/friday/health_summary?tenant_id=other").status_code == 403
+        mock_db.execute.assert_not_called()
+    finally:
+        app.dependency_overrides.clear()
+
+@pytest.mark.parametrize(("payload", "event_type", "expected"), [
+    ({"error_message": "TIMEOUT connecting"}, "error.service", "timeout"),
+    ({"error_message": 42, "message": "SQL unavailable"}, "error.service", "Database error"),
+    ({"error_message": {"detail": "timeout"}}, "error.service", "Unclassified"),
+    ({"message": None}, "error.service", "Unclassified"),
+    ({"ticket": "INC-401"}, "error.service", "Unclassified"),
+    ({"status_code": 401}, "error.service", "Authentication failure"),
+    (["historical", "invalid"], "error.service", "Unclassified"),
+    (42, "error.TIMEOUT", "timeout"),
+])
+def test_friday_incidents_malformed_payload_does_not_hide_other_records(monkeypatch, payload, event_type, expected):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    mock_db = _mock_db_empty()
+    first = SimpleNamespace(id="bad", type=event_type, data=payload,
+                            occurred_at=datetime.now(UTC), site_id="site", tenant_id="tenant_test")
+    second = SimpleNamespace(id="good", type="error.service", data={"message": "memory pressure"},
+                             occurred_at=datetime.now(UTC), site_id="site", tenant_id="tenant_test")
+    mock_db.execute.return_value.scalars.return_value.all.return_value = [first, second]
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        response = client.get("/v1/friday/incidents")
+        assert response.status_code == 200, response.text
+        rows = response.json()
+        assert [row["incident_id"] for row in rows] == ["bad", "good"]
+        assert expected.lower() in rows[0]["root_cause_hypothesis"].lower()
+        assert rows[0]["raw_data"] == (payload if isinstance(payload, dict) else {})
+        assert "memory pressure" in rows[1]["root_cause_hypothesis"].lower()
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["none", "schema", "dev-bootstrap", "healing", "cleanup"])
+async def test_cortex_startup_log_redaction(monkeypatch, caplog, failure):
+    """Exercise the actual app lifespan without connecting or starting workers."""
+    import importlib
+    from types import SimpleNamespace
+
+    main = importlib.import_module("cortex_api.main")
+    schema = importlib.import_module("cortex_api.schema")
+    friday_routes = importlib.import_module("cortex_api.friday_router")
+    healing = importlib.import_module("cortex_core.resilience")
+    healing_settings = importlib.import_module("cortex_api.self_healing")
+    transport = importlib.import_module("cortex_integrations.peer_transport")
+
+    # Synthetic userinfo, URL-encoded value, query parameter and opaque driver text.
+    synthetic_dsn = "oracle+oracledb://" + "fixture_user" + ":" + "fixture%40password" + "@fixture-host/service?token=fixture-query"
+    raw_error = RuntimeError(f"driver connection diagnostic {synthetic_dsn}; fixture-driver-private")
+    monkeypatch.setattr(main, "settings", SimpleNamespace(
+        app_name="CORTEX-FIXTURE", app_env="test", postgres_dsn=synthetic_dsn,
+        bootstrap_dev_api_key=failure == "dev-bootstrap"
+    ))
+    fake_engine = object()
+    monkeypatch.setattr(main, "engine", fake_engine)
+    if failure == "dev-bootstrap":
+        monkeypatch.setattr(main, "AsyncSessionLocal", MagicMock(side_effect=raw_error))
+        bootstrap = AsyncMock(wraps=main._bootstrap_development_key)
+    else:
+        bootstrap = AsyncMock()
+    monkeypatch.setattr(main, "_bootstrap_development_key", bootstrap)
+    create_schema = AsyncMock(side_effect=raw_error)
+    monkeypatch.setattr(schema, "create_schema", create_schema)
+    monkeypatch.setattr(schema, "missing_tables", AsyncMock(return_value=["fixture_table"]))
+
+    if failure == "schema":
+        # Real schema helper executes only mocked functions: no database.
+        async def ensure(candidate):
+            assert candidate is fake_engine
+            return await schema.ensure_schema(candidate, allow_create=True)
+    else:
+        async def ensure(candidate):
+            assert candidate is fake_engine
+            return {"missing": []}
+    monkeypatch.setattr(main, "ensure_schema", ensure)
+
+    loop = MagicMock()
+    loop.stop = AsyncMock()
+    if failure == "healing":
+        loop.start.side_effect = raw_error
+    monkeypatch.setattr(healing, "SelfHealingLoop", lambda *a, **k: loop)
+    monkeypatch.setattr(friday_routes, "_self_state", lambda: ({}, object(), object()))
+    monkeypatch.setattr(friday_routes, "set_healing_loop", MagicMock())
+    monkeypatch.setattr(healing_settings, "build_settings_provider", lambda *_: None)
+    close = AsyncMock(side_effect=raw_error if failure == "cleanup" else None)
+    monkeypatch.setattr(main, "close_resources", close)
+    monkeypatch.setattr(transport, "close_shared_client", AsyncMock())
+
+    caplog.set_level("INFO", logger=main.logger.name)
+    caplog.set_level("INFO", logger=schema.logger.name)
+    async with main.lifespan(main.app):
+        pass
+    assert bootstrap.await_count == 1
+    assert close.await_count == 1
+    assert "Starting CORTEX-FIXTURE (env=test)" in caplog.text
+    if failure == "schema":
+        assert create_schema.await_count == 1
+        assert "Schema creation failed (error_type=RuntimeError)" in caplog.text
+        assert "Schema bootstrap failed (error_type=RuntimeError)" in caplog.text
+    elif failure == "dev-bootstrap":
+        assert "Development API key bootstrap skipped (error_type=RuntimeError)" in caplog.text
+    elif failure == "healing":
+        assert "Background self-healing not started (error_type=RuntimeError)" in caplog.text
+    elif failure == "cleanup":
+        assert "Error during shutdown cleanup (error_type=RuntimeError)" in caplog.text
+    else:
+        assert "Background self-healing started" in caplog.text
+        assert "Graceful shutdown completed within 5s" in caplog.text
+    for private in (synthetic_dsn, "fixture_user", "fixture%40password", "fixture-query", "fixture-driver-private"):
+        assert private not in caplog.text
+
+
+def test_friday_incident_storage_failure_is_not_an_empty_success(monkeypatch, caplog):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    mock_db = _mock_db_empty()
+    mock_db.execute.side_effect = RuntimeError("synthetic sensitive driver detail")
+    try:
+        response = _client_with_auth_and_db(mock_db).get("/v1/friday/incidents")
+        assert response.status_code == 503
+        message = "Historical incident evidence is temporarily unavailable."
+        assert response.json() == {
+            "detail": message, "error": "HTTP_503", "message": message, "success": False,
+        }
+        assert "synthetic sensitive driver detail" not in caplog.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friday_incident_window_excludes_future_records_and_keeps_tenant_scope(monkeypatch):
+    from datetime import timedelta
+    from cortex_api import friday_router
+
+    checked_at = datetime(2026, 12, 25, 5, tzinfo=UTC)
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    monkeypatch.setattr(friday_router, "_utcnow", lambda: checked_at)
+    mock_db = _mock_db_empty()
+    try:
+        response = _client_with_auth_and_db(mock_db).get("/v1/friday/incidents")
+        assert response.status_code == 200
+        assert response.headers["X-Cortex-Evidence-Scope"] == "historical-events"
+        assert response.headers["X-Cortex-Incident-Resolution"] == "unknown"
+        statement = mock_db.execute.await_args.args[0]
+        compiled = statement.compile()
+        sql = str(statement.compile(compile_kwargs={"literal_binds": True}))
+        assert "server_received_at >=" in sql
+        assert "server_received_at <=" in sql
+        assert "tenant_id IN ('tenant_test')" in sql
+        assert checked_at in compiled.params.values()
+        assert checked_at - timedelta(hours=24) in compiled.params.values()
     finally:
         app.dependency_overrides.clear()

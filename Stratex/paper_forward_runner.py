@@ -60,6 +60,7 @@ DO NOT:
   - Stop early because results look bad
 """
 import datetime
+import math
 import json
 import os
 import sys
@@ -122,7 +123,7 @@ FROZEN_MIN_TRADES = 30
 
 from data_client import MarketDataClient
 from features import add_features
-from atomic_io import atomic_write_json, load_json_state, locked_path, read_jsonl
+from atomic_io import StateFileError, atomic_write_json, atomic_write_text, load_json_state, locked_path, read_jsonl
 from logger import get_logger
 from market_data_quality import UNUSABLE, sanitize_ohlcv
 from paper_engine.experiment_config import (
@@ -131,7 +132,7 @@ from paper_engine.experiment_config import (
 )
 from paper_engine.kill_switch import is_kill_switch_active
 from paper_engine.portfolio import PaperPortfolio
-from paper_engine.reconciliation import PaperReconciliation
+from paper_engine.reconciliation import PaperReconciliation, classification_timestamp_is_valid
 from paper_engine.signal_logger import SignalLogger
 from paper_engine.statistical_report import can_classify
 from research_phase9.cost_engine import CostEngine
@@ -238,13 +239,29 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
     git_sha = _get_git_sha()
 
     # ── Resume existing experiment ─────────────────────────────────────────
-    if os.path.exists(EXPERIMENT_ID_FILE):
-        with open(EXPERIMENT_ID_FILE) as f:
-            exp_id = f.read().strip()
+    if os.path.lexists(EXPERIMENT_ID_FILE):
+        if os.path.islink(EXPERIMENT_ID_FILE) or not os.path.isfile(EXPERIMENT_ID_FILE):
+            raise StateFileError("Frozen experiment recovery pointer is not a regular file.")
+        try:
+            with open(EXPERIMENT_ID_FILE, encoding="utf-8") as f:
+                pointer = f.read(130)
+                exp_id = pointer.strip()
+        except (OSError, UnicodeError) as exc:
+            raise StateFileError("Frozen experiment recovery pointer is unreadable.") from exc
+        if (len(pointer) > 129 or not exp_id or len(exp_id) > 128
+                or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in exp_id)):
+            raise StateFileError("Frozen experiment recovery pointer has an invalid identity.")
         exp_path = os.path.join(EXPERIMENT_DIR, f"{exp_id}.json")
-        if os.path.exists(exp_path):
+        if os.path.islink(exp_path):
+            raise StateFileError("Frozen experiment recovery config is not a regular file.")
+        if os.path.isfile(exp_path):
             cfg = FrozenExperimentConfig.load(exp_id, EXPERIMENT_DIR)
+            if cfg.experiment_id != exp_id:
+                raise StateFileError("Frozen experiment identity does not match the recovery pointer.")
             if cfg.status == "RUNNING":
+                if (not isinstance(git_sha, str) or not git_sha.strip() or git_sha == "UNKNOWN"
+                        or not isinstance(cfg.git_sha, str) or not cfg.git_sha.strip() or cfg.git_sha == "UNKNOWN"):
+                    raise StateFileError("Frozen experiment revision cannot be verified for recovery.")
                 if cfg.git_sha == git_sha:
                     logger.info(f"RESUMED experiment: {cfg.experiment_id[:8]} (started {cfg.started_at})")
                     return cfg
@@ -260,10 +277,12 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
                     f"ABORTED experiment {cfg.experiment_id[:8]} after code revision "
                     f"change {cfg.git_sha[:8]}->{git_sha[:8]}; prior records preserved."
                 )
-            else:
+            elif cfg.status in ("COMPLETED", "ABORTED"):
                 logger.info(f"Experiment {exp_id[:8]} is {cfg.status} — creating fresh experiment.")
+            else:
+                raise StateFileError("Frozen experiment recovery status is not a known terminal or running state.")
         else:
-            logger.warning(f"Experiment ID file found but config missing: {exp_path}")
+            raise StateFileError("Frozen experiment recovery config is missing or is not a regular file.")
 
     # ── Create new experiment ──────────────────────────────────────────────
     cfg = FrozenExperimentConfig(
@@ -299,8 +318,7 @@ def load_or_create_experiment() -> FrozenExperimentConfig:
     register_experiment(cfg, os.path.join(EXPERIMENT_DIR, "registry.json"))
 
     # Persist experiment ID for crash recovery
-    with open(EXPERIMENT_ID_FILE, "w") as f:
-        f.write(cfg.experiment_id)
+    atomic_write_text(EXPERIMENT_ID_FILE, cfg.experiment_id)
 
     logger.info(
         f"NEW experiment started: {cfg.experiment_id[:8]} "
@@ -852,11 +870,13 @@ def generate_daily_report(
 # RECONCILIATION
 # ══════════════════════════════════════════════════════════════════════════════
 
-def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth) -> bool:
+def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth, *, classification_evidence=None) -> bool:
     """
-    Verify ledger ↔ portfolio consistency.
-    Returns True if reconciled. Sets health.reconciliation = RECONCILIATION_ERROR if not.
+    Check closed-ledger consistency using the existing health semantics.
+    Returns True if reconciled; optional classification evidence is stronger.
     """
+    if classification_evidence is not None:
+        classification_evidence.clear()
     try:
         rec = PaperReconciliation(portfolio.ledger_file)
         ok = rec.run()
@@ -865,11 +885,91 @@ def run_reconciliation(portfolio: PaperPortfolio, health: ForwardHealth) -> bool
             logger.error("RECONCILIATION FAILED — stopping new trades until investigated")
             return False
         health.set("reconciliation", "OK")
+        if classification_evidence is not None:
+            classification_evidence["closed_trade_ids"] = rec.classification_trade_ids
+            classification_evidence["closed_trade_times"] = rec.classification_trade_times
+            classification_evidence["closed_trade_signals"] = rec.classification_trade_signals
         return True
     except Exception as e:
         health.set("reconciliation", "RECONCILIATION_ERROR")
         logger.error(f"Reconciliation exception: {e}")
         return False
+
+
+
+def evaluate_paper_classification_gate(
+    portfolio: PaperPortfolio, health: ForwardHealth, cfg, elapsed_days: float | None = None,
+    *, observed_at: float | None = None,
+) -> dict:
+    """Classification only: require the same reconciled closed identities and chronology.
+
+    No trading/health/risk gates change. Reconciliation still runs exactly once.
+    Duration comes from the frozen experiment start and the observation time;
+    optional caller duration is checked rather than trusted.
+    """
+    clock_now = time.time()
+    observed = clock_now if observed_at is None else observed_at
+    evidence = {}
+    reconciled = run_reconciliation(portfolio, health, classification_evidence=evidence)
+    ids = evidence.get("closed_trade_ids")
+    times = evidence.get("closed_trade_times")
+    signals = evidence.get("closed_trade_signals")
+
+    def blocked(message, **detail):
+        return {"allowed":False,"verdict":"BLOCKED_EVIDENCE","message":message,
+                "n_closed_trades":None,**detail}
+
+    if not reconciled or ids is None or times is None or set(times) != ids:
+        return blocked("Classification blocked: explicit closed-trade reconciliation chronology unavailable.")
+    if signals is None or set(signals) != ids:
+        return blocked("Classification blocked: explicit closed-trade signal identity unavailable.")
+    planned_days = getattr(cfg, "planned_duration_days", None)
+    min_trades = getattr(cfg, "min_required_trades", None)
+    if (type(planned_days) is not int or planned_days < FROZEN_PLANNED_DAYS
+            or type(min_trades) is not int or min_trades < FROZEN_MIN_TRADES):
+        return blocked("Classification blocked: frozen duration or minimum trade threshold is invalid or below the registered minimum.")
+    started = getattr(cfg, "started_at", None)
+    if (not classification_timestamp_is_valid(started)
+            or not classification_timestamp_is_valid(observed)
+            or not started <= observed <= clock_now):
+        return blocked("Classification blocked: frozen experiment start or observation time unverified.")
+    actual_elapsed = (observed - started) / 86400.0
+    if elapsed_days is not None:
+        try:
+            valid_elapsed = (type(elapsed_days) in (int, float) and math.isfinite(elapsed_days)
+                             and elapsed_days >= 0
+                             and math.isclose(elapsed_days, actual_elapsed, rel_tol=0.0, abs_tol=1e-8))
+        except OverflowError:
+            valid_elapsed = False
+        if not valid_elapsed:
+            return blocked("Classification blocked: supplied duration conflicts with the observed experiment window.")
+    if not isinstance(portfolio.positions, dict):
+        return blocked("Classification blocked: invalid portfolio snapshot.")
+    snapshot_ids = set()
+    for position_id, position in portfolio.positions.items():
+        if not isinstance(position, dict):
+            return blocked("Classification blocked: invalid portfolio snapshot.")
+        if position.get("status") == "CLOSED":
+            if not isinstance(position_id, str) or not position_id.strip():
+                return blocked("Classification blocked: closed position identity unavailable.")
+            snapshot_ids.add(position_id)
+    if snapshot_ids != ids:
+        return blocked("Classification blocked: closed ledger and portfolio snapshot identities differ.",
+                       snapshot_closed_count=len(snapshot_ids),ledger_closed_count=len(ids))
+    for position_id, (entry_time, exit_time) in times.items():
+        position = portfolio.positions[position_id]
+        signal_id = position.get("signal_id")
+        if (not isinstance(signal_id, str) or not signal_id.strip()
+                or signal_id != signals[position_id]):
+            return blocked("Classification blocked: closed-trade signal identity differs from reconciled ledger.")
+        snapshot_entry = position.get("open_time", position.get("entry_time"))
+        snapshot_exit = position.get("close_time")
+        if (not classification_timestamp_is_valid(snapshot_entry)
+                or not classification_timestamp_is_valid(snapshot_exit)
+                or snapshot_entry != entry_time or snapshot_exit != exit_time
+                or not started <= entry_time <= exit_time <= observed):
+            return blocked("Classification blocked: closed trade chronology differs from snapshot or experiment window.")
+    return can_classify(cfg, actual_elapsed, len(ids))
 
 
 def _verify_json_file(path):
@@ -1014,14 +1114,13 @@ def run():
                         portfolio, cfg, dict(last_known_prices),
                         last_day_str, daily_signals, daily_trades, data_events,
                     )
-                    run_reconciliation(portfolio, health)
-
-                    # ── Classification gate (dual condition check) ────────
-                    elapsed_days = (time.time() - cfg.started_at) / 86400.0
-                    n_closed = len([p for p in portfolio.positions.values()
-                                    if p.get("status") == "CLOSED"])
-                    gate = can_classify(cfg, elapsed_days, n_closed)
-                    if gate["verdict"] == "BLOCKED_DURATION":
+                    # ── Classification gate (reconciled dual condition check) ────
+                    gate = evaluate_paper_classification_gate(portfolio, health, cfg)
+                    elapsed_days = gate.get("elapsed_days")
+                    n_closed = gate["n_closed_trades"]
+                    if gate["verdict"] == "BLOCKED_EVIDENCE":
+                        logger.warning("CLASSIFICATION GATE: %s", gate["message"])
+                    elif gate["verdict"] == "BLOCKED_DURATION":
                         # Trade count met but duration not — CONTINUE RUNNING
                         logger.info(
                             f"CLASSIFICATION GATE: {gate['message']} "

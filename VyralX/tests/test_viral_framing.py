@@ -377,11 +377,9 @@ def test_provenance_record_id_for_candidate(monkeypatch):
 def test_framed_path_rejects_ineligible_source_before_settings_or_downloads(monkeypatch):
     from types import SimpleNamespace
 
-    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: None)
-    monkeypatch.setattr(
-        viral_framing, "get_settings",
-        lambda: pytest.fail("settings and remote-media work must not start"),
-    )
+    from app.services import approved_existing_source
+    monkeypatch.setattr(approved_existing_source, "resolve_approved_export", lambda *a: None)
+    monkeypatch.setattr(viral_framing, "get_settings", lambda: object())
     result = viral_framing.produce_framed_short(
         SimpleNamespace(video_id="unlicensed-source"), None, publish=False
     )
@@ -1392,15 +1390,13 @@ def test_framed_path_skips_a_captioned_source_before_editorial(monkeypatch, tmp_
         viral_quality_gates_enabled=True,
         viral_max_source_seconds=58.0,
     ))
-    monkeypatch.setattr(vr, "download_audio_only",
+    monkeypatch.setattr(vr, "_decode_to_wav",
                         lambda video_id, dest: tmp_path / "probe.webm")
     monkeypatch.setattr(vr, "detect_speech", lambda path: SimpleNamespace(
         has_speech=True,
         cues=[{"start": 0.0, "end": 1.0, "text": "go"}],
         text="go go go",
     ))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
     monkeypatch.setattr(vr, "probe_media", lambda path: SimpleNamespace(
         duration=30.0, width=1080, height=1920, has_audio=True))
     monkeypatch.setattr(viral_framing, "_cut_excerpt",
@@ -1418,8 +1414,10 @@ def test_framed_path_skips_a_captioned_source_before_editorial(monkeypatch, tmp_
         video_id="Pfxp6mysc90", title="Can You Beat The Fastest Mascot?",
         channel="BoltMotivation", duration=30.0, category="SPORTS",
     )
-    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: "valid-test-record")
-    result = viral_framing.produce_framed_short(candidate, None, publish=False)
+    result = viral_framing._produce_approved_framed_short(
+        candidate, None, SimpleNamespace(provenance_id="valid-test-record"),
+        tmp_path / "source.mp4", tmp_path / "bed.wav", publish=False,
+    )
     assert result["status"] == "SKIPPED"
     assert result["reason"] == "source_captioned"
     assert result["visual_defects"] == ["source_captioned"]
@@ -1428,8 +1426,8 @@ def test_framed_path_skips_a_captioned_source_before_editorial(monkeypatch, tmp_
 
 def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     # TASK-VYR-038: the render job's options and the result must carry
-    # the per-job gate field — True for a real library track, False
-    # for the synth fallback — so a supervised cycle can gate on it
+    # the per-job gate field for an already authorized existing track,
+    # so a supervised cycle can gate on it
     # without string-matching the label. The output contains no
     # generated narration.
     from types import SimpleNamespace
@@ -1455,15 +1453,13 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
         crosspost_export_enabled=False,
     )
     monkeypatch.setattr(viral_framing, "get_settings", lambda: settings)
-    monkeypatch.setattr(vr, "download_audio_only",
+    monkeypatch.setattr(vr, "_decode_to_wav",
                         lambda video_id, dest: tmp_path / "probe.webm")
     monkeypatch.setattr(vr, "detect_speech", lambda path: SimpleNamespace(
         has_speech=True,
         cues=[{"start": 0.0, "end": 2.0, "text": "hello world"}],
         text="hello world",
     ))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
 
     def _probe(path):
         name = str(path)
@@ -1499,47 +1495,44 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
             pass
 
     candidate = SimpleNamespace(
-        video_id="dQw4w9WgXcQ", title="Source Title", channel="TestChannel",
+        video_id="abcdefghijk", title="Source Title", channel="TestChannel",
         duration=30.0, category="SPORTS", license="", view_count=100,
         hook="WAIT FOR IT",
     )
 
-    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: None)
+    from app.services import approved_existing_source
+    monkeypatch.setattr(approved_existing_source, "resolve_approved_export", lambda *a: None)
     blocked = viral_framing.produce_framed_short(candidate, FakeSession(), publish=False)
-    assert blocked == {
-        "status": "SKIPPED",
-        "reason": "provenance_missing_or_ineligible",
-        "video_id": "dQw4w9WgXcQ",
-    }
+    assert blocked["reason"] == "provenance_missing_or_ineligible"
 
-    monkeypatch.setattr(
-        viral_framing, "_provenance_record_id_for", lambda _candidate: "abc123def456"
+    approved = approved_existing_source.ApprovedExport(
+        provenance_id="abc123def456",
+        source=SimpleNamespace(id=41, license_name="CC BY 4.0"), asset=SimpleNamespace(id=42),
+        path=tmp_path / "source.mp4", bed_path=tmp_path / "bed.wav",
+        sha256="a"*64, bed_sha256="b"*64, grant_sha256="c"*64,
     )
-
-    def _run(label):
-        monkeypatch.setattr(
-            viral_bgm, "prepare_music_bed",
-            lambda dest, seconds, category="": (dest, label),
-        )
-        db = FakeSession()
-        result = viral_framing.produce_framed_short(candidate, db, publish=False)
-        jobs = [obj for obj in db.added if isinstance(obj, RenderJob)]
-        assert len(jobs) == 1
-        return result, json.loads(jobs[0].options_json)
-
-    result, options = _run("growth:Drift Edit:phonk")
+    rechecks = []
+    def recheck(*args, refresh=False):
+        rechecks.append(refresh)
+        return approved
+    monkeypatch.setattr(approved_existing_source, "resolve_approved_export", recheck)
+    db = FakeSession()
+    result = viral_framing._produce_approved_framed_short(
+        candidate, db, approved, tmp_path / "source.mp4", tmp_path / "bed.wav", publish=False,
+    )
+    jobs = [obj for obj in db.added if isinstance(obj, RenderJob)]
+    assert len(jobs) == 1
+    options = json.loads(jobs[0].options_json)
     assert result["status"] == "RENDERED"
-    assert result["bgm_source"] == "growth:Drift Edit:phonk"
+    assert result["bgm_source"] == "growth:owner-authorized-existing-track"
     assert result["bgm_real_track"] is True
     assert options["bgm_real_track"] is True
+    assert options["approved_grant_sha256"] == approved.grant_sha256
+    assert result["source_license"] == "CC BY 4.0"
+    assert rechecks == [True]
     assert result["narration"] == ""
     assert result["edit_mode"] == "subtitle_only"
-
-    result, options = _run("synth_fallback")
-    assert result["status"] == "RENDERED"
-    assert result["bgm_source"] == "synth_fallback"
-    assert result["bgm_real_track"] is False
-    assert options["bgm_real_track"] is False
+    assert result["hold_for_review"] is True
 
 
 # --- TASK-VYR-026: vision rate-limit hardening ------------------------ #

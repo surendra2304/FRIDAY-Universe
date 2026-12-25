@@ -118,15 +118,15 @@ def read_daemon_heartbeat(
 
 
 def _parse_iso_epoch(value: Any) -> float | None:
-    if not value:
+    if not isinstance(value, str) or not value:
         return None
     try:
-        dt = datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
+        dt = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            return None
+        return dt.timestamp()
+    except (ValueError, OverflowError, OSError):
         return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
-    return dt.timestamp()
 
 
 def read_forward_scorecard(
@@ -137,8 +137,8 @@ def read_forward_scorecard(
     Returns ``{"card", "generated_at", "age_seconds", "fresh"}``. The
     card is returned even when stale (``fresh`` False) so callers can
     withhold the position list while still marking its as-of time;
-    freshness is judged by ``generated_at`` when parseable, else by
-    file mtime.
+    freshness requires a valid timezone-aware ``generated_at`` that is
+    not in the future. File modification time is not observation evidence.
     """
     for path in _state_candidates("forward_scorecard.json", "STRATEX_FORWARD_SCORECARD_FILE"):
         if not os.path.exists(path):
@@ -152,13 +152,16 @@ def read_forward_scorecard(
             continue
         generated_at = card.get("generated_at")
         epoch = _parse_iso_epoch(generated_at)
-        if epoch is not None:
-            age = max(0.0, time.time() - epoch)
-        else:
-            try:
-                age = max(0.0, time.time() - os.path.getmtime(path))
-            except OSError:
-                continue
+        age = time.time() - epoch if epoch is not None else None
+        if age is None or age < 0:
+            # Invalid or future observation times must not become fresh
+            # merely because a file was recently copied or touched.
+            return {
+                "card": card,
+                "generated_at": None,
+                "age_seconds": None,
+                "fresh": False,
+            }
         return {
             "card": card,
             "generated_at": generated_at,

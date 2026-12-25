@@ -220,7 +220,7 @@ async def test_friday_stream_error_event_is_safe_and_typed(monkeypatch):
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = [event async for event in response.body_iterator]
     payload = events[-1]
 
@@ -241,7 +241,7 @@ async def test_friday_stream_preserves_cancellation_without_terminal_event(monke
         yield "unreachable"
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
-    response = await friday_stream(FridayRequest(question="Test stream"))
+    response = await friday_stream(FridayRequest(question="Test stream", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -268,7 +268,7 @@ async def test_friday_stream_midstream_cancellation_does_not_cache_partial_answe
 
     monkeypatch.setattr(ModelGateway, "stream", mock_stream)
     monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
-    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression"))
+    response = await friday_stream(FridayRequest(question="Midstream cancellation cache regression", require_evidence=False))
     events = []
 
     with pytest.raises(asyncio.CancelledError):
@@ -1263,3 +1263,233 @@ async def test_top_level_stream(auth, monkeypatch):
     assert "text/event-stream" in res.headers["content-type"]
     assert "Token 1" in res.text
     assert '"done": true' in res.text.lower()
+
+
+@pytest.mark.parametrize("mode", ["default_evidence", "context", "complete", "empty", "blank", "partial_failure"])
+def test_friday_stream_mounted_route_has_truthful_evidence_and_no_cache(monkeypatch, mode):
+    import json
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import perf_cache
+    from app.providers.gateway import ModelGateway
+    from app.providers.errors import GatewayError
+
+    cache_writes = []
+    requests = []
+    closed = []
+    monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
+    def forbidden_cache(*args, **kwargs):
+        raise AssertionError("FRIDAY stream must not read a generated response cache")
+    monkeypatch.setattr(perf_cache, "get_query", forbidden_cache)
+
+    agent = SimpleNamespace(id="fixture-specialist", model_provider="groq", model_name="fixture-model",
+                            system_instructions="Synthetic assistant")
+    monkeypatch.setattr(friday_routes, "orchestrator", SimpleNamespace(
+        router=SimpleNamespace(detect_domain_specialist=lambda _: agent.id),
+        registry=SimpleNamespace(get_agent=lambda _: agent),
+    ))
+
+    async def fake_stream(_gateway, provider, request, stage_name):
+        requests.append((provider, request.model))
+        assert "No independent operational evidence" in request.system_instruction
+        try:
+            if mode == "complete":
+                yield "  "
+                yield "hello"
+                yield " world"
+            elif mode == "blank":
+                yield "  "
+            elif mode == "partial_failure":
+                yield "partial"
+                raise GatewayError("synthetic provider diagnostic")
+            elif mode != "empty":
+                raise AssertionError("unsupported request reached provider")
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(ModelGateway, "stream", fake_stream)
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    payload = {"question":"Synthetic stream fixture"}
+    if mode != "default_evidence":
+        payload["require_evidence"] = False
+    if mode == "context":
+        payload["context_data"] = {"private":"synthetic context fixture"}
+    with TestClient(app) as client:
+        response = client.post("/v1/friday/stream", json=payload)
+    assert response.status_code == 200 and "text/event-stream" in response.headers["content-type"]
+    events = [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events and events[-1]["done"] is True
+    assert not cache_writes
+    assert "synthetic provider diagnostic" not in response.text
+    assert "synthetic context fixture" not in response.text
+
+    if mode in {"default_evidence","context"}:
+        assert requests == closed == []
+        assert len(events) == 1 and events[0]["evidence_class"] == "unavailable"
+        assert events[0]["code"] == ("evidence_unavailable" if mode == "default_evidence" else "context_unsupported")
+    else:
+        assert requests == [("groq","fixture-model")] and closed == [True]
+        start = events[0]
+        assert start["event"] == "start"
+        assert start["requested_provider"] == "groq" and start["requested_model"] == "fixture-model"
+        assert "provider" not in start and "model" not in start
+        terminal = events[-1]
+        if mode == "complete":
+            assert "".join(e.get("token","") for e in events) == "hello world"
+            assert terminal["total_chars"] == 11 and terminal["answer_status"] == "transport_ended"
+            assert terminal["evidence_class"] == "generated_answer_unverified"
+            assert "total_tokens" not in terminal and "latency_seconds" not in terminal
+        elif mode == "partial_failure":
+            assert terminal["answer_status"] == "partial" and terminal["partial"] is True
+            assert terminal["code"] == "provider_error"
+        else:
+            assert terminal["answer_status"] == "unavailable" and terminal["partial"] is False
+            assert terminal["code"] == "empty_stream"
+            assert not any(e.get("token") for e in events)
+
+
+@pytest.mark.parametrize("endpoint", ["ask", "debate"])
+@pytest.mark.parametrize("scenario", [
+    "private_default", "public_same_policy", "caller", "evidence", "budget",
+    "latency", "mode", "exact_prompt", "context", "explicit_no_cache",
+    "public_evidence_required",
+])
+def test_friday_mounted_response_cache_requires_public_exact_policy(monkeypatch, endpoint, scenario):
+    """Synthetic route proof only; no live model, DB, private owner data or network."""
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import MultiLevelCache, perf_cache
+
+    calls = []
+    cache_reads, cache_writes = [], []
+    isolated = MultiLevelCache()
+    monkeypatch.setattr(perf_cache, "get_grounded_answer", lambda _: None)
+
+    def get_cache(*args, **kwargs):
+        cache_reads.append(kwargs)
+        return isolated.get_query(*args, **kwargs)
+
+    def set_cache(*args, **kwargs):
+        cache_writes.append(kwargs)
+        return isolated.set_query(*args, **kwargs)
+
+    monkeypatch.setattr(perf_cache, "get_query", get_cache)
+    monkeypatch.setattr(perf_cache, "set_query", set_cache)
+
+    async def execute(req):
+        calls.append(req)
+        return SimpleNamespace(
+            degraded=False, content=f"synthetic response {len(calls)}",
+            provider_used="fixture-provider", model_used="fixture-model",
+            finish_reason="stop", token_usage={"total_tokens": 7},
+        )
+
+    async def process_task(req):
+        calls.append(req)
+        return SimpleNamespace(
+            task_id=f"fixture-task-{len(calls)}", run_id=f"fixture-run-{len(calls)}",
+            answer=f"synthetic response {len(calls)}", mode_used="debate", confidence=0.5,
+            unresolved_disagreements=[], key_evidence=[], agents_used=["fixture"],
+            models_used=["fixture-model"], total_latency_seconds=0.1, total_tokens=7,
+        )
+
+    monkeypatch.setattr(friday_routes.unified_provider_manager, "execute", execute)
+    monkeypatch.setattr(friday_routes, "orchestrator", SimpleNamespace(process_task=process_task))
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    first = {
+        "question": "Synthetic cache policy fixture", "caller_id": "fixture-A",
+        "require_evidence": False, "max_latency": 5.0, "max_budget": 0.1,
+        "fast_lane": True,
+    }
+    if scenario != "private_default":
+        first["cache_scope"] = "public"
+    if scenario == "context":
+        first["context_data"] = {"synthetic": "test context"}
+    if scenario == "explicit_no_cache":
+        first["no_cache"] = True
+    if scenario == "public_evidence_required":
+        first["require_evidence"] = True
+    second = dict(first)
+    if scenario == "caller":
+        second["caller_id"] = "fixture-B"
+    elif scenario == "evidence":
+        second["require_evidence"] = True
+    elif scenario == "budget":
+        second["max_budget"] = 0.2
+    elif scenario == "latency":
+        second["max_latency"] = 4.0
+    elif scenario == "mode":
+        second["fast_lane"] = False
+    elif scenario == "exact_prompt":
+        second["question"] += "?"
+    with TestClient(app) as client:
+        responses = [
+            client.post(f"/v1/friday/{endpoint}", json=payload)
+            for payload in (first, second)
+        ]
+    assert all(response.status_code == 200 for response in responses)
+    one, two = (response.json() for response in responses)
+    assert one["answer"] == "synthetic response 1"
+    if scenario == "public_same_policy":
+        assert len(calls) == 1 and two["answer"] == one["answer"]
+        assert two["provenance"]["cached"] is True
+        assert two["provenance"]["cache_scope"] == "public_exact_policy"
+        assert two["provenance"]["stored_answer_latency_seconds"] == one["latency_seconds"]
+        assert two["provenance"]["total_tokens_scope"] == "stored_answer_generation"
+        assert two["latency_seconds"] >= 0
+        assert len(cache_reads) == 2 and len(cache_writes) == 1
+    else:
+        assert len(calls) == 2 and two["answer"] == "synthetic response 2"
+        assert two["provenance"]["cached"] is False
+    assert two["provenance"]["caller_id"] == second["caller_id"]
+    if scenario in {"private_default", "context", "explicit_no_cache", "public_evidence_required"}:
+        assert cache_reads == cache_writes == []
+    elif scenario == "evidence":
+        assert len(cache_reads) == len(cache_writes) == 1
+    elif scenario != "public_same_policy":
+        assert len(cache_reads) == len(cache_writes) == 2
+        assert cache_reads[0]["extra"] != cache_reads[1]["extra"]
+
+
+def test_friday_private_context_never_uses_curated_grounding_cache(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import friday_routes
+    from app.performance_cache import MultiLevelCache, perf_cache
+
+    calls = []
+    isolated = MultiLevelCache()
+    monkeypatch.setattr(perf_cache, "get_query", isolated.get_query)
+    monkeypatch.setattr(perf_cache, "set_query", isolated.set_query)
+    monkeypatch.setattr(perf_cache, "get_grounded_answer", lambda _: "synthetic stale topology")
+
+    async def execute(req):
+        calls.append(req)
+        return SimpleNamespace(
+            degraded=False, content="synthetic contextual response",
+            provider_used="fixture-provider", model_used="fixture-model",
+            finish_reason="stop", token_usage={"total_tokens": 7},
+        )
+
+    monkeypatch.setattr(friday_routes.unified_provider_manager, "execute", execute)
+    app = FastAPI()
+    app.include_router(friday_routes.friday_router)
+    app.dependency_overrides[friday_routes.verify_friday_api_key] = lambda: True
+    with TestClient(app) as client:
+        response = client.post("/v1/friday/ask", json={
+            "question": "Synthetic contextual topology fixture",
+            "require_evidence": False, "context_data": {"synthetic": "test context"},
+        })
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert response.json()["answer"] == "synthetic contextual response"
+    assert "synthetic stale topology" not in response.text

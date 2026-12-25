@@ -562,6 +562,8 @@ jobs:
         run: |
           python3 -m venv .venv-memora-ci
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-memora-ci/bin/python -m pip install --disable-pip-version-check pytest-socket
+          DATABASE_URL=sqlite:///./data/unused_scoped_ci.db .venv-memora-ci/bin/python -m pytest -q --noconftest --disable-socket --allow-unix-socket tests/test_predictive_recall_integrity.py tests/test_record_interaction_partial_receipts.py
           # UTP-262: graph-ranking scope controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
@@ -686,6 +688,7 @@ jobs:
         run: |
           python3 -m venv .venv-cortex-ci
           .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_friday_integration.py tests/unit/test_cor014_unconfigured_probe.py tests/unit/test_ig2_cor_agent_budgets.py tests/unit/test_act_and_learn_layers.py tests/unit/test_property_registry_provenance.py tests/unit/test_webhook_receipt_evidence.py tests/integration/test_conversion_drop_diagnosis.py tests/integration/test_high_intent_workflow.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary — this is the step
           # that runs test_f3_peer_transport_exponential_backoff, the test
@@ -880,6 +883,8 @@ jobs:
         run: |
           python3 -m venv .venv-stratex-ci
           .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon fastapi
+          .venv-stratex-ci/bin/python -m pytest -q tests/test_paper_frozen_experiment_evidence.py tests/test_paper_fill_reconciliation.py tests/test_paper_snapshot_recovery.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead
+          .venv-stratex-ci/bin/python -m pytest -q tests/test_demo_snapshot_read.py tests/test_supervision_portfolio_evidence.py tests/test_daemon_scorecard_provenance.py tests/test_str_ans_001_supervision_scorecard.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1051,6 +1056,7 @@ jobs:
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
+          .venv-forge-ci/bin/python -m pytest -q tests/test_health_generation_reconciliation.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1171,6 +1177,9 @@ jobs:
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-inference-ci/bin/python -m pip install --disable-pip-version-check pytest-socket
+          .venv-inference-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_openai_gateway.py -k friday
+          .venv-inference-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_friday_stream_limits.py
           .venv-inference-ci/bin/python -m pytest -q tests/test_mesh_peers_gateway.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
@@ -1312,6 +1321,7 @@ jobs:
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-sentinel-ci/bin/python -m pytest -q tests/test_findings_summary.py
           # UTP-030: approval-recovery controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-sentinel-ci/bin/python -m pytest -q tests/security/test_utp030_approval_recovery.py
@@ -1462,6 +1472,9 @@ jobs:
         run: |
           python3 -m venv .venv-intelx-ci
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          python3 -m venv .venv-intelx-scoped
+          .venv-intelx-scoped/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
+          .venv-intelx-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_citation_integrity.py tests/test_int011_canonical_projection.py tests/test_latest_research_report.py tests/test_legacy_lookup_citation_scope.py tests/test_owner_source_provenance.py
           .venv-intelx-ci/bin/python -m pytest -q tests/test_citation_integrity.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
@@ -1558,6 +1571,10 @@ jobs:
         run: |
           python3 -m venv .venv-futuris-ci
           .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          python3 -m venv .venv-futuris-scoped
+          .venv-futuris-scoped/bin/python -m pip install --disable-pip-version-check -e '.[dev]' pytest-socket aiosqlite
+          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_fut006_forecast_tracker.py -k nominal_level_is_backed_by_exact_stored_bounds
+          DATABASE_URL=oracle+oracledb://fixture:fixture@localhost:1521/dummy APP_ENV=testing .venv-futuris-scoped/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/api/test_latest_forecast_read.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-INT-037: tests/integrations/test_memora_cloud_fallback_keys_futuris.py
@@ -1687,6 +1704,13 @@ jobs:
         run: |
           python3 -m venv .venv-vyralx-ci
           .venv-vyralx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio pytest-testmon
+          .venv-vyralx-ci/bin/python -m pip install --disable-pip-version-check pytest-socket
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr077_clip_render_ffmpeg.py
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr077_shorts_live_path.py
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_approved_existing_source_producer.py tests/test_vyralx_rights_conflict.py tests/test_vyralx_source_cache.py
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_viral_loop_audition.py -k 'not test_cycle_flip_cannot_reach_commentary'
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_viral_framing.py::test_framed_path_rejects_ineligible_source_before_settings_or_downloads tests/test_viral_framing.py::test_produce_framed_short_records_bgm_real_track
+          .venv-vyralx-ci/bin/python -m pytest -q --disable-socket --allow-unix-socket tests/test_vyr045_caption_wiring.py -k framed
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \

@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any, cast
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 
 from sentinel.audit.audit_logger import AuditEntry
 from sentinel.core.models import (
@@ -67,7 +67,7 @@ from sentinel.storage.database.models import (
     targetset_targets,
 )
 from sentinel.storage.database.oracle import normalise_empty
-from sentinel.storage.database.session import get_db_session
+from sentinel.storage.database.session import get_db_session, get_session_factory
 from sentinel.storage.repositories.interfaces import (
     ApprovalRepository,
     AuditRepository,
@@ -421,6 +421,17 @@ class OracleFindingRepository(FindingRepository):
                 stmt = stmt.where(FindingModel.target_ref == target_ref)
             res = await session.execute(stmt)
             return [self._to_domain_finding(m) for m in res.scalars().all()]
+
+    async def count_open_findings(self) -> int:
+        # A count projection avoids reading finding descriptions/evidence or
+        # hydrating process caches. Close this read session without a commit.
+        factory = get_session_factory()
+        async with factory() as session:
+            stmt = select(func.count(FindingModel.id)).where(
+                FindingModel.status == FindingStatus.OPEN.value
+            )
+            result = await session.execute(stmt)
+            return result.scalar_one()
 
     async def update_status(self, finding_id: str, status: FindingStatus) -> Finding | None:
         async with get_db_session() as session:
