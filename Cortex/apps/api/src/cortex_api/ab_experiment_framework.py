@@ -258,7 +258,7 @@ class ABExperimentFramework:
             raise HTTPException(404, f"Variant {variant_name} not found in experiment")
 
         variant.sample_count += 1
-        if converted:
+        if converted is True:
             variant.conversion_count += 1
 
         variant.conversion_rate = variant.conversion_count / max(1, variant.sample_count)
@@ -293,6 +293,8 @@ class ABExperimentFramework:
         variants = [v for v in self._variants.values() if v.experiment_id == experiment_id]
         total_participants = sum(v.sample_count for v in variants)
         alpha = experiment.significance_level
+        if type(alpha) not in (int, float) or not (0 < alpha <= 0.1):
+            alpha = 0.05
         variant_results = [
             {
                 "variant": v.name,
@@ -306,7 +308,7 @@ class ABExperimentFramework:
         control = next((v for v in variants if v.name == "control"), None)
         others = [v for v in variants if v is not control]
         treatment = (
-            max(others, key=lambda v: v.conversion_rate) if others else None
+            max(others, key=lambda v: (v.conversion_count / v.sample_count if v.sample_count else 0)) if others else None
         )
 
         decision = "insufficient_data"
@@ -320,11 +322,12 @@ class ABExperimentFramework:
 
         if control is not None and treatment is not None:
             invalid = any(
-                v.sample_count < 0
+                type(v.sample_count) is not int or type(v.conversion_count) is not int
+                or v.sample_count < 0 or v.sample_count > 10_000_000
                 or v.conversion_count < 0
                 or v.conversion_count > v.sample_count
                 for v in (control, treatment)
-            )
+            ) or sum(1 for v in variants if v.name == "control") != 1
             if invalid:
                 decision = "invalid_input"
                 action = "Invalid counts — no decision"
@@ -348,7 +351,7 @@ class ABExperimentFramework:
                     or treatment.sample_count < MIN_SAMPLE_PER_VARIANT
                 ):
                     decision = "insufficient_data"
-                elif p_value < alpha and ci and (ci[0] > 0 or ci[1] < 0):
+                elif p_value < alpha / max(1, len(others)) and ci and (ci[0] > 0 or ci[1] < 0):
                     significant = True
                     decision = "winner"
                     if difference > 0:
