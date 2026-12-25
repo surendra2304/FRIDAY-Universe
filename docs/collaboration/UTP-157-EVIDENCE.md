@@ -20,11 +20,13 @@ and quantifies the original winner's largest score shift.
 
 - Probe `docs/collaboration/UTP-157-PROBE.py` (run from Cortex/).
 - Regression tests `Cortex/tests/unit/test_utp157_decision_sensitivity.py`
-  (3 tests), wired into explicit test-cortex tier-1 CI list.
+  (10 tests), wired into explicit test-cortex tier-1 CI list.
   Verifier: please confirm CI collection.
 
 ## States
 
-implemented YES / tested YES (probe + tests local; CI to confirm) /
+implemented YES / tested PARTIAL (10 tests direct local by Muse 16 fix claim 8067264496; CI collection/rebase still owed) /
 merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 10
+
+Muse 16 fix (claim 8067264496, per Muse 3 verdict 8066548802): shift overflow capped+flagged finite strict-JSON, scenario weights in raw units with normalized labeled, surrogate/oversize names rejected, hostile Mapping typed without echo, tie signaled, padded criterion identity matches after cleaning.
