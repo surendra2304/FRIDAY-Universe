@@ -19,9 +19,9 @@ def compare_ingress(
     retired_routes: Iterable[str] = (),
     manifest_present: bool = True,
 ) -> dict[str, Any]:
-    authorized = {r.strip() for r in authorized_routes if isinstance(r,str) and r.strip()}
-    retired = {r.strip() for r in retired_routes if isinstance(r,str) and r.strip()}
-    if not manifest_present or declared is None:
+    authorized = {r.strip() for r in (authorized_routes if isinstance(authorized_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and len(r) <= 512}
+    retired = {r.strip() for r in (retired_routes if isinstance(retired_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and len(r) <= 512}
+    if manifest_present is not True or declared is None:
         return {
             "status": "missing_evidence",
             "secure": False,
@@ -51,7 +51,7 @@ def compare_ingress(
         else:
             # Unauthorized private route: flagged, not matching.
             unexpected_public.append(route)
-    missing_facts.extend(sorted(authorized - {e.get("route") for e in declared if isinstance(e,dict)}))
+    missing_facts.extend(sorted(authorized - {(e.get("route").strip() if type(e.get("route")) is str else e.get("route")) for e in declared if isinstance(e,dict)}))
     status = "deviations_found" if (unexpected_public or obsolete
                                      or missing_facts) else "matching"
     return {
