@@ -128,6 +128,51 @@ def _word_supported(word: str, quote_words: set[str]) -> bool:
     return False
 
 
+def finding_material_words_supported(statement: Any, claim: Any) -> bool:
+    """Conservative lexical guard, not an entailment or factual-truth proof.
+
+    A verified claim must independently support every material finding word
+    in both its assertion and verbatim quote. Retain short names/acronyms
+    and Unicode letters (unlike the claim-level rough containment score).
+    Inflections already accepted by the claim checker remain acceptable.
+    Numeric semantics and explicit polarity are separate checks.
+    """
+    import unicodedata
+
+    def words(value: Any) -> set[str]:
+        if not isinstance(value, str):
+            return set()
+        value = unicodedata.normalize("NFKC", value).casefold().replace("’", "'")
+        tokens, word = set(), []
+
+        def flush():
+            token = "".join(word).strip("'-")
+            if token.endswith("'s"):
+                token = token[:-2]
+            if token and token not in _STOPWORDS:
+                tokens.add(token)
+            word.clear()
+
+        for ch in value:
+            if unicodedata.category(ch)[0] in ("L", "M"):
+                word.append(ch)
+            elif ch in "'-" and word:
+                word.append(ch)
+            else:
+                flush()
+        flush()
+        return tokens
+
+    material = words(statement)
+    asserted = words(_get(claim, "text"))
+    quoted = words(_get(claim, "quote"))
+    return bool(material and asserted and quoted) and all(
+        _word_supported(word, asserted) and _word_supported(word, quoted)
+        for word in material
+    )
+
+
+
 @dataclass(frozen=True, slots=True)
 class ClaimIntegrity:
     """Mechanical verification outcome for a single stored claim."""
