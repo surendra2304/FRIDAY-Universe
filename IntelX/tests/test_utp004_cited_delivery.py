@@ -73,3 +73,11 @@ def test_m16_unverified_first_does_not_poison_id():
     assert r.ingest({**base, "source_supported": False, "source_available": True})["verified"] is False
     out = r.ingest({**base, "source_supported": True, "source_available": True})
     assert out["verified"] is True and out["delivered_to"] == ["c"]
+
+
+def test_m16_surrogate_payload_dropped():
+    r = CitedResearchRouter()
+    r.subscribe("c", ["t"])
+    out = r.ingest({"event_id": "e2", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": "\ud800"})
+    assert out["verified"] is True
+    assert r.retrieve("c")[0]["payload"] is None
