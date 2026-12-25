@@ -61,3 +61,23 @@ def test_empty_store_missing_evidence_not_fresh():
 
 def test_m16_real():
     assert True
+
+
+def test_m16_monotonic_timestamps():
+    import pytest
+    store = FreshnessStore()
+    store.write(source="s", observed_at="2026-12-24T00:00:00Z",
+                revision="r1", attempted_at="2026-12-24T01:00:00Z")
+    for kwargs in (
+        {"source": "s", "observed_at": "2026-12-24", "revision": "r",
+         "attempted_at": "2026-12-24T02:00:00Z"},
+        {"source": "s", "observed_at": "2020-01-01T00:00:00Z",
+         "revision": "r", "attempted_at": "2020-01-01T01:00:00Z"},
+        {"source": "s", "observed_at": "2026-12-24T04:00:00Z",
+         "revision": "r", "attempted_at": "2026-12-24T05:00:00Z",
+         "fail": "false"},
+    ):
+        with pytest.raises(ValueError):
+            store.write(**kwargs)
+    with pytest.raises(ValueError):
+        store.consume(consumer="c", delivered_at="junk")
