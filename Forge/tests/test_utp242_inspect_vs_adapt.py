@@ -87,3 +87,9 @@ def test_m16_inspect_gate_and_typed():
     assert inspect_utility({**card, "inspect_authorized": True})["inputs"] == ["a"]
     assert inspect_utility("x")["reason"] == "malformed_card"
     assert adapt_utility(card, artifact_text="\ud800")["reason"] == "invalid_artifact"
+
+
+def test_m16_adapt_requires_inspect_and_nonempty_artifact():
+    assert adapt_utility({**OWNED, "inspect_authorized": False}, artifact_text=ARTIFACT)["adapted"] is False
+    assert adapt_utility(OWNED, artifact_text="")["adapted"] is False
+    assert adapt_utility({**OWNED, "license": " MIT "}, artifact_text=ARTIFACT)["adapted"] is False
