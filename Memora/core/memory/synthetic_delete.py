@@ -86,6 +86,9 @@ def delete_selected_synthetic(
     if not isinstance(selected_id, str) or not selected_id.strip():
         raise ValueError("selected_id must be named")
     selected_id = selected_id.strip()
+    if not isinstance(store, MutableMapping):
+        return SyntheticDeleteEvidence(selected_id=selected_id, refused=True,
+                                       refusal_reason="malformed store")
 
     # normalize padded keys
     for k in list(store.keys()):
@@ -139,10 +142,13 @@ class SyntheticMemoryStore:
     """Minimal in-memory synthetic store for scoped-delete evidence."""
 
     def __init__(self, records: Mapping[str, Mapping[str, Any]] | None = None):
-        self._records: dict[str, dict[str, Any]] = {
-            rid: copy.deepcopy(dict(record))
-            for rid, record in (records or {}).items()
-        }
+        if records is not None and not isinstance(records, Mapping):
+            raise ValueError("records must be a mapping")
+        self._records = {}
+        for rid, record in (records or {}).items():
+            if not isinstance(rid, str) or not rid.strip() or not isinstance(record, Mapping):
+                raise ValueError("record_id and mapping record required")
+            self._records[rid.strip()] = copy.deepcopy(dict(record))
 
     def put(self, record_id: str, record: Mapping[str, Any]) -> None:
         if not isinstance(record_id, str) or not record_id.strip() or not isinstance(record, Mapping):
@@ -150,7 +156,9 @@ class SyntheticMemoryStore:
         self._records[record_id.strip()] = copy.deepcopy(dict(record))
 
     def get(self, record_id: str) -> dict[str, Any] | None:
-        record = self._records.get(record_id)
+        if not isinstance(record_id, str) or not record_id.strip():
+            return None
+        record = self._records.get(record_id.strip())
         return copy.deepcopy(record) if record is not None else None
 
     def ids(self) -> list[str]:
