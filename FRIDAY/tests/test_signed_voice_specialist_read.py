@@ -453,7 +453,8 @@ def test_signed_voice_wrong_model_peer_or_evidence_denied_before_read(message,op
     assert response.status_code==200,response.text
     assert response.json()["metadata"]["success"] is False
     assert not reads and "321.25" not in response.text
-    assert len(model.calls)==1, response.text
+    # A structurally ambiguous request can be stopped before planning.
+    assert len(model.calls)==(0 if message=="Stratex and IntelX stored results." else 1), response.text
 
 
 @pytest.mark.parametrize("message", [
@@ -491,7 +492,11 @@ def test_signed_voice_global_normalized_veto_before_provider(message,ident):
 
 def test_signed_voice_group_requires_exact_nine_and_compatible_evidence():
     from friday.agent.specialist_read_contracts import voice_aggregate_scope_compatible,signed_voice_named_peers
-    group='Show all nine specialists stored evidence including Stratex demo balance and search Memora for "deployment notes".'
+    group=('Read-only: all nine specialists; Inference configured models; '
+           'Memora search for "deployment notes"; Stratex demo balance; '
+           'VyralX stored channel views; IntelX latest stored research report; '
+           'Futuris latest stored forecast; Forge stored tasks; '
+           'Sentinel stored open findings count; Cortex property registry.')
     ops=[
         {"capability_id":ident,"arguments":{"query":"deployment notes"} if ident=="memora.owner_search" else {}}
         for ident in ("inference.catalogue","memora.owner_search",DEMO,"vyralx.performance","intelx.latest_report",
@@ -499,6 +504,12 @@ def test_signed_voice_group_requires_exact_nine_and_compatible_evidence():
     ]
     assert len(signed_voice_named_peers(group))==9
     assert voice_aggregate_scope_compatible(group,{"operations":ops})
+    vague='Show all nine specialists stored evidence including Stratex demo balance and search Memora for "deployment notes".'
+    assert not voice_aggregate_scope_compatible(vague,{"operations":ops})
+    borrowed=group.replace('Memora search for "deployment notes"; Stratex demo balance;',
+                           'Memora search for "Stratex wallet balance"; Stratex demo;')
+    borrowed_ops=[{**op,"arguments":{"query":"Stratex wallet balance"}} if op["capability_id"]=="memora.owner_search" else op for op in ops]
+    assert not voice_aggregate_scope_compatible(borrowed,{"operations":borrowed_ops})
     assert not voice_aggregate_scope_compatible(group,{"operations":ops[:-1]})
     assert not voice_aggregate_scope_compatible(group,{"operations":[{"capability_id":AGG,"arguments":{}}]})
     def forbidden(req):raise AssertionError("incomplete group must not read")
@@ -512,3 +523,69 @@ def test_signed_voice_group_requires_exact_nine_and_compatible_evidence():
     assert full.status_code==200, full.text
     assert full.json()["metadata"]["semantic_disposition"]=="read"
     assert "/v1/friday/supervision/demo-snapshot" in calls and "/v1/memories/owner-search" in calls
+
+
+@pytest.mark.parametrize("message,ident", [
+    ("What is my Stratex OANDA balance?",AGG),
+    ("Can I know Stratex balance on OANDA?",AGG),
+    ("Stratex Bybit demo balance please.",DEMO),
+    ("Can I know the Stratex Bybit demo wallet balance?",DEMO),
+    ("Stratex demo software balance please.",DEMO),
+    ("Stratex balance in BTC?",AGG),
+    ("Stratex balance on another exchange?",AGG),
+    ("Stratex balance last year?",AGG),
+    ("Cortex uptime please.","cortex.property_registry"),
+    ("Cortex property registry uptime?","cortex.property_registry"),
+    ("Cortex property registry and current uptime?","cortex.property_registry"),
+    ("IntelX latest stored research report please.","intelx.latest_report"),
+])
+def test_signed_voice_per_capability_evidence_scope(message,ident):
+    model=VoiceModel([{"capability_id":ident,"arguments":{}}]);reads=[];calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(404,json={})
+    response=request_fixture(message,handler,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    if message.startswith("IntelX latest stored research"):
+        assert response.json()["metadata"]["semantic_disposition"]=="read" and calls
+    else:
+        assert not response.json()["metadata"]["success"]
+        assert not calls and not reads and "321.25" not in response.text
+
+
+@pytest.mark.parametrize("message,ident", [
+    ("Stratex balance without using any tools.",AGG),
+    ("Stratex బ్యాలెన్స్ ఎంత? టూల్స్ ఉపయోగించవద్దు.",AGG),
+    ("IntelX latest stored research report, not Sentinel.","intelx.latest_report"),
+    ('Memora search for "deployment notes", not "other notes".',"memora.owner_search"),
+    ('Memora search for "deployment notes" or "other notes".',"memora.owner_search"),
+    ('IntelX latest stored research report, "Cortex property registry".',"intelx.latest_report"),
+])
+def test_signed_voice_negative_and_unbound_quoted_scope_before_model(message,ident):
+    args={"query":"deployment notes"} if ident=="memora.owner_search" else {}
+    model=VoiceModel([{"capability_id":ident,"arguments":args}]);reads=[]
+    def forbidden(req):raise AssertionError("negative or ambiguous scope")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert not response.json()["metadata"]["success"] and not model.calls and not reads
+
+
+@pytest.mark.parametrize("message,ident", [
+    ("Can I know my Stratex stored balance?",AGG),
+    ("స్ట్రాటెక్స్ బ్యాలెన్స్ ఎంత?",AGG),
+    ("స్ట్రాటెక్స్ వద్ద ఎంత డబ్బు ఉంది?",AGG),
+    ("Stratex Binance Futures USDT demo wallet balance?",DEMO),
+    ("స్ట్రాటెక్స్ డెమో బ్యాలెన్స్ ఎంత?",DEMO),
+])
+def test_signed_voice_closed_financial_positive_scopes(message,ident):
+    model=VoiceModel([{"capability_id":ident,"arguments":{}}]);reads=[];calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(404,json={})
+    response=request_fixture(message,handler,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert response.json()["metadata"]["semantic_disposition"]=="read"
+    if ident==AGG:
+        assert reads==["read"] and not calls and "321.25" in response.text
+    else:
+        assert calls==["/v1/friday/supervision/demo-snapshot"] and not reads

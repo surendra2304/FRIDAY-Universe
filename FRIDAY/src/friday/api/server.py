@@ -6043,9 +6043,9 @@ async def _execute_signed_voice_read(message: str, request: Request):
         }}, headers=_PRIVATE_HISTORY_HEADERS)
     if history_intent(message):
         return refusal("Exact private history needs separately authenticated text chat.", code=401)
-    from friday.agent.specialist_read_contracts import signed_voice_request_veto
+    from friday.agent.specialist_read_contracts import signed_voice_scope_preflight
     if (_contact_security_veto(message) or redact_secrets(message) != message
-            or signed_voice_request_veto(message)):
+            or not signed_voice_scope_preflight(message)):
         return refusal("This voice request is not a permitted specialist read. No task was dispatched.")
     # Preserve the no-call/ambiguous/sensitive or mixed action veto before
     # any model. This marker is trusted local read-surface context only.

@@ -26,6 +26,7 @@ from friday.agent.specialist_read_contracts import (
     voice_aggregate_scope_compatible,
     signed_voice_named_peers,
     signed_voice_request_veto,
+    signed_voice_scope_preflight,
     InvalidReadPlan,
 )
 
@@ -121,8 +122,7 @@ class SpecialistSemanticPlanner:
             return SpecialistReadDecision("denied", reason="owner read authorization missing or conflicting scope")
         if not isinstance(request, str) or not request.strip() or len(request) > 6000:
             return SpecialistReadDecision("clarify", reason="invalid request length")
-        if allow_voice_aggregate is True and (
-                signed_voice_request_veto(request) or not signed_voice_named_peers(request)):
+        if allow_voice_aggregate is True and not signed_voice_scope_preflight(request):
             return SpecialistReadDecision("clarify", reason="explicit safe specialist identity required")
         if allow_text_aggregate is True and signed_voice_request_veto(request):
             return SpecialistReadDecision("clarify", reason="private evidence request is not safe")
@@ -181,7 +181,7 @@ class SpecialistSemanticPlanner:
                        and trusted_voice_read is not True)
         if owner_read_authorized is not True or (trusted_text_aggregate is True and not scoped_text):
             decision = SpecialistReadDecision("denied", reason="owner read authorization missing")
-        elif trusted_voice_read is True and (signed_voice_request_veto(request) or not signed_voice_named_peers(request)):
+        elif trusted_voice_read is True and not signed_voice_scope_preflight(request):
             decision = SpecialistReadDecision("clarify", reason="explicit safe specialist identity required")
         elif scoped_text and signed_voice_request_veto(request):
             decision = SpecialistReadDecision("clarify", reason="private evidence request is not safe")

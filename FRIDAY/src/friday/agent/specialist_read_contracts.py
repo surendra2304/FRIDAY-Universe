@@ -413,23 +413,39 @@ _VOICE_PEER_ALIASES = {
 }
 
 
-def signed_voice_named_peers(request: Any) -> frozenset[str]:
+_VOICE_QUOTED = re.compile(
+    r'"([^"\n]{1,120})"|“([^”\n]{1,120})”|‘([^’\n]{1,120})’|(?<!\w)\'([^\'\n]{1,120})\'(?!\w)'
+)
+
+
+def _voice_unquoted(screen: str) -> str:
+    """Mask quoted evidence without interpreting its contents as scope."""
+    return _VOICE_QUOTED.sub(lambda match: " "*len(match.group()), screen)
+
+
+def signed_voice_named_peers(request: Any, *, allow_group: bool = True) -> frozenset[str]:
     """Return only explicitly named registered specialist identities."""
     if not isinstance(request, str) or not 1 <= len(request) <= 6000:
         return frozenset()
-    screen = _voice_scope_screen_text(request).casefold()
-    # A quoted lexical memory term is evidence, not another named specialist.
-    # Require actual peer identity outside quoted data.
-    screen = re.sub(r'"[^"\n]{1,120}"|“[^”\n]{1,120}”', " ", screen)
-    if readers._ALL_NINE.search(screen):
+    screen = _voice_unquoted(_voice_scope_screen_text(request).casefold())
+    if allow_group and readers._ALL_NINE.search(screen):
         return frozenset(_VOICE_PEER_ALIASES)
     return frozenset(peer for peer, aliases in _VOICE_PEER_ALIASES.items()
                      if re.search(r"(?<![a-z0-9_])"+re.escape(peer)+r"(?![a-z0-9_])", screen)
                      or any(_voice_scope_screen_text(alias).casefold() in screen for alias in aliases))
 
 
+_VOICE_NEGATIVE_SCOPE = re.compile(
+    r"\b(?:not|never|without|except|exclude|excluding|neither|nor|no|don't|dont|cannot|can't)\b|"
+    r"కాదు|వద్దు|చేయకు|చెయ్యకు|చేయకండి|చెయ్యకండి|వాడకు|వాడొద్దు|"
+    r"ఉపయోగించవద్దు|ఉపయోగించకు|లేకుండా|మినహా|"
+    r"\b(?:vaddu|cheyaku|cheyyaku|cheyoddu|cheyyoddu|vaadaku)\b",
+    re.I,
+)
+
+
 def signed_voice_request_veto(request: Any) -> bool:
-    """Independent action/secret/no-call screen before any signed planner."""
+    """Independent action/secret/no-call/negation screen before a planner."""
     if not isinstance(request, str) or not 1 <= len(request) <= 6000:
         return True
     from friday.security.scrubber import redact_secrets
@@ -440,103 +456,259 @@ def signed_voice_request_veto(request: Any) -> bool:
     return any(pattern.search(screen) is not None for pattern in (
         readers._WRITE_TERMS, readers._SECRET_INTENT, readers._SECRET_LITERAL,
         readers._NO_CALL, _VOICE_AGGREGATE_EXCLUDED_ACTION, _VOICE_NATIVE_PRIVACY_VETO,
+        _VOICE_NEGATIVE_SCOPE,
     ))
 
 
-def signed_voice_lexical_miss_deferred(request: str, legacy: Any) -> bool:
-    """A missing English topic is not an authorization denial.
+def _voice_group_header(clause: str) -> bool:
+    """A registered all-nine header is identity only, never result evidence."""
+    screen = _voice_scope_screen_text(clause).casefold()
+    if not readers._ALL_NINE.search(screen) or _VOICE_QUOTED.search(screen):
+        return False
+    words = re.findall(r"[a-z0-9]+", screen)
+    return all(word in {"read","only","show","list","get","retrieve","return","all","nine","9",
+                        "specialist","specialists","agent","agents","peer","peers","stored",
+                        "existing","recorded","result","results","evidence","please","friday"} for word in words)
 
-    A lexical classifier miss may defer only for explicitly named registered
-    peers; actual action/credential/no-call restrictions, exact peer matching
-    and typed scope validation remain independent. No generic actions.
+
+def _voice_peer_clauses(request: str, names: frozenset[str]) -> dict[str,str] | None:
+    """Bind evidence to one named peer per clause; no quoted/cross-peer borrowing.
+
+    Multi-peer requests need independently delimited clauses. This bounded
+    grammar can clarify rather than infer where a modifier or literal belongs.
     """
-    names = signed_voice_named_peers(request)
+    if not names:
+        return None
+    if len(names)==1:
+        return {next(iter(names)):request}
+    # Mask quotes in the original text, maintaining indices for exact literal
+    # query grounding. Delimiters inside a quoted query are data only.
+    masked = _voice_unquoted(request)
+    parts=[]; start=0
+    for separator in re.finditer(r"[;,\n]", masked):
+        parts.append(request[start:separator.start()].strip()); start=separator.end()
+    parts.append(request[start:].strip())
+    out={}
+    for part in parts:
+        if not part:
+            continue
+        if _voice_group_header(part):
+            if names!=frozenset(_VOICE_PEER_ALIASES):
+                return None
+            continue
+        peers=signed_voice_named_peers(part,allow_group=False)
+        if len(peers)!=1:
+            return None
+        peer=next(iter(peers))
+        if peer in out or peer not in names:
+            return None
+        out[peer]=part
+    return out if set(out)==set(names) else None
+
+
+def _voice_generic_compound(screen: str) -> bool:
+    """Refuse unbound compound clauses; quote contents remain lexical data."""
+    body = _voice_unquoted(screen)
+    body = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", body, flags=re.I)
+    body = re.sub(r"^\s*(?:hey\s+)?friday\s*[,.:]\s*", "", body, flags=re.I).strip()
+    return bool(re.search(r"[;:]|[.!?]\s*\S|,|\b(?:and|or|then|also|but)\b|"
+                          r"మరియు|తర్వాత|తరువాత|కూడా|ఇంకా", body, re.I))
+
+
+def signed_voice_scope_preflight(request: Any) -> bool:
+    """True only for non-negative, structurally unambiguous named read scope."""
+    if signed_voice_request_veto(request):
+        return False
+    names=signed_voice_named_peers(request)
+    clauses=_voice_peer_clauses(request,names)
+    if clauses is None:
+        return False
+    for peer,clause in clauses.items():
+        screen=_voice_scope_screen_text(clause)
+        quotes=list(_VOICE_QUOTED.finditer(screen))
+        if quotes and peer!="memora":
+            return False
+        if len(quotes)>1 or re.search(r'["“”‘’]',_voice_unquoted(screen)):
+            return False
+        if peer=="stratex":
+            if quotes or (_voice_ambiguous_aggregate_scope(screen)
+                          and _voice_ambiguous_aggregate_scope(screen,demo=True)):
+                return False
+        elif _voice_generic_compound(screen):
+            return False
+    return True
+
+
+def signed_voice_lexical_miss_deferred(request: str, legacy: Any) -> bool:
+    """Defer a lexical miss only to an explicitly scoped typed read planner."""
+    names=signed_voice_named_peers(request)
     return (isinstance(legacy, dict) and bool(names)
             and set(legacy.get("peers") or ()).issubset(names)
-            and legacy.get("allowed") is False
-            and not signed_voice_request_veto(request))
+            and legacy.get("allowed") is False and signed_voice_scope_preflight(request))
 
 
 _VOICE_DEMO_MARKER = re.compile(r"\b(?:demo|paper)\b|డెమో|పేపర్", re.I)
 _VOICE_DEMO_EVIDENCE = re.compile(
     r"\b(?:wallet|balance|positions?)\b|వాలెట్|బ్యాలెన్స్|బ్యాలన్స్|పొజిషన్", re.I,
 )
-_VOICE_AGGREGATE_FOREIGN_SCOPE = re.compile(
-    r"\b(?:bank|banking|savings|checking|credit card|loan|mortgage|salary)\b|"
-    r"బ్యాంక్|బ్యాంకు|సేవింగ్స్|లోన్|రుణం|జీతం", re.I,
-)
 _VOICE_MEMORA_SEARCH_INTENT = re.compile(
     r"\b(?:search|query|recall|find|retrieve|look\s+up)\b|"
     r"వెతుకు|వెతకండి|వెతక|శోధించు|శోధించండి|గుర్తు\s*చేయి", re.I,
 )
 
+# The private financial scope is closed to a generic stored balance/equity
+# or the explicitly scoped demo wallet/positions. These are vocabulary
+# categories, not intent phrases. Unknown modifiers (venues, currencies,
+# dates, account types, product names, other actions) require clarification.
+_VOICE_FINANCE_GRAMMAR = frozenset("""
+what whats s is are how much many i my me our we the a an of in from for about at to on now currently
+current latest stored reported recorded aggregate headline balance equity cash funds total value amount
+tell show give get check read report know can could would will do does have has please friday hey
+moment and trading explicit number count there
+నా మన మా ఎంత ఎంతుంది ఎంతఉంది ఉంది ఉన్నది చెప్పు చెప్పండి చూపించు చూపించండి ఏమిటి ఏంటి ఇప్పుడు
+ప్రస్తుతం ప్రస్తుత తాజా తాజాగా ఉన్న లో వద్ద దగ్గర యొక్క నాకు నుండి నుంచి దీని దాని బ్యాలెన్స్ బాలన్స్
+బ్యాలన్స్ డబ్బు నిధులు ఈక్విటీ అగ్రిగేట్ మొత్తం మరియు దయచేసి చెప్పగలవా చెప్పగలరా తెలియజేయి
+తెలియజేయండి ఇవ్వు ఇవ్వండి ఇది అది
+entha enthaa cheppu cheppandi undi undhi naa na naaku ipudu ippudu lo nundi daggara vadda
+""".split())
+_VOICE_DEMO_GRAMMAR = frozenset("""
+demo paper wallet position positions open count number binance futures usdt
+డెమో పేపర్ వాలెట్ పొజిషన్ పొజిషన్లు పొజిషన్స్ ఓపెన్ బైనాన్స్ ఫ్యూచర్స్ యూఎస్డీటీ
+""".split())
+
+
+def _financial_scope_words(screen: str) -> frozenset[str]:
+    """Remove only a registered Stratex name; tokenize letters and attached marks."""
+    cleaned = screen.casefold()
+    cleaned = re.sub(r"(?<![a-z0-9_])stratex(?![a-z0-9_])", " ", cleaned)
+    for alias in sorted((_voice_scope_screen_text(a).casefold()
+                         for a in _VOICE_PEER_ALIASES["stratex"]),key=len,reverse=True):
+        cleaned=cleaned.replace(alias," ")
+    words=[]; word=[]
+    for ch in cleaned:
+        kind=unicodedata.category(ch)[0]
+        if kind in {"L","N"} or (kind=="M" and word):
+            word.append(ch)
+        elif word:
+            words.append("".join(word));word=[]
+    if word:
+        words.append("".join(word))
+    return frozenset(words)
+
+
+def _financial_scope_compatible(clause: str, *, demo: bool) -> bool:
+    screen=_voice_scope_screen_text(clause)
+    if _VOICE_QUOTED.search(screen) or _voice_ambiguous_aggregate_scope(screen,demo=demo):
+        return False
+    # Explicit currency symbols and numeric quantities are outside this
+    # read's provenance contract, even if surrounded by known words.
+    if re.search(r"[$₹€£]|\d",screen):
+        return False
+    words=_financial_scope_words(screen)
+    allowed=_VOICE_FINANCE_GRAMMAR|(_VOICE_DEMO_GRAMMAR if demo else frozenset())
+    if not words or not words.issubset(allowed):
+        return False
+    if demo:
+        return bool(_VOICE_DEMO_MARKER.search(screen) and _VOICE_DEMO_EVIDENCE.search(screen)
+                    and not re.search(r"\b(?:equity|aggregate|cash|funds)\b|ఈక్విటీ|అగ్రిగేట్",screen,re.I))
+    return (_TEXT_AGGREGATE_EXCLUDED_SCOPE.search(screen) is None
+            and _VOICE_AGGREGATE_EVIDENCE.search(screen) is not None)
+
 
 def _signed_memora_query_grounded(request: str, query: Any) -> bool:
-    """Require an explicit literal owner term; never accept a model invention."""
+    """Require one explicit literal owner term; never accept a model invention."""
     if not readers._valid_memory_query(query) or query not in request:
         return False
-    screen = _voice_scope_screen_text(request).casefold()
-    q = " ".join(_voice_scope_screen_text(query).casefold().split())
-    if not q or not _VOICE_MEMORA_SEARCH_INTENT.search(screen):
+    screen=_voice_scope_screen_text(request).casefold()
+    q=" ".join(_voice_scope_screen_text(query).casefold().split())
+    if not q or not _VOICE_MEMORA_SEARCH_INTENT.search(_voice_unquoted(screen)):
         return False
-    # The exact submitted lexical term must occur in the signed words with
-    # Unicode lexical boundaries. A quoted term is an explicit whole span;
-    # unquoted English for/about and Telugu గురించి/కోసం delimit the term.
     def literal_term(value):
         return " ".join(value.casefold().split()).strip(" \t.,!?")
-    quoted = re.findall(r'"([^"\n]{1,120})"|“([^”\n]{1,120})”', screen)
+    quoted=list(_VOICE_QUOTED.finditer(screen))
     if quoted:
-        return any(q == literal_term(left or right) for left, right in quoted)
-    # Exact tail after an explicit lexical preposition is safest. No
-    # generated synonyms, default runbook, substring or guessed term.
-    after = re.search(r"\b(?:for|about)\s+(.+?)\s*[.!?]?\s*$", screen)
+        if len(quoted)!=1:
+            return False
+        return q==literal_term(next(part for part in quoted[0].groups() if part is not None))
+    after=re.search(r"\b(?:for|about)\s+(.+?)\s*[.!?]?\s*$",screen)
     if after is not None:
-        return q == literal_term(after.group(1))
-    # Native postposition immediately follows the supplied term; ensure
-    # the term occupies the whole lexical span after the named peer.
-    before = re.search(r"(?<!\w)"+re.escape(q)+r"\s*(?:గురించి|కోసం)(?!\w)", screen)
+        return q==literal_term(after.group(1))
+    before=re.search(r"(?<!\w)"+re.escape(q)+r"\s*(?:గురించి|కోసం)(?!\w)",screen)
     if before is not None:
-        prefix = screen[:before.start()].strip()
-        # The phrase may start the request or immediately follow the peer
-        # and its location suffix. Do not accept a partial longer term.
-        return not prefix or bool(re.search(
-            r"(?:memora|మెమోరా|మెమోర)(?:లో|నుండి)?\s*$", prefix))
+        prefix=screen[:before.start()].strip()
+        return not prefix or bool(re.search(r"(?:memora|మెమోరా|మెమోర)(?:లో|నుండి)?\s*$",prefix))
     return False
 
 
+# Evidence categories supplement the exact typed contracts; they only veto
+# a proposed wrong capability. The planner remains responsible for meaning.
+# No result is invented; each peer has its own independently scoped clause.
+_VOICE_EVIDENCE_GROUPS = {
+    "inference.catalogue": (
+        r"\b(?:configured|configuration|catalogue|catalog|available)\b|కాన్ఫిగర్|అందుబాటులో",
+        r"\bmodels?\b|మోడల్|మోడల్స్|మోడళ్లు",),
+    "vyralx.performance": (
+        r"\b(?:stored|recorded|existing|tracked|channel|public)\b|నిల్వ|రికార్డ్|ఛానల్|చానల్",
+        r"\b(?:views?|likes?|comments?|analytics|metrics|subscribers?|performance)\b|వ్యూ|లైక్|కామెంట్|సబ్‌స్క్రైబర్|మెట్రిక్స్",),
+    "vyralx.publish_evidence": (
+        r"\b(?:stored|recorded|existing|historical|ledger)\b|నిల్వ|రికార్డ్|చరిత్ర",
+        r"\b(?:published|publication|publish|short|ledger)\b|పబ్లిష్|షార్ట్",
+        r"\b(?:latest|most recent|last|historical|ledger)\b|తాజా|గత",),
+    "intelx.latest_report": (
+        r"\b(?:latest|most recent|last)\b|తాజా|చివరి",
+        r"\b(?:stored|recorded|existing|answered|completed)\b|నిల్వ|రికార్డ్|పూర్తి",
+        r"\b(?:research report|findings|sources|research results?)\b|రీసెర్చ్|పరిశోధన|ఫలితాలు",),
+    "futuris.latest_result": (
+        r"\b(?:latest|most recent|last)\b|తాజా|చివరి",
+        r"\b(?:stored|recorded|existing|completed|resolved)\b|నిల్వ|రికార్డ్|పూర్తి",
+        r"\b(?:forecast|forecasts|resolution|prediction)\b|ఫోర్‌కాస్ట్|ప్రిడిక్షన్|అంచనా",),
+    "forge.stored_tasks": (
+        r"\b(?:stored|recorded|existing|completed)\b|నిల్వ|రికార్డ్|పూర్తి",
+        r"\b(?:tasks?|engineering records?)\b|టాస్క్|పనులు|రికార్డులు",),
+    "sentinel.open_findings": (
+        r"\b(?:stored|recorded|existing)\b|నిల్వ|రికార్డ్",
+        r"\b(?:open|unresolved)\b|ఓపెన్|పెండింగ్",
+        r"\b(?:findings?|vulnerabilities)\b|ఫైండింగ్స్|వల్నరబిలిటీ",
+        r"\b(?:count|number|how many)\b|ఎన్ని|సంఖ్య",),
+    "cortex.property_registry": (
+        r"\b(?:property registry|governed properties|governed sites)\b|ప్రాపర్టీ రిజిస్ట్రీ|గవర్న్డ్ సైట్స్",),
+    "cortex.historical_counts": (
+        r"\b(?:historical|stored|recorded|prior|past|last 24 hours|utc.day)\b|చరిత్ర|గత|నిల్వ",
+        r"\b(?:errors?|incidents?|events?|cognitive.loop)\b|లోపాలు|ఎర్రర్స్|ఈవెంట్స్|ఇన్సిడెంట్స్",
+        r"\b(?:count|number|how many)\b|ఎన్ని|సంఖ్య",),
+}
+
+
 def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
-    """Bind exact named owner peers and evidence scope before any typed read."""
+    """Bind every named owner peer to independent compatible evidence."""
     try:
-        ops = validate_read_plan(plan, allow_voice_aggregate=True)
+        ops=validate_read_plan(plan,allow_voice_aggregate=True)
     except InvalidReadPlan:
         return False
-    if signed_voice_request_veto(request):
+    if not signed_voice_scope_preflight(request):
         return False
-    names = signed_voice_named_peers(request)
-    if not names or {op.capability.peer for op in ops} != names:
+    names=signed_voice_named_peers(request)
+    if {op.capability.peer for op in ops}!=names:
         return False
-    screen = _voice_scope_screen_text(request)
+    clauses=_voice_peer_clauses(request,names)
+    if clauses is None:
+        return False
     for op in ops:
-        if op.capability.peer == "memora" and not _signed_memora_query_grounded(request, op.query):
-            return False
-    selected = any(op.capability == _SEALED_AGGREGATE for op in ops)
-    demo = any(op.capability.capability_id == "stratex.demo_snapshot" for op in ops)
-    if not selected and not demo:
-        return True
-    if _VOICE_AGGREGATE_FOREIGN_SCOPE.search(screen):
-        return False
-    if demo:
-        # Demo must be explicitly scoped AND request an applicable wallet,
-        # balance or position category. Group reads require exact peers and
-        # each distinct typed operation; unsupported aggregate cannot join.
-        return bool(_VOICE_DEMO_MARKER.search(screen) and _VOICE_DEMO_EVIDENCE.search(screen)
-                    and not re.search(r"\b(?:live|real|profit|pnl|p&l|equity|available|"
-                                      r"all accounts|all venues|software|prototype|presentation|tutorial|"
-                                      r"ic markets|ctrader|forex|spot|stocks|usd|inr|eur)\b|లైవ్|లాభం|నష్టం", screen, re.I)
-                    and (len(ops) > 1 or not _voice_ambiguous_aggregate_scope(screen, demo=True)))
-    return (_TEXT_AGGREGATE_EXCLUDED_SCOPE.search(screen) is None
-            and _VOICE_AGGREGATE_EVIDENCE.search(screen) is not None
-            and not _voice_ambiguous_aggregate_scope(screen))
+        ident=op.capability.capability_id; clause=clauses[op.capability.peer]
+        if ident=="memora.owner_search":
+            if not _signed_memora_query_grounded(clause,op.query):
+                return False
+        elif ident in {"stratex.stored_aggregate","stratex.demo_snapshot"}:
+            if not _financial_scope_compatible(clause,demo=ident=="stratex.demo_snapshot"):
+                return False
+        else:
+            screen=_voice_unquoted(_voice_scope_screen_text(clause))
+            groups=_VOICE_EVIDENCE_GROUPS.get(ident)
+            if not groups or not all(re.search(group,screen,re.I) for group in groups):
+                return False
+            if ident.startswith("cortex.") and re.search(r"\b(?:uptime|current liveness|live status|repair|unresolved incidents?)\b|అప్‌టైమ్|లైవ్ స్టేటస్",screen,re.I):
+                return False
+    return True
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:

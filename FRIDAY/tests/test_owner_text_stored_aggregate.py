@@ -335,6 +335,8 @@ def test_remote_control_only_cannot_read_but_explicit_for1_can(harness):
     "నా బ్యాలెన్స్ ఎంత?",
     "Show the latest IntelX research report.",
     "Tell me Stratex news headlines.",
+    "What is my Stratex OANDA balance?",
+    "Can I know Stratex balance on another exchange?",
 ])
 def test_scoped_owner_text_aggregate_wrong_peer_or_missing_evidence_refused(harness,question):
     h=harness;h.publish(125.5,130)
