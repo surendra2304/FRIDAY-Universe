@@ -19,8 +19,8 @@ jobs:
       - name: Verify exact reviewed and baseline source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "8ebea4faeff04f917053f4cef1ddc8b71b7c7ab0"
-          git diff --exit-code HEAD^ HEAD -- Forge
+          git merge-base --is-ancestor "8ebea4faeff04f917053f4cef1ddc8b71b7c7ab0" HEAD
+          git diff --exit-code "8ebea4faeff04f917053f4cef1ddc8b71b7c7ab0" HEAD -- Forge
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
           test "$(git hash-object Forge/tests/test_health_generation_reconciliation.py)" = "f376241db3b86fa35922783a7e631df8540d3297"
           test "$(git rev-parse 8aafd8eaaf1d9beaa8a868787c89e089cf81958d:Forge/app/api/health.py)" = "b8d114474c919b3bc74686af011ade47335be6a8"
@@ -44,7 +44,10 @@ jobs:
           set -e
           cat "$RUNNER_TEMP/forge-baseline.txt"
           test "$code" = 1
-          grep -E "4 failed, 3 passed" "$RUNNER_TEMP/forge-baseline.txt"
+          test "$(grep -c '^FAILED ' "$RUNNER_TEMP/forge-baseline.txt")" = 4
+          for name in test_timed_out_generation_cannot_reuse_id_or_publish_after_new_failure test_superseded_timeout_cannot_overwrite_new_success test_cancelled_generation_cannot_publish_from_late_worker test_worker_and_cold_liveness_share_one_probe; do
+            grep -Fx "FAILED tests/test_health_generation_reconciliation.py::$name" "$RUNNER_TEMP/forge-baseline.txt"
+          done
       - name: Verify corrected mounted health route and controls without network
         working-directory: Forge
         run: |
