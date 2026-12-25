@@ -40,6 +40,13 @@ Hard bounds — live-money actions, deletions, credential changes, and
 changes to Sentinel's own approval policy — always prompt the owner, as
 do GUARDED/MEDIUM/HIGH/CRITICAL or unrecognised risk levels.
 
+Approval recovery (UTP-030): a decision is final — replaying a receipt
+returns the recorded decision unchanged instead of flipping it, so a
+guarded action executes at most once. The persisted ``notified`` flag
+records whether any channel accepted the owner prompt; a prompt lost to
+a notification outage is re-dispatched exactly once on restore, and a
+delivered prompt is never re-sent.
+
 Pending-queue persistence (TASK-SEN-019): the pending map used to live
 only in RAM, so a restart lost every pending approval (the exposure named
 in TASK-SEN-018). When ``SENTINEL_PENDING_APPROVALS_PATH`` is set, the
@@ -180,6 +187,11 @@ class PendingApproval:
     # with the OWNER_PROMPT default, which is how they were handled).
     policy_tier: str = "OWNER_PROMPT"
     policy_category: str | None = None
+    # UTP-030: True once a notification channel has accepted the owner
+    # prompt. Persisted so an outage at submit time is recovered with
+    # exactly one logical notification after restart, and a delivered
+    # prompt is never re-sent.
+    notified: bool = False
 
     def is_expired(self) -> bool:
         return self.status == ApprovalStatus.PENDING and time.time() > self.expires_at
@@ -199,6 +211,7 @@ class PendingApproval:
             "decided_at": datetime.fromtimestamp(self.decided_at, UTC).isoformat() if self.decided_at else None,
             "policy_tier": self.policy_tier,
             "policy_category": self.policy_category,
+            "notified": self.notified,
         }
 
 
@@ -323,8 +336,10 @@ class ApprovalDispatcher:
             )
             pending.policy_tier = ApprovalTier.OWNER_PROMPT.value
 
-        # Dispatch async notification
-        self._dispatch_notifications(pending)
+        # Dispatch async notification. Record whether any channel
+        # accepted it (UTP-030): an outage here must not lose the
+        # prompt forever — restore re-dispatches un-notified pendings.
+        pending.notified = bool(self._dispatch_notifications(pending))
         self._persist_pending()
         return pending
 
@@ -344,17 +359,26 @@ class ApprovalDispatcher:
             await asyncio.wait_for(event.wait(), timeout=timeout)
             return pending.status == ApprovalStatus.APPROVED
         except TimeoutError:
-            pending.status = ApprovalStatus.EXPIRED
-            pending.decision_reason = "Approval request timed out without response"
-            self._persist_pending()
-            return False
+            if pending.status == ApprovalStatus.PENDING:
+                pending.status = ApprovalStatus.EXPIRED
+                pending.decision_reason = "Approval request timed out without response"
+                self._persist_pending()
+            return pending.status == ApprovalStatus.APPROVED
 
     def decide(self, token: str, approve: bool, reason: str = "") -> PendingApproval | None:
         """Record decision (approve or deny) and awaken waiting agent."""
+        if not isinstance(approve, bool):
+            raise ValueError("approve must be bool")
         self._ensure_restored()
         pending = self._pending.get(token)
         if not pending:
             return None
+
+        if pending.status != ApprovalStatus.PENDING:
+            # UTP-030: a decision is final. Replaying the receipt (or
+            # flipping approve<->deny) returns the recorded decision
+            # unchanged, so the guarded action can execute at most once.
+            return pending
 
         if pending.is_expired():
             pending.status = ApprovalStatus.EXPIRED
@@ -481,7 +505,20 @@ class ApprovalDispatcher:
             self._pending[pending.token] = pending
             if pending.status == ApprovalStatus.PENDING:
                 self._events[pending.token] = asyncio.Event()
-        if expired_any:
+        # UTP-030 recovery: a pending prompt that no channel accepted
+        # before the restart (notification outage) is dispatched now,
+        # once; its notified flag persists so later restarts do not
+        # duplicate it.
+        recovered_any = False
+        for pending in self._pending.values():
+            if (
+                pending.status == ApprovalStatus.PENDING
+                and not pending.notified
+                and not pending.is_expired()
+            ):
+                pending.notified = bool(self._dispatch_notifications(pending))
+                recovered_any = recovered_any or pending.notified
+        if expired_any or recovered_any:
             self._persist_pending()
 
     @staticmethod
@@ -508,6 +545,7 @@ class ApprovalDispatcher:
                 decided_at=(float(record["decided_at"]) if record.get("decided_at") is not None else None),
                 policy_tier=str(record.get("policy_tier") or "OWNER_PROMPT"),
                 policy_category=record.get("policy_category"),
+                notified=record.get("notified") is True,
             )
         except (KeyError, TypeError, ValueError):
             return None
@@ -540,6 +578,7 @@ class ApprovalDispatcher:
                     "decided_at": p.decided_at,
                     "policy_tier": p.policy_tier,
                     "policy_category": p.policy_category,
+                    "notified": p.notified,
                 }
                 for p in self._pending.values()
             ]
@@ -553,8 +592,14 @@ class ApprovalDispatcher:
         except (OSError, TypeError, ValueError) as e:
             logger.warning("Pending-approval queue persist failed (%s): %s", path, e)
 
-    def _dispatch_notifications(self, pending: PendingApproval) -> None:
-        """Dispatch notification to Telegram, Discord, and system log."""
+    def _dispatch_notifications(self, pending: PendingApproval) -> bool:
+        """Dispatch notification to Telegram, Discord, and system log.
+
+        Returns True when at least one configured channel accepted the
+        prompt (UTP-030); False on outage or when no channel is
+        configured, so the caller can persist the un-notified state
+        and recovery can retry exactly once after restart.
+        """
         approve_url = f"{self.public_base_url}/api/v1/approvals/{pending.token}/approve"
         deny_url = f"{self.public_base_url}/api/v1/approvals/{pending.token}/deny"
 
@@ -570,8 +615,9 @@ class ApprovalDispatcher:
                 f"❌ <a href=\"{deny_url}\"><b>DENY ACTION</b></a>\n\n"
                 f"<i>Expires in 5 minutes.</i>"
             )
-            self._send_telegram(msg)
+            sent = self._send_telegram(msg)
         else:
+            sent = False
             logger.info(
                 f"[SENTINEL APPROVAL QUEUED] Action '{pending.action}' by '{pending.agent_name}'. "
                 f"Approve URL: {approve_url} | Deny URL: {deny_url} | "
@@ -581,7 +627,8 @@ class ApprovalDispatcher:
 
         # 2. Discord Dispatch
         if self.discord_webhook_url:
-            self._send_discord(pending, approve_url, deny_url)
+            sent = self._send_discord(pending, approve_url, deny_url) or sent
+        return sent
 
     def _send_telegram(self, html_text: str) -> bool:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendMessage"
