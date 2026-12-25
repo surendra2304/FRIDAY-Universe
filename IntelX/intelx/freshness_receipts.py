@@ -59,7 +59,8 @@ class FreshnessStore:
                 raise ValueError("fields must not contain lone surrogates")
         if any(re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
             raise ValueError("fields invalid")
-        source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
+        if any(v != v.strip() for v in (source,observed_at,revision,attempted_at)):
+            raise ValueError("write fields must be exact")
         observed_dt = self._parse_ts(observed_at)
         attempted_dt = self._parse_ts(attempted_at)
         if attempted_dt < observed_dt:
@@ -110,7 +111,8 @@ class FreshnessStore:
             raise ValueError("consumer invalid") from None
         if re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
-        consumer,delivered_at=consumer.strip(),delivered_at.strip()
+        if consumer != consumer.strip() or delivered_at != delivered_at.strip():
+            raise ValueError("consume fields must be exact")
         delivered_dt = self._parse_ts(delivered_at)
         if self._last_persisted_at is not None and delivered_dt < self._parse_ts(self._last_persisted_at):
             raise ValueError("delivered_at before persisted_at")
