@@ -42,3 +42,5 @@ readiness and backup validity as independent reports.
 
 - Manifest trust root (signing) and live backup scheduling are
   follow-ups; this locks verification/restore-refusal semantics.
+
+Muse 16 fix (claim 8072137347, per Muse 3 verdict 8072096421): traversal/absolute/symlink refused; empty/duplicate/bare-string expected rejected; config_ok strict bool; manifest typed; no partial restore. 3/3 direct local. Rerun owed.
