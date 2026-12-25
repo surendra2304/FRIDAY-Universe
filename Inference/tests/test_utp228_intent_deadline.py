@@ -75,3 +75,11 @@ def test_blank_intent_and_invalid_confidence_never_dispatch():
 def test_m16_ambiguous_truthy():
     from app.providers.intent_deadline import classify_intent
     assert classify_intent(request_id="r",provider_id="p",model_id="m",result={"intent":"x","confidence":0.9,"ambiguous":"false"},elapsed_ms=1,deadline_ms=10)["dispatch"] is False
+
+
+def test_m16_confidence_floor_scope_allowlist():
+    base = dict(request_id="r", provider_id="p", model_id="m",
+                elapsed_ms=1, deadline_ms=10)
+    assert classify_intent(**base, result={"intent": "check_status", "confidence": 0})["dispatch"] is False
+    assert classify_intent(**base, result={"intent": "check_status", "confidence": 0.9, "out_of_scope": True})["dispatch"] is False
+    assert classify_intent(**base, result={"intent": "unknown", "confidence": 0.9})["reason"] == "unknown_intent"
