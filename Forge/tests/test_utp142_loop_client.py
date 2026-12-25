@@ -105,3 +105,62 @@ def test_m16_client_name_mutation_validated():
     assert c.name == "a"
     c.name = " b "
     assert c.run("j", lambda: 1)["client"] == "b"
+
+
+def test_m16_deepcopy_base_exception_typed_recorded_once():
+    class Hostile:
+        def __deepcopy__(self, memo):
+            raise KeyboardInterrupt("secret-text")
+    c = LoopClient("a")
+    calls = []
+    result = c.run("j", lambda: calls.append(1) or Hostile())
+    assert result["status"] == "failed"
+    assert result["error"] == "result_copy_failed"
+    assert result["executions"] == 1
+    assert "secret-text" not in str(result)
+    assert c.jobs["j"]["executions"] == 1
+
+
+def test_m16_forged_private_state_ignored_no_reopen():
+    c = LoopClient("a")
+    c._jobs = {"j": {"status": "completed", "job_id": "j",
+                     "client": "a", "value": "forged", "executions": 0}}
+    result = c.run("j", lambda: "real")
+    assert result["status"] == "completed" and result["value"] == "real"
+    c.close()
+    c._closed = False
+    assert c.closed is True
+    assert c.run("k", lambda: 1)["status"] == "unavailable"
+
+
+def test_m16_cumulative_executions_on_failed_retry():
+    c = LoopClient("a")
+    def boom():
+        raise RuntimeError("nope")
+    assert c.run("j", boom)["executions"] == 1
+    second = c.run("j", boom)
+    assert second["status"] == "failed" and second["executions"] == 2
+    assert c.run("j", lambda: "ok")["executions"] == 3
+
+
+def test_m16_control_char_job_id_and_name_rejected():
+    c = LoopClient("a")
+    for bad in ["j\x00x", "j\nx", "j\x7fx"]:
+        result = c.run(bad, lambda: 1)
+        assert result["status"] == "failed" and result["job_id"] is None
+    try:
+        LoopClient("a\x00b")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("control-char name accepted")
+
+
+def test_m16_error_label_bounded():
+    evil = type("Evil" + "x" * 200, (Exception,), {})
+    c = LoopClient("a")
+    def boom():
+        raise evil("secret")
+    result = c.run("j", boom)
+    assert result["error"] == "work_failed"
+    assert "secret" not in str(result)
