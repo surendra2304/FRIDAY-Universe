@@ -19,6 +19,7 @@ accuracy claim: receipts carry ``accuracy_claim: not_claimed``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Callable
 
 
@@ -35,8 +36,12 @@ class FitCostScheduler:
     _receipts: dict[str, dict] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
-        if self.cap_units <= 0:
-            raise ValueError("cap_units must be positive")
+        if isinstance(self.cap_units,bool) or not isinstance(self.cap_units,(int,float)):
+            raise ValueError("cap_units must be finite positive")
+        try: self.cap_units=float(self.cap_units)
+        except OverflowError: raise ValueError("cap_units must be finite positive")
+        if not math.isfinite(self.cap_units) or self.cap_units <= 0:
+            raise ValueError("cap_units must be finite positive")
 
     @property
     def used_units(self) -> float:
@@ -57,10 +62,15 @@ class FitCostScheduler:
         Returns the decision receipt. ``fit`` is called at most once
         per job id, and only when admitted.
         """
-        if not job_id:
+        if not isinstance(job_id,str) or not job_id.strip():
             raise ValueError("job_id must be non-empty")
-        if estimated_cost_units <= 0:
-            raise ValueError("estimated_cost_units must be positive")
+        job_id=job_id.strip()
+        if isinstance(estimated_cost_units,bool) or not isinstance(estimated_cost_units,(int,float)):
+            raise ValueError("estimated_cost_units must be finite positive")
+        try: estimated_cost_units=float(estimated_cost_units)
+        except OverflowError: raise ValueError("estimated_cost_units must be finite positive")
+        if not math.isfinite(estimated_cost_units) or estimated_cost_units <= 0:
+            raise ValueError("estimated_cost_units must be finite positive")
 
         prior = self._receipts.get(job_id)
         if prior is not None:
