@@ -9,6 +9,8 @@ import asyncio
 import ipaddress
 import logging
 import re
+import time
+from weakref import WeakSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlsplit
@@ -29,9 +31,13 @@ MAX_CLAIMS = 60
 MAX_EVIDENCE_ROWS = 120
 STALE_AFTER = timedelta(hours=24)
 READ_DEADLINE_SECONDS = 5.0
-# One outstanding read per process. A caller timeout never cancels Oracle
-# TNS checkout/pre-ping; the driver-owned task closes its own session.
+READ_MAX_AGE_SECONDS = 15.0
+# One active read and at most one detached stale read. A caller timeout
+# never cancels checkout; the driver-owned task closes its own session.
 _pending_report_read: asyncio.Task | None = None
+_pending_report_started = 0.0
+_detached_report_read: asyncio.Task | None = None
+_abandoned_report_reads: WeakSet[asyncio.Task] = WeakSet()
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,9 +369,12 @@ async def _read_report_in_own_session(api_key: ReadPrincipal, limit: int) -> dic
 
 
 def _report_read_finished(task: asyncio.Task) -> None:
-    global _pending_report_read
+    global _pending_report_read, _pending_report_started, _detached_report_read
     if _pending_report_read is task:
         _pending_report_read = None
+        _pending_report_started = 0.0
+    if _detached_report_read is task:
+        _detached_report_read = None
     # Consume exceptions from a read whose caller already timed out. No
     # raw error details are logged or returned to any subsequent identity.
     if not task.cancelled():
@@ -386,28 +395,41 @@ async def latest_research_report(
     api_key: ApiKey = Depends(get_friday_api_key),
 ):
     """Bound the caller wait without cancelling a possibly unsafe Oracle checkout."""
-    global _pending_report_read
+    global _pending_report_read, _pending_report_started, _detached_report_read
     principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role),
                               key_id=api_key.id, tenant_id=api_key.tenant_id)
     if (reason := _principal_denial(principal)) is not None:
         raise _deny(reason)
     if api_key.is_active is not True or api_key.revoked is not False:
         raise _deny("principal_inactive_or_revoked")
+    if _detached_report_read is not None and _detached_report_read.done():
+        _detached_report_read = None
     if _pending_report_read is not None and not _pending_report_read.done():
-        # Never queue more queries or hand a different caller the active
-        # caller's result. The outstanding read owns its session and closes
-        # it when the driver eventually finishes.
-        raise _unavailable("canonical_store_read_in_progress")
+        if _pending_report_read.get_loop() is not asyncio.get_running_loop():
+            raise _unavailable("canonical_store_read_in_progress")
+        stale = (READ_MAX_AGE_SECONDS > 0 and
+                 time.monotonic() - _pending_report_started >= READ_MAX_AGE_SECONDS)
+        if not stale or _detached_report_read is not None:
+            raise _unavailable("canonical_store_read_in_progress")
+        # Never attach another principal to a pending result. One stale driver
+        # call may be detached; the replacement owns an independent session.
+        _abandoned_report_reads.add(_pending_report_read)
+        _detached_report_read = _pending_report_read
+        _pending_report_read = None
+        _pending_report_started = 0.0
     task = asyncio.create_task(_read_report_in_own_session(principal, limit))
     _pending_report_read = task
+    _pending_report_started = time.monotonic()
+    started = _pending_report_started
     task.add_done_callback(_report_read_finished)
+    # Unlike wait_for(task), this never cancels an unfinished checkout.
+    done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
+    if not done:
+        raise _unavailable("canonical_store_read_deadline")
+    if (task in _abandoned_report_reads or (READ_MAX_AGE_SECONDS > 0
+            and time.monotonic() - started >= READ_MAX_AGE_SECONDS)):
+        raise _unavailable("canonical_store_stale_read")
     try:
-        done, _ = await asyncio.wait({task}, timeout=READ_DEADLINE_SECONDS)
-        if not done:
-            # Unlike wait_for(task) / asyncio.timeout, asyncio.wait does not
-            # cancel an unfinished task. No SQL/checkout cancellation leaks
-            # into the shared AsyncEngine, and subsequent calls fail closed.
-            raise _unavailable("canonical_store_read_deadline")
         result = task.result()
         result_status = result.get("status")
         if result_status in {"ok", "stale", "no_evidence"}:
@@ -415,8 +437,13 @@ async def latest_research_report(
             logger.info("intelx_owner_read_receipt status=200 outcome=%s findings=%d sources=%d",
                         result_status, len(result.get("findings", [])), len(result.get("sources", [])))
         return result
-    except HTTPException:
-        raise
+    except HTTPException as exc:
+        # Keep only the exact known owner-mapping denial. Internal adapters
+        # may raise arbitrary HTTPException payloads; never expose them.
+        if exc.status_code == 403 and exc.detail == "Research identity unavailable":
+            raise HTTPException(403, "Research identity unavailable") from None
+        logger.warning("latest canonical research read unavailable")
+        raise _unavailable("canonical_store_unavailable") from None
     except Exception:
         logger.warning("latest canonical research read unavailable")
         raise _unavailable("canonical_store_unavailable") from None

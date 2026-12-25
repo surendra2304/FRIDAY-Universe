@@ -724,3 +724,57 @@ def test_latest_read_winkler_requires_matching_finite_percentile_bounds(monkeypa
             assert body["prediction_is_not_authorization"] is True
             assert body["executable_commands"] == []
             assert db.calls == len(sql) == 1 and sql[0].lstrip().upper().startswith("SELECT")
+
+
+def test_joined_owner_waiter_never_receives_result_past_original_read_age(monkeypatch):
+    """Real owner route: a recent HTTP waiter cannot refresh an old SELECT."""
+    for completion_age, expected_status in ((14.5, 200), (15.0, 503), (16.0, 503)):
+        ticks = {"value": 100.0}
+        # Inject the module clock, not asyncio's own scheduling clock.
+        monkeypatch.setattr(latest_forecast, "time", SimpleNamespace(monotonic=lambda: ticks["value"]))
+        monkeypatch.setattr(latest_forecast, "_READ_MAX_AGE_SECONDS", 15.0)
+        monkeypatch.setattr(latest_forecast, "_READ_TIMEOUT_SECONDS", 0.05)
+        def seed(session):
+            return str(forecast(session).forecast_id)
+        with _fixture(monkeypatch, seed, delay=True) as (fetch, db, sql, ident):
+            async def scenario():
+                db.release = asyncio.Event()
+                entered = asyncio.Event()
+                callbacks = []
+                real_wait = asyncio.wait
+                async def observe_wait(tasks, *, timeout):
+                    callbacks.append(tasks)
+                    if len(callbacks) == 2:
+                        entered.set()
+                    return await real_wait(tasks, timeout=timeout)
+                # Preserve real task creation, cancellation and waiting while
+                # observing exactly when the second owner waiter joined.
+                monkeypatch.setattr(latest_forecast, "asyncio", SimpleNamespace(
+                    create_task=asyncio.create_task, get_running_loop=asyncio.get_running_loop,
+                    wait=observe_wait))
+                first = await fetch()
+                assert first.status_code == 503 and db.calls == 1 and db.closed == 0
+                ticks["value"] = 114.0
+                second = asyncio.create_task(fetch())
+                await asyncio.wait_for(entered.wait(), timeout=1)
+                assert db.calls == 1 and callbacks[0] == callbacks[1]
+                ticks["value"] = 100.0 + completion_age
+                db.release.set()
+                response = await second
+                assert response.status_code == expected_status, response.text
+                assert db.calls == db.closed == len(sql) == 1 and not db.cancelled
+                assert sql[0].lstrip().upper().startswith("SELECT")
+                if expected_status == 200:
+                    assert response.json()["forecast"]["forecast_id"] == ident
+                else:
+                    assert response.json()["detail"]["code"] == "storage_unavailable"
+                    assert response.json()["detail"]["forecast_created"] is False
+                    assert ident not in response.text
+                # Recovery creates a fresh SELECT; stale completion did not
+                # become a cache entry or a retry/generation request.
+                db.delay = False
+                recovered = await fetch()
+                assert recovered.status_code == 200
+                assert recovered.json()["forecast"]["forecast_id"] == ident
+                assert db.calls == db.closed == len(sql) == 2 and not db.cancelled
+            asyncio.run(scenario())

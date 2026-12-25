@@ -362,3 +362,92 @@ def test_root_router_mounts_authenticated_get_only(monkeypatch):
     client = TestClient(app, raise_server_exceptions=False)
     assert client.get("/v1/research/latest").status_code == 401
     assert client.post("/v1/research/latest").status_code == 405
+
+
+def test_root_latest_report_bounded_replacement_never_shares_stale_principal(monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import Request, HTTPException
+    from weakref import WeakSet
+    from intelx.api.router import root_api_router
+
+    monkeypatch.setattr(m,"_pending_report_read",None)
+    monkeypatch.setattr(m,"_pending_report_started",0.0)
+    monkeypatch.setattr(m,"_detached_report_read",None)
+    monkeypatch.setattr(m,"_abandoned_report_reads",WeakSet())
+    monkeypatch.setattr(m,"READ_DEADLINE_SECONDS",.03)
+    monkeypatch.setattr(m,"READ_MAX_AGE_SECONDS",15.0)
+    ticks={"value":100.0}
+    monkeypatch.setattr(m,"time",NS(monotonic=lambda:ticks["value"]))
+    app=FastAPI()
+    app.include_router(root_api_router)
+    def principal(request:Request):
+        key=request.headers["X-Fixture-Owner"]
+        return NS(role="member",name="foreign" if key=="foreign" else m.FRIDAY_CREATOR,
+                  id=key,tenant_id="default",is_active=True,revoked=False)
+    app.dependency_overrides[auth.get_friday_api_key]=principal
+
+    async def scenario():
+        releases=[asyncio.Event(),asyncio.Event()]
+        called=[]
+        cancelled=[]
+        async def read_in_session(owner,limit):
+            index=len(called)
+            called.append((owner.key_id,limit))
+            try:
+                if index<2:await releases[index].wait()
+                return {"status":"no_evidence","fresh_research":False,
+                        "fixture_receipt":owner.key_id,"findings":[],"sources":[]}
+            except asyncio.CancelledError:
+                cancelled.append(index)
+                raise
+        monkeypatch.setattr(m,"_read_report_in_own_session",read_in_session)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test") as c:
+            async def fetch(owner,limit=10):
+                return await c.get("/v1/research/latest",params={"limit":limit},
+                    headers={"X-Fixture-Owner":owner})
+            assert (await fetch("old-owner",1)).status_code==503
+            assert called==[("old-owner",1)]
+            ticks["value"]=114.0
+            assert (await fetch("new-owner",2)).status_code==503
+            assert called==[("old-owner",1)]
+            ticks["value"]=115.0
+            assert (await fetch("foreign")).status_code==403
+            assert called==[("old-owner",1)]
+            second=asyncio.create_task(fetch("new-owner",2))
+            for _ in range(100):
+                if len(called)==2:break
+                await asyncio.sleep(.001)
+            assert called==[("old-owner",1),("new-owner",2)] and m._detached_report_read is not None
+            ticks["value"]=131.0
+            busy=await asyncio.gather(*(fetch("third-owner",3) for _ in range(5)))
+            assert all(r.status_code==503 for r in busy) and len(called)==2
+            assert (await second).status_code==503
+            releases[1].set()
+            for _ in range(100):
+                if m._pending_report_read is None:break
+                await asyncio.sleep(.001)
+            recovered=await fetch("third-owner",3)
+            assert recovered.status_code==200 and recovered.json()["fixture_receipt"]=="third-owner"
+            assert "old-owner" not in recovered.text and "new-owner" not in recovered.text
+            assert called[-1]==("third-owner",3) and not cancelled
+            releases[0].set()
+            for _ in range(100):
+                if m._detached_report_read is None:break
+                await asyncio.sleep(.001)
+            assert m._detached_report_read is None and not cancelled
+
+            async def stale(*args):
+                ticks["value"]+=15.0
+                return {"status":"ok","private_late":"fixture-late-result"}
+            monkeypatch.setattr(m,"_read_report_in_own_session",stale)
+            r=await fetch("third-owner")
+            assert r.status_code==503 and "fixture-late-result" not in r.text
+            assert r.json()["detail"]["reason"]=="canonical_store_stale_read"
+            async def internal(*args):
+                raise HTTPException(503,"fixture-private-store")
+            monkeypatch.setattr(m,"_read_report_in_own_session",internal)
+            r=await fetch("third-owner")
+            assert r.status_code==503 and "fixture-private-store" not in r.text
+            assert r.json()["detail"]["reason"]=="canonical_store_unavailable"
+    asyncio.run(scenario())
