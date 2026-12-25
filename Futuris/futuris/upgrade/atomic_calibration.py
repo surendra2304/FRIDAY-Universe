@@ -22,8 +22,9 @@ MAX_ROWS = 10000
 def _clean(value):
     if type(value) is not str:
         return None
-    # NFC-normalize: shadow ids (NFC vs NFD) are one identity.
-    value = unicodedata.normalize("NFC", value).strip()
+    # NFKC + casefold: NFC/NFD, case and fullwidth shadows are
+    # one identity.
+    value = unicodedata.normalize("NFKC", value).strip().casefold()
     if not value or len(value) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
@@ -33,7 +34,18 @@ def _clean(value):
 
 class AtomicCalibrationStore:
     def __init__(self, path: str = ":memory:") -> None:
-        self._db = sqlite3.connect(path)
+        if type(path) is not str or not path:
+            raise ValueError("database unavailable")
+        try:
+            self._db = sqlite3.connect(path)
+        except Exception:
+            raise ValueError("database unavailable") from None
+        try:
+            self._init_schema()
+        except sqlite3.OperationalError:
+            raise ValueError("database unavailable") from None
+
+    def _init_schema(self) -> None:
         self._db.executescript(
             """
             CREATE TABLE IF NOT EXISTS evaluations (
@@ -103,18 +115,35 @@ class AtomicCalibrationStore:
                 raise ValueError("score must be finite")
             rows.append({"observation_ref": ref, "score": score})
         calibrations = rows
-        existing = self._db.execute(
-            "SELECT id, status FROM evaluations WHERE cohort = ?", (cohort,)
-        ).fetchone()
+        try:
+            existing = self._db.execute(
+                "SELECT id, status FROM evaluations WHERE cohort = ?",
+                (cohort,)).fetchone()
+            stored = []
+            if existing:
+                stored = [(r[0], r[1]) for r in self._db.execute(
+                    "SELECT observation_ref, score FROM calibrations"
+                    " WHERE evaluation_id = ? ORDER BY id", (existing[0],))]
+        except sqlite3.OperationalError:
+            raise ValueError("database unavailable") from None
         if existing:
-            stored = [(r[0], r[1]) for r in self._db.execute(
-                "SELECT observation_ref, score FROM calibrations"
-                " WHERE evaluation_id = ? ORDER BY id", (existing[0],))]
             proposed = [(r["observation_ref"], r["score"]) for r in calibrations]
-            if existing[1] != "complete" or stored != proposed:
+            if existing[1] != "complete" and not stored:
+                # Recovery: an incomplete childless row is not a
+                # completed set; remove it and write the real one.
+                try:
+                    self._db.execute(
+                        "DELETE FROM evaluations WHERE id = ?",
+                        (existing[0],))
+                    self._db.commit()
+                except sqlite3.OperationalError:
+                    self._db.rollback()
+                    raise ValueError("database unavailable") from None
+            elif existing[1] != "complete" or sorted(stored) != sorted(proposed):
                 raise ValueError("conflicting retry for existing cohort")
-            return {"evaluation_id": existing[0], "status": existing[1],
-                    "created": False}
+            else:
+                return {"evaluation_id": existing[0], "status": existing[1],
+                        "created": False}
         try:
             cur = self._db.execute(
                 "INSERT INTO evaluations (cohort, status) VALUES (?, 'complete')",
@@ -122,7 +151,11 @@ class AtomicCalibrationStore:
             )
             evaluation_id = cur.lastrowid
             if fail_between_writes is not None:
-                fail_between_writes()
+                try:
+                    fail_between_writes()
+                except sqlite3.OperationalError:
+                    # Callback error, distinct from a real lock.
+                    raise ValueError("write callback failed") from None
             for row in calibrations:
                 self._db.execute(
                     "INSERT INTO calibrations"
@@ -140,6 +173,12 @@ class AtomicCalibrationStore:
                 "created": True}
 
     def counts(self) -> dict[str, int]:
+        try:
+            return self._counts()
+        except sqlite3.OperationalError:
+            raise ValueError("database unavailable") from None
+
+    def _counts(self) -> dict[str, int]:
         evaluations = self._db.execute(
             "SELECT COUNT(*) FROM evaluations").fetchone()[0]
         calibrations = self._db.execute(
@@ -154,6 +193,9 @@ class AtomicCalibrationStore:
     def observation_refs(self, evaluation_id: int) -> list[str]:
         if type(evaluation_id) is not int or not 1 <= evaluation_id <= 2**63 - 1:
             raise ValueError("evaluation_id must be a positive int")
-        return [r[0] for r in self._db.execute(
-            "SELECT observation_ref FROM calibrations"
-            " WHERE evaluation_id = ? ORDER BY id", (evaluation_id,))]
+        try:
+            return [r[0] for r in self._db.execute(
+                "SELECT observation_ref FROM calibrations"
+                " WHERE evaluation_id = ? ORDER BY id", (evaluation_id,))]
+        except sqlite3.OperationalError:
+            raise ValueError("database unavailable") from None
