@@ -20,7 +20,7 @@ def _json_safe(value):
         text = json.dumps(copy.deepcopy(value))
     except Exception:
         return None
-    if len(text) > 8192 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", text), re.I):
+    if len(text) > 8192 or any(marker in text.lower() for marker in ("sk_live_", "eyj")) or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", text), re.I):
         return {"redacted": True}
     try:
         text.encode("utf-8")
