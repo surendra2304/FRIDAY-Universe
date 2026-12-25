@@ -56,3 +56,10 @@ def test_batch_consistent_records_verified():
     results = attribute_batch(rows, PERMITTED)
     assert [r["verified"] for r in results] == [True, True]
     assert SECRET not in repr(results)
+
+
+def test_m16_nan_and_surrogate_rejected():
+    r = attribute_evidence({"evidence_id": float("nan"), "declared_producer": "p", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+    r = attribute_evidence({"evidence_id": "e1", "declared_producer": "\ud800", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
