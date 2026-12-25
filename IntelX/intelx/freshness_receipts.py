@@ -31,7 +31,7 @@ class FreshnessStore:
 
     @staticmethod
     def _parse_ts(value: str) -> datetime:
-        if type(value) is not str:
+        if type(value) is not str or value != value.lower() or len(value) > 512:
             raise ValueError("state invalid")
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
