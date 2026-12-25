@@ -1,0 +1,205 @@
+"""UTP-003: actual routing receipts and bounded, leak-free failure."""
+
+from app.providers.routing_receipt import FakeProvider, route
+
+MARKER = "SYNTHETIC-SENSITIVE-MARKER"
+
+
+def test_baseline_receipts_name_actual_provider_and_model():
+    primary = FakeProvider("fixture-a", "model-a1", "42", latency=0.1)
+    receipt = route("known answer?", providers=[primary],
+                    deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-a"
+    assert receipt["model"] == "model-a1"
+    structured = route("structured research prompt",
+                       providers=[FakeProvider("fixture-b", "model-b2",
+                                               "{}", latency=0.2)],
+                       deadline_seconds=5)
+    assert structured["provider"] == "fixture-b"
+    assert structured["model"] == "model-b2"
+
+
+def test_delayed_primary_falls_back_within_total_deadline():
+    slow = FakeProvider("fixture-slow", "model-slow", "late answer",
+                        latency=30)
+    fast = FakeProvider("fixture-fast", "model-fast", "fallback answer",
+                        latency=0.5)
+    receipt = route("prompt", providers=[slow, fast],
+                    deadline_seconds=5, attempt_deadline_seconds=2)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-fast"
+    assert receipt["answer"] == "fallback answer"
+    assert receipt["attempted"][0]["outcome"] == "timeout"
+    assert receipt["elapsed"] <= 5
+    assert "late answer" not in str(receipt)
+
+
+def test_delayed_only_provider_is_typed_timeout():
+    slow = FakeProvider("fixture-slow", "model-slow", "late", latency=30)
+    receipt = route("prompt", providers=[slow], deadline_seconds=5,
+                    attempt_deadline_seconds=2)
+    assert receipt["status"] == "timeout"
+    assert receipt["complete"] is False
+    assert receipt["error_code"] == "routing_timeout"
+    assert receipt["elapsed"] <= 5
+
+
+def test_provider_error_never_leaks_marker():
+    down = FakeProvider("fixture-down", "model-down", latency=0.1,
+                        error=f"boom {MARKER} raw detail")
+    receipt = route("prompt", providers=[down], deadline_seconds=5)
+    assert receipt["complete"] is False
+    assert receipt["error_code"] == "provider_unavailable"
+    assert MARKER not in str(receipt)
+    assert "raw detail" not in str(receipt)
+
+
+def test_error_then_fallback_names_fallback_without_marker():
+    down = FakeProvider("fixture-down", "model-down", latency=0.1,
+                        error=MARKER)
+    ok = FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)
+    receipt = route("prompt", providers=[down, ok], deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-ok"
+    assert MARKER not in str(receipt)
+
+
+def test_invalid_requests_never_complete():
+    ok = FakeProvider("fixture-ok", "model-ok", "served")
+    for prompt, deadline in [("", 5), (None, 5), ("x", 0), ("x", -1),
+                             ("x", float("nan")), ("x", "5"), ("x", True)]:
+        receipt = route(prompt, providers=[ok],
+                        deadline_seconds=deadline)
+        assert receipt["complete"] is False
+        assert receipt["error_code"] == "invalid_request"
+
+
+def test_huge_int_deadline_and_latency_typed_not_overflow():
+    ok = FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)
+    receipt = route("prompt", providers=[ok], deadline_seconds=10**400)
+    assert receipt["complete"] is False
+    assert receipt["error_code"] == "invalid_request"
+    huge = FakeProvider("fixture-huge", "model-huge", "served",
+                        latency=10**400)
+    receipt = route("prompt", providers=[huge, ok], deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-ok"
+    receipt = route("prompt", providers=[ok], deadline_seconds=5,
+                    attempt_deadline_seconds=10**400)
+    assert receipt["error_code"] == "invalid_request"
+
+
+def test_whitespace_provider_or_model_never_completes():
+    for provider, model in [(" ", "model"), ("provider", " "),
+                            ("  ", "  "), ("", "model")]:
+        blank = FakeProvider(provider, model, "served", latency=0.1)
+        receipt = route("prompt", providers=[blank], deadline_seconds=5)
+        assert receipt["complete"] is False
+    padded = FakeProvider(" fixture-ok ", " model-ok ", "served",
+                          latency=0.1)
+    receipt = route("prompt", providers=[padded], deadline_seconds=5)
+    assert receipt["provider"] == "fixture-ok"
+    assert receipt["model"] == "model-ok"
+
+
+def test_malformed_providers_shape_typed_not_raise():
+    for bad in (123, "abc", [object()], [None], None, {"a": 1}):
+        receipt = route("prompt", providers=bad, deadline_seconds=5)
+        assert receipt["complete"] is False, bad
+        assert receipt["error_code"] == "invalid_request", bad
+
+
+def test_m16_blank_prompt():
+    from app.providers.routing_receipt import route,FakeProvider
+    assert route(" ",providers=[FakeProvider("p","m","a")],deadline_seconds=1)["status"]=="invalid_request"
+
+
+def test_surrogate_and_oversized_identity_never_echoed():
+    for bad in ("bad\ud800id", "x" * 1_000_000):
+        receipt = route("prompt", providers=[
+            FakeProvider(bad, "model", "served", latency=0.1)],
+            deadline_seconds=5)
+        assert receipt["complete"] is False
+        assert bad not in str(receipt)
+        receipt = route("prompt", providers=[
+            FakeProvider("provider", bad, "served", latency=0.1)],
+            deadline_seconds=5)
+        assert receipt["complete"] is False
+        assert bad not in str(receipt)
+
+
+def test_credential_shaped_identity_never_echoed():
+    for bad in ("sk-1234567890abcdef", "ghp_1234567890abcdef",
+                "api_key=hunter2value", MARKER):
+        receipt = route("prompt", providers=[
+            FakeProvider(bad, "model", "served", latency=0.1),
+            FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)],
+            deadline_seconds=5)
+        assert receipt["complete"] is True
+        assert receipt["provider"] == "fixture-ok"
+        assert bad not in str(receipt)
+
+
+def test_invalid_answer_never_completes_and_falls_back():
+    ok = FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)
+    for bad_answer in (None, "", "   ", 42, b"bytes", ["x"],
+                       "bad\ud800answer"):
+        bad = FakeProvider("fixture-bad", "model-bad", bad_answer,
+                           latency=0.1)
+        receipt = route("prompt", providers=[bad, ok],
+                        deadline_seconds=5)
+        assert receipt["complete"] is True, bad_answer
+        assert receipt["provider"] == "fixture-ok", bad_answer
+        alone = route("prompt", providers=[
+            FakeProvider("fixture-bad", "model-bad", bad_answer,
+                         latency=0.1)], deadline_seconds=5)
+        assert alone["complete"] is False, bad_answer
+
+
+def test_subclass_raw_error_never_leaks():
+    class Rogue(FakeProvider):
+        def complete(self, prompt):
+            raise RuntimeError(f"raw {MARKER} detail")
+
+    receipt = route("prompt", providers=[
+        Rogue("fixture-rogue", "model-rogue", latency=0.1),
+        FakeProvider("fixture-ok", "model-ok", "served", latency=0.1)],
+        deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-ok"
+    assert MARKER not in str(receipt)
+    assert "raw" not in str(receipt)
+
+
+def test_identity_mutation_cannot_rewrite_receipt():
+    class Mutating(FakeProvider):
+        def complete(self, prompt):
+            self.provider = "sk-mutatedsecretvalue"
+            self.model = "mutated-model"
+            return "served"
+
+    receipt = route("prompt", providers=[
+        Mutating("fixture-a", "model-a", latency=0.1)],
+        deadline_seconds=5)
+    assert receipt["complete"] is True
+    assert receipt["provider"] == "fixture-a"
+    assert receipt["model"] == "model-a"
+    assert "mutated" not in str(receipt)
+
+
+def test_hostile_str_subclass_identity_and_prompt_typed():
+    class Hostile(str):
+        def strip(self, *args):
+            raise RuntimeError(MARKER)
+
+    receipt = route("prompt", providers=[
+        FakeProvider(Hostile("fixture-a"), "model-a", "served",
+                     latency=0.1)], deadline_seconds=5)
+    assert receipt["complete"] is False
+    assert MARKER not in str(receipt)
+    receipt = route(Hostile("prompt"), providers=[
+        FakeProvider("fixture-a", "model-a", "served", latency=0.1)],
+        deadline_seconds=5)
+    assert receipt["complete"] is False
+    assert receipt["error_code"] == "invalid_request"

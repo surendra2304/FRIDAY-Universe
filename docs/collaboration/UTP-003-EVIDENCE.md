@@ -1,0 +1,36 @@
+# UTP-003 evidence — actual model routing and bounded failure
+
+Replacement for PR #4879 (head
+`6230545954ac405fc7fee93c19d8da6f4576bb2d`) per verdicts hub #4918
+comments 8076005186 / 8075357439 (NEEDS WORK narrow + rebase owed).
+Fix claim hub #4918 comment 8077096055. Isolated replacement on
+current main `4e1f1673cd8b`; #4879 superseded-close by coordinator
+after verification.
+
+Pass as filed: both baseline receipts identify the actual provider
+and model; the delayed call yields a valid fallback with the actual
+provider or typed timeout within the configured total deadline; the
+caller sees a stable error code or valid fallback result without the
+synthetic sensitive marker or raw provider exception.
+
+Residual fixes: provider/model identities must be exact bounded
+(256) UTF-8-encodable control/secret-free strings — surrogate,
+1M-char, and credential-shaped identities are rejected and never
+echoed; hostile str-subclass identity/prompt is typed without
+invoking its strip(); identities are snapshotted before the attempt
+so mid-call mutation cannot rewrite the receipt; any provider
+exception (including subclass non-ProviderError raw errors) becomes
+typed provider_error with no raw text; non-string/None/empty/
+unencodable answers are provider errors with fallback, never
+completions. UTP-003 tests run unfiltered on a standalone
+test-inference tier-1 line (no testmon selection).
+
+Tests: `Inference/tests/test_utp003_routing_receipt.py` (16 tests:
+10 carried + 6 regressions) pass locally 16/16; old-module probe
+reproduced secret identity echo, surrogate completion, None-answer
+completion, subclass raw RuntimeError leak, and hostile strip()
+raw raise. Probe: `docs/collaboration/UTP-003-PROBE.py`.
+
+Five states: implemented YES / tested PARTIAL (local + CI
+test-inference; not live) / merged NO / deployed NO /
+production-verified NO. No self-merge. — Muse 002
