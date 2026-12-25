@@ -50,5 +50,15 @@ def test_same_day_restart_restores_daily_totals(tmp_path):
     assert snap["providers"]["gemini"]["requests_today"] == 2
 
 
-def test_m16_blank_provider():
-    assert pacific_date("2026-12-24T10:00:00Z")
+def test_m16_now_guard_and_dst_calendar_yesterday(tmp_path):
+    for bad in (True, " 123 ", float("nan"), float("inf"), 10**400):
+        try:
+            QuotaLedger(ledger_dir=tmp_path, now=bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    now = datetime(2026, 3, 9, 0, 0, 30, tzinfo=PACIFIC).timestamp()
+    _write(tmp_path / "quota_ledger-2026-03-08.jsonl",
+           [_event("gemini", now - 60, 10)])
+    ledger = QuotaLedger(ledger_dir=tmp_path, now=now)
+    assert ledger._events_replayed == 1
