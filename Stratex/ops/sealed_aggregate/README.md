@@ -27,19 +27,27 @@ Future deployment prerequisites:
    receiver private key **on S3 only** inside its restricted credential
    store. Transfer only verified raw public keys; never transfer or reuse
    owner/control/Stratex/exchange secrets. S4 systemd LoadCredential exposes
-   only signer.pem to that isolated DynamicUser. S3 receiver loads its
+   only signer.pem to that isolated DynamicUser. On actual S4 systemd255,
+   the credential directory is root:root 0550 and file root:root 0440
+   on a read-only mount, with exact ACL granting the named current DynamicUser
+   r-x/read and denying group object/other. The dedicated sender loader checks
+   those exact ACLs, path, metadata, no symlink and read-only mount; the generic
+   S3 private loader is unchanged. S3 receiver loads its
    host-local owner-only key path and the identified producer public pin.
 3. S4 uses system Python, stdlib verified TLS hostname and fixed HTTPS
    destination/path, no HTTP redirects or ambient proxies, no response
    body/amount logging and no retry. End-to-end encryption preserves
    confidentiality through the existing public-IP plaintext proxy hop.
-   Default IPAddressDeny=any, IPAddressAllow=localhost; before enabling,
-   verify current DNS/TLS destination and pin only the approved existing
-   FRIDAY edge IP addresses and needed resolver in a separate approved
-   egress drop-in (refresh if routing changes; no wildcard/new public
-   listener). Do not inherit Stratex/FRIDAY service environment or venv.
-4. Validate unit syntax and actual DynamicUser/OpenFile mount-namespace
-   semantics in an approved isolated synthetic fixture before live start.
+   Default IPAddressDeny=any; exact verified current FRIDAY edge
+   140.245.243.168/32 and localhost only. DNS resolver verified local
+   127.0.0.53. Recheck DNS/TLS destination before enabling, and fail closed
+   if it changes (no wildcard/new listener). Do not inherit trading
+   service environment or venv.
+4. Actual S4 dummy DynamicUser/OpenFile/LoadCredential mount-namespace
+   fixture passed two fresh atomic generations, exact FD reader and ACL loader,
+   denied sibling paths and unrelated unprivileged UID read. No real key or
+   sender used. Reverify the exact staged unit and unchanged host ACL semantics
+   before any live start.
    No widening production heartbeat/file permissions. Verify bounded
    systemd metadata and fresh descriptor path after atomic replacement.
    If descriptor identity/path is unavailable inside the sandbox, fail

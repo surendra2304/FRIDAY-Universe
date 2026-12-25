@@ -1,0 +1,59 @@
+name: Stratex S4 isolated systemd ACL signer and pinned egress
+on:
+  push:
+    branches:
+      - 'dot/stratex-s4-acl-sidecar-proof-20261225'
+permissions:
+  contents: read
+jobs:
+  acl-sidecar-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact sidecar source and unchanged S3 crypto
+        run: |
+          set -euo pipefail
+          test "$(git hash-object Stratex/ops/sealed_aggregate/publisher.py)" = "e0bab96dcdd14050f00ac21841a3c72c16317011"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stored_aggregate.py)" = "8e3b2c0aeb947c1ee7d85e3ec8de50917a99d873"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py)" = "0251db9cd2be30d422e02078c88ce0dee444b4d2"
+          cmp FRIDAY/src/friday/agent/stratex_aggregate_sealed.py Stratex/ops/sealed_aggregate/stratex_aggregate_sealed.py
+          test "$(git hash-object FRIDAY/src/friday/api/server.py)" = "364c58fc8e9ce193099a41bde0aa8b9571cbef99"
+          test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "83b1495d3b7da5bb32fadbea4e59ebde3030b660"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/stratex-sealed-aggregate.service)" = "9a945055c2a93aa342198c0304cf19feab5c1df1"
+          test "$(git hash-object Stratex/ops/sealed_aggregate/test_acl_publisher.py)" = "906b69dee974f3c28cda82b18c20566d743d52bf"
+      - name: Native S4 crypto41 FD/ACL/TLS regression, no network
+        working-directory: Stratex/ops/sealed_aggregate
+        run: |
+          set -euo pipefail
+          python --version
+          python -m pip install --disable-pip-version-check cryptography==41.0.7 pytest
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" python -m pytest -q -rA -p no:cacheprovider test_fd_reader.py test_acl_publisher.py
+      - name: Seal only new isolated S4 code, no keys or data
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,subprocess,hashlib,json,zipfile
+          out=pathlib.Path("s4-acl-sidecar-package");out.mkdir()
+          base=pathlib.Path("Stratex/ops/sealed_aggregate")
+          files={p:(base/p).read_bytes() for p in ("publisher.py","stored_aggregate.py","stratex_aggregate_sealed.py","stratex-sealed-aggregate.service","stratex-sealed-aggregate.timer","README.md")}
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          rows=[]
+          with zipfile.ZipFile(out/"s4-sidecar.zip","w",zipfile.ZIP_DEFLATED) as z:
+              for p,b in sorted(files.items()):
+                  info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
+                  z.writestr(info,b);rows.append((p,len(b),sha(b)))
+          manifest={"schema":"s4-acl-sidecar-code-only.v1","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"api_source_unchanged":"1dfeafb26776eb217cfbba8d46cd5bea76ac9cec","existing_api_artifact":17848234022,"api_forward_tree_digest":"72f5a5a46882587dbd5281d7297f309dd42b5c63ed5dd092d6e849c1e3021659","archive_sha256":sha((out/"s4-sidecar.zip").read_bytes()),"tree_digest":sha(json.dumps(rows,separators=(",",":"),ensure_ascii=False).encode()),"file_count":len(rows),"bytes":sum(x[1] for x in rows),"files":[{"path":p,"bytes":n,"sha256":h} for p,n,h in rows],"rollback":"Stop only newly introduced sender if enabled; remove only exact reviewed sidecar paths. No Stratex API/daemon changes. No host key included.","egress":"localhost + verified 140.245.243.168/32, no other IP, fixed hostname verified TLS, end-to-end sealed payload","default":"disabled"}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print(json.dumps(manifest,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: s4-acl-sidecar-code-only
+          path: s4-acl-sidecar-package/
+          if-no-files-found: error

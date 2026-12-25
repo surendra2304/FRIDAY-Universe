@@ -41,10 +41,11 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 InaccessiblePaths=/opt/friday_universe
 NoExecPaths=/tmp /var/tmp /dev/shm
-# Default denies all non-loopback egress. Separate approved drop-in must
-# allow only the verified existing FRIDAY TLS edge addresses and DNS resolver.
+# Exact verified current FRIDAY TLS edge and local resolving stub only.
+# If DNS changes, fail closed until operator verifies a new pinned address.
 IPAddressDeny=any
 IPAddressAllow=localhost
+IPAddressAllow=140.245.243.168/32
 MemoryMax=64M
 CPUQuota=20%
 TasksMax=8

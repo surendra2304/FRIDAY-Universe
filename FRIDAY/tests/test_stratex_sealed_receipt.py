@@ -190,7 +190,7 @@ def test_sidecar_publisher_mock_transport(fixture,monkeypatch):
     env={"STRATEX_SEALED_AGGREGATE_ENABLED":"1","CREDENTIALS_DIRECTORY":"/synthetic",
          "STRATEX_SEALED_RECIPIENT_PUB_B64":base64.b64encode(pub).decode()}
     assert module.publish_once(environ=env,reader=lambda:payload(datetime.now(timezone.utc)),
-                               connection_factory=factory,key_loader=lambda path,*_: signer if path=="/synthetic/signer.pem" else None)=="ACKNOWLEDGED"
+                               connection_factory=factory,key_loader=lambda directory: signer if directory=="/synthetic" else None)=="ACKNOWLEDGED"
     assert calls==[("POST",module.RECEIVER_PATH),"response_closed","connection_closed"]
 
 @pytest.mark.asyncio
