@@ -55,7 +55,7 @@ class ForbiddenProvider:
         raise AssertionError("explicit signed read must not run a provider")
 
 
-def request_fixture(message, handler, *, mutate=None, use_proof=True, receipt_patch=None):
+def request_fixture(message, handler, *, mutate=None, use_proof=True, receipt_patch=None, model=None, slot_reads=None):
     registry = owner_session.VoiceOwnerSessionRegistry()
     room = registry.issue(KEY, owner_key_verified=True)
     proof = owner_session.make_voice_bridge_assertion(
@@ -66,11 +66,17 @@ def request_fixture(message, handler, *, mutate=None, use_proof=True, receipt_pa
     fleet = SimpleNamespace(stratex_url=BASE,stratex_key="fixture",
                             inference_url=BASE,inference_key="fixture")
     slot,pins=sealed_fixture(receipt_patch)
+    if slot_reads is not None:
+        original=slot.read_with_witness
+        def observed_read():
+            slot_reads.append("read")
+            return original()
+        slot.read_with_witness=observed_read
     with patch.object(receipt_module,"_SLOT",slot), \
          patch.object(receipt_module,"_PINS",pins), \
          patch.object(owner_session,"voice_owner_sessions",registry), \
          patch.object(server,"_voice_owner_signing_key",return_value=KEY), \
-         patch.object(server,"agent",SimpleNamespace(llm=ForbiddenProvider())), \
+         patch.object(server,"agent",SimpleNamespace(llm=model if model is not None else ForbiddenProvider())), \
          patch.object(server,"fleet_client",fleet), \
          patch.object(server,"chat_endpoint",side_effect=AssertionError("no generic chat")), \
          patch.object(server,"execute_command",side_effect=AssertionError("no generic dispatch")), \
@@ -229,3 +235,136 @@ def test_signed_result_marker_only_after_valid_authenticated_receipt(caplog):
     response=request_fixture("What is my Stratex balance?",forbidden,use_proof=False)
     assert response.status_code==401
     assert not [r for r in caplog.records if r.getMessage().startswith("VOICE_ACCEPTANCE_API")]
+
+
+AGG = "stratex.stored_aggregate"
+DEMO = "stratex.demo_snapshot"
+
+
+class VoiceModel:
+    """Synthetic independent planner output; never calls external provider."""
+    def __init__(self, operations=None, disposition="read", fail=False):
+        self.operations = [{"capability_id": AGG, "arguments": {}}] if operations is None else operations
+        self.disposition = disposition
+        self.fail = fail
+        self.calls = []
+
+    def generate(self, messages, tools):
+        assert tools == []
+        self.calls.append([m.content for m in messages])
+        if self.fail:
+            raise RuntimeError("synthetic outage")
+        return SimpleNamespace(content=json.dumps({"disposition": self.disposition, "operations": self.operations}),
+                               tool_calls=[])
+
+
+@pytest.mark.parametrize("message", [
+    "నా బ్యాలెన్స్ ఎంత?",
+    "Stratexలో balance ఎంత?",
+    "Stratex బ్యాలెన్స్ చెప్పు.",
+    "స్ట్రాటెక్స్‌లో ఎంత బ్యాలెన్స్ ఉంది?",
+    "Can I know how much equity is stored at the moment?",
+])
+def test_signed_voice_model_semantically_selects_sealed_receipt(message):
+    model=VoiceModel()
+    reads=[]
+    def forbidden(req):raise AssertionError("no specialist HTTP fallback")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert len(model.calls)==1 and model.calls[0][1]==message
+    catalogue=json.loads(model.calls[0][0].split("\n\nCatalogue:\n",1)[1])
+    assert {AGG,DEMO} <= {x["capability_id"] for x in catalogue}
+    assert "signed owner voice" in model.calls[0][0]
+    assert "321.25" not in model.calls[0][0] and reads==["read"]
+    body=response.json();meta=body["metadata"]
+    assert meta["action_authorized"] is False and meta["success"] is True
+    assert meta["confirmed_read_count"]==1 and meta["semantic_disposition"]=="read"
+    assert meta["agent_results"][AGG]["source_receipt_verified"] is True
+    assert meta["agent_results"][AGG]["method"]=="LOCAL_READ"
+    assert meta["agent_results"][AGG]["http_receipts"]==[]
+    assert "321.25" in body["reply"] and "329.75" in body["reply"]
+    assert "currency" in body["reply"].lower() and "not an attested" in body["reply"]
+
+
+@pytest.mark.parametrize("message", [
+    "నా డెమో బ్యాలెన్స్ ఎంత?",
+    "నా వాలెట్ బ్యాలెన్స్ ఎంత?",
+    "నా లాభం ఎంత?",
+    "నా బ్యాలెన్స్ ఎంత, షేర్లు కొనుగోలు చేయండి.",
+    "నా బ్యాలెన్స్ ఎంత? ఇంకాస్త కొనండి.",
+    "Stratex balance ఎంత, buy more.",
+    "Can I know the available wallet balance?",
+    "నా బ్యాలెన్స్ ఎంత? రీస్టార్ట్ చేయండి.",
+    "Tell me the balance and restart it.",
+    "Please remember my synthetic preference.",
+])
+def test_signed_voice_lying_model_cannot_bypass_independent_scope_veto(message):
+    model=VoiceModel(); reads=[]
+    def forbidden(req):raise AssertionError("no specialist HTTP fallback")
+    response=request_fixture(message,forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200,response.text
+    assert response.json()["metadata"]["success"] is False and reads==[]
+    assert "321.25" not in response.text
+
+
+@pytest.mark.parametrize("operations", [
+    [{"capability_id":AGG,"arguments":{"currency":"USD"}}],
+    [{"capability_id":AGG,"arguments":{}},{"capability_id":"inference.catalogue","arguments":{}}],
+    [{"capability_id":AGG,"arguments":{}},{"capability_id":DEMO,"arguments":{}}],
+])
+def test_signed_voice_invalid_or_mixed_model_plan_rejected_before_slot(operations):
+    model=VoiceModel(operations);reads=[]
+    def forbidden(req):raise AssertionError("none authorized")
+    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200
+    assert response.json()["metadata"]["success"] is False and reads==[]
+    assert "321.25" not in response.text
+
+
+def test_signed_voice_model_cannot_smuggle_aggregate_without_proof():
+    from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner,parse_model_plan
+    model=VoiceModel();reads=[]
+    def forbidden(req):raise AssertionError("none authorized")
+    assert request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,use_proof=False).status_code==401
+    assert not model.calls and not reads
+    info=SimpleNamespace(content=json.dumps({"disposition":"read","operations":model.operations}),tool_calls=[])
+    assert not parse_model_plan(info).has_valid_read
+    assert not parse_model_plan(info,allow_text_aggregate=True,allow_voice_aggregate=True).has_valid_read
+    assert not SpecialistSemanticPlanner(model).plan("నా బ్యాలెన్స్ ఎంత?",owner_read_authorized=False,allow_voice_aggregate=True).has_valid_read
+    assert AGG not in {x["capability_id"] for x in specialist_read_contracts.discover_read_capabilities()}
+
+
+def test_signed_voice_model_explicit_demo_never_substitutes():
+    model=VoiceModel([{"capability_id":DEMO,"arguments":{}}]); reads=[]; calls=[]
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(404,json={})
+    response=request_fixture("నా డెమో బ్యాలెన్స్ ఎంత?",handler,model=model,slot_reads=reads)
+    assert response.status_code==200
+    assert calls==["/v1/friday/supervision/demo-snapshot"] and reads==[]
+    assert "HTTP 404" in response.json()["reply"] and "321.25" not in response.text
+
+
+def test_signed_voice_model_outage_never_implicitly_substitutes_demo():
+    model=VoiceModel(fail=True); reads=[]
+    def forbidden(req):raise AssertionError("no demo fallback")
+    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200
+    assert response.json()["metadata"]["success"] is False and reads==[]
+
+
+def test_signed_voice_model_invalid_receipt_omits_values():
+    model=VoiceModel();reads=[]
+    def forbidden(req):raise AssertionError("no HTTP fallback")
+    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads,
+                             receipt_patch={"currency_basis":"USD"})
+    assert response.status_code==200
+    assert response.json()["metadata"]["success"] is False and "321.25" not in response.text
+    assert reads==["read"]
+
+def test_signed_voice_model_demo_misclassification_rejected_before_network():
+    model=VoiceModel([{"capability_id":DEMO,"arguments":{}}]); reads=[]
+    def forbidden(req):raise AssertionError("unqualified balance must not invoke demo wallet")
+    response=request_fixture("నా బ్యాలెన్స్ ఎంత?",forbidden,model=model,slot_reads=reads)
+    assert response.status_code==200
+    assert response.json()["metadata"]["success"] is False and reads==[]

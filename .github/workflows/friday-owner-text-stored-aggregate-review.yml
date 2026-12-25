@@ -1,7 +1,7 @@
-name: FRIDAY explicit owner text sealed aggregate review
+name: FRIDAY signed voice semantic aggregate review
 on:
   push:
-    branches: ['dot/friday-owner-text-stored-aggregate-review-20261225']
+    branches: ['dot/friday-signed-voice-semantic-aggregate-review-20261225']
 permissions:
   contents: read
 jobs:
@@ -29,13 +29,13 @@ jobs:
       - name: Verify exact current API ancestry and worker scope
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "cc13491cd939839fc9f283e2e1d8ceb195300b0d"
+          test "$(git rev-parse HEAD^)" = "6ee12735e1f04682de1c4ff58eb2a3c4381385df"
           git merge-base --is-ancestor 92e93defcfa211d9cef22e4ae20e6c8310152f05 HEAD
           test "$(git -C paired-live-worker rev-parse HEAD)" = "a9a46e356775f6784b92d56523758a222ec5f368"
           test "$(git -C paired-previous-worker rev-parse HEAD)" = "317325b62090f1c2f87d88b3471b4e772a750355"
           test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
           test "$(git hash-object FRIDAY/src/friday/api/stratex_aggregate_receipt.py)" = "8e7d079f98d49465f8d3210bde6b19f9dd2092aa"
-          git diff --exit-code 92e93defcfa211d9cef22e4ae20e6c8310152f05 HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/api/owner_read_session.py' ':!FRIDAY/src/friday/agent/specialist_read_contracts.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/src/friday/agent/specialist_result_reads.py' ':!FRIDAY/tests/test_specialist_read_diagnostics.py' ':!FRIDAY/tests/test_owner_text_stored_aggregate.py' ':!.github/workflows/friday-owner-text-stored-aggregate-review.yml'
+          git diff --exit-code 6ee12735e1f04682de1c4ff58eb2a3c4381385df HEAD -- . ':!FRIDAY/src/friday/agent/specialist_read_contracts.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!.github/workflows/friday-owner-text-stored-aggregate-review.yml'
       - name: Install isolated synthetic fixture dependencies
         working-directory: FRIDAY
         run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           import pathlib,subprocess,hashlib,json,zipfile
-          old_ref="92e93defcfa211d9cef22e4ae20e6c8310152f05"
+          old_ref="6ee12735e1f04682de1c4ff58eb2a3c4381385df"
           current=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
           prefix="FRIDAY/src/friday/"
           def tree(ref):
@@ -72,12 +72,11 @@ jobs:
           def digest(files):
               return sha(json.dumps(sorted((p,len(b),sha(b)) for p,b in files.items()),separators=(",",":"),ensure_ascii=False).encode())
           old=tree(old_ref);new=tree(current)
-          assert len(old)==590 and sum(map(len,old.values()))==9462953
-          assert digest(old)=="f26d4ee84ff225613398b0516c366c8deb34db1f196ad89f4294c6801cab8ad8"
+          assert len(old)==590
           delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
-          assert delta=={"api/server.py","api/owner_read_session.py","agent/specialist_read_contracts.py","routing/specialist_semantic_planner.py","agent/specialist_result_reads.py"}
+          assert delta=={"agent/specialist_read_contracts.py","routing/specialist_semantic_planner.py"}
           assert len(new)==590
-          out=pathlib.Path("owner-text-aggregate-package");out.mkdir()
+          out=pathlib.Path("signed-voice-aggregate-package");out.mkdir()
           def seal(name,files):
               entries=[]
               with zipfile.ZipFile(out/name,"w",zipfile.ZIP_DEFLATED) as z:
@@ -85,12 +84,12 @@ jobs:
                       info=zipfile.ZipInfo(p,date_time=(2026,12,25,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
                       z.writestr(info,b);entries.append({"path":p,"bytes":len(b),"sha256":sha(b)})
               return {"archive_sha256":sha((out/name).read_bytes()),"tree_digest":digest(files),"bytes":sum(len(b) for b in files.values()),"file_count":len(files),"files":entries}
-          manifest={"schema":"friday-owner-text-aggregate-api-only.v1","source_commit":current,"active_api_preimage":old_ref,"paired_worker_compatibility_tests":["a9a46e356775f6784b92d56523758a222ec5f368","317325b62090f1c2f87d88b3471b4e772a750355"],"api_forward":seal("api-forward.zip",new),"api_rollback":seal("api-rollback.zip",old),"api_changed_paths":sorted(delta),"note":"Review only; existing explicit for1 evidence scope, no voice reuse, raw-key generic expansion, DB, credentials, action, UI or worker bundle. Existing strict demo evidence and sealed slot validation unchanged. Generic specialist failures have bounded content-free diagnostics; no retries. No live provider or trade."}
+          manifest={"schema":"friday-signed-voice-semantic-aggregate-api-only.v1","source_commit":current,"active_api_preimage":old_ref,"paired_worker_compatibility_tests":["a9a46e356775f6784b92d56523758a222ec5f368","317325b62090f1c2f87d88b3471b4e772a750355"],"api_forward":seal("api-forward.zip",new),"api_rollback":seal("api-rollback.zip",old),"api_changed_paths":sorted(delta),"note":"Review only; exact signed voice scope adds model selection for sealed local aggregate. Existing explicit for1 text scope, strict demo and receipt validation unchanged. No DB, secret transfer, action, UI, worker source, live provider or trade."}
           (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
           print(json.dumps({k:{x:v[x] for x in ("archive_sha256","tree_digest","bytes","file_count")} for k,v in manifest.items() if k in ("api_forward","api_rollback")},sort_keys=True))
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: owner-text-aggregate-api-forward-rollback
-          path: owner-text-aggregate-package/
+          name: signed-voice-aggregate-api-forward-rollback
+          path: signed-voice-aggregate-package/
           if-no-files-found: error

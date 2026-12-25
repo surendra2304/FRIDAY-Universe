@@ -53,9 +53,13 @@ def _text_aggregate_allowed(requested: bool) -> bool:
     return requested is True and owner_text_read_authorized.get() is True
 
 
-def discover_read_capabilities(*, allow_text_aggregate: bool = False) -> list[dict[str, Any]]:
-    """Stable model-facing contracts; a proof-scoped text catalogue is separate."""
-    capabilities = (_CAPABILITIES + (_SEALED_AGGREGATE,)) if _text_aggregate_allowed(allow_text_aggregate) else _CAPABILITIES
+def discover_read_capabilities(*, allow_text_aggregate: bool = False, allow_voice_aggregate: bool = False) -> list[dict[str, Any]]:
+    """Generic catalogue omits private receipts; explicit signed voice is a separate scope."""
+    if allow_voice_aggregate is True and allow_text_aggregate is True:
+        raise InvalidReadPlan("distinct read scopes cannot be combined")
+    capabilities = (_CAPABILITIES + (_SEALED_AGGREGATE,)) if (
+        allow_voice_aggregate is True or _text_aggregate_allowed(allow_text_aggregate)
+    ) else _CAPABILITIES
     return [
         {
             "capability_id": entry.capability_id,
@@ -103,8 +107,8 @@ def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False, allow_
             cap = _SEALED_AGGREGATE
         if cap is None or cap.peer in seen_peers:
             raise InvalidReadPlan("unsupported or duplicate specialist operation")
-        if cap == _SEALED_AGGREGATE and _text_aggregate_allowed(allow_text_aggregate) and len(operations) != 1:
-            raise InvalidReadPlan("text aggregate requires one isolated read")
+        if cap == _SEALED_AGGREGATE and len(operations) != 1:
+            raise InvalidReadPlan("sealed aggregate requires one isolated read")
         args = raw["arguments"]
         if not isinstance(args, dict):
             raise InvalidReadPlan("arguments must be an object")
@@ -331,6 +335,54 @@ def text_aggregate_scope_compatible(request: str, plan: Any) -> bool:
         _TEXT_AGGREGATE_EXCLUDED_SCOPE, readers._WRITE_TERMS, readers._SECRET_INTENT,
         readers._SECRET_LITERAL, readers._NO_CALL,
     ))
+
+
+# Independently veto dangerous/unsupported evidence scopes in signed voice,
+# including mixed-language utterances. This is a denial boundary, not a
+# language-specific intent router: only the semantic planner selects reads.
+_VOICE_AGGREGATE_EXCLUDED_ACTION = re.compile(
+    r"\b(?:repair|fix|install|uninstall|enable|disable|shutdown|reboot|restart|"
+    r"click|type|navigate|visit|book|apply|pay|transfer|connect|disconnect|"
+    r"schedule|set up|turn (?:on|off)|share|record|capture|browse|"
+    r"send|publish|upload|delete|remove|close|buy|sell|trade|withdraw|deposit)\b|"
+    r"కొను|కొనుగోలు|కొనండి|అమ్ము|అమ్మండి|ట్రేడ్\s*(?:చేయ|వేయ)|ఆర్డర్|"
+    r"మార్చు|మార్చండి|తొలగించు|పంపు|పంపండి|రీస్టార్ట్|రీస్టార్ట్|"
+    r"ప్రారంభించు|ఆపు|ఆపండి|బదిలీ|డిపాజిట్|విత్‌డ్రా",
+    re.I,
+)
+
+
+def voice_aggregate_scope_compatible(request: str, plan: Any) -> bool:
+    """Reject incompatible plans before touching the sealed owner receipt."""
+    try:
+        ops = validate_read_plan(plan, allow_voice_aggregate=True)
+    except InvalidReadPlan:
+        return False
+    selected = any(op.capability == _SEALED_AGGREGATE for op in ops)
+    demo = any(op.capability.capability_id == "stratex.demo_snapshot" for op in ops)
+    if not selected and not demo:
+        return True
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return False
+    if readers._NO_CALL.search(request):
+        return False
+    from friday.security.scrubber import redact_secrets
+    if redact_secrets(request) != request or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I):
+        return False
+    # Inspect the complete utterance rather than strip negative clauses that
+    # may hide a positive action; conservative denial on ambiguity is safe.
+    if any(pattern.search(request) for pattern in (
+        readers._WRITE_TERMS, readers._SECRET_INTENT, readers._SECRET_LITERAL,
+        _VOICE_AGGREGATE_EXCLUDED_ACTION,
+    )):
+        return False
+    if demo:
+        # Do not silently convert an unqualified or unsupported venue question
+        # to the single explicitly scoped demo snapshot when the model errs.
+        return bool(re.search(r"\b(?:demo|paper)\b|డెమో|పేపర్", request, re.I)
+                    and not re.search(r"\b(?:live|real|profit|pnl|p&l|equity|available|"
+                                      r"all accounts|all venues)\b|లైవ్|లాభం|నష్టం", request, re.I))
+    return _TEXT_AGGREGATE_EXCLUDED_SCOPE.search(request) is None
 
 
 def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:
