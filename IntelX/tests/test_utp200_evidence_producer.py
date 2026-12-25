@@ -82,3 +82,8 @@ def test_m16_exact_str_producer_required():
         pass
     r = attribute_evidence({"evidence_id": "e1", "declared_producer": Hostile("p"), "event_writer": "w"}, {"p": ["w"]})
     assert r["verified"] is False
+
+
+def test_m16_batch_bare_string_rejected():
+    results = attribute_batch("p", {"p": ["w"]})
+    assert results[0]["verified"] is False
