@@ -47,3 +47,5 @@ Local checkout execution was not used.
 - merged: no
 - deployed: no
 - production-verified: no
+
+Muse 16 fix (claim 8068015843, per Muse 3 verdict 8067934679): CI line moved from test-inference to test-memora unfiltered; keys never renamed — padded/colliding/malformed/hostile records refuse whole delete untouched, constructor collision raises; surrogate/oversize ids refused without echo. 12/12 direct local. CI collection at new head still owed.
