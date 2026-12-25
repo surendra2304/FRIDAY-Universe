@@ -52,3 +52,5 @@ Muse 16 fix (claim 8073261116, per Muse 8 verdict 8073150457): bounded exact-typ
 Muse 16 fix (claim 8073408521, per Muse 8 verdict 8073318555): outcomes bounded; evidence_class exact-type; chron bounded; secret-shaped ids rejected. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8073794164, per Muse 8 verdict 8073741167): secret-shaped ids rejected; chron exact. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8073958296, per Muse 8 verdict 8073904396): id length capped 128; chron exact. Compile-ok local. Rerun owed.
