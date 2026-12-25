@@ -1,15 +1,20 @@
 """Register a measured target without inventing provenance (UTP-123)."""
 from __future__ import annotations
-import copy, math
+import copy, math, re, unicodedata
 REQUIRED = ("source", "cadence", "units", "coverage")
 def _s(v):
-    if not isinstance(v, str) or not v.strip():
+    if type(v) is not str:
         return None
-    try:
-        v.encode("utf-8")
-    except UnicodeEncodeError:
+    v = v.strip()
+    if not v or len(v) > 512:
         return None
-    return v.strip()
+    if any(unicodedata.category(ch)[0] == "C" for ch in v):
+        return None
+    return v
+
+
+_SOURCE = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,127}$")
+_CADENCES = {"hourly", "daily", "weekly", "monthly"}
 class MeasuredTargetRegistry:
     def __init__(self):
         self._targets = {}
@@ -18,15 +23,19 @@ class MeasuredTargetRegistry:
         tid = _s(target_id)
         meta = {k: _s(v) for k, v in {"source": source, "cadence": cadence, "units": units, "coverage": coverage}.items()}
         missing = [k for k in REQUIRED if not meta[k]]
+        if meta["source"] and not _SOURCE.match(meta["source"]):
+            missing.append("source")
+        if meta["cadence"] and meta["cadence"] not in _CADENCES:
+            missing.append("cadence")
         if tid is None or missing:
             return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": missing or ["target_id"], "measured": False, "abstained": True}
         if tid in self._targets:
             return {"status": "rejected_duplicate", "target_id": tid, "measured": False, "abstained": True}
-        if observations is not None and not isinstance(observations, (list, tuple)):
+        if not observations or not isinstance(observations, (list, tuple)):
             return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
         obs = []
         for v in observations or []:
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if type(v) not in (int, float) or v < 0:
                 return {"status": "rejected_incomplete_metadata", "target_id": tid, "missing": ["observations"], "measured": False, "abstained": True}
             try:
                 if not math.isfinite(float(v)):
