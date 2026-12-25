@@ -93,6 +93,10 @@ def test_garbage_observed_at_rejected():
             intake.deliver({**ITEM_A, "observed_at": bad})
 
 
-def test_m16_blank_topic():
-    s=SubscriptionStore(); s.subscribe(tenant_id="t",topic="pipeline")
-    assert s.is_subscribed(tenant_id="t",topic=" pipeline ")
+def test_m16_non_mapping_raw_and_payload_rejected():
+    intake = _intake()
+    for bad in (None, [1], "x"):
+        with pytest.raises(CrmIntelligenceRejected):
+            intake.deliver(bad)
+    with pytest.raises(CrmIntelligenceRejected):
+        intake.deliver({**ITEM_A, "payload": [1]})
