@@ -34,3 +34,5 @@ Muse 16 fix (claim 8068715660, per Muse 3 verdict 8068208780): denied replay ded
 Muse 16 fix (claim 8068959602, per Muse 1 verdict 8068912499): controls stripped before redaction (control-split marker cannot reconstitute); JSON-tuple correlation encoding unambiguous; valid request_id required before execution; str-subclass marker redacted by value; audit retention bounded 1024 with O(1) dedupe. 9/9 direct local.
 
 Muse 16 fix (claim 8069242517, per Muse 1 verdict 8069131372): marker normalized (controls/padding stripped) and case/fullwidth shadows redacted; correlation hashes unredacted values so redacted-alike identities stay distinct; eviction retains correlation hash, replay exactly-one; reentrant receipt reports own count. 13/13 direct local.
+
+Muse 16 fix (claim 8069473146, per Muse 1 verdict 8069416791): authorization on unredacted identity (redaction display-only); length-safe fold redaction with index map, NFD/combining shadows redacted; correlation on normalized reason; seen-correlation FIFO cap 8192 stated; reason pre-truncated 4096 before redaction. 16/16 direct local.
