@@ -165,9 +165,16 @@ class RiskAssessmentFramework:
                     raise ValueError("likelihood/impact must be finite in [0,1]")
             except OverflowError:
                 raise ValueError("likelihood/impact must be finite in [0,1]")
-        if not isinstance(description, str) or not isinstance(owner, str):
+        if not isinstance(description, str) or not isinstance(owner, str) or len(description) > 5000 or len(owner) > 512:
             raise ValueError("description/owner must be strings")
-        name.encode("utf-8") if isinstance(name, str) else None
+        for _v in (name, category, description, owner):
+            if isinstance(_v, str):
+                try:
+                    _v.encode("utf-8")
+                except UnicodeEncodeError:
+                    raise ValueError("text invalid") from None
+        if isinstance(name, str) and len(name) > 512:
+            raise ValueError("name too long")
         if not isinstance(name, str) or not name.strip() \
                 or not isinstance(category, str) or not category.strip():
             raise ValueError("name/category must be non-blank")
@@ -230,8 +237,17 @@ class RiskAssessmentFramework:
                     raise ValueError("budget/expected_residual must be finite non-negative")
             except OverflowError:
                 raise ValueError("budget/expected_residual must be finite non-negative")
+        if risk_id not in self._risks:
+            raise ValueError("unknown risk_id")
+        if deadline is not None and (isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or not math.isfinite(float(deadline))):
+            raise ValueError("deadline invalid")
         if not isinstance(strategy, str) or not isinstance(responsible, str) or not isinstance(actions, (list, tuple)) or not all(isinstance(a, str) for a in actions):
             raise ValueError("strategy/responsible/actions must be strings")
+        for _v in [strategy, responsible, *actions]:
+            try:
+                _v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("text invalid") from None
         plan = TreatmentPlan(
             plan_id=hashlib.md5(
                 f"treatment:{risk_id}:{time.time()}".encode()
@@ -326,7 +342,8 @@ class RiskAssessmentFramework:
         # UTP-063: always compute from current store contents so a
         # seeded record is reflected exactly; empty store declares
         # no_data instead of inventing a trend.
-        latest = self.generate_report()
+        latest = self._reports[-1] if self._reports and getattr(self, "_report_risk_count", None) == len(self._risks) else self.generate_report()
+        self._report_risk_count = len(self._risks)
         has_data = bool(self._risks)
 
         return {
@@ -377,8 +394,11 @@ def truthful_risk_report(loader):
     items: totals are None (unknown, not zero) and complete=False.
     """
     try:
-        return loader()
-    except Exception as exc:
+        out = loader()
+        if not isinstance(out, dict) or out.get("data_status") not in ("ok", "no_data") or type(out.get("total_risks")) is not int:
+            raise ValueError("report invalid")
+        return out
+    except BaseException as exc:
         return {
             "data_status": "degraded",
             "complete": False,
