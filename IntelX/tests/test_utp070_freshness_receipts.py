@@ -89,3 +89,19 @@ def test_m16_monotonic_timestamps():
             store.write(**kwargs)
     with pytest.raises(ValueError):
         store.consume(consumer="c", delivered_at="junk")
+
+
+def test_m16_secret_fields_and_missing_delivery_monotonic():
+    import pytest
+    store = FreshnessStore()
+    out = store.consume(consumer="digest", delivered_at="2026-12-24T10:02:00Z")
+    assert out["status"] == "missing_evidence"
+    with pytest.raises(ValueError):
+        store.write(source="s", observed_at="2026-12-24T09:00:00Z",
+                    revision="r", attempted_at="2026-12-24T10:00:00Z")
+    with pytest.raises(ValueError):
+        FreshnessStore().write(source="s", observed_at="2026-12-24T09:00:00Z",
+                               revision="SECRET-VALUE",
+                               attempted_at="2026-12-24T10:00:00Z")
+    with pytest.raises(ValueError):
+        store.consume(consumer="SECRET-VALUE", delivered_at="2026-12-24T10:03:00Z")
