@@ -46,10 +46,10 @@ class CitedResearchRouter:
     _unverified: list = field(default_factory=list)
 
     def subscribe(self, consumer, topics):
-        if type(consumer) is not str or not consumer.strip() or len(consumer) > 512:
+        if type(consumer) is not str or not consumer.strip() or len(consumer) > 512 or consumer != consumer.strip():
             return {"accepted": False, "reason": "invalid_consumer"}
         if not isinstance(topics, (list, tuple, set)) or len(topics) > 100 or not all(
-            type(t) is str and t.strip() and len(t) <= 512 for t in topics
+            type(t) is str and t.strip() and len(t) <= 512 and t == t.strip() for t in topics
         ):
             return {"accepted": False, "reason": "invalid_topics"}
         consumer = consumer.strip()
