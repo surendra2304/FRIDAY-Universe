@@ -330,7 +330,7 @@ async def entrypoint(ctx):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "issue":
         if len(sys.argv) != 3:
-            raise SystemExit("Use: python -m friday.voice.synthesia_pilot issue PRIVATE_OUTPUT_FILE")
+            raise SystemExit("Use: python src/friday/voice/synthesia_pilot.py issue PRIVATE_OUTPUT_FILE")
         config = PilotConfig.from_env(os.environ)
         if config is None:
             raise SystemExit("Avatar pilot is disabled")
