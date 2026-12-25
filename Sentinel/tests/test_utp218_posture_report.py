@@ -73,7 +73,7 @@ def test_non_mapping_item_rejected_typed():
 
 
 def test_m16_empty_posture():
-    assert posture_report([])["writes"]==0 if "writes" in posture_report([]) else posture_report([])
+    assert posture_report([], known_fixture_ids=KNOWN)["settings_written"] == 0
 
 
 def test_m16_detail_must_be_string():
