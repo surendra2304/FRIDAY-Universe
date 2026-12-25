@@ -31,6 +31,7 @@ call inside the existing loop, not a service.
 """
 
 from __future__ import annotations
+import math
 
 import asyncio
 import logging
@@ -72,6 +73,18 @@ def _normalise_url(url: str) -> str:
     return rebuilt
 
 
+def _validate_timeout(timeout_s: float) -> float:
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)):
+        raise ValueError("timeout_s must be finite positive")
+    try:
+        value = float(timeout_s)
+    except OverflowError:
+        raise ValueError("timeout_s must be finite positive")
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("timeout_s must be finite positive")
+    return value
+
+
 def _clean(text: str | None, limit: int = 500) -> str:
     return re.sub(r"\s+", " ", (text or "")).strip()[:limit]
 
@@ -81,8 +94,9 @@ def _clean(text: str | None, limit: int = 500) -> str:
 # ---------------------------------------------------------------------------
 
 
-def arxiv_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn:
+def arxiv_engine(transport: httpx.AsyncBaseTransport | None = None, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> EngineFn:
     """arXiv Atom API: ``export.arxiv.org/api/query``."""
+    timeout_s = _validate_timeout(timeout_s)
 
     async def search(query: str, max_results: int) -> list[SearchResult]:
         params = {
@@ -91,7 +105,7 @@ def arxiv_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn:
             "max_results": str(max(1, max_results)),
         }
         url = "http://export.arxiv.org/api/query?" + urllib.parse.urlencode(params)
-        async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
+        async with httpx.AsyncClient(transport=transport, timeout=timeout_s) as client:
             resp = await client.get(url, headers={"Accept": "application/atom+xml"})
         resp.raise_for_status()
         try:
@@ -111,11 +125,13 @@ def arxiv_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn:
                 out.append(SearchResult(url=link, title=title, snippet=summary))
         return out
 
+    search.timeout_s = timeout_s  # type: ignore[attr-defined]
     return search
 
 
-def pubmed_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn:
+def pubmed_engine(transport: httpx.AsyncBaseTransport | None = None, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> EngineFn:
     """PubMed E-utilities: esearch (ids) then esummary (titles). No key."""
+    timeout_s = _validate_timeout(timeout_s)
 
     async def search(query: str, max_results: int) -> list[SearchResult]:
         base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
@@ -131,7 +147,7 @@ def pubmed_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn
                 }
             )
         )
-        async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
+        async with httpx.AsyncClient(transport=transport, timeout=timeout_s) as client:
             resp = await client.get(search_url)
             resp.raise_for_status()
             ids = resp.json().get("esearchresult", {}).get("idlist", [])
@@ -166,17 +182,19 @@ def pubmed_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn
             )
         return out
 
+    search.timeout_s = timeout_s  # type: ignore[attr-defined]
     return search
 
 
-def semantic_scholar_engine(transport: httpx.AsyncBaseTransport | None = None) -> EngineFn:
+def semantic_scholar_engine(transport: httpx.AsyncBaseTransport | None = None, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> EngineFn:
     """Semantic Scholar Graph API paper search. No key."""
+    timeout_s = _validate_timeout(timeout_s)
 
     async def search(query: str, max_results: int) -> list[SearchResult]:
         url = "https://api.semanticscholar.org/graph/v1/paper/search?" + urllib.parse.urlencode(
             {"query": query, "fields": "title,abstract,url", "limit": str(max(1, max_results))}
         )
-        async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
+        async with httpx.AsyncClient(transport=transport, timeout=timeout_s) as client:
             resp = await client.get(url, headers={"Accept": "application/json"})
         resp.raise_for_status()
         try:
@@ -200,6 +218,7 @@ def semantic_scholar_engine(transport: httpx.AsyncBaseTransport | None = None) -
             )
         return out
 
+    search.timeout_s = timeout_s  # type: ignore[attr-defined]
     return search
 
 
@@ -228,6 +247,8 @@ class MultiEngineResult:
     results: list[SearchResult] = field(default_factory=list)
     per_engine: dict[str, int] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
+    timeout_s: float = _DEFAULT_TIMEOUT_S
+    engine_timeouts: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -235,6 +256,8 @@ class MultiEngineResult:
             "result_count": len(self.results),
             "per_engine": dict(self.per_engine),
             "errors": dict(self.errors),
+            "timeout_s": self.timeout_s,
+            "engine_timeouts": dict(self.engine_timeouts),
             "results": [
                 {"url": r.url, "title": r.title, "snippet": r.snippet} for r in self.results
             ],
@@ -270,9 +293,9 @@ class MultiEngineSearch:
     def engines(self) -> dict[str, EngineFn]:
         if self._engines is None:
             self._engines = {
-                "arxiv": arxiv_engine(),
-                "pubmed": pubmed_engine(),
-                "semantic_scholar": semantic_scholar_engine(),
+                "arxiv": arxiv_engine(timeout_s=self.timeout_s),
+                "pubmed": pubmed_engine(timeout_s=self.timeout_s),
+                "semantic_scholar": semantic_scholar_engine(timeout_s=self.timeout_s),
                 "web": web_engine(),
             }
         return self._engines
@@ -284,7 +307,7 @@ class MultiEngineSearch:
         if not cleaned:
             raise ValueError("research query must not be empty")
         per_engine_cap = max_results_per_engine or self.max_results_per_engine
-        result = MultiEngineResult(query=cleaned)
+        result = MultiEngineResult(query=cleaned, timeout_s=self.timeout_s, engine_timeouts={name: float(getattr(fn, "timeout_s", self.timeout_s)) for name, fn in self.engines.items()})
 
         async def run_one(
             name: str, fn: EngineFn
@@ -292,6 +315,9 @@ class MultiEngineSearch:
             try:
                 found = await asyncio.wait_for(fn(cleaned, per_engine_cap), self.timeout_s)
                 return name, list(found)[:per_engine_cap], None
+            except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
+                logger.warning("research engine %s timed out at %ss: %s", name, self.timeout_s, exc)
+                return name, None, f"typed_timeout:{name}:{self.timeout_s}s"
             except Exception as exc:  # one dead engine never kills the run
                 logger.warning("research engine %s failed: %s", name, exc)
                 return name, None, f"{type(exc).__name__}: {exc}"

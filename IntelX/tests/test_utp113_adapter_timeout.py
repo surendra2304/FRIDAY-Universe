@@ -1,0 +1,72 @@
+"""UTP-113: configured timeout of the actual research adapter.
+
+Receipt identifies the threshold on the actual instantiated client.
+One below-threshold response succeeds with matching data; one
+above-threshold fixture yields typed timeout. Config defaults alone
+cannot pass: every check uses a non-default configured threshold.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+import pytest
+
+from intelx.agents.research_engines import (
+    MultiEngineSearch,
+    arxiv_engine,
+)
+from intelx.connectors.search import SearchResult
+
+ATOM = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry><title>Paper A</title><summary>Abstract</summary>
+  <link rel="alternate" href="https://arxiv.org/abs/1"/></entry>
+</feed>"""
+
+
+@pytest.mark.asyncio
+async def test_actual_client_receives_configured_timeout():
+    seen = {}
+
+    def handler(request):
+        seen["timeout"] = request.extensions.get("timeout")
+        return httpx.Response(200, content=ATOM)
+
+    engine = arxiv_engine(transport=httpx.MockTransport(handler), timeout_s=7.5)
+    assert engine.timeout_s == 7.5
+    results = await engine("quantum", 5)
+    assert [r.title for r in results] == ["Paper A"]
+    # The instantiated httpx client carried the configured threshold,
+    # not the 20s config default or the old hardcoded 30s.
+    timeout = seen["timeout"]
+    values = timeout.values() if isinstance(timeout, dict) else [timeout]
+    assert 7.5 in values
+
+
+@pytest.mark.asyncio
+async def test_below_threshold_succeeds_above_typed_timeout():
+    async def fast(query, cap):
+        return [SearchResult(url="https://example.test/a", title="A", snippet="s")]
+
+    async def slow(query, cap):
+        await asyncio.sleep(0.3)
+        return [SearchResult(url="https://example.test/b", title="B", snippet="s")]
+
+    fast.timeout_s = 0.05
+    slow.timeout_s = 0.05
+    router = MultiEngineSearch(engines={"fast": fast, "slow": slow}, timeout_s=0.05)
+    result = await router.search_detailed("quantum")
+    receipt = result.to_dict()
+    assert receipt["timeout_s"] == 0.05
+    assert receipt["engine_timeouts"] == {"fast": 0.05, "slow": 0.05}
+    assert [r.title for r in result.results] == ["A"]  # matching data
+    assert result.errors["slow"] == "typed_timeout:slow:0.05s"
+    assert result.per_engine == {"fast": 1, "slow": 0}
+
+
+def test_nan_timeout_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        arxiv_engine(timeout_s=float("nan"))
