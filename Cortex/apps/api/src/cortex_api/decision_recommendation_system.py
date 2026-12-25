@@ -193,15 +193,12 @@ class DecisionRecommendationSystem:
             record = self._record_rejection(problem_statement, decider, missing)
             raise HTTPException(
                 422,
-                {
-                    "message": "Incomplete decision matrix: missing scores for "
-                    + ", ".join(missing)
-                    + ". Supply a score for every alternative-by-criterion cell "
-                    "before requesting a recommendation.",
-                    "receipt_id": record.recommendation_id,
-                    "status": "rejected_incomplete",
-                    "missing_cells": missing,
-                },
+                "Incomplete decision matrix: missing scores for "
+                + ", ".join(missing)
+                + ". Supply a score for every alternative-by-criterion cell "
+                "before requesting a recommendation. "
+                f"Receipt ID: {record.recommendation_id} "
+                "(status rejected_incomplete).",
             )
 
         # Calculate weighted scores for each alternative. Completeness is
