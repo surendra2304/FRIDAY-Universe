@@ -64,6 +64,10 @@ class LessonPromotionScheduler:
                 text.encode("utf-8")
             except UnicodeEncodeError:
                 text = None
+            if text is not None and (_SECRET.search(text) or any(
+                    unicodedata.category(ch).startswith("C") and ch not in "\n\t"
+                    for ch in text)):
+                text = None
         prior = self._promotions.get(lesson_id)
         if prior is not None:
             replay = copy.deepcopy(prior)
