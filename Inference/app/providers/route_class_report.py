@@ -18,23 +18,56 @@ def route_class_report(
     *,
     mandatory_hops: Iterable[str] = (),
 ) -> dict[str, Any]:
-    mandatory = set(mandatory_hops)
+    def _clean(value):
+        return value.strip() if isinstance(value, str) and value.strip() else None
+    if mandatory_hops is None or isinstance(mandatory_hops, (str, bytes, Mapping)):
+        mandatory = set()
+        mandatory_invalid = mandatory_hops is not None
+    else:
+        try:
+            mandatory = {_clean(h) for h in mandatory_hops}
+            mandatory.discard(None)
+            mandatory_invalid = False
+        except Exception:
+            mandatory, mandatory_invalid = set(), True
     seen: dict[str, Mapping[str, Any]] = {}
     incomplete_reasons: list[str] = []
-    for receipt in receipts or []:
-        request_id = receipt.get("request_id")
-        if not request_id:
+    if mandatory_invalid:
+        incomplete_reasons.append("invalid_mandatory_hops")
+    if receipts is None or isinstance(receipts, (str, bytes, Mapping)):
+        receipt_items = []
+        if receipts is not None:
+            incomplete_reasons.append("invalid_receipts")
+    else:
+        try:
+            receipt_items = list(receipts)
+        except Exception:
+            receipt_items = []
+            incomplete_reasons.append("invalid_receipts")
+    for receipt in receipt_items:
+        if not isinstance(receipt, Mapping):
+            incomplete_reasons.append("malformed_receipt")
+            continue
+        request_id = _clean(receipt.get("request_id"))
+        if request_id is None:
             incomplete_reasons.append("missing_request_id")
             continue
+        normalized = dict(receipt)
+        normalized["request_id"] = request_id
+        normalized["request_class"] = _clean(receipt.get("request_class"))
+        normalized["selected_route"] = _clean(receipt.get("selected_route"))
+        normalized["served_route"] = _clean(receipt.get("served_route"))
         if request_id in seen:
-            continue  # replay: distinct receipts only
-        seen[request_id] = receipt
+            if seen[request_id] != normalized:
+                incomplete_reasons.append(f"conflicting_replay:{request_id}")
+            continue
+        seen[request_id] = normalized
 
     classes: dict[str, dict[str, Any]] = {}
     by_class: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for receipt in seen.values():
         request_class = receipt.get("request_class")
-        if not request_class:
+        if not request_class or not receipt.get("selected_route"):
             incomplete_reasons.append(
                 f"missing_class:{receipt.get('request_id')}")
             continue
@@ -49,16 +82,20 @@ def route_class_report(
         class_incomplete = []
         for row in rows:
             hops = row.get("hops")
+            if hops is not None and not isinstance(hops, (list, tuple)):
+                class_incomplete.append(f"malformed_hops:{row['request_id']}")
+                continue
             if hops is None:
                 class_incomplete.append(f"missing_hops:{row['request_id']}")
                 continue
-            present = {h.get("name") for h in hops}
+            present = {h.get("name").strip() for h in hops
+                       if isinstance(h, Mapping) and isinstance(h.get("name"), str) and h["name"].strip()}
             missing = mandatory - present
             if missing:
                 class_incomplete.append(
                     f"missing_hop:{row['request_id']}:{','.join(sorted(missing))}")
             for hop in hops:
-                if not isinstance(hop, Mapping) or not isinstance(hop.get("name"), str):
+                if not isinstance(hop, Mapping) or not isinstance(hop.get("name"), str) or not hop["name"].strip():
                     class_incomplete.append("malformed_hop"); continue
                 elapsed = hop.get("elapsed_ms", 0)
                 if isinstance(elapsed,bool) or not isinstance(elapsed,(int,float)):
@@ -68,8 +105,8 @@ def route_class_report(
                     class_incomplete.append("invalid_elapsed"); continue
                 if not math.isfinite(elapsed) or elapsed < 0:
                     class_incomplete.append("invalid_elapsed"); continue
-                hop_totals[hop["name"]] += elapsed
-                hop_requests[hop["name"]].append(row["request_id"])
+                hop_totals[hop["name"].strip()] += elapsed
+                hop_requests[hop["name"].strip()].append(row["request_id"])
         classes[request_class] = {
             "denominator": denominator,
             "selected_routes": dict(Counter(r.get("selected_route") for r in rows)),
