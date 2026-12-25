@@ -59,6 +59,8 @@ class SourceNewlineRepair:
             raise ValueError("restored count invalid")
         if self.status == "already_valid" and self.structural_newlines_restored != 0:
             raise ValueError("already_valid cannot claim restorations")
+        if self.status == "repaired" and self.structural_newlines_restored < 1:
+            raise ValueError("repaired receipt must restore at least one")
         if self.status == "failed":
             if type(self.error) is not str or not self.error:
                 raise ValueError("failed receipt requires error text")
@@ -75,6 +77,9 @@ class SourceNewlineRepair:
             except (SyntaxError, UnicodeEncodeError, ValueError):
                 raise ValueError(
                     "successful receipt source does not parse") from None
+            if self.status == "already_valid" and _comment_swallows_code(self.source):
+                raise ValueError(
+                    "already_valid source swallows code in a comment")
 
 
 def _parses(source: str) -> str | None:
@@ -185,13 +190,21 @@ def _segment_is_code(segment: str) -> bool:
             if isinstance(value, ast.Name):
                 continue
             if isinstance(value, (ast.Compare, ast.BoolOp)):
-                names = [n for n in ast.walk(value)
-                         if isinstance(n, ast.Name)]
-                others = [n for n in ast.walk(value)
-                          if isinstance(n, (ast.Constant, ast.Call,
-                                            ast.Attribute, ast.Subscript))]
-                if len(text.split()) >= 3 and all(len(n.id) >= 3 for n in names) and not others:
-                    continue
+                # Prose exemption only for in/and/or phrasing
+                # ("escape in strings"): every comparison operator
+                # must be in/not-in; ==, <, chained comparisons etc.
+                # are code, not prose.
+                ops = [op for node in ast.walk(value)
+                       if isinstance(node, ast.Compare)
+                       for op in node.ops]
+                if all(isinstance(op, (ast.In, ast.NotIn)) for op in ops):
+                    names = [n for n in ast.walk(value)
+                             if isinstance(n, ast.Name)]
+                    others = [n for n in ast.walk(value)
+                              if isinstance(n, (ast.Constant, ast.Call,
+                                                ast.Attribute, ast.Subscript))]
+                    if len(text.split()) >= 3 and all(len(n.id) >= 3 for n in names) and not others:
+                        continue
             return True
         return True
     return False
@@ -228,7 +241,12 @@ def _repair_swallowed(source: str):
             restored = 0
             for segment in segments[1:]:
                 if _segment_is_code(segment):
-                    indent = " " * tok.start[1]
+                    # Restored code takes the indentation of the line
+                    # the comment trails, not the comment column, so
+                    # a trailing comment inside an indented block
+                    # repairs into that block.
+                    line_prefix = lines[tok.start[0] - 1][:tok.start[1]]
+                    indent = line_prefix[:len(line_prefix) - len(line_prefix.lstrip())]
                     stripped = segment.strip()
                     leading = segment[:len(segment) - len(segment.lstrip())]
                     rebuilt.append(
