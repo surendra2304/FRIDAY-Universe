@@ -177,3 +177,32 @@ def test_m16_reentrant_action_own_count():
                       request_id="req-outer", reason="ok", action=outer)
     assert result["executions"] == 1
     assert gate.executions == 2
+
+
+def test_m16_redacted_identity_cannot_authorize():
+    gate = ScopedRefusalGate(allowed_identities={"[redacted]"})
+    calls = []
+    result = gate.run(identity="SECRET", credential_marker="SECRET",
+                      request_id="req-b", reason="nope",
+                      action=lambda: calls.append(1))
+    assert result["status"] == "refused" and calls == []
+
+
+def test_m16_casefold_and_nfd_shadows_redacted_cleanly():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    result = gate.run(identity="agent-b", credential_marker="SECRET",
+                      request_id="req-s", reason="ßSECRET leaked",
+                      action=lambda: None)
+    assert result["reason"] == "ß[redacted] leaked"
+    result = gate.run(identity="agent-b", credential_marker="SECRET",
+                      request_id="req-n", reason="SE\u0301CRET leaked",
+                      action=lambda: None)
+    assert "CRET" not in result["reason"]
+
+
+def test_m16_reason_whitespace_replay_exactly_one():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    for reason in ("no", " no "):
+        gate.run(identity="agent-b", credential_marker=None,
+                 request_id="req-r", reason=reason, action=lambda: None)
+    assert len(gate.audit_events) == 1
