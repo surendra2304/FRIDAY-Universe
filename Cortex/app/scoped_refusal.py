@@ -67,7 +67,12 @@ class ScopedRefusalGate:
         marker = None
         if isinstance(credential_marker, str) and credential_marker:
             try:
-                marker = str.__str__(credential_marker)
+                raw_marker = str.__str__(credential_marker)
+                # Normalize the marker the same way values are cleaned:
+                # strip controls and padding so variants still match.
+                marker = "".join(
+                    ch for ch in raw_marker
+                    if unicodedata.category(ch)[0] != "C").strip() or None
             except Exception:
                 marker = None
 
@@ -77,17 +82,37 @@ class ScopedRefusalGate:
             value = "".join(ch for ch in value
                             if unicodedata.category(ch)[0] != "C")
             if marker:
-                value = value.replace(marker, "[redacted]")
+                # Match case/fullwidth shadows too: shadow maps
+                # fullwidth ASCII to ASCII (same length), casefolded.
+                shadow = "".join(
+                    chr(ord(ch) - 0xFEE0) if "\uff01" <= ch <= "\uff5e"
+                    else ch for ch in value).casefold()
+                needle = marker.casefold()
+                out, i = [], 0
+                while True:
+                    j = shadow.find(needle, i)
+                    if j < 0:
+                        out.append(value[i:])
+                        break
+                    out.append(value[i:j])
+                    out.append("[redacted]")
+                    i = j + len(needle)
+                value = "".join(out)
             return value
 
-        clean_identity = redact(_clean(identity))
-        clean_request = redact(_clean(request_id))
+        raw_identity = _clean(identity)
+        raw_request = _clean(request_id)
+        clean_identity = redact(raw_identity)
+        clean_request = redact(raw_request)
         raw_reason = reason if type(reason) is str else ""
         safe_reason = (redact(raw_reason.strip()) or "refused")[:MAX_REASON_CHARS]
         if (clean_identity is None or clean_request is None
                 or clean_identity not in self.__allowed):
+            # Correlation hashes the unredacted cleaned values, so
+            # distinct identities that redact alike stay distinct.
             correlation = hashlib.sha256(
-                json.dumps([clean_request, clean_identity, safe_reason],
+                json.dumps([raw_request, raw_identity,
+                            reason if type(reason) is str else ""],
                            ensure_ascii=True).encode()
             ).hexdigest()[:16]
             event = {
@@ -102,9 +127,9 @@ class ScopedRefusalGate:
                 self.__seen_correlations.add(correlation)
                 self.__audit_events.append(event)
                 if len(self.__audit_events) > MAX_AUDIT_EVENTS:
-                    evicted = self.__audit_events.pop(0)
-                    self.__seen_correlations.discard(
-                        evicted["correlation_id"])
+                    # Evict the event body only; the correlation hash
+                    # is retained so replay stays exactly-one.
+                    self.__audit_events.pop(0)
             return {
                 "status": "refused",
                 "error_type": "scoped_refusal",
@@ -114,6 +139,7 @@ class ScopedRefusalGate:
                 "executions": 0,
                 "audit_event": dict(event),
             }
+        own_base = self.__executions
         try:
             result = action()
         except BaseException as exc:
@@ -135,6 +161,7 @@ class ScopedRefusalGate:
             "status": "completed",
             "request_id": clean_request,
             "identity": clean_identity,
-            "executions": self.__executions,
+            # Own completion count, not inflated by reentrant runs.
+            "executions": own_base + 1,
             "result": result,
         }
