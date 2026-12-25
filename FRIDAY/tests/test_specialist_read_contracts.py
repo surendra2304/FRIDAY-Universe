@@ -942,3 +942,72 @@ async def test_sentinel_open_findings_contract_exact_timestamp_and_read_scope(mo
         assert "stored open finding(s)" not in reply
         if case in {"denied", "unavailable"}:
             assert f"HTTP {403 if case=='denied' else 503}" in reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", [
+    "ok", "empty", "partial_origin", "duplicate_hidden", "malformed_hidden",
+    "legacy", "wrong_storage", "contradictory_owner", "contradictory_health",
+    "missing_scope", "bool_count", "count_mismatch", "wrong_provenance", "outage",
+])
+async def test_cortex_registry_exact_process_local_evidence(monkeypatch, case):
+    private_marker = "SYNTHETIC_PRIVATE_POLICY_MUST_NOT_LEAK"
+    rows = [{"property_id": f"fixture-{i}", "name": f"Fixture {i}",
+             "target_environment": "production", "registry_source": "registered",
+             "allowed_domains": [private_marker], "allowed_operations": [private_marker],
+             "approval_policy": {"test": private_marker}, "rollback_policy": {}}
+            for i in range(6)]
+    data = {"evidence_scope": "registry_only", "registry_storage": "process_local",
+            "owner_identity_verified": False, "website_ownership_verified": False,
+            "live_health_verified": False, "total_properties": len(rows), "properties": rows}
+    if case == "empty":
+        data.update(properties=[], total_properties=0)
+    elif case == "partial_origin":
+        rows[-1]["registry_source"] = "unverified"
+    elif case == "duplicate_hidden":
+        rows[-1]["property_id"] = rows[0]["property_id"]
+    elif case == "malformed_hidden":
+        rows[-1]["name"] = ""
+    elif case == "legacy":
+        data = {"total_properties": len(rows), "properties": rows}
+    elif case == "wrong_storage":
+        data["registry_storage"] = "durable"
+    elif case == "contradictory_owner":
+        data["owner_identity_verified"] = True
+    elif case == "contradictory_health":
+        data["live_health_verified"] = True
+    elif case == "missing_scope":
+        del data["website_ownership_verified"]
+    elif case == "bool_count":
+        data["total_properties"] = True
+    elif case == "count_mismatch":
+        data["total_properties"] += 1
+    elif case == "wrong_provenance":
+        rows[0]["registry_source"] = "owner_verified"
+    calls = []
+    def handler(request):
+        calls.append((request.method, request.url.path, request.url.query))
+        assert request.headers["X-Friday-Api-Key"] == "fixture"
+        return httpx.Response(503) if case == "outage" else httpx.Response(200, json=data)
+    actual_client = httpx.AsyncClient
+    monkeypatch.setattr(readers.httpx, "AsyncClient", lambda *a, **kw:
+                        actual_client(*a, transport=httpx.MockTransport(handler), **kw))
+    result = await execute_discovered_read_plan(
+        SimpleNamespace(cortex_url="https://cortex.test", cortex_key="fixture"),
+        {"operations": [op("cortex.property_registry")]}, owner_read_authorized=True)
+    assert calls == [("GET", "/v1/friday/properties", b"")]
+    meta = result["metadata"]["agent_results"]["cortex.property_registry"]
+    assert meta["confirmed"] is (case in {"ok", "empty"})
+    assert meta["partial_evidence"] is (case == "partial_origin")
+    assert private_marker not in result["reply"]
+    if case in {"ok", "empty", "partial_origin"}:
+        assert "process-local registry" in result["reply"]
+        assert "not a durable or complete fleet inventory" in result["reply"]
+        assert "No new task was dispatched" in result["reply"]
+        assert "fixture-5" not in result["reply"]
+    if case == "partial_origin":
+        assert "unverified provenance" in result["reply"]
+    if case == "empty":
+        assert "returned 0 governed properties" in result["reply"]
+    if case == "outage":
+        assert "HTTP 503" in result["reply"]
