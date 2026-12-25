@@ -68,3 +68,11 @@ def test_m16_strict_reference_types_and_empty():
                                     reference_revision="rev1")["status"] == "unresolved"
     assert verify_against_reference([pair], {"f()": True},
                                     reference_revision=" ")["status"] == "unresolved"
+
+
+def test_m16_blank_call_unresolved():
+    pair = GoldenPair(file="t.py", test_name="test_x", function="f",
+                      call_source="", expected_source="5", expected=5,
+                      seg_lineno=1, seg_col=0, seg_end_lineno=1, seg_end_col=4)
+    out = verify_against_reference([pair], {"": 5}, reference_revision="rev1")
+    assert out["status"] == "unresolved"
