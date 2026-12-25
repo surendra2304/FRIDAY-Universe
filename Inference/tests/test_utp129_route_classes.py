@@ -75,3 +75,56 @@ def test_m16_deadline_and_missing():
     assert r["classes"]["a"]["deadline_missed_count"] == 1
     assert route_class_report(None)["status"] == "incomplete"
     assert route_class_report([])["status"] == "incomplete"
+
+
+def _row(**over):
+    row = {"request_id": "r1", "request_class": "a",
+           "selected_route": "x", "served_route": "x",
+           "fallback": False, "timeout": False,
+           "deadline_ms": 1000, "total_elapsed_ms": 55,
+           "hops": [{"name": "gateway", "elapsed_ms": 5},
+                    {"name": "provider", "elapsed_ms": 50}]}
+    row.update(over)
+    return row
+
+
+def test_m16_hop_names_cleaned_surrogate_oversize():
+    for name in ["gate\ud800way", "g" * 1000000, "gate\x00way"]:
+        out = route_class_report(
+            [_row(hops=[{"name": name, "elapsed_ms": 5},
+                        {"name": "provider", "elapsed_ms": 50}])],
+            mandatory_hops=["gateway", "provider"])
+        assert out["status"] == "incomplete"
+        assert name not in str(out)
+
+
+def test_m16_hostile_hop_mapping_no_secret_echo():
+    from collections.abc import Mapping
+    class Hostile(Mapping):
+        def __getitem__(self, key):
+            raise RuntimeError("secret-text")
+        def __iter__(self):
+            raise RuntimeError("secret-text")
+        def __len__(self):
+            return 1
+        def items(self):
+            raise RuntimeError("secret-text")
+    out = route_class_report([_row(hops=[Hostile()])],
+                             mandatory_hops=["gateway"])
+    assert out["status"] == "incomplete"
+    assert "secret-text" not in str(out)
+
+
+def test_m16_contradictory_receipts_incomplete():
+    cases = [
+        _row(timeout=True),  # timeout but deadline met / elapsed 55
+        _row(fallback=True),  # fallback but served == selected
+        _row(deadline_met=False),  # elapsed 55 <= deadline 1000
+        _row(total_elapsed_ms=10),  # hop sum 55 > total 10
+    ]
+    for row in cases:
+        out = route_class_report([row],
+                                 mandatory_hops=["gateway", "provider"])
+        assert out["status"] == "incomplete", row
+        assert any(r.startswith("contradictory_")
+                   for r in out["incomplete_reasons"]), out
