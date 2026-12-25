@@ -65,5 +65,36 @@ def test_invalid_ambiguous_source_fails_honestly():
         assert result.error
 
 
-def test_m16_real():
-    assert True
+def test_m16_apostrophe_in_comment_repairable():
+    corrupted = "# don't break\\nx = 1\\ny = 2\n"
+    result = repair_source_newlines(corrupted)
+    assert result.status == "repaired"
+    namespace = {}
+    exec(result.source, namespace)
+    assert namespace["x"] == 1 and namespace["y"] == 2
+
+
+def test_m16_literal_newline_in_comment_not_promoted_to_code():
+    corrupted = "# note \\n x = 99\ny = 1\\nz = 2\n"
+    result = repair_source_newlines(corrupted)
+    assert result.status == "repaired"
+    namespace = {}
+    exec(result.source, namespace)
+    assert "x" not in namespace
+    assert namespace["y"] == 1 and namespace["z"] == 2
+
+
+def test_m16_whole_file_comment_assignments_recovered():
+    corrupted = "# header\\nx = 1\\ny = 2\n"
+    result = repair_source_newlines(corrupted)
+    assert result.status == "repaired"
+    namespace = {}
+    exec(result.source, namespace)
+    assert namespace["x"] == 1 and namespace["y"] == 2
+
+
+def test_m16_lone_surrogate_typed_failure():
+    result = repair_source_newlines("x = '\ud800'\\ny = 2\n")
+    assert result.status == "failed"
+    assert result.parsed is False
+    assert result.error
