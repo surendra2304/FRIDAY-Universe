@@ -96,3 +96,8 @@ def test_m16_padded_provenance_invalid():
 def test_m16_exact_numeric():
     report = interval_coverage_report(RECORDS, interval_level_pct=True)
     assert report["status"] == "invalid_request"
+
+
+def test_m16_exact_records_list():
+    report = interval_coverage_report(tuple(RECORDS))
+    assert report["status"] == "invalid_request"
