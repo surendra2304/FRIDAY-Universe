@@ -31,6 +31,8 @@ class FreshnessStore:
 
     @staticmethod
     def _parse_ts(value: str) -> datetime:
+        if type(value) is not str:
+            raise ValueError("state invalid")
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
@@ -55,7 +57,7 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if any(re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._-]e[ ._-]c[ ._-]r[ ._-]e[ ._-]t)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
+        if any(re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
             raise ValueError("fields invalid")
         source,observed_at,revision,attempted_at=[v.strip() for v in (source,observed_at,revision,attempted_at)]
         observed_dt = self._parse_ts(observed_at)
@@ -106,7 +108,7 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
-        if re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._-]e[ ._-]c[ ._-]r[ ._-]e[ ._-]t)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
+        if re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
         consumer,delivered_at=consumer.strip(),delivered_at.strip()
         delivered_dt = self._parse_ts(delivered_at)
@@ -114,6 +116,8 @@ class FreshnessStore:
             raise ValueError("delivered_at before persisted_at")
         if self._last_delivered_at is not None and delivered_dt < self._parse_ts(self._last_delivered_at):
             raise ValueError("delivered_at would regress")
+        if self._last_attempted_at is not None and delivered_dt < self._parse_ts(self._last_attempted_at):
+            raise ValueError("delivered_at before attempted_at")
         if self._current is None:
             self._last_delivered_at = delivered_at
             return {
@@ -145,7 +149,7 @@ class FreshnessStore:
             if not isinstance(self._current, dict) or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
                 raise ValueError("state invalid")
             for v in (self._current["source"], self._current["authoring_revision"]):
-                if type(v) is not str or v != v.strip() or not v or len(v) > 512 or ":" in v or re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._-]e[ ._-]c[ ._-]r[ ._-]e[ ._-]t)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+                if type(v) is not str or v != v.strip() or not v or len(v) > 512 or ":" in v or re.search(r"(secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
                     raise ValueError("state invalid")
             observed_dt = self._parse_ts(self._current["source_observed_at"])
             persisted_dt = self._parse_ts(self._last_persisted_at)
@@ -163,6 +167,10 @@ class FreshnessStore:
                 if v is not None:
                     _dts[_k] = self._parse_ts(v)
             if "d" in _dts and "a" in _dts and _dts["d"] < _dts["a"]:
+                raise ValueError("state invalid")
+            if "p" in _dts and "d" in _dts and _dts["d"] < _dts["p"]:
+                raise ValueError("state invalid")
+            if "p" in _dts and "a" in _dts and _dts["a"] < _dts["p"]:
                 raise ValueError("state invalid")
         return {
             "record": dict(self._current) if self._current else None,
