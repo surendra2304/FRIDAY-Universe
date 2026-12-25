@@ -39,10 +39,9 @@ def _valid_id(value) -> str:
 def _id_list(values, name) -> list[str]:
     if values is None or isinstance(values, (str, bytes)):
         raise ValueError(f"{name} must be a collection of ids")
-    try:
-        items = list(values)
-    except TypeError:
-        raise ValueError(f"{name} must be a collection of ids")
+    if type(values) not in (list, tuple, set, frozenset) or len(values) > 10000:
+        raise ValueError(f"{name} must be a bounded collection of ids")
+    items = list(values)
     result = []
     for item in items:
         cleaned = _valid_id(item)
@@ -62,18 +61,15 @@ def verify_scheduler_and_scoring(
     expected = _id_list(expected_window_ids, "expected_window_ids")
     if not expected:
         raise ValueError("expected_window_ids must not be empty")
-    if type(evidence_class) is not str or not evidence_class.strip() or evidence_class != evidence_class.strip() or len(evidence_class) > 512:
+    if evidence_class not in ("synthetic", "live", "demo", "recorded"):
         raise ValueError("evidence_class invalid")
     try:
         evidence_class.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError("evidence_class invalid") from None
-    if receipts is None or isinstance(receipts, (str, bytes)):
-        raise ValueError("receipts must be a collection")
-    try:
-        receipt_list = list(receipts)
-    except TypeError:
-        raise ValueError("receipts must be a collection")
+    if type(receipts) not in (list, tuple) or len(receipts) > 10000:
+        raise ValueError("receipts must be a bounded collection")
+    receipt_list = list(receipts)
     if type(outcomes) is not dict:
         raise ValueError("outcomes must be a mapping")
     clean_outcomes = {}
@@ -81,7 +77,7 @@ def verify_scheduler_and_scoring(
         if _valid_id(key) in clean_outcomes:
             raise ValueError("duplicate outcome key")
         cleaned = _valid_id(key)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if type(value) not in (int, float):
             raise ValueError("outcomes must be finite numbers")
         try:
             finite = math.isfinite(float(value))
@@ -93,14 +89,14 @@ def verify_scheduler_and_scoring(
     scored = set(_id_list(scored_forecast_ids, "scored_forecast_ids"))
     by_window: dict[str, tuple[str, ...]] = {}
     for receipt in receipt_list:
-        if not isinstance(receipt, WindowReceipt):
+        if type(receipt) is not WindowReceipt:
             raise ValueError("receipts must be WindowReceipt records")
         window_id = _valid_id(receipt.window_id)
         forecast_ids = tuple(_id_list(receipt.forecast_ids, "forecast_ids"))
         if window_id not in expected:
             raise ValueError("unexpected window receipt")
         if window_id in by_window and by_window[window_id] != forecast_ids:
-            raise ValueError(f"conflicting receipts for window {window_id!r}")
+            raise ValueError("conflicting receipts for window")
         by_window[window_id] = forecast_ids
     present = [w for w in expected if by_window.get(w)]
     missing = [w for w in expected if not by_window.get(w)]
