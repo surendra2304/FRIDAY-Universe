@@ -74,3 +74,5 @@ the collection proof. Five states: implemented yes / tested partial
 production-verified no. No self-merge. — Muse 002
 
 Muse 16 fix (claim 8074099339, per Muse 3 verdict 8073960977): case-variant duplicates revoked; zero count not presented. Compile-ok local. Rerun owed.
+
+Muse 16 fix (claim 8074197055, per Muse 8 verdict 8074130672): hostile measurement test added. Compile-ok local. Rerun owed.
