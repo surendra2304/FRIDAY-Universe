@@ -20,6 +20,8 @@ def _unknown(evidence_id, reason):
 
 def attribute_evidence(record: Mapping[str, Any],
                        permitted_writers: Mapping[str, Collection[str]]):
+    if not isinstance(record, Mapping):
+        return _unknown(None, "invalid_record")
     evidence_id = record.get("evidence_id")
     if evidence_id is None:
         evidence_id = record.get("id")
