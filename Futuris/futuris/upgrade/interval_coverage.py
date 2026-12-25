@@ -24,7 +24,7 @@ _MAX_ABS = 1e308
 
 
 def _finite_real(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, Fraction)):
+    if type(value) not in (int, float, Decimal, Fraction):
         return None
     try:
         number = float(value)
