@@ -155,3 +155,15 @@ def test_m16_junk_params_no_winner():
     assert out.decision != "winner"
     out2 = fw.sequential_test("t", [], alpha=0.9)
     assert out2.decision != "winner"
+
+
+def test_m16_hostile_and_duplicate_variants():
+    import pytest
+    fw = ABTestFramework()
+    class Hostile(dict):
+        def get(self, *a, **k):
+            raise RuntimeError("secret")
+    out = fw.calculate_significance(Hostile(), {"conversions": 1, "visitors": 100})
+    assert out.decision == "invalid_input"
+    with pytest.raises(ValueError):
+        ABExperimentFramework().create_experiment("x", variants=[{"name": "treatment", "allocation": 0.5}, {"name": "treatment", "allocation": 0.5}])
