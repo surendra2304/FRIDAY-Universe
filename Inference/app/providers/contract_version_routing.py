@@ -22,7 +22,13 @@ class ProviderDown(Exception):
 
 
 def _nonblank(value: Any) -> bool:
-    return isinstance(value, str) and bool(value.strip())
+    if type(value) is not str or not value.strip() or len(value) > 4096:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 class Contract:
@@ -32,14 +38,10 @@ class Contract:
                  required_fields: Sequence[str]) -> None:
         self.contract_id = contract_id
         self.display_name = display_name
-        if isinstance(required_fields, (str, bytes)) \
-                or required_fields is None:
-            self.required_fields = ()
+        if isinstance(required_fields, (list, tuple)):
+            self.required_fields = tuple(required_fields)[:100]
         else:
-            try:
-                self.required_fields = tuple(required_fields)
-            except TypeError:
-                self.required_fields = ()
+            self.required_fields = ()
 
     def is_valid(self) -> bool:
         return _nonblank(self.contract_id) \
@@ -48,8 +50,8 @@ class Contract:
             and all(_nonblank(field) for field in self.required_fields)
 
     def validates(self, payload: Any) -> bool:
-        return isinstance(payload, Mapping) and all(
-            isinstance(payload.get(field), str) and payload[field].strip()
+        return type(payload) is dict and all(
+            _nonblank(payload.get(field))
             for field in self.required_fields)
 
 
@@ -79,6 +81,8 @@ def route_with_contract(
 ) -> dict:
     """Route in preference order; only requested-contract replies complete."""
     contract_id = getattr(contract, "contract_id", None)
+    if type(contract_id) is str:
+        contract_id = contract_id.strip()
 
     def invalid() -> dict:
         return {"status": "invalid_request", "complete": False,
@@ -88,23 +92,26 @@ def route_with_contract(
 
     if not _nonblank(prompt) or not isinstance(contract, Contract) \
             or not contract.is_valid() \
-            or not isinstance(cache, dict) \
+            or type(cache) is not dict \
             or isinstance(providers, (str, bytes)) or providers is None:
         return invalid()
-    try:
-        provider_list = list(providers)
-    except TypeError:
+    if not isinstance(providers, (list, tuple)):
         return invalid()
+    provider_list = list(providers)[:100]
     if not provider_list or not all(
             isinstance(p, FakeProvider) and _nonblank(p.model_id)
             for p in provider_list):
         return invalid()
 
+    # snapshot identity so mutation during complete() cannot rewrite it
+    _cid = contract.contract_id.strip()
+    _dname = contract.display_name.strip()
     attempted: list[str] = []
     saw_mismatch = False
     saw_error = False
     for provider in provider_list:
-        attempted.append(provider.model_id)
+        _mid = provider.model_id.strip()
+        attempted.append(_mid)
         try:
             payload = provider.complete(prompt)
         except ProviderDown:
@@ -117,26 +124,26 @@ def route_with_contract(
             # still validate against the requested contract.
             saw_mismatch = True
             continue
-        cache[contract.contract_id] = {
-            "contract_id": contract.contract_id,
-            "display_name": contract.display_name,
-            "provider": provider.model_id,
+        cache[_cid] = {
+            "contract_id": _cid,
+            "display_name": _dname,
+            "provider": _mid,
             "payload": copy.deepcopy(payload),
         }
         return {"status": "completed", "complete": True,
-                "contract_id": contract.contract_id,
-                "provider": provider.model_id,
+                "contract_id": _cid,
+                "provider": _mid,
                 "attempted": attempted,
                 "payload": copy.deepcopy(payload)}
     if saw_mismatch:
         return {"status": "contract_mismatch", "complete": False,
-                "contract_id": contract.contract_id, "provider": None,
+                "contract_id": _cid, "provider": None,
                 "attempted": attempted,
                 "reason": "reply_valid_only_under_other_contract"}
     if saw_error:
         return {"status": "provider_error", "complete": False,
-                "contract_id": contract.contract_id, "provider": None,
+                "contract_id": _cid, "provider": None,
                 "attempted": attempted}
     return {"status": "missing_fallback", "complete": False,
-            "contract_id": contract.contract_id, "provider": None,
+            "contract_id": _cid, "provider": None,
             "attempted": attempted}
