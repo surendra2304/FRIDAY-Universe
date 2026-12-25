@@ -1170,6 +1170,7 @@ jobs:
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-inference-ci/bin/python -m pytest -q tests/test_mesh_peers_gateway.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
