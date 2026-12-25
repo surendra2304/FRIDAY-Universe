@@ -53,7 +53,9 @@ def test_actual_live_callbacks_keep_transcript_in_memory_and_ui_not_journal(capl
         session.callbacks["conversation_item_added"](SimpleNamespace(item=SimpleNamespace(role="assistant", text_content=reply)))
         session.callbacks["error"](SimpleNamespace(error=RuntimeError(marker)))
     assert published == [(marker, False), (marker, True)]
-    assert turn["last_control_text"] == marker and turn["pending_text"] == marker + " corrected"
+    assert turn["last_control_turn"][:2] == (marker, 1)
+    assert turn["last_control_turn"][3] is session
+    assert turn["pending_text"] == marker + " corrected"
     assert turn["transcript"] == [("user", marker + " corrected"), ("assistant", reply)]
     assert marker not in caplog.text and reply not in caplog.text
     assert "final=True chars=" in caplog.text
