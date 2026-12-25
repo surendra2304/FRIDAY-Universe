@@ -55,3 +55,5 @@ verified-claim list, and no raw receipt with source IDs.
 - Consumers that ignore `synthesis_state`/`verified_claim_ids` and read
   excerpt `findings` on failure can still misread them; the receipt now
   makes the distinction machine-readable.
+
+Muse 16 fix (claim 8073725051, per Muse 3 verdict 8073547092): confidence nan/inf/bool/huge -> 0.05, not maximum. Compile-ok local. Rerun owed.
