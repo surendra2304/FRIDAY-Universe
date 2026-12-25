@@ -86,3 +86,9 @@ def test_emergency_stop_recorded_and_withholds_auto_approve():
     assert r.status == "pending_prompt" and r.emergency_stop is True
     assert r.executions == 0 and runs == [] and len(prompts) == 1
     assert prompts[0]["emergency_stop"] is True
+
+
+def test_m16_blank_action_id():
+    from sentinel.gatekeeper.approval_binding import ApprovalBindingGate,ProposedAction
+    g=ApprovalBindingGate(executor=lambda a:None,prompt_sink=lambda d:None)
+    assert g.submit(ProposedAction(action_id=" ",action="read",target="x")).executions==0
