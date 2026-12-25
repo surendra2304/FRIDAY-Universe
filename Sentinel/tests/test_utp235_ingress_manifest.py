@@ -56,3 +56,10 @@ def test_m16_surrogate_route_not_echoed():
 def test_m16_oversize_route_not_echoed():
     r = compare_ingress(authorized_routes=["a"], declared=[{"route": "x" * 100000, "exposure": "private"}])
     assert "x" * 1000 not in str(r)
+
+
+def test_m16_exact_str_route_required():
+    class Hostile(str):
+        pass
+    r = compare_ingress(authorized_routes=["a"], declared=[{"route": Hostile("a"), "exposure": "private"}])
+    assert "a" not in r["matching"]
