@@ -21,6 +21,18 @@ MIN_TRAINING = 3
 
 def compare(*, training: list, holdout: list, units: str = "follow-ups/day") -> dict:
     """Score model vs last-observation baseline on the same holdout."""
+    units_clean = units.strip() if isinstance(units, str) and units.strip() else None
+    try:
+        units_clean.encode("utf-8") if units_clean else None
+    except UnicodeEncodeError:
+        units_clean = None
+    if units_clean is None or not isinstance(training, (list, tuple)) or not isinstance(holdout, (list, tuple)):
+        return {"status": "invalid_request", "abstained": True,
+                "training_count": len(training) if isinstance(training, (list, tuple)) else 0,
+                "holdout_count": len(holdout) if isinstance(holdout, (list, tuple)) else 0,
+                "units": units_clean, "skill_claimed": False}
+    units = units_clean
+    training, holdout = list(training), list(holdout)
     if len(training) < MIN_TRAINING or not holdout:
         return {
             "status": "insufficient_history",
@@ -31,7 +43,12 @@ def compare(*, training: list, holdout: list, units: str = "follow-ups/day") -> 
             "skill_claimed": False,
         }
     def _valid(v):
-        return not isinstance(v,bool) and isinstance(v,(int,float)) and v>=0 and math.isfinite(float(v))
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+            return False
+        try:
+            return math.isfinite(float(v)) and float(v) <= 1e15
+        except OverflowError:
+            return False
     if not all(_valid(v) for v in training + holdout):
         return {
             "status": "invalid_series",
@@ -41,12 +58,16 @@ def compare(*, training: list, holdout: list, units: str = "follow-ups/day") -> 
             "units": units,
             "skill_claimed": False,
         }
-    model_forecast = sum(training) / len(training)
-    baseline_forecast = training[-1]
+    model_forecast = math.fsum(v / len(training) for v in training)
+    baseline_forecast = float(training[-1])
     n = len(holdout)
-    model_mae = sum(abs(model_forecast - v) for v in holdout) / n
-    baseline_mae = sum(abs(baseline_forecast - v) for v in holdout) / n
-    beats = model_mae < baseline_mae
+    model_mae = math.fsum(abs(model_forecast - float(v)) / n for v in holdout)
+    baseline_mae = math.fsum(abs(baseline_forecast - float(v)) / n for v in holdout)
+    if not all(math.isfinite(x) for x in (model_forecast, model_mae, baseline_mae)):
+        return {"status": "invalid_series", "abstained": True,
+                "training_count": len(training), "holdout_count": n,
+                "units": units, "skill_claimed": False}
+    beats = model_mae < baseline_mae and n >= 3
     return {
         "status": "compared",
         "abstained": False,
