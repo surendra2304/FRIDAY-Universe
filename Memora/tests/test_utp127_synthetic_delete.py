@@ -8,7 +8,7 @@ This does not validate any real data deletion.
 
 import copy
 
-from core.memory.synthetic_delete import SyntheticMemoryStore
+from core.memory.synthetic_delete import SyntheticMemoryStore, delete_selected_synthetic
 
 
 def _store():
@@ -117,3 +117,9 @@ def test_absent_selected_is_idempotent_no_op():
     assert evidence.already_absent is True
     assert evidence.deleted_ids == ()
     assert store.snapshot() == before
+
+
+def test_padded_parent_deleted():
+    store = {"sel": {"synthetic": True}, "child": {"synthetic": True, "parent_id": " sel "}}
+    out = delete_selected_synthetic(store, "sel")
+    assert out.deleted_ids == ("child", "sel")
