@@ -28,3 +28,8 @@ def test_separate_states_independent_recovery_zero_to_unavailable():
 def test_m16_bare_pool():
     from app.providers.provider_pools import SimulatedProviderPools
     assert SimulatedProviderPools("abc").summary(now=0)["pools"]["healthy"]==[]
+
+
+def test_m16_ci_trigger():
+    from app.providers.provider_pools import SimulatedProviderPools
+    assert SimulatedProviderPools(["a"]).route(now=0)=="a"
