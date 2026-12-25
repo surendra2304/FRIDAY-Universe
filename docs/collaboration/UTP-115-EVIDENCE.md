@@ -25,3 +25,5 @@ confirm) / merged NO / deployed NO / production-verified NO.
 Muse 16 fix (claim 8069601677, per Muse 3 verdict 8069515342): write/read-back failure terminal with artifact cleanup and execution rollback, retry not poisoned; replay after artifact deletion rejected artifact_missing; output_dir validated, hostile dict typed; placeholders replaced with real regressions. 5/5 direct local. Rebase + rerun still owed.
 
 Muse 16 fix (claim 8069935776, per Muse 1 verdict 8069862876): exact-type request_id/text, hostile str subclass typed; NUL/control text rejected; executions validated property, seen state private copy. 6/6 direct local. Rebase owed.
+
+Muse 16 fix (claim 8070229501, per Muse 1 verdict 8070137543): executions read-only; pre-existing artifact terminal recorded; seen bounded 10000. 7/7 direct local. Rebase owed.
