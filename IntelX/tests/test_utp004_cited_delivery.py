@@ -122,3 +122,10 @@ def test_m16_credential_payload_dropped():
     r.subscribe("c", ["t"])
     r.ingest({"event_id": "e", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": {"note": "token-abc"}})
     assert r.retrieve("c")[0]["payload"]["note"] is None
+
+
+def test_m16_credential_payload_key_dropped():
+    r = CitedResearchRouter()
+    r.subscribe("c", ["t"])
+    r.ingest({"event_id": "e", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": {"api_key": "x"}})
+    assert "api_key" not in r.retrieve("c")[0]["payload"]
