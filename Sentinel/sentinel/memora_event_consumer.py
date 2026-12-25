@@ -35,6 +35,12 @@ _SECURITY_CATEGORIES = {
 class MemoraDeliveryError(RuntimeError):
     """Raised when a Memora step fails so the event remains replayable."""
 
+class MemoraTerminalWriteRejection(MemoraDeliveryError):
+    """A terminal validation/policy rejection requiring operator review."""
+
+    def __init__(self) -> None:
+        super().__init__("Memora rejected the advisory write (HTTP 422); cursor preserved")
+
 
 def _successful(result: Any) -> bool:
     return (
@@ -156,8 +162,25 @@ class MemoraEventConsumer:
         self.client = client
         self.consumer_id = consumer_id
         self.limit = limit
+        # Process-local hold; not a durable dead-letter or consumed receipt.
+        # A new process may encounter this same unacknowledged event once.
+        self.terminal_write_rejected = False
+
+    def _check_write_rejection(self, receipt: Any) -> None:
+        # Do not inspect the rejected content, relax the receiving policy,
+        # acknowledge a failed write or automatically retry a validation error.
+        if (
+            isinstance(receipt, dict)
+            and receipt.get("status") == "error"
+            and type(receipt.get("http_status")) is int
+            and receipt["http_status"] == 422
+        ):
+            self.terminal_write_rejected = True
+            raise MemoraTerminalWriteRejection()
 
     def consume_once(self) -> dict[str, int | bool]:
+        if self.terminal_write_rejected:
+            raise MemoraTerminalWriteRejection()
         cursor = self.client.read_event_cursor("sentinel", consumer_id=self.consumer_id)
         if not _successful(cursor) or not isinstance(cursor.get("after_id"), int):
             raise MemoraDeliveryError("Unable to read Sentinel's Memora event cursor")
@@ -185,6 +208,7 @@ class MemoraEventConsumer:
                 receipt = self.client.record_futuris_forecast_advisory(
                     event["event_id"], forecast=forecast
                 )
+                self._check_write_rejection(receipt)
                 expected_key = self.client.futuris_forecast_idempotency_key(event["event_id"])
                 if not _successful(receipt) or receipt.get("idempotency_key") != expected_key:
                     raise MemoraDeliveryError("Memora did not confirm the Futuris forecast advisory write")
@@ -214,6 +238,7 @@ class MemoraEventConsumer:
                         [{"url": payload.get("source_url")}]
                     ),
                 )
+                self._check_write_rejection(persisted)
                 expected_key = self.client.intelx_notice_idempotency_key(event["event_id"])
                 if not _successful(persisted) or persisted.get("idempotency_key") != expected_key:
                     raise MemoraDeliveryError(
@@ -259,6 +284,11 @@ async def run_memora_event_consumer(
                 continue
         except asyncio.CancelledError:
             raise
+        except MemoraTerminalWriteRejection:
+            # Stop the local poller until operator review. Never advance the
+            # shared cursor or present this as saved, even for an HTTP 422.
+            logger.error("Memora advisory consumer paused after terminal write rejection (HTTP 422); cursor preserved; operator review required")
+            return
         except Exception as exc:
             logger.warning("Memora event consumer will retry (%s)", type(exc).__name__)
         await asyncio.sleep(poll_interval_seconds)

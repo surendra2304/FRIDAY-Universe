@@ -50,14 +50,16 @@ class MemoraClient:
                 result = json.loads(body.decode("utf-8")) if body else {}
                 if response.status < 200 or response.status >= 300:
                     self.last_error = f"Memora HTTP {response.status}"
-                    return {"status": "error", "cloud": False, "error": self.last_error}
+                    return {"status": "error", "cloud": False, "error": self.last_error,
+                            "http_status": response.status}
                 self.last_error = None
                 if isinstance(result, dict):
                     result.setdefault("cloud", True)
                 return result
         except urllib.error.HTTPError as exc:
             self.last_error = f"Memora HTTP {exc.code}"
-            return {"status": "error", "cloud": False, "error": self.last_error}
+            return {"status": "error", "cloud": False, "error": self.last_error,
+                    "http_status": exc.code}
         except Exception as exc:
             self.last_error = type(exc).__name__
             return {"status": "error", "cloud": False, "error": self.last_error}
@@ -86,7 +88,8 @@ class MemoraClient:
                 )
                 if response.status_code < 200 or response.status_code >= 300:
                     self.last_error = f"Memora HTTP {response.status_code}"
-                    return {"status": "error", "cloud": False, "error": self.last_error}
+                    return {"status": "error", "cloud": False, "error": self.last_error,
+                            "http_status": response.status_code}
                 result = response.json() if response.content else {}
                 self.last_error = None
                 if isinstance(result, dict):
@@ -94,7 +97,8 @@ class MemoraClient:
                 return result
         except httpx.HTTPStatusError as exc:
             self.last_error = f"Memora HTTP {exc.response.status_code}"
-            return {"status": "error", "cloud": False, "error": self.last_error}
+            return {"status": "error", "cloud": False, "error": self.last_error,
+                    "http_status": exc.response.status_code}
         except Exception as exc:
             self.last_error = type(exc).__name__
             return {"status": "error", "cloud": False, "error": self.last_error}

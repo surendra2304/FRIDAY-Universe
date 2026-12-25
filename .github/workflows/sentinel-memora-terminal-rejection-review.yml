@@ -1,0 +1,37 @@
+name: Sentinel Memora terminal rejection review
+on:
+  push:
+    branches: [dot/sentinel-memora-terminal-rejection-20261225]
+permissions:
+  contents: read
+jobs:
+  sentinel-terminal-rejection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact scoped source and parent
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e1f1673cd8b5f3ac774b22606bc6875c61ab660"
+          test "$(git hash-object Sentinel/sentinel/memora_cloud_fallback.py)" = "5c571bd621d08b94586fb07bbd7c57a414aa8078"
+          test "$(git hash-object Sentinel/sentinel/memora_event_consumer.py)" = "b4082a38100bae52d2b85737a3fc85cddb3edcce"
+          test "$(git hash-object Sentinel/tests/unit/test_memora_event_consumer.py)" = "4371fa30fdac2d08202741b7f9f6c78156f4fc2d"
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 4
+          git diff --exit-code HEAD^ HEAD -- FRIDAY Forge Cortex Futuris IntelX Memora Stratex VyralX Inference
+      - name: Install native test dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Exercise actual caller, terminal hold and transient recovery without network
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/unit/test_memora_event_consumer.py

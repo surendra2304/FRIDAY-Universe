@@ -349,3 +349,60 @@ async def test_lifespan_starts_and_stops_enabled_consumer(monkeypatch):
         assert not stopped.is_set()
 
     assert stopped.is_set()
+
+
+@pytest.mark.parametrize("factory", [_notice, _futuris_forecast])
+def test_terminal_422_advisory_write_quarantines_consumer_without_ack(factory, caplog):
+    from sentinel.memora_event_consumer import (
+        MemoraTerminalWriteRejection,
+        run_memora_event_consumer,
+    )
+
+    class RejectedMemora(FakeMemora):
+        def record_intelx_security_notice(self, event_id, **kwargs):
+            self.calls.append(("persist", event_id))
+            return {"status": "error", "cloud": False, "http_status": 422,
+                    "error": "PRIVATE_REJECTED_DATA_MUST_NOT_BE_LOGGED"}
+
+        def record_futuris_forecast_advisory(self, event_id, *, forecast):
+            self.calls.append(("persist_futuris", event_id))
+            return {"status": "error", "cloud": False, "http_status": 422,
+                    "error": "PRIVATE_REJECTED_DATA_MUST_NOT_BE_LOGGED"}
+
+    event = factory("intelx-fixture-terminal" if factory is _notice else "futuris-fixture-terminal")
+    client = RejectedMemora([event])
+    consumer = MemoraEventConsumer(client)
+    asyncio.run(asyncio.wait_for(run_memora_event_consumer(consumer, 1800), timeout=2))
+    assert consumer.terminal_write_rejected is True
+    assert client.cursor == 0 and client.records == {}
+    assert [call[0] for call in client.calls] == [
+        "cursor", "poll", "persist" if factory is _notice else "persist_futuris",
+    ]
+    for _ in range(3):
+        with pytest.raises(MemoraTerminalWriteRejection):
+            consumer.consume_once()
+    assert len(client.calls) == 3
+    assert "operator review required" in caplog.text
+    assert "PRIVATE_REJECTED_DATA_MUST_NOT_BE_LOGGED" not in caplog.text
+
+
+def test_http_422_is_preserved_without_reading_response_body(monkeypatch):
+    import urllib.error
+
+    class UnreadableBody:
+        def read(self, *_args):
+            raise AssertionError("rejected body must not be consumed")
+
+        def close(self):
+            pass
+
+    def rejected(*_args, **_kwargs):
+        raise urllib.error.HTTPError("http://fixture.invalid", 422, "private rejection", {}, UnreadableBody())
+
+    monkeypatch.setattr("urllib.request.urlopen", rejected)
+    client = MemoraClient(base_url="http://fixture.invalid", api_key="fixture-not-production")
+    receipt = client.record_intelx_security_notice(
+        "intelx-test-terminal", headline="fixture", summary="fixture",
+        published_at="2026-12-25T00:00:00Z", relevance={}, topics=[], sources=[],
+    )
+    assert receipt == {"status": "error", "cloud": False, "error": "Memora HTTP 422", "http_status": 422}
