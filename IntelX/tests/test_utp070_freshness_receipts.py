@@ -145,3 +145,14 @@ def test_m16_delivered_before_persisted_rejected():
     store._last_delivered_at = "2026-12-24T05:30:00Z"
     with pytest.raises(ValueError):
         store.freshness()
+
+
+def test_m16_attempted_before_persisted_rejected():
+    import pytest
+    store = FreshnessStore()
+    store._current = {"source": "src", "source_observed_at": "2026-12-24T05:00:00Z",
+                      "authoring_revision": "r"}
+    store._last_persisted_at = "2026-12-24T06:00:00Z"
+    store._last_attempted_at = "2026-12-24T05:30:00Z"
+    with pytest.raises(ValueError):
+        store.freshness()
