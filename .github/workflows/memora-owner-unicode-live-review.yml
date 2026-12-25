@@ -23,13 +23,15 @@ jobs:
           test "$(git rev-parse 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
           test "$(git hash-object Memora/core/memory/owner_lexical_search.py)" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
           test "$(git hash-object Memora/tests/test_owner_unicode_live_preimage.py)" = "a7847091127e76c0aff397891383f3d4fc24845c"
+          test "$(git hash-object Memora/tests/test_owner_lifecycle_live_preimage.py)" = "fca459bc1a2bd3a7976b3c3612f8758eb93a0b0e"
+          test "$(git hash-object Memora/core/memory/pipeline/write_service.py)" = "1dd49c2b8528f29dbe6bd9d8c6cdd46cd75bc3b4"
           test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
           test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "24fa7b7fcf337cf26818693e6c5d97088afad54f"
           test "$(git hash-object Memora/core/memory/search_service.py)" = "6825438cf61bde234347dd4b30d92c3a0a8876c2"
           test "$(git hash-object Memora/core/policy/engine.py)" = "cd261b565f66909ce0fc32ef6ae53bac8e489b2a"
           test "$(git hash-object Memora/core/memory/pipeline/poison_detector.py)" = "35b80c5be39cb0e4183613ba7f393129ccd1ea82"
           test "$(git hash-object Memora/core/memory/bm25.py)" = "ddeaa0688c7f7873e19cdbef67765ff5f9677983"
-          diff -u <(printf '%s\n' '.github/workflows/memora-owner-unicode-live-review.yml' 'Memora/core/memory/owner_lexical_search.py' 'Memora/tests/test_owner_unicode_live_preimage.py') <(git diff --name-only 4108567cfa9aeafd9cab55c1bab14427e08026f0 HEAD | sort)
+          diff -u <(printf '%s\n' '.github/workflows/memora-owner-unicode-live-review.yml' 'Memora/core/memory/owner_lexical_search.py' 'Memora/tests/test_owner_lifecycle_live_preimage.py' 'Memora/tests/test_owner_unicode_live_preimage.py') <(git diff --name-only 4108567cfa9aeafd9cab55c1bab14427e08026f0 HEAD | sort)
           python - <<'PY'
           import ast, hashlib, pathlib, subprocess, unicodedata
           producer = pathlib.Path("Memora/core/memory/owner_lexical_search.py").read_bytes()
@@ -51,14 +53,16 @@ jobs:
         run: |
           python -m venv .venv-proof
           .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
-      - name: Reproduce actual mounted Unicode false match on live preimage
+      - name: Exact live preimage reproduces Unicode mismatch and outdated quarantine assertion
         working-directory: Memora
         shell: bash
         run: |
           set -euo pipefail
           file=core/memory/owner_lexical_search.py
+          legacy=tests/test_owner_lifecycle_live_preimage.py
           cp "$file" "$RUNNER_TEMP/owner-lexical-forward.py"
-          trap 'cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"' EXIT
+          cp "$legacy" "$RUNNER_TEMP/owner-lifecycle-corrected.py"
+          trap 'cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"; cp "$RUNNER_TEMP/owner-lifecycle-corrected.py" "$legacy"' EXIT
           git show 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/core/memory/owner_lexical_search.py > "$file"
           set +e
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py::test_unicode_owner_search_exact_words 2>&1 | tee "$RUNNER_TEMP/preimage.log"
@@ -66,47 +70,47 @@ jobs:
           set -e
           test "$result" -eq 1
           grep -F 'AssertionError: UNICODE_FALSE_MATCH_PREIMAGE' "$RUNNER_TEMP/preimage.log"
-          # Separate process prevents fixture-global memory/provenance caches
-          # from making the legacy lifecycle check depend on test order.
+          git show 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/tests/test_owner_lifecycle_live_preimage.py > "$legacy"
           set +e
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py 2>&1 | tee "$RUNNER_TEMP/baseline-lifecycle.log"
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket "$legacy" 2>&1 | tee "$RUNNER_TEMP/baseline-legacy.log"
           lifecycle=${PIPESTATUS[0]}
           set -e
-          printf '%s\n' "$lifecycle" > "$RUNNER_TEMP/baseline-lifecycle-status"
-          if [ "$lifecycle" -ne 0 ]; then
-            test "$lifecycle" -eq 1
-            grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/baseline-lifecycle.log"
-            grep -F 'assert [] ==' "$RUNNER_TEMP/baseline-lifecycle.log"
-            echo 'PRE-EXISTING lifecycle write/recall failure independently reproduced on exact live preimage; not part of this Unicode repair.'
-          fi
+          test "$lifecycle" -eq 1
+          grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/baseline-legacy.log"
+          grep -F 'assert [] ==' "$RUNNER_TEMP/baseline-legacy.log"
+          cp "$RUNNER_TEMP/owner-lifecycle-corrected.py" "$legacy"
+          test "$(git hash-object "$legacy")" = "fca459bc1a2bd3a7976b3c3612f8758eb93a0b0e"
+          # Independent test-only review 6f787bc proved the old fixture assumed
+          # externally tainted IntelX records were readable. Keep policy unchanged
+          # and prove the corrected contract against the actual live code first.
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket "$legacy"
           cp "$RUNNER_TEMP/owner-lexical-forward.py" "$file"
           test "$(git hash-object "$file")" = "7e9ecbcdb3c017388ec04ae144560feb4995ba19"
           trap - EXIT
-      - name: Actual router Unicode, auth, receipt and poison fixtures (no network)
+      - name: Candidate actual router Unicode, auth, receipt and poison fixtures (no network)
         working-directory: Memora
         run: |
           set -euo pipefail
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_unicode_live_preimage.py
-      - name: Legacy owner lifecycle comparison (known baseline failure must remain visible)
+      - name: Candidate preserves quarantine denial and complete owner lifecycle fixture
         working-directory: Memora
+        shell: bash
         run: |
           set -euo pipefail
-          # The lifecycle check is a separate non-regression probe, not a
-          # completion claim. Compare against its exact live baseline.
+          legacy=tests/test_owner_lifecycle_live_preimage.py
+          cp "$legacy" "$RUNNER_TEMP/lifecycle-corrected-candidate.py"
+          trap 'cp "$RUNNER_TEMP/lifecycle-corrected-candidate.py" "$legacy"' EXIT
+          git show 4108567cfa9aeafd9cab55c1bab14427e08026f0:Memora/tests/test_owner_lifecycle_live_preimage.py > "$legacy"
           set +e
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py 2>&1 | tee "$RUNNER_TEMP/candidate-lifecycle.log"
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket "$legacy" 2>&1 | tee "$RUNNER_TEMP/candidate-legacy.log"
           lifecycle=${PIPESTATUS[0]}
           set -e
-          baseline=$(cat "$RUNNER_TEMP/baseline-lifecycle-status")
-          if [ "$lifecycle" -eq 0 ]; then
-            echo 'Candidate legacy lifecycle probe passed.'
-            echo 'Candidate fixture legacy lifecycle probe passed.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            test "$baseline" -eq 1
-            test "$lifecycle" -eq 1
-            grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/candidate-lifecycle.log"
-            grep -F 'assert [] ==' "$RUNNER_TEMP/candidate-lifecycle.log"
-            echo 'KNOWN UNRESOLVED: exact live baseline and candidate both failed legacy IntelX write/recall at line 82; no lifecycle-completion claim.'
-            echo 'KNOWN UNRESOLVED: lexical Unicode/auth/receipt tests passed; legacy IntelX write/recall fixture still fails identically on exact live baseline and candidate. Not a complete Memora lifecycle fix.' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          test "$lifecycle" -eq 1
+          grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/candidate-legacy.log"
+          grep -F 'assert [] ==' "$RUNNER_TEMP/candidate-legacy.log"
+          cp "$RUNNER_TEMP/lifecycle-corrected-candidate.py" "$legacy"
+          trap - EXIT
+          test "$(git hash-object "$legacy")" = "fca459bc1a2bd3a7976b3c3612f8758eb93a0b0e"
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket "$legacy"
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_retention_forgetting_policy.py
+          echo 'Exact live and candidate both withhold persisted IntelX/Cortex tainted rows as required; old fixture incorrectly expected disclosure. Corrected fixture proves owner write/read/correction/forget and cross-owner denial on both. Candidate fixes Unicode only; network-isolated synthetic tests, no live mutation or deployment.' >> "$GITHUB_STEP_SUMMARY"
