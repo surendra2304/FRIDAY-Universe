@@ -136,3 +136,11 @@ def test_receipt_payload_mutation_does_not_corrupt_cache():
         providers=[provider], cache=cache)
     receipt["payload"]["answer"] = "tampered"
     assert cache["answer-contract:v2"]["payload"]["answer"] == "exact v2"
+
+
+def test_m16_padded_identity_normalized():
+    c = Contract(" v2 ", "Name", ["answer"])
+    prov = FakeProvider(" m1 ", {"answer": "ok"})
+    cache = {}
+    out = route_with_contract("hi", contract=c, providers=[prov], cache=cache)
+    assert out["complete"] is True and out["contract_id"] == "v2" and "v2" in cache
