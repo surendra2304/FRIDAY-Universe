@@ -195,3 +195,8 @@ def test_m16_exact_bool_fail():
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+
+
+def test_m16_exact_current_state():
+    store, _ = _seeded()
+    assert store.freshness()["source"] == "synthetic-feed"
