@@ -60,3 +60,13 @@ def test_m16_blank_provenance_ids_and_none_topics():
     finding = {"finding_id": "f1", "topic": "x", "provenance": "p",
                "upstream_id": " ", "persisted_id": "p1"}
     assert delivery.deliver(finding) == []
+
+
+def test_m16_dict_provenance_and_padded_alias():
+    delivery = SyndicatedDelivery({"t": ["x"]})
+    finding = {"finding_id": " f1 ", "topic": "x",
+               "provenance": {"source": "wire", "url": "https://e"},
+               "upstream_id": "u", "persisted_id": "p"}
+    out = delivery.deliver(finding)
+    assert out[0]["provenance"] == finding["provenance"]
+    assert delivery.deliver({**finding, "finding_id": "f1"}) == out
