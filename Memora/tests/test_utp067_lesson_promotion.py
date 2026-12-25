@@ -106,3 +106,11 @@ def test_m16_padded_lesson_id_not_promoted():
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+
+
+def test_m16_credential_prefix_lesson_not_promoted():
+    try:
+        LessonPromotionScheduler().sweep([{**ELIGIBLE, "lesson_id": "sk_live_abc"}])
+        raise AssertionError("expected ValueError")
+    except ValueError:
+        pass
