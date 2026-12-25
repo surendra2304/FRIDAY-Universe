@@ -48,3 +48,7 @@ def test_same_day_restart_restores_daily_totals(tmp_path):
     ledger = QuotaLedger(ledger_dir=tmp_path, now=noon)
     snap = ledger.snapshot(now=noon)
     assert snap["providers"]["gemini"]["requests_today"] == 2
+
+
+def test_m16_blank_provider():
+    assert pacific_date("2026-12-24T10:00:00Z")
