@@ -24,10 +24,10 @@ class SharedRequest:
         self.cancellations = 0
 
     def join(self, caller: str):
-        self._callers.add(caller)
+        self._callers.add(caller.strip()) if isinstance(caller,str) and caller.strip() else None
 
     def cancel(self, caller: str) -> dict:
-        self._callers.discard(caller)
+        self._callers.discard(caller.strip()) if isinstance(caller,str) else None
         if not self._callers and self._result is None:
             self._cancelled = True
             self.cancellations += 1
