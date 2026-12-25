@@ -167,3 +167,36 @@ def test_provenance_typed_gate_present():
     import pathlib
     src = pathlib.Path(__file__).parents[1].joinpath("app/inference_runtime/gateway.py").read_text()
     assert "isinstance(cached_fields.get" in src
+
+
+@pytest.mark.asyncio
+async def test_m16_default_max_tokens_validated_and_model_cleaned():
+    for bad in (True, 512.5, float("nan"), float("inf"), "512", None, 10**400):
+        transport = _Transport()
+        gateway = _gateway(transport)
+        gateway.config.default_max_tokens = bad
+        with pytest.raises(ValueError):
+            await gateway.complete(_request(max_tokens=None, template_id=None,
+                                            template_slots=None))
+        assert transport.calls == []
+    transport = _Transport()
+    gateway = _gateway(transport)
+    result = await gateway.complete(_request(model=" serving-model "))
+    assert result.model == "serving-model"
+
+
+def test_m16_empty_payload_template_never_hits():
+    cache = SafeResponseCache(CachePolicy())
+    cache.register_template(TemplateSpec(
+        template_id="t", invariant_slots=frozenset({"request_id"})))
+    fp = SafeResponseCache.context_fingerprint({}, None)
+    cache.store(namespace="ns", payload={},
+                value={"text": "A", "provider": "p", "model": "model-a"},
+                context_class=ContextClass.PUBLIC, context_fingerprint=fp,
+                template_id="t",
+                template_slots={"symbol": "X", "request_id": "1"})
+    hit = cache.lookup(namespace="ns", payload={},
+                       context_class=ContextClass.PUBLIC,
+                       context_fingerprint=fp, template_id="t",
+                       template_slots={"symbol": "X", "request_id": "2"})
+    assert not hit.hit
