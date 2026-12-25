@@ -49,3 +49,11 @@ def test_m16_strict_simulated_and_observed_at():
         out = assess_finding(bad)
         assert out["verified"] is False and out["id"] is None
     assert assess_finding({**COMPLETE, "id": " f1 "})["id"] == "f1"
+
+
+def test_m16_observed_at_aware_and_not_future():
+    good = {"id": "f1", "evidence": "e", "source": "s",
+            "observed_at": "2026-01-01T00:00:00Z",
+            "eligible": True, "simulated": False}
+    assert assess_finding({**good, "observed_at": "9999-01-01T00:00:00Z"})["verified"] is False
+    assert assess_finding({**good, "observed_at": "2026-01-01"})["verified"] is False
