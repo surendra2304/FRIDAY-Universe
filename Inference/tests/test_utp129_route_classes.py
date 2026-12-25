@@ -138,3 +138,9 @@ def test_m16_exact_numeric_deadline():
     row = dict(RECEIPTS[0], deadline_ms=HostileFloat(1000))
     report = route_class_report([row], mandatory_hops=["gateway", "provider"])
     assert report["status"] == "incomplete"
+
+
+def test_m16_exact_bool_deadline_met():
+    row = dict(RECEIPTS[0], deadline_met=1)
+    report = route_class_report([row], mandatory_hops=["gateway", "provider"])
+    assert report["status"] == "incomplete"
