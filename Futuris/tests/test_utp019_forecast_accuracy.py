@@ -113,3 +113,8 @@ def test_blank_or_typed_holdout_version_never_measured():
     padded = score_holdout(enough, holdout_version=" fixture-v2 ")
     assert padded["status"] == "measured"
     assert padded["holdout_version"] == "fixture-v2"
+
+
+def test_m16_bool_outcome():
+    from futuris.upgrade.forecast_accuracy import score_holdout
+    assert score_holdout([{"forecast_id":"a","horizon":"h","probability":0.5,"reference_probability":0.5,"outcome":True}])["invalid_count"]==1
