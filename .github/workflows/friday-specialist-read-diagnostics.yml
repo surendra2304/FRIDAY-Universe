@@ -1,0 +1,33 @@
+name: Specialist read diagnostics exact acceptance
+on:
+  push:
+    branches: ['dot/friday-specialist-read-diagnostics-20261225']
+permissions:
+  contents: read
+jobs:
+  specialist-reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Exact base and scoped change
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "cc13491cd939839fc9f283e2e1d8ceb195300b0d"
+          test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
+          test "$(git hash-object FRIDAY/tests/test_specialist_read_diagnostics.py)" = "fa87760057c6c675372e12a398758763e425b12e"
+          git diff --exit-code HEAD^ HEAD -- . ':!FRIDAY/src/friday/agent/specialist_result_reads.py' ':!FRIDAY/tests/test_specialist_read_diagnostics.py' ':!.github/workflows/friday-specialist-read-diagnostics.yml'
+      - name: Install isolated dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
+      - name: Actual isolated planner, typed reader and adverse transport cases
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" python -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_specialist_read_diagnostics.py tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py tests/test_vyralx_legacy_sample.py tests/test_stratex_sealed_receipt.py tests/test_semantic_specialist_ingress.py tests/test_owner_text_stored_aggregate.py
