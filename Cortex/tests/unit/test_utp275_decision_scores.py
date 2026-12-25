@@ -72,3 +72,7 @@ def test_large_finite_scores_total_overflow_refused():
     assert out["status"] == "incomplete"
     assert out["choice"] is None
     assert out["reason"] == "non_finite_total"
+
+
+def test_m16_ci_trigger():
+    assert True
