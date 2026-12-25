@@ -21,6 +21,7 @@ Guarantees:
 from __future__ import annotations
 
 import copy
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Mapping, MutableMapping
 
@@ -49,17 +50,28 @@ class SyntheticDeleteEvidence:
         }
 
 
+def _clean_id(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or len(value) > 512:
+        return None
+    if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    return value
+
+
 def _descendants(
     store: Mapping[str, Mapping[str, Any]], selected_id: str
 ) -> list[str]:
     """All ids reachable from selected_id via parent_id links (cycle-safe)."""
     children: dict[str, list[str]] = {}
     for record_id, record in store.items():
-        if not isinstance(record_id, str) or not record_id.strip() or not isinstance(record, Mapping):
+        if _clean_id(record_id) != record_id or not isinstance(record, Mapping):
             continue
-        parent_id = record.get("parent_id")
-        if isinstance(parent_id, str) and parent_id.strip():
-            children.setdefault(parent_id.strip(), []).append(record_id.strip())
+        parent_id = _clean_id(record.get("parent_id"))
+        if parent_id is not None:
+            children.setdefault(parent_id, []).append(record_id)
     found: list[str] = []
     seen = {selected_id}
     queue = list(children.get(selected_id, []))
@@ -83,17 +95,40 @@ def delete_selected_synthetic(
     scope.  Refuses, deleting nothing, when the selected record is not
     marked synthetic.
     """
-    if not isinstance(selected_id, str) or not selected_id.strip():
+    cleaned = _clean_id(selected_id)
+    if cleaned is None:
         raise ValueError("selected_id must be named")
-    selected_id = selected_id.strip()
+    selected_id = cleaned
     if not isinstance(store, MutableMapping):
         return SyntheticDeleteEvidence(selected_id=selected_id, refused=True,
                                        refusal_reason="malformed store")
-
-    # normalize padded keys
-    for k in list(store.keys()):
-        if isinstance(k, str) and k.strip() != k and k.strip() not in store:
-            store[k.strip()] = store.pop(k)
+    # Never rename keys. Any non-canonical/colliding key, malformed or
+    # hostile record refuses the whole delete, leaving store untouched,
+    # so no padded/malformed descendant can be orphaned.
+    try:
+        items = list(store.items())
+    except (KeyboardInterrupt, SystemExit, GeneratorExit):
+        raise
+    except BaseException:
+        return SyntheticDeleteEvidence(selected_id=selected_id, refused=True,
+                                       refusal_reason="malformed store")
+    seen_clean = set()
+    for key, record in items:
+        if _clean_id(key) != key or key in seen_clean:
+            return SyntheticDeleteEvidence(
+                selected_id=selected_id, refused=True,
+                refusal_reason="malformed or colliding record id")
+        seen_clean.add(key)
+        try:
+            materialized = dict(record.items()) if isinstance(record, Mapping) else None
+        except (KeyboardInterrupt, SystemExit, GeneratorExit):
+            raise
+        except BaseException:
+            materialized = None
+        if materialized is None:
+            return SyntheticDeleteEvidence(
+                selected_id=selected_id, refused=True,
+                refusal_reason="malformed record")
     selected = store.get(selected_id)
     if selected is not None and not isinstance(selected, Mapping):
         return SyntheticDeleteEvidence(selected_id=selected_id, refused=True, refusal_reason="malformed record")
@@ -145,20 +180,37 @@ class SyntheticMemoryStore:
         if records is not None and not isinstance(records, Mapping):
             raise ValueError("records must be a mapping")
         self._records = {}
-        for rid, record in (records or {}).items():
-            if not isinstance(rid, str) or not rid.strip() or not isinstance(record, Mapping):
+        try:
+            items = list((records or {}).items())
+        except BaseException:
+            raise ValueError("records must be a mapping") from None
+        for rid, record in items:
+            clean = _clean_id(rid)
+            if clean is None or not isinstance(record, Mapping):
                 raise ValueError("record_id and mapping record required")
-            self._records[rid.strip()] = copy.deepcopy(dict(record))
+            if clean in self._records:
+                raise ValueError("colliding record id")
+            try:
+                materialized = dict(record.items())
+            except BaseException:
+                raise ValueError("record_id and mapping record required") from None
+            self._records[clean] = copy.deepcopy(materialized)
 
     def put(self, record_id: str, record: Mapping[str, Any]) -> None:
-        if not isinstance(record_id, str) or not record_id.strip() or not isinstance(record, Mapping):
+        clean = _clean_id(record_id)
+        if clean is None or not isinstance(record, Mapping):
             raise ValueError("record_id and mapping record required")
-        self._records[record_id.strip()] = copy.deepcopy(dict(record))
+        try:
+            materialized = dict(record.items())
+        except BaseException:
+            raise ValueError("record_id and mapping record required") from None
+        self._records[clean] = copy.deepcopy(materialized)
 
     def get(self, record_id: str) -> dict[str, Any] | None:
-        if not isinstance(record_id, str) or not record_id.strip():
+        clean = _clean_id(record_id)
+        if clean is None:
             return None
-        record = self._records.get(record_id.strip())
+        record = self._records.get(clean)
         return copy.deepcopy(record) if record is not None else None
 
     def ids(self) -> list[str]:
