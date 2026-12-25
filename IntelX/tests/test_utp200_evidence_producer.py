@@ -63,3 +63,8 @@ def test_m16_nan_and_surrogate_rejected():
     assert r["verified"] is False
     r = attribute_evidence({"evidence_id": "e1", "declared_producer": "\ud800", "event_writer": "w"}, {"p": ["w"]})
     assert r["verified"] is False
+
+
+def test_m16_bare_string_declarations_rejected():
+    r = attribute_evidence({"evidence_id": "e1", "declarations": "p", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
