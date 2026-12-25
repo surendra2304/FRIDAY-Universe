@@ -92,3 +92,8 @@ def test_m16_far_future_and_surrogate_rejected():
 def test_m16_ipv6_userinfo_keeps_brackets():
     r = format_source_receipt({"source_url": "https://u:p@[::1]:8443/x", "timestamp": 1})
     assert r["source_url"] == "https://[::1]:8443/x"
+
+
+def test_m16_credential_path_rejected():
+    r = format_source_receipt({"source_url": "https://example.com/token/abc", "timestamp": 1})
+    assert r["complete"] is False
