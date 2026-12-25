@@ -55,8 +55,11 @@ def attribute_evidence(record: Mapping[str, Any],
                 except UnicodeEncodeError:
                     return _unknown(evidence_id, "invalid_declared_producer")
                 declared.add(candidate.strip())
-    for extra in record.get("declarations") or ():
-        candidate = extra.get("producer") if isinstance(extra, Mapping) else extra
+    _decls = record.get("declarations")
+    if not isinstance(_decls, (list, tuple)):
+        _decls = ()
+    for extra in _decls[:100]:
+        candidate = extra.get("producer") if isinstance(extra, dict) else extra
         if candidate:
             if not isinstance(candidate, str):
                 return _unknown(evidence_id, "invalid_declared_producer")
@@ -88,7 +91,7 @@ def attribute_evidence(record: Mapping[str, Any],
     if not writer:
         return _unknown(evidence_id, "missing_event_writer")
     permitted = permitted_writers.get(producer, ()) if isinstance(permitted_writers, Mapping) else ()
-    if isinstance(permitted, (str, bytes)):
+    if not isinstance(permitted, (list, tuple, set, frozenset)):
         permitted = ()
     if writer not in {x.strip() for x in permitted if isinstance(x, str) and x.strip()}:
         return _unknown(evidence_id, "event_writer_not_permitted")
