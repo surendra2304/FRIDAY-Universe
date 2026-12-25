@@ -107,27 +107,52 @@ _PERCENTILE_PAIRS: tuple[tuple[str, str, float], ...] = (
 )
 
 
-def derive_nominal_level(forecast: Forecast) -> tuple[float, str]:
+def derive_nominal_level(forecast: Forecast) -> tuple[float, str] | None:
     """Nominal level of a stored forecast's interval, with its source.
 
     The stored ``range_lower``/``range_upper`` carry no level column, so the
     level is recovered from the forecast's own predictive distribution when
     it records the percentile pair the range was built from (p5/p95 ->
-    0.90, p10/p90 -> 0.80, p25/p75 -> 0.50). Otherwise the production
-    adapters' documented nominal level (0.90) applies. The source is
-    returned alongside and persisted on every score row, so an assumed
-    level is always labelled as assumed -- never silently treated as
-    recorded fact.
+    0.90, p10/p90 -> 0.80, p25/p75 -> 0.50). If none of those percentile keys is recorded, the production
+    adapters' documented nominal level (0.90) applies and is labelled as
+    assumed. If any such key is present but no finite pair matches the
+    stored interval, return None: the nominal level is unverified.
     """
-    return derive_nominal_level_from_distribution(forecast.predictive_distribution)
+    return derive_nominal_level_from_distribution(
+        forecast.predictive_distribution, forecast.range_lower, forecast.range_upper
+    )
 
 
-def derive_nominal_level_from_distribution(distribution: dict[str, Any] | None) -> tuple[float, str]:
-    """Shared producer/read definition; no scoring, I/O or model invocation."""
-    dist = distribution or {}
+def derive_nominal_level_from_distribution(
+    distribution: dict[str, Any] | None, range_lower: float, range_upper: float,
+) -> tuple[float, str] | None:
+    """Only a finite matching pair proves the stored interval's nominal level."""
+    if distribution is None:
+        distribution = {}
+    if not isinstance(distribution, dict):
+        return None
+    def finite_number(value: Any) -> float | None:
+        if type(value) not in (int, float):
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+    lower = finite_number(range_lower)
+    upper = finite_number(range_upper)
+    if lower is None or upper is None or lower > upper:
+        return None
+    saw_percentile = False
     for lower_key, upper_key, level in _PERCENTILE_PAIRS:
-        if lower_key in dist and upper_key in dist:
-            return level, f"predictive_distribution:{lower_key}/{upper_key}"
+        if lower_key in distribution or upper_key in distribution:
+            saw_percentile = True
+            q_lower = finite_number(distribution.get(lower_key))
+            q_upper = finite_number(distribution.get(upper_key))
+            if q_lower == lower and q_upper == upper:
+                return level, f"predictive_distribution:{lower_key}/{upper_key}"
+    if saw_percentile:
+        return None
     return DEFAULT_NOMINAL_LEVEL, "adapter_default"
 
 
@@ -207,14 +232,17 @@ def score_forecast(
 ) -> ForecastScore | None:
     """Score one resolved forecast against its landed actual.
 
-    Returns ``None`` when the outcome carries no numeric observed value
-    (event-only resolution): such a forecast is not scorable as a numeric
-    forecast-vs-actual pair, and the caller counts it as skipped rather
-    than recording a fabricated zero error.
+    Returns ``None`` when the outcome has no numeric observed value or the
+    nominal interval level cannot be established from the stored bounds
+    and distribution. The caller counts these two exclusions separately
+    rather than recording fabricated numeric or interval evidence.
     """
     if outcome.observed_value is None:
         return None
-    level, level_source = derive_nominal_level(forecast)
+    level_receipt = derive_nominal_level(forecast)
+    if level_receipt is None:
+        return None
+    level, level_source = level_receipt
     observed = float(outcome.observed_value)
     signed = observed - forecast.prediction
     abs_err = abs(signed)
@@ -772,11 +800,15 @@ class ForecastTracker:
         pairs = await self.score_repo.list_unscored_resolved(limit=limit)
         scored = 0
         skipped_no_numeric_actual = 0
+        skipped_unverified_interval = 0
         skipped_duplicate = 0
         for forecast, outcome in pairs:
             score = score_forecast(forecast, outcome)
             if score is None:
-                skipped_no_numeric_actual += 1
+                if outcome.observed_value is None:
+                    skipped_no_numeric_actual += 1
+                else:
+                    skipped_unverified_interval += 1
                 continue
             try:
                 async with self.session.begin_nested():
@@ -789,6 +821,7 @@ class ForecastTracker:
             "considered": len(pairs),
             "scored": scored,
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
+            "skipped_unverified_interval": skipped_unverified_interval,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
             # numerically scorable, so they stay out of the work queue and
