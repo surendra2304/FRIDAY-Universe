@@ -1,6 +1,8 @@
 """Offline strict free-probe transport tests. No real credentials or networking."""
+import asyncio
 import json
 import unittest
+from unittest.mock import patch
 
 import httpx
 from strict_free_probe import MODEL, ENDPOINT, run_probe
@@ -144,6 +146,24 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
                                          transport=adapter)).status, "ACCOUNT_POLICY_UNVERIFIED")
         self.assertEqual((await run_probe("", shared_capacity_policy_verified=True,
                                          transport=adapter)).status, "CREDENTIAL_UNAVAILABLE")
+
+    async def test_deadline_cancels_one_call(self):
+        count = 0
+        cancelled = False
+        async def slow(req):
+            nonlocal count, cancelled
+            count += 1
+            try:
+                await asyncio.sleep(1)
+            except asyncio.CancelledError:
+                cancelled = True
+                raise
+        with patch("strict_free_probe.DEADLINE", 0.02):
+            got = await run_probe("synthetic", shared_capacity_policy_verified=True,
+                                  transport=httpx.MockTransport(slow))
+        self.assertEqual(got.status, "TIMEOUT")
+        self.assertEqual(count, 1)
+        self.assertTrue(cancelled)
 
     async def test_transport_error_no_secret_no_retry(self):
         count = 0

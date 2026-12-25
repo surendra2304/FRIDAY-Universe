@@ -122,32 +122,33 @@ async def run_probe(api_key: str, *, shared_capacity_policy_verified: bool = Fal
     if not isinstance(api_key, str) or not api_key or len(api_key) > 1024 or any(ch.isspace() for ch in api_key):
         return ProbeReceipt("CREDENTIAL_UNAVAILABLE")
     started = time.monotonic()
+    async def _request_once() -> ProbeReceipt:
+        async with httpx.AsyncClient(
+            transport=transport, follow_redirects=False, trust_env=False,
+            timeout=httpx.Timeout(DEADLINE, connect=5.0),
+        ) as client:
+            async with client.stream(
+                "POST", ENDPOINT, json=_payload(),
+                headers={"Authorization": "Bearer " + api_key,
+                         "Accept": "application/json",
+                         "Accept-Encoding": "identity"},
+            ) as response:
+                if response.status_code != 200:
+                    return ProbeReceipt("HTTP_REJECTED", http_status=response.status_code,
+                                        elapsed_seconds=round(time.monotonic()-started, 3))
+                if response.headers.get("content-encoding", "identity").casefold() != "identity":
+                    return ProbeReceipt("ENCODING_REJECTED", http_status=200)
+                if response.headers.get("content-type", "").split(";")[0].strip().casefold() != "application/json":
+                    return ProbeReceipt("CONTENT_TYPE_REJECTED", http_status=200)
+                body = bytearray()
+                async for chunk in response.aiter_raw(chunk_size=4096):
+                    if len(body) + len(chunk) > MAX_RESPONSE:
+                        return ProbeReceipt("OVERSIZE", http_status=200)
+                    body.extend(chunk)
+                return _receipt(bytes(body), round(time.monotonic()-started, 3))
     try:
-        async with asyncio.timeout(DEADLINE):
-            async with httpx.AsyncClient(
-                transport=transport, follow_redirects=False, trust_env=False,
-                timeout=httpx.Timeout(DEADLINE, connect=5.0),
-            ) as client:
-                async with client.stream(
-                    "POST", ENDPOINT, json=_payload(),
-                    headers={"Authorization": "Bearer " + api_key,
-                             "Accept": "application/json",
-                             "Accept-Encoding": "identity"},
-                ) as response:
-                    if response.status_code != 200:
-                        return ProbeReceipt("HTTP_REJECTED", http_status=response.status_code,
-                                            elapsed_seconds=round(time.monotonic()-started, 3))
-                    if response.headers.get("content-encoding", "identity").casefold() != "identity":
-                        return ProbeReceipt("ENCODING_REJECTED", http_status=200)
-                    if response.headers.get("content-type", "").split(";")[0].strip().casefold() != "application/json":
-                        return ProbeReceipt("CONTENT_TYPE_REJECTED", http_status=200)
-                    body = bytearray()
-                    async for chunk in response.aiter_raw(chunk_size=4096):
-                        if len(body) + len(chunk) > MAX_RESPONSE:
-                            return ProbeReceipt("OVERSIZE", http_status=200)
-                        body.extend(chunk)
-                    return _receipt(bytes(body), round(time.monotonic()-started, 3))
-    except (TimeoutError, httpx.TimeoutException):
+        return await asyncio.wait_for(_request_once(), timeout=DEADLINE)
+    except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException):
         return ProbeReceipt("TIMEOUT", elapsed_seconds=round(time.monotonic()-started, 3))
     except Exception:
         # No raw exception or headers/body may be logged or disclosed.

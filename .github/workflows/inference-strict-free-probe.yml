@@ -13,11 +13,14 @@ jobs:
   offline-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
       - run: python -m pip install 'httpx==0.28.1'
       - name: Synthetic transport contract (no live network or credentials)
         working-directory: Inference/scripts
