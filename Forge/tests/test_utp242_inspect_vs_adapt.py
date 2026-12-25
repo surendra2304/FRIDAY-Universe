@@ -66,3 +66,8 @@ def test_whitespace_id_and_string_bools_denied():
                 {**OWNED, "owned": 1}):
         result = adapt_utility(bad, artifact_text=ARTIFACT)
         assert result["adapted"] is False
+
+
+def test_m16_reference_truthy():
+    from app.selfrepair.inspect_vs_adapt import adapt_utility
+    assert adapt_utility({"utility_id":"u","owned":True,"adapt_authorized":True,"license":"MIT","reference_only":"false"},artifact_text="x")["adapted"] is False
