@@ -45,6 +45,7 @@ def test_partial_receipt_on_mounted_interaction_route(
     # mocked. Do not initialize the application or a database.
     app = FastAPI()
     app.include_router(routes.router)
+    app.dependency_overrides[routes.authenticate_agent] = lambda: "friday"
     app.dependency_overrides[routes.get_actor_header] = lambda: "friday"
     app.dependency_overrides[routes.get_purpose_header] = lambda: None
     app.dependency_overrides[routes.get_db] = lambda: object()
