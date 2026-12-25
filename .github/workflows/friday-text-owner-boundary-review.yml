@@ -35,7 +35,9 @@ jobs:
           test "$(git hash-object FRIDAY/src/friday/voice/acceptance_metadata.py)" = "c5da2e13cf9c7222aae182aaf96afce0cbfc0f42"
           test "$(git hash-object FRIDAY/tests/test_signed_voice_specialist_read.py)" = "f92677db228ca1ebfb287065efb7487b664d67f2"
           test "$(git hash-object FRIDAY/tests/test_voice_acceptance_metadata.py)" = "cb16e5afaca5aad1796fde53eea0fa5a4b6af919"
-          git diff --exit-code 7c2d28a3a77c127cbfa20f1e8ac708bb73e18d84 HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/persona/public_text.py' ':!FRIDAY/src/friday/core/model_call_slot.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/src/friday/voice/acceptance_metadata.py' ':!FRIDAY/tests/test_text_owner_boundary.py' ':!FRIDAY/tests/test_semantic_specialist_ingress.py' ':!FRIDAY/tests/test_owner_read_session.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!FRIDAY/tests/test_voice_acceptance_metadata.py' ':!.github/workflows/friday-text-owner-boundary-review.yml'
+          test "$(git hash-object FRIDAY/src/friday/agent/specialist_result_reads.py)" = "c985070425c022744ac5933a9c5494719b062971"
+          test "$(git hash-object FRIDAY/tests/test_vyralx_legacy_sample.py)" = "e9142dcf54b5719fd3001e24c390615a69648cd8"
+          git diff --exit-code 7c2d28a3a77c127cbfa20f1e8ac708bb73e18d84 HEAD -- . ':!FRIDAY/src/friday/api/server.py' ':!FRIDAY/src/friday/persona/public_text.py' ':!FRIDAY/src/friday/core/model_call_slot.py' ':!FRIDAY/src/friday/routing/specialist_semantic_planner.py' ':!FRIDAY/src/friday/voice/acceptance_metadata.py' ':!FRIDAY/tests/test_text_owner_boundary.py' ':!FRIDAY/tests/test_semantic_specialist_ingress.py' ':!FRIDAY/tests/test_owner_read_session.py' ':!FRIDAY/tests/test_signed_voice_specialist_read.py' ':!FRIDAY/tests/test_voice_acceptance_metadata.py' ':!.github/workflows/friday-text-owner-boundary-review.yml' ':!FRIDAY/src/friday/agent/specialist_result_reads.py' ':!FRIDAY/tests/test_vyralx_legacy_sample.py'
       - name: Install synthetic fixture dependencies
         working-directory: FRIDAY
         run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket cryptography==50.0.2
@@ -43,7 +45,7 @@ jobs:
         working-directory: FRIDAY
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-live-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_text_owner_boundary.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_specialist_semantic_planner.py tests/test_specialist_read_contracts.py tests/test_stratex_sealed_receipt.py tests/test_stratex_systemd_receiver_credentials.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_voice_acceptance_metadata.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/..:$PWD/src" VOICE_WORKER_REVIEW_ROOT="$PWD/../paired-live-worker" python -m pytest -q -s -rA -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_text_owner_boundary.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_specialist_semantic_planner.py tests/test_specialist_read_contracts.py tests/test_vyralx_legacy_sample.py tests/test_stratex_sealed_receipt.py tests/test_stratex_systemd_receiver_credentials.py tests/test_signed_voice_specialist_read.py tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_voice_acceptance_metadata.py
       - name: Exact separate acceptance worker signed reader wire
         working-directory: FRIDAY
         run: |
@@ -75,7 +77,7 @@ jobs:
           assert len(old)==587 and sum(map(len,old.values()))==9439820
           assert digest(old)=="132d8a62d483289f0be6064db797e603f07582ee1b52f147733a3f2fc1cbdda0"
           delta={p for p in old.keys()|new.keys() if old.get(p)!=new.get(p)}
-          assert delta=={"api/server.py","persona/public_text.py","core/model_call_slot.py","routing/specialist_semantic_planner.py","voice/acceptance_metadata.py"}
+          assert delta=={"api/server.py","persona/public_text.py","core/model_call_slot.py","routing/specialist_semantic_planner.py","voice/acceptance_metadata.py","agent/specialist_result_reads.py"}
           assert len(new)==590
           out=pathlib.Path("text-owner-api-package");out.mkdir()
           def seal(name,files):
