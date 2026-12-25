@@ -70,3 +70,8 @@ def test_blank_intent_and_invalid_confidence_never_dispatch():
     out = classify_intent(**base, result={"intent": "x", "confidence": 0.9},
                           provider_available="false")
     assert out["dispatch"] is False
+
+
+def test_m16_ambiguous_truthy():
+    from app.providers.intent_deadline import classify_intent
+    assert classify_intent(request_id="r",provider_id="p",model_id="m",result={"intent":"x","confidence":0.9,"ambiguous":"false"},elapsed_ms=1,deadline_ms=10)["dispatch"] is False
