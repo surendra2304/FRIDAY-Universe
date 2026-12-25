@@ -318,7 +318,7 @@ def _request_timeout_budget(request: ProviderRequest) -> float:
         raise ValueError("request timeout must be a finite positive number")
     try:
         timeout = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("request timeout must be a finite positive number") from exc
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("request timeout must be a finite positive number")
@@ -1735,7 +1735,16 @@ class ModelGateway:
         """Stream from one provider while enforcing the request deadline and limits."""
         prov_name = provider.lower().strip()
         timeout_budget = _request_timeout_budget(request)
-        deadline = time.monotonic() + timeout_budget
+        started_at = time.monotonic()
+        deadline = started_at + timeout_budget
+        inherited = request.deadline_monotonic
+        if inherited is not None:
+            if type(inherited) not in (int, float) or not math.isfinite(inherited):
+                raise ValueError("request deadline must be finite")
+            deadline = min(deadline, inherited)
+        if deadline <= started_at:
+            raise ProviderTimeoutError("Stream deadline exceeded before provider execution.")
+        request = request.model_copy(deep=True, update={"deadline_monotonic": deadline})
 
         # TASK-IG2-INF-04: same compression stage as execute() — streaming
         # spends the same free-tier quota, so it gets the same savings.
@@ -1772,6 +1781,8 @@ class ModelGateway:
                 model=request.model,
             )
 
+        if time.monotonic() >= deadline:
+            raise ProviderTimeoutError("Stream deadline exceeded before provider execution.")
         if not provider_has_credentials(prov_name):
             raise ProviderUnconfiguredError(
                 f"Provider '{prov_name}' has no configured credential; streaming was not attempted.",
@@ -1812,6 +1823,8 @@ class ModelGateway:
                 try:
                     chunk = await asyncio.wait_for(iterator.__anext__(), timeout=remaining)
                 except StopAsyncIteration:
+                    if time.monotonic() >= deadline:
+                        raise ProviderTimeoutError(f"Stream deadline exceeded for provider '{prov_name}'.")
                     if not has_content:
                         raise GatewayError(
                             "Provider stream ended without answer content.",
@@ -1821,6 +1834,8 @@ class ModelGateway:
                     self.health_tracker.record_success(prov_name, time.perf_counter() - started)
                     _quota_record(prov_name, request.model, current_key, "success")
                     return
+                if time.monotonic() >= deadline:
+                    raise ProviderTimeoutError(f"Stream deadline exceeded for provider '{prov_name}'.")
                 if chunk.strip():
                     has_content = True
                 yield chunk
