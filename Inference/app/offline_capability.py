@@ -117,7 +117,9 @@ class OfflineCapabilityEngine:
         return SUPPORTED_OPERATIONS
 
     def run(self, operation: Any, payload: Any = None) -> OfflineResult:
-        if not isinstance(operation, str) or not operation.strip():
+        if isinstance(operation, str):
+            operation = operation.strip()
+        if not isinstance(operation, str) or not operation:
             return OfflineResult(
                 status="invalid_input",
                 operation=str(operation),
