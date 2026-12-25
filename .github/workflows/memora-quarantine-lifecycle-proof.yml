@@ -1,0 +1,63 @@
+name: Memora exact live quarantine lifecycle policy proof
+on:
+  push:
+    branches: ['dot/memora-live-quarantine-lifecycle-proof-20261225']
+permissions:
+  contents: read
+jobs:
+  quarantine-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify identical live policy, route and persistence implementation
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4108567cfa9aeafd9cab55c1bab14427e08026f0"
+          diff -u <(printf '%s\n' '.github/workflows/memora-quarantine-lifecycle-proof.yml' 'Memora/tests/test_owner_lifecycle_live_preimage.py') <(git diff --name-only HEAD^ HEAD | sort)
+          test "$(git hash-object Memora/apps/api/dependencies.py)" = "202c0dfcc65d1f669ec3d874b93690ac3d2b3949"
+          test "$(git hash-object Memora/apps/api/routers/v1_memories.py)" = "24fa7b7fcf337cf26818693e6c5d97088afad54f"
+          test "$(git hash-object Memora/core/memory/owner_lexical_search.py)" = "3239786c1464206015504bbc2e4cd272ac56281d"
+          test "$(git hash-object Memora/core/memory/pipeline/write_service.py)" = "1dd49c2b8528f29dbe6bd9d8c6cdd46cd75bc3b4"
+          test "$(git hash-object Memora/core/memory/pipeline/poison_detector.py)" = "35b80c5be39cb0e4183613ba7f393129ccd1ea82"
+          test "$(git hash-object Memora/core/policy/engine.py)" = "cd261b565f66909ce0fc32ef6ae53bac8e489b2a"
+          test "$(git hash-object Memora/core/memory/search_service.py)" = "6825438cf61bde234347dd4b30d92c3a0a8876c2"
+          test "$(git rev-parse HEAD^:Memora/tests/test_owner_lifecycle_live_preimage.py)" = "36fc3e3b8401a0bf113f028ee727892b4078468c"
+          test "$(git hash-object Memora/tests/test_owner_lifecycle_live_preimage.py)" = "fca459bc1a2bd3a7976b3c3612f8758eb93a0b0e"
+      - name: Install isolated fixture dependencies
+        working-directory: Memora
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Reproduce outdated IntelX visibility assumption without code change
+        working-directory: Memora
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=tests/test_owner_lifecycle_live_preimage.py
+          cp "$file" "$RUNNER_TEMP/lifecycle-test-forward.py"
+          trap 'cp "$RUNNER_TEMP/lifecycle-test-forward.py" "$file"' EXIT
+          git show HEAD^:Memora/tests/test_owner_lifecycle_live_preimage.py > "$file"
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket "$file" 2>&1 | tee "$RUNNER_TEMP/legacy-lifecycle.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test "$result" -eq 1
+          grep -F 'tests/test_owner_lifecycle_live_preimage.py:82: AssertionError' "$RUNNER_TEMP/legacy-lifecycle.log"
+          grep -F 'assert [] ==' "$RUNNER_TEMP/legacy-lifecycle.log"
+          cp "$RUNNER_TEMP/lifecycle-test-forward.py" "$file"
+          test "$(git hash-object "$file")" = "fca459bc1a2bd3a7976b3c3612f8758eb93a0b0e"
+          trap - EXIT
+      - name: Actual owner lifecycle and external quarantine contract (network disabled)
+        working-directory: Memora
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_owner_lifecycle_live_preimage.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_retention_forgetting_policy.py
+          echo 'Synthetic fixture corrected only: owner write/read/correction/forget valid; IntelX and Cortex stored but withheld by unchanged taint quarantine. No production DB or provider contact, no runtime policy change.' >> "$GITHUB_STEP_SUMMARY"
