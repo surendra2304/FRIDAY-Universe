@@ -121,3 +121,42 @@ def test_m16_hostile_score_typed_no_secret():
         assert "SECRET-VALUE" not in str(exc)
     else:
         raise AssertionError("hostile score accepted")
+
+
+def test_m16_generator_value_error_typed_no_secret():
+    store = AtomicCalibrationStore()
+
+    def gen():
+        yield {"observation_ref": "r1", "score": 1}
+        raise ValueError("SECRET-VALUE")
+
+    try:
+        store.write_evaluation("c1", gen())
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "SECRET-VALUE" not in str(exc)
+
+
+def test_m16_hostile_str_subclass_and_shadow_ids():
+    class Hostile(str):
+        def strip(self, *args):
+            raise RuntimeError("SECRET-VALUE")
+
+    store = AtomicCalibrationStore()
+    with pytest.raises(ValueError):
+        store.write_evaluation(Hostile("c1"),
+                               [{"observation_ref": "r1", "score": 1}])
+    import unicodedata
+    nfc = unicodedata.normalize("NFC", "café")
+    nfd = unicodedata.normalize("NFD", "café")
+    with pytest.raises(ValueError):
+        store.write_evaluation(
+            "c2", [{"observation_ref": nfc, "score": 1},
+                   {"observation_ref": nfd, "score": 2}])
+
+
+def test_m16_observation_refs_id_validated():
+    store = AtomicCalibrationStore()
+    for bad in (10**400, True, "1", 0, -1):
+        with pytest.raises(ValueError):
+            store.observation_refs(bad)
