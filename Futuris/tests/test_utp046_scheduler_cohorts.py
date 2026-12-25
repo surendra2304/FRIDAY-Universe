@@ -71,3 +71,12 @@ def test_m16_chronological_cohort():
         receipts=[WindowReceipt("w10", ("f10",)), WindowReceipt("w2", ("f2",))],
         outcomes={"f10": 1.0, "f2": 2.0}, scored_forecast_ids={"f2"})
     assert report["scoring_persistence"]["cohort_window_id"] == "w2"
+
+
+def test_m16_unexpected_window_receipt_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=["w1"],
+            receipts=[WindowReceipt("wX", ("f1",))],
+            outcomes={}, scored_forecast_ids=set())
