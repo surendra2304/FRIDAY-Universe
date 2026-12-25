@@ -87,7 +87,7 @@ async def run_checker_with_deadline(checker, *, stage, deadline_seconds):
                    "not_required", result=safe)
 
 def battery_verdict(receipts):
-    if receipts is None or isinstance(receipts, (str, bytes, Mapping)):
+    if type(receipts) is not list:
         rows = [None]
     else:
         try:
