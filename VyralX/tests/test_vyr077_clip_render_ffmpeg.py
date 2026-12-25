@@ -154,3 +154,67 @@ def test_subtitle_scope_retains_private_stage_and_rejects_arbitrary_render_paths
         _subtitle_filter(private / "clip.ass", data, renders)
     (data / "normal.srt").write_text("legacy approved data subtitle")
     assert _subtitle_filter(data / "normal.srt", data, renders).startswith("subtitles=")
+
+
+import pytest
+
+
+@pytest.mark.parametrize("mode", [
+    "duplicate_owner_review", "duplicate_nested_review", "nonobject_row",
+    "nonfinite_constant", "symlink_manifest", "fifo_manifest", "oversized_manifest",
+])
+def test_factory_rejects_ambiguous_owner_receipt_before_render(tmp_path, monkeypatch, mode):
+    """Actual factory entrypoint, opaque fixture bytes, renderer never called."""
+    import hashlib
+    import json
+    import os
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app.services import approved_existing_source as gate
+
+    data, media, renders = (tmp_path / folder for folder in ("data", "media", "renders"))
+    for folder in (data, media, renders):
+        folder.mkdir()
+    source, bed = media / "clip.bin", media / "bed.bin"
+    source.write_bytes(b"opaque source fixture")
+    bed.write_bytes(b"opaque existing bed fixture")
+    grant = dict(owner_reviewed=True, export_route="owner_uploaded_local_asset",
+                 commercial_remix_authorized=True, source_audio_authorized=True,
+                 license_name="owner-owned", permission_reference="synthetic local owner fixture")
+    row = dict(grant, source_path=str(source), tone="fixture",
+               sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+               existing_music_bed=dict(grant, file_path=str(bed),
+                   sha256=hashlib.sha256(bed.read_bytes()).hexdigest()))
+    manifest = data / "approved_factory_exports.json"
+    text = json.dumps([row])
+    manifest.write_text(text)
+    settings = SimpleNamespace(data_dir=data, media_dir=media, render_dir=renders)
+    monkeypatch.setattr(lp, "get_settings", lambda: settings)
+    assert lp._approved_factory_pair(source, "fixture", settings) is not None
+    if mode == "duplicate_owner_review":
+        manifest.write_text(text.replace('{"owner_reviewed": true', '{"owner_reviewed": false, "owner_reviewed": true', 1))
+    elif mode == "duplicate_nested_review":
+        needle = '"existing_music_bed": {"owner_reviewed": true'
+        assert needle in text
+        manifest.write_text(text.replace(needle, '"existing_music_bed": {"owner_reviewed": false, "owner_reviewed": true', 1))
+    elif mode == "nonobject_row":
+        manifest.write_text(text[:-1] + ", 42]")
+    elif mode == "nonfinite_constant":
+        manifest.write_text(text[:-1] + ', {"extra": NaN}]')
+    elif mode == "symlink_manifest":
+        replacement = data / "other-manifest"
+        manifest.rename(replacement)
+        manifest.symlink_to(replacement)
+    elif mode == "fifo_manifest":
+        manifest.unlink()
+        os.mkfifo(manifest)
+    else:
+        manifest.write_bytes(b" " * (gate._MAX_MANIFEST_BYTES + 1))
+    earliest_render_boundary = Mock(side_effect=AssertionError("unsafe receipt reached render"))
+    monkeypatch.setattr(lp, "_review_paths", earliest_render_boundary)
+    plan = dict(status="planned", publish=False, source_path=str(source),
+                bgm_tone="fixture", bgm_path=str(bed))
+    with pytest.raises(lp.LivePathError, match="exact owner-authorized local export"):
+        lp.execute_render_plan(plan, data_root=data)
+    earliest_render_boundary.assert_not_called()
+    assert list(renders.iterdir()) == []

@@ -38,7 +38,9 @@ from typing import Any, Iterable
 
 from app.config import get_settings
 from app.services import captions, renderer, shorts_factory, shorts_generator
-from app.services.approved_existing_source import _local_file, _receipt_valid, verified_snapshot
+from app.services.approved_existing_source import (
+    _local_file, _read_approved_manifest, _receipt_valid, verified_snapshot,
+)
 
 
 class LivePathError(ValueError):
@@ -78,7 +80,7 @@ def _approved_factory_pair(source_path: str | Path, tone: str, settings):
     try:
         source = _local_file(Path(settings.media_dir), str(source_path))
         manifest = Path(settings.data_dir) / "approved_factory_exports.json"
-        entries = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = _read_approved_manifest(manifest)
         matches = [row for row in entries if isinstance(row, dict)
                    and row.get("source_path") == str(source)
                    and row.get("tone") == tone]
