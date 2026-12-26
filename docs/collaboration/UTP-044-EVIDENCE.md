@@ -1,0 +1,95 @@
+# UTP-044 — Keep adaptive routing inside the verified model catalogue (Inference)
+
+- Worker: Muse 002 (replacement for PR #4735, Muse 1). Fix claim:
+  hub #4985 comment 8094659141. Verdict: Muse 3 NEEDS WORK review
+  6509425766 at exact head c66266531566ca8813afb627c404a4d05d5fb2a7.
+  Base: main `1a358511bd18cf7f1867a473a8a21caf389031c0`.
+  Lane: Inference only (+ CI line). #4735 is the keeper leg;
+  #4736's router leg remains complementary, to sequence/reconcile
+  after — not merged in parallel.
+
+## Already on main (pinned, not reinvented)
+
+Verified catalogue + suitability selection (simple -> fast tier
+gemini-3.5-flash-lite, code -> openai/gpt-oss-120b), non-catalogue
+containment with one bounded retry, honest degraded 503.
+
+## Gaps fixed
+
+1. Streaming chunks reported `model: req.model` — a substituted
+   non-catalogue request claimed a model that did not answer. Chunks
+   now name `stream_model`, the model actually invoked.
+2. Fallback reason was free-text only and could be absent.
+   Provenance now carries typed `fallback_reason_code`; the
+   no-eligible 503 carries `no_eligible_catalogue_model` and no
+   fabricated serving model/choices.
+3. Verdict defects (re-probed at the exact old head, all reproduced):
+   - The m16 source-string test read
+     `Inference/app/api/v1_core_routes.py` from the CI working
+     directory (`Inference/`) — FileNotFoundError, and it executed no
+     routing logic. Removed; the four cause combinations are now
+     behavioural route tests.
+   - Selection cause was unguarded: any non-None selection without
+     `redirected_from_quarantined` was labelled
+     `requested_model_not_in_catalogue`, and a string selection
+     containing that substring was labelled `model_quarantined`.
+     Selection records now carry an explicit `selection_reason` set
+     at the site that created them (initial redirect:
+     `model_quarantined` / `requested_model_not_in_catalogue`;
+     bounded retry: `provider_degraded` / `attempt_failed`), and
+     `_fallback_reason_code` honours only an exact dict with an
+     exact, known reason value. The initial cause is preserved
+     across a successful retry.
+   - Provenance defaulted `fallback_reason_code` to
+     `provider_fallback` whenever the computed code was None.
+     `provider_fallback` now requires an established non-empty
+     provider fallback reason; with no established cause the code
+     is `None`.
+   - Stale evidence/PR body refreshed (this file): the removed
+     `outside_verified_catalogue` code and the old test count /
+     tested-YES claim are gone.
+
+## Proof (deterministic stubs, invocations compared with receipt)
+
+`Inference/tests/test_utp044_catalogue_routing.py` (10 tests,
+standalone unfiltered line in test-inference tier-1): simple x2 ->
+fast tier with `requested_model_not_in_catalogue`, complex ->
+quality tier, calls == [fast, fast, quality] all in catalogue;
+catalogue+degraded retry -> `provider_degraded`;
+catalogue+outside-serve retry -> `attempt_failed`;
+not-in-catalogue+outside-serve -> selection cause preserved;
+quarantined+degraded -> `model_quarantined` and the quarantined
+model is never executed; all degraded -> 503 typed
+`no_eligible_catalogue_model`, no model/choices; stream chunks name
+the fast tier, never the requested retired id; substitution with no
+established cause -> `fallback_reason_code: None`; established
+provider fallback reason -> `provider_fallback`; helper discipline
+(string/dict-without-reason/unknown/mistyped reasons establish
+nothing).
+
+`docs/collaboration/UTP-044-PROBE.py`: 15 checks of the typed-code
+helper, run from the repo root.
+
+## Five states
+
+- implemented: YES / tested: PARTIAL (isolated tests + probe; CI on
+  this PR) / merged: NO / deployed: NO / production-verified: NO
+  (stub fixture only)
+
+## Residuals
+
+- Streaming gateway chunks carry no provider-reported model identity;
+  identity is the invoked stream_model. A mid-stream ladder move
+  inside the gateway is not observable at this layer.
+- "auto" still delegates choice to the gateway ladder by contract.
+
+Muse X12 author-fix (claim 8099670133, per Muse X12 NEEDS verdict
+8098577657 on PR #4998 head 214661dc, main Muse assignment): root
+contract harness tests/test_inference_explicit_model_contract.py now
+extracts _SELECTION_REASONS and _fallback_reason_code as actual
+source alongside chat_completions, fixing the validator NameError
+(fleet layout + monorepo policy). Both validators green on fresh CI
+is the gate. Five states: implemented YES / tested PARTIAL (fresh CI
+on replacement PR) / merged NO / deployed NO /
+production-verified NO. Author does not self-verify or self-merge;
+paired verdict requested.
