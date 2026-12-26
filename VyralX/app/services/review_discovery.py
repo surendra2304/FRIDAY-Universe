@@ -104,6 +104,8 @@ def observations_from_public_index(html: str, evidence_url: str, *,
     """
     if not isinstance(html, str) or len(html.encode("utf-8")) > _MAX_INDEX_BYTES:
         raise ValueError("public index is too large")
+    if type(trusted_format_proofs) is not dict or len(trusted_format_proofs) > 500:
+        raise ValueError("invalid trusted format proofs")
     u = urlsplit(evidence_url)
     match = _INDEX_PATH.fullmatch(u.path)
     if not _https(evidence_url) or u.hostname != "digitalcreators.jp" or not match or u.query or u.fragment:
@@ -140,6 +142,8 @@ def observations_from_public_index(html: str, evidence_url: str, *,
         if len(counters) != 3:
             continue
         proof = trusted_format_proofs.get(video_id, {})
+        if type(proof) is not dict:
+            proof = {}
         rows.append({
             "video_id": video_id, "title": values[1], "channel_title": channel_title,
             "published_on": uploaded.group(1).replace("/", "-"), "observed_on": observed,
@@ -275,15 +279,27 @@ def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
     Modern Shorts are preferred by rank; a non-Short is explicitly a fallback,
     not falsely classified as a Short. No rights to publish are inferred.
     """
+    if type(ranked) is not dict or type(trusted_grants) is not list \
+            or len(trusted_grants) > 500:
+        return {"selection": None, "rejected": {},
+                "publication_allowed": False, "music_authorized": False}
     leads = ranked.get("leads", [])
+    if type(leads) is not list or len(leads) > 500:
+        return {"selection": None, "rejected": {},
+                "publication_allowed": False, "music_authorized": False}
     rejected = {}
     eligible = []
     for lead in leads:
-        video_id = lead["video_id"]
-        if lead["video_format"] == "unverified":
+        if type(lead) is not dict:
+            continue
+        video_id = lead.get("video_id")
+        if not isinstance(video_id, str) or not _ID.fullmatch(video_id):
+            continue
+        if lead.get("video_format") == "unverified":
             rejected[video_id] = "source_format_unverified"
             continue
-        grants = [g for g in trusted_grants if g.get("video_id") == video_id]
+        grants = [g for g in trusted_grants
+                  if type(g) is dict and g.get("video_id") == video_id]
         if len(grants) != 1:
             rejected[video_id] = "no_unique_independent_grant"
             continue
@@ -348,14 +364,23 @@ def main() -> int:
     args = p.parse_args()
     manifest = json.loads(_read_bounded(args.manifest))
     grants = json.loads(_read_bounded(args.trusted_grants))
-    pages = manifest["index_pages"]
-    if not isinstance(pages, list) or not 1 <= len(pages) <= 5 or not isinstance(grants, list) or len(grants) > 500:
+    if type(manifest) is not dict:
+        raise ValueError("invalid bounded review inputs")
+    pages = manifest.get("index_pages")
+    proofs = manifest.get("format_proofs")
+    if not isinstance(pages, list) or not 1 <= len(pages) <= 5 \
+            or not isinstance(grants, list) or len(grants) > 500 \
+            or type(proofs) is not dict or len(proofs) > 500:
         raise ValueError("invalid bounded review inputs")
     rows = []
     for page in pages:
+        if type(page) is not dict \
+                or not isinstance(page.get("path"), str) \
+                or not isinstance(page.get("evidence_url"), str):
+            raise ValueError("invalid bounded review inputs")
         rows.extend(observations_from_public_index(
             _read_bounded(Path(page["path"])), page["evidence_url"],
-            trusted_format_proofs=manifest["format_proofs"],
+            trusted_format_proofs=proofs,
         ))
     ranked = review_leads(rows, today=datetime.now(timezone.utc).date())
     print(json.dumps({"ranked": ranked, "review": select_silent_preview(ranked, grants)}, indent=2))

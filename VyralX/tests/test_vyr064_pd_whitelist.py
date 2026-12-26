@@ -532,3 +532,46 @@ def test_review_discovery_index_reader_and_cli(tmp_path, monkeypatch, capsys):
     assert len(result["ranked"]["leads"]) == 1
     assert result["review"]["selection"] is None
     assert result["review"]["publication_allowed"] is False
+
+
+def test_x12_review_discovery_malformed_shapes_fail_closed(tmp_path, monkeypatch):
+    # Regression (PR #4953 NEEDS): malformed manifest/page/grant
+    # shapes tracebacked raw instead of typed fail-closed refusal.
+    import json
+    import sys
+    from app.services.review_discovery import (
+        main, observations_from_public_index, select_silent_preview)
+
+    # Malformed ranked/grants: typed refusal, no selection.
+    for ranked, grants in (
+            (None, []), ([], []), ({"leads": "x"}, []),
+            ({"leads": [None, "x", {"video_id": 1}]}, []),
+            ({"leads": [{"video_id": "abcdefghijk",
+                         "video_format": "verified_short"}]},
+             [None, "x", {"video_id": "abcdefghijk"}]),
+            ({"leads": []}, "not-a-list")):
+        result = select_silent_preview(ranked, grants)
+        assert result["selection"] is None
+        assert result["publication_allowed"] is False
+    # Malformed proofs container: typed ValueError.
+    with pytest.raises(ValueError, match="invalid trusted format proofs"):
+        observations_from_public_index(
+            "<html></html>",
+            "https://digitalcreators.jp/en/channel/en/"
+            + "UC" + "x" * 22 + "/popular-videos/",
+            trusted_format_proofs=[])
+    # Malformed manifest/page shapes via CLI: typed ValueError.
+    grants = tmp_path / "grants.json"
+    grants.write_text("[]")
+    for manifest_body in (
+            "[]", "{}", '{"index_pages": [[]], "format_proofs": {}}',
+            '{"index_pages": [{"path": 1}], "format_proofs": {}}',
+            '{"index_pages": [{"path": "x", "evidence_url": "y"}],'
+            ' "format_proofs": []}'):
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text(manifest_body)
+        monkeypatch.setattr(sys, "argv", [
+            "review_discovery", "--manifest", str(manifest),
+            "--trusted-grants", str(grants)])
+        with pytest.raises(ValueError, match="invalid bounded review inputs"):
+            main()
