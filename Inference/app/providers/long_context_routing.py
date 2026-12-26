@@ -39,13 +39,11 @@ _MAX_PROVIDERS = 1_000
 
 _MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
 _SECRET_RE = re.compile(
-    r"(?i)(?:^|[^A-Za-z0-9])"
-    r"(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|"
-    r"github_pat_[A-Za-z0-9_]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|"
-    r"AKIA[A-Z0-9]{12,}|Bearer\s+[A-Za-z0-9._-]{8,}|"
-    r"(?:api[_-]?key|secret|password|passwd|credential|access[_-]?token)"
-    r"\s*[:=]\s*\S+)"
-)
+    r"(?i)(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S"
+    r"|(?:api[\s_./:+%-]*key|pass[\s_./:+%-]*word|passwd|secret|token|credential)"
+    r"[\s_./:+%-]*[:=]|eyJ[A-Za-z0-9_-]{8,})")
 
 
 class RateLimited(Exception):
@@ -93,6 +91,8 @@ def _valid_text(value: Any, limit: int) -> bool:
     if type(value) is not str or not value or len(value) > limit:
         return False
     if not value.strip() or not _encodable(value):
+        return False
+    if not any(c.isalnum() for c in value):
         return False
     for char in value:
         if char in "\n\r\t":
