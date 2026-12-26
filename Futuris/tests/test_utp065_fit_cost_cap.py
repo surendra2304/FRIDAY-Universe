@@ -156,3 +156,59 @@ def test_hostile_numbers_and_noncallable_fit_refused():
     with pytest.raises(ValueError):
         sched.submit("a", 1, None)
     assert sched.used_units == 0 and sched.snapshot()["receipts"] == []
+
+
+def test_reentrant_same_id_submit_does_not_double_charge_or_fit():
+    sched = FitCostScheduler(cap_units=10)
+    calls = []
+    inner = {}
+
+    def fit():
+        calls.append("outer")
+        inner["receipt"] = sched.submit("job-1", 4, lambda: calls.append("inner"))
+        return {"score": 1}
+
+    outer = sched.submit("job-1", 4, fit)
+    assert calls == ["outer"]
+    assert inner["receipt"]["status"] == "running"
+    assert inner["receipt"]["replayed"] is True
+    assert outer["status"] == "completed"
+    assert sched.used_units == 4
+    replay = sched.submit("job-1", 4, lambda: calls.append("replay"))
+    assert replay["status"] == "completed" and replay["replayed"] is True
+    assert calls == ["outer"] and sched.used_units == 4
+
+
+def test_base_exception_records_receipt_and_retry_replays():
+    sched = FitCostScheduler(cap_units=10)
+    calls = []
+
+    def fit():
+        calls.append("x")
+        raise KeyboardInterrupt
+
+    try:
+        sched.submit("job-1", 4, fit)
+        raise AssertionError("KeyboardInterrupt must propagate")
+    except KeyboardInterrupt:
+        pass
+    assert sched.used_units == 4
+    replay = sched.submit("job-1", 4, lambda: calls.append("retry"))
+    assert replay["status"] == "failed" and replay["reason"] == "fit_failed"
+    assert replay["replayed"] is True
+    assert calls == ["x"] and sched.used_units == 4
+    assert sched.snapshot()["receipts"][0]["status"] == "failed"
+
+
+def test_float_accumulation_cap_point_three_three_point_one_jobs():
+    sched = FitCostScheduler(cap_units=0.3)
+    for i in range(3):
+        receipt = sched.submit(f"job-{i}", 0.1, lambda: {"score": 1})
+        assert receipt["status"] == "completed", receipt
+    assert sched.used_units == 0.3
+    assert sched.remaining_units == 0.0
+    snapshot = sched.snapshot()
+    assert snapshot["used_units"] == 0.3
+    assert snapshot["remaining_units"] == 0.0
+    over = sched.submit("job-3", 0.1, lambda: {"score": 1})
+    assert over["status"] == "deferred" and over["reason"] == "over_cap"

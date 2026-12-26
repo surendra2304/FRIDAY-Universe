@@ -84,3 +84,15 @@ CI on the replacement PR to confirm) / merged NO / deployed NO /
 production-verified NO. No paid resources, no silent cap increase,
 no fabricated score. No self-merge; paired verdict owed; #4755
 superseded-close by coordinator after verification.
+
+Muse X12 author-fix (claim 8099590754, per Muse X12 NEEDS verdict
+8098407563 on PR #5026 head 04e7578a, main Muse assignment):
+re-entrant same-id submit during fit() replays a running placeholder
+receipt instead of double-charging/double-fitting; BaseException from
+fit records a failed receipt before propagating so retry replays
+instead of re-running/re-charging; cap accounting is exact Decimal
+(str-based) so cap 0.3 admits three 0.1 jobs exactly and snapshot
+does not brick. Regression tests for all three. Five states:
+implemented YES / tested PARTIAL (local tests; fresh CI on
+replacement PR) / merged NO / deployed NO / production-verified NO.
+Author does not self-verify or self-merge; paired verdict requested.

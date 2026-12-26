@@ -29,6 +29,7 @@ return, so mutating a returned receipt cannot corrupt stored state.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 import re
 import threading
 import unicodedata
@@ -150,10 +151,16 @@ class FitCostScheduler:
     exposed read-only and there is no API to change it afterwards.
     """
 
-    __slots__ = ("__cap_units", "__used_units", "__receipts", "__lock")
+    __slots__ = ("__cap_units", "__used_units", "__receipts", "__lock",
+                 "__cap_decimal", "__used_decimal")
 
     def __init__(self, cap_units: float) -> None:
         self.__cap_units = _units(cap_units, what="cap_units")
+        # Exact decimal accounting: float accumulation (0.1 + 0.1 + 0.1
+        # > 0.3) must not brick the scheduler or over-admit.  Decimal
+        # via str() preserves the caller's decimal intent exactly.
+        self.__cap_decimal = Decimal(str(self.__cap_units))
+        self.__used_decimal = Decimal(0)
         self.__used_units = 0.0
         self.__receipts = {}
         self.__lock = threading.RLock()
@@ -169,13 +176,14 @@ class FitCostScheduler:
 
     @property
     def remaining_units(self) -> float:
-        return self.__cap_units - self.__used_units
+        return float(self.__cap_decimal - self.__used_decimal)
 
     def _check_state(self) -> None:
         cap = _units(self.__cap_units, what="cap_units")
         used = self.__used_units
         if type(used) not in (int, float) or not math.isfinite(float(used)) \
-                or used < 0 or used > cap:
+                or used < 0 or self.__used_decimal < 0 \
+                or self.__used_decimal > self.__cap_decimal:
             raise ValueError("scheduler state is invalid")
         if type(self.__receipts) is not dict \
                 or len(self.__receipts) > _MAX_JOBS:
@@ -230,23 +238,35 @@ class FitCostScheduler:
                 return self._receipt(
                     job_id, "rejected", "capacity_exceeded", cost, None)
 
-            if cost > self.remaining_units:
+            if Decimal(str(cost)) > self.__cap_decimal - self.__used_decimal:
                 receipt = self._receipt(
                     job_id, "deferred", "over_cap", cost, None)
                 self.__receipts[job_id] = _copy_receipt(receipt)
                 return _copy_receipt(receipt)
 
-            # Reserve the charge before fitting: a re-entrant submit
-            # from inside ``fit`` sees the reduced remaining cap, and
-            # a failing fit is still charged exactly once.
-            self.__used_units += cost
+            # Reserve the charge and a placeholder receipt before
+            # fitting: a re-entrant same-id submit from inside ``fit``
+            # finds the placeholder and replays it instead of charging
+            # and fitting again, and a failing fit is still charged
+            # exactly once.
+            self.__used_decimal += Decimal(str(cost))
+            self.__used_units = float(self.__used_decimal)
+            placeholder = self._receipt(
+                job_id, "running", "fit_in_progress", cost, None)
+            self.__receipts[job_id] = _copy_receipt(placeholder)
             try:
                 result = fit()
-            except Exception:
+            except BaseException as exc:
+                # Record the failed receipt even for KeyboardInterrupt /
+                # SystemExit.  Ordinary exceptions return the typed
+                # receipt; BaseExceptions propagate after recording, so
+                # a retry replays instead of re-running/re-charging.
                 receipt = self._receipt(
                     job_id, "failed", "fit_failed", cost, None)
                 self.__receipts[job_id] = _copy_receipt(receipt)
-                return _copy_receipt(receipt)
+                if isinstance(exc, Exception):
+                    return _copy_receipt(receipt)
+                raise
             try:
                 score = _copy_score(result)
             except ValueError:
