@@ -58,7 +58,7 @@ jobs:
         working-directory: IntelX
         run: |
           python -m venv .venv-proof
-          .venv-proof/bin/python -m pip install --disable-pip-version-check fastapi pydantic-settings 'sqlalchemy[asyncio]' oracledb aiosqlite httpx pytest pytest-asyncio
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt aiosqlite pytest pytest-asyncio
       - name: Actual mounted FastAPI post-auth guard, no database or network
         working-directory: IntelX
         run: |
