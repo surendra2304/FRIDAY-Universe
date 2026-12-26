@@ -182,3 +182,13 @@ def test_m16_hostile_mapping_rejected():
 
     r = evaluate_repair(spec(), Hostile(), runner)
     assert r.decision == "rejected"
+
+
+def test_m16_exact_str_path():
+    class HostileStr(str):
+        def strip(self, *args):
+            raise RuntimeError("caller text")
+
+    r = evaluate_repair(spec(), {HostileStr("src/sample.py"): FIXED,
+                                 "tests/test_sample.py": TESTS}, runner)
+    assert r.decision == "rejected"
