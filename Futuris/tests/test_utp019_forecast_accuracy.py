@@ -202,3 +202,11 @@ def test_m16_credential_separator_variants_never_echoed():
         result = score_holdout([], holdout_version=bad)
         assert result["holdout_version"] is None, bad
         assert bad not in _json.dumps(result), bad
+
+
+def test_m16_bare_credential_names_refused_never_echoed():
+    import json as _json
+    for bad in ("token", "key", "auth", "pwd"):
+        result = score_holdout([], holdout_version=bad)
+        assert result["status"] == "invalid_holdout_version", bad
+        assert bad not in _json.dumps(result), bad
