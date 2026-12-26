@@ -13,7 +13,7 @@ Three separate reports, never conflated:
 from __future__ import annotations
 
 from dataclasses import dataclass
-import math
+import math, unicodedata
 from typing import Any, Mapping, Sequence
 
 
@@ -26,7 +26,7 @@ class WindowReceipt:
 def _valid_id(value) -> str:
     if type(value) is not str or not value.strip() or len(value) > 128:
         raise ValueError("ids must be non-blank strings")
-    if value != value.strip():
+    if value != value.strip() or unicodedata.normalize("NFKC", value) != value:
         raise ValueError("ids must be exact")
     cleaned = value
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
