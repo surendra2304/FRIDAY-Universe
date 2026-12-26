@@ -56,11 +56,14 @@ _UNSET = object()
 
 def _coerce_ms(value, *, maximum: float) -> float | None:
     """Return ``value`` as a finite float in [0, maximum], else None."""
-    if isinstance(value, bool) or not isinstance(value, _NUMERIC_TYPES):
+    # Exact built-in numeric types only: hostile subclasses are refused
+    # without invoking their __float__ (which could raw-crash or echo
+    # caller text).
+    if type(value) not in _NUMERIC_TYPES:
         return None
     try:
         number = float(value)
-    except (OverflowError, ValueError):
+    except (OverflowError, ValueError, ArithmeticError):
         return None
     if not math.isfinite(number) or number < 0 or number > maximum:
         return None
@@ -144,6 +147,13 @@ class ClockHealth:
             raise ValueError("process_alive must be bool")
         sampled_at = _timestamp_ms(sampled_at_ms, "sampled_at_ms")
         lag = _coerce_ms(lag_ms, maximum=MAX_LAG_MS)
+        if self.__last_sample_at_ms is not None \
+                and sampled_at < self.__last_sample_at_ms:
+            # Out-of-order older sample: counted invalid, never
+            # overwrites the newer sample, its liveness, or its
+            # valid reading.
+            self.__invalid_count += 1
+            return self.status(now_ms=self.__last_sample_at_ms)
         self.__last_sample_at_ms = sampled_at
         self.__last_process_alive = process_alive
         if lag is None:
@@ -174,13 +184,19 @@ class ClockHealth:
         if self.__last_sample_at_ms is None:
             sample_age_ms = None
             stale = True
+        elif now < self.__last_sample_at_ms:
+            # Future-dated sample: not fresh, not healthy.  Negative
+            # age is reported as-is so the skew is visible.
+            sample_age_ms = now - self.__last_sample_at_ms
+            stale = True
         else:
-            sample_age_ms = max(0.0, now - self.__last_sample_at_ms)
+            sample_age_ms = now - self.__last_sample_at_ms
             stale = sample_age_ms > self.__max_sample_age_ms
 
         if self.__last_valid_ms is None or self.__last_valid_at_ms is None:
             state = "unknown"
-        elif max(0.0, now - self.__last_valid_at_ms) > self.__max_sample_age_ms:
+        elif now < self.__last_valid_at_ms \
+                or now - self.__last_valid_at_ms > self.__max_sample_age_ms:
             # A stale valid reading must not pass as current idle/stall.
             state = "unknown"
         elif self.__last_valid_ms > self.__stall_threshold_ms:

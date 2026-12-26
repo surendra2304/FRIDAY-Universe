@@ -239,3 +239,58 @@ def test_status_dict_not_aliased():
     fresh = probe.status(now_ms=1_000)
     assert fresh["loop_state"] == "idle"
     assert fresh["invalid_count"] == 0
+
+
+def test_out_of_order_older_sample_does_not_overwrite_newer():
+    probe = ClockHealth(stall_threshold_ms=50, max_sample_age_ms=1_000)
+    probe.record(200, process_alive=True, sampled_at_ms=2_000)
+    older = probe.record(5, process_alive=False, sampled_at_ms=1_000)
+    assert older["loop_state"] == "stalled"
+    assert older["last_valid_lag_ms"] == 200
+    assert older["process_alive"] is True
+    assert older["invalid_count"] == 1
+    assert older["clock_healthy"] is True
+    status = probe.status(now_ms=2_000)
+    assert status["loop_state"] == "stalled"
+    assert status["sample_age_ms"] == 0
+
+
+def test_future_dated_sample_not_fresh_or_healthy():
+    probe = ClockHealth(stall_threshold_ms=50, max_sample_age_ms=1_000)
+    probe.record(5, sampled_at_ms=5_000)
+    status = probe.status(now_ms=4_000)
+    assert status["sample_age_ms"] == -1_000
+    assert status["stale"] is True
+    assert status["clock_healthy"] is False
+    assert status["loop_state"] == "unknown"
+    fresh = probe.status(now_ms=5_000)
+    assert fresh["sample_age_ms"] == 0
+    assert fresh["stale"] is False
+    assert fresh["clock_healthy"] is True
+    assert fresh["loop_state"] == "idle"
+
+
+def test_hostile_numeric_subclasses_refused_without_crash():
+    class EvilFloat(float):
+        def __float__(self):
+            raise RuntimeError("evil-secret")
+
+    class EvilInt(int):
+        def __float__(self):
+            raise RuntimeError("evil-secret")
+
+    probe = ClockHealth(stall_threshold_ms=50, max_sample_age_ms=1_000)
+    for bad in (EvilFloat(5), EvilInt(5)):
+        status = probe.record(bad, sampled_at_ms=1_000)
+        assert status["loop_state"] == "unknown"
+    assert probe.status(now_ms=1_000)["invalid_count"] == 2
+    try:
+        ClockHealth(stall_threshold_ms=EvilFloat(50))
+        raise AssertionError("hostile threshold must raise")
+    except ValueError as exc:
+        assert "evil-secret" not in str(exc)
+    try:
+        probe.record(5, sampled_at_ms=EvilFloat(1_000))
+        raise AssertionError("hostile timestamp must raise")
+    except ValueError as exc:
+        assert "evil-secret" not in str(exc)

@@ -44,3 +44,15 @@ New `Forge/forge/clock_health.py`:
 
 Five states: implemented YES / tested PARTIAL (local probe + tests; CI
 to confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse X12 author-fix (claim 8099641530, per Muse X12 NEEDS verdict
+8098531062 on PR #4999 head 3e67ed78, main Muse assignment):
+out-of-order older samples are counted invalid and never overwrite
+the newer sample/liveness/valid reading; future-dated samples report
+negative age, stale True, clock_healthy False, loop_state unknown
+until now reaches the sample time; _coerce_ms accepts exact built-in
+numeric types only, so hostile numeric subclasses are refused without
+invoking __float__. Regression tests for all three. Five states:
+implemented YES / tested PARTIAL (local tests; fresh CI on
+replacement PR) / merged NO / deployed NO / production-verified NO.
+Author does not self-verify or self-merge; paired verdict requested.
