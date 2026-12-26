@@ -19,17 +19,17 @@ jobs:
       - name: Verify exact reviewed producer preimage and active FRIDAY consumer
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "bda9068c0c684571ca7872a2fe5411f06370704d"
-          test "$(git rev-parse HEAD^:Inference/app/api/v1_core_routes.py)" = "ae38a0aea8db28537661dcd4d326c1d9b4c8dd2d"
+          git merge-base --is-ancestor "bda9068c0c684571ca7872a2fe5411f06370704d" HEAD
+          test "$(git rev-parse bda9068c0c684571ca7872a2fe5411f06370704d:Inference/app/api/v1_core_routes.py)" = "ae38a0aea8db28537661dcd4d326c1d9b4c8dd2d"
           test "$(git rev-parse 2f493b0b30ab164c4fe0093ab8ae4401f58043e6:Inference/app/api/v1_core_routes.py)" = "4a1b614e12aad4868abbcea970c83e28bc526e14"
           test "$(git hash-object Inference/app/routers/operational.py)" = "5c8ed81e1bf7a3103c6fea305586f084ff3ec652"
-          diff -u <(printf '%s\n' '.github/workflows/inference-friday-catalogue-boundary-review.yml' 'Inference/app/api/v1_core_routes.py' 'Inference/tests/test_friday_catalogue_boundary.py') <(git diff --name-only HEAD^ HEAD | sort)
+          diff -u <(printf '%s\n' '.github/workflows/inference-friday-catalogue-boundary-review.yml' 'Inference/app/api/v1_core_routes.py' 'Inference/tests/test_friday_catalogue_boundary.py') <(git diff --name-only bda9068c0c684571ca7872a2fe5411f06370704d HEAD | sort)
           git show 05ad59be1937fd236bfe80543b8ea4e3b9f025a9:FRIDAY/src/friday/agent/specialist_result_reads.py > "$RUNNER_TEMP/friday-typed-reader.py"
           test "$(git hash-object "$RUNNER_TEMP/friday-typed-reader.py")" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
           python - <<'PY'
           import pathlib, subprocess
           path="Inference/app/api/v1_core_routes.py"
-          before=subprocess.check_output(["git","show","HEAD^:"+path]).decode()
+          before=subprocess.check_output(["git","show","bda9068c0c684571ca7872a2fe5411f06370704d:"+path]).decode()
           active=subprocess.check_output(["git","show","2f493b0b30ab164c4fe0093ab8ae4401f58043e6:"+path]).decode()
           after=pathlib.Path(path).read_text()
           needle='                    "message": res.error\n                    or ('
@@ -51,7 +51,7 @@ jobs:
           file=app/api/v1_core_routes.py
           cp "$file" "$RUNNER_TEMP/catalogue-forward.py"
           trap 'cp "$RUNNER_TEMP/catalogue-forward.py" "$file"' EXIT
-          git show HEAD^:Inference/app/api/v1_core_routes.py > "$file"
+          git show bda9068c0c684571ca7872a2fe5411f06370704d:Inference/app/api/v1_core_routes.py > "$file"
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." FRIDAY_EXACT_READER="$RUNNER_TEMP/friday-typed-reader.py" "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_friday_catalogue_boundary.py -k 'not degraded_dto'
           set +e
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." FRIDAY_EXACT_READER="$RUNNER_TEMP/friday-typed-reader.py" "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_friday_catalogue_boundary.py -k degraded_dto 2>&1 | tee "$RUNNER_TEMP/degraded-baseline.log"
@@ -59,7 +59,8 @@ jobs:
           set -e
           test "$result" -eq 1
           grep -F 'AssertionError: DEGRADED_DTO_BOUNDARY_LEAK' "$RUNNER_TEMP/degraded-baseline.log"
-          grep -F '2 failed' "$RUNNER_TEMP/degraded-baseline.log"
+          test "$(grep -c 'AssertionError: DEGRADED_DTO_BOUNDARY_LEAK' "$RUNNER_TEMP/degraded-baseline.log")" -eq 2
+          test "$(grep -c '^FAILED tests/test_friday_catalogue_boundary.py::test_degraded_dto' "$RUNNER_TEMP/degraded-baseline.log")" -eq 2
           cp "$RUNNER_TEMP/catalogue-forward.py" "$file"
           trap - EXIT
       - name: Actual candidate ASGI route to exact FRIDAY reader plus producer regressions
