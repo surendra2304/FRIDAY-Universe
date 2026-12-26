@@ -1315,6 +1315,7 @@ jobs:
           # UTP-030: approval-recovery controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-sentinel-ci/bin/python -m pytest -q tests/security/test_utp030_approval_recovery.py
+          .venv-sentinel-ci/bin/python -m pytest -q tests/test_utp048_backup_readiness.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
