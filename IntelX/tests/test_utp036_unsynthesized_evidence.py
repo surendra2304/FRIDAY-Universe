@@ -118,3 +118,9 @@ def test_m16_akia_claim_id_dropped():
     from intelx.agents.synthesizer import _normalize_claim_ids
 
     assert _normalize_claim_ids(["AKIA1234567890ABCDEF", "claim-1"]) == ["claim-1"]
+
+
+def test_m16_nonascii_claim_id_dropped():
+    from intelx.agents.synthesizer import _normalize_claim_ids
+
+    assert _normalize_claim_ids(["ｃ1", "c2"]) == ["c2"]
