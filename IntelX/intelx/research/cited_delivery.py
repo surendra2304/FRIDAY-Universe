@@ -49,7 +49,7 @@ class CitedResearchRouter:
         if type(consumer) is not str or not consumer.strip() or len(consumer) > 512 or consumer != consumer.strip() or not consumer.isascii():
             return {"accepted": False, "reason": "invalid_consumer"}
         if not isinstance(topics, (list, tuple, set)) or len(topics) > 100 or not all(
-            type(t) is str and t.strip() and len(t) <= 512 and t == t.strip() for t in topics
+            type(t) is str and t.strip() and len(t) <= 512 and t == t.strip() and t.isascii() for t in topics
         ):
             return {"accepted": False, "reason": "invalid_topics"}
         consumer = consumer.strip()
