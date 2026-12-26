@@ -158,3 +158,14 @@ def test_x3_symlink_ancestor_atomic_and_benign_names(tmp_path):
     # ./a.json is not a distinct accepted name.
     with pytest.raises(ValueError):
         build_manifest(archive, ["./task.json"])
+
+
+def test_m16_dot_segment_entry_never_distinct(tmp_path):
+    archive = tmp_path / "archive"
+    (archive / "sub").mkdir(parents=True)
+    (archive / "sub" / "b.json").write_bytes(b"data")
+    for names in (["sub/./b.json"], ["sub/b.json", "sub/./b.json"],
+                  ["sub/b.json/"], ["sub//b.json"]):
+        with pytest.raises(ValueError):
+            build_manifest(archive, names)
+    assert list(build_manifest(archive, ["sub/b.json"])) == ["sub/b.json"]
