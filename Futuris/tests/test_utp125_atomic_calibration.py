@@ -387,3 +387,9 @@ def test_m16_oversize_cohort_rejected_before_normalize():
     from futuris.upgrade.atomic_calibration import _clean
 
     assert _clean("x" * 100000) is None
+
+
+def test_m16_sk_live_cohort_rejected():
+    from futuris.upgrade.atomic_calibration import _clean
+
+    assert _clean("sk_live_example") is None
