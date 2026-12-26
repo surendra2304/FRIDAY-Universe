@@ -58,8 +58,21 @@ _CREDENTIAL_RE = re.compile(
 _BINDING_KEY = secrets.token_bytes(32)
 
 
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+
 def _credential_shaped(value) -> bool:
-    return type(value) is str and bool(_CREDENTIAL_RE.search(value))
+    if type(value) is not str:
+        return False
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    if _CREDENTIAL_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _CREDENTIAL_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
 
 
 def _digest(content) -> str:
