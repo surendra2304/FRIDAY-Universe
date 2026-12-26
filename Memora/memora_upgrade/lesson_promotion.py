@@ -29,6 +29,21 @@ _MAX_LIST_ITEMS = 1000
 _MAX_TEXT_CHARS = 100000
 
 
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+
+def _credential_shaped(value):
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    if _SECRET.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _SECRET.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+
+
 def _receipt(lesson_id, status, reason, source_ids=(), scope=None,
              readers=(), text=None, replayed=False, conflict=False):
     receipt = {"lesson_id": lesson_id, "status": status, "reason": reason,
@@ -69,7 +84,7 @@ class LessonPromotionScheduler:
         if type(value) is not str or len(value) > _MAX_ID_CHARS * 4:
             return None
         cleaned = unicodedata.normalize("NFKC", value).strip()
-        if not cleaned or len(cleaned) > _MAX_ID_CHARS or _SECRET.search(cleaned) or any(
+        if not cleaned or len(cleaned) > _MAX_ID_CHARS or _credential_shaped(cleaned) or not any(unicodedata.category(ch).startswith(("L", "N")) for ch in cleaned) or any(
                 unicodedata.category(ch).startswith("C") for ch in cleaned):
             return None
         try:
@@ -104,7 +119,7 @@ class LessonPromotionScheduler:
             value.encode("utf-8")
         except UnicodeEncodeError:
             return None
-        if _SECRET.search(value) or any(
+        if _credential_shaped(value) or any(
                 unicodedata.category(ch).startswith("C") and ch not in "\n\t"
                 for ch in value):
             return None
