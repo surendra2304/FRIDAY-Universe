@@ -72,3 +72,17 @@ def test_m16_hostile_budget_rejected():
                             likelihood=0.5, impact=0.5)
     with pytest.raises(ValueError):
         fw.create_treatment(risk.risk_id, "avoid", ["a"], budget=Hostile(1.0))
+
+
+def test_m16_hostile_deadline_rejected():
+    import pytest
+
+    class Hostile(float):
+        def __float__(self):
+            raise RuntimeError("secret-token")
+
+    fw = RiskAssessmentFramework()
+    risk = fw.identify_risk(name="x", description="d", category="ops",
+                            likelihood=0.5, impact=0.5)
+    with pytest.raises(ValueError):
+        fw.create_treatment(risk.risk_id, "avoid", ["a"], deadline=Hostile(1.0))
