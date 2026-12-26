@@ -38,11 +38,11 @@ def _valid_payload(payload, depth=0):
     if depth > 32:
         return False
     if isinstance(payload, dict):
-        return all(type(k) is str and _clean(k) == k
+        return len(payload) <= 10000 and all(type(k) is str and _clean(k) == k
                    and _valid_payload(v, depth + 1)
                    for k, v in payload.items())
     if isinstance(payload, (list, tuple)):
-        return all(_valid_payload(v, depth + 1) for v in payload)
+        return len(payload) <= 10000 and all(_valid_payload(v, depth + 1) for v in payload)
     if type(payload) is str:
         return not any(unicodedata.category(ch)[0] == "C"
                        and ch not in "\n\t" for ch in payload)
