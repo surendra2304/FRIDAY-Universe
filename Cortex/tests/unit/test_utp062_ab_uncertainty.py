@@ -167,3 +167,11 @@ def test_m16_hostile_and_duplicate_variants():
     assert out.decision == "invalid_input"
     with pytest.raises(ValueError):
         ABExperimentFramework().create_experiment("x", variants=[{"name": "treatment", "allocation": 0.5}, {"name": "treatment", "allocation": 0.5}])
+
+
+def test_m16_zero_visitors_invalid():
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 0, "visitors": 0},
+        {"conversions": 0, "visitors": 1000},
+    )
+    assert result.decision != "winner"
