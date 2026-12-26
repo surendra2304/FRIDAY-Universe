@@ -156,3 +156,9 @@ def test_duplicate_records_counted_per_occurrence():
     rec = {"lower": 0, "upper": 10, "observed": 5}
     report = interval_coverage_report([rec, dict(rec), dict(rec)])
     assert report["eligible_observed"] == 3 and report["covered"] == 3
+
+
+def test_m16_non_ascii_provenance_rejected():
+    from futuris.upgrade.interval_coverage import _provenance_ok
+
+    assert _provenance_ok("caf\u00e9") is False
