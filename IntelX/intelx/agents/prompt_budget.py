@@ -26,7 +26,7 @@ import re
 import secrets
 import unicodedata
 from typing import Any, Iterable, Mapping, Optional
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 MAX_LIMIT = 200_000
 MAX_EXCERPTS = 100
@@ -74,10 +74,12 @@ def _has_bad_chars(value: str, *, allow_newline_tab: bool = False) -> bool:
 
 
 def _credential_shaped(value: str) -> bool:
-    folded = unicodedata.normalize("NFKC", value).casefold()
+    folded = unicodedata.normalize("NFKC", unquote(value)).casefold()
     if _CREDENTIAL_RE.search(folded):
         return True
     compact = re.sub(r"[^a-z0-9]", "", folded)
+    if any(marker in compact for marker in ("sklive","sktest","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")):
+        return True
     if _COMPACT_CREDENTIAL_RE.search(compact):
         return True
     for match in _LONG_BLOB_RE.finditer(value):
