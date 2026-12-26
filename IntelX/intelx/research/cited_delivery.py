@@ -12,9 +12,19 @@ from __future__ import annotations
 import copy
 import math
 import time
+import re, unicodedata, urllib.parse as _up
 from dataclasses import dataclass, field
 
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _safe_payload(v, depth=0):
     if depth > 4:
@@ -77,7 +87,7 @@ class CitedResearchRouter:
             topic.strip() if type(topic) is str else topic,
             source.strip() if type(source) is str else source,
             correlation.strip() if type(correlation) is str else correlation)
-        if any(k in (event_id+" "+str(source)+" "+str(correlation)).lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
+        if any(_credential_shaped(v) for v in (event_id, source, correlation) if type(v) is str):
             return {"accepted": False, "reason": "invalid_event_id"}
         if event_id in self._seen:
             return {"accepted": True, "duplicate": True, "delivered_to": []}
