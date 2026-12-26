@@ -14,6 +14,7 @@ provider.
 from __future__ import annotations
 
 import math
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Mapping, Optional, Sequence
 
 
@@ -42,7 +43,8 @@ def aggregate_readiness(
                 pool_id.encode("utf-8")
             except UnicodeEncodeError:
                 pool_id = None
-        pool_id = pool_id.strip() if type(pool_id) is str and len(pool_id) <= 512 and not any(k in pool_id.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")) else None
+        _skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", pool_id)).casefold()) if type(pool_id) is str else ""
+        pool_id = pool_id.strip() if type(pool_id) is str and len(pool_id) <= 512 and not any(k in _skeleton for k in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")) and _skeleton not in ("key","auth","pwd") and any(unicodedata.category(ch).startswith(("L","N")) for ch in pool_id) else None
         configured = _count(pool.get("configured")) if type(pool) is dict else None
         eligible = _count(pool.get("eligible")) if type(pool) is dict else None
         duplicate = pool_id is not None and pool_id in seen_ids
