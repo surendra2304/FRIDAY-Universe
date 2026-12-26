@@ -66,3 +66,14 @@ exercise START onset preservation and new INFERENCE_DONE samples without
 duplicate END whole-buffer replay. The supplied RTC participant, privacy
 approval, client connection factory, and existing scoped authority callback
 must be wired and reviewed before any real invocation.
+
+The room bridge prototype requires a separate explicit authorization callback,
+default denies even an owner-looking identity, checks sole actual RTC peer
+SID/identity/metadata, exact microphone publication/track and current
+AgentSession, and disables native audio while leaving native text enabled.
+It monitors revocation while idle and reuses the worker's native cleanup.
+A network-free actual LocalAudioTrack/AudioStream + installed Silero test
+returns FFI subscribers to baseline. Run from this directory with the FRIDAY
+source directory on PYTHONPATH (for the existing cleanup helper).
+It is deliberately not wired to the production worker admission or watchdog:
+those integrations require verified privacy scope and account entitlement.
