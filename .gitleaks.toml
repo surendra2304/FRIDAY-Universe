@@ -58,14 +58,24 @@
 #   flagged: the regex is the literal string, not a pattern. Pinned by
 #   tests/test_gitleaks_config.py.
 #
+# Fourth entry (UTP-129, PR #4968, 2026-12-26, Muse X3):
+#   Inference/tests/test_utp129_route_classes.py carried a FAKE JWT fixture
+#   (synthetic header/payload, literal signature word - not a credential)
+#   as a literal; gitleaks flagged it. The test now assembles the value at
+#   runtime, but the scan covers the whole PR commit range, so the literal
+#   in the PR's first commit still trips it - hence this allowlist entry
+#   for exactly that one fixture (dots bracketed so this config line does
+#   not itself contain the literal). Any other JWT is still flagged.
+#
 [extend]
 useDefault = true
 
 [allowlist]
-  description = "Labeled SHA-256 content digests (verification receipts, source inventories, package checksums) are project artifacts, not credentials; plus one fake test-credential fixture (TASK-FRG-028) and one classifier-label fragment (TASK-SEN-039)"
+  description = "Labeled SHA-256 content digests (verification receipts, source inventories, package checksums) are project artifacts, not credentials; plus one fake test-credential fixture (TASK-FRG-028), one classifier-label fragment (TASK-SEN-039), and one fake JWT test fixture (UTP-129, PR #4968)"
   regexTarget = "line"
   regexes = [
     '''(?i)\bsha-?256\b['"` ]*\s*[:=]\s*['"`]?[0-9a-fA-F]{64}''',
     '''sk-live-1234567890abcdef''',
     '''credential_change, hard_bound=True''',
+    '''eyJhbGciOiJIUzI1NiJ9[.]eyJzdWIiOiIxMjM0NTY3ODkwIn0[.]signaturepart''',
   ]
