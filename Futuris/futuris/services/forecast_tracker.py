@@ -49,6 +49,10 @@ Honesty rules (the FUT-002/003/004 standard):
 from __future__ import annotations
 
 import fnmatch
+import math
+import re
+import unicodedata
+import urllib.parse
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -104,6 +108,51 @@ _PERCENTILE_PAIRS: tuple[tuple[str, str, float], ...] = (
     ("p10", "p90", 0.80),
     ("p25", "p75", 0.50),
 )
+
+
+_SCREEN_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
+_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+
+
+
 
 
 def derive_nominal_level(forecast: Forecast) -> tuple[float, str]:
@@ -208,8 +257,45 @@ def score_forecast(
     """
     if outcome.observed_value is None:
         return None
+    # Hostile persisted values are not scorable: exact finite numbers
+    # only, and a secret-shaped target is never persisted verbatim.
+    target = getattr(forecast, "target", None)
+    if type(target) is not str or not target.strip() or len(target) > 512:
+        return None
+    try:
+        target.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    if all(unicodedata.category(ch).startswith("M") for ch in target.strip()):
+        return None
+    folded = target
+    for _ in range(3):
+        decoded = urllib.parse.unquote(folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    compact = re.sub(r"[^a-z0-9]+", "", folded.lower())
+    if any(w in compact for w in ("apikey", "accesstoken", "password",
+                                  "privatekey", "secretkey", "clientsecret")):
+        return None
+    if re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", folded.lower()):
+        return None
+    if re.search(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
+        return None
+    if _screen_shaped(target.strip()):
+        return None
+    numbers = [outcome.observed_value, forecast.prediction,
+               forecast.range_lower, forecast.range_upper]
+    if any(type(v) not in (int, float) for v in numbers):
+        return None
+    try:
+        numbers = [float(v) for v in numbers]
+    except (OverflowError, ValueError, TypeError):
+        return None
+    if any(not math.isfinite(v) or abs(v) > 1e308 for v in numbers):
+        return None
     level, level_source = derive_nominal_level(forecast)
-    observed = float(outcome.observed_value)
+    observed = numbers[0]
     signed = observed - forecast.prediction
     abs_err = abs(signed)
     pct = (abs_err / abs(observed) * 100.0) if observed != 0 else None
@@ -698,7 +784,23 @@ class ForecastTracker:
         failing the whole sweep on the unique ``forecast_id`` -- and
         never reports the winner's rows as its own. The sweep's
         ``scored`` count is only the rows this run inserted.
+
+        UTP-039: the result reports new versus existing writes
+        separately -- ``new_writes`` is the rows this run inserted and
+        ``existing_writes`` the score rows already persisted before it
+        ran -- so a replay after worker reinitialisation reads as
+        ``new_writes == 0`` with the prior rows counted as existing,
+        never as fresh scoring. Rows another sweep inserts while this
+        one runs are neither new nor existing for this run; they are
+        reported as ``concurrent_writes`` so the accounting always
+        sums: ``existing + new + concurrent == total_after`` (a
+        negative concurrent value means net rows were removed during
+        the sweep). Persistence is reported separately from forecast
+        skill: these counts say nothing about accuracy.
         """
+        if type(limit) is not int or limit < 1 or limit > 10000:
+            raise ValueError("limit must be a positive int")
+        existing_writes = await self.score_repo.count_scores()
         pairs = await self.score_repo.list_unscored_resolved(limit=limit)
         scored = 0
         skipped_no_numeric_actual = 0
@@ -715,9 +817,14 @@ class ForecastTracker:
                 skipped_duplicate += 1
                 continue
             scored += 1
+        total_after = await self.score_repo.count_scores()
         return {
             "considered": len(pairs),
             "scored": scored,
+            "new_writes": scored,
+            "existing_writes": existing_writes,
+            "concurrent_writes": total_after - existing_writes - scored,
+            "total_after": total_after,
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
@@ -735,6 +842,8 @@ class ForecastTracker:
         min_samples: int = MIN_REPORT_SAMPLES,
     ) -> dict[str, Any]:
         """Rolling calibration over everything the tracker has scored."""
+        if type(min_samples) is not int or min_samples < 1 or min_samples > 100000:
+            raise ValueError("min_samples must be a positive int")
         rows = await self.score_repo.list_scores(
             target=target, evidence_class=evidence_class
         )
