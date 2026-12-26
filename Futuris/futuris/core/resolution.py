@@ -249,7 +249,26 @@ class TargetValueResolutionRuleV1:
             raise ResolutionNotReadyError(
                 f"latest observation for {forecast.target!r} is outside the allowed expiry window"
             )
-        value = float(window["value"].iloc[-1])
+        # UTP-212: every row at the latest timestamp must agree on one
+        # finite value. Conflicting, missing, or non-finite latest values
+        # defer; row order never decides the measured outcome, and an
+        # older valid row is never silently promoted.
+        raw_latest = window.loc[window.index == observed_at, "value"]
+        if any(isinstance(v, bool) or isinstance(v, str)
+               for v in raw_latest):
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is conflicting "
+                "or non-finite; deferring measured outcome"
+            )
+        latest = pd.to_numeric(raw_latest, errors="coerce")
+        distinct = sorted({float(v) for v in latest if pd.notna(v)})
+        if len(distinct) != 1 or len(latest) != int(latest.notna().sum()) \
+                or not all(v == v and abs(v) != float("inf") for v in distinct):
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is conflicting "
+                "or non-finite; deferring measured outcome"
+            )
+        value = distinct[0]
         return Outcome(
             outcome_id=uuid4(),
             forecast_id=forecast.forecast_id,
