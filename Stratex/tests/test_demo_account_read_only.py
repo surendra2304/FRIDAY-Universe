@@ -169,3 +169,51 @@ class Tests(unittest.TestCase):
         "assets":[{"asset":"USDT","walletBalance":"0.00000000","unrealizedProfit":"0.00000000","marginBalance":"0.00000000"}]}
   zero_caps,_=self.run_read(zero,reader=read_demo_account_capabilities)
   self.assertEqual(select_demo_capability(zero_caps,"wallet",authenticated_receipt=True,now=datetime.now(timezone.utc))["value"]["amount_decimal"],"0.00000000")
+
+ def test_separate_domain_signed_encrypted_slot(self):
+  from pathlib import Path
+  import sys
+  from datetime import datetime,timezone,timedelta
+  sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"FRIDAY/src/friday/api"))
+  from stratex_demo_capability_sealed import seal,open_receipt,DemoReceiptSlot,ReceiptInvalid,VERSION
+  from demo_account_read_only import read_demo_account_capabilities
+  from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+  from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+  signer=Ed25519PrivateKey.generate(); recipient=X25519PrivateKey.generate()
+  clock=[datetime.now(timezone.utc)];mono=[10.]
+  data,_=self.run_read({**ACCOUNT,"positions":[]},reader=read_demo_account_capabilities)
+  clock[0]=datetime.fromisoformat(data["observed_at"])
+  raw=seal(data,signer,recipient.public_key(),clock[0])
+  envelope=json.loads(raw);self.assertEqual(envelope["version"],VERSION)
+  self.assertNotIn(b"amount_decimal",raw);self.assertNotIn(b"account_structure",raw)
+  disabled=DemoReceiptSlot()
+  with self.assertRaisesRegex(ReceiptInvalid,"DEMO_RECEIPT_DISABLED"):disabled.accept(raw)
+  self.assertIsNone(disabled.read("wallet",owner_scope_verified=True))
+  slot=DemoReceiptSlot(enabled=True,signer=signer.public_key(),recipient=recipient,clock=lambda:clock[0],monotonic=lambda:mono[0])
+  slot.accept(raw)
+  self.assertIsNone(slot.read("wallet"));self.assertIsNone(slot.read("positions",owner_scope_verified=True))
+  self.assertEqual(slot.read("wallet",owner_scope_verified=True)["value"]["amount_decimal"],"100.00")
+  self.assertEqual(slot.read("equity",owner_scope_verified=True)["value"]["amount_decimal"],"104.00")
+  with self.assertRaisesRegex(ReceiptInvalid,"REPLAYED_DEMO_RECEIPT"):slot.accept(raw)
+  with self.assertRaisesRegex(ReceiptInvalid,"INVALID_DEMO_RECEIPT"):
+   open_receipt(raw,Ed25519PrivateKey.generate().public_key(),recipient,clock[0])
+  with self.assertRaisesRegex(ReceiptInvalid,"INVALID_DEMO_RECEIPT"):
+   open_receipt(raw,signer.public_key(),X25519PrivateKey.generate(),clock[0])
+  for field,value in (("version","stratex.aggregate.sealed.v1"),("signature","A"*88),("ciphertext","A"*32)):
+   altered=json.dumps({**envelope,field:value}).encode()
+   with self.assertRaisesRegex(ReceiptInvalid,"INVALID_DEMO_RECEIPT"):
+    open_receipt(altered,signer.public_key(),recipient,clock[0])
+  # Fresh authenticated payload cannot assert a contradictory wallet/position proof.
+  for forged in ({**data,"wallet":data["equity"]},{**data,"positions":{"count":0,"evidence":"observed_one_way_usdt_position_rows","account_position_mode_verified":False}},
+                 {**data,"account_structure":{**data["account_structure"],"reason_codes":["WALLET_TOTAL_UNVERIFIED"]}},
+                 {**data,"raw_payload":"private fixture"}):
+   with self.assertRaisesRegex(ReceiptInvalid,"INVALID_DEMO_RECEIPT"):
+    seal(forged,signer,recipient.public_key(),clock[0])
+  mono[0]+=61
+  self.assertIsNone(slot.read("wallet",owner_scope_verified=True))
+  clock[0]+=timedelta(seconds=1)
+  restarted=DemoReceiptSlot(enabled=True,signer=signer.public_key(),recipient=recipient,clock=lambda:clock[0],monotonic=lambda:mono[0])
+  with self.assertRaisesRegex(ReceiptInvalid,"STALE_DEMO_RECEIPT"):restarted.accept(raw)
+  clock[0]+=timedelta(seconds=60)
+  with self.assertRaisesRegex(ReceiptInvalid,"STALE_DEMO_RECEIPT"):
+   open_receipt(raw,signer.public_key(),recipient,clock[0])
