@@ -133,3 +133,12 @@ def test_m16_fullwidth_identity_denied():
     feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1"}]}})
     with pytest.raises(IdentityDenied):
         feed.access("ａｇｅｎｔ-a", "k", "e1")
+
+
+def test_m16_akia_identity_denied():
+    import pytest
+    from memora.identity_feed import IdentityDenied, IdentityScopedFeed
+
+    feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1"}]}})
+    with pytest.raises(IdentityDenied):
+        feed.access("AKIA1234567890ABCDEF", "k", "e1")
