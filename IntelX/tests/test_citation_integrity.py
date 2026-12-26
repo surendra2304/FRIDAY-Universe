@@ -265,3 +265,61 @@ def test_label_unbacked_findings():
     assert "- No verifiable key findings established" in labelled
     assert "- A bullet outside the findings section without citations" in labelled
     assert labelled.count("[Inference]") == 2
+
+
+def _negation_corpus(quote, statement=None):
+    claim, source, document, chunk = make_corpus()
+    claim.update(text=quote if statement is None else statement, quote=quote,
+                 span_end=len(quote))
+    document["text"] = quote
+    chunk.update(text=quote, end_char=len(quote))
+    return claim, source, document, chunk
+
+
+def test_claim_cannot_reverse_explicit_negation_in_retrieved_quote():
+    pairs = [
+        ("The project did not launch a public beta.",
+         "The project did launch a public beta."),
+        ("The project launched a public beta.",
+         "The project never launched a public beta."),
+        ("The project didn't launch a public beta.",
+         "The project launched a public beta."),
+        ("The project didn’t launch a public beta.",
+         "The project launched a public beta."),
+    ]
+    for quote, statement in pairs:
+        result = check_claim(*_negation_corpus(quote, statement))
+        assert result.span_verified and result.retrieved
+        assert not result.grounding_ok
+        assert "changes explicit negation" in " ".join(result.failures)
+
+
+def test_explicit_negation_consistent_claim_remains_grounded():
+    quote = "The project did not launch a public beta."
+    assert check_claim(*_negation_corpus(quote)).grounding_ok
+    assert check_claim(*_negation_corpus(
+        "The project not only launched a public beta but also published documentation.",
+        "The project launched a public beta."
+    )).grounding_ok
+
+
+def test_finding_cannot_reverse_verified_claim_negation():
+    for quote, statement in (
+        ("The project did not launch a public beta.", "The project launched a public beta."),
+        ("The project launched a public beta.", "The project did not launch a public beta."),
+    ):
+        claim, source, document, chunk = _negation_corpus(quote)
+        claims_by_id, sources, documents, chunks = corpus_maps(claim, source, document, chunk)
+        integrity = check_claims([claim], sources, documents, chunks)
+        assert integrity[claim["id"]].grounding_ok
+        grounded, unverified = filter_and_ground_findings(
+            [{"statement": statement, "claim_ids": [claim["id"]]}],
+            claims_by_id, integrity_by_claim=integrity,
+        )
+        assert not grounded and len(unverified) == 1
+        assert "changes explicit negation" in unverified[0]["unverified_reason"]
+        grounded, unverified = filter_and_ground_findings(
+            [{"statement": quote, "claim_ids": [claim["id"]]}],
+            claims_by_id, integrity_by_claim=integrity,
+        )
+        assert len(grounded) == 1 and not unverified
