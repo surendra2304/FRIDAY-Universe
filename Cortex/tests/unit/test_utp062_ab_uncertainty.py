@@ -431,3 +431,14 @@ def test_m16_create_test_shadow_and_zero_allocation():
                        [TestVariant("a", "a", allocation=0),
                         TestVariant("b", "b", allocation=1)],
                        [TestMetric("m", "metric")])
+
+
+def test_m16_split_and_31char_opaque_identities_refused():
+    fw = ABExperimentFramework()
+    for bad in ("a1b2c3d4e5f6g7h8.i9j0k1l2m3n4o5p6",
+                "a1b2c3d4e5f6g7h8:i9j0k1l2m3n4o5p6",
+                "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p"):
+        with pytest.raises(ValueError):
+            fw.create_experiment(name="x", variants=[
+                {"name": bad, "allocation": 0.5},
+                {"name": "treatment", "allocation": 0.5}])
