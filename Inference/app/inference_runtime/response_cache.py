@@ -114,7 +114,7 @@ _PERSONAL_MARKER_RE = re.compile(
 
 
 def _canonical(payload: Any) -> bytes:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8", "surrogatepass")
 
 
 def _sha(payload: Any) -> str:
@@ -324,6 +324,7 @@ class SafeResponseCache:
         slots: Mapping[str, Any],
         context_class: ContextClass,
         context_fingerprint: str,
+        payload: Mapping[str, Any] | None = None,
     ) -> str | None:
         if context_class is ContextClass.PERSONALISED:
             return None
@@ -332,6 +333,32 @@ class SafeResponseCache:
         semantic_slots = {
             k: v for k, v in dict(slots).items() if k not in spec.invariant_slots
         }
+        # UTP-076: model identity and caller token budget are part of a
+        # cached answer's identity, never template-invariant. A template
+        # hit must not silently serve an output produced for a different
+        # model or a different bounded limit. Identity must be exact and
+        # bounded; anything else never template-hits.
+        # Generic (non-gateway) payloads may carry neither field; they
+        # keep their pre-UTP-076 template behaviour under an absent
+        # identity marker. A field that is present must be exact and
+        # bounded, otherwise the template never hits.
+        identity_model = (payload or {}).get("model")
+        identity_budget = (payload or {}).get("max_tokens")
+        if identity_model is not None:
+            if type(identity_model) is not str \
+                    or not identity_model.strip() \
+                    or identity_model != identity_model.strip() \
+                    or len(identity_model) > 512:
+                return None
+            try:
+                identity_model.encode("utf-8")
+            except UnicodeEncodeError:
+                return None
+        if identity_budget is not None and (
+                type(identity_budget) is not int
+                or not 0 < identity_budget <= 1000000):
+            return None
+        identity = {"model": identity_model, "max_tokens": identity_budget}
         ctx_part = "-" if context_class is ContextClass.PUBLIC else context_fingerprint
         return "|".join(
             (
@@ -342,6 +369,7 @@ class SafeResponseCache:
                 f"ctx={ctx_part}",
                 f"tpl={spec.template_id}@{spec.version}",
                 f"tgen={self._template_generations.get(spec.template_id, 0)}",
+                f"identity={_sha(identity)}",
                 f"slots={_sha(semantic_slots)}",
             )
         )
@@ -386,6 +414,7 @@ class SafeResponseCache:
                         slots=template_slots or {},
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
+                        payload=payload,
                     )
                     if tpl_key is not None:
                         entry = self._read_locked(tpl_key)
@@ -420,9 +449,9 @@ class SafeResponseCache:
             # not bound to a principal fingerprint.
             self._count_bypass("personalised_without_principal")
             return "bypass:personalised_without_principal"
-        if isinstance(original_latency_seconds, bool) or not isinstance(
-            original_latency_seconds, (int, float)
-        ) or not math.isfinite(original_latency_seconds) or original_latency_seconds < 0:
+        if type(original_latency_seconds) not in (int, float) \
+                or not 0 <= original_latency_seconds <= 86400 \
+                or not math.isfinite(original_latency_seconds):
             raise ValueError("original_latency_seconds must be a finite number >= 0")
 
         ttl = self.policy.ttl_for(context_class)
@@ -455,6 +484,7 @@ class SafeResponseCache:
                         slots=template_slots or {},
                         context_class=context_class,
                         context_fingerprint=context_fingerprint,
+                        payload=payload,
                     )
                     if tpl_key is not None:
                         self._write_locked(
