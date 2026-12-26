@@ -43,8 +43,10 @@ MAX_ID_LENGTH = 512
 MAX_FIELD_LENGTH = 128
 
 _CREDENTIAL_SHAPED = re.compile(
-    r"(?:sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]"
-    r"|xox[baprs]-|-----BEGIN|bearer\s)",
+    r"(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S|api[\s_./:+%-]*key\s*[:=]"
+    r"|pass[\s_./:+%-]*word\s*[:=])",
     re.IGNORECASE,
 )
 
@@ -95,6 +97,10 @@ class SyntheticDeleteEvidence:
             raise ValueError("invalid evidence")
         if self.refused and type(self.refusal_reason) is not str:
             raise ValueError("invalid evidence")
+        if self.refusal_reason is not None and (
+                type(self.refusal_reason) is not str
+                or _CREDENTIAL_SHAPED.search(self.refusal_reason)):
+            raise ValueError("invalid evidence")
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -133,6 +139,8 @@ def _clean_id(value: Any) -> str | None:
     except UnicodeEncodeError:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    if not any(ch.isalnum() for ch in value):
         return None
     if _CREDENTIAL_SHAPED.search(value):
         return None
