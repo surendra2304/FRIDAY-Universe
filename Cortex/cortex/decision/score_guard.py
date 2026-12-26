@@ -20,13 +20,16 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Any, Optional, Sequence
 
 _MAX_IDENTITY = 256
 _MAX_ITEMS = 1000
 _CREDENTIAL = re.compile(
-    r"(sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]"
-    r"|xox[baprs]-|-----BEGIN|bearer\s+\S|api[_-]?key\s*[:=])",
+    r"((?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S|api[\s_./:+%-]*key\s*[:=]"
+    r"|pass[\s_./:+%-]*word\s*[:=])",
     re.IGNORECASE,
 )
 
@@ -41,7 +44,9 @@ def _clean_identity(value: Any) -> Optional[str]:
     """
     if type(value) is not str or len(value) > _MAX_IDENTITY:
         return None
-    cleaned = value.strip()
+    cleaned = unicodedata.normalize("NFKC", value).strip()
+    if not any(ch.isalnum() for ch in cleaned):
+        return None
     if not cleaned or len(cleaned) > _MAX_IDENTITY:
         return None
     try:
