@@ -176,3 +176,12 @@ def test_mandatory_none_padded_replay_and_bounds():
     assert bounded["status"] == "incomplete"
     assert bounded["distinct_receipts"] == 10000
     assert "receipts_truncated" in bounded["incomplete_reasons"]
+
+
+def test_m16_secret_variants_incomplete_benign_labels_complete():
+    for bad in ("secret-1", "s.e.c.r.e.t-1", "%73ecret-1", "token-1", "auth-1", "key-1", "a1" * 15 + "b"):
+        out = route_class_report([_row(request_id=bad)], mandatory_hops=["gateway", "provider"])
+        assert out["status"] == "incomplete" and bad not in repr(out)
+    for good in ("password-1", "api-key-1", "access-token-1", "secretary-1"):
+        out = route_class_report([_row(request_id=good)], mandatory_hops=["gateway", "provider"])
+        assert out["status"] == "complete"
