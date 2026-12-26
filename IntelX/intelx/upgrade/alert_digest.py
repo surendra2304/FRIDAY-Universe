@@ -72,6 +72,8 @@ class AlertDigestRouter:
             self._seen.add(event_id)
             return self._skip(event_id, "invalid_source_link")
         title = _clean(item.get("title"), 512) if item.get("title") is not None else None
+        if title is not None and _SECRET.search(title):
+            title = None
         if item.get("title") is not None and title is None:
             self._seen.add(event_id)
             return self._skip(event_id, "invalid_title")
