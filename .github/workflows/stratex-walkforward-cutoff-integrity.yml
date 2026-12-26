@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 3
       - run: |
           python3 -m venv "$RUNNER_TEMP/walkforward-venv"
           "$RUNNER_TEMP/walkforward-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6
@@ -18,3 +19,19 @@ jobs:
         run: |
           cd Stratex
           sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/walkforward-venv/bin/python" -m unittest discover -s rigorous_backtest/tests -p test_walkforward_cutoff_integrity.py -v
+      - name: Original factory selection differential, network disabled
+        run: |
+          set -eu
+          path=Stratex/rigorous_backtest/factory_eval.py
+          cp "$path" "$RUNNER_TEMP/factory-candidate.py"
+          trap 'cp "$RUNNER_TEMP/factory-candidate.py" "$path"' EXIT
+          test "$(git rev-parse bcfd669fac990637225e9cf1030c2b1928c59441:$path)" = "2a264af7a645f762b8cd7ac39b6e9a150d5eddaf"
+          git show bcfd669fac990637225e9cf1030c2b1928c59441:$path > "$path"
+          set +e
+          (cd Stratex && sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/walkforward-venv/bin/python" -m unittest rigorous_backtest.tests.test_walkforward_cutoff_integrity.Tests.test_actual_factory_selection_cannot_rank_future_exit -v) > "$RUNNER_TEMP/factory-baseline.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/factory-baseline.log"
+          test "$result" = "1"
+          grep -F 'FAIL: test_actual_factory_selection_cannot_rank_future_exit' "$RUNNER_TEMP/factory-baseline.log"
+          grep -F 'FAILED (failures=1)' "$RUNNER_TEMP/factory-baseline.log"
