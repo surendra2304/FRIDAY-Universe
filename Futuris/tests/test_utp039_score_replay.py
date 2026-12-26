@@ -275,3 +275,16 @@ async def test_concurrent_writes_accounting_sums() -> None:
         + result["concurrent_writes"]
         == result["total_after"]
     )
+
+
+def test_m16_hostile_observed_and_secret_target_never_scored() -> None:
+    from futuris.services.forecast_tracker import score_forecast
+
+    forecast = _forecast(100.0)
+    for observed in [float("nan"), float("inf"), True, "95", 10 ** 400]:
+        outcome = _outcome(forecast, 95.0)
+        outcome.observed_value = observed
+        assert score_forecast(forecast, outcome) is None
+    secret = "sk-" + "A" * 24
+    forecast.target = secret
+    assert score_forecast(forecast, _outcome(forecast, 95.0)) is None
