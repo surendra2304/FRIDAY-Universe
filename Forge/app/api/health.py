@@ -375,7 +375,7 @@ async def _run_probe() -> None:
                         except Exception:  # noqa: BLE001 - best effort
                             pass
 
-                    _grace = min(0.5, HEALTH_PROBE_WAIT_SECONDS * 0.2)
+                    _grace = max(0.0, min(0.5, _deadline - _loop.time()))
                     try:
                         await asyncio.wait_for(
                             asyncio.shield(_cleanup()), timeout=_grace
