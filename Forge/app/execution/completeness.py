@@ -675,8 +675,11 @@ class CompletenessReport:
     @property
     def _issued_and_consistent(self) -> bool:
         expected = self._expected_token()
-        return bool(expected) and type(self._token) is str and hmac.compare_digest(
-            self._token, expected
+        return (
+            bool(expected)
+            and type(self._token) is str
+            and self._token.isascii()
+            and hmac.compare_digest(self._token, expected)
         )
 
     @property
