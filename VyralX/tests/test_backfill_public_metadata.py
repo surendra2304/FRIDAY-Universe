@@ -1,10 +1,12 @@
 """Backfill tests: lane inference, plan derivation reusing the autopilot's
-own tag/category logic, verbatim title/description round-trip on apply,
-honest thumbnail reporting, and a dry-run that performs zero writes."""
+own tag/category logic, verbatim review title/description, honest thumbnail
+reporting, and fail-closed retired mutations with zero writes."""
 from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -123,45 +125,58 @@ def test_plan_thumbnail_honesty(tmp_path: Path):
     assert none["thumbnail"]["status"] == "none_provided"
 
 
-def test_apply_roundtrips_title_and_description_verbatim():
-    service = MagicMock()
-    plan = backfill.build_plan(_current())
-    result = backfill.apply_plan(service, plan)
-    assert result["updated"] is True
-    body = service.videos().update.call_args.kwargs["body"]
-    assert body["id"] == "dQw4w9WgXcQ"
-    assert body["snippet"]["title"] == plan["title"]
-    assert body["snippet"]["description"] == plan["description"]
-    assert body["snippet"]["categoryId"] == "23"
-    assert body["snippet"]["tags"] == plan["tags"]["after"]
-
-
-def test_apply_skips_update_when_nothing_changed():
-    service = MagicMock()
-    current = _current(
-        categoryId="23", defaultAudioLanguage="en",
-        tags=backfill.build_plan(_current())["tags"]["after"],
-    )
+def test_review_preserves_title_and_description_verbatim():
+    current = _current()
     plan = backfill.build_plan(current)
-    assert plan["metadata_changed"] is False
-    result = backfill.apply_plan(service, plan)
-    assert result["updated"] is False
-    service.videos().update.assert_not_called()
+    assert plan["title"] == current["title"]
+    assert plan["description"] == current["description"]
+    assert plan["metadata_apply_authorized"] is False
 
 
-def test_apply_thumbnail_only_when_file_ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    calls = []
-    monkeypatch.setattr(backfill, "set_thumbnail", lambda vid, path: calls.append((vid, path)) or True)
+@pytest.mark.parametrize("changed", [True, False])
+def test_direct_apply_retired_without_any_metadata_or_thumbnail_write(changed, tmp_path):
     service = MagicMock()
-    missing = backfill.build_plan(_current(), thumbnail_path=str(tmp_path / "nope.jpg"))
-    backfill.apply_plan(service, missing)
-    assert calls == []  # a missing file is reported, never fabricated
-    real = tmp_path / "thumb.jpg"
-    real.write_bytes(b"\xff\xd8\xff" + b"x" * 10)
-    ready = backfill.build_plan(_current(), thumbnail_path=str(real))
-    result = backfill.apply_plan(service, ready)
-    assert calls == [("dQw4w9WgXcQ", str(real))]
-    assert result["thumbnail_set"] is True
+    local_thumbnail = tmp_path / "thumb.jpg"
+    local_thumbnail.write_bytes(b"fake thumbnail fixture")
+    plan = backfill.build_plan(_current(), thumbnail_path=str(local_thumbnail))
+    plan["metadata_changed"] = changed
+    assert plan["thumbnail"]["status"] == "ready"  # file exists, not approved
+    with pytest.raises(RuntimeError, match="exact owner-reviewed digest"):
+        backfill.apply_plan(service, plan)
+    assert service.mock_calls == []
+    assert not hasattr(backfill, "set_thumbnail")
+
+
+def test_cli_apply_fails_before_settings_credentials_or_provider(monkeypatch, capsys):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("retired apply must not load configuration or provider")
+
+    monkeypatch.setattr(backfill, "youtube_service", forbidden)
+    monkeypatch.setattr(backfill, "get_settings", forbidden)
+    assert backfill.main(["--video-id", "fixture-id", "--apply"]) == 2
+    assert "HELD" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("script", [
+    "publish_clean_4k.py", "publish_master_4k.py", "publish_video2_draft.py",
+])
+def test_retired_upload_entrypoints_fail_closed_without_credentials(script, tmp_path):
+    path = _SCRIPT.parent / script
+    run = subprocess.run([sys.executable, str(path)], cwd=tmp_path,
+                         env={"HOME": str(tmp_path)}, capture_output=True,
+                         text=True, timeout=10)
+    assert run.returncode == 2
+    assert "HELD" in run.stderr and "exact-digest" in run.stderr
+    assert "no upload or metadata write attempted" in run.stderr
+    assert list(tmp_path.iterdir()) == []
+    # Compatibility imports are also side-effect-free: no provider client,
+    # filesystem operation, credential loader, or DB dependency is present.
+    spec = importlib.util.spec_from_file_location(script, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert not hasattr(module, "youtube_service")
+    assert not hasattr(module, "MediaFileUpload")
+    assert module.main() == 2
 
 
 def test_dry_run_performs_zero_writes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
@@ -177,10 +192,15 @@ def test_dry_run_performs_zero_writes(monkeypatch: pytest.MonkeyPatch, capsys: p
     }]}
     service.videos().update.side_effect = AssertionError("write attempted in dry-run")
     monkeypatch.setattr(backfill, "youtube_service", lambda: service)
-    monkeypatch.setattr(backfill, "set_thumbnail",
-                        lambda *a: (_ for _ in ()).throw(AssertionError("thumbnail write in dry-run")))
+    service.videos().insert.side_effect = AssertionError("upload attempted in dry-run")
+    service.thumbnails.side_effect = AssertionError("thumbnail write in dry-run")
+    assert not hasattr(backfill, "set_thumbnail")
     rc = backfill.main(["--video-id", "dQw4w9WgXcQ"])
     assert rc == 0
     plan = json.loads(capsys.readouterr().out.strip().splitlines()[0])
     assert plan["mode"] == "dry-run"
     assert plan["category"]["after"] == "23"
+    assert plan["metadata_apply_authorized"] is False
+    service.videos().update.assert_not_called()
+    service.videos().insert.assert_not_called()
+    service.thumbnails.assert_not_called()
