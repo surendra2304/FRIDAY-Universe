@@ -1037,12 +1037,19 @@ class WatchService:
         pending/delivered states: delivery does not disarm the watch.
         """
         section = self.store.section(watch.id)
+        if not isinstance(section, dict):
+            section = {}
         recorded = section.get("delivery_receipts", {})
+        if not isinstance(recorded, dict):
+            recorded = {}
         receipts: list[dict[str, Any]] = []
         for env in read_outbox_envelopes(self.outbox.path)["envelopes"]:
             if env.get("watch_id") != watch.id:
                 continue
-            rec = recorded.get(env.get("envelope_id"), {})
+            _eid = env.get("envelope_id")
+            rec = recorded.get(_eid, {}) if type(_eid) is str else {}
+            if not isinstance(rec, dict):
+                rec = {}
             receipts.append(
                 {
                     "envelope_id": env.get("envelope_id"),
