@@ -381,3 +381,9 @@ def test_m002_secret_shaped_identity_refused_and_forged_rows_typed():
         store.write_evaluation("c2", [{"observation_ref": "r1",
                                        "score": 1.0}])
     assert store.counts()["calibrations"] == 2
+
+
+def test_m16_oversize_cohort_rejected_before_normalize():
+    from futuris.upgrade.atomic_calibration import _clean
+
+    assert _clean("x" * 100000) is None
