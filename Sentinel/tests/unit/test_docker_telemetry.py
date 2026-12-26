@@ -18,7 +18,16 @@ async def test_docker_telemetry_synthetic_fallback_when_socket_missing():
     assert report.socket_available is False
     assert report.mode == "synthetic_fallback"
     assert report.total_containers == 10
-    assert report.passed_containers == 10
+    # UTP-066: simulated fallback observed nothing, so nothing passed
+    # or verified; the fixture stays explicitly simulated.
+    assert report.passed_containers == 0
+    assert report.verified_containers == 0
+    assert report.simulated_containers == 10
+    assert report.evidence_class == "simulated_fallback"
+    assert report.security_assurance == "not_claimed"
+    assert report.dependency_reason["reason_code"] == "dependency_unavailable"
+    assert all(s["status"] == "simulated" for s in report.container_statuses)
+    assert all(s["health"] == "not_observed" for s in report.container_statuses)
     assert report.critical_count == 0
     assert report.high_count == 0
     assert len(report.issues) == 0
