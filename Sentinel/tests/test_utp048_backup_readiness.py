@@ -99,3 +99,11 @@ def test_m16_extra_manifest_entry_typed_error(tmp_path):
     manifest["extra.txt"] = "0" * 64
     with pytest.raises(ValueError):
         verify_backup(tmp_path, manifest, expected_entries=["a.txt"])
+
+
+def test_m16_xoxp_entry_typed_error(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest
+
+    with pytest.raises(ValueError):
+        build_manifest(tmp_path, ["xoxp1234567890.txt"])
