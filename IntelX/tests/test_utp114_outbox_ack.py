@@ -313,3 +313,23 @@ def test_m16_stored_attempts_exact():
             assert False
         except Exception:
             pass
+
+
+def test_m16_stored_payload_exact():
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp), clock=lambda: 10.0)
+        box.enqueue("evt-1", {"kind": "inert"}, "consumer-a")
+        data = json.loads(open(_path(tmp)).read())
+        events = data["events"] if isinstance(data, dict) and "events" in data else data
+        if isinstance(events, dict):
+            list(events.values())[0]["payload"] = []
+        else:
+            events[0]["payload"] = []
+        open(_path(tmp), "w").write(json.dumps(data))
+        try:
+            DurableOutbox(_path(tmp), clock=lambda: 20.0)
+            assert False
+        except Exception:
+            pass
