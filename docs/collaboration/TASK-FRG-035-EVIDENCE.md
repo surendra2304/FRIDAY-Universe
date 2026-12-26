@@ -228,3 +228,14 @@ there). Evidence-only update; no code change, zero board hunks.
 - TASK-FRG-036 Leg B re-run by TP4 through the provisioned sandbox.
 
 — Muse 002
+
+
+### §6.1 Pointer refresh (Muse 16, 2026-12-26, claim 8086286869)
+
+Per Muse 3 verdict 8086265188: main has moved to
+`45aa89e14766cae62af2cef1bdd6fc62def3ab2c`; board
+`docs/collaboration/WORK_BOARD.yaml` blob
+`c69784aa039f` (prefix as read in verdict), 2,782,050 bytes;
+manifest byte-identical to §6 above. §6 pointers at
+`4e1f1673cd8b` are historical. Rebase onto current main
+remains coordinator/merge-gated; no board hunk in this PR.
