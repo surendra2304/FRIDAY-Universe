@@ -41,9 +41,12 @@ streak; the check state is exposed in ``SelfHealingLoop.status()`` as
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import json
 import logging
 import os
 import re
+import tempfile
 import time
 import urllib.parse
 from collections import deque
@@ -1020,13 +1023,195 @@ class EscalationNotifier:
         # spam cadence; the supervisor now also delivers once per failure
         # streak, so this window is a backstop, not the only throttle.
         dedupe_window_seconds: float = 21600.0,
+        ledger_path: str | os.PathLike[str] | None = None,
     ) -> None:
         self.webhook_url = (webhook_url or "").strip() or None
         self.timeout_seconds = timeout_seconds
         self.dedupe_window_seconds = dedupe_window_seconds
         self.deliveries: list[dict[str, Any]] = []
-        self.suppressed = 0
+        # Name-mangled counters: casual attribute assignment
+        # (``notifier._attempts = ...``) cannot forge persisted totals.
+        # Trusted in-process code can still reach the mangled names;
+        # that is a stated disposition, not a security boundary.
+        self.__suppressed = 0
+        self.__attempts = 0
+        self.__delivered_count = 0
         self._last_sent: dict[tuple[str, str], float] = {}
+        # Cumulative counters survive restarts when a ledger path is
+        # configured; without one they stay in-process (previous behaviour).
+        # Counters only — no channel, reason, or secret is ever persisted.
+        self.ledger_path = self._normalise_ledger_path(ledger_path)
+        self._load_ledger()
+
+    @property
+    def suppressed(self) -> int:
+        return self.__suppressed
+
+    @staticmethod
+    def _normalise_ledger_path(
+        ledger_path: str | os.PathLike[str] | None,
+    ) -> str | None:
+        if ledger_path is None:
+            return None
+        if isinstance(ledger_path, (bytes, bytearray)) or not isinstance(
+            ledger_path, (str, os.PathLike)
+        ):
+            raise TypeError(
+                "ledger_path must be str, os.PathLike[str], or None; "
+                f"got {type(ledger_path).__name__}"
+            )
+        path = os.fspath(ledger_path).strip()
+        if not path:
+            return None
+        # Follow a symlinked ledger to its target so the atomic rename
+        # updates the target instead of silently replacing the link
+        # with a regular file and freezing the target stale.
+        if os.path.islink(path):
+            path = os.path.realpath(path)
+        return path
+
+    _LEDGER_CAP = 1_000_000_000
+    _LEDGER_MAX_BYTES = 4096
+    _LEDGER_KEYS = frozenset({"attempts", "delivered", "suppressed_duplicates"})
+
+    def _read_ledger_counters(self) -> tuple[int, int, int]:
+        """Read and strictly validate the on-disk counters.
+
+        Bounded (<=4096 bytes), exact key set, exact int type, capped,
+        and internally consistent; anything else raises ValueError.
+        """
+        assert self.ledger_path is not None
+        if os.path.getsize(self.ledger_path) > self._LEDGER_MAX_BYTES:
+            raise ValueError("escalation ledger too large")
+        with open(self.ledger_path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if not isinstance(data, dict) or set(data) != self._LEDGER_KEYS:
+            raise ValueError("invalid escalation ledger shape")
+        counters = (data["attempts"], data["delivered"],
+                    data["suppressed_duplicates"])
+        if any(type(v) is not int or not 0 <= v <= self._LEDGER_CAP
+               for v in counters):
+            raise ValueError("invalid escalation ledger counters")
+        attempts, delivered, suppressed = counters
+        if delivered > attempts or suppressed > attempts \
+                or delivered + suppressed > attempts:
+            raise ValueError("inconsistent escalation ledger counters")
+        return attempts, delivered, suppressed
+
+    def _load_ledger(self) -> None:
+        """Fail-open: missing/corrupt/unreadable ledger starts counters at 0.
+
+        The ledger path itself is never logged.
+        """
+        if not self.ledger_path:
+            return
+        try:
+            attempts, delivered, suppressed = self._read_ledger_counters()
+            self.__attempts = attempts
+            self.__delivered_count = delivered
+            self.__suppressed = suppressed
+        except FileNotFoundError:
+            logger.info("escalation ledger not found; counters start at 0")
+        except Exception as exc:  # noqa: BLE001 - corrupt ledger must not break startup
+            logger.warning("escalation ledger unreadable (%s); counters start at 0", type(exc).__name__)
+            self.__attempts = self.__delivered_count = self.__suppressed = 0
+
+    @contextlib.contextmanager
+    def _ledger_lock(self):
+        """Best-effort inter-instance lock around reload+increment+persist.
+
+        Two live instances sharing one ledger must not lose updates:
+        the lock serialises the read-merge-write, and the merge takes
+        the per-counter maximum with what is already on disk. If the
+        lock cannot be taken (no fcntl, unwritable directory), proceed
+        unlocked — persistence stays fail-open.
+        """
+        if not self.ledger_path:
+            yield
+            return
+        fh = None
+        try:
+            import fcntl
+
+            directory = os.path.dirname(os.path.abspath(self.ledger_path))
+            os.makedirs(directory, exist_ok=True)
+            fh = open(os.path.join(directory, ".escalation-ledger.lock"), "a+")
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        except Exception:  # noqa: BLE001 - lock is best-effort, fail-open
+            if fh is not None:
+                fh.close()
+                fh = None
+        try:
+            yield
+        finally:
+            if fh is not None:
+                fh.close()
+
+    def _merge_disk_counters(self) -> None:
+        """Adopt any higher counters another instance already persisted."""
+        if not self.ledger_path:
+            return
+        try:
+            attempts, delivered, suppressed = self._read_ledger_counters()
+        except Exception:  # noqa: BLE001 - corrupt/missing disk ledger: keep local
+            return
+        self.__attempts = max(self.__attempts, attempts)
+        self.__delivered_count = max(self.__delivered_count, delivered)
+        self.__suppressed = max(self.__suppressed, suppressed)
+
+    def _persist_ledger(self) -> None:
+        """Atomic write (temp file + os.replace); fail-open on any error."""
+        if not self.ledger_path:
+            return
+        payload = {
+            "attempts": self.__attempts,
+            "delivered": self.__delivered_count,
+            "suppressed_duplicates": self.__suppressed,
+        }
+        try:
+            directory = os.path.dirname(os.path.abspath(self.ledger_path))
+            os.makedirs(directory, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=directory, prefix=".escalation-ledger-", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump(payload, fh)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, self.ledger_path)
+                # fsync the directory so the rename itself is durable.
+                try:
+                    dir_fd = os.open(directory, os.O_RDONLY)
+                    try:
+                        os.fsync(dir_fd)
+                    finally:
+                        os.close(dir_fd)
+                except OSError:
+                    pass
+            except BaseException:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+        except Exception as exc:  # noqa: BLE001 - persistence must not break delivery
+            logger.warning("escalation ledger not writable (%s); counters stay in-process", type(exc).__name__)
+
+    def _record_outcome(self, record: dict[str, Any], *, suppressed: bool = False) -> None:
+        with self._ledger_lock():
+            self._merge_disk_counters()
+            # Saturate at the load cap: incrementing past it would make
+            # the next restart reject (and reset) the whole ledger.
+            # At the cap all counters freeze, preserving consistency
+            # (delivered + suppressed <= attempts).
+            if self.__attempts < self._LEDGER_CAP:
+                self.__attempts += 1
+                if record.get("delivered"):
+                    self.__delivered_count += 1
+                if suppressed:
+                    self.__suppressed += 1
+            self._persist_ledger()
+        self.deliveries.append(record)
+        self.deliveries = self.deliveries[-50:]
 
     @property
     def channel(self) -> str:
@@ -1048,12 +1233,11 @@ class EscalationNotifier:
         }
         if self.webhook_url is None:
             record.update({"delivered": False, "detail": "no escalation channel configured"})
-            self.deliveries.append(record)
+            self._record_outcome(record)
             return record
         if self._recently_sent(key):
-            self.suppressed += 1
             record.update({"delivered": False, "detail": "duplicate suppressed within dedupe window"})
-            self.deliveries.append(record)
+            self._record_outcome(record, suppressed=True)
             return record
 
         payload: dict[str, Any] = escalation
@@ -1061,7 +1245,7 @@ class EscalationNotifier:
             payload, error = telegram_delivery_payload(escalation)
             if payload is None:
                 record.update({"delivered": False, "detail": error})
-                self.deliveries.append(record)
+                self._record_outcome(record)
                 return record
 
         import httpx
@@ -1089,17 +1273,15 @@ class EscalationNotifier:
                 # Transport errors can embed the URL; the record must not.
                 detail = detail.replace(self.webhook_url, self.channel)
             record.update({"delivered": False, "detail": detail})
-        self.deliveries.append(record)
-        self.deliveries = self.deliveries[-50:]
+        self._record_outcome(record)
         return record
 
     def status(self) -> dict[str, Any]:
-        delivered = [d for d in self.deliveries if d.get("delivered")]
         return {
             "channel": self.channel,
             "channel_configured": self.webhook_url is not None,
-            "attempts": len(self.deliveries),
-            "delivered": len(delivered),
-            "suppressed_duplicates": self.suppressed,
+            "attempts": self.__attempts,
+            "delivered": self.__delivered_count,
+            "suppressed_duplicates": self.__suppressed,
             "last_attempt": self.deliveries[-1] if self.deliveries else None,
         }
