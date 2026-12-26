@@ -172,3 +172,12 @@ def test_m16_oversize_dependency_name_invalid():
     from sentinel.core.health.readiness import _clean_name
 
     assert _clean_name("x" * 100000) is None
+
+
+def test_m16_credential_separator_variants_never_echoed():
+    import json as _json
+    from sentinel.core.health.readiness import dependency_report
+    for bad in ("sk.live_abc123", "ghp_abc123", "xoxb_abc123", "key", "auth", "pwd"):
+        result = dependency_report({bad: True})
+        assert bad not in _json.dumps(result), bad
+        assert result["invalid"]["reason_code"] == "invalid_dependency_name", bad
