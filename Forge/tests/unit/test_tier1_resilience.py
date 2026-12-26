@@ -955,3 +955,9 @@ def test_m16_detailed_task_count_capped():
     import pathlib
     source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
     assert "min(int(row[0]), 1000000000)" in source
+
+
+def test_m16_cleanup_grace_bounded_by_deadline():
+    import pathlib
+    source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
+    assert "_grace = max(0.0, min(0.5, _deadline - _loop.time()))" in source
