@@ -35,7 +35,7 @@ class ScopedRefusalGate:
 
     def __init__(self, allowed_identities: Iterable[str]) -> None:
         allowed = set()
-        if not isinstance(allowed_identities, (str, bytes)):
+        if type(allowed_identities) in (list, tuple, set, frozenset) and len(allowed_identities) <= 10000:
             try:
                 for item in allowed_identities:
                     cleaned = _clean(item)
