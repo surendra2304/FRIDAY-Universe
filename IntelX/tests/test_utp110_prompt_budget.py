@@ -151,7 +151,7 @@ def test_limit_and_inputs_bounded():
         assert r["reason"] == "unknown_or_invalid_limit"
     r = build_synthesis_prompt(
         [{"text": "x" * 1000000, "source": "src-a"}],
-        configured_limit=200000)
+        configured_configured_limit=200000)
     assert r["status"] == "limited" and r["prompt"] is None
     r = build_synthesis_prompt(SHORT * 101, configured_limit=100000)
     assert r["status"] == "limited" and r["reason"] == "too_many_excerpts"
@@ -224,3 +224,9 @@ def test_m16_percent_credential_never_in_prompt():
         result = build_synthesis_prompt([{"text": bad, "source": "src-a"}], configured_limit=5000)
         assert result["status"] == "limited", bad
         assert bad not in _json.dumps(result), bad
+
+
+def test_m16_benign_secretary_accepted():
+    from intelx.agents.prompt_budget import build_synthesis_prompt
+    result = build_synthesis_prompt([{"text": "secretary report", "source": "secretary-1"}], configured_limit=2000)
+    assert result["status"] != "limited", result
