@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 import math
+import re
+import urllib.parse
 import unicodedata
 from typing import Any, Iterable, Mapping
 
@@ -28,6 +30,35 @@ def route_class_report(
         try:
             value.encode("utf-8")
         except UnicodeEncodeError:
+            return None
+        if all(unicodedata.category(c).startswith("M") for c in value):
+            return None
+        folded = value
+        for _ in range(3):
+            decoded = urllib.parse.unquote(folded)
+            if decoded == folded:
+                break
+            folded = decoded
+        lookalikes = str.maketrans({
+            "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p",
+            "\u0441": "c", "\u0445": "x", "\u0456": "i", "\u0455": "s",
+            "\u03b1": "a", "\u03b5": "e", "\u03bf": "o", "\u03c1": "p",
+        })
+        folded = unicodedata.normalize("NFKC", folded).translate(lookalikes)
+        folded = "".join(c for c in unicodedata.normalize("NFKD", folded)
+                         if not unicodedata.category(c).startswith("M"))
+        lower = folded.lower()
+        compact = re.sub(r"[^a-z0-9]+", "", lower)
+        if re.search(r"(?:^|[^a-z0-9])(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", lower):
+            return None
+        if re.fullmatch(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
+            return None
+        if any(word in compact for word in (
+                "apikey", "accesstoken", "authtoken", "bearertoken",
+                "password", "passwd", "privatekey", "secretkey",
+                "clientsecret", "authorization")):
+            return None
+        if re.fullmatch(r"[A-Za-z0-9_-]{32,}", folded):
             return None
         return value
     if mandatory_hops is None or isinstance(mandatory_hops, (str, bytes, Mapping)):
