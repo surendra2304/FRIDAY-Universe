@@ -106,3 +106,9 @@ def test_m16_padded_claim_id_not_normalized_in_draft():
     finding = DraftFinding.model_validate(
         {"statement": "Verified.", "claim_ids": [" claim-1 ", "claim-2"]})
     assert finding.claim_ids == ["claim-2"]
+
+
+def test_m16_huge_confidence_typed():
+    from intelx.agents.synthesizer import _safe_confidence
+
+    assert _safe_confidence(10**400) == 0.05
