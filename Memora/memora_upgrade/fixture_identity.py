@@ -71,7 +71,9 @@ _CREDENTIAL_PATTERNS = (
     re.compile(r"xox[baprs]-"),
     re.compile(r"-----BEGIN"),
     re.compile(r"://[^/\s:@]+:[^/\s:@]+@"),
-    re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}"),
+    re.compile(r"eyJ[A-Za-z0-9_-]{8,}"),
+    re.compile(r"(?i)(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+               r"[\s_./:+%-]*[A-Za-z0-9]{4,}"),
 )
 
 
@@ -94,6 +96,8 @@ def _canonical_identity(value: Any, *, max_len: int, lowercase: bool) -> bool:
     if type(value) is not str or not value or len(value) > max_len:
         return False
     if value.strip() != value:
+        return False
+    if not any(c.isalnum() for c in value):
         return False
     if lowercase and value != value.lower():
         return False
