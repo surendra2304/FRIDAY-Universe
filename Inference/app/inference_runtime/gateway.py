@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import math
+import re
 import time
+import unicodedata
 from dataclasses import replace
 from typing import Protocol
 
@@ -67,7 +70,7 @@ class HardenedGateway:
     def _estimate_cost(self, request: CompletionRequest, endpoint: ProviderEndpoint) -> float:
         chars = sum(len(m.content) if isinstance(m.content, str) else len(str(m.content)) for m in request.messages)
         prompt = max(1, chars // 4)
-        out = request.max_tokens or 512
+        out = request.max_tokens or self.config.default_max_tokens
         return (prompt / 1000) * endpoint.cost_per_1k_input + (out / 1000) * endpoint.cost_per_1k_output
 
     def _cache_plan(self, request: CompletionRequest) -> dict | None:
@@ -118,9 +121,40 @@ class HardenedGateway:
         if not inferred.issubset(request.capabilities):
             request = replace(request, capabilities=request.capabilities | inferred)
 
-        self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
+        # UTP-076: the provider always receives an actual bounded limit.
+        # A caller-set limit passes through unchanged; an unset limit is
+        # replaced by the configured default and reported, never silently
+        # invented downstream.
+        if type(request.model) is not str:
+            raise ValueError("model must be text")
+        cleaned_model = unicodedata.normalize("NFKC", request.model).strip()
+        if not cleaned_model or len(cleaned_model) > 512 or any(
+                unicodedata.category(ch).startswith("C") for ch in cleaned_model):
+            raise ValueError("model invalid")
+        try:
+            cleaned_model.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("model invalid") from None
+        if re.search(r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+                     cleaned_model, re.IGNORECASE):
+            raise ValueError("model invalid")
+        request = replace(request, model=cleaned_model)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")
+        if request.max_tokens is None:
+            if type(self.config.default_max_tokens) is not int or not 0 < self.config.default_max_tokens <= 1000000:
+                raise ValueError("default_max_tokens must be a positive integer")
+            request = replace(request, max_tokens=self.config.default_max_tokens)
+            self.trace.emit(
+                "token_budget_defaulted",
+                request.request_id,
+                model=request.model,
+                tenant=request.tenant_id,
+                max_tokens=request.max_tokens,
+            )
+        elif type(request.max_tokens) is not int or not 0 < request.max_tokens <= 1000000:
+            raise ValueError("max_tokens must be a positive integer")
+        self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
 
         cache_plan = self._cache_plan(request)
         # Cache hits must remain available while providers are unhealthy and must not
@@ -139,11 +173,120 @@ class HardenedGateway:
             if lookup.hit:
                 try:
                     cached_fields = dict(lookup.value)
+                    # UTP-076: a true hit retains original serving
+                    # provenance and records cached status; an entry
+                    # without provenance is evicted, never relabelled
+                    # with the requested model.
+                    def _clean_identity(value):
+                        if type(value) is not str:
+                            return None
+                        cleaned = value.strip()
+                        if not cleaned or len(cleaned) > 512 or any(
+                                unicodedata.category(ch).startswith("C")
+                                for ch in cleaned):
+                            return None
+                        return cleaned
+                    _credential_like = re.compile(
+                        r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+                        re.IGNORECASE)
+                    provider = _clean_identity(cached_fields.get("provider"))
+                    model = _clean_identity(cached_fields.get("model"))
+                    if provider is None or model is None or model != request.model \
+                            or _credential_like.search(provider) \
+                            or _credential_like.search(model):
+                        raise ValueError("cached entry missing serving provenance")
+                    text = cached_fields.get("text")
+                    if type(text) is not str or len(text) > 1000000:
+                        raise ValueError("cached text invalid")
+                    try:
+                        text.encode("utf-8")
+                    except UnicodeEncodeError:
+                        raise ValueError("cached text invalid") from None
+                    if _credential_like.search(text):
+                        raise ValueError("cached text credential-like")
+                    # UTP-076 residual: only the exact CompletionResult
+                    # shape may be served from cache. Unknown keys
+                    # (usage/cost aliases, junk) evict the entry; every
+                    # numeric field is type- and bound-checked before
+                    # any float conversion, so a forged 10**400 can
+                    # never raise OverflowError or be served.
+                    _allowed = {
+                        "text", "provider", "model", "latency_seconds",
+                        "prompt_tokens", "completion_tokens",
+                        "total_tokens", "cost_usd", "cached", "fallback",
+                        "finish_reason", "raw",
+                    }
+                    if not set(cached_fields) <= _allowed or not {
+                            "text", "provider", "model",
+                            "latency_seconds"} <= set(cached_fields):
+                        raise ValueError("cached entry shape invalid")
+                    def _bounded_number(value, upper):
+                        return type(value) in (int, float) \
+                            and 0 <= value <= upper \
+                            and math.isfinite(value)
+                    if not _bounded_number(
+                            cached_fields["latency_seconds"], 86400):
+                        raise ValueError("cached latency invalid")
+                    for _tokens in ("prompt_tokens", "completion_tokens",
+                                    "total_tokens"):
+                        _value = cached_fields.get(_tokens, 0)
+                        if type(_value) is not int \
+                                or not 0 <= _value <= 10000000:
+                            raise ValueError("cached tokens invalid")
+                    if not _bounded_number(
+                            cached_fields.get("cost_usd", 0.0), 1000000):
+                        raise ValueError("cached cost invalid")
+                    for _flag in ("cached", "fallback"):
+                        if type(cached_fields.get(_flag, False)) is not bool:
+                            raise ValueError("cached flag invalid")
+                    finish = cached_fields.get("finish_reason", "stop")
+                    if finish is not None:
+                        finish = _clean_identity(finish)
+                        if finish is None or _credential_like.search(finish):
+                            raise ValueError(
+                                "cached finish_reason invalid")
+                        cached_fields["finish_reason"] = finish
+                    def _valid_raw(value, depth=0):
+                        if value is None or type(value) is bool:
+                            return True
+                        if type(value) is int:
+                            return abs(value) <= 10 ** 15
+                        if type(value) is float:
+                            return math.isfinite(value) \
+                                and abs(value) <= 10 ** 15
+                        if type(value) is str:
+                            if len(value) > 100000:
+                                return False
+                            try:
+                                value.encode("utf-8")
+                            except UnicodeEncodeError:
+                                return False
+                            return not _credential_like.search(value) and not any(
+                                unicodedata.category(ch).startswith("C")
+                                and ch not in "\n\t" for ch in value)
+                        if depth >= 5:
+                            return False
+                        if type(value) is dict:
+                            return len(value) <= 100 and all(
+                                _clean_identity(k) is not None
+                                and k == _clean_identity(k)
+                                and _valid_raw(v, depth + 1)
+                                for k, v in value.items())
+                        if type(value) in (list, tuple):
+                            return len(value) <= 100 and all(
+                                _valid_raw(v, depth + 1) for v in value)
+                        return False
+                    raw = cached_fields.get("raw")
+                    if raw is not None and (type(raw) is not dict
+                                            or not _valid_raw(raw)):
+                        raise ValueError("cached raw invalid")
+                    cached_fields["provider"] = provider
+                    cached_fields["model"] = model
                     cached_fields["cached"] = True
                     cached_result = CompletionResult(**cached_fields)
                     if request.response_schema is not None:
                         validate_json(cached_result.text, dict(request.response_schema))
-                except (TypeError, ValueError, SchemaViolation):
+                except (TypeError, ValueError, OverflowError, SchemaViolation):
                     self.response_cache.delete(lookup.key)
                 else:
                     self.trace.emit(

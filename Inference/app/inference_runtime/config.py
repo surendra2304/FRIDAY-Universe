@@ -36,6 +36,10 @@ class RuntimeConfig:
     resp_cache_allow_personalised_storage: bool = os.getenv(
         "INFERENCE_RESP_CACHE_ALLOW_PERSONALISED", "false"
     ).lower() in {"1", "true", "yes"}
+    # UTP-076: explicit bounded token limit applied (and reported) when a
+    # caller sets no max_tokens, so a provider never receives an
+    # unreported default.
+    default_max_tokens: int = _int("INFERENCE_DEFAULT_MAX_TOKENS", 512)
     default_budget_usd: float = _float("INFERENCE_DEFAULT_BUDGET_USD", 10.0)
     fail_closed_budget: bool = os.getenv("INFERENCE_FAIL_CLOSED_BUDGET", "true").lower() in {"1", "true", "yes"}
     health_interval_seconds: int = _int("INFERENCE_HEALTH_INTERVAL", 30)
