@@ -113,7 +113,7 @@ def score_holdout(records: Iterable[Any], *,
     else:
         try:
             iterator = iter(records)
-        except Exception:
+        except BaseException:
             return _report("invalid_records", version, invalid_count=1)
 
     seen: dict[str, tuple[Any, ...]] = {}
@@ -129,7 +129,7 @@ def score_holdout(records: Iterable[Any], *,
             record = next(iterator)
         except StopIteration:
             break
-        except Exception:
+        except BaseException:
             return _report(
                 "invalid_records", version,
                 unresolved_count=unresolved,
@@ -155,7 +155,7 @@ def score_holdout(records: Iterable[Any], *,
             raw_probability = record.get("probability")
             raw_reference = record.get("reference_probability")
             outcome = record.get("outcome")
-        except Exception:
+        except BaseException:
             invalid += 1
             continue
         forecast_id = _clean_identity(raw_id, MAX_ID_LENGTH)
