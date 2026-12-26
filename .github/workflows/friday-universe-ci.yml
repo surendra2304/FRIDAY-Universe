@@ -909,6 +909,7 @@ jobs:
             tests/test_rebind_decl0044_union.py \
             tests/test_exp001_slice2_decl0044_book.py \
             tests/test_fwd003_forward_test_lane.py \
+            tests/test_paper_snapshot_recovery.py \
             tests/test_snapshot_fill_ledger.py \
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
