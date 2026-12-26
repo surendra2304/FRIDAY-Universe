@@ -178,3 +178,12 @@ def test_conflicting_replay_flagged_and_snapshot_isolated():
     assert replay["replayed"] is True and replay["conflict"] is True
     assert replay["text"] == "Synthetic lesson text."
     assert sched.snapshot()["promotion_count"] == 1
+
+
+def test_m16_credential_separator_variants_not_promoted():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x", "\u0301\u0302"):
+        scheduler = LessonPromotionScheduler()
+        result = scheduler.sweep([dict(ELIGIBLE, lesson_id=bad, intended_scope=bad, source_ids=[bad], allowed_readers=[bad], text=bad)])
+        assert result[0]["status"] == "not_promoted", bad
+        assert bad not in _json.dumps(result), bad
