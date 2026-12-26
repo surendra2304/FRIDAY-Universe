@@ -373,6 +373,9 @@ jobs:
           # inserts apps/core/src on sys.path itself and needs only
           # httpx/fastapi from requirements.txt — see
           # docs/collaboration/TASK-P19-22-EVIDENCE.md.
+          # UTP-012: tests/test_utp012_readiness_evidence.py rides in this
+          # invocation so the REL-068 guard sees it collected (stdlib +
+          # friday.* imports only, local fixtures, no live server).
           # IntelX truthfulness continuation: these workflow tests changed
           # with the research contract and must run in this CI job.
           python3 ../scripts/ci_failure_summary.py \
@@ -411,6 +414,7 @@ jobs:
             tests/ecosystem/test_seven_systems.py \
             tests/ecosystem/test_eight_systems.py \
             tests/test_futuris_forecast_dispatch.py \
+            tests/test_utp012_readiness_evidence.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
