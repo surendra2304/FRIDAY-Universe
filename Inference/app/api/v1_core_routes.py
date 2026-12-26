@@ -1404,6 +1404,53 @@ def _ranked_suitable_models(
 
 
 
+
+# UTP-044: typed fallback reason. A fallback serve must say WHY in a
+# machine-readable code, and the code must name a cause that was
+# actually established — never inferred from the mere presence of a
+# selection record, a substring, or a default. Selection records carry
+# an explicit ``selection_reason`` set at the site that created them
+# (initial redirect vs bounded policy retry); only those exact values
+# are honoured. With no established cause the code is None.
+_SELECTION_REASONS = frozenset(
+    {
+        "model_quarantined",
+        "requested_model_not_in_catalogue",
+        "provider_degraded",
+        "attempt_failed",
+    }
+)
+
+
+def _fallback_reason_code(
+    selection: Any,
+    *,
+    attempt_failed: bool = False,
+    degraded: bool = False,
+    fallback_reason: Any = None,
+) -> str | None:
+    """Return the typed fallback cause, or None if none is established.
+
+    A selection record only speaks through its explicit
+    ``selection_reason`` (exact dict, exact str, known value); any
+    other shape — a string, a dict without the field, an unknown
+    value — establishes nothing. A failed attempt establishes
+    ``provider_degraded`` / ``attempt_failed``. A non-empty provider
+    fallback reason establishes ``provider_fallback``. Otherwise
+    there is no cause to report and None is returned rather than a
+    fabricated default.
+    """
+    if type(selection) is dict:
+        reason = selection.get("selection_reason")
+        if type(reason) is str and reason in _SELECTION_REASONS:
+            return reason
+    if attempt_failed:
+        return "provider_degraded" if degraded else "attempt_failed"
+    if type(fallback_reason) is str and fallback_reason.strip():
+        return "provider_fallback"
+    return None
+
+
 def _select_best_suitable(
     req: ChatCompletionRequest, exclude: set[str] | None = None
 ) -> dict[str, Any] | None:
@@ -1572,7 +1619,7 @@ async def chat_completions(req: ChatCompletionRequest):
                         "id": cmpl_id,
                         "object": "chat.completion.chunk",
                         "created": created,
-                        "model": req.model,
+                        "model": stream_model,  # UTP-044: identity of the model actually answering
                         "choices": [{"index": 0, "delta": {"content": chunk}, "finish_reason": None}],
                     }
                     yield f"data: {json.dumps(payload)}\n\n"
@@ -1591,7 +1638,7 @@ async def chat_completions(req: ChatCompletionRequest):
                     "id": cmpl_id,
                     "object": "chat.completion.chunk",
                     "created": created,
-                    "model": req.model,
+                    "model": stream_model,  # UTP-044: identity of the model actually answering
                     "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
                 }
                 yield f"data: {json.dumps(end_payload)}\n\n"
@@ -1642,6 +1689,13 @@ async def chat_completions(req: ChatCompletionRequest):
                 selection["redirected_from_quarantined"] = model_servability_tracker.selection_view(
                     req.model
                 )
+            # UTP-044: record WHY this selection ran, at the site that
+            # knows — quarantined redirect vs non-catalogue request.
+            selection["selection_reason"] = (
+                "model_quarantined"
+                if named_quarantined
+                else "requested_model_not_in_catalogue"
+            )
 
     # TASK-IG-INF-01-FIX-01: fit accounting for "auto" too. The default
     # path never runs best-suitable selection, so an oversized "auto"
@@ -1829,6 +1883,12 @@ async def chat_completions(req: ChatCompletionRequest):
         attempt_model, attempt_provider, timeout_s=max(_remaining_budget(), 0.1)
     )
     _record_attempt_outcome(attempt_model, res)
+    # UTP-044: the initial selection cause (quarantined /
+    # not-in-catalogue) survives a successful bounded retry — the
+    # retry selection replaces `selection` below, so capture it now.
+    initial_fallback_reason_code = _fallback_reason_code(selection)
+    first_attempt_failed = _attempt_failed(res)
+    first_attempt_degraded = bool(res.degraded)
     if _attempt_failed(res) and req.model != "auto":
         # One bounded policy retry: the best suitable catalogue model
         # that has not been tried yet (for a catalogue request, the
@@ -1859,6 +1919,14 @@ async def chat_completions(req: ChatCompletionRequest):
                 _record_attempt_outcome(retry["model"], retry_res)
                 if not _attempt_failed(retry_res):
                     res = retry_res
+                    # UTP-044: the retry ran because the first attempt
+                    # failed — degraded, or served outside the
+                    # catalogue (attempt_failed).
+                    retry["selection_reason"] = (
+                        "provider_degraded"
+                        if first_attempt_degraded
+                        else "attempt_failed"
+                    )
                     selection = retry
     if _attempt_failed(res):
         # TASK-REL-030: a degraded unified result means NO model answered.
@@ -1881,6 +1949,9 @@ async def chat_completions(req: ChatCompletionRequest):
                 },
                 "requested_model": req.model,
                 "requested_provider": exec_provider,
+                # UTP-044: no eligible catalogue model answered; the
+                # degraded receipt names no fabricated serving model.
+                "fallback_reason_code": "no_eligible_catalogue_model",
                 "retryable": True,
             },
         )
@@ -1936,6 +2007,13 @@ async def chat_completions(req: ChatCompletionRequest):
             "served_by_model": served_model,
             "served_by_policy": bool(res.served_by_policy),
             "fallback_reason": res.fallback_reason,
+            # UTP-044: initial selection cause first, then the retry
+            # cause, then an established provider fallback; None when
+            # no cause was established (never a fabricated default).
+            "fallback_reason_code": initial_fallback_reason_code
+            or _fallback_reason_code(
+                selection, fallback_reason=res.fallback_reason
+            ),
         }
         if selection is not None:
             # TASK-REL-043: this substitute was CHOSEN by the suitability
