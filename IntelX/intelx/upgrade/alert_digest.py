@@ -94,7 +94,9 @@ class AlertDigestRouter:
         priority = item.get("priority")
         priority_clean = _clean(priority, 64).casefold() if type(priority) is str else None
         if (material is not None and type(material) is not bool) or (
-                priority is not None and priority_clean not in ("material", "routine")):
+                priority is not None and priority_clean not in ("material", "routine")) or (
+                material is not None and priority_clean is not None and
+                (material is True) != (priority_clean == "material")):
             self._seen.add(event_id)
             return self._skip(event_id, "invalid_priority")
         self._seen.add(event_id)
