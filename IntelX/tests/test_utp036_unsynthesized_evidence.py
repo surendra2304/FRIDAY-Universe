@@ -98,3 +98,11 @@ def test_m16_padded_claim_id_not_normalized():
     from intelx.agents.synthesizer import _normalize_claim_ids
 
     assert _normalize_claim_ids([" c1 ", "c2"]) == ["c2"]
+
+
+def test_m16_padded_claim_id_not_normalized_in_draft():
+    from intelx.agents.synthesizer import DraftFinding
+
+    finding = DraftFinding.model_validate(
+        {"statement": "Verified.", "claim_ids": [" claim-1 ", "claim-2"]})
+    assert finding.claim_ids == ["claim-2"]
