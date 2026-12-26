@@ -19,7 +19,19 @@ the source, never fabricated.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re, unicodedata
 
+
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    import urllib.parse
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","ghu","ghs","ghr","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","xoxr","xoxs","eyj")): return True
+    if skeleton in ("token","secret","key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 @dataclass
 class LessonPromotionScheduler:
@@ -43,6 +55,8 @@ class LessonPromotionScheduler:
         if not isinstance(lesson_id, str) or not lesson_id.strip():
             raise ValueError("lesson_id must be non-empty")
         lesson_id = lesson_id.strip()
+        if _credential_shaped(lesson_id):
+            raise ValueError("lesson_id must be non-empty")
         prior = self._promotions.get(lesson_id)
         if prior is not None:
             replay = dict(prior)
@@ -65,7 +79,7 @@ class LessonPromotionScheduler:
         scope = scope.strip() if isinstance(scope, str) and scope.strip() else None
         readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
-        text = text.strip() if isinstance(text, str) and text.strip() else None
+        text = text.strip() if isinstance(text, str) and text.strip() and not _credential_shaped(text.strip()) else None
 
         if not (eligible and supported and scope and readers and text):
             receipt = {
