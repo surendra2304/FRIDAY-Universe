@@ -45,3 +45,16 @@ def test_m16_get_report_no_regenerate_and_forged():
     fw.get_report(); n = fw.get_report()["total_reports"]
     assert fw.get_report()["total_reports"] == n
     assert truthful_risk_report(lambda: {"ok": True, "complete": True, "total_risks": 999})["data_status"] == "degraded"
+
+
+def test_m16_hostile_likelihood_rejected():
+    import pytest
+
+    class Hostile(float):
+        def __float__(self):
+            raise RuntimeError("secret-token")
+
+    fw = RiskAssessmentFramework()
+    with pytest.raises(ValueError):
+        fw.identify_risk(name="x", description="d", category="ops",
+                         likelihood=Hostile(0.5), impact=0.5)
