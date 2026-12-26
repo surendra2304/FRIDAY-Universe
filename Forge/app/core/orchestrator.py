@@ -323,6 +323,145 @@ class OrchestratorCore:
                 },
             )
 
+    async def _load_task_graph(
+        self, task_id: str
+    ) -> tuple[Any, tuple[str, str] | None]:
+        """Load the stored graph, categorizing every load failure.
+
+        Returns ``(graph, None)`` on success or ``(None, (code, reason))``
+        where code is ``missing`` / ``empty`` / ``invalid`` for a stored
+        graph that cannot be executed, or ``load_failed`` for an
+        infrastructure error while loading (kept distinguishable in the
+        receipt). Cancellation always propagates.
+        """
+        try:
+            graph = await self.store.get_latest_task_graph_for_project(task_id)
+        except asyncio.CancelledError:
+            raise
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return None, (
+                "invalid",
+                "Stored task graph is invalid; refusing execution.",
+            )
+        except Exception as exc:  # store/infra failure, not a bad graph
+            logger.error(
+                f"Task graph load failed for task {task_id}: "
+                f"{type(exc).__name__}"
+            )
+            return None, (
+                "load_failed",
+                "Task graph could not be loaded; refusing execution.",
+            )
+        if graph is None:
+            return None, ("missing", "Task graph not found; refusing execution.")
+        try:
+            nodes = graph.nodes
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            return None, (
+                "invalid",
+                "Stored task graph is invalid; refusing execution.",
+            )
+        if not isinstance(nodes, dict):
+            return None, (
+                "invalid",
+                "Stored task graph is invalid; refusing execution.",
+            )
+        if not nodes:
+            # TASK-FRG-012: an existing graph row with zero nodes is store
+            # corruption, never a finished build — ExecutableTaskDAG
+            # treats an empty node set as completed, which is how the
+            # CLOB-corruption drain fake-completed production builds.
+            return None, (
+                "empty",
+                "Task graph contains no nodes; refusing execution.",
+            )
+        return graph, None
+
+    async def _fail_invalid_graph(
+        self, task_id: str, code: str, reason: str
+    ) -> tuple[TaskEntity, list[str]]:
+        """Persist a FAILED receipt for an unusable graph, then raise.
+
+        UTP-035: a raised error alone left direct callers' tasks in
+        RUNNING after a restart, so the failure must be durable before
+        aborting. A pause/cancellation/completion observed during loading
+        (or racing the transition) is returned untouched; a task deleted
+        during loading gets no transition. Monitor/tracker bookkeeping is
+        best-effort and can never replace the ValueError contract.
+        """
+        try:
+            current = await self.store.get_task(task_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            current = None
+        if current is not None and current.state in (
+            TaskState.CANCELLED,
+            TaskState.BLOCKED,
+            TaskState.COMPLETED,
+        ):
+            return current, []
+        if current is None:
+            # Deleted during load: nothing durable to attach a receipt to.
+            raise ValueError(reason)
+        if current.state == TaskState.FAILED:
+            # Already failed (replay/concurrent): no duplicate receipt,
+            # monitor event or tracker finalization.
+            raise ValueError(reason)
+        try:
+            await self.lifecycle.transition(
+                task_id,
+                TaskState.FAILED,
+                reason=reason,
+                event_payload={"graph_error": code},
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            # The transition may have lost a race (cancelled between the
+            # re-read and the transition, which re-reads and validates)
+            # or partially persisted before raising. Re-read once and
+            # settle from the durable state; never lose ValueError.
+            try:
+                settled = await self.store.get_task(task_id)
+            except Exception:
+                settled = None
+            if settled is not None and settled.state in (
+                TaskState.CANCELLED,
+                TaskState.BLOCKED,
+                TaskState.COMPLETED,
+            ):
+                return settled, []
+            if settled is None or settled.state != TaskState.FAILED:
+                logger.error(
+                    f"Failed to persist graph failure receipt for task "
+                    f"{task_id}: {type(exc).__name__}"
+                )
+                raise ValueError(reason) from exc
+            # FAILED persisted before the raise: fall through to the
+            # best-effort bookkeeping below.
+        try:
+            production_monitor.record_task_event("failed")
+        except Exception:
+            logger.debug(
+                f"Production monitor record failed for task {task_id}",
+                exc_info=True,
+            )
+        try:
+            await _finalize_tracker(task_id, success=False)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.debug(
+                f"Progress tracker finalization failed for task {task_id}",
+                exc_info=True,
+            )
+        # Preserve the public ValueError contract and stop run_task before
+        # its verification/repair path can act on an invalid graph.
+        raise ValueError(reason)
+
     async def step_task(self, task_id: str) -> tuple[TaskEntity, list[str]]:
         """
         Execute the next available batch of ready nodes in the DAG.
@@ -334,27 +473,40 @@ class OrchestratorCore:
         if task.state in [TaskState.COMPLETED, TaskState.CANCELLED, TaskState.BLOCKED]:
             return task, []
 
+        graph = None
+        if task.state == TaskState.FAILED:
+            # Replay of a failed task: probe the graph before re-entering
+            # RUNNING. If it is still unusable, refuse idempotently — no
+            # duplicate receipt/monitor/tracker per replay. A graph that
+            # has been repaired falls through to the normal retry path.
+            graph, graph_error = await self._load_task_graph(task_id)
+            if graph_error is not None:
+                raise ValueError(graph_error[1])
+
         # Ensure task is marked RUNNING
         if task.state != TaskState.RUNNING:
             task = await self.lifecycle.transition(
                 task_id, TaskState.RUNNING, reason="Executing ready DAG wave"
             )
 
-        graph = await self.store.get_latest_task_graph_for_project(task_id)
-        if not graph:
-            raise ValueError(f"Task graph for task '{task_id}' not found")
-        if not graph.nodes:
-            # TASK-FRG-012: an existing graph row with zero nodes is store
-            # corruption, never a finished build — ExecutableTaskDAG
-            # treats an empty node set as completed, which is how the
-            # CLOB-corruption drain fake-completed production builds.
-            raise ValueError(
-                f"Task graph '{graph.id}' for task '{task_id}' contains no "
-                "nodes; refusing to treat an empty graph as a completed build."
-            )
+        if graph is None:
+            graph, graph_error = await self._load_task_graph(task_id)
+            if graph_error is not None:
+                return await self._fail_invalid_graph(
+                    task_id, graph_error[0], graph_error[1]
+                )
 
-        dag = ExecutableTaskDAG(graph)
-        ready_nodes = dag.get_ready_nodes()
+        try:
+            dag = ExecutableTaskDAG(graph)
+            ready_nodes = dag.get_ready_nodes()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            return await self._fail_invalid_graph(
+                task_id,
+                "invalid",
+                "Stored task graph is invalid; refusing execution.",
+            )
         executed_nodes: list[str] = []
 
         if not ready_nodes:
