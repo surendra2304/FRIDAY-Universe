@@ -1,0 +1,17 @@
+name: Stratex paper evidence readiness
+on:
+  push:
+    branches: ['dot/stratex-paper-evidence-health-20261226']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Native fixture, network disabled
+        run: |
+          cd Stratex
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" python3 -m unittest discover -s tests -p test_paper_evidence_health.py -v
