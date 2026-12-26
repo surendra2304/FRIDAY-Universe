@@ -80,7 +80,7 @@ class IdentityScopedFeed:
         if not configured:
             raise IdentityDenied("missing_configured_key")
         # Exact key match: a padded key is a different credential.
-        if type(key) is not str or not hmac.compare_digest(key, configured):
+        if type(key) is not str or not key.isascii() or not configured.isascii() or not hmac.compare_digest(key, configured):
             raise IdentityDenied("identity_key_mismatch")
         return ident, self.__subs[ident]
 
