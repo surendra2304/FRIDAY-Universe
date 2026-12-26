@@ -30,7 +30,8 @@ def attribute_evidence(record: Mapping[str, Any],
     if type(evidence_id) is int and abs(evidence_id) > 10**18:
         return _unknown(None, "invalid_evidence_id")
     if type(evidence_id) is str:
-        evidence_id = evidence_id.strip()
+        if evidence_id != evidence_id.strip():
+            return _unknown(None, "invalid_evidence_id")
         if len(evidence_id) > 512:
             return _unknown(None, "invalid_evidence_id")
         try:
