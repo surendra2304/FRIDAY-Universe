@@ -144,3 +144,8 @@ def test_m16_padded_identity_normalized():
     cache = {}
     out = route_with_contract("hi", contract=c, providers=[prov], cache=cache)
     assert out["complete"] is True and out["contract_id"] == "v2" and "v2" in cache
+
+
+def test_m16_non_ascii_contract_invalid():
+    bad = Contract("answer-contract:v1é", "answer-contract", ["answer"])
+    assert bad.is_valid() is False
