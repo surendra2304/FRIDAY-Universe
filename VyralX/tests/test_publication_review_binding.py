@@ -315,3 +315,29 @@ def test_public_adapter_requires_exact_persisted_proof(fixture,monkeypatch,mode)
     with pytest.raises(review.ReviewBindingError):
         yt.upload_video(str(fixture.path),**kwargs)
     network.assert_not_called()
+
+
+def test_x12_malformed_descriptor_and_receipt_collision_typed(tmp_path):
+    # Regression (PR #4913 NEEDS): malformed descriptor/receipt
+    # collision paths tracebacked raw instead of typed
+    # ReviewBindingError denial.
+    from datetime import datetime, timezone
+    settings = SimpleNamespace(data_dir=tmp_path)
+    approved_at = datetime(2026, 12, 26, tzinfo=timezone.utc)
+    # Descriptor without job_id (digest self-consistent).
+    descriptor = {"title": "fixture"}
+    descriptor["review_sha256"] = review._digest(descriptor)
+    with pytest.raises(review.ReviewBindingError):
+        review.record_approval(settings, descriptor, approved_at)
+    with pytest.raises(review.ReviewBindingError):
+        review.validate_approval(settings, descriptor, approved_at)
+    # Non-datetime approved_at: _time typed, not AttributeError.
+    descriptor = {"job_id": 7}
+    descriptor["review_sha256"] = review._digest(descriptor)
+    with pytest.raises(review.ReviewBindingError):
+        review.record_approval(settings, descriptor, "2026-12-26")
+    # Receipt collision: second record typed, not FileExistsError.
+    review.record_approval(settings, descriptor, approved_at)
+    review.validate_approval(settings, descriptor, approved_at)
+    with pytest.raises(review.ReviewBindingError, match="already recorded"):
+        review.record_approval(settings, descriptor, approved_at)

@@ -7,7 +7,7 @@ A missing, malformed or stale receipt can never authorize a network upload.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import timezone
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import io
@@ -99,6 +99,8 @@ def _read_exact(path: Path, target=None, *, max_bytes=None):
 def _time(value):
     if value is None:
         return ""
+    if not isinstance(value, datetime):
+        raise ReviewBindingError("Approval or source review time is ambiguous")
     if value.tzinfo is None or value.utcoffset() is None:
         raise ReviewBindingError("Approval or source review time is ambiguous")
     return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
@@ -216,6 +218,9 @@ def _validate_descriptor_digest(descriptor):
         raise ReviewBindingError("Invalid owner review descriptor") from exc
     if not _sha(digest) or not hmac.compare_digest(canonical_digest, digest):
         raise ReviewBindingError("Owner review descriptor digest mismatch")
+    job_id = descriptor.get("job_id")
+    if isinstance(job_id, bool) or not isinstance(job_id, int) or job_id <= 0:
+        raise ReviewBindingError("Invalid owner review descriptor")
 
 
 def record_approval(settings, descriptor, approved_at):
@@ -227,8 +232,15 @@ def record_approval(settings, descriptor, approved_at):
         "review_sha256": descriptor["review_sha256"],
     })
     with _receipt_directory(settings, create=True) as directory:
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                     0o600, dir_fd=directory)
+        try:
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                         0o600, dir_fd=directory)
+        except FileExistsError as exc:
+            raise ReviewBindingError(
+                "Approval receipt already recorded for this attempt") from exc
+        except OSError as exc:
+            raise ReviewBindingError(
+                "Approval receipt storage unavailable") from exc
         with os.fdopen(fd, "wb") as handle:
             handle.write(payload)
             handle.flush()
@@ -244,7 +256,11 @@ def validate_approval(settings, descriptor, approved_at):
         "review_sha256": descriptor["review_sha256"],
     })
     with _receipt_directory(settings) as directory:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        except OSError as exc:
+            raise ReviewBindingError(
+                "Reviewed media, metadata or source grants changed") from exc
         with os.fdopen(fd, "rb") as handle:
             info = os.fstat(handle.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
