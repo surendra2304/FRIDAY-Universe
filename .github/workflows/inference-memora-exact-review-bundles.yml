@@ -1,0 +1,49 @@
+name: Seal exact Inference Memora review artifacts
+on:
+  push:
+    branches: ['dot/inference-memora-release-evidence-20261226']
+permissions:
+  contents: read
+jobs:
+  seal-reviewed-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Seal exact one-file forward and rollback review bundles
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, zipfile
+          root=pathlib.Path("review-bundles"); root.mkdir()
+          specs=[
+            ("memora", "bc3417ee964a35afd0ca2dae8277cc822ea00ec6", "4108567cfa9aeafd9cab55c1bab14427e08026f0", "Memora/core/memory/owner_lexical_search.py", "7e9ecbcdb3c017388ec04ae144560feb4995ba19","3239786c1464206015504bbc2e4cd272ac56281d",51810255851),
+            ("inference", "92e3e125a0dd77203a22c9455709d160f2da4ca3","2f493b0b30ab164c4fe0093ab8ae4401f58043e6","Inference/app/inference_runtime/response_cache.py","cb0404eb454f6aa42f24460fd1ceb640d8523fb3","b8a50d6c2b9ce349aa818f66c6e9b8c542428800",51810549078)
+          ]
+          manifest={"schema":"friday-review-only-exact-one-file-bundles.v1","note":"Review only; no credentials, data, deployment, restart, provider or DB access. Revalidate current preimage, source, health, admission drain and rollback before any separately authorized deployment.","bundles":[]}
+          for name,forward,rollback,path,newsha,oldsha,review_ci in specs:
+              entry={"agent":name,"path":path,"review_ci_run":review_ci}
+              for label,ref,blob in (("forward",forward,newsha),("rollback",rollback,oldsha)):
+                  payload=subprocess.check_output(["git","show",f"{ref}:{path}"])
+                  assert hashlib.sha1(("blob "+str(len(payload))+"\0").encode()+payload).hexdigest()==blob
+                  compile(payload,path,"exec")
+                  out=root/f"{name}-{label}.zip"
+                  zi=zipfile.ZipInfo(path,(1980,1,1,0,0,0)); zi.external_attr=(0o100644 << 16)
+                  with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_STORED) as z:z.writestr(zi,payload)
+                  with zipfile.ZipFile(out) as z:assert z.namelist()==[path] and z.read(path)==payload
+                  entry[label]={"commit":ref,"git_blob":blob,"source_sha256":hashlib.sha256(payload).hexdigest(),"bytes":len(payload),"artifact":out.name,"archive_sha256":hashlib.sha256(out.read_bytes()).hexdigest()}
+              manifest["bundles"].append(entry)
+          p=root/"manifest.json";p.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print(p.read_text());print("manifest_sha256",hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: inference-memora-exact-forward-rollback-review
+          path: review-bundles/
+          if-no-files-found: error
