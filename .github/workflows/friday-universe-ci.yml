@@ -1558,6 +1558,7 @@ jobs:
         run: |
           python3 -m venv .venv-futuris-ci
           .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          .venv-futuris-ci/bin/python -m pytest tests/test_utp064_interval_coverage.py -q
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-INT-037: tests/integrations/test_memora_cloud_fallback_keys_futuris.py
