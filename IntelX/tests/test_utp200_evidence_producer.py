@@ -56,3 +56,87 @@ def test_batch_consistent_records_verified():
     results = attribute_batch(rows, PERMITTED)
     assert [r["verified"] for r in results] == [True, True]
     assert SECRET not in repr(results)
+
+
+def test_m16_nan_and_surrogate_rejected():
+    r = attribute_evidence({"evidence_id": float("nan"), "declared_producer": "p", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+    r = attribute_evidence({"evidence_id": "e1", "declared_producer": "\ud800", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+
+
+def test_m16_bare_string_declarations_rejected():
+    r = attribute_evidence({"evidence_id": "e1", "declarations": "p", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+
+
+def test_m16_exact_dict_record_required():
+    class Hostile(dict):
+        pass
+    r = attribute_evidence(Hostile(evidence_id="e1", declared_producer="p", event_writer="w"), {"p": ["w"]})
+    assert r["verified"] is False
+
+
+def test_m16_exact_str_producer_required():
+    class Hostile(str):
+        pass
+    r = attribute_evidence({"evidence_id": "e1", "declared_producer": Hostile("p"), "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+
+
+def test_m16_batch_bare_string_rejected():
+    results = attribute_batch("p", {"p": ["w"]})
+    assert results[0]["verified"] is False
+
+
+def test_m16_huge_int_id_rejected():
+    r = attribute_evidence({"evidence_id": 10**400, "declared_producer": "p", "event_writer": "w"}, {"p": ["w"]})
+    assert r["verified"] is False
+
+
+def test_m16_padded_evidence_id_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": " ev-1 ", "producer": "p1", "event_writer": "w1"}, {"p1": ["w1"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
+
+
+def test_m16_padded_producer_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": "ev-1", "producer": " p1 ", "event_writer": "w1"}, {"p1": ["w1"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
+
+
+def test_m16_padded_writer_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": "ev-1", "producer": "p1", "event_writer": " w1 "}, {"p1": ["w1"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
+
+
+def test_m16_padded_permitted_writer_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": "ev-1", "producer": "p1", "event_writer": "w1"}, {"p1": [" w1 "]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
+
+
+def test_m16_non_ascii_writer_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": "ev-1", "producer": "p1", "event_writer": "w1é"}, {"p1": ["w1é"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
+
+
+def test_m16_credential_identities_never_verified():
+    import json as _json
+    for bad in ("sk.live_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        result = attribute_evidence({"evidence_id": "e1", "producer": bad, "event_writer": "writer-a"}, {bad: ["writer-a"]})
+        assert result["verified"] is False, bad
+        assert bad not in _json.dumps(result), bad
