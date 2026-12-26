@@ -205,3 +205,13 @@ def test_record_secret_identity_not_persisted(tmp_path):
     snap = ledger.snapshot(now=NOW)
     assert secret.lower() not in str(snap)
     assert "unknown" in snap["providers"]
+
+
+def test_m16_separator_secret_refused_benign_password_label(tmp_path):
+    ledger = _ledger(tmp_path)
+    for bad in ("s_e_c_r_e_t-1", "s-e-c-r-e-t-1"):
+        adm = ledger.admission(provider=bad, model="m", now=NOW)
+        assert adm["allowed"] is False and bad not in str(adm)
+        adm = ledger.admission(provider="provider-a", model=bad, now=NOW)
+        assert adm["allowed"] is False and bad not in str(adm)
+    assert ledger.admission(provider="password-1", model="m", now=NOW)["allowed"] is True
