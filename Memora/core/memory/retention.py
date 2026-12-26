@@ -35,6 +35,7 @@ The full spec lives in ``Memora/docs/RETENTION_AND_FORGETTING_POLICY.md``.
 from __future__ import annotations
 
 import logging
+import math
 import os
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -101,16 +102,48 @@ def classify_retention(
     return DEFAULT_POLICY[memory_type][0]
 
 
+def _finite_ttl_hours(value: Any) -> Optional[float]:
+    """Return ``value`` as finite hours, or None if it is malformed.
+
+    UTP-158: nonfinite durations (NaN, +/-inf — including env strings
+    such as ``"nan"`` / ``"1e999"`` that ``float()`` happily parses)
+    must never reach the clamp: ``+inf`` clamped to the one-year cap
+    and ``-inf`` to the one-hour floor, silently scheduling expiry
+    for durable records, while NaN survived both clamps and crashed
+    ``timedelta`` construction. A malformed value is ignored so the
+    next precedence level (operator override, then the per-type
+    default) decides instead. Huge finite ints are clamped by
+    comparison before float conversion, which would overflow.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, int):
+        if value > _MAX_TTL_HOURS:
+            return _MAX_TTL_HOURS
+        if value < _MIN_TTL_HOURS:
+            return _MIN_TTL_HOURS
+        return float(value)
+    return value if math.isfinite(value) else None
+
+
 def _env_ttl_hours(memory_type: MemoryType) -> Optional[float]:
     """Operator override: MEMORA_RETENTION_TTL_HOURS_<TYPE>=<hours>."""
     raw = os.getenv(f"MEMORA_RETENTION_TTL_HOURS_{memory_type.value.upper()}")
     if raw is None:
         return None
     try:
-        return float(raw)
+        parsed = float(raw)
     except ValueError:
         logger.warning("Ignoring non-numeric retention TTL env override %r", raw)
         return None
+    finite = _finite_ttl_hours(parsed)
+    if finite is None:
+        logger.warning(
+            "Ignoring nonfinite retention TTL env override %r; "
+            "normal TTL applies",
+            raw,
+        )
+    return finite
 
 
 def retention_ttl(
@@ -128,8 +161,15 @@ def retention_ttl(
     ttl_hours: Optional[float] = None
 
     raw_hint = hints.get("retention_ttl_hours")
-    if isinstance(raw_hint, (int, float)) and not isinstance(raw_hint, bool):
-        ttl_hours = float(raw_hint)
+    ttl_hours = _finite_ttl_hours(raw_hint)
+    if ttl_hours is None and isinstance(raw_hint, float):
+        # Present but nonfinite (NaN/+/-inf): ignore the malformed
+        # hint rather than scheduling expiry or crashing (UTP-158).
+        logger.warning(
+            "Ignoring nonfinite retention_ttl_hours hint %r for %s; "
+            "normal TTL applies",
+            raw_hint, memory_type,
+        )
     if ttl_hours is None:
         ttl_hours = _env_ttl_hours(memory_type)
     if ttl_hours is None:
