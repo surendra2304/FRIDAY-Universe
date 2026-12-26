@@ -228,7 +228,7 @@ class DurableOutbox:
             if event["status"] != "pending":
                 continue
             attempt = copy.deepcopy(event)
-            attempt["attempts"] = event["attempts"] + 1
+            attempt["attempts"] = min(event["attempts"] + 1, 1000000)
             valid_ack = False
             try:
                 ack = sink(copy.deepcopy(attempt))
@@ -253,7 +253,7 @@ class DurableOutbox:
                     reason = "clock_failed"
                 else:
                     attempt["status"] = "acked"
-                    attempt["acked_at"] = acked_at
+                    attempt["acked_at"] = max(acked_at, event["created_at"])
                     attempt["receipt_id"] = f"receipt:{event['consumer']}:{source_id}"
             attempt = self._merge_persist(source_id, attempt)
             if attempt["status"] == "acked" and not valid_ack:
