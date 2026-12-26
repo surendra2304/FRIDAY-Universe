@@ -20,7 +20,7 @@ def compare_ingress(
     manifest_present: bool = True,
 ) -> dict[str, Any]:
     authorized = {r for r in (authorized_routes if isinstance(authorized_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512}
-    retired = {r.strip() for r in (retired_routes if isinstance(retired_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and len(r) <= 512}
+    retired = {r for r in (retired_routes if isinstance(retired_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512}
     if manifest_present is not True or declared is None:
         return {
             "status": "missing_evidence",
