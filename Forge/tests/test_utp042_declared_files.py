@@ -273,7 +273,7 @@ def test_m16_non_ascii_token_not_complete_no_crash():
 
 
 def test_m16_surrogate_report_not_complete_no_crash():
-    from app.execution.completeness import CompletionReport
+    from app.execution.completeness import CompletenessReport
 
-    report = CompletionReport(task_id="t", expected=[], present=[], missing=[], indeterminate=False, import_errors=["\ud800"])
+    report = CompletenessReport(expected=[], present=[], missing=[], indeterminate=False, import_errors=["\ud800"])
     assert report.complete is False
