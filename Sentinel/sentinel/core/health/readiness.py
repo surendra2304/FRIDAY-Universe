@@ -94,7 +94,8 @@ def _clean_name(name: Any) -> str | None:
     skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(cleaned))
     if any(marker in skeleton for marker in _CREDENTIAL_MARKERS):
         return None
-    tokens = [t for t in re.split(r"[^a-z0-9]+", cleaned) if t]
+    _decoded = "".join(ch for ch in unicodedata.normalize("NFD", urllib.parse.unquote(cleaned)) if unicodedata.category(ch) != "Mn")
+    tokens = [t for t in re.split(r"[^a-z0-9]+", _decoded) if t]
     if any(token in _CREDENTIAL_TOKENS for token in tokens):
         return None
     if cleaned in _CREDENTIAL_EXACT:
