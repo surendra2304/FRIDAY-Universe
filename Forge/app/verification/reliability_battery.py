@@ -59,7 +59,20 @@ def _fold(value: str) -> str:
 
 
 def _credential_shaped(value: str) -> bool:
-    return bool(_CREDENTIAL_RE.search(_fold(value)))
+    folded = _fold(value)
+    if _CREDENTIAL_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _CREDENTIAL_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in (
+        "sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr",
+        "githubpat", "apikey", "password", "passwd", "accesstoken",
+        "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs",
+        "eyj",
+    )) or bool(re.search(r"akia[0-9a-z]{8}", skeleton))
 
 
 def _safe_text(value: Any, limit: int) -> str | None:
@@ -71,6 +84,8 @@ def _safe_text(value: Any, limit: int) -> str | None:
     if unicodedata.normalize("NFC", value) != value:
         return None
     if unicodedata.normalize("NFKC", value) != value:
+        return None
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
         return None
     for ch in value:
         if unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co"):
@@ -134,7 +149,7 @@ def run_battery(cases) -> dict[str, Any]:
                     case = next(iterator)
                 except StopIteration:
                     break
-                except Exception:
+                except BaseException:
                     overflow = True
                     break
                 if len(case_list) >= _MAX_CASES:
