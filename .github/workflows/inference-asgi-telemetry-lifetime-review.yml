@@ -1,0 +1,60 @@
+name: Inference exact ASGI telemetry lifecycle review
+on:
+  push:
+    branches: [dot/inference-asgi-telemetry-lifetime-review-20261226]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact live preimage and narrow diff
+        run: |
+          set -euo pipefail
+          diff -u <(printf '%s\n' '.github/workflows/inference-asgi-telemetry-lifetime-review.yml' 'Inference/app/middleware/request_metrics.py' 'Inference/app/observability/prometheus.py' 'Inference/tests/test_asgi_telemetry_lifetime_review.py') <(git diff --name-only 6f2a652671ec43dab4876d1a0b17e0c0e702bb60 HEAD | sort)
+          test "$(git rev-parse 6f2a652671ec43dab4876d1a0b17e0c0e702bb60:Inference/app/middleware/request_metrics.py)" = 55f89b88af9851216885650b0864f9cd3b4c2bf1
+          test "$(git rev-parse 6f2a652671ec43dab4876d1a0b17e0c0e702bb60:Inference/app/observability/prometheus.py)" = a4f0091533c6b66528093baab61af401f508a8c3
+          test "$(git rev-parse HEAD:Inference/app/main.py)" = dff1cb82a0841cf39acd0af95a31cf9ba38ebacf
+          test "$(git rev-parse HEAD:Inference/app/utils/memory_guard.py)" = 10ecb08f766ac2a166a2b042cc55970b8b4c076c
+          test "$(git rev-parse HEAD:Inference/app/monitoring.py)" = af04a25712c8f120222e41f80dd5275d42cef8a7
+          test "$(git rev-parse HEAD:Inference/app/optimization.py)" = e9f0c9f6f09e3618cdc91c17408528f2f10ac56d
+      - name: Install isolated dependencies
+        working-directory: Inference
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Reproduce exact old middleware defects
+        working-directory: Inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=app/middleware/request_metrics.py
+          cp "$file" "$RUNNER_TEMP/request-metrics-forward.py"
+          trap 'cp "$RUNNER_TEMP/request-metrics-forward.py" "$file"' EXIT
+          git show 6f2a652671ec43dab4876d1a0b17e0c0e702bb60:Inference/app/middleware/request_metrics.py > "$file"
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_asgi_telemetry_lifetime_review.py -k 'streaming_lifetime or cancelled_request' 2>&1 | tee "$RUNNER_TEMP/baseline.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test "$result" -eq 1
+          grep -F 'AssertionError: PREMATURE_STREAM_IDLE' "$RUNNER_TEMP/baseline.log"
+          grep -F 'AssertionError: CANCELLED_GUARD_LEAK' "$RUNNER_TEMP/baseline.log"
+          test "$(grep -c '^FAILED tests/test_asgi_telemetry_lifetime_review.py::' "$RUNNER_TEMP/baseline.log")" -eq 2
+          cp "$RUNNER_TEMP/request-metrics-forward.py" "$file"
+          trap - EXIT
+      - name: Candidate mounted telemetry lifecycle
+        working-directory: Inference
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_asgi_telemetry_lifetime_review.py
+      - name: Existing metrics and guard regression
+        working-directory: Inference
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_memory_guard.py tests/test_prometheus_metrics.py

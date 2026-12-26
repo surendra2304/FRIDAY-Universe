@@ -7,24 +7,20 @@ so ``/health`` and the governance snapshot published ``total_requests``/``error_
 process that had served thousands of ``/ask`` requests, the block reported only the handful
 of consult calls.
 
-This middleware records every completed request exactly once, so the latency window and the
-error rate describe the whole process. It is deliberately tiny and never fails a request:
+This middleware records each non-monitoring HTTP invocation once when it returns or unwinds,
+so latency includes streaming and attached response work; detached tasks remain untracked. It is deliberately tiny and never fails a request:
 a metrics bug must not become an outage.
 """
 
 from __future__ import annotations
 
 import time
-from collections.abc import Awaitable, Callable
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.responses import Response
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.utils.memory_guard import memory_guard
 
-#: Paths that would otherwise dominate the latency window with liveness polling and make
-#: the percentiles describe monitoring traffic instead of served work.
+#: Preserve the historical monitoring-traffic exclusion from latency/counts.
 _EXCLUDED_PREFIXES = (
     "/health",
     "/metrics",
@@ -35,32 +31,53 @@ _EXCLUDED_PREFIXES = (
 )
 
 
-class RequestMetricsMiddleware(BaseHTTPMiddleware):
-    """Record latency and success/failure for every served request into ``monitor``."""
+class RequestMetricsMiddleware:
+    """Track accepted non-monitoring HTTP work until its ASGI invocation unwinds.
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        path = request.url.path
-        if path.startswith(_EXCLUDED_PREFIXES):
-            return await call_next(request)
+    BaseHTTPMiddleware.call_next returns when response headers arrive, not when
+    a streaming body or its attached background callbacks have finished. The
+    resulting premature idle state could trigger allocator trimming while the
+    stream was still active. Cancellation also bypassed its Exception handler.
+    Detached tasks are not included; this is not restart/drain authority.
+    """
 
-        # Bracket the request for the memory guard: it counts in-flight work so that a
-        # malloc_trim (see app/utils/memory_guard.py) can never run while a response is
-        # being built. Cost is two integer updates.
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path", "").startswith(_EXCLUDED_PREFIXES):
+            await self.app(scope, receive, send)
+            return
+
         memory_guard.request_started()
         started = time.perf_counter()
+        status: int | None = None
+        body_complete = False
+        returned = False
+
+        async def observe_send(message) -> None:
+            nonlocal status, body_complete
+            await send(message)
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            elif message["type"] == "http.response.body" and not message.get("more_body", False):
+                body_complete = True
+            elif message["type"] == "http.response.pathsend":
+                body_complete = True
+
         try:
-            response = await call_next(request)
-        except Exception:
-            # The exception handlers turn this into a 500; record the failure here so the
-            # error rate reflects it either way, then let the framework deal with it.
-            self._record(time.perf_counter() - started, success=False)
-            memory_guard.request_finished()
-            raise
-        self._record(time.perf_counter() - started, success=response.status_code < 500)
-        memory_guard.request_finished()
-        return response
+            await self.app(scope, receive, observe_send)
+            returned = True
+        finally:
+            # No context loss from BaseHTTPMiddleware task bridging. Even
+            # cancellation and exceptions after headers must decrement once.
+            try:
+                self._record(
+                    time.perf_counter() - started,
+                    success=returned and body_complete and status is not None and status < 500,
+                )
+            finally:
+                memory_guard.request_finished()
 
     @staticmethod
     def _record(latency_sec: float, *, success: bool) -> None:

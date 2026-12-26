@@ -28,6 +28,7 @@ from typing import Any
 
 from app.monitoring import monitor
 from app.optimization import concurrency_controller, telemetry_cache
+from app.utils.memory_guard import memory_guard
 
 #: Prometheus text exposition grammar for one sample line.
 SAMPLE_LINE = re.compile(r"^[a-zA-Z_:][a-zA-Z0-9_:]*(\{[^}]*\})? ([-+0-9.eE]+|NaN|Inf)$")
@@ -229,8 +230,18 @@ def render_prometheus(*, include_provider_detail: bool) -> str:
     )
     exp.sample(
         "inference_active_requests",
-        "Requests currently in flight",
+        "Legacy gauge: active trading consultation executions only",
         concurrency_controller.active_count,
+    )
+    exp.sample(
+        "inference_active_trading_consult_requests",
+        "Active trading consultation executions (legacy gauge alias)",
+        concurrency_controller.active_count,
+    )
+    exp.sample(
+        "inference_active_guarded_http_requests",
+        "Active non-monitoring HTTP ASGI lifetimes in this process; excludes detached tasks",
+        memory_guard.describe()["in_flight"],
     )
     exp.sample(
         "inference_uptime_seconds",
