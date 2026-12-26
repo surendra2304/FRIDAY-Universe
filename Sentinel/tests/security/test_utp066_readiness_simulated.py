@@ -166,3 +166,9 @@ def test_m16_health_report_string_checks_not_ok():
 
     report = HealthReport(True, "audit", 0.0)
     assert report.ok is False
+
+
+def test_m16_oversize_dependency_name_invalid():
+    from sentinel.core.health.readiness import _clean_name
+
+    assert _clean_name("x" * 100000) is None
