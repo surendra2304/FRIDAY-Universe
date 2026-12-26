@@ -377,3 +377,55 @@ def test_x3_distinct_malformed_identities_distinct_correlations():
     gate.run(identity="bad\ud800", credential_marker=None,
              request_id="req-mal", reason="denied", action=lambda: 1)
     assert len(gate.audit_events) == len(malformed)
+
+
+def test_x12_strict_identity_auth_key_credential_refused_benign_ok():
+    calls = []
+    for bad in ("auth-1", "key-1", "credential-1", "credentials-1",
+                "privatekey-1"):
+        gate = ScopedRefusalGate(allowed_identities={bad, "agent-a"})
+        result = gate.run(identity=bad, credential_marker=None,
+                          request_id="req-strict", reason="in_scope",
+                          action=lambda: calls.append(1))
+        assert result["status"] == "refused", bad
+        assert bad not in json.dumps(result)
+        assert bad not in json.dumps(gate.audit_events)
+    assert calls == []
+    for label in ("token-1", "password-1", "secretary-1", "author-1"):
+        gate = ScopedRefusalGate(allowed_identities={label})
+        result = gate.run(identity=label, credential_marker=None,
+                          request_id="req-benign2", reason="in_scope",
+                          action=lambda: "done")
+        assert result["status"] == "completed", label
+
+
+def test_x12_reason_assignments_not_retained():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    for i, assignment in enumerate((
+            "token=hunter2value", "auth=hunter2value",
+            "credential=hunter2value", "privatekey=hunter2value",
+            "secret=hunter2value")):
+        result = gate.run(identity="agent-b", credential_marker=None,
+                          request_id=f"req-assign{i}",
+                          reason=f"denied {assignment}",
+                          action=lambda: 1)
+        assert result["reason"] == "refused", assignment
+        assert "hunter2value" not in json.dumps(result)
+        assert "hunter2value" not in json.dumps(gate.audit_events)
+
+
+def test_x12_huge_reason_bounded_and_not_retained():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a"})
+    huge = "x" * 2_000_000 + " token=hunter2value"
+    result = gate.run(identity="agent-b", credential_marker=MARKER,
+                      request_id="req-huge", reason=huge,
+                      action=lambda: 1)
+    assert result["status"] == "refused"
+    assert len(result["reason"]) <= 512
+    assert "hunter2value" not in json.dumps(result)
+    assert "hunter2value" not in json.dumps(gate.audit_events)
+    # Distinct huge reasons with distinct tails stay distinct.
+    r2 = gate.run(identity="agent-b", credential_marker=MARKER,
+                  request_id="req-huge", reason=huge + " tail-two",
+                  action=lambda: 1)
+    assert r2["audit_event"]["correlation_id"] != result["audit_event"]["correlation_id"]

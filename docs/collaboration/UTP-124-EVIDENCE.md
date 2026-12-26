@@ -69,3 +69,16 @@ to the current claim/base/states. Tests: 27/27 direct (22 prior + 5
 new regressions), probe 3/3. Five states: implemented YES / tested
 PARTIAL (CI pending) / merged NO / deployed NO /
 production-verified NO.
+
+Muse X12 author-fix (claim 8101834305, per Muse X12 NEEDS verdict
+8098805503 on PR #5000 head 11438c45, main Muse assignment):
+auth-1/key-1/credential-1 (and credentials/privatekey) now refused
+by strict identity screening, benign token-1/password-1/secretary-1
+still allowed; reason assignments token=/auth=/credential=/
+privatekey=/secret= yield generic reason, never retained; reason
+screening/folding/correlation use a bounded head+tail sample
+(8192 chars) plus length, never unbounded folding/hashing before
+the 4096 pre-truncate. Regression tests added. Five states:
+implemented YES / tested PARTIAL (local tests; fresh CI on
+replacement PR) / merged NO / deployed NO / production-verified NO.
+Author does not self-verify or self-merge; paired verdict requested.

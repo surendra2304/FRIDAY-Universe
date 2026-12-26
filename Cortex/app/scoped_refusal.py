@@ -51,7 +51,7 @@ _CRED_PATTERNS = (
     re.compile(r"\bAKIA[0-9A-Z]{12,}"),
     re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{8,}"),
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}"),
-    re.compile(r"(?i)\b(?:api[\s._-]?key|password|passwd|secret|access[\s._-]?token|auth[\s._-]?token|bearer)\b\s*[:=]\s*\S+"),
+    re.compile(r"(?i)\b(?:api[\s._-]?key|password|passwd|secret|token|auth|credential|credentials|private[\s._-]?key|client[\s._-]?secret|access[\s._-]?token|auth[\s._-]?token|bearer)\b\s*[:=]\s*\S+"),
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._-]{12,}"),
 )
 _CRED_TOKENS = {"apikey","password","passwd","secret","token","bearer","akia","xoxb","ghp","sk"}
@@ -59,7 +59,7 @@ _CRED_TOKENS = {"apikey","password","passwd","secret","token","bearer","akia","x
 # only strong credential words / format prefixes refuse an identity
 # outright. Separator-obfuscated spellings of any keyword below
 # (s.e.c.r.e.t-1, t_o_k_e_n-1) are evasion-shaped and refuse.
-_CRED_TOKENS_STRICT_ID = {"apikey","secret","bearer","akia","xoxb","ghp","sk"}
+_CRED_TOKENS_STRICT_ID = {"apikey","secret","bearer","akia","xoxb","ghp","sk","auth","key","credential","credentials","privatekey"}
 _CRED_KEYWORDS = ("apikey", "accesstoken", "authtoken", "privatekey",
                   "password", "passwd", "secret", "token", "bearer")
 
@@ -271,13 +271,19 @@ class ScopedRefusalGate:
         # Pre-truncate before redaction: huge reasons are bounded work.
         full_reason = reason if type(reason) is str else ""
         raw_reason = full_reason[:4096]
-        if _credential_shaped(full_reason):
+        # Bounded screening sample: head + tail, never unbounded
+        # folding/hashing of a huge reason.  The retained reason is
+        # drawn only from the head, so a marker/credential in the
+        # unsampled middle cannot be retained either.
+        bounded_reason = (full_reason if len(full_reason) <= 8192
+                          else full_reason[:4096] + full_reason[-4096:])
+        if _credential_shaped(bounded_reason):
             # Credential-shaped reason (including separator-obfuscated
             # assignments): generic reason, no fragment retained even
             # when a marker is also present.
             safe_reason = "refused"
         elif (marker and _alnum_fold(marker)
-                and _alnum_fold(marker) in _alnum_fold(full_reason)):
+                and _alnum_fold(marker) in _alnum_fold(bounded_reason)):
             # Marker anywhere in the full reason (including beyond
             # the 4096 pre-truncate): generic reason, no fragment.
             safe_reason = "refused"
@@ -300,7 +306,7 @@ class ScopedRefusalGate:
             correlation = hashlib.sha256(
                 json.dumps([_correlation_key(request_id, raw_request),
                             _correlation_key(identity, raw_identity),
-                            full_reason.strip()],
+                            bounded_reason.strip(), len(bounded_reason.strip())],
                            ensure_ascii=True).encode()
             ).hexdigest()[:16]
             event = {
