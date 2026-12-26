@@ -10,7 +10,18 @@ reported secure, and matching declarations are not an external test.
 from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
+import re, unicodedata
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    import urllib.parse
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj")): return True
+    if skeleton in ("token","secret","key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def compare_ingress(
     *,
@@ -19,8 +30,8 @@ def compare_ingress(
     retired_routes: Iterable[str] = (),
     manifest_present: bool = True,
 ) -> dict[str, Any]:
-    authorized = {r for r in (authorized_routes if isinstance(authorized_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512}
-    retired = {r for r in (retired_routes if isinstance(retired_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512}
+    authorized = {r for r in (authorized_routes if isinstance(authorized_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512 and not _credential_shaped(r)}
+    retired = {r for r in (retired_routes if isinstance(retired_routes,(list,tuple,set,frozenset)) else []) if type(r) is str and r.strip() and r == r.strip() and len(r) <= 512 and not _credential_shaped(r)}
     if manifest_present is not True or declared is None:
         return {
             "status": "missing_evidence",
@@ -43,7 +54,7 @@ def compare_ingress(
         _raw_route = entry.get("route")
         route = _raw_route if type(_raw_route) is str and _raw_route == _raw_route.strip() else (None if type(_raw_route) is str else _raw_route)
         exposure = entry.get("exposure").strip().lower() if type(entry.get("exposure")) is str else entry.get("exposure")
-        _route_ok = type(route) is str and bool(route) and len(route) <= 512
+        _route_ok = type(route) is str and bool(route) and len(route) <= 512 and not _credential_shaped(route)
         if _route_ok:
             try:
                 route.encode()
