@@ -184,3 +184,98 @@ def test_api_v1_context_post_endpoint(client: TestClient, test_db):
     assert "summary" in data
     assert data["graph_edges_count"] >= 1
     assert data["graph_edges"][0]["relationship_type"] == "depends_on"
+
+
+def _synthetic_budget_item(identity, text, provenance):
+    from types import SimpleNamespace as N
+    record = N(
+        id=identity, content_text=text, provenance=provenance,
+        namespace_id="fixture-ns", namespace=N(path="memora://fixture/shared"),
+        owner=N(name="fixture-agent"), memory_type=N(value="system"),
+        confidence=0.8, importance=0.9,
+    )
+    return N(record=record, final_score=0.9)
+
+
+def test_context_compaction_separates_tainted_sources_and_budgets_quarantine(monkeypatch):
+    from core.memory.context.budgeter import LLMContextSummarizer, _QUARANTINE_PREFIX
+    items = [
+        _synthetic_budget_item("clean-1", "Trusted fixture text. " * 30, {}),
+        _synthetic_budget_item("clean-2", "Another trusted fixture. " * 30, {}),
+        _synthetic_budget_item("taint-1", "Opaque untrusted fixture. " * 15, {"is_tainted": True}),
+        _synthetic_budget_item("taint-2", "Second untrusted fixture. " * 15, {"taint": "untrusted_web_fact"}),
+    ]
+    trusted_calls = []
+
+    def trusted_only(memories, target_tokens, query):
+        ids = [m.record.id for m in memories]
+        trusted_calls.append(ids)
+        assert ids == ["clean-1", "clean-2"]
+        return "Trusted synthetic summary.", ids
+
+    monkeypatch.setattr(LLMContextSummarizer, "summarize_cluster", trusted_only)
+    budgeted, total, strategy = ContextBudgeter.fit_to_budget(items, max_tokens=100, query="fixture")
+    result = [item.to_dict() for item in budgeted]
+    assert strategy == "summarized" and len(result) == 2
+    trusted, quarantined = result
+    assert trusted_calls == [["clean-1", "clean-2"]]
+    assert trusted["source_memory_ids"] == ["clean-1", "clean-2"]
+    assert trusted["is_tainted"] is False and trusted["quarantined"] is False
+    assert "untrusted" not in trusted["content_text"]
+    assert quarantined["source_memory_ids"] == ["taint-1", "taint-2"]
+    assert quarantined["is_tainted"] is True and quarantined["quarantined"] is True
+    assert quarantined["memory_type"] == "quarantined_fact"
+    assert quarantined["content_text"].startswith(_QUARANTINE_PREFIX)
+    assert quarantined["content_text"].count(_QUARANTINE_PREFIX) == 1
+    assert "untrusted fixture" in quarantined["content_text"]
+    assert quarantined["provenance"]["compaction"] == "local_quarantined_summary"
+    assert total == sum(ContextBudgeter.estimate_tokens(item["content_text"]) for item in result)
+    assert total == sum(item["token_count"] for item in result) <= 100
+
+
+def test_tainted_raw_and_tiny_budget_never_hide_or_truncate_complete_quarantine_label():
+    from core.memory.context.budgeter import _QUARANTINE_PREFIX
+    item = _synthetic_budget_item(
+        "tainted", "Opaque fixture words. " * 20, {"quarantined": True}
+    )
+    budgeted, total, strategy = ContextBudgeter.fit_to_budget([item], max_tokens=1000)
+    result = budgeted[0].to_dict()
+    assert strategy == "none" and result["is_tainted"] is True
+    assert result["content_text"].startswith(_QUARANTINE_PREFIX)
+    assert total == result["token_count"] == ContextBudgeter.estimate_tokens(result["content_text"])
+    assert total > ContextBudgeter.estimate_tokens(item.record.content_text)
+    # An allocation unable to contain the complete marker with data omits
+    # the record rather than returning a misleading unmarked fragment.
+    budgeted, total, strategy = ContextBudgeter.fit_to_budget([item], max_tokens=5)
+    assert budgeted == [] and total == 0 and strategy == "truncated"
+
+
+def test_direct_summarizer_tainted_input_never_uses_provider_even_if_configured(monkeypatch):
+    import sys
+    from types import SimpleNamespace as N
+    from core.memory.context.budgeter import LLMContextSummarizer, _QUARANTINE_PREFIX
+    attempted = []
+
+    def forbidden(*args, **kwargs):
+        attempted.append(True)
+        raise AssertionError("provider constructor called in synthetic test")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-not-a-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-not-a-key")
+    monkeypatch.setitem(sys.modules, "openai", N(OpenAI=forbidden))
+    monkeypatch.setitem(sys.modules, "anthropic", N(Anthropic=forbidden))
+    items = [
+        _synthetic_budget_item("clean", "Trusted fixture.", {}),
+        _synthetic_budget_item("taint", "Opaque fixture.", {"is_tainted": True}),
+    ]
+    summary, ids = LLMContextSummarizer.summarize_cluster(items, target_tokens=80)
+    assert not attempted
+    assert summary.startswith(_QUARANTINE_PREFIX)
+    assert ids == ["clean", "taint"]
+    assert ContextBudgeter.estimate_tokens(summary) <= 80
+
+
+def test_m16_tainted_tiny_budget_omits_record():
+    item = _synthetic_budget_item("tainted", "Opaque fixture words. " * 20, {"quarantined": True})
+    budgeted, total, strategy = ContextBudgeter.fit_to_budget([item], max_tokens=5)
+    assert budgeted == [] and total == 0 and strategy == "truncated"
