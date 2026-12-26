@@ -26,8 +26,9 @@ class Tests(unittest.TestCase):
    return Connection()
   opts=dict(api_key="fixture-key",secret_key="fixture-secret",config=CFG,environment="demo",
             credential_scope_verified=True,connection_factory=factory)
+  reader=overrides.pop('reader',read_demo_account)
   opts.update(overrides)
-  try:result=read_demo_account(**opts)
+  try:result=reader(**opts)
   except DemoReadUnavailable as exc:
    self.last_error=(exc.reason,exc.http_status)
    self.last_scope=exc.scope_evidence
@@ -109,3 +110,32 @@ class Tests(unittest.TestCase):
    self.assertFalse(self.last_scope["wallet_amount_provided"])
    self.assertFalse(self.last_scope["equity_amount_provided"])
    self.assertNotIn("BTCUSDT",json.dumps(self.last_scope))
+
+ def test_independent_capabilities_wallet_does_not_attest_positions(self):
+  from demo_account_read_only import read_demo_account_capabilities
+  for rows in ([],None,[{"symbol":"BTCUSDT","positionSide":"LONG","positionAmt":"1"}],
+               [{"symbol":"BTCUSDT","positionSide":"BOTH","positionAmt":"bad"}],
+               [{"symbol":"ETHUSDC","positionSide":"BOTH","positionAmt":"1"}]):
+   payload={**ACCOUNT,"positions":rows}
+   result,calls=self.run_read(payload,reader=read_demo_account_capabilities)
+   self.assertEqual(len(calls),1)
+   self.assertEqual(result["wallet"]["amount_decimal"],"100.00")
+   self.assertEqual(result["equity"]["amount_decimal"],"104.00")
+   self.assertIsNone(result["positions"])
+   self.assertFalse(result["account_structure"]["account_position_mode_verified"])
+   self.assertIsNone(self.run_read(payload)[0])
+ def test_independent_capabilities_wallet_scope_strict_and_equity_optional(self):
+  from demo_account_read_only import read_demo_account_capabilities
+  for payload in ({**ACCOUNT,"multiAssetsMargin":True},{**ACCOUNT,"totalWalletBalance":"999"},
+                  {**ACCOUNT,"assets":[{"asset":"USDT","walletBalance":"100"},{"asset":"BNB","walletBalance":"1"}]}):
+   result,_=self.run_read(payload,reader=read_demo_account_capabilities)
+   self.assertIsNone(result["wallet"]);self.assertIsNone(result["equity"])
+  result,_=self.run_read({**ACCOUNT,"totalMarginBalance":"999"},reader=read_demo_account_capabilities)
+  self.assertIsNotNone(result["wallet"]);self.assertIsNone(result["equity"])
+  self.assertEqual(result["positions"]["count"],0)
+ def test_capabilities_reject_unobserved_or_wrong_scope(self):
+  from demo_account_capabilities import build_demo_account_capabilities
+  from demo_risk_evidence import DEMO_ORIGIN
+  self.assertIsNone(build_demo_account_capabilities(ACCOUNT,config=CFG,base_url=DEMO_ORIGIN,environment="demo"))
+  from demo_account_read_only import read_demo_account_capabilities
+  self.assertEqual(self.run_read(reader=read_demo_account_capabilities,credential_scope_verified=False),(None,[]))
