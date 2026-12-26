@@ -58,6 +58,11 @@ def _secret_shaped(name: str) -> bool:
         return True
     folded = _fold(name)
     tokens = [t for t in re.split(r"[^a-z0-9]+", folded) if t]
+    stem = tokens[:-1] if len(tokens) > 1 and tokens[-1] in ("json", "txt", "bin", "dat", "log", "md") else tokens
+    if stem in (["key"], ["auth"], ["pwd"], ["access", "key"], ["accesskey"]):
+        return True
+    if any(len(t) >= 32 and any(c.isdigit() for c in t) and any(c.isalpha() for c in t) for t in tokens):
+        return True
     if any(t in _SECRET_TOKENS for t in tokens):
         return True
     # Adjacent token pairs catch split markers ("api" + "key", "s" + "k").
