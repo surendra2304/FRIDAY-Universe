@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import re
+import unicodedata
 from typing import Any, Mapping
 
 _MAX_ID = 256
@@ -31,13 +32,28 @@ _SECRET_RE = re.compile(
 )
 
 
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+
+def _credential_shaped(value: str) -> bool:
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    if _SECRET_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _SECRET_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+
+
 def _safe_get(record: Any, key: str) -> Any:
     """Mapping.get that never raises and never echoes caller text."""
     try:
         if not isinstance(record, Mapping):
             return None
         return record.get(key)
-    except Exception:
+    except BaseException:
         return None
 
 
@@ -54,7 +70,9 @@ def _clean_text(value: Any, limit: int) -> str | None:
         return None
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
         return None
-    if _SECRET_RE.search(text):
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in text):
+        return None
+    if _credential_shaped(text):
         return None
     return text
 
