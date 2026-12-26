@@ -56,7 +56,7 @@ def _clean_stage(stage):
     if stage != stage.strip() or stage != stage.lower():
         return None
     cleaned = unicodedata.normalize("NFKC", stage).strip()
-    if not cleaned or len(cleaned) > _MAX_STAGE:
+    if not cleaned or len(cleaned) > _MAX_STAGE or not cleaned.isascii():
         return None
     if _has_credential_shape(cleaned):
         return None
