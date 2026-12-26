@@ -102,6 +102,15 @@ def _credential_shaped(tokens: list[str]) -> bool:
     # "api key", "private key"): a marker formed by joining
     # consecutive tokens refuses. A single longer benign word that
     # merely contains a marker ("secretary") does not.
+    for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "xoxb", "eyj"):
+        for start in range(len(tokens)):
+            joined = ""
+            for token in tokens[start:]:
+                joined += token
+                if joined.startswith(marker) and len(joined) > len(marker):
+                    return True
+                if len(joined) >= len(marker) + 4 or not (marker.startswith(joined) or joined.startswith(marker)):
+                    break
     for marker in _MARKER_WORDS:
         for start in range(len(tokens)):
             joined = ""
@@ -119,7 +128,7 @@ def _credential_shaped(tokens: list[str]) -> bool:
 
 
 def _negated(tokens: list[str], start: int) -> bool:
-    window = tokens[max(0, start - 2):start]
+    window = tokens[max(0, start - 6):start]
     if any(token in _NEGATIONS for token in window):
         return True
     # "don t" / "do not" as separate tokens.
