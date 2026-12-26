@@ -26,7 +26,7 @@ except ImportError:  # Python < 3.11: behaviour-identical fallback
             return name.lower()
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from sentinel.core.models import Finding, SeverityLevel, Task
 
@@ -183,6 +183,17 @@ class FridaySecurityPostureResponse(BaseModel):
     # posture.
     posture_basis: str = "no_findings_recorded"  # recorded_findings | no_findings_recorded
     targets_scanned: int = 0
+    # UTP-066: simulated findings are counted separately and contribute
+    # zero verified findings; a posture score is not security assurance.
+    verified_finding_count: int = 0
+    simulated_finding_count: int = 0
+    recorded_unverified_finding_count: int = 0
+    security_assurance: str = "not_claimed"
+
+    @field_validator("security_assurance", mode="before")
+    @classmethod
+    def _assurance_not_claimed(cls, v: object) -> str:
+        return "not_claimed"
 
 
 class FridayAssetInventoryItem(BaseModel):
