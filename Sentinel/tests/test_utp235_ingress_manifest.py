@@ -190,3 +190,11 @@ def test_shadow_routes_do_not_match():
     assert "unnamed_route" in out["missing_facts"]
     assert "route:a" in out["missing_facts"]
     assert out["unexpected_public"] == ["ROUTE:A"]
+
+
+def test_m16_credential_separator_variants_never_match_or_echo():
+    import json as _json
+    for bad in ("sk_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def"):
+        result = compare_ingress(authorized_routes=[bad], declared=[{"route": bad, "exposure": "private"}])
+        assert result["status"] != "matching", bad
+        assert bad not in _json.dumps(result), bad
