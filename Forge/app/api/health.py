@@ -50,6 +50,8 @@ _PROBE_CONNECTION: Any = None
 _PROBE_CONNECTION_GUARD = threading.Lock()
 _PROBE_WORKER_TASK: "asyncio.Task | None" = None
 _CURRENT_PROBE_RUN_ID = 0
+_PROBE_ACQUIRE_SKIP_COUNT = 0
+_PROBE_SKIP_LOCK = threading.Lock()
 
 _DEAD_CONNECTION_MARKERS = (
     "ora-03113",
@@ -116,6 +118,17 @@ def _close_probe_connection() -> None:
         _close_probe_connection_locked()
 
 
+def probe_acquire_skip_count() -> int:
+    with _PROBE_SKIP_LOCK:
+        return _PROBE_ACQUIRE_SKIP_COUNT
+
+
+def reset_probe_acquire_skip_count() -> None:
+    global _PROBE_ACQUIRE_SKIP_COUNT
+    with _PROBE_SKIP_LOCK:
+        _PROBE_ACQUIRE_SKIP_COUNT = 0
+
+
 def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
     """Run one probe, reusing the dedicated connection when possible.
 
@@ -123,9 +136,17 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
     is closed here and reopened by the next probe, never inside this one.
     """
     global _LAST_PROBE, _PROBE_CONNECTION, _CURRENT_PROBE_RUN_ID
+    global _PROBE_ACQUIRE_SKIP_COUNT
 
     acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
     if not acquired:
+        with _PROBE_SKIP_LOCK:
+            _PROBE_ACQUIRE_SKIP_COUNT += 1
+            _skips = _PROBE_ACQUIRE_SKIP_COUNT
+        logger.warning(
+            "Forge liveness probe skipped: connection guard busy (skips=%d)",
+            _skips,
+        )
         return
     try:
         checked_at = time.monotonic()
@@ -288,10 +309,16 @@ def _sanitize_probe_error(exc: BaseException) -> str:
 async def _run_probe() -> None:
     """Run one bounded probe in a worker thread and update the cache."""
     global _LAST_PROBE, _CURRENT_PROBE_RUN_ID
-    if _CURRENT_PROBE_RUN_ID is None:
-        _CURRENT_PROBE_RUN_ID = 0
-    _CURRENT_PROBE_RUN_ID += 1
+    # Run ids are never reused (Muse 3 NEEDS WORK 8050716331): resetting
+    # after a timeout let a late sync thread match a newer run's id.
+    _CURRENT_PROBE_RUN_ID = (_CURRENT_PROBE_RUN_ID or 0) + 1
     run_id = _CURRENT_PROBE_RUN_ID
+    try:
+        _start_checked_at = float(_LAST_PROBE.get("checked_at") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        _start_checked_at = 0.0
+    if _start_checked_at != _start_checked_at or _start_checked_at in (float("inf"), float("-inf")):
+        _start_checked_at = 0.0
     try:
         # No effective Oracle URL (test doubles, sqlite CI): the sync
         # fallback ran the async connection on a new event loop in a
@@ -378,8 +405,16 @@ async def _run_probe() -> None:
         )
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning("Forge liveness database probe timed out")
-        if _CURRENT_PROBE_RUN_ID == run_id:
-            _CURRENT_PROBE_RUN_ID = None
+        # Do not reset the run id: the late sync thread must stay stale.
+        # Slice B: never overwrite a newer successful result.
+        try:
+            _checked = float(_LAST_PROBE.get("checked_at") or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            _checked = 0.0
+        if _checked != _checked or _checked in (float("inf"), float("-inf")):  # NaN/inf
+            _checked = 0.0
+        if _LAST_PROBE.get("state") is True and _checked > _start_checked_at and _checked > 0.0:
+            return
         _LAST_PROBE = {
             "state": False,
             "evidence": "SELECT 1 failed (TimeoutError)",
@@ -437,9 +472,14 @@ def start_probe_worker(manager: Any) -> None:
         try:
             while True:
                 try:
-                    await _run_probe()
+                    refresh = _ensure_probe_refresh()
+                    if refresh is not None:
+                        await asyncio.shield(refresh)
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("Forge health probe worker iteration failed: %s", exc)
+                    logger.warning(
+                        "Forge health probe worker iteration failed: %s",
+                        type(exc).__name__,
+                    )
                 await asyncio.sleep(HEALTH_PROBE_CACHE_SECONDS)
         except asyncio.CancelledError:
             raise
@@ -450,12 +490,16 @@ def start_probe_worker(manager: Any) -> None:
 
 
 def stop_probe_worker() -> None:
-    """Cancel the background probe worker."""
-    global _PROBE_WORKER_TASK
+    """Cancel the background probe worker and in-flight refresh."""
+    global _PROBE_WORKER_TASK, _PROBE_TASK
     task = _PROBE_WORKER_TASK
     _PROBE_WORKER_TASK = None
     if task is not None and not task.done():
         task.cancel()
+    probe_task = _PROBE_TASK
+    _PROBE_TASK = None
+    if probe_task is not None and not probe_task.done():
+        probe_task.cancel()
 
 
 def _observed_at() -> str:
