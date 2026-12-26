@@ -35,6 +35,8 @@ def _clean_str(v):
     return v
 
 def _clean_list(v):
+    if type(v) is str:
+        v = [v]
     if type(v) not in (list, tuple) or len(v) > 100:
         return []
     out = []
@@ -104,17 +106,6 @@ def adapt_utility(
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "malformed_card", "transferred": False,
                 "activated": False, "read_only": True, "utility_id": None}
-    if not _adapt_permitted(card):
-        if card.get("reference_only"):
-            reason = "reference_only"
-        elif card.get("license") not in _PERMITTED_LICENSES:
-            reason = "unknown_or_unpermitted_license"
-        else:
-            reason = "adapt_not_authorized"
-        return {"adapted": False, "artifact": None, "digest": None,
-                "reason": reason, "transferred": False,
-                "activated": False, "read_only": True,
-                "utility_id": _clean_str(card.get("utility_id"))}
     if type(artifact_text) is not str or not artifact_text or len(artifact_text) > 100000:
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "invalid_artifact", "transferred": False,
@@ -125,6 +116,17 @@ def adapt_utility(
     except UnicodeEncodeError:
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "invalid_artifact", "transferred": False,
+                "activated": False, "read_only": True,
+                "utility_id": _clean_str(card.get("utility_id"))}
+    if not _adapt_permitted(card):
+        if card.get("reference_only"):
+            reason = "reference_only"
+        elif card.get("license") not in _PERMITTED_LICENSES:
+            reason = "unknown_or_unpermitted_license"
+        else:
+            reason = "adapt_not_authorized"
+        return {"adapted": False, "artifact": None, "digest": None,
+                "reason": reason, "transferred": False,
                 "activated": False, "read_only": True,
                 "utility_id": _clean_str(card.get("utility_id"))}
     digest = hashlib.sha256(encoded).hexdigest()
