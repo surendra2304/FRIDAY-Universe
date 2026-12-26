@@ -12,11 +12,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Verify exact preimage and all previously tested source and fixture blobs
         run: |
           set -eu
-          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          git merge-base --is-ancestor 5eb075d97b962217d95aca2bb7e1e0a008e47af9 HEAD
           test "$(git hash-object Stratex/backtest_engine.py)" = "a3e597611546468049757b7c5f6eb9994199f66a"
           test "$(git hash-object Stratex/tests/test_deterministic_backtest_accounting.py)" = "77fa9f204dca363c16a0d5954f9e50fedd94efab"
           test "$(git hash-object Stratex/rigorous_backtest/factory_eval.py)" = "f7722e9d04952d6459d4fec4f132a6b6f8890d79"
@@ -27,7 +27,7 @@ jobs:
           test "$(git hash-object Stratex/rigorous_backtest/tests/test_overlap_metrics_integrity.py)" = "c3cd73f7ef0ce7206d161d67fd297e4eccd900ec"
       - run: |
           python3 -m venv "$RUNNER_TEMP/paper-backtest-venv"
-          "$RUNNER_TEMP/paper-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6 pytest==9.0.3 python-binance==1.0.37 python-dotenv==1.2.4 requests==2.34.2
+          "$RUNNER_TEMP/paper-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6 pytest==9.0.3 python-binance==1.0.37 python-dotenv==1.2.4 requests==2.34.2 xgboost==3.2.0 scikit-learn==1.9.1 scipy==1.17.1 joblib==1.6.0 threadpoolctl==3.8.0
       - name: Full relevant synthetic mechanics and claim-governance suite, no network
         working-directory: Stratex
         run: |
