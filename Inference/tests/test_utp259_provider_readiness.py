@@ -171,3 +171,17 @@ def test_bounds_and_hostile_subclasses_typed():
         view = aggregate_readiness(bad)
         assert view["pools"][0]["status"] == "unknown"
         assert "secret-" not in str(view)
+
+
+def test_m16_credential_separator_variants_refused_never_echoed():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "api+key=abc123", "bearer.abc123", "github-pat-abc123", "xoxb_abc123", "eyJabc.def", "s\u043a_live_abc123"):
+        result = aggregate_readiness([{"pool_id": bad, "configured": 1, "eligible": 1}])
+        assert result["pools"][0]["status"] == "unknown", bad
+        assert bad not in _json.dumps(result), bad
+
+
+def test_m16_combining_only_identity_refused():
+    result = aggregate_readiness([{"pool_id": "\u0301\u0302", "configured": 1, "eligible": 1}])
+    assert result["pools"][0]["status"] == "unknown"
+    assert result["pools"][0]["pool_id"] is None
