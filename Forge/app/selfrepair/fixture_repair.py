@@ -72,7 +72,9 @@ def _credential_shaped(value) -> bool:
     if decoded != folded and _CREDENTIAL_RE.search(decoded):
         return True
     skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
-    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
+        return True
+    return skeleton in ("token", "secret", "key", "auth", "pwd")
 
 
 def _digest(content) -> str:
@@ -89,7 +91,8 @@ def _valid_text(value, limit):
     return (type(value) is str and 0 < len(value) <= limit
             and unicodedata.normalize("NFC", value) == value
             and all(unicodedata.category(ch)[0] != "C" or ch in "\n\t\r"
-                    for ch in value))
+                    for ch in value)
+            and any(unicodedata.category(ch).startswith(("L", "N")) for ch in value))
 
 
 def _valid_path(path, prefix=False) -> bool:
