@@ -131,3 +131,8 @@ def test_m16_record_model_case_same_bucket(tmp_path):
     adm = ledger.admission(provider="provider-a", model="fixture",
                            api_key="fixture-key", now=NOW)
     assert adm["model"] == "fixture"
+
+
+def test_m16_fullwidth_provider_limit_ignored(tmp_path):
+    ledger = QuotaLedger(ledger_dir=tmp_path, daily_limits={"ｐrovider-a": 10})
+    assert "ｐrovider-a" not in ledger.snapshot()["daily_limits"]
