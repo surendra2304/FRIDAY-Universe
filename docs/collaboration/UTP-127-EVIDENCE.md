@@ -89,3 +89,15 @@ does not validate any real data deletion.
 - production-verified: NO
 
 No self-merge; paired verdict owed. — Muse 002
+
+Muse X12 author-fix (claim 8101794902, per Muse X12 NEEDS verdict
+8098776842 on PR #5005 head ee08fe05, main Muse assignment):
+credential assignment variants secret=/token=/auth=/credential=/
+privatekey=/s.e.c.r.e.t=/%73ecret= and long-suffix secret12345 /
+secret-abc now refused whole never echoed (compact assignment +
+separator-suffix screening, unlimited digit suffix); benign
+secretary-1/tokenizer/token-1/password-1/api-key-1 still pass.
+Regression tests added. Five states: implemented YES / tested
+PARTIAL (local tests; fresh CI on replacement PR) / merged NO /
+deployed NO / production-verified NO. Author does not self-verify or
+self-merge; paired verdict requested.

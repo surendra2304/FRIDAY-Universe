@@ -407,3 +407,22 @@ def test_shadow_parent_id_refused_not_orphaned():
     out = store.delete_selected("sel")
     assert out.refused is True and out.deleted_ids == ()
     assert store.snapshot() == before
+
+
+def test_credential_assignment_and_long_suffix_variants_refused():
+    import pytest
+    store = SyntheticMemoryStore({"sel": {"synthetic": True}})
+    for bad in ("secret=abc12345", "token=abc12345", "auth=abc12345",
+                "credential=abc12345", "privatekey=abc12345",
+                "s.e.c.r.e.t=abc12345", "%73ecret=abc12345",
+                "%2573ecret=abc12345", "secret12345", "secret-abc",
+                "auth-abc", "credential-abc"):
+        with pytest.raises(ValueError) as excinfo:
+            store.put(bad, {"synthetic": True})
+        assert bad not in str(excinfo.value)
+        assert "abc12345" not in str(excinfo.value)
+        assert store.get(bad) is None
+    for good in ("secretary-1", "tokenizer", "token-1", "password-1",
+                 "api-key-1"):
+        store.put(good, {"synthetic": True})
+        assert store.get(good) is not None

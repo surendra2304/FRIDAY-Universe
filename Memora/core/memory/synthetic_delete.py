@@ -91,7 +91,7 @@ def _compact(value: str) -> str:
 _CREDENTIAL_WORD = re.compile(
     r"^(?:secret|auth|key|pwd|passwd|credential|credentials|"
     r"privatekey|accesstoken|refreshtoken|sessiontoken|bearertoken)"
-    r"(?:\d{1,4})?$"
+    r"(?:\d+)?$"
 )
 _CREDENTIAL_PREFIX = re.compile(
     r"^(?:sk(?:live|test|proj|ant|svcacct)|ghp|gho|ghu|ghs|ghr|"
@@ -116,6 +116,22 @@ def _credential_shaped(value: str) -> bool:
                  r"bearer)\s*[:=]", normalised):
         return True
     if re.search(r"^bearer[\s_./:+%-]+\S", normalised):
+        return True
+    # Compact assignment shapes: secret=, token=, auth=, credential=,
+    # privatekey=, s.e.c.r.e.t=, %73ecret= (percent-decoded above,
+    # separators compacted here; "=" / ":" survive compaction).
+    if re.search(
+            r"(?:secret|token|auth|credential|credentials|privatekey|"
+            r"apikey|accesstoken|authtoken|clientsecret|signingkey|"
+            r"sessiontoken|refreshtoken|bearertoken|password|passwd)"
+            r"[:=]\S", compact):
+        return True
+    # Long-suffix credential words with a separator before the suffix:
+    # secret-abc refused, while secretary-1 (no marker boundary),
+    # token-1, password-1 and api-key-1 stay accepted.
+    if re.search(
+            r"^(?:secret|auth|credential|credentials|privatekey)"
+            r"[\s_./:+%-]+[a-z0-9]+$", normalised):
         return True
     # Long single-token opaque identity.
     if _OPAQUE.match(value.strip()):
