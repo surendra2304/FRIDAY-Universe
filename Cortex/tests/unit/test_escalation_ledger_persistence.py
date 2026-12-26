@@ -94,3 +94,19 @@ def test_no_ledger_path_keeps_in_process_behaviour():
     notifier = EscalationNotifier(webhook_url="")
     _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))
     assert notifier.status()["attempts"] == 1
+
+
+def test_partial_or_negative_ledger_fails_open(tmp_path):
+    # Missing keys: whole ledger rejected, counters start at 0, delivery works.
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({"attempts": 7}), encoding="utf-8")
+    notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    assert notifier.status()["attempts"] == 0
+    # Negative values clamp to 0 per counter; valid counters are kept.
+    ledger.write_text(
+        json.dumps({"attempts": -3, "delivered": 2, "suppressed_duplicates": 1}),
+        encoding="utf-8",
+    )
+    notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    status = notifier.status()
+    assert (status["attempts"], status["delivered"], status["suppressed_duplicates"]) == (0, 2, 1)
