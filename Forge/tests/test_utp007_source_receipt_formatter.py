@@ -178,3 +178,9 @@ def test_muse11_residual_variants():
     for bad in ("akia123", "aiza123", "sk-ab1"):
         assert format_source_receipt({"source_url": f"https://example.invalid/{bad}", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
     assert format_source_receipt({"source_url": "https://example.invalid/secretary-1", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
+
+
+def test_muse11_host_variants():
+    for bad in ("akia123", "aiza123", "sk-ab1"):
+        assert format_source_receipt({"source_url": f"https://{bad}.example.invalid/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
+    assert format_source_receipt({"source_url": "https://example.invalid/secretary-1/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
