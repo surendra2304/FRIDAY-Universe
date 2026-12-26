@@ -455,9 +455,6 @@ jobs:
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
 
-      - name: Run UTP-112 identity scope tests
-        run: python -m pytest Memora/tests/test_utp112_identity_scope.py -q
-
       # TASK-REL-111: restore this agent's pytest-testmon database.
       # REL-125 split the per-agent suites into per-agent jobs, so each
       # job restores only its own subtree's .testmondata (the old single
@@ -570,6 +567,11 @@ jobs:
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp176_stale_search_cache.py
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp002_reconnect_preference_recall.py
+          # UTP-112: identity-scope controls run unfiltered in the
+          # Memora venv so conftest deps exist and the collection
+          # audit sees the file collected (pre-venv step failed exit 4
+          # and contracts flagged it UNCOLLECTED).
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp112_identity_scope.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
@@ -588,6 +590,7 @@ jobs:
             tests/test_mem032_nomad_offline_pack.py \
             tests/test_experience_outcome_provenance_counts.py \
             tests/test_utp261_migration_diagnostics.py \
+            tests/test_utp112_identity_scope.py \
             --deselect tests/test_tier1_resilience_contracts.py::test_health_probe_contract \
             --deselect tests/test_tier1_resilience_contracts.py::test_ready_probe_contract
 
