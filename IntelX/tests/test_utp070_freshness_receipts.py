@@ -70,3 +70,12 @@ def test_m16_padded_source_write_rejected():
     store = FreshnessStore()
     out = store.write(source=" src ", observed_at="2026-12-26T00:00:00Z", revision="r1", attempted_at="2026-12-26T00:00:00Z")
     assert out["status"] == "write_rejected"
+
+
+def test_m16_rejected_write_does_not_advance_attempt():
+    from intelx.freshness_receipts import FreshnessStore
+
+    store = FreshnessStore()
+    out = store.write(source=" src ", observed_at="2026-12-26T00:00:00Z", revision="r1", attempted_at="2026-12-26T00:00:00Z")
+    assert out["status"] == "write_rejected"
+    assert store._last_attempted_at is None
