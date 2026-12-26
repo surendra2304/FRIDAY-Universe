@@ -223,3 +223,10 @@ def test_m16_fabricated_rows_recovered_and_callback_typed():
         raise AssertionError("expected ValueError")
     except ValueError as exc:
         assert "SECRET" not in str(exc)
+
+
+def test_m16_closed_db_typed():
+    store = AtomicCalibrationStore()
+    store._db.close()
+    with pytest.raises(ValueError):
+        store.counts()
