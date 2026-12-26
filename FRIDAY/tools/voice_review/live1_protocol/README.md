@@ -54,3 +54,15 @@ References:
 - https://aistudio.google.com/docs/live-api/capabilities
 - https://aistudio.google.com/docs/models/gemini-transcribe-live-1
 - https://aistudio.google.com/docs/live-api/live-transcribe
+
+## Injected integration exercise
+
+The review lane and VAD source adapters are dependency-injected, not imported
+by the deployed worker. Tests exercise the actual pinned Google AsyncSession
+against a fake in-memory WebSocket to prove serialization, ordering, strict
+provider final handling, cancellation, stale-room rejection, and one
+observe-final / generate-reply callback. Pinned LiveKit VADEvent/RTC frames
+exercise START onset preservation and new INFERENCE_DONE samples without
+duplicate END whole-buffer replay. The supplied RTC participant, privacy
+approval, client connection factory, and existing scoped authority callback
+must be wired and reviewed before any real invocation.
