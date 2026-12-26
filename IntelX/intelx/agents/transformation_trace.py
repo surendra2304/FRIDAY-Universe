@@ -10,9 +10,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Iterable, Mapping
 
 KNOWN_TYPES = {"text", "number", "boolean", "record", "list", "bytes"}
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 
 def _canonical(steps):
@@ -63,7 +71,7 @@ def trace_transformation(steps: Iterable[Mapping[str, Any]]):
         else:
             name = name.strip()
         in_type, out_type = step.get("input_type"), step.get("output_type")
-        if not name or in_type not in KNOWN_TYPES \
+        if not name or _credential_shaped(name) or (type(step.get("output")) is str and _credential_shaped(step["output"])) or in_type not in KNOWN_TYPES \
                 or out_type not in KNOWN_TYPES:
             return {"status": "incomplete", "result": None,
                     "digest": None, "steps": typed,
