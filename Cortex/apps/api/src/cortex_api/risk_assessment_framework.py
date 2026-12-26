@@ -239,7 +239,7 @@ class RiskAssessmentFramework:
                 raise ValueError("budget/expected_residual must be finite non-negative")
         if risk_id not in self._risks:
             raise ValueError("unknown risk_id")
-        if deadline is not None and (isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or not math.isfinite(float(deadline))):
+        if deadline is not None and (type(deadline) not in (int, float) or not math.isfinite(float(deadline))):
             raise ValueError("deadline invalid")
         if not isinstance(strategy, str) or not isinstance(responsible, str) or not isinstance(actions, (list, tuple)) or not all(isinstance(a, str) for a in actions):
             raise ValueError("strategy/responsible/actions must be strings")
