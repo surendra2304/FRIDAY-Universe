@@ -27,7 +27,7 @@ def _safe_name(name) -> bool:
     except UnicodeEncodeError:
         return False
     _low = name.lower().replace(" ", "").replace("_", "").replace("-", "")
-    if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb")):
+    if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")):
         return False
     parts = Path(name).parts
     return not Path(name).is_absolute() and ".." not in parts and name not in (".", "")
