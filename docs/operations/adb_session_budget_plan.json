@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "status": "PROPOSED_REVIEW_ONLY",
+  "evidence_date": "2026-12-24",
+  "capacity": {
+    "FRIDAYCORE": {
+      "max_sessions": 30,
+      "reserved_sessions": 5
+    },
+    "RESEARCH_ADB": {
+      "max_sessions": 30,
+      "reserved_sessions": 5
+    }
+  },
+  "prerequisites": [
+    "Confirm RESEARCH_ADB identity, capacity, schema grants and media catalogue placement from OCI inventory.",
+    "Verify all process and logical store counts and per-DSN engine caps from deployed source/config; the declared pool count is not yet verified.",
+    "Consolidate Stratex same-DSN logical Oracle stores into one pool per process, preserve transactional semantics, and account any additional configured store.",
+    "Ensure IntelX single async engine per role and single sync case engine per process; account extra store instances before permitting rollout.",
+    "Verify research schema dependency closure, current per-table counts/digests, transfer/replay plan, and scratch restore before moving any writer.",
+    "Verify MySQL HeatWave independently from the recent Stratex storage status and preserve the existing primary Oracle route.",
+    "Require exact source/config rollback, one writer at a time, measured session headroom, and no degradation of latency/health."
+  ],
+  "pools": [
+    {
+      "agent": "FRIDAY",
+      "role": "core-api-and-voice",
+      "target": "FRIDAYCORE",
+      "processes": 3,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Stratex",
+      "role": "core-order-risk-and-journal",
+      "target": "FRIDAYCORE",
+      "processes": 2,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "VyralX",
+      "role": "application-state",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Inference",
+      "role": "shared-authoritative-memory",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Memora",
+      "role": "authoritative-memory-and-vector",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 3,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "IntelX",
+      "role": "control-auth-and-routing",
+      "target": "FRIDAYCORE",
+      "processes": 2,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Forge",
+      "role": "core-memory",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Forge",
+      "role": "memora-outbox",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Sentinel",
+      "role": "audit-and-security",
+      "target": "FRIDAYCORE",
+      "processes": 2,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Cortex",
+      "role": "registry-and-control",
+      "target": "FRIDAYCORE",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "IntelX",
+      "role": "research-async",
+      "target": "RESEARCH_ADB",
+      "processes": 2,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "IntelX",
+      "role": "investigation-case-sync",
+      "target": "RESEARCH_ADB",
+      "processes": 2,
+      "pools_per_process": 1,
+      "pool_size": 1,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "Futuris",
+      "role": "forecast-and-research",
+      "target": "RESEARCH_ADB",
+      "processes": 4,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    },
+    {
+      "agent": "VyralX",
+      "role": "media-catalogue",
+      "target": "RESEARCH_ADB",
+      "processes": 1,
+      "pools_per_process": 1,
+      "pool_size": 2,
+      "max_overflow": 0,
+      "checkout_timeout_seconds": 5
+    }
+  ],
+  "independent_backends": [
+    {
+      "agent": "Stratex",
+      "role": "forward-experiment-mirror",
+      "backend": "MySQL HeatWave",
+      "processes": 2,
+      "maximum_concurrent_connections_per_process": 1,
+      "verification": "existing service status reported healthy; independent target read-back required"
+    },
+    {
+      "agent": "VyralX",
+      "role": "media-blobs",
+      "backend": "existing file/media volumes",
+      "verification": "catalogue records are not file backups; restore proof required"
+    }
+  ],
+  "deployment_allowed": false
+}
