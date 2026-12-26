@@ -175,3 +175,12 @@ def test_m16_zero_visitors_invalid():
         {"conversions": 0, "visitors": 1000},
     )
     assert result.decision != "winner"
+
+
+def test_m16_variant_extra_key_invalid():
+    from cortex_api.ab_test_framework import ABTestFramework
+
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 10, "visitors": 100, "extra": 1},
+        {"conversions": 20, "visitors": 100})
+    assert result.decision == "invalid_input"
