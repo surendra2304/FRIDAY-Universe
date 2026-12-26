@@ -139,3 +139,28 @@ class Tests(unittest.TestCase):
   self.assertIsNone(build_demo_account_capabilities(ACCOUNT,config=CFG,base_url=DEMO_ORIGIN,environment="demo"))
   from demo_account_read_only import read_demo_account_capabilities
   self.assertEqual(self.run_read(reader=read_demo_account_capabilities,credential_scope_verified=False),(None,[]))
+
+ def test_friday_consumer_returns_only_requested_capability(self):
+  from pathlib import Path
+  import sys
+  from datetime import datetime,timezone,timedelta
+  sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"FRIDAY/src/friday/api"))
+  from stratex_demo_capability_read import select_demo_capability
+  from demo_account_read_only import read_demo_account_capabilities
+  result,_=self.run_read({**ACCOUNT,"positions":[]},reader=read_demo_account_capabilities)
+  now=datetime.now(timezone.utc)
+  for requested in ("wallet","equity"):
+   selected=select_demo_capability(result,requested,authenticated_receipt=True,now=now)
+   self.assertEqual(selected["requested_capability"],requested)
+   self.assertEqual(set(selected),{"requested_capability","demo_only","venue","observed_at","value"})
+   self.assertEqual(selected["value"],result[requested])
+  self.assertIsNone(select_demo_capability(result,"positions",authenticated_receipt=True,now=now))
+  self.assertIsNone(select_demo_capability(result,"wallet",authenticated_receipt=False,now=now))
+  self.assertIsNone(select_demo_capability(result,"wallet",authenticated_receipt=True,now=now+timedelta(seconds=121)))
+  self.assertIsNone(select_demo_capability({"total_balance":100},"wallet",authenticated_receipt=True,now=now))
+  self.assertIsNone(select_demo_capability({**result,"wallet":result["equity"]},"wallet",authenticated_receipt=True,now=now))
+  self.assertIsNone(select_demo_capability({**result,"account_structure":{**result["account_structure"],"account_mode":"MULTI_ASSET"}},"wallet",authenticated_receipt=True,now=now))
+  all_caps,_=self.run_read(reader=read_demo_account_capabilities)
+  selected=select_demo_capability(all_caps,"positions",authenticated_receipt=True,now=datetime.now(timezone.utc))
+  self.assertEqual(selected["value"]["count"],0)
+  self.assertFalse(selected["value"]["account_position_mode_verified"])
