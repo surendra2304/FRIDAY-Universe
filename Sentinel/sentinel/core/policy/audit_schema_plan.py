@@ -14,8 +14,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Mapping, Sequence
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def plan_digest(plan: Mapping[str, Any]) -> str:
     canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"))
@@ -29,7 +39,7 @@ def _valid_names(value: Any, *, allow_empty: bool) -> list[str] | None:
         return None
     names = []
     for item in value:
-        if type(item) is not str or not item.strip() or item != item.strip() or len(item) > 512:
+        if type(item) is not str or not item.strip() or item != item.strip() or len(item) > 512 or _credential_shaped(item):
             return None
         try:
             item.encode("utf-8")
