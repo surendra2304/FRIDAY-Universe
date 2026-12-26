@@ -1,0 +1,71 @@
+name: Stratex consolidated paper backtest integrity review
+on:
+  push:
+    branches: ['dot/stratex-paper-backtest-consolidated-review-20261226']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact preimage and all previously tested source and fixture blobs
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^)" = "5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          test "$(git hash-object Stratex/backtest_engine.py)" = "a3e597611546468049757b7c5f6eb9994199f66a"
+          test "$(git hash-object Stratex/tests/test_deterministic_backtest_accounting.py)" = "77fa9f204dca363c16a0d5954f9e50fedd94efab"
+          test "$(git hash-object Stratex/rigorous_backtest/factory_eval.py)" = "f7722e9d04952d6459d4fec4f132a6b6f8890d79"
+          test "$(git hash-object Stratex/rigorous_backtest/walkforward.py)" = "5aed0df507e4ffff22dd972e65f5c7172c01d470"
+          test "$(git hash-object Stratex/rigorous_backtest/simulator.py)" = "927b784dcd0141db0fe534c912bd92e0058482d8"
+          test "$(git hash-object Stratex/rigorous_backtest/tests/test_walkforward_cutoff_integrity.py)" = "8581b56886504e9cda51e2d3700f233d41f0107d"
+          test "$(git hash-object Stratex/rigorous_backtest/tests/test_module_gap_chronology.py)" = "904ff9cbebaf42faefcb39bd7da01aa8d0f9e699"
+          test "$(git hash-object Stratex/rigorous_backtest/tests/test_overlap_metrics_integrity.py)" = "c3cd73f7ef0ce7206d161d67fd297e4eccd900ec"
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/paper-backtest-venv"
+          "$RUNNER_TEMP/paper-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6 pytest==9.0.3 python-binance==1.0.37 python-dotenv==1.2.4 requests==2.34.2
+      - name: Full relevant synthetic mechanics and claim-governance suite, no network
+        working-directory: Stratex
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/paper-backtest-venv/bin/python" -m pytest -q -rA -p no:cacheprovider rigorous_backtest/tests tests/test_deterministic_backtest_accounting.py tests/test_backtest_engine.py tests/test_backtest_and_statistical_integrity.py tests/test_deep_upgrade_backtest.py tests/test_holdout_validation.py tests/test_mass_backtester_data_integrity.py tests/test_validation_claims_are_reproducible.py
+      - name: Immutable forward and exact rollback source, with additions listed
+        run: |
+          python3 - <<'PY'
+          import json,hashlib,pathlib,subprocess,zipfile
+          base="5eb075d97b962217d95aca2bb7e1e0a008e47af9"
+          head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          expected=["Stratex/backtest_engine.py","Stratex/tests/test_deterministic_backtest_accounting.py","Stratex/rigorous_backtest/factory_eval.py","Stratex/rigorous_backtest/walkforward.py","Stratex/rigorous_backtest/simulator.py","Stratex/rigorous_backtest/tests/test_walkforward_cutoff_integrity.py","Stratex/rigorous_backtest/tests/test_module_gap_chronology.py","Stratex/rigorous_backtest/tests/test_overlap_metrics_integrity.py","Stratex/rigorous_backtest/INTEGRITY_REVIEW_20261226.md",".github/workflows/stratex-paper-backtest-consolidated.yml"]
+          paths=subprocess.check_output(["git","diff","--name-only",base,head],text=True).splitlines()
+          assert set(paths)==set(expected), (paths,expected)
+          out=pathlib.Path("stratex-paper-backtest-review");out.mkdir()
+          manifest={"schema":"stratex.paper-backtest-consolidated-review.v1","source_commit":head,"rollback_preimage":base,
+              "review_only":True,"production_enabled":False,"performance_verified":False,"files":[],"remove_on_rollback":[]}
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def add(z,path,raw):
+              info=zipfile.ZipInfo(path,date_time=(2026,12,26,0,0,0))
+              info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o444<<16
+              z.writestr(info,raw)
+          with zipfile.ZipFile(out/"forward.zip","w",zipfile.ZIP_DEFLATED) as f, zipfile.ZipFile(out/"rollback.zip","w",zipfile.ZIP_DEFLATED) as r:
+              for path in sorted(paths):
+                  forward=subprocess.check_output(["git","show",head+":"+path])
+                  prior=subprocess.run(["git","show",base+":"+path],capture_output=True)
+                  add(f,path,forward)
+                  row={"path":path,"forward_bytes":len(forward),"forward_sha256":sha(forward)}
+                  if prior.returncode==0:
+                      add(r,path,prior.stdout);row.update(rollback_bytes=len(prior.stdout),rollback_sha256=sha(prior.stdout))
+                  else:
+                      manifest["remove_on_rollback"].append(path);row.update(rollback_bytes=None,rollback_sha256=None)
+                  manifest["files"].append(row)
+          for name in ("forward","rollback"):manifest[name+"_archive_sha256"]=sha((out/(name+".zip")).read_bytes())
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print("review-only paths",len(paths),"forward",manifest["forward_archive_sha256"],"rollback",manifest["rollback_archive_sha256"])
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stratex-paper-backtest-consolidated-review
+          path: stratex-paper-backtest-review/
+          if-no-files-found: error

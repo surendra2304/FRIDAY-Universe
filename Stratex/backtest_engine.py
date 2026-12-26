@@ -3,7 +3,7 @@ import uuid
 import numpy as np
 import pandas as pd
 
-from numeric_safety import positive_float
+from numeric_safety import positive_float, non_negative_float
 
 
 class DataValidator:
@@ -17,6 +17,11 @@ class DataValidator:
         if df[core_cols].isnull().any().any():
             raise ValueError("Data contains NaNs in core OHLCV columns.")
             
+        for name in ("open","high","low","close"):
+            if any(positive_float(value) is None for value in df[name]):
+                raise ValueError("Data contains nonfinite or nonpositive OHLC values.")
+        if any(non_negative_float(value) is None for value in df["volume"]):
+            raise ValueError("Data contains nonfinite or negative volume.")
         if not df['timestamp'].is_monotonic_increasing:
             raise ValueError("Data is not in chronological order.")
             
@@ -240,6 +245,10 @@ class BacktestEngine:
             last_time = last_bar['timestamp']
             for trade in list(self.open_trades):
                 self._close_trade(trade, last_bar['close'], last_time, 'TIME_EXIT')
+            # Final curve must reflect actual forced liquidation, including
+            # exit slippage/fees. Otherwise metrics disagree with closed PnL.
+            self._update_equity(last_bar)
+            self.equity_curve[-1]["equity"] = self.equity
 
         return self.trade_history, pd.DataFrame(self.equity_curve)
 
