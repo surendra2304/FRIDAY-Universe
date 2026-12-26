@@ -1,0 +1,96 @@
+name: Inference combined unmounted drain and telemetry review
+on:
+  push:
+    branches: [dot/inference-admission-telemetry-combined-review-20261226]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exact independently reviewed blobs and unchanged application mount
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:Inference/app/middleware/drain_admission.py)" = bfe6bec4bdeb84378593befab7464a866f324650
+          test "$(git rev-parse HEAD:Inference/app/middleware/request_metrics.py)" = d001c6b82d9461e17db66af73c4347406f28faf1
+          test "$(git rev-parse HEAD:Inference/app/observability/prometheus.py)" = 6c46b3bad3991ef5ea4491b53015d0320be8c072
+          test "$(git rev-parse HEAD:Inference/app/main.py)" = dff1cb82a0841cf39acd0af95a31cf9ba38ebacf
+          test "$(git rev-parse HEAD:Inference/app/core/orchestrator.py)" = 1c2315b02f6e951af8bc0afe0e51362514adb76f
+          test "$(git rev-parse HEAD:Inference/app/agents/debate.py)" = 82ab2bf7cd6e23c7ba6f7bed4a885045616fda95
+          git diff --name-only 6f2a652671ec43dab4876d1a0b17e0c0e702bb60 HEAD
+          test "$(git diff --name-only 6f2a652671ec43dab4876d1a0b17e0c0e702bb60 HEAD | wc -l)" -eq 8
+      - name: Install isolated native fixture dependencies
+        working-directory: Inference
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Combined synthetic actual mounted Starlette integration
+        working-directory: Inference
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_admission_telemetry_combined_review.py tests/test_asgi_telemetry_lifetime_review.py tests/test_admission_drain_contract_review.py
+      - name: Create deterministic review-only forward and rollback bytes
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, zipfile
+          base="6f2a652671ec43dab4876d1a0b17e0c0e702bb60"
+          head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          paths=["Inference/app/middleware/drain_admission.py","Inference/app/middleware/request_metrics.py","Inference/app/observability/prometheus.py"]
+          out=pathlib.Path("review-only-drain-telemetry")
+          out.mkdir()
+          def git_blob(ref,path):
+              return subprocess.check_output(["git","show",f"{ref}:{path}"])
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+          def blob_sha(ref,path):
+              return subprocess.check_output(["git","rev-parse",f"{ref}:{path}"],text=True).strip()
+          records=[]
+          forwards={}
+          rollback={}
+          for path in paths:
+              forward=git_blob(head,path)
+              forwards[path]=forward
+              check=subprocess.run(["git","cat-file","-e",f"{base}:{path}"],capture_output=True)
+              old=None if check.returncode else git_blob(base,path)
+              if old is not None:
+                  rollback[path]=old
+              records.append({"path":path,"forward_blob":blob_sha(head,path),"forward_sha256":digest(forward),
+                  "rollback_blob":None if old is None else blob_sha(base,path),
+                  "rollback_sha256":None if old is None else digest(old),
+                  "rollback_action":"remove_new_review_file" if old is None else "restore_exact_preimage"})
+          assert len(forwards)==3 and len(rollback)==2
+          def pack(name,files):
+              path=out/name
+              with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as archive:
+                  for key,val in sorted(files.items()):
+                      info=zipfile.ZipInfo(key,date_time=(1980,1,1,0,0,0))
+                      info.compress_type=zipfile.ZIP_DEFLATED
+                      info.external_attr=0o100644<<16
+                      archive.writestr(info,val)
+              return digest(path.read_bytes())
+          manifest={"review_only":True,"deployment_authorized":False,"restart_authorized":False,
+              "background_coverage":"untracked","app_main_unchanged":True,"base":base,"review_commit":head,
+              "scope":"synthetic review-only; gate NOT mounted; no operator endpoint; only process-local ASGI coverage",
+              "source_review_gate":"1377de7b6a02796e1a69250c8e9ebfca263172d6",
+              "source_review_telemetry":"8002c799a58a72c51cd1e1c2bb5bfd7a4f3a0f44",
+              "files":records,"forward_zip_sha256":pack("forward.zip",forwards),
+              "rollback_zip_sha256":pack("rollback.zip",rollback)}
+          b=(json.dumps(manifest,sort_keys=True,indent=2)+"\n").encode()
+          (out/"manifest.json").write_bytes(b)
+          print("manifest_sha256="+digest(b))
+          print("forward_zip_sha256="+manifest["forward_zip_sha256"])
+          print("rollback_zip_sha256="+manifest["rollback_zip_sha256"])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inference-admission-telemetry-review-only
+          path: review-only-drain-telemetry/
+          if-no-files-found: error
+          retention-days: 21
