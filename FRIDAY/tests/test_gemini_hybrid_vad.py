@@ -187,6 +187,7 @@ def test_default_worker_factory_and_explicit_pin_fallback(monkeypatch):
     monkeypatch.delenv("FRIDAY_VOICE_HYBRID_VAD_ENABLED", raising=False)
     assert worker._new_configured_realtime_model(kwargs()) is baseline
     monkeypatch.setenv("FRIDAY_VOICE_HYBRID_VAD_ENABLED", "1")
+    monkeypatch.setattr(worker, "_HYBRID_ADAPTER", h)
     candidate = object()
     monkeypatch.setattr(h, "HybridRealtimeModel", lambda **kw: candidate)
     assert worker._new_configured_realtime_model(kwargs()) is candidate

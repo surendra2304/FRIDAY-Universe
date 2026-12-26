@@ -1704,20 +1704,49 @@ def _activity_handling():
     return genai_types.ActivityHandling.NO_INTERRUPTION
 
 
+_HYBRID_ADAPTER = None
+
+
+def _prepare_hybrid_adapter() -> bool:
+    """Register optional native plugins on the worker PROCESS main thread.
+
+    LiveKit uses THREAD job executors; importing Silero for the first time
+    inside a job causes Plugin.register_plugin to raise RuntimeError.
+    Never lazily import it from a job or make ordinary voice unavailable.
+    """
+    global _HYBRID_ADAPTER
+    if os.getenv("FRIDAY_VOICE_HYBRID_VAD_ENABLED") != "1":
+        return False
+    if _HYBRID_ADAPTER is not None:
+        return True
+    if threading.current_thread() is not threading.main_thread():
+        logger.warning("VOICE hybrid VAD main-thread preparation absent; retaining provider AAD")
+        return False
+    try:
+        from friday.voice import gemini_hybrid_vad as adapter
+        adapter._require_pins()
+    except Exception as exc:
+        logger.warning("VOICE hybrid VAD preparation failed type=%s; retaining provider AAD",
+                       type(exc).__name__)
+        return False
+    _HYBRID_ADAPTER = adapter
+    logger.info("VOICE hybrid VAD adapter prepared on process main thread")
+    return True
+
+
 def _new_configured_realtime_model(kwargs: dict):
-    # Default is the existing reviewed Gemini Live worker. The hybrid EOS
-    # extension is explicitly opt-in and does not activate a new provider,
-    # credential, model name, or paid entitlement.
+    # Default remains ordinary provider AAD. Job threads may use only the
+    # adapter prepared at process startup; no late plugin registration.
     if os.getenv("FRIDAY_VOICE_HYBRID_VAD_ENABLED") == "1":
-        try:
-            from friday.voice.gemini_hybrid_vad import HybridRealtimeModel, HybridUnavailable
-        except ImportError as exc:
-            logger.warning("VOICE hybrid VAD unavailable type=%s; retaining provider AAD",
-                           type(exc).__name__)
+        adapter = _HYBRID_ADAPTER
+        if adapter is None:
+            logger.warning("VOICE hybrid VAD not prepared; retaining provider AAD")
         else:
             try:
-                model = HybridRealtimeModel(**kwargs)
-            except HybridUnavailable as exc:
+                model = adapter.HybridRealtimeModel(**kwargs)
+            except TypeError:
+                raise  # preserve the existing optional SDK-argument fallback
+            except Exception as exc:
                 logger.warning("VOICE hybrid VAD unavailable type=%s; retaining provider AAD",
                                type(exc).__name__)
             else:
@@ -6074,5 +6103,6 @@ if __name__ == "__main__":
         _RK = run_kwargs  # noqa: F841 — availability probe for new versions
     except Exception:
         pass
+    _prepare_hybrid_adapter()  # before starting key warmup or THREAD executors
     _on_worker_started()
     cli.run_app(_worker_options())

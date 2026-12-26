@@ -12,18 +12,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
       - name: Verify exact reviewed predecessor and narrow source changes
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
-          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = a861f172ac00252fccdaede5c662e79854588f28
+          test "$(git rev-parse HEAD^)" = 52315a20bcd96f19ed4ad9b4ddf4b185485b6689
+          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 9d5ee0b2ef8be9242c2f08e092f23a80e0621480
           test "$(git hash-object FRIDAY/src/friday/voice/gemini_hybrid_vad.py)" = 37689d105e0ffa35916d66186fd241661d3582f5
-          test "$(git hash-object FRIDAY/tests/test_gemini_hybrid_vad.py)" = 2759aaec8d6c895b30ebfd957f4f8d8be5777f9b
-          git diff --stat HEAD^^ HEAD
+          test "$(git hash-object FRIDAY/tests/test_gemini_hybrid_vad.py)" = a61e4de3b05d1822267b71d580e09c0ee61ea6dd
+          test "$(git hash-object FRIDAY/tests/test_voice_hybrid_thread_registration.py)" = 7ddb64ad90eb19e39afd3ff1d261d9da4fbd7e5e
+          git diff --stat HEAD^ HEAD
       - name: Install exact deployed voice and local native VAD pins
         working-directory: FRIDAY
         run: python -m pip install -r requirements.txt livekit==1.2.0 livekit-api==1.2.2 livekit-protocol==1.1.31 livekit-agents==1.8.11 livekit-plugins-google==1.8.10 livekit-plugins-silero==1.8.10 onnxruntime==1.23.2 google-genai==2.33.0 pytest pytest-asyncio respx aiosqlite pytest-socket
@@ -39,7 +40,7 @@ jobs:
           FRIDAY_VOICE_HYBRID_VAD_ENABLED: "0"
         run: |
           python -m compileall -q src/friday/voice
-          python -m pytest -q --disable-socket --allow-unix-socket tests/test_gemini_hybrid_vad.py tests/test_voice_energy_monitor_lifecycle.py tests/test_voice_frame_counters_voi017.py tests/test_voice_dead_input_voi016.py tests/test_voice_input_forward_voi022.py tests/test_voice_real_entrypoint_startup.py tests/test_voice_acceptance_metadata.py tests/test_voice_signed_read_receipt.py tests/test_voice_native_script_transcription.py tests/test_voice_language_profiles.py tests/test_voice_casual_greeting_language.py tests/test_voice_live_transcript_p1805.py tests/test_voice_unverified_call_privacy.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_owner_voice_reader.py
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_voice_hybrid_thread_registration.py tests/test_gemini_hybrid_vad.py tests/test_voice_energy_monitor_lifecycle.py tests/test_voice_frame_counters_voi017.py tests/test_voice_dead_input_voi016.py tests/test_voice_input_forward_voi022.py tests/test_voice_real_entrypoint_startup.py tests/test_voice_acceptance_metadata.py tests/test_voice_signed_read_receipt.py tests/test_voice_native_script_transcription.py tests/test_voice_language_profiles.py tests/test_voice_casual_greeting_language.py tests/test_voice_live_transcript_p1805.py tests/test_voice_unverified_call_privacy.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py tests/test_owner_voice_reader.py
       - name: Seal exact tracked source manifest
         run: |
           python - <<'PY'
