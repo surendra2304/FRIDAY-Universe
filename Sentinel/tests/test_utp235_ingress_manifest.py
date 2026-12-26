@@ -86,3 +86,11 @@ def test_m16_padded_retired_route_not_obsolete():
         {"route": "route:old", "exposure": "private"},
     ])
     assert r["obsolete_entries"] == []
+
+
+def test_m16_credential_routes_never_matching_or_echoed():
+    import json as _json
+    for bad in ("sk.live_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        result = compare_ingress(authorized_routes=[bad], declared=[{"route": bad, "exposure": "private"}])
+        assert bad not in _json.dumps(result), bad
+        assert result["matching"] == [], bad
