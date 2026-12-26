@@ -773,9 +773,50 @@ def _rejected() -> dict[str, Any]:
     }
 
 
+def _review_demo_read(proposed_plan, slot):
+    """Review-only injected slot; never exposed to production route/discovery.
+
+    One exact typed capability, no model-supplied URLs, credentials, extra
+    arguments or mixed aggregate. Caller has already verified owner scope.
+    """
+    from friday.api.stratex_demo_capability_sealed import DemoReceiptSlot
+    if type(slot) is not DemoReceiptSlot or type(proposed_plan) is not dict or set(proposed_plan)!={"operations"}:
+        return _rejected()
+    ops=proposed_plan["operations"]
+    if type(ops) is not list or len(ops)!=1 or type(ops[0]) is not dict or set(ops[0])!={"capability_id","arguments"}:
+        return _rejected()
+    op=ops[0]
+    ids={"stratex.demo_wallet":"wallet","stratex.demo_equity":"equity","stratex.demo_positions":"positions"}
+    ident=op["capability_id"]
+    if type(ident) is not str or ident not in ids or type(op["arguments"]) is not dict or op["arguments"]:
+        return _rejected()
+    capability=ids[ident]
+    try:
+        selected=slot.read(capability,owner_scope_verified=True)
+    except Exception:
+        selected=None
+    confirmed=selected is not None
+    if not confirmed:
+        reply="Authenticated demo capability unavailable or expired; no legacy aggregate substituted."
+    elif capability=="positions":
+        reply=(f"Binance Futures demo observed {selected['value']['count']} active one-way USDT position rows "
+               f"as of {selected['observed_at']}. Account position mode and reconciliation are unverified.")
+    else:
+        label="wallet balance" if capability=="wallet" else "margin balance (equity)"
+        reply=(f"Binance Futures demo {label}: {selected['value']['amount_decimal']} USDT "
+               f"as of {selected['observed_at']}. Account identity and wallet-ledger reconciliation are unverified; "
+               "this is not available balance, realized profit or a real-money account claim.")
+    reply+=" No new task, trade or venue request was dispatched."
+    return {"reply":reply,"metadata":{"success":confirmed,"read_only":True,"plan_validated":True,
+            "agent_results":{ident:{"confirmed":confirmed,"partial_evidence":False,"http_receipts":[],
+                "read_endpoints":["stratex.review_demo_capability_slot"],"request_attempted":False,
+                "method":"LOCAL_READ","source_receipt_verified":confirmed,"automatic_retry":False}},
+            "confirmed_read_count":int(confirmed),"partial_success":False,"automatic_retry":False}}
+
+
 async def execute_discovered_read_plan(
     fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool, allow_voice_aggregate: bool = False,
-    allow_text_aggregate: bool = False,
+    allow_text_aggregate: bool = False, review_demo_receipt_slot: Any = None,
 ) -> dict[str, Any]:
     """Execute typed existing-result reads, not a model-selected action.
 
@@ -785,6 +826,10 @@ async def execute_discovered_read_plan(
     """
     if owner_read_authorized is not True:
         return _rejected()
+    if review_demo_receipt_slot is not None:
+        if allow_voice_aggregate is not False or allow_text_aggregate is not False:
+            return _rejected()
+        return _review_demo_read(proposed_plan,review_demo_receipt_slot)
     try:
         operations = validate_read_plan(proposed_plan, allow_voice_aggregate=allow_voice_aggregate,
                                         allow_text_aggregate=allow_text_aggregate)
