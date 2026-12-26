@@ -7,7 +7,9 @@ risk-return optimization, stakeholder analysis, and recommendation explanations.
 from __future__ import annotations
 
 import hashlib
+import math
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +22,78 @@ from cortex_api.provenance import (
     build_provenance,
     input_record,
 )
+
+# UTP-037 validation helpers. Caller/stored values are untrusted: malformed
+# names/numbers must fail as typed HTTP errors, never raw crashes, NaN
+# confidence, or unbounded/secret-shaped echoes.
+_UTP037_MAX_NAME = 200
+_UTP037_MAX_TEXT = 2000
+_UTP037_MAX_MAGNITUDE = 1e6
+
+
+def _utp037_canonical_name(value, label):
+    if type(value) is not str:
+        raise HTTPException(422, f"{label} name must be a non-blank string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise HTTPException(422, f"{label} name must be valid Unicode text")
+    name = unicodedata.normalize("NFKC", value).strip()
+    name = unicodedata.normalize("NFKC", name)
+    if not name or len(name) > _UTP037_MAX_NAME:
+        raise HTTPException(
+            422, f"{label} name must be 1-{_UTP037_MAX_NAME} characters")
+    if any(unicodedata.category(ch) == "Cc" for ch in name):
+        raise HTTPException(422, f"{label} name must not contain control characters")
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        raise HTTPException(422, f"{label} name must be valid Unicode text")
+    return name
+
+
+def _utp037_name_key(value):
+    """Duplicate identity: NFKC + casefold; tolerant of legacy stored names."""
+    if type(value) is not str:
+        return None
+    try:
+        return unicodedata.normalize(
+            "NFKC", unicodedata.normalize("NFKC", value).strip().casefold())
+    except Exception:
+        return None
+
+
+def _utp037_number(value, label, *, positive=False):
+    if type(value) is bool or not isinstance(value, (int, float)):
+        raise HTTPException(422, f"{label} must be a finite number")
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        raise HTTPException(422, f"{label} must be a finite number")
+    if not math.isfinite(number) or abs(number) > _UTP037_MAX_MAGNITUDE:
+        raise HTTPException(422, f"{label} must be a finite number")
+    if positive and number <= 0:
+        raise HTTPException(422, f"{label} must be greater than zero")
+    return number
+
+
+def _utp037_text(value, label, *, required=False):
+    """Return (safe_text, ok). Invalid text is never stored or echoed."""
+    if type(value) is not str:
+        return ("", False)
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return ("", False)
+    text = value.strip()
+    if len(text) > _UTP037_MAX_TEXT or (required and not text):
+        return ("", False)
+    return (text, True)
+
+
+def _utp037_md5(text):
+    return hashlib.md5(text.encode("utf-8", "replace")).hexdigest()[:12]
+
 
 router = APIRouter()
 
@@ -133,10 +207,17 @@ class DecisionRecommendationSystem:
 
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
+        name = _utp037_canonical_name(name, "criterion")
+        weight = _utp037_number(weight, "criterion weight", positive=True)
+        if type(direction) is not str or direction.strip().casefold() not in ("maximize", "minimize"):
+            raise HTTPException(422, "criterion direction must be 'maximize' or 'minimize'")
+        direction = direction.strip().casefold()
+        if any(_utp037_name_key(c.name) == _utp037_name_key(name)
+               for c in self._criteria.values()):
+            # Bounded, redacted: never echo the supplied name back.
+            raise HTTPException(409, "duplicate criterion name")
         criterion = DecisionCriterion(
-            criterion_id=hashlib.md5(
-                f"criterion:{name}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            criterion_id=_utp037_md5(f"criterion:{name}:{time.time()}"),
             name=name,
             weight=weight,
             direction=direction,
@@ -146,10 +227,17 @@ class DecisionRecommendationSystem:
 
     def add_alternative(self, name: str, description: str = "", risk_score: float = 0.5, return_projection: float = 0.5) -> Alternative:
         """Add a decision alternative."""
+        name = _utp037_canonical_name(name, "alternative")
+        description, ok = _utp037_text(description, "alternative description")
+        if not ok:
+            raise HTTPException(422, "alternative description must be valid bounded text")
+        risk_score = _utp037_number(risk_score, "risk_score")
+        return_projection = _utp037_number(return_projection, "return_projection")
+        if any(_utp037_name_key(a.name) == _utp037_name_key(name)
+               for a in self._alternatives.values()):
+            raise HTTPException(409, "duplicate alternative name")
         alt = Alternative(
-            alternative_id=hashlib.md5(
-                f"alternative:{name}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            alternative_id=_utp037_md5(f"alternative:{name}:{time.time()}"),
             name=name,
             description=description,
             risk_score=risk_score,
@@ -160,10 +248,16 @@ class DecisionRecommendationSystem:
 
     def score_alternative(self, alternative_id: str, criterion_id: str, score: float) -> Alternative:
         """Score an alternative against a criterion."""
+        if type(alternative_id) is not str or type(criterion_id) is not str:
+            raise HTTPException(422, "alternative_id and criterion_id must be strings")
         alt = self._alternatives.get(alternative_id)
         if not alt:
-            raise HTTPException(404, f"Alternative {alternative_id} not found")
-
+            raise HTTPException(404, "Alternative not found")
+        if criterion_id not in self._criteria:
+            raise HTTPException(404, "Criterion not found")
+        score = _utp037_number(score, "score")
+        if not isinstance(alt.criteria_scores, dict):
+            raise HTTPException(422, "stored criteria scores are malformed")
         alt.criteria_scores[criterion_id] = score
         return alt
 
@@ -171,6 +265,30 @@ class DecisionRecommendationSystem:
         """Generate a decision recommendation."""
         if not self._criteria or not self._alternatives:
             raise HTTPException(400, "Need criteria and alternatives")
+        # Malformed statement/decider never crashes and is never stored or
+        # echoed; on the rejection path the refusal is still recorded under
+        # a safe placeholder so the receipt exists (UTP-037).
+        safe_statement, statement_ok = _utp037_text(
+            problem_statement, "problem_statement", required=True)
+        safe_decider, decider_ok = _utp037_text(decider, "decider")
+        if not decider_ok:
+            safe_decider = ""
+        # Stored state is untrusted too (direct mutation / legacy records):
+        # re-validate before any arithmetic so NaN/inf/bogus values cannot
+        # reach scoring or confidence.
+        for crit in self._criteria.values():
+            _utp037_number(crit.weight, "criterion weight", positive=True)
+            if crit.direction not in ("maximize", "minimize"):
+                raise HTTPException(422, "criterion direction must be 'maximize' or 'minimize'")
+        for alt in self._alternatives.values():
+            _utp037_number(alt.risk_score, "risk_score")
+            _utp037_number(alt.return_projection, "return_projection")
+            if not isinstance(alt.criteria_scores, dict):
+                raise HTTPException(422, "stored criteria scores are malformed")
+            for cid, val in alt.criteria_scores.items():
+                if cid not in self._criteria:
+                    raise HTTPException(422, "stored score references an unknown criterion")
+                _utp037_number(val, "score")
 
         # TASK-REL-047 (PR #361) + lead-coordinator ruling 2026-11-16: no
         # silent defaults. A criterion an alternative was never scored on
@@ -190,14 +308,28 @@ class DecisionRecommendationSystem:
             if crit.criterion_id not in alt.criteria_scores
         ]
         if missing:
-            self._record_rejection(problem_statement, decider, missing)
+            record = self._record_rejection(
+                safe_statement if statement_ok else "[invalid problem_statement]",
+                safe_decider, missing)
             raise HTTPException(
                 422,
-                "Incomplete decision matrix: missing scores for "
-                + ", ".join(missing)
-                + ". Supply a score for every alternative-by-criterion cell "
-                "before requesting a recommendation.",
+                {
+                    "message": "Incomplete decision matrix: missing scores for "
+                    + ", ".join(missing)
+                    + ". Supply a score for every alternative-by-criterion cell "
+                    "before requesting a recommendation. "
+                    f"Receipt ID: {record.recommendation_id} "
+                    "(status rejected_incomplete).",
+                    "receipt_id": record.recommendation_id,
+                    "outcome_status": "rejected_incomplete",
+                    "missing": missing,
+                },
             )
+        if not statement_ok:
+            raise HTTPException(
+                422, "problem_statement must be non-blank valid bounded text")
+        problem_statement = safe_statement
+        decider = safe_decider
 
         # Calculate weighted scores for each alternative. Completeness is
         # validated above, so direct indexing is safe — and any future path
@@ -246,6 +378,9 @@ class DecisionRecommendationSystem:
 
         # Calculate confidence
         confidence = best_score / max(0.01, sum(scores.values()))
+        if not math.isfinite(confidence) or not all(
+                math.isfinite(v) for v in scores.values()):
+            raise HTTPException(422, "decision scores must produce finite results")
 
         # Risk level
         risk = best_alt.risk_score if best_alt else 0.5
@@ -270,9 +405,8 @@ class DecisionRecommendationSystem:
             }
 
         recommendation = Recommendation(
-            recommendation_id=hashlib.md5(
-                f"rec:{problem_statement[:30]}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            recommendation_id=_utp037_md5(
+                f"rec:{problem_statement[:30]}:{time.time()}"),
             problem_statement=problem_statement,
             best_alternative=best_alt.name if best_alt else "",
             alternatives_ranking=[
@@ -358,6 +492,14 @@ class DecisionRecommendationSystem:
         otherwise. ``missing`` holds the "alternative / criterion" name
         pairs the 422 detail names.
         """
+        problem_statement, ok = _utp037_text(
+            problem_statement, "problem_statement", required=True)
+        if not ok:
+            problem_statement = "[invalid problem_statement]"
+        decider, ok = _utp037_text(decider, "decider")
+        if not ok:
+            decider = ""
+        missing = [str(m)[:_UTP037_MAX_NAME] for m in (missing or [])]
         missing_ids = [
             f"{alt.alternative_id}:{crit.criterion_id}"
             for alt in self._alternatives.values()
@@ -383,9 +525,8 @@ class DecisionRecommendationSystem:
                 f"return_projection[{alt.name}]", alt.return_projection, STORED_STATE))
 
         record = Recommendation(
-            recommendation_id=hashlib.md5(
-                f"rec:{problem_statement[:30]}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            recommendation_id=_utp037_md5(
+                f"rec:{problem_statement[:30]}:{time.time()}"),
             problem_statement=problem_statement,
             best_alternative="",
             alternatives_ranking=[],
@@ -470,9 +611,7 @@ class DecisionRecommendationSystem:
     def add_stakeholder(self, name: str, role: str, interest: float, influence: float, position: str = "neutral") -> Stakeholder:
         """Add a stakeholder."""
         stakeholder = Stakeholder(
-            stakeholder_id=hashlib.md5(
-                f"stakeholder:{name}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            stakeholder_id=_utp037_md5(f"stakeholder:{name}:{time.time()}"),
             name=name,
             role=role,
             interest_level=interest,
@@ -505,9 +644,7 @@ class DecisionRecommendationSystem:
         if impacts:
             uncertainty = round(min(1.0, max(0.0, sum(impacts) / len(impacts))), 4)
             analysis = UncertaintyAnalysis(
-                analysis_id=hashlib.md5(
-                    f"uncertainty:{recommendation_id}:{time.time()}".encode()
-                ).hexdigest()[:12],
+                analysis_id=_utp037_md5(f"uncertainty:{recommendation_id}:{time.time()}"),
                 recommendation_id=recommendation_id,
                 uncertainty_level=uncertainty,
                 confidence_interval=(
@@ -531,9 +668,7 @@ class DecisionRecommendationSystem:
             )
         else:
             analysis = UncertaintyAnalysis(
-                analysis_id=hashlib.md5(
-                    f"uncertainty:{recommendation_id}:{time.time()}".encode()
-                ).hexdigest()[:12],
+                analysis_id=_utp037_md5(f"uncertainty:{recommendation_id}:{time.time()}"),
                 recommendation_id=recommendation_id,
                 uncertainty_level=None,
                 confidence_interval=(None, None),
@@ -556,35 +691,49 @@ class DecisionRecommendationSystem:
         return analysis
 
     def get_report(self) -> dict:
-        """Get decision recommendation system report."""
+        """Get decision recommendation system report.
+
+        UTP-037: every receipt stays findable — recent_recommendations is
+        NOT truncated to the last 10 (the first rejection receipt used to
+        drop out), and non-dict outcome/provenance or malformed stored
+        fields degrade to "unknown" instead of crashing the report.
+        """
+        def _entry(r):
+            outcome = r.outcome if isinstance(getattr(r, "outcome", None), dict) else {}
+            provenance = r.provenance if isinstance(getattr(r, "provenance", None), dict) else {}
+            problem = r.problem_statement if type(getattr(r, "problem_statement", None)) is str else ""
+            confidence = r.confidence if (
+                isinstance(getattr(r, "confidence", None), (int, float))
+                and type(r.confidence) is not bool
+                and math.isfinite(float(r.confidence))) else 0.0
+            return {
+                "recommendation_id": r.recommendation_id,
+                "receipt_id": r.recommendation_id,
+                "outcome_status": outcome.get("status", "unknown"),
+                "problem": problem[:50],
+                "best": r.best_alternative if type(getattr(r, "best_alternative", None)) is str else "",
+                "confidence": confidence,
+                "risk": r.risk_level if type(getattr(r, "risk_level", None)) is str else "unknown",
+                "data_status": provenance.get("data_status", "unknown"),
+                "defaults_applied": provenance.get("defaults_applied", []),
+            }
+
+        entries = [_entry(r) for r in self._recommendations]
+        confidences = [e["confidence"] for e in entries]
         return {
             "total_criteria": len(self._criteria),
             "total_alternatives": len(self._alternatives),
             "total_recommendations": len(self._recommendations),
             "total_stakeholders": len(self._stakeholders),
             "total_uncertainty_analyses": len(self._uncertainty),
-            "avg_recommendation_confidence": sum(r.confidence for r in self._recommendations) / max(1, len(self._recommendations)),
-            # Ordinal mean of the stored risk_level (low=0, medium=1,
-            # high=2). Previously read a non-existent r.risk_score
-            # attribute and crashed once a recommendation existed.
+            "avg_recommendation_confidence": sum(confidences) / max(1, len(confidences)),
             "avg_risk_level": sum(
                 {"low": 0.0, "medium": 1.0, "high": 2.0}.get(r.risk_level, 1.0)
                 for r in self._recommendations
             ) / max(1, len(self._recommendations)),
             "high_risk_recommendations": sum(1 for r in self._recommendations if r.risk_level == "high"),
-            "recent_recommendations": [
-                {
-                    "problem": r.problem_statement[:50],
-                    "best": r.best_alternative,
-                    "confidence": r.confidence,
-                    "risk": r.risk_level,
-                    # TASK-COR-002: surface how much of each past decision
-                    # rested on defaulted (never-supplied) inputs.
-                    "data_status": r.provenance.get("data_status", "unknown"),
-                    "defaults_applied": r.provenance.get("defaults_applied", []),
-                }
-                for r in self._recommendations[-10:]
-            ],
+            "recent_recommendations": entries,
+            "receipts": entries,
             "recent_uncertainty": [
                 {
                     "recommendation": u.recommendation_id,
@@ -594,7 +743,6 @@ class DecisionRecommendationSystem:
                 for u in self._uncertainty[-5:]
             ],
         }
-
 
 decision_system = DecisionRecommendationSystem()
 

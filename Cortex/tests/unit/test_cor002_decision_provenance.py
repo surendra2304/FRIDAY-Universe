@@ -68,7 +68,7 @@ def test_recommend_rejects_incomplete_matrix_and_logs_rejection():
     with pytest.raises(HTTPException) as excinfo:
         system.recommend("choose vendor")
     assert excinfo.value.status_code == 422
-    detail = excinfo.value.detail
+    detail = excinfo.value.detail["message"]  # UTP-037 structured detail
     # Every missing cell is named; the one supplied cell is not.
     assert "A / quality" in detail
     assert "B / cost" in detail
@@ -151,7 +151,7 @@ def test_decision_routes_validate_payload_and_return_provenance(api_client, monk
         headers=headers,
     )
     assert rec.status_code == 422
-    assert "cor002_A / cor002_quality" in rec.json()["detail"]
+    assert "cor002_A / cor002_quality" in rec.json()["detail"]["message"]
     # Complete the matrix -> the same call succeeds, with provenance.
     scored = api_client.post(
         f"/api/v1/cortex/decision/alternatives/{alt['alternative_id']}/score",
