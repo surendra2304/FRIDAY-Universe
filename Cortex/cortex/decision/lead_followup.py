@@ -1,0 +1,195 @@
+"""UTP-009: tenant-scoped lead follow-up, exactly once.
+
+Offline fixture only; no real CRM accounts or messages. Creating a
+lead and scheduling its follow-up is idempotent per (tenant,
+event_id): replaying the same event yields exactly one follow-up,
+read back only by the intended tenant. An unrelated tenant sees no
+lead and no follow-up. A spoken name matching two fixture leads
+changes nothing until clarification.
+
+Identity disposition: tenant, lead, and event identifiers and spoken
+names must be exact ``str`` values (subclasses are never invoked),
+bounded, free of control/zero-width/surrogate characters, and not
+credential-shaped; anything else is refused whole with a typed
+result and the supplied value is never echoed. Spoken names compare
+after NFKC normalization, case folding, and whitespace collapsing,
+so fullwidth and combining-accent spellings of one name are the
+same name for ambiguity purposes. A replay whose lead, spoken
+name, or due time conflicts with the recorded follow-up is
+signalled as a conflict and changes nothing; supplying both a
+lead_id and a spoken name that belong to different leads is also a
+conflict. Whitespace-only identifiers and non-finite/huge-integer
+schedule times are rejected typed.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+from typing import Any
+
+_MAX_ID = 128
+_MAX_NAME = 128
+_MAX_TENANTS = 1000
+_MAX_LEADS_PER_TENANT = 1000
+_MAX_FOLLOWUPS = 1000
+
+# Credential-shaped values are refused whole and never echoed.
+# Matching runs on a folded, separator-stripped form so split-marker
+# shadows (``s k - ...``, fullwidth markers) are caught, while benign
+# words such as "secretary" do not trip the screen.
+_CREDENTIAL_COMPACT = re.compile(
+    r"(sk|ghp|gho|ghu|ghs|ghr|githubpat|xox[baprs]|akia|asia|"
+    r"AIza|ya29|glpat|hf)[a-z0-9]{16,}"
+    r"|(password|passwd|secretkey|apikey|accesstoken|authtoken|"
+    r"privatekey|clientsecret|bearertoken)[a-z0-9]{4,}"
+)
+_CREDENTIAL_WORDS = {
+    "password", "passwd", "secret", "token", "api_key", "apikey",
+    "private_key", "access_token", "auth_token", "bearer",
+}
+_LONG_BLOB = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
+
+
+def _fold(value: str) -> str:
+    return unicodedata.normalize("NFKC", value).casefold()
+
+
+def _credential_shaped(value: str) -> bool:
+    folded = _fold(value)
+    words = {w for w in re.split(r"[^a-z0-9_]+", folded) if w}
+    if words & _CREDENTIAL_WORDS:
+        return True
+    compact = re.sub(r"[^a-z0-9]", "", folded)
+    if _CREDENTIAL_COMPACT.search(compact):
+        return True
+    for blob in _LONG_BLOB.findall(value):
+        if any(c.isdigit() for c in blob) and any(c.isalpha() for c in blob):
+            return True
+    return False
+
+
+def _clean(value: Any, limit: int) -> str:
+    """Exact bounded string or "" (typed refusal by caller)."""
+    if type(value) is not str:
+        return ""
+    if len(value) > limit:
+        return ""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    for ch in value:
+        cat = unicodedata.category(ch)
+        if cat in ("Cc", "Cf", "Cs") and ch not in ("\t", "\n"):
+            return ""
+    cleaned = " ".join(value.split())
+    if not cleaned or len(cleaned) > limit:
+        return ""
+    if _credential_shaped(cleaned):
+        return ""
+    return cleaned
+
+
+def _name_key(name: str) -> str:
+    return " ".join(_fold(name).split())
+
+
+def _valid_time(value: Any) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(float(value)) and 0 <= value <= 4102444800
+    except OverflowError:
+        return False
+
+
+class LeadFollowupStore:
+    """Tenant-isolated synthetic leads and follow-ups."""
+
+    def __init__(self) -> None:
+        self._leads: dict[str, dict[str, dict]] = {}
+        self._followups: dict[tuple[str, str], dict] = {}
+
+    def create_lead(self, *, tenant_id: Any, lead_id: Any,
+                    spoken_name: Any) -> dict:
+        tenant = _clean(tenant_id, _MAX_ID)
+        lead = _clean(lead_id, _MAX_ID)
+        name = _clean(spoken_name, _MAX_NAME)
+        if not (tenant and lead and name):
+            return {"status": "invalid_request", "complete": False}
+        if tenant not in self._leads and len(self._leads) >= _MAX_TENANTS:
+            return {"status": "invalid_request", "complete": False}
+        leads = self._leads.setdefault(tenant, {})
+        if lead in leads:
+            if _name_key(leads[lead]["spoken_name"]) != _name_key(name):
+                return {"status": "conflict", "complete": False}
+            return {"status": "created", "complete": True,
+                    "tenant_id": tenant, "lead_id": lead}
+        if len(leads) >= _MAX_LEADS_PER_TENANT:
+            return {"status": "invalid_request", "complete": False}
+        leads[lead] = {"lead_id": lead, "spoken_name": name}
+        return {"status": "created", "complete": True,
+                "tenant_id": tenant, "lead_id": lead}
+
+    def schedule_followup(self, *, tenant_id: Any, event_id: Any,
+                          spoken_name: Any = None, lead_id: Any = None,
+                          due_at: Any = None) -> dict:
+        tenant, event = _clean(tenant_id, _MAX_ID), _clean(event_id, _MAX_ID)
+        if not (tenant and event) or not _valid_time(due_at):
+            return {"status": "invalid_request", "complete": False}
+        # Supplied-but-invalid optional fields fail closed, never
+        # silently fall through to the other selector.
+        lead = ""
+        if lead_id is not None:
+            lead = _clean(lead_id, _MAX_ID)
+            if not lead:
+                return {"status": "invalid_request", "complete": False}
+        name = ""
+        if spoken_name is not None:
+            name = _clean(spoken_name, _MAX_NAME)
+            if not name:
+                return {"status": "invalid_request", "complete": False}
+        if not lead and not name:
+            return {"status": "invalid_request", "complete": False}
+        leads = self._leads.get(tenant, {})
+        if lead:
+            if lead not in leads:
+                return {"status": "lead_not_found", "complete": False}
+            if name and _name_key(leads[lead]["spoken_name"]) != _name_key(name):
+                return {"status": "conflict", "complete": False}
+        else:
+            matches = [lid for lid, rec in leads.items()
+                       if _name_key(rec["spoken_name"]) == _name_key(name)]
+            if len(matches) > 1:
+                return {"status": "clarification_required",
+                        "complete": False, "matches": len(matches)}
+            if not matches:
+                return {"status": "lead_not_found", "complete": False}
+            lead = matches[0]
+        key = (tenant, event)
+        if key in self._followups:
+            existing = self._followups[key]
+            if (existing["lead_id"] != lead
+                    or existing["due_at"] != due_at):
+                return {"status": "conflict", "complete": False}
+            return {**existing, "replayed": True}
+        if len(self._followups) >= _MAX_FOLLOWUPS:
+            return {"status": "invalid_request", "complete": False}
+        record = {"status": "scheduled", "complete": True,
+                  "tenant_id": tenant, "event_id": event,
+                  "lead_id": lead, "due_at": due_at, "replayed": False}
+        self._followups[key] = record
+        return dict(record)
+
+    def read_back(self, *, tenant_id: Any) -> dict:
+        tenant = _clean(tenant_id, _MAX_ID)
+        if not tenant:
+            return {"status": "invalid_request", "leads": [],
+                    "followups": []}
+        return {"status": "ok",
+                "leads": sorted(self._leads.get(tenant, {})),
+                "followups": [dict(rec) for (t, _), rec
+                              in sorted(self._followups.items())
+                              if t == tenant]}
