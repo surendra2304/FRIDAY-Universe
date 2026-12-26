@@ -118,6 +118,11 @@ def _fold_identity(value: str) -> str:
     return " ".join(folded.strip().casefold().split())
 
 def _credential_shaped(folded: str) -> bool:
+    if re.fullmatch(r"(?:token|password|api[-_ ]?key|secret|credential|secretary)[-_ ]?\d+", folded):
+        return False
+    compact = re.sub(r"[^a-z0-9]+", "", folded)
+    if re.fullmatch(r"(?:secret|password|passwd|apikey|accesstoken|privatekey|credential)\d+", compact):
+        return True
     if re.search(r"(?:^|[^a-z0-9])(?:sk|pk|rk)-[a-z0-9_-]{8,}", folded):
         return True
     if re.search(r"(?:gh[pousr]_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}|xox[baprs]-[a-z0-9-]{8,}|akia[0-9a-z]{16}|aiza[0-9a-z_-]{10,}|hf_[a-z0-9]{8,}|glpat-[a-z0-9_-]{8,})", folded):
