@@ -678,10 +678,12 @@ def test_supervisor_treats_future_heartbeat_as_dead(tmp_path, monkeypatch):
     monkeypatch.setattr(sup, "HEARTBEAT_FILE", str(hb))
     monkeypatch.setenv("SUPERVISE_PAPER_RUNNER", "1")
     future = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)
-    hb.write_text(json.dumps({"status": "RUNNING", "timestamp": future.isoformat()}), encoding="utf-8")
+    writer = {"status": "RUNNING", "alive": True, "pid": 123, "restarts": 0,
+              "started_at": (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=1)).isoformat()}
+    hb.write_text(json.dumps({**writer, "timestamp": future.isoformat()}), encoding="utf-8")
     assert sup.get_status()["paper_runner_status"] == "DEAD"
     fresh = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)  # naive UTC
-    hb.write_text(json.dumps({"status": "RUNNING", "timestamp": fresh.isoformat()}), encoding="utf-8")
+    hb.write_text(json.dumps({**writer, "timestamp": fresh.isoformat()}), encoding="utf-8")
     assert sup.get_status()["paper_runner_status"] == "RUNNING"
     hb.write_text("{", encoding="utf-8")
     assert sup.get_status()["paper_runner_status"] == "DEAD"

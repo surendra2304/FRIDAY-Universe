@@ -880,6 +880,7 @@ jobs:
         run: |
           python3 -m venv .venv-stratex-ci
           .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon fastapi
+          .venv-stratex-ci/bin/python -m pytest -q tests/test_demo_snapshot_read.py tests/test_demo_account_producer.py tests/test_supervision_portfolio_evidence.py tests/test_daemon_scorecard_provenance.py tests/test_paper_supervisor_heartbeat_integrity.py tests/test_paper_snapshot_recovery.py tests/test_persistence_robustness.py::test_supervisor_treats_future_heartbeat_as_dead tests/test_fwd003_forward_test_lane.py::test_rd3_additions_do_not_expand_the_executable_lane tests/test_fwd003_forward_test_lane.py::test_non_tradable_lane_registrations_are_nulled_not_counted
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -910,6 +911,10 @@ jobs:
             tests/test_exp001_slice2_decl0044_book.py \
             tests/test_fwd003_forward_test_lane.py \
             tests/test_snapshot_fill_ledger.py \
+            tests/test_demo_snapshot_read.py \
+            tests/test_supervision_portfolio_evidence.py \
+            tests/test_daemon_scorecard_provenance.py \
+            tests/test_paper_snapshot_recovery.py \
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
             tests/test_measurement_phase2.py \
