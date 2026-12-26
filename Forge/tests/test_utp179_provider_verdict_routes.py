@@ -170,3 +170,12 @@ def test_secret_shaped_stamp_and_id_not_echoed():
     view = fx.detail("secret-stamp")
     assert view["clean"] is False
     assert "sk-" not in repr(view)
+
+
+def test_m16_credential_separator_variants_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x", "\u0301\u0302"):
+        fixture = ProviderVerdictFixture()
+        assert fixture.add({"task_id": bad})["accepted"] is False, bad
+        view = fixture.detail(bad)
+        assert bad not in _json.dumps(view), bad
