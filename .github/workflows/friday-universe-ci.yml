@@ -514,6 +514,7 @@ jobs:
             tests/test_mem009_deploy_migrations.py\
             tests/test_mem013_memory_promotion.py \
             tests/test_mem016_promotion_readability_sweep.py
+          .venv-vector-ci/bin/python -m pytest -q tests/test_utp234_fixture_identity.py
           # TASK-REL-001: the viking durability suite runs as its own
           # invocation in the same step. Its store-failure simulations fail
           # when they share a pytest process with
