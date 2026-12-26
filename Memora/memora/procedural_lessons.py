@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from urllib.parse import unquote
 
 _MAX_LESSONS = 10000
 _MAX_SCOPES = 256
@@ -51,9 +52,46 @@ def _clean_text(value, *, what, max_len):
             raise ValueError(f"{what} must be non-empty text")
     if all(unicodedata.combining(ch) for ch in text):
         raise ValueError(f"{what} must be non-empty text")
-    if _CREDENTIAL_RE.search(text):
+    if _credential_shaped(text):
         raise ValueError(f"{what} must be non-empty text")
     return text
+
+
+def _credential_shaped(text):
+    # Percent-decoding + separator compaction: secret-abc,
+    # auth-abcdefgh, key-abcdefgh, s.e.c.r.e.t-abcdefgh,
+    # %73ecret-abcdefgh and text secret=abc are refused whole,
+    # while benign token-1/secretary-1/tokenizer-1 keep working.
+    variants = [text]
+    current = text
+    for _ in range(3):
+        decoded = unquote(current)
+        if decoded == current:
+            break
+        variants.append(decoded)
+        current = decoded
+    for variant in variants:
+        if _CREDENTIAL_RE.search(variant):
+            return True
+        lowered = variant.casefold()
+        compact = re.sub(r"[^a-z0-9:=]", "", lowered)
+        if re.search(
+                r"(?:secret|token|password|passwd|pwd|auth|key|apikey|"
+                r"bearer|credential|credentials|privatekey|accesstoken|"
+                r"authtoken|clientsecret)[:=]\S", compact):
+            return True
+        if re.fullmatch(
+                r"(?:secret|auth|key|credential|credentials|privatekey|"
+                r"apikey|accesstoken|authtoken|clientsecret)"
+                r"[^a-z0-9]+[a-z0-9]+", lowered.strip()):
+            return True
+        if re.fullmatch(
+                r"(?:s[^a-z0-9]+e[^a-z0-9]+c[^a-z0-9]+r[^a-z0-9]+e"
+                r"[^a-z0-9]+t|a[^a-z0-9]+u[^a-z0-9]+t[^a-z0-9]+h|"
+                r"k[^a-z0-9]+e[^a-z0-9]+y)"
+                r"(?:[^a-z0-9]+[a-z0-9]+)?", lowered.strip()):
+            return True
+    return False
 
 
 def _version(value):

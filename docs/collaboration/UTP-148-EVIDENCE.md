@@ -83,3 +83,14 @@ Five states: implemented YES / tested PARTIAL (isolated tests +
 probe; CI on the replacement PR to confirm) / merged NO / deployed
 NO / production-verified NO. No self-merge; paired verdict owed;
 #4796 superseded-close by coordinator after verification.
+
+Muse X12 author-fix (claim 8101976000, per Muse X12 NEEDS verdict
+8098930321 on PR #5029 head 62746c15, main Muse assignment):
+credential screen now percent-decodes and separator-compacts, so
+secret-abc/auth-abcdefgh/key-abcdefgh/s.e.c.r.e.t-abcdefgh/
+%73ecret-abcdefgh and text secret=abc are refused whole never
+echoed/stored; benign token-1/secretary-1/tokenizer-1 still work.
+Regression tests added. Five states: implemented YES / tested
+PARTIAL (local tests; fresh CI on replacement PR) / merged NO /
+deployed NO / production-verified NO. Author does not self-verify or
+self-merge; paired verdict requested.

@@ -152,3 +152,23 @@ def test_padded_identities_canonicalised_case_sensitive():
     assert result["status"] == "allowed"
     denied = registry.retrieve(task="Deploy-Check", scope="forge")
     assert denied["status"] == "not_found"
+
+
+def test_x12_credential_short_suffix_encoded_variants_refused():
+    for bad in ("secret-abc", "auth-abcdefgh", "key-abcdefgh",
+                "s.e.c.r.e.t-abcdefgh", "%73ecret-abcdefgh",
+                "%2573ecret-abcdefgh"):
+        with pytest.raises(ValueError) as excinfo:
+            ProceduralLessonRegistry([lesson(lesson_id=bad)])
+        assert bad not in str(excinfo.value)
+        with pytest.raises(ValueError):
+            ProceduralLessonRegistry([lesson(task=bad)])
+    with pytest.raises(ValueError) as excinfo:
+        ProceduralLessonRegistry([lesson(text="Use secret=abc here.")])
+    assert "secret=abc" not in str(excinfo.value)
+    registry = ProceduralLessonRegistry([
+        lesson(lesson_id="token-1", task="secretary-1",
+               approved_scopes=["tokenizer-1"])])
+    result = registry.retrieve(task="secretary-1", scope="tokenizer-1")
+    assert result["status"] == "allowed"
+    assert result["citation"] == "token-1 v3"
