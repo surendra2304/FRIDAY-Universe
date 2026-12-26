@@ -92,3 +92,9 @@ def test_m16_confidence_nan_not_maximum():
     out = DraftFinding.model_validate({"statement": "x", "confidence": float("inf"),
                                        "claim_ids": ["c1"]})
     assert out.confidence == 0.05
+
+
+def test_m16_padded_claim_id_not_normalized():
+    from intelx.agents.synthesizer import _normalize_claim_ids
+
+    assert _normalize_claim_ids([" c1 ", "c2"]) == ["c2"]
