@@ -112,3 +112,9 @@ def test_m16_huge_confidence_typed():
     from intelx.agents.synthesizer import _safe_confidence
 
     assert _safe_confidence(10**400) == 0.05
+
+
+def test_m16_akia_claim_id_dropped():
+    from intelx.agents.synthesizer import _normalize_claim_ids
+
+    assert _normalize_claim_ids(["AKIA1234567890ABCDEF", "claim-1"]) == ["claim-1"]
