@@ -41,9 +41,11 @@ streak; the check state is exposed in ``SelfHealingLoop.status()`` as
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
+import tempfile
 import time
 import urllib.parse
 from collections import deque
@@ -1020,13 +1022,82 @@ class EscalationNotifier:
         # spam cadence; the supervisor now also delivers once per failure
         # streak, so this window is a backstop, not the only throttle.
         dedupe_window_seconds: float = 21600.0,
+        ledger_path: str | None = None,
     ) -> None:
         self.webhook_url = (webhook_url or "").strip() or None
         self.timeout_seconds = timeout_seconds
         self.dedupe_window_seconds = dedupe_window_seconds
         self.deliveries: list[dict[str, Any]] = []
         self.suppressed = 0
+        self._attempts = 0
+        self._delivered_count = 0
         self._last_sent: dict[tuple[str, str], float] = {}
+        # Cumulative counters survive restarts when a ledger path is
+        # configured; without one they stay in-process (previous behaviour).
+        # Counters only — no channel, reason, or secret is ever persisted.
+        self.ledger_path = (ledger_path or "").strip() or None
+        self._load_ledger()
+
+    def _load_ledger(self) -> None:
+        """Fail-open: missing/corrupt/unreadable ledger starts counters at 0."""
+        if not self.ledger_path:
+            return
+        try:
+            with open(self.ledger_path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            counters = (data["attempts"], data["delivered"],
+                        data["suppressed_duplicates"])
+            if any(type(v) is not int or not 0 <= v <= 1_000_000_000
+                   for v in counters):
+                raise ValueError("invalid escalation ledger counters")
+            attempts, delivered, suppressed = counters
+            if delivered > attempts or suppressed > attempts \
+                    or delivered + suppressed > attempts:
+                raise ValueError("inconsistent escalation ledger counters")
+            self._attempts = attempts
+            self._delivered_count = delivered
+            self.suppressed = suppressed
+        except FileNotFoundError:
+            logger.info("escalation ledger %s not found; counters start at 0", self.ledger_path)
+        except Exception as exc:  # noqa: BLE001 - corrupt ledger must not break startup
+            logger.warning("escalation ledger %s unreadable (%s); counters start at 0", self.ledger_path, type(exc).__name__)
+            self._attempts = self._delivered_count = self.suppressed = 0
+
+    def _persist_ledger(self) -> None:
+        """Atomic write (temp file + os.replace); fail-open on any error."""
+        if not self.ledger_path:
+            return
+        payload = {
+            "attempts": self._attempts,
+            "delivered": self._delivered_count,
+            "suppressed_duplicates": self.suppressed,
+        }
+        try:
+            directory = os.path.dirname(os.path.abspath(self.ledger_path))
+            os.makedirs(directory, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=directory, prefix=".escalation-ledger-", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump(payload, fh)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, self.ledger_path)
+            except BaseException:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+        except Exception as exc:  # noqa: BLE001 - persistence must not break delivery
+            logger.warning("escalation ledger %s not writable (%s); counters stay in-process", self.ledger_path, type(exc).__name__)
+
+    def _record_outcome(self, record: dict[str, Any]) -> None:
+        self._attempts += 1
+        if record.get("delivered"):
+            self._delivered_count += 1
+        self.deliveries.append(record)
+        self.deliveries = self.deliveries[-50:]
+        self._persist_ledger()
 
     @property
     def channel(self) -> str:
@@ -1048,12 +1119,12 @@ class EscalationNotifier:
         }
         if self.webhook_url is None:
             record.update({"delivered": False, "detail": "no escalation channel configured"})
-            self.deliveries.append(record)
+            self._record_outcome(record)
             return record
         if self._recently_sent(key):
             self.suppressed += 1
             record.update({"delivered": False, "detail": "duplicate suppressed within dedupe window"})
-            self.deliveries.append(record)
+            self._record_outcome(record)
             return record
 
         payload: dict[str, Any] = escalation
@@ -1061,7 +1132,7 @@ class EscalationNotifier:
             payload, error = telegram_delivery_payload(escalation)
             if payload is None:
                 record.update({"delivered": False, "detail": error})
-                self.deliveries.append(record)
+                self._record_outcome(record)
                 return record
 
         import httpx
@@ -1089,17 +1160,15 @@ class EscalationNotifier:
                 # Transport errors can embed the URL; the record must not.
                 detail = detail.replace(self.webhook_url, self.channel)
             record.update({"delivered": False, "detail": detail})
-        self.deliveries.append(record)
-        self.deliveries = self.deliveries[-50:]
+        self._record_outcome(record)
         return record
 
     def status(self) -> dict[str, Any]:
-        delivered = [d for d in self.deliveries if d.get("delivered")]
         return {
             "channel": self.channel,
             "channel_configured": self.webhook_url is not None,
-            "attempts": len(self.deliveries),
-            "delivered": len(delivered),
+            "attempts": self._attempts,
+            "delivered": self._delivered_count,
             "suppressed_duplicates": self.suppressed,
             "last_attempt": self.deliveries[-1] if self.deliveries else None,
         }
