@@ -262,3 +262,11 @@ async def test_gate_report_cannot_be_flipped_by_replace_or_mutation():
     report.missing = []
     report.present = list(DECLARED)
     assert report.complete is False
+
+
+def test_m16_non_ascii_token_not_complete_no_crash():
+    from app.execution.completeness import CompletenessReport
+
+    report = CompletenessReport(expected=["a.py"], present=["a.py"])
+    report._token = "é" * 64
+    assert report.complete is False
