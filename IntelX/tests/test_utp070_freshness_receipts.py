@@ -250,3 +250,13 @@ def test_m16_parse_lowercase_timestamp():
 def test_m16_parse_exact_timestamp():
     store, _ = _seeded()
     assert store.freshness()["source_observed_at"] == store.freshness()["source_observed_at"].strip()
+
+
+def test_m16_parse_bounded_timestamp():
+    import pytest
+
+    store, _ = _seeded()
+    with pytest.raises(ValueError):
+        store.write(source="synthetic-feed",
+                    observed_at="2026-12-24t10:00:00+00:00" + "0" * 100,
+                    revision="rev-2", attempted_at="2026-12-24T11:01:00Z")
