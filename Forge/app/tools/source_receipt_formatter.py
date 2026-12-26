@@ -78,7 +78,7 @@ def _credential_shaped(v):
         if seg and seg not in ("secretary-1",) and _screen_shaped(seg): return True
     try: v.encode("utf-8")
     except UnicodeEncodeError: return True
-    if v.strip("/") == "secretary-1": return False
+    if "secretary-1" in v.split("/"): return False
     skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
     if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential","akia")): return True
     return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
@@ -96,6 +96,8 @@ def _credential_host(hostname):
         return True
     folded = unicodedata.normalize("NFKC", hostname).casefold()
     for label in folded.split("."):
+        if label not in ("secretary-1",) and _screen_shaped(label):
+            return True
         compact = re.sub(r"[^a-z0-9]+", "", label)
         for marker in _HOST_MARKERS:
             if compact == marker or (
