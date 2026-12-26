@@ -46,7 +46,7 @@ class FreshnessStore:
         _obs = _parse(observed_at) if isinstance(observed_at, str) else None
         _att = _parse(attempted_at) if isinstance(attempted_at, str) else None
         def _ok(v):
-            if type(v) is not str or not v.strip() or len(v) > 512:
+            if type(v) is not str or not v.strip() or v != v.strip() or len(v) > 512:
                 return False
             try:
                 v.encode("utf-8")
