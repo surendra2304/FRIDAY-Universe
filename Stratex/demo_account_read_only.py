@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 
 from demo_risk_evidence import ObservedDemoAccount, build_demo_risk_observation, DEMO_ORIGIN
 from demo_account_scope import describe_account_scope
+from demo_account_capabilities import build_demo_account_capabilities
 
 HOST = "demo-fapi.binance.com"
 PATH = "/fapi/v2/account"
@@ -47,7 +48,8 @@ def _constant(_):
 
 
 def read_demo_account(*, api_key, secret_key, config, environment,
-                      credential_scope_verified, key_type="hmac", private_key=None, connection_factory=None):
+                      credential_scope_verified, key_type="hmac", private_key=None, connection_factory=None,
+                      _independent_capabilities=False):
     """One GET, exact demo endpoint, no redirects/retries/ambient proxies.
 
     Return an internal observation only. Caller may publish a separately
@@ -100,9 +102,13 @@ def read_demo_account(*, api_key, secret_key, config, environment,
                 raise DemoReadUnavailable("DEMO_RESPONSE_JSON_INVALID",200) from None
             if type(payload) is not dict:
                 raise DemoReadUnavailable("DEMO_RESPONSE_SCHEMA_INVALID",200)
+            observed=ObservedDemoAccount(payload,datetime.now(timezone.utc))
             scope=describe_account_scope(payload)
+            if _independent_capabilities is True:
+                return build_demo_account_capabilities(observed,config=config,
+                    base_url=DEMO_ORIGIN,environment=environment)
             result=build_demo_risk_observation(
-                ObservedDemoAccount(payload,datetime.now(timezone.utc)),config=config,
+                observed,config=config,
                 base_url=DEMO_ORIGIN,environment=environment)
             if result is None or scope["reason_codes"]:
                 raise DemoReadUnavailable("DEMO_ACCOUNT_SCOPE_UNVERIFIED",200,scope)
@@ -139,3 +145,8 @@ def read_demo_account(*, api_key, secret_key, config, environment,
         if conn is not None:
             try:conn.close()
             except Exception:pass
+
+
+def read_demo_account_capabilities(**kwargs):
+    """Same single GET, independent nullable attestations; not a legacy snapshot."""
+    return read_demo_account(**kwargs,_independent_capabilities=True)
