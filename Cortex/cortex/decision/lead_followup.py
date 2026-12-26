@@ -53,14 +53,19 @@ _CREDENTIAL_WORDS = {
 _LONG_BLOB = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
 
 
+_HOMOGLYPHS = {"\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c", "\u0445": "x", "\u0443": "y", "\u0456": "i", "\u0458": "j", "\u04bb": "h", "\u0455": "s", "\u043a": "k", "\u043c": "m", "\u043d": "h", "\u0442": "t", "\u0432": "b", "\u03b1": "a", "\u03b5": "e", "\u03bf": "o", "\u03c1": "p", "\u03c4": "t", "\u03bd": "v", "\u03ba": "k", "\u03c7": "x"}
+
+
 def _fold(value: str) -> str:
-    return unicodedata.normalize("NFKC", value).casefold()
+    folded = unicodedata.normalize("NFKC", value).casefold()
+    folded = "".join(_HOMOGLYPHS.get(ch, ch) for ch in folded)
+    return "".join(ch for ch in unicodedata.normalize("NFD", folded) if unicodedata.category(ch) != "Mn")
 
 
 def _credential_shaped(value: str) -> bool:
     if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
         return True
-    folded = _fold(_up.unquote(value))
+    folded = _fold(_up.unquote(_up.unquote(value)))
     words = {w for w in re.split(r"[^a-z0-9_]+", folded) if w}
     if words & _CREDENTIAL_WORDS:
         return True
@@ -68,6 +73,8 @@ def _credential_shaped(value: str) -> bool:
     if any(marker in compact for marker in ("sklive", "sktest", "ghp", "githubpat", "apikey", "password", "accesstoken", "authtoken", "xoxb", "xoxa", "xoxp", "eyj")):
         return True
     if _CREDENTIAL_COMPACT.search(compact):
+        return True
+    if re.match(r"(secret|token|auth|key|pwd|password|bearer|credential|passwd)(\d|$)", compact):
         return True
     for blob in _LONG_BLOB.findall(value):
         if any(c.isdigit() for c in blob) and any(c.isalpha() for c in blob):
