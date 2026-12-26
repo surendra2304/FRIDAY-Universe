@@ -350,3 +350,20 @@ def test_record_delivery_non_dict_section_typed_refusal(tmp_path: Path) -> None:
     assert status["armed"] is False
     service.store.data["watches"] = "junk"
     assert service.record_delivery(watch, "a" * 64, delivered_at=NOW) is None
+
+
+def test_m16_fragment_semicolon_and_39char_credential_url_refused(tmp_path: Path) -> None:
+    opaque = "A" * 39
+    urls = [
+        f"https://example.com/x#token={opaque}",
+        f"https://example.com/x;token={opaque}",
+        f"https://example.com/x?next={opaque}",
+        f"https://example.com/{opaque}",
+    ]
+    for url in urls:
+        watch, service = _service(tmp_path)
+        asyncio.run(service.poll_once(watch, now=NOW))
+        _write_envelope(service, watch, url=url)
+        status = service.status(watch)
+        assert status["delivery_receipts"] == [], url
+        assert opaque not in repr(status)
