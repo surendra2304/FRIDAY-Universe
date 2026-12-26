@@ -1,0 +1,52 @@
+import json, ssl, unittest
+from types import SimpleNamespace
+from demo_account_read_only import read_demo_account, DemoReadUnavailable, HOST, PATH
+
+CFG=SimpleNamespace(TRADING_MODE="TESTNET", LIVE_TRADING_ENABLED=False)
+ACCOUNT={"multiAssetsMargin":False,"totalWalletBalance":"100.00","totalUnrealizedProfit":"4.00",
+ "totalMarginBalance":"104.00","assets":[{"asset":"USDT","walletBalance":"100.00",
+ "marginBalance":"104.00","unrealizedProfit":"4.00"}],
+ "positions":[{"symbol":"BTCUSDT","positionSide":"BOTH","positionAmt":"0"}]}
+class Response:
+ def __init__(self,payload,status): self.payload=payload;self.status=status
+ def getheader(self,name):return None
+ def read(self,n):return json.dumps(self.payload).encode()
+ def close(self):pass
+class Tests(unittest.TestCase):
+ def run_read(self,payload=ACCOUNT,status=200,**overrides):
+  calls=[]
+  class Connection:
+   def request(self,method,path,headers):
+    calls.append((method,path,headers))
+   def getresponse(self):return Response(payload,status)
+   def close(self):pass
+  def factory(host,port,timeout,context):
+   self.assertEqual((host,port,timeout),(HOST,443,5))
+   self.assertTrue(context.check_hostname);self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
+   return Connection()
+  opts=dict(api_key="fixture-key",secret_key="fixture-secret",config=CFG,environment="demo",
+            credential_scope_verified=True,connection_factory=factory)
+  opts.update(overrides)
+  try:result=read_demo_account(**opts)
+  except DemoReadUnavailable:return None,calls
+  return result,calls
+ def test_exact_get_and_attestation(self):
+  result,calls=self.run_read()
+  self.assertEqual(len(calls),1);self.assertEqual(calls[0][0],"GET")
+  self.assertTrue(calls[0][1].startswith(PATH+"?timestamp="))
+  self.assertEqual(result["balance"],100);self.assertEqual(result["equity_decimal"],"104.00")
+ def test_scope_before_connection(self):
+  for opts in ({"environment":"live"},{"credential_scope_verified":False},
+               {"config":SimpleNamespace(TRADING_MODE="LIVE",LIVE_TRADING_ENABLED=True)},
+               {"key_type":"rsa"},{"api_key":""}):
+   self.assertEqual(self.run_read(**opts),(None,[]))
+ def test_redirect_and_error_no_retry(self):
+  for status in (301,401,403,429,500):
+   result,calls=self.run_read(status=status);self.assertIsNone(result);self.assertEqual(len(calls),1)
+ def test_invalid_scope_rejected(self):
+  for payload in ({**ACCOUNT,"multiAssetsMargin":True},{**ACCOUNT,"totalWalletBalance":"999"},
+                  {**ACCOUNT,"positions":[{"symbol":"BTCUSDT","positionSide":"LONG","positionAmt":"1"}]}):
+   self.assertIsNone(self.run_read(payload)[0])
+ def test_unreconciled_equity_withheld(self):
+  result,_=self.run_read({**ACCOUNT,"totalMarginBalance":"500"})
+  self.assertEqual(result["balance"],100);self.assertNotIn("equity_decimal",result)

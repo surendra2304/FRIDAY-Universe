@@ -1,0 +1,17 @@
+name: Stratex GET-only demo proof
+on:
+  push:
+    branches: ['dot/stratex-demo-get-only-proof-20261226']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Native transport fixture, network disabled
+        run: |
+          cd Stratex
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" python3 -m unittest discover -s tests -p test_demo_account_read_only.py -v
