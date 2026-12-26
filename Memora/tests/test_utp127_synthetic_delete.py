@@ -349,3 +349,19 @@ def test_hostile_record_mapping_typed_no_echo():
     out = delete_selected_synthetic(store, "sel")
     assert out.refused is True and "sel" in store
     assert "SECRET" not in str(out.as_dict())
+
+
+
+def test_m16_credential_separator_variants_refused_no_echo():
+    import pytest
+    store = SyntheticMemoryStore(
+        {"sel": {"synthetic": True, "parent_id": None}})
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "ghp.12345678",
+                "pass word=12345678", "api+key=12345678",
+                "bearer.12345678", "github-pat-12345678",
+                "api key:12345678", "\u0301\u0300"):
+        with pytest.raises(ValueError) as excinfo:
+            store.put(bad, {"synthetic": True, "parent_id": None})
+        assert bad not in str(excinfo.value)
+        assert store.get(bad) is None
