@@ -77,8 +77,8 @@ class DraftFinding(BaseModel):
                 cids = []
             cleaned = []
             for cid in cids:
-                if isinstance(cid, str) and cid.strip() and cid.strip() not in cleaned:
-                    cleaned.append(cid.strip())
+                if isinstance(cid, str) and cid.strip() and cid == cid.strip() and cid not in cleaned:
+                    cleaned.append(cid)
             data["claim_ids"] = cleaned
             raw_conf = data.get("confidence")
             if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
