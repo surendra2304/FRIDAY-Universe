@@ -157,3 +157,37 @@ class LocalRootAdmissionSocket:
             writer.close()
             if admitted:
                 self._clients.discard(task)
+
+
+def verified_local_root_command(*, expected_pid: int, expected_uid: int, request: dict) -> dict:
+    """Operator-side helper. PID/uid must come from the verified service unit.
+
+    Never discovers or trusts a server based solely on the abstract name.
+    No service stop/restart or privilege escalation is performed.
+    """
+    if os.geteuid() != 0:
+        raise PermissionError("Local operator root capability required")
+    if type(expected_pid) is not int or expected_pid <= 0:
+        raise ValueError("Expected service PID required")
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise ValueError("Expected service uid required")
+    payload = json.dumps(request, separators=(",", ":")).encode() + b"\n"
+    if len(payload) > 1024:
+        raise ValueError("Command too large")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+        peer.settimeout(.75)
+        peer.connect(chr(0) + "sentinel-maintenance-" + str(expected_pid))
+        peer_pid, peer_uid, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        if (peer_pid, peer_uid) != (expected_pid, expected_uid):
+            raise PermissionError("Maintenance service kernel peer mismatch")
+        peer.sendall(payload)
+        with peer.makefile("rb") as response:
+            line = response.readline(4097)
+        if not line.endswith(b"\n") or len(line) > 4096:
+            raise ValueError("Invalid maintenance response framing")
+        result = json.loads(line)
+        if not isinstance(result, dict):
+            raise ValueError("Invalid maintenance response")
+        if "error" not in result and result.get("pid") != expected_pid:
+            raise PermissionError("Maintenance response process mismatch")
+        return result

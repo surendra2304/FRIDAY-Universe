@@ -8,7 +8,7 @@ import sys
 
 import pytest
 from sentinel.apps.api.maintenance_admission import MaintenanceAdmission
-from sentinel.apps.api.local_root_admission import CoveredAdmissionControl, LocalRootAdmissionSocket
+from sentinel.apps.api.local_root_admission import CoveredAdmissionControl, LocalRootAdmissionSocket, verified_local_root_command
 from sentinel.modules.operations.scheduler import AssessmentScheduler, ProbeAdmissionClosed
 
 
@@ -114,4 +114,38 @@ assert data==b'',data
             await ingress.stop()
         with pytest.raises(OSError):
             await asyncio.open_unix_connection(ingress.address)
+    asyncio.run(go())
+
+
+def test_operator_client_verifies_kernel_service_peer_before_command():
+    assert os.geteuid() == 0
+    async def go():
+        control=CoveredAdmissionControl(MaintenanceAdmission(),AssessmentScheduler())
+        ingress=LocalRootAdmissionSocket(control)
+        await ingress.start()
+        try:
+            status=await asyncio.to_thread(verified_local_root_command, expected_pid=os.getpid(), expected_uid=os.getuid(), request={"action":"status"})
+            assert status["pid"]==os.getpid() and not status["maintenance_authorized"]
+            with pytest.raises(PermissionError):
+                await asyncio.to_thread(verified_local_root_command, expected_pid=os.getpid(), expected_uid=65534, request={"action":"status"})
+        finally:
+            await ingress.stop()
+        # Actual socket named as a different service process. Kernel credentials,
+        # not the name or the receipt's body, must decide. No command bytes sent.
+        fake_pid=os.getpid()+2000000
+        seen=asyncio.Event()
+        consumed=[]
+        async def fake(reader,writer):
+            consumed.append(await reader.read(1024))
+            writer.close()
+            seen.set()
+        server=await asyncio.start_unix_server(fake,path=chr(0)+"sentinel-maintenance-"+str(fake_pid))
+        try:
+            with pytest.raises(PermissionError):
+                await asyncio.to_thread(verified_local_root_command, expected_pid=fake_pid, expected_uid=os.getuid(), request={"action":"status"})
+            await asyncio.wait_for(seen.wait(),1)
+            assert consumed==[b""]
+        finally:
+            server.close()
+            await server.wait_closed()
     asyncio.run(go())
