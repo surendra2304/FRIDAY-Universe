@@ -258,3 +258,12 @@ def test_health_report_fields_bound():
     assert isinstance(rep.generated_at, float)
     forged = HealthReport(True, "SECRET", 0.0)
     assert forged.ok is False and forged.checks == {}
+
+
+def test_m16_percent_combining_secret_name_never_echoed():
+    import json as _json
+    from sentinel.core.health.readiness import dependency_report
+    for bad in ("%73ecret", "s\u0301ecret"):
+        result = dependency_report({bad: True})
+        assert bad not in _json.dumps(result), bad
+        assert list(result.values())[0]["reason_code"] == "invalid_dependency_name", bad
