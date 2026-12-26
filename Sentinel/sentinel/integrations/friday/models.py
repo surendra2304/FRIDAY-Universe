@@ -183,6 +183,12 @@ class FridaySecurityPostureResponse(BaseModel):
     # posture.
     posture_basis: str = "no_findings_recorded"  # recorded_findings | no_findings_recorded
     targets_scanned: int = 0
+    # UTP-066: simulated findings are counted separately and contribute
+    # zero verified findings; a posture score is not security assurance.
+    verified_finding_count: int = 0
+    simulated_finding_count: int = 0
+    recorded_unverified_finding_count: int = 0
+    security_assurance: str = "not_claimed"
 
 
 class FridayAssetInventoryItem(BaseModel):

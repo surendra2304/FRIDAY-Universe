@@ -1312,6 +1312,7 @@ jobs:
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-sentinel-ci/bin/python -m pytest tests/security/test_utp066_readiness_simulated.py -q
           # UTP-030: approval-recovery controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-sentinel-ci/bin/python -m pytest -q tests/security/test_utp030_approval_recovery.py
