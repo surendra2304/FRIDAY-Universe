@@ -6,7 +6,10 @@ import logging
 import sys
 from pathlib import Path
 
-from google_auth_oauthlib.flow import InstalledAppFlow
+try:
+    from google_auth_oauthlib.flow import InstalledAppFlow
+except ImportError:  # fail closed cleanly without the dependency
+    InstalledAppFlow = None
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -23,6 +26,10 @@ SCOPES = [
 
 
 def run_auth(secrets_file: str = "data/credentials/client_secrets.json"):
+    if InstalledAppFlow is None:
+        log.error("HELD: google_auth_oauthlib is not installed; "
+                  "authorization not attempted, no token written.")
+        return 2
     secrets_path = Path(secrets_file)
     if not secrets_path.exists():
         log.error("Secrets file not found: %s", secrets_path)
@@ -51,4 +58,4 @@ def run_auth(secrets_file: str = "data/credentials/client_secrets.json"):
 
 if __name__ == "__main__":
     secrets = sys.argv[1] if len(sys.argv) > 1 else "data/credentials/client_secrets.json"
-    run_auth(secrets)
+    raise SystemExit(run_auth(secrets) or 0)

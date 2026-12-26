@@ -265,3 +265,25 @@ def test_explicit_fake_oauth_setup_cannot_trigger_publication(tmp_path, monkeypa
     assert json.loads((tmp_path / "data/credentials/token.json").read_text()) == {"token":"fixture-only"}
     trap.publish_all.assert_not_called()
     assert not (tmp_path / "data/published_shorts_manifest.json").exists()
+
+
+def test_x12_authorize_youtube_fails_closed_without_dependency(tmp_path):
+    # Regression (PR #4963 NEEDS): top-level google_auth_oauthlib.flow
+    # import tracebacked without the dependency instead of failing
+    # closed cleanly like the other legacy scripts in that PR.
+    path = _SCRIPT.parent / "authorize_youtube.py"
+    run = subprocess.run([sys.executable, str(path)], cwd=tmp_path,
+                         env={"HOME": str(tmp_path)},
+                         capture_output=True, text=True, timeout=10)
+    assert "Traceback" not in run.stderr
+    assert list(tmp_path.iterdir()) == []
+    if run.returncode == 2:
+        assert "HELD" in run.stderr
+    else:
+        # Dependency present: missing secrets file is a clean error.
+        assert run.returncode == 0
+        assert "Secrets file not found" in run.stderr
+    spec = importlib.util.spec_from_file_location(
+        "authorize_youtube_x12", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # import never tracebacks
