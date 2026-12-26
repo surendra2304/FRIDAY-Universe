@@ -210,12 +210,15 @@ class AlertDigestRouter:
         observed = item.get("observed_at") or item.get("timestamp")
         if type(observed) is not datetime:
             return self._skip(event_id, "missing_observed_at")
-        if (observed.tzinfo is None) != (now.tzinfo is None):
+        try:
+            if (observed.tzinfo is None) != (now.tzinfo is None):
+                return self._skip(event_id, "timezone_mismatch")
+            if observed > now:
+                return self._skip(event_id, "future_observation")
+            if now - observed > self.max_age:
+                return self._skip(event_id, "stale")
+        except BaseException:
             return self._skip(event_id, "timezone_mismatch")
-        if observed > now:
-            return self._skip(event_id, "future_observation")
-        if now - observed > self.max_age:
-            return self._skip(event_id, "stale")
         material = item.get("material")
         priority = item.get("priority")
         _pc = _clean(priority, 64) if type(priority) is str else None
