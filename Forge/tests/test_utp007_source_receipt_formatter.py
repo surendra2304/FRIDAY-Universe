@@ -138,3 +138,9 @@ def test_m16_akia_path_rejected():
     r = format_source_receipt({"source_url": "https://example.com/AKIAIOSFODNN7EXAMPLE", "timestamp": 1})
     assert r["status"] == "malformed_receipt"
     assert r["source_url"] is None
+
+
+def test_m16_akia_host_rejected():
+    r = format_source_receipt({"source_url": "https://akia.example.com/x", "timestamp": 1})
+    assert r["status"] == "malformed_receipt"
+    assert r["source_url"] is None
