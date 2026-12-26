@@ -341,3 +341,12 @@ def test_m16_nonascii_source_rejected():
     store = FreshnessStore()
     with pytest.raises(ValueError):
         store.write(source="ｓrc", observed_at="2026-12-24T10:00:00Z", revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
+
+
+def test_m16_credential_separator_variants_never_persisted():
+    import pytest
+    for bad in ("sk.live_abc123", "ghp_abc123", "xoxb_abc123", "key", "auth", "pwd"):
+        store = FreshnessStore()
+        with pytest.raises(ValueError):
+            store.write(source=bad, observed_at="2026-12-26T00:00:00Z", revision="r1", attempted_at="2026-12-26T00:01:00Z")
+        assert store.freshness()["record"] is None
