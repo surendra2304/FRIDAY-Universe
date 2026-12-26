@@ -156,3 +156,12 @@ def test_m16_nonascii_event_id_rejected():
     r = CitedResearchRouter()
     out = r.ingest({"event_id": "ｅ1", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "c"})
     assert out["accepted"] is False
+
+
+def test_m16_credential_variants_never_accepted():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "\u0301\u0302"):
+        router = CitedResearchRouter()
+        result = router.ingest({"event_id": bad, "topic": "t", "source": "s", "observed_at": 1000, "correlation_id": "c1", "source_supported": True, "source_available": True})
+        assert result["accepted"] is False, bad
+        assert bad not in _json.dumps(result), bad
