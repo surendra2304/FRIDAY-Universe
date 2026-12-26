@@ -206,3 +206,15 @@ def test_m16_reason_whitespace_replay_exactly_one():
         gate.run(identity="agent-b", credential_marker=None,
                  request_id="req-r", reason=reason, action=lambda: None)
     assert len(gate.audit_events) == 1
+
+
+def test_m16_allowed_identities_exact_container():
+    gate = ScopedRefusalGate(allowed_identities={"agent-a": True})
+    result = gate.run(
+        identity="agent-a",
+        credential_marker=MARKER,
+        request_id="req-dict",
+        reason="in_scope",
+        action=lambda: 1,
+    )
+    assert result["status"] == "refused"
