@@ -14,12 +14,22 @@ and the successful fallback provider is named.
 from __future__ import annotations
 
 import copy
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Mapping, Optional, Sequence
 
 
 class ProviderDown(Exception):
     """Fake provider failure signal for the offline fixture."""
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _nonblank(value: Any) -> bool:
     if type(value) is not str or not value.strip() or len(value) > 4096:
@@ -28,7 +38,7 @@ def _nonblank(value: Any) -> bool:
         value.encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return value.isascii()
+    return value.isascii() and not _credential_shaped(value)
 
 
 class Contract:
