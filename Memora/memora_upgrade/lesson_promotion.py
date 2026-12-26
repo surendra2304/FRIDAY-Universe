@@ -120,7 +120,7 @@ class LessonPromotionScheduler:
             cleaned = cls._clean(item)
             if cleaned is None:
                 return None
-            if cleaned not in result:
+            if re.sub(r"[-_.]+", "-", cleaned.casefold()) not in [re.sub(r"[-_.]+", "-", x.casefold()) for x in result]:
                 result.append(cleaned)
         return result
 
@@ -144,7 +144,7 @@ class LessonPromotionScheduler:
                 text.encode("utf-8")
             except UnicodeEncodeError:
                 text = None
-            if text is not None and (unicodedata.normalize("NFKC", text) != text or _credential_shaped(text) or any(
+            if text is not None and (unicodedata.normalize("NFKC", text) != text or _credential_shaped(text) or any(_screen_shaped(tok) for tok in re.split(r"[^A-Za-z0-9_.-]+", text) if tok) or any(
                     unicodedata.category(ch).startswith("C") and ch not in "\n\t"
                     for ch in text)):
                 text = None
