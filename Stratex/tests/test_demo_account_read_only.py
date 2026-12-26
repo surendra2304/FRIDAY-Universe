@@ -38,7 +38,7 @@ class Tests(unittest.TestCase):
  def test_scope_before_connection(self):
   for opts in ({"environment":"live"},{"credential_scope_verified":False},
                {"config":SimpleNamespace(TRADING_MODE="LIVE",LIVE_TRADING_ENABLED=True)},
-               {"key_type":"rsa"},{"api_key":""}):
+               {"key_type":"rsa"},{"key_type":"ed25519"},{"api_key":""}):
    self.assertEqual(self.run_read(**opts),(None,[]))
  def test_redirect_and_error_no_retry(self):
   for status in (301,401,403,429,500):
@@ -50,3 +50,15 @@ class Tests(unittest.TestCase):
  def test_unreconciled_equity_withheld(self):
   result,_=self.run_read({**ACCOUNT,"totalMarginBalance":"500"})
   self.assertEqual(result["balance"],100);self.assertNotIn("equity_decimal",result)
+
+ def test_ed25519_exact_signed_query(self):
+  import base64
+  from urllib.parse import parse_qs
+  from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+  key=Ed25519PrivateKey.generate()
+  result,calls=self.run_read(key_type="ed25519",private_key=key,secret_key=None)
+  self.assertEqual(result["balance"],100)
+  query=calls[0][1].split("?",1)[1]
+  body,sig=query.rsplit("&signature=",1)
+  signature=base64.b64decode(parse_qs(query)["signature"][0])
+  key.public_key().verify(signature,body.encode())

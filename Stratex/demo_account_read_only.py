@@ -7,6 +7,7 @@ state. The caller must supply independently scoped demo credentials.
 """
 from datetime import datetime, timezone
 from decimal import Decimal
+import base64
 import hashlib
 import hmac
 import http.client
@@ -40,23 +41,31 @@ def _constant(_):
 
 
 def read_demo_account(*, api_key, secret_key, config, environment,
-                      credential_scope_verified, key_type="hmac", connection_factory=None):
+                      credential_scope_verified, key_type="hmac", private_key=None, connection_factory=None):
     """One GET, exact demo endpoint, no redirects/retries/ambient proxies.
 
     Return an internal observation only. Caller may publish a separately
     authenticated, scope-validated projection; never log the response/URL.
     """
     if (credential_scope_verified is not True or environment != "demo"
-            or key_type != "hmac" or getattr(config,"LIVE_TRADING_ENABLED",None) is not False
+            or key_type not in {"hmac","ed25519"} or getattr(config,"LIVE_TRADING_ENABLED",None) is not False
             or getattr(config,"TRADING_MODE",None) not in {"TESTNET","FUTURES","PAPER"}
             or not isinstance(api_key,str) or not api_key
-            or not isinstance(secret_key,str) or not secret_key):
+            or (key_type=="hmac" and (not isinstance(secret_key,str) or not secret_key))):
         raise DemoReadUnavailable("DEMO_SCOPE_UNVERIFIED")
+    if key_type=="ed25519":
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        if not isinstance(private_key,Ed25519PrivateKey):
+            raise DemoReadUnavailable("DEMO_SIGNER_UNVERIFIED")
     conn=None
     try:
         started=time.monotonic()
         query=urlencode({"timestamp":int(time.time()*1000),"recvWindow":5000})
-        signed=query+"&signature="+hmac.new(secret_key.encode(),query.encode(),hashlib.sha256).hexdigest()
+        if key_type=="hmac":
+            signature=hmac.new(secret_key.encode(),query.encode(),hashlib.sha256).hexdigest()
+        else:
+            signature=base64.b64encode(private_key.sign(query.encode())).decode("ascii")
+        signed=query+"&"+urlencode({"signature":signature})
         context=ssl.create_default_context()
         if not context.check_hostname or context.verify_mode != ssl.CERT_REQUIRED:
             raise ValueError("TLS verification unavailable")
