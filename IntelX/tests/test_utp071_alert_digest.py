@@ -126,3 +126,16 @@ def test_m16_secret_title_rejected():
          "priority": "routine"}, now=now)
     assert result["action"] == "skipped"
     assert result["reason"] == "invalid_title"
+
+
+def test_m16_material_priority_conflict_rejected():
+    from datetime import datetime, timezone
+    from intelx.upgrade.alert_digest import AlertDigestRouter
+
+    router = AlertDigestRouter()
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    result = router.process(
+        {"event_id": "m16-conflict", "title": "x", "link": "https://example.com/a",
+         "observed_at": now, "material": False, "priority": "material"}, now=now)
+    assert result["action"] == "skipped"
+    assert result["reason"] == "invalid_priority"
