@@ -383,3 +383,15 @@ def test_x3_credential_screen_and_forge():
                           "authoring_revision": "rev-1"}
     out = store.consume(consumer="digest", delivered_at="2026-12-24T10:02:00Z")
     assert out["status"] == "missing_evidence"
+
+
+def test_m16_benign_labels_accepted_auth_key_pwd_refused():
+    for good in ("secretary", "token-1", "password-1", "api-key-1"):
+        store = FreshnessStore()
+        out = store.write(source=good, observed_at="2026-12-24T10:00:00Z", revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
+        assert out["status"] == "persisted" and out["source"] == good
+    for bad in ("auth-1", "key-1", "pwd-1"):
+        store = FreshnessStore()
+        with pytest.raises(ValueError):
+            store.write(source=bad, observed_at="2026-12-24T10:00:00Z", revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
+        assert store.freshness()["record"] is None
