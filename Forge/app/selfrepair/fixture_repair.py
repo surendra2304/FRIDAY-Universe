@@ -91,8 +91,8 @@ def _valid_path(path, prefix=False) -> bool:
 
 
 def _path_key(path: str) -> str:
-    """Collision key: NFC + casefold.  Case/NFD shadows collide."""
-    return unicodedata.normalize("NFC", path).casefold()
+    """Collision key: NFKC + casefold.  Case/NFD/fullwidth shadows collide."""
+    return unicodedata.normalize("NFKC", path).casefold()
 
 
 def _safe_actual(value, depth=0):
