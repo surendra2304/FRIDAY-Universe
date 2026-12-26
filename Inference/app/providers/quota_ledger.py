@@ -263,7 +263,7 @@ class QuotaLedger:
                 "ts": when,
                 "date": pacific_date(when),
                 "provider": provider.lower().strip() if isinstance(provider, str) and provider.strip() else "unknown",
-                "model": model.strip() if isinstance(model, str) and model.strip() else "unknown",
+                "model": model.strip().lower() if isinstance(model, str) and model.strip() else "unknown",
                 "key_fp": key_fp if key_fp is not None else key_fingerprint(api_key),
                 "outcome": outcome if outcome in OUTCOMES else "error",
                 "prompt_tokens": prompt_tokens,
