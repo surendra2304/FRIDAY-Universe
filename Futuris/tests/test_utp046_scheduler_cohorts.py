@@ -164,3 +164,13 @@ def test_m16_akia_window_id_rejected():
         verify_scheduler_and_scoring(
             expected_window_ids=["AKIA1234567890ABCDEF"], receipts=[], outcomes={},
             scored_forecast_ids=set())
+
+
+def test_m16_separator_variant_secret_window_id_rejected():
+    import pytest
+    from futuris.services.scheduler_verification import verify_scheduler_and_scoring
+
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=["s_k_fixture1234567890"], receipts=[], outcomes={},
+            scored_forecast_ids=set())
