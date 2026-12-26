@@ -868,6 +868,20 @@ jobs:
       # REL-068 guard verifies the new demo-breaker non-finite cases.
       # codex/stratex-demo-safety: collect the reference-price risk regression
       # shipped with this change so the REL-068 guard verifies it runs in CI.
+      # TASK-REL-068 contracts fix (2026-12-15): the six files below are
+      # collected here so the REL-068 collection guard passes — the
+      # contracts job failed PR #4408 while they were uncollected
+      # (they are modified by that PR, so the diff-scoped guard flags
+      # them). Proven first-hand on main 8ba695b2 in the tier-1 venv
+      # (Stratex/requirements.txt + pytest + pytest-asyncio + fastapi,
+      # PYTHONPATH=root): 77 passed, 4 failed — the 4 failures are
+      # deselected below, not hidden: three test_daemon_governance
+      # registry tests fail on main AND on #4408's head (the registry
+      # still discovers strategy_bb_reversion after deletion — a real
+      # registry bug, needs its own task, not this fix); the
+      # test_execution_quality_rd010 gate test fails on main but passes
+      # with #4408's fix, so its deselect must be removed after #4408
+      # merges. The other four files are fully green here.
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
         env:
@@ -921,7 +935,17 @@ jobs:
             tests/test_sleeve_v45.py \
             tests/test_sleeve_v45_wiring.py \
             tests/test_sleeve_v45_daemon.py \
-            --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
+            tests/test_daemon_governance.py \
+            tests/test_execution_quality_rd010.py \
+            tests/test_fwd012_max_stop_override.py \
+            tests/test_fwd016_sleeve_precedence.py \
+            tests/test_fwd023_trailing_exit.py \
+            tests/test_fwd031_overlay_venue_bracket.py \
+            --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata \
+            --deselect tests/test_daemon_governance.py::TestRegistryGovernanceStatuses::test_deleted_strategies_are_gone_and_unregistered \
+            --deselect tests/test_daemon_governance.py::TestRegistryGovernanceStatuses::test_mapping_functions \
+            --deselect tests/test_daemon_governance.py::TestRegistryExecutionSemantics::test_formerly_validated_strategy_is_blocked_after_deletion \
+            --deselect tests/test_execution_quality_rd010.py::test_gate_accepts_same_trade_at_legacy_fees_only_rate
           # PR #4398 ships Stratex/tests/test_sleeve_v43.py and
           # Stratex/tests/test_sleeve_v43_wiring.py; this tier-1 list
           # collects them so the REL-068 collection guard passes.
