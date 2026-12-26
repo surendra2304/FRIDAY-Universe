@@ -53,6 +53,9 @@ def _normalize_claim_ids(value):
                 c.encode("utf-8")
             except UnicodeEncodeError:
                 continue
+            _low = c.lower().replace(" ", "").replace("_", "").replace("-", "")
+            if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb")):
+                continue
             if c not in out:
                 out.append(c)
     return out
