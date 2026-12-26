@@ -1463,6 +1463,7 @@ jobs:
           python3 -m venv .venv-intelx-ci
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           .venv-intelx-ci/bin/python -m pytest -q tests/test_citation_integrity.py
+          .venv-intelx-ci/bin/python -m pytest -q tests/test_utp166_syndicated_finding.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
