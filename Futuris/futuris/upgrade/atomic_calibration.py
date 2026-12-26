@@ -39,6 +39,8 @@ _CREDENTIAL_SHAPED = re.compile(
 def _clean(value):
     if type(value) is not str:
         return None
+    if len(value) > 512:
+        return None
     # NFKC + casefold: NFC/NFD, case and fullwidth shadows are
     # one identity.
     value = unicodedata.normalize("NFKC", value).strip().casefold()
