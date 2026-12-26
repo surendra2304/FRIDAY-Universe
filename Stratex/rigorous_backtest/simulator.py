@@ -68,10 +68,36 @@ def _net_return(side: str, entry: float, exit_: float, costs: Costs) -> float:
     return (entry_adj - exit_adj) / entry_adj
 
 
+def _module_bracket_exit(side, open_, high, low, sl, tp):
+    """A bar's open precedes the unknown intrabar path.
+
+    An opening gap through either level fills at the open. Only when the
+    open is between levels is stop-first the conservative ambiguity rule.
+    """
+    if side == "LONG":
+        if open_ <= sl:
+            return open_, "SL"
+        if open_ >= tp:
+            return open_, "TP"
+        if low <= sl:
+            return sl, "SL"
+        if high >= tp:
+            return tp, "TP"
+    else:
+        if open_ >= sl:
+            return open_, "SL"
+        if open_ <= tp:
+            return open_, "TP"
+        if high >= sl:
+            return sl, "SL"
+        if low <= tp:
+            return tp, "TP"
+    return None, None
+
+
 def simulate_module(df: pd.DataFrame, signals: list[tuple[int, str, float, float]],
                     symbol: str, costs: Costs) -> list[Trade]:
-    """MODULE convention. `signals` = (signal_bar_idx, side, sl_price, tp_price)
-    evaluated on the close of that bar. One position at a time."""
+    """MODULE convention: next-open entry, next bar checked in sequence."""
     opens = df["open"].to_numpy()
     highs = df["high"].to_numpy()
     lows = df["low"].to_numpy()
@@ -80,69 +106,29 @@ def simulate_module(df: pd.DataFrame, signals: list[tuple[int, str, float, float
     n = len(df)
     sig_by_bar = {i: (side, sl, tp) for (i, side, sl, tp) in signals}
     trades: list[Trade] = []
-    pos = None  # (side, sl, tp, entry_bar, entry_price)
+    pos = None
     for i in range(n):
         if pos is not None:
             side, sl, tp, entry_bar, entry_price = pos
-            exit_price = None
-            reason = None
-            if side == "LONG":
-                if opens[i] <= sl:
-                    exit_price, reason = opens[i], "SL"
-                elif lows[i] <= sl:
-                    exit_price, reason = sl, "SL"
-                elif opens[i] >= tp:
-                    exit_price, reason = opens[i], "TP"
-                elif highs[i] >= tp:
-                    exit_price, reason = tp, "TP"
-            else:
-                if opens[i] >= sl:
-                    exit_price, reason = opens[i], "SL"
-                elif highs[i] >= sl:
-                    exit_price, reason = sl, "SL"
-                elif opens[i] <= tp:
-                    exit_price, reason = opens[i], "TP"
-                elif lows[i] <= tp:
-                    exit_price, reason = tp, "TP"
+            if entry_price is None:
+                entry_price=opens[i]
+                pos=(side,sl,tp,entry_bar,entry_price)
+            exit_price, reason = _module_bracket_exit(side,opens[i],highs[i],lows[i],sl,tp)
             if exit_price is not None:
-                trades.append(Trade(symbol, index[entry_bar], index[i],
-                                    side, entry_price, exit_price,
-                                    _net_return(side, entry_price, exit_price, costs),
-                                    reason))
+                trades.append(Trade(symbol,index[entry_bar],index[i],side,entry_price,exit_price,
+                                    _net_return(side,entry_price,exit_price,costs),reason))
                 pos = None
         if pos is None and i in sig_by_bar and i + 1 < n:
             side, sl, tp = sig_by_bar[i]
             entry_bar = i + 1
-            entry_price = opens[entry_bar]
-            # Entry bar is exit-checked on the next loop pass via pos state;
-            # to check the entry bar itself we test it right away:
-            pos = (side, sl, tp, entry_bar, entry_price)
-            j = entry_bar
-            exit_price = None
-            reason = None
-            if side == "LONG":
-                if lows[j] <= sl:
-                    exit_price, reason = (opens[j] if opens[j] <= sl else sl), "SL"
-                elif highs[j] >= tp:
-                    exit_price, reason = (opens[j] if opens[j] >= tp else tp), "TP"
-            else:
-                if highs[j] >= sl:
-                    exit_price, reason = (opens[j] if opens[j] >= sl else sl), "SL"
-                elif lows[j] <= tp:
-                    exit_price, reason = (opens[j] if opens[j] <= tp else tp), "TP"
-            if exit_price is not None:
-                trades.append(Trade(symbol, index[entry_bar], index[j],
-                                    side, entry_price, exit_price,
-                                    _net_return(side, entry_price, exit_price, costs),
-                                    reason))
-                pos = None
+            # Scheduled entry is checked on the next loop pass, including
+            # that opening print and intrabar range, not future data now.
+            pos = (side,sl,tp,entry_bar,None)
     if pos is not None:
         side, sl, tp, entry_bar, entry_price = pos
         exit_price = closes[n - 1]
-        trades.append(Trade(symbol, index[entry_bar], index[n - 1],
-                            side, entry_price, exit_price,
-                            _net_return(side, entry_price, exit_price, costs),
-                            "END_OF_DATA"))
+        trades.append(Trade(symbol,index[entry_bar],index[n-1],side,entry_price,exit_price,
+                            _net_return(side,entry_price,exit_price,costs),"END_OF_DATA"))
     return trades
 
 
