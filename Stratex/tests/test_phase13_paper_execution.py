@@ -173,3 +173,112 @@ def test_missing_funding_event_net_pnl_still_valid():
 
     state = sim.get_arb_state(arb_id)
     assert state.get("total_funding_pnl", 0.0) == 0.0
+
+
+def _actual_funding_simulator(tmp_path):
+    from types import SimpleNamespace
+    from paper_engine.funding_simulator import FundingPaperSimulator
+
+    class SyntheticMarket:
+        def get_bbo(self, symbol):
+            return 100.0, 100.0, "synthetic"
+
+    p = _portfolio(tmp_path)
+    sim = FundingPaperSimulator(
+        p, SyntheticMarket(), SimpleNamespace(entry_slip=0.0, entry_fee=0.0),
+    )
+    trade_id = sim.submit_funding_arbitrage("TEST", 2.0, 2.0, 0.0)
+    return p, sim, trade_id
+
+
+def test_actual_funding_payment_replay_consistency(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    p, sim, trade_id = _actual_funding_simulator(tmp_path)
+    initial = p.cash
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(sim.apply_funding_payment, "TEST", 0.1, 100.0, "a") for _ in range(4)]
+        for future in futures:
+            future.result()
+    assert p.cash == initial + 20.0
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 20.0
+    sim.apply_funding_payment("TEST", -0.05, 100.0, "b")
+    sim.apply_funding_payment("OTHER", 0.1, 100.0, "c")
+    assert p.cash == initial + 10.0
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 10.0
+    assert _portfolio(tmp_path).cash == initial + 10.0
+
+
+@pytest.mark.parametrize("rate, price, event_id", [
+    (float("nan"), 100.0, "a"),
+    (0.1, -100.0, "a"),
+    (True, 100.0, "a"),
+    (0.1, 100.0, ""),
+    (1e308, 1e308, "a"),
+])
+def test_actual_funding_payment_rejects_invalid_without_mutation(tmp_path, rate, price, event_id):
+    p, sim, trade_id = _actual_funding_simulator(tmp_path)
+    initial = p.cash
+    with pytest.raises(ValueError):
+        sim.apply_funding_payment("TEST", rate, price, event_id)
+    assert p.cash == initial
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 0.0
+    assert _portfolio(tmp_path).cash == initial
+
+
+_FUNDING_ROLLBACK_FIELDS = (
+    "cash", "realized_pnl", "daily_realized_pnl", "daily_loss",
+    "daily_fees", "daily_funding", "last_day_ts",
+)
+
+
+def _funding_state(portfolio):
+    return (tuple(getattr(portfolio, name) for name in _FUNDING_ROLLBACK_FIELDS),
+            set(portfolio.processed_event_ids))
+
+
+def test_actual_funding_save_failure_rolls_back_and_retries(tmp_path, monkeypatch):
+    import os
+    from paper_engine.exceptions import PersistenceError
+
+    p, sim, trade_id = _actual_funding_simulator(tmp_path)
+    p.last_day_ts -= 86400
+    p.daily_loss = 3.0
+    p.daily_realized_pnl = 4.0
+    p.daily_fees = 5.0
+    p.daily_funding = 6.0
+    p._save()
+    before = _funding_state(p)
+    def fail_replace(*args):
+        raise OSError("injected atomic replace failure")
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_replace)
+        with pytest.raises(PersistenceError):
+            sim.apply_funding_payment("TEST", 0.1, 100.0, "a")
+    assert _funding_state(p) == before
+    assert _funding_state(_portfolio(tmp_path)) == before
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 0.0
+    sim.apply_funding_payment("TEST", 0.1, 100.0, "a")
+    sim.apply_funding_payment("TEST", 0.1, 100.0, "a")
+    assert p.cash == before[0][0] + 20.0
+    assert p.realized_pnl == before[0][1] + 20.0
+    assert p.daily_realized_pnl == 20.0
+    assert p.daily_loss == p.daily_fees == p.daily_funding == 0.0
+    assert len(p.processed_event_ids) == len(before[1]) + 1
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 20.0
+    assert _funding_state(_portfolio(tmp_path)) == _funding_state(p)
+
+
+@pytest.mark.parametrize("field, rate", [
+    ("cash", 5e305), ("realized_pnl", 5e305),
+    ("daily_realized_pnl", 5e305), ("daily_loss", -5e305),
+])
+def test_actual_funding_result_overflow_rolls_back(tmp_path, field, rate):
+    p, sim, trade_id = _actual_funding_simulator(tmp_path)
+    setattr(p, field, 1e308)
+    p._save()
+    before = _funding_state(p)
+    with pytest.raises(ValueError, match="non-finite portfolio balance"):
+        sim.apply_funding_payment("TEST", rate, 100.0, "a")
+    assert _funding_state(p) == before
+    assert _funding_state(_portfolio(tmp_path)) == before
+    assert sim.funding_trades[trade_id]["accumulated_funding"] == 0.0
