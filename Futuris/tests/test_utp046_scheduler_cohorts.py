@@ -259,3 +259,17 @@ def test_x3_residuals_secret_variants_benign_labels_dup_forecast():
         verify_scheduler_and_scoring(
             expected_window_ids=["w01", "w1"], receipts=[],
             outcomes={}, scored_forecast_ids=set())
+
+
+def test_m16_secretary_benign_leetspeak_refused():
+    import pytest
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=["secretary-1"],
+        receipts=[WindowReceipt("secretary-1", ("f1",))],
+        outcomes={"f1": 1.0}, scored_forecast_ids={"f1"})
+    assert report["scheduled_coverage"]["present"] == ["secretary-1"]
+    for bad in ("s3cret-1", "passw0rd-1"):
+        with pytest.raises(ValueError):
+            verify_scheduler_and_scoring(
+                expected_window_ids=[bad], receipts=[], outcomes={},
+                scored_forecast_ids=set())
