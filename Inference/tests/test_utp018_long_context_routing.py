@@ -237,3 +237,23 @@ def test_rate_limited_subclass_still_falls_through():
         providers=[_Limited("fixture-large", LARGE_LIMIT), backup])
     assert receipt["status"] == "completed"
     assert receipt["model_id"] == "fixture-backup"
+
+
+
+def test_m16_credential_separator_variants_never_complete_or_echo():
+    for bad in ("sk_live_12345678", "sk.live.12345678",
+                "ghp.12345678", "github-pat-12345678",
+                "xoxb-12345678", "eyJ12345678",
+                "api.key.12345678", "token.12345678",
+                "secret.12345678", "bearer.12345678"):
+        provider = FakeProvider(bad, 100000)
+        result = route_long_request("hello", input_tokens=10,
+                                    providers=[provider])
+        assert result["status"] != "completed", bad
+        assert bad not in repr(result)
+        assert provider.calls == []
+    good = FakeProvider("good-model", 100000)
+    result = route_long_request("\u0301\u0300", input_tokens=10,
+                                providers=[good])
+    assert result["status"] != "completed"
+    assert good.calls == []
