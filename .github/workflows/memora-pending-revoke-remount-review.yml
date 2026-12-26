@@ -10,14 +10,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Confirm exact reviewed source unchanged
         run: |
-          git diff --name-only HEAD^ HEAD
+          git diff --name-only bc3417ee964a35afd0ca2dae8277cc822ea00ec6 HEAD
           test "$(git rev-parse HEAD:Memora/core/memory/owner_lexical_search.py)" = 7e9ecbcdb3c017388ec04ae144560feb4995ba19
-          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 2
+          test "$(git diff --name-only bc3417ee964a35afd0ca2dae8277cc822ea00ec6 HEAD | wc -l)" -eq 2
       - name: Install native test dependencies
         working-directory: Memora
         run: |
