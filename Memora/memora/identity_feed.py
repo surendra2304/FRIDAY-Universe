@@ -9,8 +9,7 @@ class IdentityDenied(Exception):
 def _clean(v):
     if type(v) is not str:
         return None
-    v = v.strip()
-    if not v or len(v) > 512:
+    if not v.strip() or v != v.strip() or len(v) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in v):
         return None
