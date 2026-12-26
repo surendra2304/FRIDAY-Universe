@@ -161,7 +161,7 @@ def adapt_utility(
                 "activated": False, "read_only": True,
                 "utility_id": _clean_str(card.get("utility_id"))}
     if (type(artifact_text) is not str or not artifact_text
-            or len(artifact_text) > 100000
+            or len(artifact_text) > 100000 or not artifact_text.isascii()
             or _credential_shaped(artifact_text)):
         return {"adapted": False, "artifact": None, "digest": None,
                 "reason": "invalid_artifact", "transferred": False,
