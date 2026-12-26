@@ -1,4 +1,5 @@
 import json
+import hmac
 import logging
 import shutil
 from pathlib import Path
@@ -6,7 +7,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -52,6 +53,7 @@ from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
 from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
+from app.services.publication_review import ReviewBindingError, review_descriptor, record_approval, reviewed_thumbnail_bytes
 from app.services.pexels import import_video_file, search_videos
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
 from app.services.viral_predictor import router as viral_predictor_router
@@ -280,11 +282,22 @@ async function createVideoProject(button){
   }});
  });
 }
-async function downloadAuthenticated(path,filename){
+async function authenticatedBlob(path,expectedHash=null){
  const headers=new Headers();if(key())headers.set('X-API-Key',key());
  const response=await fetch(path,{headers});
  if(!response.ok)throw new Error(response.status+' '+(await response.text()));
- const blob=await response.blob();const url=URL.createObjectURL(blob);
+ const blob=await response.blob();
+ if(expectedHash){
+   if(!crypto.subtle)throw new Error('Secure browser SHA-256 is unavailable.');
+   const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+   const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+   if(actual!==expectedHash)throw new Error('The downloaded render changed; reload and review again.');
+ }
+ return blob;
+}
+async function downloadAuthenticated(path,filename,expectedHash=null){
+ const blob=await authenticatedBlob(path,expectedHash);
+ const url=URL.createObjectURL(blob);
  const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -441,8 +454,32 @@ async function refreshJobs(button){
     }
     if(job.error){const warning=document.createElement('p');warning.className='notice';warning.textContent='Review required: '+job.error;card.appendChild(warning)}
     const renderDownload=document.createElement('button');renderDownload.className='secondary';renderDownload.textContent='Download MP4 for review';
-    renderDownload.onclick=async()=>{renderDownload.disabled=true;try{await downloadAuthenticated('/api/render/'+job.render_job_id+'/download','vyralx-publish-review-'+job.id+'.mp4')}catch(e){show({error:String(e)})}finally{renderDownload.disabled=false}};
-    card.appendChild(renderDownload);
+    let reviewedDigest='';
+    const exactReview=document.createElement('pre');exactReview.className='output';exactReview.textContent='Download the exact render to review its SHA-256 and source grants.';
+    const thumbnailReview=document.createElement('div');
+    let thumbnailUrl=null;
+    renderDownload.onclick=async()=>{
+      renderDownload.disabled=true;reviewedDigest='';check.checked=false;updateReviewAvailability();
+      if(thumbnailUrl){URL.revokeObjectURL(thumbnailUrl);thumbnailUrl=null}
+      thumbnailReview.replaceChildren();
+      try{
+        const receipt=await api('/api/publish/'+job.id+'/review');
+        const m=receipt.metadata;
+        if(receipt.render_job_id!==job.render_job_id||m.title!==job.title||m.description!==String(job.description||'')||JSON.stringify(m.tags)!==JSON.stringify(job.tags)||m.privacy_status!==job.privacy_status||m.scheduled_at!==String(job.scheduled_at||''))throw new Error('Final metadata changed; refresh the job list before reviewing.');
+        await downloadAuthenticated('/api/render/'+job.render_job_id+'/download','vyralx-publish-review-'+job.id+'.mp4',receipt.file_sha256);
+        if(m.thumbnail_sha256){
+          const image=await authenticatedBlob('/api/publish/'+job.id+'/review-thumbnail?sha256='+encodeURIComponent(m.thumbnail_sha256),m.thumbnail_sha256);
+          thumbnailUrl=URL.createObjectURL(image);
+          const preview=document.createElement('img');preview.alt='Exact reviewed upload thumbnail';preview.style.cssText='max-width:100%;max-height:240px';
+          await new Promise((resolve,reject)=>{preview.onload=resolve;preview.onerror=()=>reject(new Error('Reviewed thumbnail cannot be displayed.'));preview.src=thumbnailUrl;thumbnailReview.appendChild(preview)});
+          URL.revokeObjectURL(thumbnailUrl);thumbnailUrl=null;
+        }
+        reviewedDigest=receipt.review_sha256;
+        exactReview.textContent=JSON.stringify({file_sha256:receipt.file_sha256,file_size:receipt.file_size,metadata:m,source_grants:receipt.source_grants},null,2);
+      }catch(e){show({error:String(e)});exactReview.textContent='Exact review unavailable.'}
+      finally{renderDownload.disabled=false;updateReviewAvailability()}
+    };
+    card.appendChild(renderDownload);card.appendChild(thumbnailReview);card.appendChild(exactReview);
     const acknowledgement=document.createElement('label');
     const check=document.createElement('input');check.type='checkbox';check.disabled=true;
     acknowledgement.appendChild(check);acknowledgement.appendChild(document.createTextNode(' I reviewed the final render, title, description and creator credits, privacy, tags, rights, and production QA (if available).'));
@@ -450,14 +487,14 @@ async function refreshJobs(button){
     const btn=document.createElement('button');btn.className='warn';btn.textContent='Approve upload job '+job.id;btn.disabled=true;
     let descriptionOpened=false;
     const updateReviewAvailability=()=>{
-      const detailsReviewed=descriptionOpened&&qaOpened;
+      const detailsReviewed=descriptionOpened&&qaOpened&&!!reviewedDigest;
       check.disabled=!detailsReviewed;
       if(!detailsReviewed)check.checked=false;
       btn.disabled=!detailsReviewed||!check.checked;
     };
     descriptionDetails.addEventListener('toggle',()=>{if(descriptionDetails.open){descriptionOpened=true;updateReviewAvailability()}});
-    check.addEventListener('change',()=>{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)});
-    btn.onclick=async()=>{if(!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',body:{confirm_review:true}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)}};
+    check.addEventListener('change',()=>{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened&&reviewedDigest)});
+    btn.onclick=async()=>{if(!check.checked||!descriptionOpened||!qaOpened||!reviewedDigest)return;if(!confirm('Approve reviewed bytes and metadata for publish job '+job.id+'? Upload only proceeds if YouTube is enabled.'))return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',body:{confirm_review:true,review_sha256:reviewedDigest}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened&&reviewedDigest)}};
     card.appendChild(btn);root.appendChild(card);
   }
   return {render_count:result.renders.length,publish_count:result.publishes.length,pending_approval:pending.length};
@@ -1265,7 +1302,41 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(job)
     return {"job_id": job.id, "status": job.status,
-            "note": "Pending operator approval; call the execute endpoint only after reviewing the render and metadata"}
+            "note": "Pending operator approval; GET the exact review fingerprint, download and review the media and metadata, then submit the fingerprint to the execute endpoint"}
+
+
+@app.get("/api/publish/{job_id}/review", dependencies=[Depends(require_api_key)])
+def inspect_publish_review(job_id: int, db: Session = Depends(get_db)):
+    """Give the reviewer an exact fingerprint for this media and final metadata."""
+    job = db.get(PublishJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Publish job not found")
+    if job.status != "pending_approval":
+        raise HTTPException(409, "Only pending jobs can be reviewed")
+    render = db.get(RenderJob, job.render_job_id)
+    if render is None or render.status != "completed" or render.asset_id != job.asset_id:
+        raise HTTPException(409, "Select a completed render belonging to this asset")
+    try:
+        sources = verified_render_sources(render, db)
+        return review_descriptor(job, render, sources, settings)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(409, f"Exact media review unavailable: {exc}") from None
+
+
+@app.get("/api/publish/{job_id}/review-thumbnail", dependencies=[Depends(require_api_key)])
+def inspect_publish_thumbnail(job_id: int, sha256: str, db: Session = Depends(get_db)):
+    """Serve a small, exact image for the same explicit publish review."""
+    job = db.get(PublishJob, job_id)
+    if job is None or job.status != "pending_approval":
+        raise HTTPException(404, "Pending publish review not found")
+    try:
+        body, _ = reviewed_thumbnail_bytes(job, settings, sha256)
+    except (ReviewBindingError, OSError) as exc:
+        raise HTTPException(409, str(exc)) from None
+    if body is None:
+        raise HTTPException(404, "No thumbnail in this publish review")
+    return Response(body, media_type="image/jpeg",
+                    headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 
 @app.post("/api/publish/{job_id}/execute", status_code=202, dependencies=[Depends(require_api_key)])
@@ -1310,15 +1381,33 @@ def execute_publish(
             409,
             "Stock attribution changed since request creation. Review the refreshed description and approve again.",
         )
+    # Approval must acknowledge the exact bytes, metadata and verified source grants
+    # reviewed by the operator. An old boolean-only client is intentionally fail-closed.
+    try:
+        descriptor = review_descriptor(job, render, current_sources, settings)
+    except (ReviewBindingError, OSError) as exc:
+        raise HTTPException(409, f"Exact media review unavailable: {exc}") from None
+    if not hmac.compare_digest(payload.review_sha256, descriptor["review_sha256"]):
+        raise HTTPException(409, "Exact reviewed media/metadata changed or review fingerprint is missing; download and review again")
+    if find_repeat_use_blockers(current_sources, db, exclude_publish_job_id=job.id):
+        raise HTTPException(409, "Repeat-use source permission changed; review current rights before approving")
+    approved_at = utcnow()
     result = db.execute(
         update(PublishJob)
         .where(PublishJob.id == job.id, PublishJob.status == "pending_approval")
-        .values(status="queued", approved_at=utcnow(), updated_at=utcnow(),
+        .values(status="queued", approved_at=approved_at, updated_at=approved_at,
                 error="", completed_at=None, started_at=None)
     )
-    db.commit()
     if result.rowcount != 1:
+        db.rollback()
         raise HTTPException(409, "Publish job status changed; refresh before approving")
+    try:
+        # Write a service-private, attempt-specific proof before committing queue visibility.
+        record_approval(settings, descriptor, approved_at)
+    except (ReviewBindingError, OSError):
+        db.rollback()
+        raise HTTPException(503, "Could not persist exact owner approval; no upload was queued") from None
+    db.commit()
     return {
         "job_id": job.id,
         "status": "queued",
@@ -1427,6 +1516,8 @@ def agent_manifest():
         "authentication": {"schemes": ["Bearer", "X-API-Key"]},
         "project_review_contract": {"version": 1, "persistent_review_required": True,
                                     "blocks_autonomous_publish": True},
+        "publish_review_contract": {"version": 1, "exact_media_review_required": True,
+                                    "approval_requires_review_sha256": True},
         "capabilities": [
             {"id": "universe.task.execute", "method": "POST", "path": "/v1/task/execute"},
             {"id": "universe.task.status", "method": "GET", "path": "/v1/task/{task_id}"},
@@ -1449,6 +1540,7 @@ def agent_manifest():
             {"id": "asset.import", "method": "POST", "path": "/api/assets/upload"},
             {"id": "video.render", "method": "POST", "path": "/api/render", "asynchronous": True},
             {"id": "video.publish.request", "method": "POST", "path": "/api/publish"},
+            {"id": "video.publish.review", "method": "GET", "path": "/api/publish/{job_id}/review"},
             {"id": "video.publish.approve", "method": "POST", "path": "/api/publish/{job_id}/execute"},
             {"id": "video.job.retry", "method": "POST", "path": "/api/jobs/{kind}/{job_id}/retry"},
             {"id": "video.publish.resolve_uncertain", "method": "POST", "path": "/api/jobs/publish/{job_id}/resolve"},

@@ -142,6 +142,7 @@ class PublishApprovalRequest(BaseModel):
     """Explicit operator acknowledgement required by the publish approval endpoint."""
 
     confirm_review: bool
+    review_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
 
 
 class ContentGenerationRequest(BaseModel):

@@ -99,31 +99,31 @@ def test_scheduled_publishing_validation(tmp_path: Path, monkeypatch: pytest.Mon
 
     # scheduled_at with non-private status must fail
     with pytest.raises(ValueError, match="Scheduled publishing must start with privacy_status=private"):
-        yt.upload_video(
-            str(video), title="Title", description="", tags=[],
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video), title="Title", description="", tags=[],
             privacy_status="unlisted", category_id="22",
             scheduled_at="2026-12-01T12:00:00Z",
         )
 
     with pytest.raises(ValueError, match="Scheduled publishing must start with privacy_status=private"):
-        yt.upload_video(
-            str(video), title="Title", description="", tags=[],
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video), title="Title", description="", tags=[],
             privacy_status="public", category_id="22",
             scheduled_at="2026-12-01T12:00:00Z",
         )
 
     # scheduled_at with invalid ISO format
     with pytest.raises(ValueError, match="scheduled_at must be an ISO-8601 timestamp"):
-        yt.upload_video(
-            str(video), title="Title", description="", tags=[],
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video), title="Title", description="", tags=[],
             privacy_status="private", category_id="22",
             scheduled_at="tomorrow at noon",
         )
 
     # scheduled_at without timezone
     with pytest.raises(ValueError, match="scheduled_at must include a timezone"):
-        yt.upload_video(
-            str(video), title="Title", description="", tags=[],
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video), title="Title", description="", tags=[],
             privacy_status="private", category_id="22",
             scheduled_at="2026-12-01T12:00:00",
         )
@@ -131,8 +131,8 @@ def test_scheduled_publishing_validation(tmp_path: Path, monkeypatch: pytest.Mon
     # scheduled_at in the past
     past_iso = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     with pytest.raises(ValueError, match="scheduled_at must be in the future"):
-        yt.upload_video(
-            str(video), title="Title", description="", tags=[],
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video), title="Title", description="", tags=[],
             privacy_status="private", category_id="22",
             scheduled_at=past_iso,
         )
@@ -184,8 +184,8 @@ def test_scheduled_publishing_payload_success(tmp_path: Path, monkeypatch: pytes
     future_time = datetime.now(timezone.utc) + timedelta(days=5)
     future_iso = future_time.isoformat()
 
-    video_id = yt.upload_video(
-        str(video),
+    video_id = yt._upload_verified_transport(
+        str(video), expected_review_sha256=yt._file_sha256(video),
         title="Scheduled Video",
         description="Description",
         tags=["short", "scheduled"],
@@ -248,8 +248,8 @@ def test_unlisted_publication_success(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: MockSession())
 
-    video_id = yt.upload_video(
-        str(video),
+    video_id = yt._upload_verified_transport(
+        str(video), expected_review_sha256=yt._file_sha256(video),
         title="Unlisted Preview",
         description="Private unlisted link for review",
         tags=["unlisted"],
@@ -394,7 +394,13 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
         youtube_category_id="22",
     )
     monkeypatch.setattr(yt, "get_settings", lambda: settings_obj)
-    monkeypatch.setattr("app.worker.get_settings", lambda: settings_obj)
+    from app import worker
+    from app.services.publication_review import record_approval, review_descriptor
+    receipt_data = tmp_path / "approval-data"
+    receipt_data.mkdir()
+    monkeypatch.setattr(worker.settings, "data_dir", receipt_data)
+    monkeypatch.setattr(worker.settings, "render_dir", tmp_path)
+    monkeypatch.setattr(worker.settings, "sentinel_required_for_publish", False)
 
     video = _make_dummy_video(tmp_path, "invariant_test.mp4", size=4096)
 
@@ -443,6 +449,7 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
         db.commit()
 
         job_id = publish.id
+        record_approval(worker.settings, review_descriptor(publish, render, [(asset, source)], worker.settings), publish.approved_at)
 
     try:
         session_uri = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=inv1"
@@ -450,7 +457,9 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
         meta_sha = yt._metadata_sha256({"snippet": {"title": "Invariant 1 Test Video"}})
 
         # Fail upload with UploadOutcomeUnknown after recording a valid attempt checkpoint
+        calls = []
         def mock_failing_upload(*args, **kwargs):
+            calls.append(True)
             attempt = kwargs.get("upload_attempt") or 1
             yt.write_upload_session_checkpoint(
                 job_id,
@@ -477,15 +486,19 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
         # Case B: The render file changed -> enters 'uncertain' state
         video.write_bytes(b"B" * 5000)
-
+        with SessionLocal() as db:
+            refreshed = db.get(PublishJob, job_id)
+            refreshed.status = "uploading"  # simulate a worker claiming the same resumable attempt
+            db.commit()
         process_publish_job(job_id)
+        assert len(calls) == 1
 
         with SessionLocal() as db:
             refreshed = db.get(PublishJob, job_id)
             assert refreshed is not None
             # Mismatched render -> status enters 'uncertain'
             assert refreshed.status == "uncertain"
-            assert "Connection reset by peer" in refreshed.error
+            assert "Reconcile manually" in refreshed.error
 
     finally:
         yt.clear_upload_success_checkpoint(job_id)
@@ -553,8 +566,8 @@ def test_resumable_upload_network_drop_then_probe_confirms_completion(
     mock_session = MockSession()
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: mock_session)
 
-    vid = yt.upload_video(
-        str(video),
+    vid = yt._upload_verified_transport(
+        str(video), expected_review_sha256=yt._file_sha256(video),
         title="Probe Drop Test",
         description="Testing recovery after drop",
         tags=["probe"],
@@ -622,8 +635,8 @@ def test_resumable_upload_session_expired_and_renewed(
     mock_session = MockSession()
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: mock_session)
 
-    vid = yt.upload_video(
-        str(video),
+    vid = yt._upload_verified_transport(
+        str(video), expected_review_sha256=yt._file_sha256(video),
         title="Renew Test",
         description="Testing session renewal",
         tags=["renew"],
@@ -686,8 +699,8 @@ def test_resumable_upload_stall_limit_exceeded(
     monkeypatch.setattr(yt, "_resume_offset_from_response", lambda res, size: 0)
 
     with pytest.raises(yt.UploadOutcomeUnknown, match="did not advance the resumable upload"):
-        yt.upload_video(
-            str(video),
+        yt._upload_verified_transport(
+            str(video), expected_review_sha256=yt._file_sha256(video),
             title="Stall Test",
             description="Testing stall limit",
             tags=["stall"],
