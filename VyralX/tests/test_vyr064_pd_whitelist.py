@@ -360,3 +360,175 @@ def test_discovery_wire_delegates_to_whitelist_lane(monkeypatch):
     items = discover_space_science_media("Mars", max_results=3)
     assert items == [{"source": "nasa", "licence": "Public Domain (NASA)"}]
     assert seen == {"query": "Mars", "max_results": 3}
+
+
+def test_review_discovery_observation_integrity():
+    from datetime import date
+    from app.services.review_discovery import review_leads
+
+    today = date(2026, 12, 26)
+    row = {
+        "video_id": "abcdefghijk", "title": "Example", "channel_title": "Channel",
+        "published_on": "2026-11-22", "observed_on": "2026-12-25",
+        "view_count": 1000, "like_count": 50, "comment_count": 4,
+        "metric_scope": "indexed_channel_statistics",
+        "evidence_url": "https://example.org/channel-statistics",
+        "video_format": "verified_short", "format_evidence_url": "https://example.org/shorts",
+        "rights_verified": True,
+    }
+    ranked = review_leads([row, dict(row)], today=today)
+    assert len(ranked["leads"]) == 1
+    assert ranked["leads"][0]["view_count"] == 1000
+    assert ranked["leads"][0]["rights_verified"] is False
+    assert ranked["publication_allowed"] is False
+    assert not review_leads([row, {**row, "view_count": 9000}], today=today)["leads"]
+    for change in (
+        {"observed_on": "2026-12-22"}, {"observed_on": "2026-12-27"},
+        {"published_on": "2027-01-01"}, {"like_count": None},
+        {"view_count": True}, {"comment_count": -1}, {"metric_scope": "unknown"},
+        {"format_evidence_url": None}, {"evidence_url": "file:///tmp/secret"},
+    ):
+        assert not review_leads([{**row, **change}], today=today)["leads"]
+
+
+def test_review_discovery_real_silent_asset_and_adverse(tmp_path):
+    from datetime import date
+    import hashlib
+    import subprocess
+    from app.services.review_discovery import review_leads, select_silent_preview
+
+    silent = tmp_path / "visual.mp4"
+    audible = tmp_path / "audio.mp4"
+    # Synthetic video and a brief non-musical constant tone are generated only
+    # as stream-validation test fixtures, not as media for the channel.
+    base = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f",
+            "lavfi", "-i", "color=c=navy:s=64x64:r=10:d=1"]
+    subprocess.run(base + ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(silent)], check=True)
+    subprocess.run(base + ["-f", "lavfi", "-i", "sine=frequency=400:duration=1",
+                           "-c:v", "libx264", "-c:a", "aac", "-shortest", str(audible)], check=True)
+    row = {
+        "video_id": "abcdefghijk", "title": "Example", "channel_title": "Channel",
+        "published_on": "2026-11-22", "observed_on": "2026-12-25",
+        "view_count": 1000, "like_count": 50, "comment_count": 4,
+        "metric_scope": "indexed_channel_statistics",
+        "evidence_url": "https://example.org/channel-statistics",
+        "video_format": "other_video",
+    }
+    restricted_short = {**row, "video_id": "abcdefghijz", "view_count": 1_000_000,
+                        "like_count": 100_000, "video_format": "verified_short",
+                        "format_evidence_url": "https://example.org/shorts"}
+    ranked = review_leads([row, restricted_short], today=date(2026, 12, 26))
+    grant = {
+        "video_id": row["video_id"], "rights_decision": "public_domain_visuals",
+        "scope": "silent_internal_remix_preview", "credit": "Example credit",
+        "rights_evidence_url": "https://example.org/rights",
+        "asset_provenance_url": "https://example.org/visual",
+        "local_path": str(silent), "sha256": hashlib.sha256(silent.read_bytes()).hexdigest(),
+    }
+    assert select_silent_preview(ranked, [])["selection"] is None
+    result = select_silent_preview(ranked, [grant])
+    assert result["selection"]["lead"]["video_id"] == row["video_id"]
+    assert result["selection"]["lead_is_verified_short"] is False
+    assert result["selection"]["asset_is_exact_short_edit"] is False
+    assert result["selection"]["credit"] == "Example credit"
+    assert not result["publication_allowed"] and not result["music_authorized"]
+    assert result["rejected"][restricted_short["video_id"]] == "no_unique_independent_grant"
+    for change in (
+        {"sha256": "0" * 64}, {"credit": ""}, {"scope": "public_upload"},
+        {"local_path": str(audible), "sha256": hashlib.sha256(audible.read_bytes()).hexdigest()},
+    ):
+        assert select_silent_preview(ranked, [{**grant, **change}])["selection"] is None
+    # A popular Short plus a local media grant still does not prove the
+    # local visual was actually part of that Short.
+    short_grant = {**grant, "video_id": restricted_short["video_id"]}
+    held = select_silent_preview(ranked, [grant, short_grant])
+    assert held["selection"]["lead"]["video_id"] == row["video_id"]
+    assert held["rejected"][restricted_short["video_id"]] == "short_visual_relationship_unverified"
+    linked_short = {**short_grant, "visual_relationship": "shared_visual_excerpt",
+                    "visual_match_receipt_sha256": "a" * 64}
+    chosen = select_silent_preview(ranked, [grant, linked_short])["selection"]
+    assert chosen["lead"]["video_id"] == restricted_short["video_id"]
+    assert chosen["lead_is_verified_short"] is True
+    assert chosen["asset_is_exact_short_edit"] is False
+    assert chosen["visual_relationship"] == "shared_visual_excerpt"
+    assert chosen["visual_match_receipt_sha256"] == "a" * 64
+    assert select_silent_preview(ranked, [grant, grant])["selection"] is None
+    link = tmp_path / "link.mp4"
+    link.symlink_to(silent)
+    assert select_silent_preview(ranked, [{**grant, "local_path": str(link)}])["selection"] is None
+
+
+def test_review_discovery_rejects_container_references(tmp_path, monkeypatch):
+    import hashlib
+    from app.services import review_discovery
+
+    calls = []
+    def forbidden_probe(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError("a reference format reached ffprobe")
+
+    monkeypatch.setattr(review_discovery.subprocess, "run", forbidden_probe)
+    for payload in (
+        b"#EXTM3U\nhttps://example.org/stream.mp4\n",
+        b"ffconcat version 1.0\nfile /tmp/reference.mp4\n",
+        b"<!doctype html><video src='https://example.org/stream.mp4'>",
+        b"\x1a\x45\xdf\xa3not-a-webm-header",
+    ):
+        path = tmp_path / "not-a-video.mp4"
+        path.write_bytes(payload)
+        assert not review_discovery.inspect_silent_asset(path, hashlib.sha256(payload).hexdigest())
+    assert calls == []
+
+
+def test_review_discovery_rejects_malformed_allowed_container(tmp_path):
+    import hashlib
+    from app.services.review_discovery import inspect_silent_asset
+
+    # ftyp magic alone does not establish a real decodable video.
+    payload = b"\x00\x00\x00\x14ftypisom\x00\x00\x00\x00isom"
+    path = tmp_path / "malformed.mp4"
+    path.write_bytes(payload)
+    assert not inspect_silent_asset(path, hashlib.sha256(payload).hexdigest())
+
+
+def test_review_discovery_index_reader_and_cli(tmp_path, monkeypatch, capsys):
+    from datetime import datetime, timezone
+    import json
+    import sys
+    from app.services.review_discovery import observations_from_public_index, main
+
+    channel = "UC" + "x" * 22
+    url = f"https://digitalcreators.jp/en/channel/en/{channel}/popular-videos/"
+    today = datetime.now(timezone.utc).date().isoformat().replace("-", "/")
+    def row(video_id, visible_views="5,000", data_views="5000"):
+        return f"""
+        <tr><td><a href="/en/channel/en/{channel}/videos/{video_id}/"><img></a></td>
+        <td><a href="/en/channel/en/{channel}/videos/{video_id}/">A &amp; B</a></td>
+        <td>2025/01/01 12:00</td><td>00:00:30</td>
+        <td data-value="{data_views}">{visible_views}</td>
+        <td data-value="50">50</td><td data-value="0">0</td><td>1%</td></tr>"""
+    def page(rows):
+        return f'<h1 class="creatorh1"> Example – Popular Videos </h1><span>Last Updated: {today}</span><table class="video-list-table"><tbody>{rows}</tbody></table>'
+    html = page(row("abcdefghijk") + row("abcdefghijz", "6,000"))
+    proof = {"abcdefghijk":{"video_format":"verified_short","format_evidence_url":"https://example.org/short"}}
+    rows = observations_from_public_index(html, url, trusted_format_proofs=proof)
+    assert len(rows) == 1
+    assert rows[0]["title"] == "A & B" and rows[0]["view_count"] == 5000
+    assert rows[0]["comment_count"] == 0 and rows[0]["video_format"] == "verified_short"
+    no_proof = observations_from_public_index(page(row("abcdefghijk")), url, trusted_format_proofs={})
+    assert no_proof[0]["video_format"] == "unverified"  # 30s does not prove a Short
+    for invalid_url in ("https://example.org" + url.split("digitalcreators.jp")[1], url.replace("popular-videos", "videos")):
+        with pytest.raises(ValueError, match="approved public channel index"):
+            observations_from_public_index(html, invalid_url, trusted_format_proofs=proof)
+    index = tmp_path / "index.html"
+    index.write_text(html, encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"index_pages":[{"path":str(index),"evidence_url":url}],"format_proofs":proof}))
+    grants = tmp_path / "grants.json"
+    grants.write_text("[]")
+    monkeypatch.setattr(sys, "argv", ["review_discovery", "--manifest", str(manifest), "--trusted-grants", str(grants)])
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert len(result["ranked"]["leads"]) == 1
+    assert result["review"]["selection"] is None
+    assert result["review"]["publication_allowed"] is False
