@@ -1,0 +1,22 @@
+{
+  "claim": "Free model prime-intellect/intellect-4:free listed on OpenRouter ($0 prompt / $0 completion pricing): INTELLECT-4 is a 284B-parameter Mixture-of-Experts model (13B active) from Prime Intellect, post-trained from DeepSeek-V4-Flash-Base for long-running agentic work. It is trained as a recursive language model: it acts by writing...",
+  "date": "2026-12-19",
+  "discovered_at": "2026-12-26",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "openrouter-prime-intellect-intellect-4-free",
+  "kind": "model",
+  "name": "Prime Intellect: INTELLECT-4 (free)",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from openrouter on 2026-12-26. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "OPENROUTER_API_KEY",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model_id": "prime-intellect/intellect-4:free",
+    "provider": "openrouter"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "openrouter",
+  "source_url": "https://openrouter.ai/api/v1/models",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}

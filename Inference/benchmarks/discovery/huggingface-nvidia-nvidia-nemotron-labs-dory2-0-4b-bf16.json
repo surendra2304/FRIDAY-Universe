@@ -1,0 +1,22 @@
+{
+  "claim": "New model nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 published on Hugging Face by nvidia (text-generation), 5417 downloads",
+  "date": "2026-12-20",
+  "discovered_at": "2026-12-26",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-nvidia-nvidia-nemotron-labs-dory2-0-4b-bf16",
+  "kind": "model",
+  "name": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-26. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
