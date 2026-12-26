@@ -633,7 +633,7 @@ def verify_against_reference(
     )
 
     def _text(value, max_len, *, allow_blank=False):
-        if type(value) is not str or len(value) > max_len:
+        if type(value) is not str or len(value) > max_len or not value.isascii():
             return None
         if not allow_blank and not value.strip():
             return None
