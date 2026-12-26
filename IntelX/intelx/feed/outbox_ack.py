@@ -87,7 +87,7 @@ class DurableOutbox:
                 if not isinstance(e.get("payload"), dict):
                     raise ValueError("stored event shape invalid")
                 json.dumps(e["payload"], allow_nan=False)
-                if isinstance(e.get("attempts"), bool) or not isinstance(e.get("attempts"), int) or not 0 <= e["attempts"] <= 1000000:
+                if type(e.get("attempts")) is not int or not 0 <= e["attempts"] <= 1000000:
                     raise ValueError("stored event shape invalid")
                 for stamp in (e.get("created_at"),):
                     if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
