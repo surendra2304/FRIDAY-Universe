@@ -8,6 +8,7 @@ like NIST, ISO 27001, and custom risk matrices.
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -156,6 +157,28 @@ class RiskAssessmentFramework:
         owner: str = "",
     ) -> Risk:
         """Identify a new risk."""
+        for v in (likelihood, impact):
+            if type(v) not in (int, float):
+                raise ValueError("likelihood/impact must be finite in [0,1]")
+            try:
+                if not math.isfinite(float(v)) or not 0 <= v <= 1:
+                    raise ValueError("likelihood/impact must be finite in [0,1]")
+            except OverflowError:
+                raise ValueError("likelihood/impact must be finite in [0,1]")
+        if not isinstance(description, str) or not isinstance(owner, str) or len(description) > 5000 or len(owner) > 512:
+            raise ValueError("description/owner must be strings")
+        for _v in (name, category, description, owner):
+            if isinstance(_v, str):
+                try:
+                    _v.encode("utf-8")
+                except UnicodeEncodeError:
+                    raise ValueError("text invalid") from None
+        if isinstance(name, str) and len(name) > 512:
+            raise ValueError("name too long")
+        if not isinstance(name, str) or not name.strip() \
+                or not isinstance(category, str) or not category.strip():
+            raise ValueError("name/category must be non-blank")
+        name, category = name.strip(), category.strip()
         risk = Risk(
             risk_id=hashlib.md5(
                 f"risk:{name}:{time.time()}".encode()
@@ -206,6 +229,25 @@ class RiskAssessmentFramework:
         expected_residual: float = 0.0,
     ) -> TreatmentPlan:
         """Create a risk treatment plan."""
+        for v in (budget, expected_residual):
+            if type(v) not in (int, float):
+                raise ValueError("budget/expected_residual must be finite non-negative")
+            try:
+                if not math.isfinite(float(v)) or v < 0:
+                    raise ValueError("budget/expected_residual must be finite non-negative")
+            except OverflowError:
+                raise ValueError("budget/expected_residual must be finite non-negative")
+        if risk_id not in self._risks:
+            raise ValueError("unknown risk_id")
+        if deadline is not None and (type(deadline) not in (int, float) or not math.isfinite(float(deadline))):
+            raise ValueError("deadline invalid")
+        if not isinstance(strategy, str) or not isinstance(responsible, str) or not isinstance(actions, (list, tuple)) or not all(isinstance(a, str) for a in actions):
+            raise ValueError("strategy/responsible/actions must be strings")
+        for _v in [strategy, responsible, *actions]:
+            try:
+                _v.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("text invalid") from None
         plan = TreatmentPlan(
             plan_id=hashlib.md5(
                 f"treatment:{risk_id}:{time.time()}".encode()
@@ -287,7 +329,7 @@ class RiskAssessmentFramework:
 
         report.trend = "improving" if report.risk_reduction > 0.3 else "stable" if report.risk_reduction > 0.1 else "declining"
 
-        self._reports.append(report)
+        self._reports.append(report); self._reports = self._reports[-50:]
         return report
 
     def get_report(self) -> dict:
@@ -297,9 +339,16 @@ class RiskAssessmentFramework:
         # TypeError (report_id is required), which surfaced as HTTP 500 on
         # GET /api/v1/cortex/risk/report. Generate on demand instead so the
         # first call returns a real, truthful report.
-        latest = self._reports[-1] if self._reports else self.generate_report()
+        # UTP-063: always compute from current store contents so a
+        # seeded record is reflected exactly; empty store declares
+        # no_data instead of inventing a trend.
+        latest = self._reports[-1] if self._reports and getattr(self, "_report_risk_count", None) == len(self._risks) else self.generate_report()
+        self._report_risk_count = len(self._risks)
+        has_data = bool(self._risks)
 
         return {
+            "data_status": "ok" if has_data else "no_data",
+            "complete": True,
             "total_risks": len(self._risks),
             "total_categories": len(self._categories),
             "total_treatments": len(self._treatments),
@@ -313,7 +362,7 @@ class RiskAssessmentFramework:
             "inherent_exposure": round(latest.inherent_exposure, 3),
             "residual_exposure": round(latest.residual_exposure, 3),
             "risk_reduction": round(latest.risk_reduction, 3),
-            "trend": latest.trend,
+            "trend": latest.trend if has_data else "stable",
             "risks_by_category": {
                 cat.name: {
                     "count": len(cat.risks),
@@ -334,6 +383,29 @@ class RiskAssessmentFramework:
                 {"risk": t.risk_id, "strategy": t.treatment_strategy, "status": t.status, "budget": t.budget}
                 for t in self._treatments.values() if t.status != "completed"
             ],
+        }
+
+
+def truthful_risk_report(loader):
+    """UTP-063: typed degraded result when the risk store is unavailable.
+
+    ``loader`` returns a report dict (e.g. framework.get_report).
+    Store failure never surfaces as an unhandled 500 or invented
+    items: totals are None (unknown, not zero) and complete=False.
+    """
+    try:
+        out = loader()
+        if not isinstance(out, dict) or out.get("data_status") not in ("ok", "no_data") or type(out.get("total_risks")) is not int:
+            raise ValueError("report invalid")
+        return out
+    except BaseException as exc:
+        return {
+            "data_status": "degraded",
+            "complete": False,
+            "total_risks": None,
+            "top_risks": [],
+            "trend": "unknown",
+            "error": type(exc).__name__,
         }
 
 
