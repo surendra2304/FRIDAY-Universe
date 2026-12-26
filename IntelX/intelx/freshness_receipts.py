@@ -45,6 +45,9 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 return False
+            _low = v.lower().replace(" ", "").replace("_", "").replace("-", "")
+            if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")):
+                return False
             return True
         if not all(_ok(v) for v in
                    (source, observed_at, revision, attempted_at)):
