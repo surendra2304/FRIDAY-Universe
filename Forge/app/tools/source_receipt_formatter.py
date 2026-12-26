@@ -12,12 +12,21 @@ or huge-integer timestamps are rejected from the start.
 from __future__ import annotations
 
 import math
+import re, unicodedata, urllib.parse as _up
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 ARTIFACT_REVISION = "utp007-source-receipt-formatter/1"
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential","akia")): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _clean(value: Any) -> str:
     return value.strip() if type(value) is str else ""
@@ -76,8 +85,7 @@ def format_source_receipt(receipt: Any) -> dict:
             or any(ch.isspace() for ch in url) or len(url) > 2048 \
             or "@" in parsed.netloc \
             or parsed.query or parsed.fragment or parsed.params \
-            or any(k in (parsed.hostname or "").lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "akia", "xoxp", "xoxb", "ghp_", "github_pat_")) \
-            or any(k in parsed.path.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj", "akia", "xoxp", "xoxb", "ghp_", "github_pat_")) \
+            or _credential_shaped(parsed.hostname or "") or _credential_shaped(parsed.path) \
             or len(parsed.path) > 512 \
             or not _valid_timestamp(timestamp):
         return {"status": "malformed_receipt", "complete": False,
