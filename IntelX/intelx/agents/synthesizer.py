@@ -38,8 +38,8 @@ def _normalize_claim_ids(value):
         return []
     out = []
     for x in value:
-        if isinstance(x, str) and x.strip():
-            c = x.strip()
+        if isinstance(x, str) and x.strip() and x == x.strip():
+            c = x
             try:
                 c.encode("utf-8")
             except UnicodeEncodeError:
