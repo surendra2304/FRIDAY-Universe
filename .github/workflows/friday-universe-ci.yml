@@ -253,6 +253,9 @@ jobs:
       # is per-agent: one shared key across jobs would make the jobs
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
+      - name: Run UTP-112 identity scope tests
+        run: python -m pytest Memora/tests/test_utp112_identity_scope.py -q
+
       - name: Restore testmon data (TASK-REL-111)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
