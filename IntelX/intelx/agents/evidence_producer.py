@@ -90,6 +90,8 @@ def attribute_evidence(record: Mapping[str, Any],
             writer.encode()
         except UnicodeEncodeError:
             return _unknown(evidence_id, "invalid_event_writer")
+        if not writer.isascii():
+            return _unknown(evidence_id, "invalid_event_writer")
     if writer and type(writer) is not str:
         return _unknown(evidence_id, "invalid_event_writer")
     if not writer:
