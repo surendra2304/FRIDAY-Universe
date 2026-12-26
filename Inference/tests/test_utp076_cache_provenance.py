@@ -282,3 +282,26 @@ async def test_padded_cached_finish_reason_is_cleaned_on_hit():
     assert result.cached is True
     assert result.finish_reason == "stop"
     assert len(transport.calls) == 1
+
+
+
+@pytest.mark.asyncio
+async def test_m16_credential_separator_variants_evict_and_model_rejected():
+    for changes in (
+        {"provider": "sk live 12345678"},
+        {"finish_reason": "sk-live-12345678"},
+        {"raw": {"note": "sk_live_12345678"}},
+        {"text": "sk.live.12345678"},
+    ):
+        transport = _Transport()
+        gateway = _gateway(transport)
+        await gateway.complete(_request())
+        _forge_cached(gateway, **changes)
+        result = await gateway.complete(
+            _request(request_id="r2",
+                     template_slots={"symbol": "X", "request_id": "r2"}))
+        assert result.cached is False, changes
+        assert len(transport.calls) == 2, changes
+    gateway = _gateway(_Transport())
+    with pytest.raises(ValueError):
+        await gateway.complete(_request(model="sk-live-12345678"))
