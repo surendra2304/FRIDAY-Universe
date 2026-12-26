@@ -237,3 +237,12 @@ def test_m16_max_configured_limit_callable():
         [{"text": "x" * 1000000, "source": "src-a"}],
         configured_limit=200000)
     assert r["status"] == "limited" and r["prompt"] is None
+
+
+def test_m16_homoglyph_secret_auth_key_never_echoed():
+    import json as _json
+    for bad in ("s\u0435cret-1", "auth-1", "key-1"):
+        for row in ({"text": bad, "source": "src-a"}, {"text": "alpha", "source": bad}, {"text": "alpha", "source": "https://example.com/" + bad}):
+            result = build_synthesis_prompt([row], configured_limit=5000)
+            assert result["status"] == "limited", row
+            assert bad not in _json.dumps(result), row
