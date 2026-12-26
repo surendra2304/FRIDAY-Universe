@@ -69,3 +69,11 @@ def test_m16_exact_case_mapping():
     class Hostile(dict):
         pass
     assert run_battery([Hostile(id="a", kind="valid", input="hi", expected="HI")])["results"][0]["status"] == "failed_invalid"
+
+
+def test_m16_credential_case_never_passes():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123"):
+        result = run_battery([{"id": bad, "kind": "valid", "input": "ok", "expected": "OK"}])
+        assert result["results"][0]["status"] == "failed_invalid", bad
+        assert bad not in _json.dumps(result), bad
