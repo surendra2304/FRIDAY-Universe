@@ -97,3 +97,12 @@ def test_m16_adapt_requires_inspect_and_nonempty_artifact():
 
 def test_m16_credential_id_not_permitted():
     assert adapt_utility({**OWNED, "utility_id": "token-abc"}, artifact_text=ARTIFACT)["adapted"] is False
+
+
+def test_m16_credential_utility_never_permitted():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123"):
+        card = {"utility_id": bad, "inspect_authorized": True, "owned": True, "adapt_authorized": True, "license": "MIT", "reference_only": False, "inputs": ["x"], "capabilities": ["y"], "relevance": 0.5}
+        result = inspect_utility(card)
+        assert result["adapt_permitted"] is False, bad
+        assert bad not in _json.dumps(result), bad
