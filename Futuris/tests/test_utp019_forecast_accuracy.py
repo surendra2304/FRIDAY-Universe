@@ -194,3 +194,11 @@ def test_float_outcome_never_measured():
         assert report["status"] == "insufficient_evidence"
         assert report["invalid_count"] == 1
         assert report["sample_count"] == 0
+
+
+def test_m16_credential_separator_variants_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x", "\u0301\u0302"):
+        result = score_holdout([], holdout_version=bad)
+        assert result["holdout_version"] is None, bad
+        assert bad not in _json.dumps(result), bad
