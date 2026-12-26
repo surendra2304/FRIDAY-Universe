@@ -19,6 +19,7 @@ is not accepted as a permitted-writer collection by its keys.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Collection, Iterable, Mapping
 
 _MAX_ID_LEN = 256
@@ -39,6 +40,21 @@ _MISSING = object()
 _HOSTILE = object()
 
 
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+
+def _credential_shaped(value):
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    if _SECRET_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _SECRET_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+
+
 def _unknown(evidence_id, reason):
     return {"evidence_id": evidence_id, "producer": "unknown",
             "status": "unknown", "verified": False, "reason": reason,
@@ -49,7 +65,7 @@ def _safe_get(mapping, key):
     """mapping.get that never raises; _HOSTILE on any failure."""
     try:
         return mapping.get(key)
-    except Exception:
+    except BaseException:
         return _HOSTILE
 
 
@@ -80,7 +96,9 @@ def _clean_name(value):
         return None
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in cleaned):
         return None
-    if _SECRET_RE.search(cleaned):
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in cleaned):
+        return None
+    if _credential_shaped(cleaned):
         return None
     return cleaned
 
