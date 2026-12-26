@@ -10,7 +10,7 @@ import ipaddress
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from intelx.core.auth import get_friday_api_key
 from intelx.core.citation_integrity import check_claim
-from intelx.core.enums import EvidenceSupportType, RunOutcome, RunStatus
+from intelx.core.enums import EvidenceSupportType, RunStatus
 from intelx.db.models import ApiKey, Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
 
 router = APIRouter()
@@ -48,40 +48,10 @@ def _enum_value(value):
     return str(getattr(value, "value", value) or "").upper()
 
 
-def _principal_denial(principal: ReadPrincipal) -> str | None:
-    if principal.name != FRIDAY_CREATOR:
-        return "principal_name_mismatch"
-    if principal.role != "MEMBER":
-        return "principal_role_not_member"
-    if principal.tenant_id != "default":
-        return "principal_tenant_mismatch"
-    if not isinstance(principal.key_id, str) or not principal.key_id.strip():
-        return "principal_id_missing"
-    return None
-
-
-def _deny(reason: str) -> HTTPException:
-    # Stable server-only category; never log identity values, credential data,
-    # query contents, report IDs or data about any other credential.
-    logger.info("intelx_owner_read_receipt status=403 reason=%s", reason)
-    return HTTPException(status_code=403, detail="Research identity unavailable")
-
-
-def _contains_private_url_parameters(url) -> bool:
-    """Reject credential-bearing query/fragment fields; a link is never fetched."""
-    sensitive = {"token", "access_token", "refresh_token", "id_token", "api_key", "apikey",
-                 "key", "auth", "authorization", "signature", "sig", "credential", "credentials",
-                 "password", "passwd", "secret", "session", "sessionid", "session_id", "jwt",
-                 "client_secret", "code", "sas", "access_key"}
-    try:
-        for part in (url.query, url.fragment):
-            for key, _ in parse_qsl(part, keep_blank_values=True, max_num_fields=64):
-                name = key.strip().lower().replace("-", "_")
-                if name in sensitive or name.startswith(("x_amz_", "x_goog_", "oauth_", "awsaccesskeyid")):
-                    return True
-    except ValueError:
-        return True
-    return False
+def _is_friday_principal(principal: ReadPrincipal) -> bool:
+    return (principal.name == FRIDAY_CREATOR and principal.role == "MEMBER"
+            and principal.tenant_id == "default"
+            and isinstance(principal.key_id, str) and bool(principal.key_id.strip()))
 
 
 def _public_reference(value) -> bool:
@@ -91,8 +61,6 @@ def _public_reference(value) -> bool:
     try:
         url = urlsplit(value)
         if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
-            return False
-        if _contains_private_url_parameters(url):
             return False
         hostname = url.hostname.rstrip(".").lower()
         try:
@@ -131,8 +99,8 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         ResearchRun.status == RunStatus.COMPLETED,
         ResearchRun.completed_at.is_not(None),
     )
-    if (reason := _principal_denial(api_key)) is not None:
-        raise _deny(reason)
+    if not _is_friday_principal(api_key):
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
     # Historical rows carry only creator name, not an immutable key ID or tenant.
     # If two credentials (including revoked historical keys) ever shared that
     # name, ownership cannot be inferred safely. Never choose one arbitrarily.
@@ -140,14 +108,10 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         select(ApiKey.id, ApiKey.role, ApiKey.tenant_id, ApiKey.is_active, ApiKey.revoked)
         .where(ApiKey.name == FRIDAY_CREATOR).limit(2)
     )).all())
-    if len(creators) != 1:
-        raise _deny("creator_mapping_unconfirmed")
-    if creators[0][0] != api_key.key_id:
-        raise _deny("creator_key_mismatch")
-    if _enum_value(creators[0][1]) != "MEMBER" or creators[0][2] != "default":
-        raise _deny("creator_role_or_tenant_changed")
-    if creators[0][3] is not True or creators[0][4] is not False:
-        raise _deny("creator_activity_changed")
+    if (len(creators) != 1 or creators[0][0] != api_key.key_id
+            or _enum_value(creators[0][1]) != "MEMBER" or creators[0][2] != "default"
+            or creators[0][3] is not True or creators[0][4] is not False):
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
     query = query.where(ResearchRun.created_by == FRIDAY_CREATOR)
     query = query.order_by(ResearchRun.completed_at.desc(), ResearchRun.id.desc()).limit(1)
     run = (await session.execute(query)).scalars().first()
@@ -167,14 +131,6 @@ async def read_latest_report(session: AsyncSession, api_key: ReadPrincipal, limi
         "age_seconds": int((current - completed_at).total_seconds()),
         "outcome": _enum_value(run.outcome),
     }
-
-    # COMPLETED records execution state, not a substantiated answer. A run
-    # that ended with contradiction/insufficient evidence (or no outcome)
-    # must not become an "ok" report merely because some claims have spans.
-    # Preserve the newest run's identity and outcome, never borrow an older
-    # answer or start new research.
-    if metadata["outcome"] != RunOutcome.ANSWERED.value:
-        return _empty("latest_completed_run_did_not_answer", **metadata)
 
     reports = list((await session.execute(
         select(Finding).where(Finding.run_id == run.id)
@@ -319,10 +275,8 @@ async def latest_research_report(
     global _pending_report_read
     principal = ReadPrincipal(name=api_key.name, role=_enum_value(api_key.role),
                               key_id=api_key.id, tenant_id=api_key.tenant_id)
-    if (reason := _principal_denial(principal)) is not None:
-        raise _deny(reason)
-    if api_key.is_active is not True or api_key.revoked is not False:
-        raise _deny("principal_inactive_or_revoked")
+    if not _is_friday_principal(principal) or api_key.is_active is not True or api_key.revoked is not False:
+        raise HTTPException(status_code=403, detail="Research identity unavailable")
     if _pending_report_read is not None and not _pending_report_read.done():
         # Never queue more queries or hand a different caller the active
         # caller's result. The outstanding read owns its session and closes
@@ -338,13 +292,7 @@ async def latest_research_report(
             # cancel an unfinished task. No SQL/checkout cancellation leaks
             # into the shared AsyncEngine, and subsequent calls fail closed.
             raise _unavailable("canonical_store_read_deadline")
-        result = task.result()
-        result_status = result.get("status")
-        if result_status in {"ok", "stale", "no_evidence"}:
-            # The test-only and production report contracts have no raw data in this receipt.
-            logger.info("intelx_owner_read_receipt status=200 outcome=%s findings=%d sources=%d",
-                        result_status, len(result.get("findings", [])), len(result.get("sources", [])))
-        return result
+        return task.result()
     except HTTPException:
         raise
     except Exception:

@@ -1,0 +1,71 @@
+name: IntelX exact post-auth scope diagnostics review
+on:
+  push:
+    branches: [dot/intelx-post-auth-scope-diagnostics-20261226]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Derive exact live route preimage overlay, preserve guard and auth
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,hashlib,json,zipfile
+          root=pathlib.Path('IntelX')
+          expected={'intelx/api/latest_research.py':'bd18e11acecefb8f03916019478fdcf262b50e77','intelx/core/auth.py':'64ff00f06275d9f10357f8665c4b9569f1a04e2e','intelx/core/citation_integrity.py':'f0ec635bdf3755ff6a64371773f59ae855872d79','intelx/core/enums.py':'e1b2f0e386519168c7a0014dc93329896ee72174','intelx/db/models.py':'86173acf8fabf1e389997c7c68e2a281d7a4641b','intelx/db/session.py':'87d4565891006a8026467ba9bff5c7f92c31933d','requirements.txt':'21284f1c911c2f5da2c2aa05e76b360060bac802','pyproject.toml':'91613ba8dacd113b6a288d50f30da15642710e9d'}
+          def blob(b):return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          for path,h in expected.items():assert blob((root/path).read_bytes())==h,path
+          f='intelx/api/latest_research.py';p=root/f;b=p.read_bytes();s=b.decode()
+          old='    if not _is_friday_principal(principal) or api_key.is_active is not True or api_key.revoked is not False:\n        raise HTTPException(status_code=403, detail="Research identity unavailable")'
+          patch='''    if not _is_friday_principal(principal) or api_key.is_active is not True or api_key.revoked is not False:
+                  # Never log identity, credential, tenant, or request values.
+                  # The exact pre-existing guard remains the only decision.
+                  if principal.name != FRIDAY_CREATOR:
+                      reason = "principal_name_mismatch"
+                  elif principal.role != "MEMBER":
+                      reason = "principal_role_mismatch"
+                  elif principal.tenant_id != "default":
+                      reason = "principal_tenant_mismatch"
+                  elif not isinstance(principal.key_id, str) or not principal.key_id.strip():
+                      reason = "principal_key_id_missing"
+                  elif api_key.is_active is not True:
+                      reason = "principal_inactive"
+                  elif api_key.revoked is not False:
+                      reason = "principal_revoked_or_unknown"
+                  else:
+                      reason = "principal_scope_unclassified"
+                  logger.warning("latest research post-auth scope denied: %s", reason)
+                  raise HTTPException(status_code=403, detail="Research identity unavailable")'''
+          assert s.count(old)==1
+          s=s.replace(old,patch);p.write_text(s)
+          a=p.read_bytes()
+          manifest={'scope':'review-only; no DB, auth, production action','exact_live_preimages':expected,'forward':{f:{'git_blob':blob(a),'sha256':hashlib.sha256(a).hexdigest()}},'rollback':{f:blob(b)}}
+          with zipfile.ZipFile('intelx-guard-diagnostics-review.zip','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('forward/'+f,a);z.writestr('rollback/'+f,b);z.writestr('manifest.json',json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          PY
+      - name: Install inert native dependencies
+        working-directory: IntelX
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check fastapi pydantic-settings 'sqlalchemy[asyncio]' oracledb aiosqlite httpx pytest pytest-asyncio
+      - name: Actual mounted FastAPI post-auth guard, no database or network
+        working-directory: IntelX
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$PWD/.venv-proof/bin/python" -m pytest --noconftest -p no:cacheprovider -o addopts='' -q tests/test_post_auth_scope_diagnostics.py
+      - name: Preserve exact single-file forward and rollback
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: intelx-guard-diagnostics-review
+          path: intelx-guard-diagnostics-review.zip
+          retention-days: 7
