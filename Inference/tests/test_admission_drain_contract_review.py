@@ -4,6 +4,19 @@ import unittest
 from app.middleware.drain_admission import DrainAdmissionGate
 
 
+
+def _set(gate, closed):
+    """Internal test helper: each request binds a freshly observed view."""
+    before = gate.snapshot()
+    transition = gate.compare_and_set_admission(
+        expected_instance=before.process_instance,
+        expected_generation=before.generation,
+        closed=closed,
+    )
+    assert transition.reason in ("applied", "unchanged")
+    return transition.snapshot
+
+
 async def receive():
     return {"type": "http.disconnect"}
 
@@ -34,7 +47,7 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(gate({"type": "http"}, receive, sender(events)))
         try:
             await asyncio.wait_for(headers.wait(), 1)
-            closed = gate.close_admission()
+            closed = _set(gate, True)
             self.assertEqual(closed.active_http, 1)
             self.assertFalse(closed.asgi_quiescent)
             rejected = []
@@ -69,7 +82,7 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gate.snapshot().active_http, 0)
         task = asyncio.create_task(gate({"type": "http"}, receive, sender([])))
         await asyncio.wait_for(entered.wait(), 1)
-        self.assertEqual(gate.close_admission().active_http, 1)
+        self.assertEqual(_set(gate, True).active_http, 1)
         task.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await task
@@ -85,7 +98,7 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(gate({"type": "websocket"}, receive, sender([])))
         try:
             await asyncio.wait_for(started.wait(), 1)
-            self.assertEqual(gate.close_admission().active_websocket, 1)
+            self.assertEqual(_set(gate, True).active_websocket, 1)
             rejected = []
             await gate({"type": "websocket"}, receive, sender(rejected))
             self.assertEqual(rejected, [{"type": "websocket.close", "code": 1013}])
@@ -101,10 +114,10 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
             calls.append(scope["type"])
         gate = DrainAdmissionGate(app)
         self.assertFalse(gate.snapshot().asgi_quiescent)
-        closed = gate.close_admission()
-        self.assertEqual(closed.generation, gate.close_admission().generation)
+        closed = _set(gate, True)
+        self.assertEqual(closed.generation, _set(gate, True).generation)
         self.assertTrue(closed.asgi_quiescent)
-        reopened = gate.reopen_admission()
+        reopened = _set(gate, False)
         self.assertGreater(reopened.generation, closed.generation)
         self.assertFalse(reopened.asgi_quiescent)
         await gate({"type": "http"}, receive, sender([]))
@@ -120,7 +133,7 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
         gate = DrainAdmissionGate(app)
         await gate({"type": "http"}, receive, sender([]))
         try:
-            snapshot = gate.close_admission()
+            snapshot = _set(gate, True)
             self.assertTrue(snapshot.asgi_quiescent)
             self.assertFalse(tasks[0].done())
             self.assertFalse(snapshot.restart_authorized)
@@ -134,7 +147,7 @@ class DrainContract(unittest.IsolatedAsyncioTestCase):
         async def app(scope, receive, send):
             calls.append(scope["type"])
         gate = DrainAdmissionGate(app)
-        gate.close_admission()
+        _set(gate, True)
         await gate({"type": "lifespan"}, receive, sender([]))
         self.assertEqual(calls, ["lifespan"])
         self.assertTrue(gate.snapshot().asgi_quiescent)

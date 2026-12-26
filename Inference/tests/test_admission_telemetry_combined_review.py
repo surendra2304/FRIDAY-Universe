@@ -15,6 +15,19 @@ from app.observability import prometheus
 from app.utils.memory_guard import MemoryGuard
 
 
+
+def _set(gate, closed):
+    """Internal test helper: each request binds a freshly observed view."""
+    before = gate.snapshot()
+    transition = gate.compare_and_set_admission(
+        expected_instance=before.process_instance,
+        expected_generation=before.generation,
+        closed=closed,
+    )
+    assert transition.reason in ("applied", "unchanged")
+    return transition.snapshot
+
+
 def scope():
     return {"type":"http","asgi":{"version":"3.0","spec_version":"2.4"},
             "http_version":"1.1","method":"GET","scheme":"http","path":"/work",
@@ -70,7 +83,7 @@ async def test_integrated_drain_and_telemetry_remain_distinct_and_fail_closed(mo
         assert "inference_active_requests 0\n" in metrics
         assert "inference_active_trading_consult_requests 0\n" in metrics
         assert "inference_active_guarded_http_requests 1\n" in metrics
-        snap=gate.close_admission()
+        snap=_set(gate, True)
         assert snap.active_http==1 and not snap.asgi_quiescent
         refused=[]
         async def refused_send(event):

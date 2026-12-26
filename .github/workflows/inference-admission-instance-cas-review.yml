@@ -1,0 +1,36 @@
+name: Inference unmounted admission generation and instance CAS review
+on:
+  push:
+    branches: [dot/inference-admission-instance-cas-review-20261226]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify only the unmounted gate and its review tests changed
+        run: |
+          set -euo pipefail
+          diff -u <(printf '%s\n' '.github/workflows/inference-admission-instance-cas-review.yml' 'Inference/app/middleware/drain_admission.py' 'Inference/tests/test_admission_drain_contract_review.py' 'Inference/tests/test_admission_instance_cas_review.py' 'Inference/tests/test_admission_telemetry_combined_review.py') <(git diff --name-only 05a6c0a0e90355880bee31d3f6c6cf233ab9a134 HEAD | sort)
+          test "$(git rev-parse 05a6c0a0e90355880bee31d3f6c6cf233ab9a134:Inference/app/middleware/drain_admission.py)" = bfe6bec4bdeb84378593befab7464a866f324650
+          for file in Inference/app/main.py Inference/app/core/security.py Inference/app/utils/detached_work.py; do
+            test "$(git rev-parse HEAD:$file)" = "$(git rev-parse 05a6c0a0e90355880bee31d3f6c6cf233ab9a134:$file)"
+          done
+          if grep -qE 'drain_admission|compare_and_set_admission' Inference/app/main.py; then exit 1; fi
+      - name: Install isolated native fixtures
+        working-directory: Inference
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Native stale rollback, instance, race, detached and ASGI regressions
+        working-directory: Inference
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_admission_instance_cas_review.py tests/test_admission_drain_contract_review.py tests/test_admission_telemetry_combined_review.py
