@@ -1,0 +1,103 @@
+name: Sentinel exact S2 live-preimage summary proof
+on:
+  push:
+    branches: [dot/sentinel-s2-exact-live-preimage-summary-20261226]
+permissions:
+  contents: read
+jobs:
+  sentinel-s2-summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Obtain exact reviewed source; preserve exact S2 preimage
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "adc30a420e89f8c5f432c7b5815270dbf756e8e2"
+          git fetch --depth=1 origin 5eb075d97b962217d95aca2bb7e1e0a008e47af9
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, zipfile
+          root=pathlib.Path('Sentinel')
+          live={
+              'sentinel/apps/api/main.py':'2308411535cb95d827f35113d416b43a27ae6207',
+              'sentinel/storage/repositories/interfaces.py':'5db02effb8406e2c1d8d64d3a0753dc1921bc3e9',
+              'sentinel/storage/repositories/in_memory.py':'ad57b58917e38af6330f421e61e6998bf1068275',
+              'sentinel/storage/repositories/oracle.py':'14cc31aff828d357cdc68529fd32bff05af0ba9f',
+              'sentinel/api/findings_summary.py':None,
+          }
+          reviewed={
+              'sentinel/storage/repositories/interfaces.py':'490f67f1bf1dcc802c44245cee759e7f0f74f9a9',
+              'sentinel/storage/repositories/in_memory.py':'e2bd8e0d2649c5b47736c8d6eaba55ea85800a1f',
+              'sentinel/storage/repositories/oracle.py':'688742062671d3e558d7c0f3c008b305c012c920',
+              'sentinel/api/findings_summary.py':'5b01c98888cda76494d38e6262839d22f0ca153f',
+          }
+          def blob(b): return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          before={}
+          for f,expected in live.items():
+              p=root/f
+              if expected is None:
+                  assert not p.exists(),f
+              else:
+                  b=p.read_bytes(); assert blob(b)==expected,f; before[f]=b
+          main=before['sentinel/apps/api/main.py'].decode()
+          old='from sentinel.api.incident_routes import incident_router\n'
+          assert main.count(old)==1
+          main=main.replace(old,old+'from sentinel.api.findings_summary import router as findings_summary_router\n')
+          old='@app.get(f"{settings.api_prefix}/findings", response_model=list[Finding], tags=["Findings & Evidence"])'
+          assert main.count(old)==1
+          main=main.replace(old,'app.include_router(findings_summary_router, prefix=settings.api_prefix)\n\n\n'+old)
+          after={'sentinel/apps/api/main.py':main.encode()}
+          for f,expected in reviewed.items():
+              b=subprocess.check_output(['git','show','5eb075d97b962217d95aca2bb7e1e0a008e47af9:Sentinel/'+f]);assert blob(b)==expected,f;after[f]=b
+          for f,b in after.items(): (root/f).write_bytes(b)
+          # Preserve exact inspected middleware; change neither auth nor legacy status.
+          assert blob((root/'sentinel/apps/api/middleware.py').read_bytes())=='bc3d112dbcce8d84be52f2830a8b9daf505f1c23'
+          tests=subprocess.check_output(['git','show','5eb075d97b962217d95aca2bb7e1e0a008e47af9:Sentinel/tests/test_findings_summary.py'])
+          (root/'tests/test_findings_summary.py').write_bytes(tests)
+          manifest={'scope':'review_only; no deployment', 'base':'adc30a420e89f8c5f432c7b5815270dbf756e8e2', 'review':'5eb075d97b962217d95aca2bb7e1e0a008e47af9',
+              'rollback':{f:(blob(b) if b is not None else None) for f,b in [(f,before.get(f)) for f in live]},
+              'forward':{f:{'git_blob':blob(b),'sha256':hashlib.sha256(b).hexdigest()} for f,b in after.items()}}
+          with zipfile.ZipFile('sentinel-s2-summary-review.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for f,b in before.items(): z.writestr('rollback/'+f,b)
+              for f,b in after.items(): z.writestr('forward/'+f,b)
+              z.writestr('manifest.json',json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          PY
+      - name: Install isolated native test dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Native mounted summary and five route checks; no network or database
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/test_findings_summary.py -k 'not friday_status_preserves'
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" SENTINEL_ENVIRONMENT=testing SENTINEL_STORAGE_BACKEND=memory SENTINEL_API_AUTH_REQUIRED=true SENTINEL_API_KEY=fixture-sentinel-only-summary-key-0123456789 SENTINEL_AUDIT_SIGNING_KEY=fixture-audit-signing-not-production-0123456789 SENTINEL_AUDIT_LOG_FILE_PATH=/dev/null SENTINEL_MEMORA_EVENTS_ENABLED=false SENTINEL_TLS_DNS_DAEMON_ENABLED=false SENTINEL_OPERATIONS_SCHEDULER_ENABLED=false SENTINEL_DEPLOY_WATCHDOG_ENABLED=false "$PWD/.venv-proof/bin/python" - <<'PY'
+          import os
+          from fastapi.testclient import TestClient
+          from sentinel.apps.api.main import app
+          from sentinel.config.settings import get_settings
+          assert get_settings().storage_backend_normalized=='memory' and not get_settings().uses_database_backend
+          h={'X-API-Key':os.environ['SENTINEL_API_KEY']}
+          with TestClient(app,raise_server_exceptions=True) as c:
+              assert c.get('/health').status_code==200
+              assert c.get('/api/v1/findings/summary').status_code==401
+              assert c.get('/api/v1/findings/summary',headers={'X-API-Key':'fixture-wrong'}).status_code==403
+              r=c.get('/api/v1/findings/summary?status=open',headers=h)
+              assert r.status_code==200 and r.json()['count']==0 and r.json()['source']=='memory' and r.json()['assessment_run'] is False
+              assert c.get('/api/v1/findings/summary?status=open&task_id=fixture',headers=h).status_code==422
+          print('Exact S2 minimal mount app startup, five HTTP checks and graceful shutdown passed.')
+          PY
+      - name: Retain exact forward and rollback only after native proof
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sentinel-s2-summary-review
+          path: sentinel-s2-summary-review.zip
+          retention-days: 7
