@@ -15,6 +15,9 @@ def _clean(v):
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in v):
         return None
+    _low = v.lower().replace(" ", "").replace("_", "").replace("-", "")
+    if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb")):
+        return None
     return v
 
 class IdentityScopedFeed:
