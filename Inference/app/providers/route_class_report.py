@@ -48,7 +48,13 @@ def route_class_report(
         folded = "".join(c for c in unicodedata.normalize("NFKD", folded)
                          if not unicodedata.category(c).startswith("M"))
         lower = folded.lower()
+        if re.fullmatch(r"(?:secretary(?:[-_ ]?\d+)?|(?:password|api[-_ ]?key|access[-_ ]?token)[-_ ]?\d+)", lower):
+            return value
         compact = re.sub(r"[^a-z0-9]+", "", lower)
+        if re.fullmatch(r"(?:secret|token|auth|key|pwd|credential)\d+", compact):
+            return None
+        if any(word in compact for word in ("secret", "credential")):
+            return None
         if re.search(r"(?:^|[^a-z0-9])(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", lower):
             return None
         if re.fullmatch(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
@@ -58,7 +64,7 @@ def route_class_report(
                 "password", "passwd", "privatekey", "secretkey",
                 "clientsecret", "authorization")):
             return None
-        if re.fullmatch(r"[A-Za-z0-9_-]{32,}", folded):
+        if re.fullmatch(r"[A-Za-z0-9_-]{24,}", folded):
             return None
         return value
     if mandatory_hops is None or isinstance(mandatory_hops, (str, bytes, Mapping)):
