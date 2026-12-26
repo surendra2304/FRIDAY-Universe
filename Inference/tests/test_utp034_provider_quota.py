@@ -115,3 +115,10 @@ def test_m16_model_case_same_bucket(tmp_path):
         ledger.record(provider="provider-a", model="Fixture", outcome="success", ts=NOW)
     adm = ledger.admission(provider="provider-a", model="fixture", now=NOW)
     assert adm["allowed"] is False
+
+
+def test_m16_key_fingerprint_bad_input_none():
+    from app.providers.quota_ledger import key_fingerprint
+
+    assert key_fingerprint(["key"]) is None
+    assert key_fingerprint(" key ") is None
