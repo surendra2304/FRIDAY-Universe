@@ -183,13 +183,11 @@ class MemoryStore:
 
     def _load(self) -> None:
         try:
-            state = self._file.read(default=None)
+            state = self._file.read(default={"memories": [], "events": []})
         except Exception as exc:
             raise StorageUnavailableError(
                 f"memory store reload failed: {exc}"
             ) from exc
-        if state is None:
-            return
         try:
             if type(state) is not dict or type(state.get("memories")) is not list or type(state.get("events")) is not list:
                 raise ValueError("store state shape invalid")
