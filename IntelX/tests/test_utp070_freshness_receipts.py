@@ -314,3 +314,12 @@ def test_m16_write_colon_revision_rejected():
     with pytest.raises(ValueError):
         store.write(source="source-a", observed_at="2026-12-24t11:00:00+00:00",
                     revision="rev:2", attempted_at="2026-12-24t11:01:00+00:00")
+
+
+def test_m16_uppercase_timestamp_accepted():
+    from intelx.freshness_receipts import FreshnessStore
+
+    store = FreshnessStore()
+    result = store.write(source="source-a", observed_at="2026-12-24T11:00:00+00:00",
+                         revision="rev-1", attempted_at="2026-12-24T11:01:00+00:00")
+    assert result["status"] == "persisted"
