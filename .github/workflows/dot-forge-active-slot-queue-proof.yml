@@ -12,14 +12,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Patch exactly reviewed Forge producer overlay in CI checkout only
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^^)" = "e70778adac969d01b703149612a84f85e3f29315"
+          test "$(git rev-parse HEAD^^^)" = "e70778adac969d01b703149612a84f85e3f29315"
           test "$(git hash-object Forge/app/api/tasks.py)" = "4a7ed569ecbf9671cb9ef7725cf73eaf3246e61e"
           test "$(git hash-object Forge/app/api/provider_stamp.py)" = "30797d02a08f26b9dd706e4933bdbcd2d2dc6973"
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from test_live_preimage_stored_summary import mounted, row, KEY, FRIDAY_KEY, SECRET
+from Forge.tests.test_live_preimage_stored_summary import mounted, row, KEY, FRIDAY_KEY, SECRET
 from app.memory.models import TaskState
 
 spec=importlib.util.spec_from_file_location("review_exact_friday_reader",Path(__file__).parent/".review_exact_friday_reader.py")
