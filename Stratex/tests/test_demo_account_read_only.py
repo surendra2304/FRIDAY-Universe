@@ -30,6 +30,7 @@ class Tests(unittest.TestCase):
   try:result=read_demo_account(**opts)
   except DemoReadUnavailable as exc:
    self.last_error=(exc.reason,exc.http_status)
+   self.last_scope=exc.scope_evidence
    return None,calls
   return result,calls
  def test_exact_get_and_attestation(self):
@@ -90,3 +91,21 @@ class Tests(unittest.TestCase):
   result,_=self.run_read(connection_factory=lambda *a,**k:Connection())
   self.assertIsNone(result);self.assertEqual(calls,[True])
   self.assertEqual(self.last_error,("DEMO_TRANSPORT_TIMEOUT",200))
+
+ def test_scope_diagnostics_no_raw_account_payload(self):
+  scenarios=[
+   ({**ACCOUNT,"multiAssetsMargin":True},"MULTI_ASSET_MODE","USD_MULTI_ASSET_VALUATION_DOCUMENTED"),
+   ({**ACCOUNT,"positions":[{"symbol":"BTCUSDT","positionSide":"LONG","positionAmt":"1"}]},"ONE_WAY_ROW_SCOPE_UNVERIFIED","USDT_SINGLE_ASSET_WALLET_SCHEMA"),
+   ({**ACCOUNT,"positions":[]},"ONE_WAY_ROW_SCOPE_UNVERIFIED","USDT_SINGLE_ASSET_WALLET_SCHEMA"),
+   ({**ACCOUNT,"assets":[{"asset":"USDT","walletBalance":"100"},{"asset":"BNB","walletBalance":"1"}]},"NON_USDT_WALLET_NONZERO","UNVERIFIED"),
+   ({**ACCOUNT,"totalWalletBalance":"999"},"WALLET_TOTAL_UNVERIFIED","UNVERIFIED"),
+  ]
+  for payload,reason,currency in scenarios:
+   result,calls=self.run_read(payload)
+   self.assertIsNone(result);self.assertEqual(len(calls),1)
+   self.assertEqual(self.last_error,("DEMO_ACCOUNT_SCOPE_UNVERIFIED",200))
+   self.assertIn(reason,self.last_scope["reason_codes"])
+   self.assertEqual(self.last_scope["currency_schema"],currency)
+   self.assertFalse(self.last_scope["wallet_amount_provided"])
+   self.assertFalse(self.last_scope["equity_amount_provided"])
+   self.assertNotIn("BTCUSDT",json.dumps(self.last_scope))
