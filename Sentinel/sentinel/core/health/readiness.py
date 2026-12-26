@@ -24,7 +24,7 @@ _SIMULATED_ORIGINS = frozenset({"simulated", "synthetic", "simulated_demo_datase
 _SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 
 def _clean_name(name):
-    if type(name) is not str:
+    if type(name) is not str or len(name) > 512:
         return None
     if name != name.strip() or name != name.lower():
         return None
