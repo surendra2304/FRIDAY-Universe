@@ -63,10 +63,26 @@ def _credential_shaped(value: str) -> bool:
     if _CREDENTIAL_RE.search(folded):
         return True
     import urllib.parse
-    decoded = urllib.parse.unquote(folded)
-    if decoded != folded and _CREDENTIAL_RE.search(decoded):
-        return True
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+        if _CREDENTIAL_RE.search(decoded):
+            return True
     skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    # Credential label variants as whole ids/input/output:
+    # secret-1/token-1/auth-1/key-1/credential-1/privatekey-1,
+    # s.e.c.r.e.t-1, %73ecret-1/%2573ecret-1, akia123/aiza123.
+    if re.fullmatch(
+            r"(?:secret|token|auth|key|credential|credentials|"
+            r"privatekey|accesstoken|authtoken|clientsecret|"
+            r"signingkey|sessiontoken|refreshtoken|password|passwd|"
+            r"apikey|bearer)\d*", skeleton):
+        return True
+    if re.fullmatch(r"(?:akia|aiza)[0-9a-z]*", skeleton):
+        return True
     return any(marker in skeleton for marker in (
         "sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr",
         "githubpat", "apikey", "password", "passwd", "accesstoken",

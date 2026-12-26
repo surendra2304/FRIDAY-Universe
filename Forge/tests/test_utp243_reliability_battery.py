@@ -192,3 +192,19 @@ def test_m16_combining_only_identity_refused():
     result = run_battery(cases)
     assert result["status"] == "failed"
     assert result["results"][0]["case_id"] != "\u0301\u0302"
+
+
+def test_x12_credential_label_variants_refused_never_echoed():
+    bad = ("secret-1", "token-1", "auth-1", "key-1", "credential-1",
+           "privatekey-1", "s.e.c.r.e.t-1", "%73ecret-1",
+           "%2573ecret-1", "akia123", "aiza123")
+    for value in bad:
+        for field in ("id", "input", "expected"):
+            case = {"id": "c1", "kind": "valid", "input": "a",
+                    "expected": "A"}
+            case[field] = value
+            result = run_battery([case] + CASES[1:])
+            assert result["status"] == "failed", (field, value)
+            assert value not in repr(result), (field, value)
+    benign = [dict(CASES[0], id="secretary-1")] + CASES[1:]
+    assert run_battery(benign)["status"] == "passed"

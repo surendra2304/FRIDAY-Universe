@@ -54,9 +54,10 @@ granted or needed (`artifact_permission: unchanged`).
 
 ## Tests and CI wiring
 
-- `Forge/tests/test_utp243_reliability_battery.py`: 13 tests
-  (7 carried + 6 regressions), 13/13 direct locally; the exact old
-  head scores 7/13 on the same suite.
+- `Forge/tests/test_utp243_reliability_battery.py`: 16 tests
+  (15 present at PR #5023 head d45e6e56, correcting the stale
+  13 claimed, + 1 Muse X12 regression), direct locally; fresh CI
+  on the replacement PR is the merge gate.
 - `docs/collaboration/UTP-243-PROBE.py`: adversarial probe, 10/10.
 - Standalone unfiltered UTP-243 line added to the test-forge tier-1
   step in `.github/workflows/friday-universe-ci.yml` (main workflow
@@ -66,3 +67,14 @@ granted or needed (`artifact_permission: unchanged`).
 Five states: implemented YES / tested PARTIAL / merged NO /
 deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR. — Muse 002
+
+Muse X12 author-fix (claim 8102145133, per Muse X12 NEEDS verdict
+8098704590 on PR #5023 head d45e6e56, main Muse assignment):
+credential label variants secret-1/token-1/auth-1/key-1/
+credential-1/privatekey-1, s.e.c.r.e.t-1, %73ecret-1/%2573ecret-1,
+akia123/aiza123 refused as ids/input/output, never echoed; benign
+secretary-1 still passes. Evidence refreshed: 15 tests present at
+#5023 head (stale 13 corrected) + 1 regression = 16. Five states:
+implemented YES / tested PARTIAL (local tests; fresh CI on
+replacement PR) / merged NO / deployed NO / production-verified NO.
+Author does not self-verify or self-merge; paired verdict requested.
