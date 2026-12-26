@@ -146,10 +146,80 @@ def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
 
 
 def _resolve_actor(db: Session, name: str, tenant_id: Optional[str]):
-    actor = IdentityService.get_agent_by_name(db, name, tenant_id=tenant_id)
+    # UTP-038: actor identity is canonicalised (strip + lower) before
+    # resolution, so case/padded spellings are the same actor everywhere
+    # (header, service call, revert), never a shadow identity.
+    canonical = normalize_agent_name(name if isinstance(name, str) else "")
+    actor = (
+        IdentityService.get_agent_by_name(db, canonical, tenant_id=tenant_id)
+        if canonical
+        else None
+    )
     if not actor:
-        raise PromotionError(f"unknown agent '{name}' in tenant '{tenant_id or 'default'}'")
+        raise PromotionError(
+            f"unknown agent '{canonical}' in tenant '{tenant_id or 'default'}'"
+        )
     return actor
+
+
+#: Upper bound on explicit SHARED recipients in one promotion call.
+MAX_SHARED_RECIPIENTS = 256
+
+
+def _validated_shared_targets(
+    db: Session,
+    shared_with: Any,
+    *,
+    owner: str,
+    tenant_id: str,
+) -> List[str]:
+    """Validate ``shared_with`` for a SHARED promotion (UTP-038).
+
+    Typed refusals, never silent grants: a bare string is refused whole
+    (it must not char-iterate into one-letter recipients), non-string or
+    empty entries are refused, and every named recipient must resolve to
+    a registered agent in the record's tenant — a typo must not produce
+    a SHARED record shared with nobody real. Duplicates and the owner
+    itself are filtered (the owner already reads its own record); ``*``
+    keeps its documented share-with-every-agent meaning.
+    """
+    if shared_with is None:
+        return []
+    if isinstance(shared_with, (str, bytes)) or not isinstance(
+        shared_with, (list, tuple)
+    ):
+        raise PromotionPermissionError(
+            "shared_with must be a list of agent names, not "
+            f"{type(shared_with).__name__}"
+        )
+    if len(shared_with) > MAX_SHARED_RECIPIENTS:
+        raise PromotionPermissionError(
+            f"shared_with accepts at most {MAX_SHARED_RECIPIENTS} recipients"
+        )
+    targets: List[str] = []
+    for raw in shared_with:
+        if not isinstance(raw, str):
+            raise PromotionPermissionError(
+                "shared_with entries must be agent name strings, not "
+                f"{type(raw).__name__}"
+            )
+        name = normalize_agent_name(raw)
+        if not name:
+            raise PromotionPermissionError(
+                "shared_with entries must be non-empty agent names"
+            )
+        if name == owner or name in targets:
+            continue
+        if name != SHARED_WITH_ALL_AGENTS and (
+            IdentityService.get_agent_by_name(db, name, tenant_id=tenant_id)
+            is None
+        ):
+            raise PromotionPermissionError(
+                f"shared recipient '{name}' is not a registered agent "
+                f"in tenant '{tenant_id}'"
+            )
+        targets.append(name)
+    return targets
 
 
 def _resolve_record(db: Session, memory_id: str, tenant_id: str) -> MemoryRecord:
@@ -316,10 +386,9 @@ class MemoryPromotionService:
 
         targets: List[str] = []
         if target == MemoryScopeType.SHARED:
-            for raw in shared_with or []:
-                name = normalize_agent_name(raw)
-                if name and name != owner and name not in targets:
-                    targets.append(name)
+            targets = _validated_shared_targets(
+                db, shared_with, owner=owner, tenant_id=record.tenant_id
+            )
             if not targets:
                 raise PromotionPermissionError(
                     "promoting to SHARED requires at least one recipient in shared_with "
