@@ -13,12 +13,20 @@ when the true shift overflows float range).
 from __future__ import annotations
 
 import math
+import re
 import sys
 import unicodedata
 from typing import Any, Mapping
 
 _MAX_NAME = 128
 _MAX_ITEMS = 256
+_CREDENTIAL = re.compile(
+    r"(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S|api[\s_./:+%-]*key\s*[:=]"
+    r"|pass[\s_./:+%-]*word\s*[:=])",
+    re.IGNORECASE,
+)
 
 
 def _scores(options, weights):
@@ -50,8 +58,12 @@ def _winner_info(scores):
 def _clean_name(value):
     if type(value) is not str:
         raise ValueError("invalid name")
-    cleaned = value.strip()
+    cleaned = unicodedata.normalize("NFKC", value).strip()
     if not cleaned or len(cleaned) > _MAX_NAME:
+        raise ValueError("invalid name")
+    if not any(c.isalnum() for c in cleaned):
+        raise ValueError("invalid name")
+    if _CREDENTIAL.search(cleaned):
         raise ValueError("invalid name")
     if any(unicodedata.category(c).startswith("C") for c in cleaned):
         raise ValueError("invalid name")
