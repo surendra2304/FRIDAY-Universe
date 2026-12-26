@@ -143,3 +143,10 @@ def test_m16_non_ascii_consumer_rejected():
     out = r.subscribe("c1é", ["t"])
     assert out["accepted"] is False
     assert out["reason"] == "invalid_consumer"
+
+
+def test_m16_non_ascii_topic_rejected():
+    r = CitedResearchRouter()
+    out = r.subscribe("c1", ["té"])
+    assert out["accepted"] is False
+    assert out["reason"] == "invalid_topics"
