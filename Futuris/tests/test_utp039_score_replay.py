@@ -198,3 +198,14 @@ async def test_m16_limit_validated(tmp_path) -> None:
         with pytest.raises(ValueError):
             await ForecastTracker(session).score_resolved(limit=-1)
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_m16_calibration_min_samples_validated(tmp_path) -> None:
+    engine, factory = _session_factory(tmp_path / "min_samples.db")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with factory() as session:
+        with pytest.raises(ValueError):
+            await ForecastTracker(session).calibration_report(min_samples=0)
+    await engine.dispose()
