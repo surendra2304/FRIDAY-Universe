@@ -196,3 +196,11 @@ def test_forged_stored_risk_inf_not_complete():
     degraded = truthful_risk_report(fw.get_report)
     assert degraded["data_status"] == "degraded"
     assert degraded["total_risks"] is None
+
+
+def test_m16_non_ascii_text_rejected():
+    import pytest
+    from cortex_api.risk_assessment_framework import _clean_text
+
+    with pytest.raises(ValueError):
+        _clean_text("caf\u00e9", max_len=512)
