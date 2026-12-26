@@ -43,7 +43,9 @@ def _safe_name(name) -> bool:
     parts = Path(name).parts
     return (not Path(name).is_absolute() and ".." not in parts
             and "." not in parts and all(parts)
-            and not name.startswith("./") and "//" not in name)
+            and not name.startswith("./") and "//" not in name
+            and "/./" not in name and not name.endswith("/.")
+            and not name.endswith("/") and "\\" not in name)
 
 def _expected(expected_entries) -> list:
     if isinstance(expected_entries, (str, bytes, dict)) or expected_entries is None:
