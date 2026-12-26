@@ -243,3 +243,20 @@ def test_m002_emoji_slash_names_disposition_accepted():
         {"a/b \U0001f600": {"x/y": 5.0}, "b": {"x/y": 1.0}},
         {"x/y": 2.0})
     assert result["original_winner"] == "a/b \U0001f600"
+
+
+
+def test_m16_credential_separator_variants_rejected_not_echoed():
+    import pytest
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "ghp.12345678",
+                "pass word=12345678", "api+key=12345678",
+                "bearer.12345678", "github-pat-12345678",
+                "api key:12345678", "\u0301\u0300"):
+        with pytest.raises(ValueError) as excinfo:
+            measure_sensitivity({bad: {"quality": 1}},
+                                {"quality": 1.0})
+        assert bad not in str(excinfo.value)
+        with pytest.raises(ValueError) as excinfo:
+            measure_sensitivity({"option": {bad: 1}}, {bad: 1.0})
+        assert bad not in str(excinfo.value)
