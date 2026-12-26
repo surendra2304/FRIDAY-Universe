@@ -205,3 +205,9 @@ def test_m16_credential_separator_variants_refused_not_echoed():
             memory_value=bad)
         assert result["dispatched"] is False, bad
         assert bad not in repr(result)
+
+
+def test_m16_spaced_sk_live_and_eyj_refused():
+    for bad in ("s k_live_12345678", "eyj12345678"):
+        with pytest.raises(ValueError):
+            FixtureMemoryDispatcher({**APPROVED, "identity_label": bad})
