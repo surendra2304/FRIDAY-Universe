@@ -249,3 +249,46 @@ def test_gateway_continues_to_next_candidate_on_quota_refusal():
     block = block[:block.index("start_time = time.perf_counter()")]
     assert "continue" in block
     assert "\n                break" not in block
+
+
+def test_x12_credential_identities_refused_never_stored(tmp_path):
+    ledger = _ledger(tmp_path)
+    for bad in ("auth-1", "key-1", "credential-1", "s.e.c.r.e.t-1",
+                "s_e_c_r_e_t-1"):
+        adm = ledger.admission(provider=bad, model="fixture", now=NOW)
+        assert adm["allowed"] is False and adm["status_code"] == 400, bad
+        adm = ledger.admission(provider="provider-a", model=bad, now=NOW)
+        assert adm["allowed"] is False and adm["status_code"] == 400, bad
+        ledger.record(provider=bad, model="fixture",
+                      outcome="success", ts=NOW)
+        ledger.record(provider="provider-a", model=bad,
+                      outcome="success", ts=NOW)
+        assert bad not in repr(ledger.snapshot(now=NOW))
+    for good in ("author-1", "keyboard-1"):
+        adm = ledger.admission(provider="provider-a", model=good, now=NOW)
+        assert adm["allowed"] is True, good
+
+
+def test_x12_fleet_reservation_consumed_by_keyed_record(tmp_path):
+    ledger = QuotaLedger(ledger_dir=tmp_path,
+                         daily_limits={"provider-a": 2},
+                         warn_fraction=0.8)
+    # Fleet-view admission (no key identity) reserves.
+    adm = ledger.admission(provider="provider-a", model="fixture", now=NOW)
+    assert adm["allowed"] is True and adm["reserved"] == 1
+    # Keyed record consumes the fleet reservation: no double count.
+    ledger.record(provider="provider-a", model="fixture",
+                  api_key="fixture-key-a", outcome="success", ts=NOW)
+    snap = ledger.snapshot(now=NOW)
+    rows = snap["providers"]["provider-a"]["daily_buckets"]
+    assert sum(row["requests"] for row in rows) == 1
+    assert sum(row.get("reserved", 0) for row in rows) == 0, rows
+    # One more fleet admission + keyed record reaches cap exactly.
+    adm = ledger.admission(provider="provider-a", model="fixture", now=NOW)
+    assert adm["allowed"] is True
+    ledger.record(provider="provider-a", model="fixture",
+                  api_key="fixture-key-a", outcome="success", ts=NOW)
+    snap = ledger.snapshot(now=NOW)
+    rows = snap["providers"]["provider-a"]["daily_buckets"]
+    assert sum(row["requests"] for row in rows) == 2
+    assert sum(row.get("reserved", 0) for row in rows) == 0, rows

@@ -100,3 +100,15 @@ Muse 16 fix (claim 8073349173, per Muse 3 verdict 8073304062): model
 case normalized; daily_limits exact/bounded; warn_fraction floor;
 now/key_fp typed; invalid_now shape complete. Compile-ok local.
 Rerun owed — superseded by the replacement fix above.
+
+Muse X12 author-fix (claim 8101915839, per Muse X12 NEEDS verdict
+8098896065 on PR #4987 head 9d8dcb0a, main Muse assignment, rebased
+onto current main): auth-1/key-1/credential-1 and separator
+s.e.c.r.e.t-1/s_e_c_r_e_t-1 identities refused, never echoed/stored,
+author/keyboard/secretary preserved; fleet-view admission reserves
+on the unattributed fleet bucket and keyed record() consumes it
+cross-bucket, so no double-count until 300s expiry. Regression tests
+added. Five states: implemented YES / tested PARTIAL (local tests;
+fresh CI on replacement PR) / merged NO / deployed NO /
+production-verified NO. Author does not self-verify or self-merge;
+paired verdict requested.

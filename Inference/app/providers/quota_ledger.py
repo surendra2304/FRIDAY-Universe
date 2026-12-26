@@ -107,7 +107,8 @@ _KEY_FP_RE = re.compile(r"^[0-9a-f]{10}$")
 _SECRET_PREFIXES = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_",
                     "github_pat_", "xoxb-", "xoxp-", "aiza", "bearer")
 _SECRET_MARKERS = ("secret", "password", "passwd", "api-key", "apikey",
-                   "access-token", "private-key")
+                   "access-token", "private-key", "auth", "key",
+                   "credential", "credentials")
 
 
 def _valid_identity(value: Any, *, max_len: int) -> str | None:
@@ -127,7 +128,16 @@ def _valid_identity(value: Any, *, max_len: int) -> str | None:
     lowered = text.lower()
     if lowered.startswith(_SECRET_PREFIXES):
         return None
-    if any(marker in lowered for marker in _SECRET_MARKERS):
+    if any(marker in lowered for marker in _SECRET_MARKERS[:7]):
+        return None
+    # auth-1 / key-1 / credential-1 and separator-obfuscated
+    # s.e.c.r.e.t-1 / s_e_c_r_e_t-1 are credential identities;
+    # author-1 / keyboard-1 / secretary-1 are not.
+    compact = re.sub(r"[^a-z0-9]", "", lowered)
+    if re.fullmatch(
+            r"(?:secret|token|password|passwd|pwd|auth|key|apikey|"
+            r"bearer|credential|credentials|privatekey|accesstoken|"
+            r"authtoken|clientsecret)\d*", compact):
         return None
     # A long continuous alphanumeric segment is token-shaped, not a
     # provider/model slug segment.
@@ -317,6 +327,19 @@ class QuotaLedger:
         reservations[:] = [exp for exp in reservations if exp > event_ts]
         if reservations:
             reservations.pop(0)
+        else:
+            # Fleet-view admission reserves on the unattributed bucket;
+            # a keyed record() for the same provider/model/date must
+            # consume that reservation instead of double-counting it
+            # until the 300s expiry.
+            for (pp, _fp, m, d), other in self._daily.items():
+                if pp != provider or m != model or d != date:
+                    continue
+                other_res = other.setdefault("reservations", [])
+                other_res[:] = [exp for exp in other_res if exp > event_ts]
+                if other_res:
+                    other_res.pop(0)
+                    break
         outcome = event.get("outcome") if type(event.get("outcome")) is str and event.get("outcome") in OUTCOMES else "error"
         bucket["requests"] += 1
         if outcome == "success":
@@ -566,8 +589,10 @@ class QuotaLedger:
             else:
                 # Fleet view (no key identity supplied): admitted while
                 # any key bucket for this provider/model is under its
-                # cap; the reservation lands on the bucket with the
-                # most headroom. No buckets yet means nothing spent.
+                # cap.  The reservation lands on the unattributed
+                # fleet bucket, which a later keyed record() consumes
+                # cross-bucket (see _apply), so it is never
+                # double-counted until expiry.
                 candidates = [
                     b for (pp, _fp, m, d), b in self._daily.items()
                     if pp == prov and m == model_norm and d == date
@@ -585,9 +610,19 @@ class QuotaLedger:
             state = self._bucket_state(prov, bucket, when)
             allowed = state != "exhausted"
             if allowed:
-                bucket.setdefault("reservations", []).append(
+                if fp is not None:
+                    reserve_bucket = bucket
+                else:
+                    fleet_key = (prov, "unattributed", model_norm, date)
+                    reserve_bucket = self._daily.get(fleet_key)
+                    if reserve_bucket is None:
+                        reserve_bucket = _new_bucket()
+                        self._daily[fleet_key] = reserve_bucket
+                reserve_bucket.setdefault("reservations", []).append(
                     when + RESERVATION_TTL_SECONDS)
-            reserved = len(bucket.get("reservations") or [])
+                reserved = len(reserve_bucket.get("reservations") or [])
+            else:
+                reserved = len(bucket.get("reservations") or [])
             exhausted_429 = bucket["exhausted_by_provider_429"]
         return {
             **base,
