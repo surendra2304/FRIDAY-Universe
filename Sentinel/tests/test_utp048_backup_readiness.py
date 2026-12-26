@@ -80,3 +80,11 @@ def test_m16_bad_manifest_digest_typed_error(tmp_path):
     (tmp_path / "a.txt").write_text("x")
     with pytest.raises(ValueError):
         verify_backup(tmp_path, {"a.txt": object()}, expected_entries=["a.txt"])
+
+
+def test_m16_akia_entry_typed_error(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import verify_backup
+
+    with pytest.raises(ValueError):
+        verify_backup(tmp_path, {}, expected_entries=["AKIA1234567890ABCDEF.txt"])
