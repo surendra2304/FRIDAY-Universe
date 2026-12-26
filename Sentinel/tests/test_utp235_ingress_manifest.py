@@ -79,3 +79,10 @@ def test_m16_padded_authorized_route_not_matching():
         {"route": "route:private-a", "exposure": "private"},
     ])
     assert r["matching"] == []
+
+
+def test_m16_padded_retired_route_not_obsolete():
+    r = compare_ingress(authorized_routes=AUTH, retired_routes=[" route:old "], declared=[
+        {"route": "route:old", "exposure": "private"},
+    ])
+    assert r["obsolete_entries"] == []
