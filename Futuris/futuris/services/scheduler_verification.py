@@ -22,7 +22,7 @@ _SECRET = re.compile(
     r"|sk-[A-Za-z0-9_-]{4,}|sk_live_[A-Za-z0-9_]*|ghp_[A-Za-z0-9]{3,}"
     r"|github_pat_[A-Za-z0-9_]{3,}|AKIA[A-Z0-9]{8,}|xox[baprs][-_]?[A-Za-z0-9-]{4,}"
     r"|eyJ[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]{3,}(?:\.|$)|-----BEGIN")
-_BENIGN_LABEL = re.compile(r"(?i)^(token|password|api[-_]?key|secret|credential)[-_]\d+$")
+_BENIGN_LABEL = re.compile(r"(?i)^(token|password|api[-_]?key|secret|credential|secretary)[-_]\d+$")
 _SECRET_WORDS = ("secret", "token", "password", "passwd", "apikey",
                  "bearer", "credential", "privatekey", "githubpat",
                  "passphrase")
@@ -44,7 +44,8 @@ def _valid_id(value) -> str:
         raise ValueError("ids must not be secret-shaped")
     if not _BENIGN_LABEL.match(cleaned):
         squashed = re.sub(r"[^a-z0-9]", "", cleaned.casefold())
-        if _SECRET.search(cleaned) or any(w in squashed for w in _SECRET_WORDS):
+        leet = squashed.translate(str.maketrans("013457@$", "oieast as".replace(" ", "")))
+        if _SECRET.search(cleaned) or any(w in squashed or w in leet for w in _SECRET_WORDS):
             raise ValueError("ids must not be secret-shaped")
         if any(len(seg) >= 36 and seg.isalnum()
                and any(c.isalpha() for c in seg)
