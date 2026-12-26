@@ -28,7 +28,7 @@ def _nonblank(value: Any) -> bool:
         value.encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return True
+    return value.isascii()
 
 
 class Contract:
