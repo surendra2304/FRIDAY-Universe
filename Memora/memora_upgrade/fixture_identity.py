@@ -12,10 +12,17 @@ changed, and no external service is contacted.
 
 from __future__ import annotations
 
-import re, unicodedata
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Mapping, Optional
 
 _FIELDS = ("service_name", "identity_label", "binding_version")
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 
 class FixtureMemoryDispatcher:
@@ -29,7 +36,7 @@ class FixtureMemoryDispatcher:
         self._approved = {}
         for f in _FIELDS:
             v = approved.get(f)
-            if type(v) is not str or not v.strip() or v != v.lower() or len(v) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+            if type(v) is not str or not v.strip() or v != v.lower() or len(v) > 512 or _credential_shaped(v) or any(unicodedata.category(ch).startswith("C") for ch in v):
                 raise ValueError("approved_binding invalid")
             try:
                 v.encode("utf-8")
@@ -53,7 +60,7 @@ class FixtureMemoryDispatcher:
         memory_key: str,
         memory_value: Any,
     ) -> dict[str, Any]:
-        if type(memory_key) is not str or not memory_key.strip() or len(memory_key) > 512 or re.search(r"(secret|token|password|api[_-]?key)", unicodedata.normalize("NFKC", memory_key), re.I) or any(unicodedata.category(ch).startswith("C") for ch in memory_key):
+        if type(memory_key) is not str or not memory_key.strip() or len(memory_key) > 512 or _credential_shaped(memory_key) or any(unicodedata.category(ch).startswith("C") for ch in memory_key):
             return {"dispatched": False, "receipt": None,
                     "reason": "invalid_memory_key", "memory_changed": False}
         pass  # memory_key exact, no strip-normalization
