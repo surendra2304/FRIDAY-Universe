@@ -57,6 +57,23 @@ EXCLUDED = {
         "pipeline against the configured database engine and needs "
         "FUTURIS_API_KEY — cannot run in PR CI."
     ),
+    # #5105 narrow #4910 extraction (Muse X6, 2026-12-27): these two
+    # tests import stack modules the extraction dropped —
+    # friday.agent.stratex_aggregate_sealed and
+    # friday.agent.specialist_read_contracts exist neither in #5105
+    # nor on main, so collecting them fails on missing imports, not
+    # on assertions. Remove each entry and collect the file in a
+    # PR-triggered workflow once its module lands from #4910's stack.
+    "FRIDAY/tests/test_specialist_read_contracts.py": (
+        "Missing stack dependency: friday.agent.specialist_read_contracts "
+        "is absent from #5105 and main; remove this exclusion and collect "
+        "the file once that module lands from #4910's stack."
+    ),
+    "FRIDAY/tests/test_stratex_systemd_receiver_credentials.py": (
+        "Missing stack dependency: friday.agent.stratex_aggregate_sealed "
+        "is absent from #5105 and main; remove this exclusion and collect "
+        "the file once that module lands from #4910's stack."
+    ),
     # TASK-REL-161 follow-up checkpoint 3 (Muse 15, 2026-11-30): the files
     # below are collected ONLY by the whole-repo S2 collection run. No
     # PR-triggered workflow names them — the per-agent tier-1 lists
