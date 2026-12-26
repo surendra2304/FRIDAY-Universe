@@ -686,6 +686,10 @@ jobs:
         run: |
           python3 -m venv .venv-cortex-ci
           .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
+          # UTP-124: scoped-refusal controls run unfiltered so
+          # testmon selection cannot skip them (standalone line in
+          # the tier-1 step, not the Install step).
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp124_scoped_refusal.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary — this is the step
           # that runs test_f3_peer_transport_exponential_backoff, the test
