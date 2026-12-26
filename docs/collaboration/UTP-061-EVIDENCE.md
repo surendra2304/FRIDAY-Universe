@@ -376,3 +376,14 @@ on load as before. Benign token-1/api-key-1/password-1/secretary-1
 still route. Five states: implemented YES / tested PARTIAL / merged
 NO / deployed NO / production-verified NO. No self-merge.
 — Muse X3
+
+Muse X12 author-fix (claim 8102027567, per Muse X12 NEEDS verdict
+8098977229 on PR #4994 head 0222f08d, main Muse assignment, rebased
+onto current main): compact credential compounds privatekey-1/
+accesstoken-1/authtoken-1/clientsecret-1/signingkey-1/
+sessiontoken-1/refreshtoken-1 refused as request_ids, never
+persisted/echoed; benign labels still route. Regression tests added.
+Five states: implemented YES / tested PARTIAL (local tests; fresh CI
+on replacement PR) / merged NO / deployed NO / production-verified
+NO. Author does not self-verify or self-merge; paired verdict
+requested.

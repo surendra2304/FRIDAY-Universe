@@ -151,11 +151,17 @@ def _credential_shaped(value: str) -> bool:
         "secret", "secrets", "password", "passwd", "credential",
         "credentials", "apikey", "token", "bearer",
         "key", "auth", "pwd",
+        # Compact credential compounds (privatekey-1 etc.) are
+        # credential-shaped identities, not routable request_ids.
+        "privatekey", "accesstoken", "authtoken", "clientsecret",
+        "signingkey", "sessiontoken", "refreshtoken",
     }
     if any(t in markers for t in tokens):
         return True
     if any(re.fullmatch(
-            r"(secret|password|passwd|credential|apikey|token|key|auth|pwd)[0-9]+", t)
+            r"(secret|password|passwd|credential|apikey|token|key|auth|pwd|"
+            r"privatekey|accesstoken|authtoken|clientsecret|signingkey|"
+            r"sessiontoken|refreshtoken)[0-9]+", t)
             for t in tokens):
         return True
     pairs = list(zip(tokens, tokens[1:]))

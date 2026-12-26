@@ -596,3 +596,24 @@ def test_x3_combining_bare_marker_long_opaque_and_no_cache():
     assert ledger.usage_snapshot("Cortex")["tokens_used"] == 7
     assert ledger.record_usage(
         "Cortex", tokens=1, tasks=1, request_id="other-1").replayed
+
+
+def test_x12_compact_credential_compounds_refused_never_persisted():
+    store = DisposableStore()
+    deliveries = []
+    ledger = make_ledger(store, deliveries)
+    for rid in ("privatekey-1", "accesstoken-1", "authtoken-1",
+                "clientsecret-1", "signingkey-1", "sessiontoken-1",
+                "refreshtoken-1", "privatekey1"):
+        try:
+            ledger.record_usage("Cortex", tokens=1, tasks=1,
+                                request_id=rid)
+        except ValueError as exc:
+            assert rid not in str(exc)
+        else:
+            raise AssertionError(rid)
+        assert rid not in repr(store.load())
+    for rid in ("task-1", "token-1", "secretary-1", "tokenizer-1"):
+        decision = ledger.record_usage("Cortex", tokens=0, tasks=0,
+                                       request_id=rid)
+        assert decision.allowed is True, rid
