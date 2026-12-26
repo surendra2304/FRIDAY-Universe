@@ -165,3 +165,61 @@ def test_hostile_and_credential_inputs_refused_without_echo():
     store.put("secretary-1", owner="tokenizer-1", scope="PRIVATE",
               key="token-1", value="ok")
     assert store.adopt(agent_id="tokenizer-1", key="token-1")["value"] == "ok"
+
+
+def test_infinite_duplicate_allowed_agents_generator_terminates():
+    store = MemoryAdoptionStore()
+    pulls = [0]
+
+    def duplicates():
+        while True:
+            pulls[0] += 1
+            yield "agent-b"
+
+    try:
+        store.put("m1", owner="agent-a", scope="SHARED", key="k",
+                  value="teal", allowed_agents=duplicates())
+        raise AssertionError("infinite duplicates must be refused")
+    except ValueError:
+        pass
+    assert pulls[0] <= 256 * 16 + 1
+    assert store.adopt(agent_id="agent-b", key="k")["status"] == "missing_evidence"
+
+
+def test_allowed_agents_base_exception_propagates_store_unchanged():
+    store = MemoryAdoptionStore()
+    store.put("m0", owner="agent-a", scope="PRIVATE", key="k0", value="teal")
+
+    def exploding():
+        yield "agent-b"
+        raise KeyboardInterrupt
+
+    try:
+        store.put("m1", owner="agent-a", scope="SHARED", key="k",
+                  value="teal", allowed_agents=exploding())
+        raise AssertionError("KeyboardInterrupt must propagate")
+    except KeyboardInterrupt:
+        pass
+    assert store.adopt(agent_id="agent-b", key="k")["status"] == "missing_evidence"
+    assert store.adopt(agent_id="agent-a", key="k0")["status"] == "adopted"
+
+
+def test_encoded_credential_assignments_refused_benign_ok():
+    store = MemoryAdoptionStore()
+    for bad in ("s.e.c.r.e.t=abc12345", "%73ecret=abc12345",
+                "%2573ecret=abc12345", "s_e_c_r_e_t: abc12345"):
+        try:
+            store.put("m-bad", owner="agent-a", scope="PRIVATE",
+                      key="k", value=bad)
+            raise AssertionError(f"encoded credential accepted: {bad!r}")
+        except ValueError as exc:
+            assert "abc12345" not in str(exc)
+        try:
+            store.put(bad, owner="agent-a", scope="PRIVATE",
+                      key="k", value="teal")
+            raise AssertionError(f"encoded credential id accepted: {bad!r}")
+        except ValueError:
+            pass
+    store.put("secretary-1", owner="tokenizer-1", scope="SHARED",
+              key="k", value="teal", allowed_agents={"token-1"})
+    assert store.adopt(agent_id="token-1", key="k")["status"] == "adopted"

@@ -30,6 +30,7 @@ import math
 import re
 import types
 import unicodedata
+from urllib.parse import unquote
 from typing import Any
 
 _MAX_IDENTITY = 256
@@ -66,9 +67,27 @@ def _folded(text: str) -> str:
 
 def _credential_shaped(text: str) -> bool:
     folded = _folded(text)
-    # Percent-decoding is deliberately not attempted; encoded forms that
-    # still carry a literal credential marker are caught above.
-    return any(pattern.search(folded) for pattern in _CREDENTIAL_PATTERNS)
+    # Separator- and percent-encoded credential assignments must not
+    # slip past: s.e.c.r.e.t=, %73ecret= and %2573ecret= are refused,
+    # while benign secretary-1 / tokenizer-1 / token-1 keep working
+    # (no assignment marker, no compact credential compound).
+    variants = [folded]
+    current = folded
+    for _ in range(3):
+        decoded = unquote(current)
+        if decoded == current:
+            break
+        variants.append(decoded)
+        current = decoded
+    for variant in variants:
+        if any(pattern.search(variant) for pattern in _CREDENTIAL_PATTERNS):
+            return True
+        compact = re.sub(r"[^A-Za-z0-9:=]", "", variant)
+        if re.search(
+                r"(?i)(?:apikey|accesstoken|authtoken|clientsecret|"
+                r"password|passwd|secret|privatekey)\s*[:=]\S", compact):
+            return True
+    return False
 
 
 def _clean_identity(value: Any) -> str | None:
@@ -153,9 +172,15 @@ def _validated_agents(allowed_agents: Any) -> frozenset[str]:
             set, frozenset, list, tuple, types.GeneratorType):
         raise ValueError("allowed_agents must be a collection of strings")
     agents: set[str] = set()
+    pulls = 0
     try:
         for entry in allowed_agents:
-            if len(agents) >= _MAX_AGENTS:
+            pulls += 1
+            # Bound total pulls, not just distinct agents: an infinite
+            # duplicate generator must terminate with a typed refusal
+            # instead of hanging put().
+            if pulls > _MAX_AGENTS * 16 or len(agents) >= _MAX_AGENTS \
+                    and _clean_identity(entry) not in agents:
                 raise ValueError("allowed_agents is too large")
             cleaned = _clean_identity(entry)
             if cleaned is None:
@@ -165,6 +190,9 @@ def _validated_agents(allowed_agents: Any) -> frozenset[str]:
         raise
     except Exception:
         raise ValueError("allowed_agents could not be read") from None
+    # BaseException from a generator (KeyboardInterrupt/SystemExit)
+    # propagates unchanged; validation runs before any record is
+    # stored, so the store is left exactly as it was.
     return frozenset(agents)
 
 

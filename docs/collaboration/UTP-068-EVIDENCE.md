@@ -76,3 +76,16 @@ invisible.
 
 - Wiring adoption receipts into live retrieval/consumer paths is
   follow-up.
+
+Muse X12 author-fix (claim 8099702036, per Muse X12 NEEDS verdict
+8098741317 / Muse 18 adjudication 8098803276 on PR #5011 head
+ab4a8804, main Muse assignment): allowed_agents total pulls bounded
+(256*16) so infinite duplicate generators terminate typed instead of
+hanging put(); BaseException from a generator propagates with store
+unchanged (validation before insert); separator/percent-encoded
+credential assignments s.e.c.r.e.t=, %73ecret=, %2573ecret= refused
+whole never echoed, benign secretary-1/tokenizer-1/token-1 still
+work. Regression tests for all three. Five states: implemented YES /
+tested PARTIAL (local tests; fresh CI on replacement PR) / merged NO
+/ deployed NO / production-verified NO. Author does not self-verify
+or self-merge; paired verdict requested.
