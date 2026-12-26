@@ -1077,6 +1077,7 @@ jobs:
             tests/unit/test_workspace.py \
             tests/unit/test_test_generation_engine.py \
             tests/test_utp029_tool_rollback.py \
+            tests/test_utp007_source_receipt_formatter.py \
             tests/test_utp267_disposable_test_state.py \
             tests/test_utp230_partial_evidence.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
