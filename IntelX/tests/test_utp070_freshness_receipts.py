@@ -62,3 +62,11 @@ def test_m16_oversize_source_rejected():
     store = FreshnessStore()
     r = store.write(source="x" * 100000, observed_at="2026-12-01T00:00:00+00:00", revision="r1", attempted_at="2026-12-01T01:00:00+00:00")
     assert r["status"] == "write_rejected"
+
+
+def test_m16_padded_source_write_rejected():
+    from intelx.freshness_receipts import FreshnessStore
+
+    store = FreshnessStore()
+    out = store.write(source=" src ", observed_at="2026-12-26T00:00:00Z", revision="r1", attempted_at="2026-12-26T00:00:00Z")
+    assert out["status"] == "write_rejected"
