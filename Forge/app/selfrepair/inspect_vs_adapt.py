@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Mapping
 
 _PERMITTED_LICENSES = {"MIT", "Apache-2.0", "BSD-3-Clause"}
@@ -24,7 +25,8 @@ _PERMITTED_LICENSES = {"MIT", "Apache-2.0", "BSD-3-Clause"}
 def _clean_str(v):
     if type(v) is not str or not v.strip() or v != v.strip() or len(v) > 512:
         return None
-    if any(marker in v.lower() for marker in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
+    _skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in _skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")) or _skeleton in ("key","auth","pwd") or not any(unicodedata.category(ch).startswith(("L","N")) for ch in v):
         return None
     try:
         v.encode("utf-8")
