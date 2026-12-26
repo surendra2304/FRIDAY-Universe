@@ -1,7 +1,7 @@
-name: Stratex GET-only demo proof
+name: Stratex demo capability sealed fixture proof
 on:
   push:
-    branches: ['dot/stratex-demo-get-only-proof-20261226']
+    branches: ['dot/stratex-demo-capability-sealed-20261226']
 permissions:
   contents: read
 jobs:
