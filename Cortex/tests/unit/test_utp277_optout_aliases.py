@@ -191,3 +191,11 @@ def test_explicit_false_values_stay_eligible():
     for value in (False, 0, "false", "no", None):
         out = plan_drafts([_row(opted_out=value)])
         assert [d["contact_id"] for d in out["drafts"]] == ["a"], value
+
+
+def test_m16_credential_separator_variants_never_drafted():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        result = plan_drafts([_row(cid=bad)])
+        assert result["drafts"] == [], bad
+        assert bad not in _json.dumps(result), bad
