@@ -9,7 +9,7 @@ RULES_VERSION = "utp071-v1"
 _SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
 
 def _clean(value, limit):
-    if type(value) is not str:
+    if type(value) is not str or len(value) > limit:
         return None
     cleaned = unicodedata.normalize("NFKC", value).strip()
     if not cleaned or len(cleaned) > limit or any(
