@@ -67,7 +67,7 @@ class LessonPromotionScheduler:
                 text.encode("utf-8")
             except UnicodeEncodeError:
                 text = None
-            if text is not None and (_SECRET.search(text) or any(marker in text.lower() for marker in ("sk_live_", "eyj")) or any(
+            if text is not None and (unicodedata.normalize("NFKC", text) != text or _SECRET.search(text) or any(marker in text.lower() for marker in ("sk_live_", "eyj")) or any(
                     unicodedata.category(ch).startswith("C") and ch not in "\n\t"
                     for ch in text)):
                 text = None
