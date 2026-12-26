@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Iterable
 
 def _clean(value):
@@ -10,6 +11,11 @@ def _clean(value):
     try:
         value.encode("utf-8")
     except UnicodeEncodeError:
+        return None
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", value)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")) or skeleton in ("key","auth","pwd"):
+        return None
+    if not any(unicodedata.category(ch).startswith(("L","N")) for ch in value):
         return None
     return value
 
