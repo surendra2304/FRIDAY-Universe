@@ -12,6 +12,7 @@ Extends Cortex's capabilities with:
 from __future__ import annotations
 
 import math
+import statistics
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -58,6 +59,16 @@ class TestResult:
     days_elapsed: int = 0
     sample_size: int = 0
     significance_threshold: float = 0.05
+    # UTP-062: uncertainty is reported, not hidden behind a winner label.
+    # decision is one of winner / no_winner / insufficient_data /
+    # invalid_input; winner is set only when decision == "winner".
+    decision: str = "no_winner"
+    method: str = "pooled_two_proportion_z_test"
+    counts: dict = field(default_factory=dict)
+    difference: float = 0.0
+    difference_ci: list[float] = field(default_factory=list)
+    confidence_level: float = 0.95
+    min_sample_size: int = 100
 
 
 @dataclass
@@ -71,6 +82,40 @@ class BayesianResult:
     expected_loss_b: float
     recommendation: str
     confidence: float
+    # UTP-062: same non-decision discipline as the frequentist result.
+    decision: str = "no_winner"
+    method: str = "beta_posterior_normal_approximation"
+    counts: dict = field(default_factory=dict)
+    min_sample_size: int = 100
+
+
+def _valid_counts(data: dict) -> tuple[int, int] | None:
+    """Return (conversions, visitors) or None for missing/invalid input.
+
+    UTP-062: missing visitors used to default to 1000, inventing a
+    sample the caller never supplied. A confidence value cannot be
+    promoted to a recommendation with missing inputs.
+    """
+    if type(data) is not dict or set(data) != {"conversions", "visitors"}:
+        return None
+    conv = data.get("conversions")
+    visitors = data.get("visitors")
+    for value in (conv, visitors):
+        if type(value) is not int:
+            return None
+    if visitors <= 0 or conv < 0 or conv > visitors or visitors > 10_000_000 or conv > 10_000_000:
+        return None
+    return conv, visitors
+
+
+def _difference_ci(rate_a, n_a, rate_b, n_b, alpha):
+    """Wald CI for rate_b - rate_a (unpooled SE), [] when undefined."""
+    if n_a <= 0 or n_b <= 0:
+        return []
+    se = math.sqrt(rate_a * (1 - rate_a) / n_a + rate_b * (1 - rate_b) / n_b)
+    zcrit = statistics.NormalDist().inv_cdf(1 - alpha / 2)
+    diff = rate_b - rate_a
+    return [diff - zcrit * se, diff + zcrit * se]
 
 
 class ABTestFramework:
@@ -114,81 +159,132 @@ class ABTestFramework:
         self,
         variant_a_data: dict,
         variant_b_data: dict,
+        *,
+        min_sample_size: int = 100,
+        significance_threshold: float = 0.05,
     ) -> TestResult:
         """Calculate statistical significance between two variants.
 
-        Pooled two-proportion z-test. TASK-REL-030: the previous body set
-        ``p_value = erf(|z| / sqrt(2))`` — that quantity is the confidence
-        (2*Phi(|z|) - 1), not the p-value — and then declared significance
-        when it fell below 0.05, inverting the test: identical variants
-        (z = 0) were declared significant with a winner, and a large real
-        effect was declared not significant (and crashed on the unbound
-        ``winner``). The p-value is 2 * (1 - Phi(|z|)) = 1 - erf(|z|/sqrt(2)).
+        Pooled two-proportion z-test (TASK-REL-030 corrected the inverted
+        p-value). UTP-062: a winner is declared only under the predeclared
+        rule — both variants reach ``min_sample_size``, p < threshold,
+        and the difference CI excludes zero. Close rates report their
+        uncertainty with decision "no_winner"; insufficient or invalid
+        input returns an explicit non-decision (status "inconclusive"),
+        never a winner and never an invented sample size. Counts and
+        method are recorded on the result, not only a score.
         """
-        # Conversion rate for binary metrics
-        conv_a = variant_a_data.get("conversions", 0)
-        visitors_a = variant_a_data.get("visitors", 1000)
-        conv_b = variant_b_data.get("conversions", 0)
-        visitors_b = variant_b_data.get("visitors", 1000)
-
-        # No observations on either side: no evidence, never significance.
-        if visitors_a <= 0 or visitors_b <= 0:
+        alpha = significance_threshold
+        if type(alpha) not in (int, float) or not (0 < alpha <= 0.1) or type(min_sample_size) is not int or min_sample_size < 30:
+            alpha = 0.05; min_sample_size = 100
+        counts_a = _valid_counts(variant_a_data)
+        counts_b = _valid_counts(variant_b_data)
+        base = dict(
+            test_id=f"test_{int(time.time())}",
+            method="pooled_two_proportion_z_test",
+            confidence_level=1 - alpha,
+            min_sample_size=min_sample_size,
+            significance_threshold=alpha,
+        )
+        if counts_a is None or counts_b is None:
             return TestResult(
-                test_id=f"test_{int(time.time())}",
-                status="not_significant",
+                status="inconclusive",
                 p_value=1.0,
                 confidence=0.0,
                 lift=0.0,
                 winner="",
-                recommendation="No data: both variants need visitors before significance can be assessed",
-                sample_size=max(0, visitors_a) + max(0, visitors_b),
+                decision="invalid_input",
+                recommendation=(
+                    "Invalid input: conversions and visitors must be "
+                    "integers with 0 <= conversions <= visitors for both "
+                    "variants; no decision"
+                ),
+                sample_size=0,
+                counts={},
+                **base,
+            )
+        conv_a, visitors_a = counts_a
+        conv_b, visitors_b = counts_b
+        counts = {
+            "variant_a": {"conversions": conv_a, "visitors": visitors_a},
+            "variant_b": {"conversions": conv_b, "visitors": visitors_b},
+        }
+        if visitors_a <= 0 or visitors_b <= 0:
+            return TestResult(
+                status="inconclusive",
+                p_value=1.0,
+                confidence=0.0,
+                lift=0.0,
+                winner="",
+                decision="insufficient_data",
+                recommendation=(
+                    "Insufficient data: both variants need visitors "
+                    "before significance can be assessed; no decision"
+                ),
+                sample_size=visitors_a + visitors_b,
+                counts=counts,
+                **base,
             )
 
         rate_a = conv_a / visitors_a
         rate_b = conv_b / visitors_b
-
-        # Pooled rate
+        counts["variant_a"]["rate"] = rate_a
+        counts["variant_b"]["rate"] = rate_b
         p_pool = (conv_a + conv_b) / (visitors_a + visitors_b)
-
-        # Standard error
         se = math.sqrt(
             p_pool * (1 - p_pool) * (1 / visitors_a + 1 / visitors_b)
         )
-
-        # Z-score
         z = (rate_b - rate_a) / se if se > 0 else 0.0
-
         # Two-sided p-value: 2 * (1 - Phi(|z|)); Phi via erf.
         p_value = 1.0 - math.erf(abs(z) / math.sqrt(2))
-
-        # Confidence
         confidence = 1.0 - p_value
-
-        # Lift
         lift = (rate_b - rate_a) / rate_a if rate_a > 0 else 0.0
+        ci = _difference_ci(rate_a, visitors_a, rate_b, visitors_b, alpha)
+        difference = rate_b - rate_a
 
-        # Determine winner
-        winner = ""
-        if p_value < 0.05:
+        if visitors_a < min_sample_size or visitors_b < min_sample_size:
+            status = "inconclusive"
+            decision = "insufficient_data"
+            winner = ""
+            recommendation = (
+                f"Insufficient data: {visitors_a}/{visitors_b} visitors "
+                f"per variant is below the predeclared minimum "
+                f"{min_sample_size}; p={p_value:.4f} and difference CI "
+                f"reported for uncertainty only; no decision"
+            )
+        elif p_value < alpha and ci and (ci[0] > 0 or ci[1] < 0):
             winner = "B" if rate_b > rate_a else "A"
             status = "significant"
-            recommendation = f"Variant {winner} is significantly better (p={p_value:.4f})"
+            decision = "winner"
+            recommendation = (
+                f"Variant {winner} is significantly better "
+                f"(p={p_value:.4f}, difference {difference:.4f}, "
+                f"CI [{ci[0]:.4f}, {ci[1]:.4f}])"
+            )
         else:
             status = "not_significant"
-            recommendation = f"No significant difference (p={p_value:.4f})"
+            decision = "no_winner"
+            winner = ""
+            recommendation = (
+                f"No significant difference (p={p_value:.4f}, "
+                f"difference {difference:.4f}, CI "
+                f"[{ci[0]:.4f}, {ci[1]:.4f}]); no winner declared"
+            )
 
-        result = TestResult(
-            test_id=f"test_{int(time.time())}",
+        return TestResult(
             status=status,
             p_value=p_value,
             confidence=confidence,
             lift=lift,
             winner=winner,
+            decision=decision,
             recommendation=recommendation,
             sample_size=visitors_a + visitors_b,
+            counts=counts,
+            difference=difference,
+            difference_ci=ci,
+            **base,
         )
-
-        return result
 
     # ── Bayesian A/B Testing ────────────────────────────────────────────────
 
@@ -196,52 +292,90 @@ class ABTestFramework:
         self,
         variant_a_data: dict,
         variant_b_data: dict,
+        *,
+        min_sample_size: int = 100,
     ) -> BayesianResult:
-        """Bayesian A/B test."""
-        a_conversions = variant_a_data.get("conversions", 0)
-        a_visitors = variant_a_data.get("visitors", 1000)
-        b_conversions = variant_b_data.get("conversions", 0)
-        b_visitors = variant_b_data.get("visitors", 1000)
+        """Bayesian A/B test (Beta posteriors, normal approximation).
 
-        # Beta distribution parameters
+        UTP-062: a "choose variant" recommendation requires the
+        predeclared minimum sample on both variants and posterior
+        probability beyond 0.95/0.05; anything else is an explicit
+        non-decision. Missing counts are invalid, never defaulted.
+        """
+        if type(min_sample_size) is not int or min_sample_size < 30:
+            min_sample_size = 100
+        counts_a = _valid_counts(variant_a_data)
+        counts_b = _valid_counts(variant_b_data)
+        if counts_a is None or counts_b is None:
+            return BayesianResult(
+                test_id=f"bayesian_{int(time.time())}",
+                variant_a_prob=0.5,
+                variant_b_prob=0.5,
+                lift_prob=0.5,
+                expected_loss_a=0.0,
+                expected_loss_b=0.0,
+                recommendation="Invalid input: no decision",
+                confidence=0.0,
+                decision="invalid_input",
+                counts={},
+                min_sample_size=min_sample_size,
+            )
+        a_conversions, a_visitors = counts_a
+        b_conversions, b_visitors = counts_b
+        counts = {
+            "variant_a": {"conversions": a_conversions, "visitors": a_visitors},
+            "variant_b": {"conversions": b_conversions, "visitors": b_visitors},
+        }
+        if a_visitors <= 0 or b_visitors <= 0:
+            return BayesianResult(
+                test_id=f"bayesian_{int(time.time())}",
+                variant_a_prob=0.5,
+                variant_b_prob=0.5,
+                lift_prob=0.5,
+                expected_loss_a=0.0,
+                expected_loss_b=0.0,
+                recommendation="Insufficient data: no decision",
+                confidence=0.0,
+                decision="insufficient_data",
+                counts=counts,
+                min_sample_size=min_sample_size,
+            )
+
         a_alpha = a_conversions + 1
         a_beta = a_visitors - a_conversions + 1
         b_alpha = b_conversions + 1
         b_beta = b_visitors - b_conversions + 1
-
-        # Calculate probability B > A (simplified using normal approximation)
         a_rate = a_alpha / (a_alpha + a_beta)
         b_rate = b_alpha / (b_alpha + b_beta)
-
-        # Standard deviations
         a_var = a_alpha * a_beta / ((a_alpha + a_beta) ** 2 * (a_alpha + a_beta + 1))
         b_var = b_alpha * b_beta / ((b_alpha + b_beta) ** 2 * (b_alpha + b_beta + 1))
-
         diff_mean = b_rate - a_rate
         diff_std = math.sqrt(a_var + b_var)
-
         if diff_std > 0:
             prob_b_better = math.erf(diff_mean / (diff_std * math.sqrt(2))) / 2 + 0.5
         else:
             prob_b_better = 0.5
-
-        # Expected loss
         expected_loss_a = max(0, b_rate - a_rate) * a_visitors
         expected_loss_b = max(0, a_rate - b_rate) * b_visitors
 
-        # Recommendation
-        if prob_b_better > 0.95:
+        if a_visitors < min_sample_size or b_visitors < min_sample_size:
+            decision = "insufficient_data"
+            recommendation = (
+                "Insufficient data: below the predeclared minimum "
+                f"{min_sample_size} visitors per variant; posterior "
+                "reported for uncertainty only; no decision"
+            )
+        elif prob_b_better > 0.95:
+            decision = "winner"
             recommendation = "Choose variant B - high confidence"
-        elif prob_b_better > 0.90:
-            recommendation = "Choose variant B - good confidence"
         elif prob_b_better < 0.05:
+            decision = "winner"
             recommendation = "Choose variant A - high confidence"
-        elif prob_b_better < 0.10:
-            recommendation = "Choose variant A - good confidence"
         else:
+            decision = "no_winner"
             recommendation = "Continue testing - insufficient data"
 
-        result = BayesianResult(
+        return BayesianResult(
             test_id=f"bayesian_{int(time.time())}",
             variant_a_prob=1.0 - prob_b_better,
             variant_b_prob=prob_b_better,
@@ -250,9 +384,10 @@ class ABTestFramework:
             expected_loss_b=expected_loss_b,
             recommendation=recommendation,
             confidence=abs(prob_b_better - 0.5) * 2,
+            decision=decision,
+            counts=counts,
+            min_sample_size=min_sample_size,
         )
-
-        return result
 
     # ── Sequential Testing ───────────────────────────────────────────────────
 
@@ -264,6 +399,12 @@ class ABTestFramework:
         max_days: int = 30,
     ) -> TestResult:
         """Sequential A/B test that can stop early."""
+        if type(alpha) not in (int, float) or not (0 < alpha <= 0.1):
+            alpha = 0.05
+        if type(max_days) is not int or max_days < 0:
+            max_days = 30
+        if not isinstance(daily_data, list) or not daily_data:
+            return self.calculate_significance({"conversions": 0, "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
         cum_a = 0
         cum_b = 0
         cum_visitors_a = 0
@@ -273,15 +414,19 @@ class ABTestFramework:
             if day > max_days:
                 break
 
-            cum_a += data.get("a_conversions", 0)
-            cum_b += data.get("b_conversions", 0)
-            cum_visitors_a += data.get("a_visitors", 0)
-            cum_visitors_b += data.get("b_visitors", 0)
+            if not isinstance(data, dict):
+                return self.calculate_significance({"conversions": "x", "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
+            vals = [data.get(k) for k in ("a_conversions", "b_conversions", "a_visitors", "b_visitors")]
+            if any(type(v) is not int or v < 0 for v in vals):
+                return self.calculate_significance({"conversions": "x", "visitors": 0}, {"conversions": 0, "visitors": 0}, significance_threshold=alpha)
+            cum_a += vals[0]; cum_b += vals[1]
+            cum_visitors_a += vals[2]; cum_visitors_b += vals[3]
 
             # Check significance at each step
             result = self.calculate_significance(
                 {"conversions": cum_a, "visitors": cum_visitors_a},
                 {"conversions": cum_b, "visitors": cum_visitors_b},
+                significance_threshold=alpha,
             )
 
             result.days_elapsed = day + 1
@@ -321,8 +466,17 @@ class ABTestFramework:
             return {"status": "NOT_FOUND"}
 
         # Run both frequentist and Bayesian
-        freq_result = self.calculate_significance(variant_a_data, variant_b_data)
-        bayes_result = self.bayesian_test(variant_a_data, variant_b_data)
+        freq_result = self.calculate_significance(
+            variant_a_data,
+            variant_b_data,
+            min_sample_size=test.get("min_sample_size", 100),
+            significance_threshold=test.get("significance_threshold", 0.05),
+        )
+        bayes_result = self.bayesian_test(
+            variant_a_data,
+            variant_b_data,
+            min_sample_size=test.get("min_sample_size", 100),
+        )
 
         self._results[test_id] = freq_result
         self._bayesian_results[test_id] = bayes_result

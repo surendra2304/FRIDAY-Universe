@@ -83,7 +83,10 @@ def test_zero_visitors_does_not_crash_or_invent_significance():
         {"conversions": 0, "visitors": 0},
         {"conversions": 0, "visitors": 0},
     )
-    assert result.status == "not_significant"
+    # UTP-062: zero-size group is an explicit non-decision.
+    assert result.status == "inconclusive"
+    assert result.decision == "insufficient_data"
+    assert result.winner == ""
     assert result.p_value == pytest.approx(1.0, abs=1e-9)
 
 

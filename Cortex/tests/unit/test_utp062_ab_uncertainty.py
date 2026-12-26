@@ -1,0 +1,192 @@
+"""UTP-062: report A/B uncertainty instead of declaring a spurious winner.
+
+Predeclared rule: a winner requires >=100 visitors/samples per variant,
+pooled two-proportion p < alpha, and a difference CI excluding zero.
+Close rates report p-value, difference, CI, counts and method with
+decision "no_winner"; insufficient/invalid input is an explicit
+non-decision. Reference values hand-computed:
+
+* 500/1000 vs 520/1000: diff 0.02, pooled z = 0.894, p ~= 0.371,
+  Wald CI 0.02 +- 1.96*sqrt(.25/1000 + .2496/1000) ~= [-0.0238, 0.0638].
+* 100/1000 vs 200/1000: diff 0.10, p ~= 3.9e-10,
+  CI 0.10 +- 1.96*sqrt(.09/1000 + .16/1000) ~= [0.0690, 0.1310].
+* 0/5 vs 5/5: pooled p ~= 0.0016, but below the minimum sample.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from cortex_api.ab_experiment_framework import ABExperimentFramework
+from cortex_api.ab_test_framework import ABTestFramework
+
+
+def test_close_rates_report_uncertainty_and_no_winner():
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 500, "visitors": 1000},
+        {"conversions": 520, "visitors": 1000},
+    )
+    assert result.decision == "no_winner"
+    assert result.winner == ""
+    assert result.status == "not_significant"
+    assert result.p_value == pytest.approx(0.371, abs=0.01)
+    assert result.difference == pytest.approx(0.02, abs=1e-12)
+    assert result.difference_ci[0] == pytest.approx(-0.0238, abs=0.001)
+    assert result.difference_ci[1] == pytest.approx(0.0638, abs=0.001)
+    assert result.counts["variant_a"] == {
+        "conversions": 500, "visitors": 1000, "rate": 0.5,
+    }
+    assert result.method == "pooled_two_proportion_z_test"
+
+
+def test_separated_fixture_declares_winner_with_ci():
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 100, "visitors": 1000},
+        {"conversions": 200, "visitors": 1000},
+    )
+    assert result.decision == "winner"
+    assert result.winner == "B"
+    assert result.difference_ci[0] == pytest.approx(0.0690, abs=0.001)
+    assert result.difference_ci[1] == pytest.approx(0.1310, abs=0.001)
+
+
+def test_tiny_separated_sample_is_explicit_non_decision():
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 0, "visitors": 5},
+        {"conversions": 5, "visitors": 5},
+    )
+    assert result.p_value < 0.05  # uncertainty still reported
+    assert result.decision == "insufficient_data"
+    assert result.status == "inconclusive"
+    assert result.winner == ""
+
+
+def test_zero_size_and_missing_counts_never_invent_a_sample():
+    fw = ABTestFramework()
+    zero = fw.calculate_significance(
+        {"conversions": 0, "visitors": 0},
+        {"conversions": 10, "visitors": 100},
+    )
+    assert zero.decision == "insufficient_data"
+    assert zero.winner == ""
+    missing = fw.calculate_significance(
+        {"conversions": 10},
+        {"conversions": 20, "visitors": 100},
+    )
+    assert missing.decision == "invalid_input"
+    assert missing.winner == ""
+    assert missing.sample_size == 0
+    impossible = fw.calculate_significance(
+        {"conversions": 101, "visitors": 100},
+        {"conversions": 20, "visitors": 100},
+    )
+    assert impossible.decision == "invalid_input"
+
+
+def test_bayesian_choose_requires_minimum_sample():
+    fw = ABTestFramework()
+    small = fw.bayesian_test(
+        {"conversions": 0, "visitors": 5},
+        {"conversions": 5, "visitors": 5},
+    )
+    assert small.decision == "insufficient_data"
+    assert "Choose" not in small.recommendation
+    close = fw.bayesian_test(
+        {"conversions": 500, "visitors": 1000},
+        {"conversions": 520, "visitors": 1000},
+    )
+    assert close.decision == "no_winner"
+    assert "Choose" not in close.recommendation
+
+
+def _seed(fw, counts):
+    exp = fw.create_experiment(name="utp062")
+    for variant in fw._variants.values():
+        if variant.experiment_id != exp.experiment_id:
+            continue
+        samples, conversions = counts[variant.name]
+        variant.sample_count = samples
+        variant.conversion_count = conversions
+        variant.conversion_rate = conversions / samples if samples else 0.0
+    return exp.experiment_id
+
+
+def test_experiment_close_rates_name_no_winning_variant():
+    fw = ABExperimentFramework()
+    exp_id = _seed(fw, {"control": (1000, 500), "treatment": (1000, 520)})
+    result = fw.analyze_experiment(exp_id)
+    assert result.decision == "no_winner"
+    assert result.winning_variant == ""
+    assert result.statistical_significance is False
+    assert result.difference_ci[0] < 0 < result.difference_ci[1]
+    assert result.analysis_method == "pooled_two_proportion_z_test"
+    completed = fw.complete_experiment(exp_id)
+    assert completed["winning_variant"] == ""
+    assert completed["decision"] == "no_winner"
+
+
+def test_experiment_insufficient_and_zero_are_non_decisions():
+    fw = ABExperimentFramework()
+    small = fw.analyze_experiment(
+        _seed(fw, {"control": (5, 0), "treatment": (5, 5)})
+    )
+    assert small.decision == "insufficient_data"
+    assert small.winning_variant == ""
+    zero = fw.analyze_experiment(
+        _seed(fw, {"control": (0, 0), "treatment": (100, 10)})
+    )
+    assert zero.decision == "insufficient_data"
+    assert zero.winning_variant == ""
+
+
+def test_experiment_separated_control_better_wins_as_control():
+    fw = ABExperimentFramework()
+    exp_id = _seed(fw, {"control": (1000, 200), "treatment": (1000, 100)})
+    result = fw.analyze_experiment(exp_id)
+    assert result.decision == "winner"
+    assert result.winning_variant == "control"
+    assert result.difference_ci[1] < 0
+    assert result.recommended_action == "Revert to control, discard treatment"
+
+
+def test_m16_junk_params_no_winner():
+    fw = ABTestFramework()
+    out = fw.calculate_significance({"conversions": 0, "visitors": 5}, {"conversions": 5, "visitors": 5}, min_sample_size=0, significance_threshold=0.9)
+    assert out.decision != "winner"
+    out2 = fw.sequential_test("t", [], alpha=0.9)
+    assert out2.decision != "winner"
+
+
+def test_m16_hostile_and_duplicate_variants():
+    import pytest
+    fw = ABTestFramework()
+    class Hostile(dict):
+        def get(self, *a, **k):
+            raise RuntimeError("secret")
+    out = fw.calculate_significance(Hostile(), {"conversions": 1, "visitors": 100})
+    assert out.decision == "invalid_input"
+    with pytest.raises(ValueError):
+        ABExperimentFramework().create_experiment("x", variants=[{"name": "treatment", "allocation": 0.5}, {"name": "treatment", "allocation": 0.5}])
+
+
+def test_m16_zero_visitors_invalid():
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 0, "visitors": 0},
+        {"conversions": 0, "visitors": 1000},
+    )
+    assert result.decision != "winner"
+
+
+def test_m16_variant_extra_key_invalid():
+    from cortex_api.ab_test_framework import ABTestFramework
+
+    result = ABTestFramework().calculate_significance(
+        {"conversions": 10, "visitors": 100, "extra": 1},
+        {"conversions": 20, "visitors": 100})
+    assert result.decision == "invalid_input"
+
+
+def test_m16_oversize_counts_invalid():
+    from cortex_api.ab_test_framework import _valid_counts
+
+    assert _valid_counts({"conversions": 10_000_001, "visitors": 10_000_001}) is None
