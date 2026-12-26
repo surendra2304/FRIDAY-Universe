@@ -232,9 +232,14 @@ def _credential_shaped(value: str) -> bool:
     if re.match(r"(secret|auth|key|pwd|bearer|credential|passwd)(\d|$)",
                 compact):
         return True
-    # Long mixed opaque token is credential-shaped (>=32).
+    # Long mixed opaque token is credential-shaped, including when
+    # split by ./:/ into shorter segments or at 24+ chars joined.
+    if (len(compact) >= 24 and any(c.isdigit() for c in compact)
+            and any(c.isalpha() for c in compact)
+            and " " not in folded.strip()):
+        return True
     for token in re.split(r"[^A-Za-z0-9_-]+", value):
-        if (len(token) >= 32 and any(c.isdigit() for c in token)
+        if (len(token) >= 24 and any(c.isdigit() for c in token)
                 and any(c.isalpha() for c in token)):
             return True
     return False
