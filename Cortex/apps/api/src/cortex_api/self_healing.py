@@ -64,10 +64,10 @@ async def probe_ai_universe() -> ProbeResult:
     ("Report process liveness only; no dependency readiness is implied"),
     so a degraded Inference still answered 200 healthy (gap G1). It now
     performs ``GET {base}/ready`` and reports HEALTHY only on HTTP 200
-    from a gateway that says it is ready (``status`` ``"ready"`` — or
-    ``"healthy"`` for a gateway that only speaks liveness), so a down or
-    degraded Inference is observed truthfully and the supervisor's
-    repair/escalation path means something.
+    from a gateway that explicitly says it is ready (``status`` ``"ready"``).
+    A liveness-only, non-JSON or contradictory response cannot verify the
+    dependency's readiness. This keeps the supervisor's repair/escalation
+    path grounded in an actual readiness verdict.
 
     Base URL precedence: ``INFERENCE_BASE_URL`` > ``AI_UNIVERSE_BASE_URL``
     (legacy migration fallback) > the fleet default above. Tri-state
@@ -103,10 +103,18 @@ async def probe_ai_universe() -> ProbeResult:
     try:
         body = response.json()
     except ValueError:
-        # 200 with a non-JSON body: the process answers; liveness only.
-        return ProbeResult.HEALTHY
-    if isinstance(body, dict) and "status" in body:
-        return ProbeResult.HEALTHY if body["status"] in ("healthy", "ready") else ProbeResult.UNHEALTHY
+        return ProbeResult.UNHEALTHY
+    # HTTP 200 is only transport evidence. Require an explicit readiness
+    # verdict, and refuse contradictions if richer evidence is available.
+    # Older gateways can still use the minimal {"status": "ready"} form.
+    if not isinstance(body, dict) or body.get("status") != "ready":
+        return ProbeResult.UNHEALTHY
+    if "ready" in body and body["ready"] is not True:
+        return ProbeResult.UNHEALTHY
+    if "evidence_class" in body and body["evidence_class"] != "service_readiness":
+        return ProbeResult.UNHEALTHY
+    if "service" in body and body["service"] != "inference":
+        return ProbeResult.UNHEALTHY
     return ProbeResult.HEALTHY
 
 
