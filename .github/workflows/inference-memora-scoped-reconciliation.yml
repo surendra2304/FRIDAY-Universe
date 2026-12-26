@@ -1,0 +1,78 @@
+name: Inference Memora scoped evidence reconciliation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Inference/app/api/friday_routes.py'
+      - 'Inference/app/providers/gateway.py'
+      - 'Inference/tests/test_openai_gateway.py'
+      - 'Inference/tests/test_friday_stream_limits.py'
+      - 'Memora/core/memory/context/builder.py'
+      - 'Memora/apps/api/routers/v1_memories.py'
+      - 'Memora/tests/test_predictive_recall_integrity.py'
+      - 'Memora/tests/test_record_interaction_partial_receipts.py'
+      - 'FRIDAY/src/friday/memory/memora_client.py'
+      - 'FRIDAY/tests/test_memora_interaction_partial_receipts.py'
+      - '.github/workflows/inference-memora-scoped-reconciliation.yml'
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Inference
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install isolated test dependencies
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Verify actual cache and streaming routes with synthetic adapters
+        working-directory: Inference
+        run: |
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_openai_gateway.py -k friday
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_friday_stream_limits.py
+  memora:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Memora
+    env:
+      MEMORA_ENV: testing
+      ENVIRONMENT: testing
+      MEMORA_EMBEDDING_MODE: hashing
+      DATABASE_URL: sqlite:///./data/unused_scoped_ci.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install isolated test dependencies
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-socket
+      - name: Verify actual context and receipt routes with fake data/session
+        working-directory: Memora
+        run: |
+          python -m pytest --noconftest --disable-socket --allow-unix-socket -q tests/test_predictive_recall_integrity.py tests/test_record_interaction_partial_receipts.py
+  friday-consumer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FRIDAY
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install isolated test dependencies
+        run: |
+          python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Verify actual Memora client with a fake HTTP response
+        working-directory: FRIDAY
+        run: |
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_memora_interaction_partial_receipts.py
