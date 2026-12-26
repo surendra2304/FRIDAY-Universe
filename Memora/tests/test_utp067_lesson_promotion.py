@@ -144,3 +144,15 @@ def test_m16_fullwidth_lesson_id_rejected():
                           "intended_scope": "team", "allowed_readers": ["reader-1"],
                           "text": "lesson text"}])
     assert scheduler.snapshot()["promotion_count"] == 0
+
+
+def test_m16_fullwidth_text_not_promoted():
+    from memora_upgrade.lesson_promotion import LessonPromotionScheduler
+
+    scheduler = LessonPromotionScheduler()
+    result = scheduler.sweep([{"lesson_id": "lesson-1", "source_ids": ["src-1"],
+                               "eligible": True, "supported": True,
+                               "intended_scope": "team", "allowed_readers": ["reader-1"],
+                               "text": "ｌesson text"}])[0]
+    assert result["status"] == "not_promoted"
+    assert scheduler.snapshot()["promotion_count"] == 0
