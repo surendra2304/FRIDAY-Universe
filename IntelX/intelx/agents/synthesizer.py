@@ -4,9 +4,11 @@ import json
 import logging
 import math
 import re
+import unicodedata
+import urllib.parse
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,6 +62,32 @@ def _normalize_claim_ids(value):
                 out.append(c)
     return out
 
+def _statement_safe(value) -> bool:
+    if type(value) is not str or not value.strip() or len(value) > 10000:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    if all(unicodedata.category(ch).startswith("M")
+           for ch in value.strip()):
+        return False
+    folded = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    compact = re.sub(r"[^a-z0-9]+", "", folded.lower())
+    if any(w in compact for w in ("apikey", "accesstoken", "password",
+                                  "privatekey", "secretkey", "clientsecret")):
+        return False
+    if re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", folded.lower()):
+        return False
+    if re.search(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
+        return False
+    return True
+
 class DraftFinding(BaseModel):
     """Draft finding proposition backed by claim IDs."""
 
@@ -72,9 +100,9 @@ class DraftFinding(BaseModel):
     def _validate_raw(cls, data: Any) -> Any:
         if isinstance(data, dict):
             statement = data.get("statement")
-            if not isinstance(statement, str) or not statement.strip():
+            if not _statement_safe(statement):
                 fallback = next((data.get(k) for k in ("conclusion", "finding", "text", "claim")
-                                 if isinstance(data.get(k), str) and data[k].strip()), None)
+                                 if _statement_safe(data.get(k))), None)
                 data["statement"] = fallback.strip() if fallback else "Verified analytical finding."
             else:
                 data["statement"] = statement.strip()
@@ -87,11 +115,7 @@ class DraftFinding(BaseModel):
                 cids = list(cids)
             else:
                 cids = []
-            cleaned = []
-            for cid in cids:
-                if isinstance(cid, str) and cid.strip() and cid == cid.strip() and cid not in cleaned:
-                    cleaned.append(cid)
-            data["claim_ids"] = cleaned
+            data["claim_ids"] = _normalize_claim_ids(cids)
             raw_conf = data.get("confidence")
             if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
                 data["confidence"] = 0.05
@@ -102,6 +126,11 @@ class DraftFinding(BaseModel):
                 except (ValueError, TypeError, OverflowError):
                     data["confidence"] = 0.05
         return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _before_validate(cls, data: Any) -> Any:
+        return cls._validate_raw(data) if isinstance(data, dict) else data
 
     @classmethod
     def model_validate(cls, obj: Any, *args: Any, **kwargs: Any) -> "DraftFinding":
