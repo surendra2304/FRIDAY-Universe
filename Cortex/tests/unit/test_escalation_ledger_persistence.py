@@ -1,0 +1,96 @@
+"""Escalation-delivery counters persist across restarts (ledger file).
+
+Counters only: attempts / delivered / suppressed_duplicates. Missing,
+corrupt, or unwritable ledger must fail open — never break startup or
+delivery. No channel/reason/secret is persisted.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+from cortex_core.resilience import EscalationNotifier
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def test_counters_survive_restart(tmp_path):
+    ledger = tmp_path / "ledger.json"
+    first = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    _run(first.deliver({"subsystem": "redis", "reason": "down"}))
+    _run(first.deliver({"subsystem": "redis", "reason": "down"}))
+    assert first.status()["attempts"] == 2
+    assert json.loads(ledger.read_text()) == {
+        "attempts": 2,
+        "delivered": 0,
+        "suppressed_duplicates": 0,
+    }
+    restarted = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    assert restarted.status()["attempts"] == 2
+    _run(restarted.deliver({"subsystem": "db", "reason": "down"}))
+    assert restarted.status()["attempts"] == 3
+
+
+def test_suppressed_and_delivered_counters_persist(tmp_path, monkeypatch):
+    ledger = tmp_path / "ledger.json"
+    notifier = EscalationNotifier(
+        webhook_url="http://ops.local/alerts",
+        dedupe_window_seconds=600,
+        ledger_path=str(ledger),
+    )
+
+    class _Resp:
+        status_code = 200
+
+    class _Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json):
+            return _Resp()
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+    _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))
+    _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))  # suppressed
+    status = notifier.status()
+    assert (status["attempts"], status["delivered"], status["suppressed_duplicates"]) == (2, 1, 1)
+    restarted = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    status = restarted.status()
+    assert (status["attempts"], status["delivered"], status["suppressed_duplicates"]) == (2, 1, 1)
+
+
+def test_corrupt_ledger_fails_open(tmp_path):
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text("{not json", encoding="utf-8")
+    notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    assert notifier.status()["attempts"] == 0
+    record = _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))
+    assert record["delivered"] is False  # no channel; delivery path unbroken
+    assert json.loads(ledger.read_text())["attempts"] == 1  # rewritten valid
+
+
+def test_unwritable_ledger_fails_open(tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("file, not a directory", encoding="utf-8")
+    ledger = blocker / "ledger.json"
+    notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+    record = _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))
+    assert record["delivered"] is False
+    assert notifier.status()["attempts"] == 1  # in-process counters still work
+
+
+def test_no_ledger_path_keeps_in_process_behaviour():
+    notifier = EscalationNotifier(webhook_url="")
+    _run(notifier.deliver({"subsystem": "redis", "reason": "down"}))
+    assert notifier.status()["attempts"] == 1
