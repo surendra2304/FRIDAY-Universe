@@ -190,3 +190,11 @@ def test_hostile_batch_iterable_typed():
                         "status": "unknown", "verified": False,
                         "reason": "invalid_records",
                         "payload_included": False}]
+
+
+def test_m16_credential_separator_variants_never_verify_or_echo():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x", "\u0301\u0302"):
+        result = attribute_evidence({"evidence_id": "ev1", "producer": bad, "event_writer": bad}, {bad: [bad]})
+        assert result["verified"] is False, bad
+        assert bad not in _json.dumps(result), bad
