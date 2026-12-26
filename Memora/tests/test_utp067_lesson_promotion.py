@@ -179,6 +179,11 @@ def test_x3_credential_combining_case_shadow_universal():
         assert out["status"] == "not_promoted" and str(bad) not in str(out), (field, out)
     assert sched.sweep([dict(ELIGIBLE, lesson_id="uni1", intended_scope="UNIVERSAL")])[0]["status"] == "not_promoted"
     assert sched.sweep([dict(ELIGIBLE, lesson_id="uni2", allowed_readers=["everyone"])])[0]["status"] == "not_promoted"
+    for i, reader in enumerate(("everyone/team", "Everyone/Team", "*")):
+        out = sched.sweep([dict(ELIGIBLE, lesson_id=f"uni{i + 3}",
+                                allowed_readers=[reader])])[0]
+        assert out["status"] == "not_promoted", (reader, out)
+        assert out["visibility_broadened"] is False
     first = sched.sweep([ELIGIBLE])[0]
     shadow = sched.sweep([dict(ELIGIBLE, lesson_id="LESSON-1")])[0]
     assert first["status"] == "promoted" and shadow["replayed"] is True

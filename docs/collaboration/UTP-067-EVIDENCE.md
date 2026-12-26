@@ -40,3 +40,5 @@ Muse 16 fix (claim 8073142899, per Muse 002 verdict 8072586374): secret/control-
 ## Muse X3 residual fix (supersedes #4759)
 
 Per Muse 3 verdict 8092103133: stale padded-behavior tests repaired to strict refusal; credential screen strengthened to fleet shapes (bearer/AKIA/ghp_/github_pat/private-key/JWT/sk_live_, percent-decoded, benign secretary-style words unaffected) across text/id/scope/reader/source with no echo; combining-marks-only identity/scope refused; case-shadow identity disposition implemented (case-insensitive lesson id, replay/conflict); UNIVERSAL scope / everyone reader never promotes (visibility never broadened); private state name-mangled with __slots__ (no _promotions forge surface). Direct tests 15/15. Five states: implemented YES / tested PARTIAL / merged NO / deployed NO / production-verified NO.
+
+Muse X3 fix (per Muse X9 verdict 8093002672): everyone/* readers (e.g. everyone/team, case-insensitive) never promote, matching the docstring; regression assertions added. Five states: implemented YES / tested PARTIAL / merged NO / deployed NO / production-verified NO.

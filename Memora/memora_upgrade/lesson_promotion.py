@@ -107,7 +107,8 @@ class LessonPromotionScheduler:
                 and source_ids == prior["source_ids"] and text == prior["text"])
             return replay
         broadens = (scope is not None and scope.casefold() == "universal") or any(
-            r.casefold() in ("everyone", "*") for r in readers)
+            r.casefold() in ("everyone", "*")
+            or r.casefold().startswith("everyone/") for r in readers)
         if not (eligible and supported and scope and readers and text) or broadens:
             return {"lesson_id": lesson_id, "status": "not_promoted",
                     "reason": "ineligible_or_unsupported",
