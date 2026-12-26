@@ -93,3 +93,10 @@ def test_m16_two_instance_and_strict_load(tmp_path):
             MemoryStore(path=path)
     with pytest.raises(StorageUnavailableError):
         MemoryStore(path="")
+
+
+def test_m16_persisted_null_rejected(tmp_path):
+    path = tmp_path / "memora-store.json"
+    path.write_text("null")
+    with pytest.raises(StorageUnavailableError):
+        MemoryStore(path=str(path))
