@@ -32,7 +32,7 @@ MAX_ROWS = 10000
 _CREDENTIAL_SHAPED = re.compile(
     r"(sk-[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|github_pat_"
     r"|akia[0-9a-z]{12,}|xox[baprs]-|bearer\s+\S+"
-    r"|(password|passwd|api[_-]?key|secret)\s*[:=])"
+    r"|sk_live_|private[_-]?key|(password|passwd|api[_-]?key|secret)\s*[:=])"
 )
 
 
