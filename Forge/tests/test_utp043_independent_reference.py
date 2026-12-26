@@ -180,3 +180,12 @@ def test_m002_exact_container_values_and_duplicates():
     report = verify_against_reference(
         [nan_pair], {"f()": float("nan")}, reference_revision="rev1")
     assert report["status"] == "flagged"
+
+
+def test_m16_non_ascii_expected_rejected():
+    pair = GoldenPair(file="t.py", test_name="test_x", function="f",
+                      call_source="f()", expected_source="5", expected="caf\u00e9",
+                      seg_lineno=1, seg_col=0, seg_end_lineno=1, seg_end_col=4)
+    out = verify_against_reference([pair], {"f()": "caf\u00e9"},
+                                   reference_revision="rev1")
+    assert out["status"] == "unresolved"
