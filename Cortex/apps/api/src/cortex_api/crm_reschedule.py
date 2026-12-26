@@ -65,7 +65,7 @@ def _credential_shaped(value: str, *, keywords: bool = True) -> bool:
 
 
 def _clean_text(value: Any, limit: int) -> bool:
-    if type(value) is not str or not value or len(value) > limit:
+    if type(value) is not str or not value or len(value) > limit or not value.isascii():
         return False
     try:
         value.encode("utf-8")
