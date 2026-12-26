@@ -647,6 +647,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+          python -m pytest Cortex/tests/unit/test_utp124_scoped_refusal.py -q
 
       # TASK-REL-111: restore this agent's pytest-testmon database.
       # REL-125 split the per-agent suites into per-agent jobs, so each
