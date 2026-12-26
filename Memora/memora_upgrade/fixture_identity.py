@@ -89,7 +89,11 @@ def _credential_shaped(text: str) -> bool:
     # Compact alphanumeric form catches split markers ("sec ret",
     # "s-e-c-r-e-t", "api key") that a plain substring screen misses.
     compact = "".join(ch for ch in folded if ch.isalnum())
-    return any(word in compact for word in _CREDENTIAL_WORDS)
+    if any(word in compact for word in _CREDENTIAL_WORDS):
+        return True
+    if any(marker in compact for marker in ("sklive", "sktest", "skproj", "ghp", "githubpat", "eyj")):
+        return True
+    return bool(text) and not any(ch.isalnum() for ch in text)
 
 
 def _canonical_identity(value: Any, *, max_len: int, lowercase: bool) -> bool:
