@@ -18,8 +18,27 @@ _CREDENTIAL = re.compile(
     r"credential|private[_-]?key|session[_-]?id)")
 _JWT = re.compile(r"^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 
+_BENIGN = re.compile(r"(?i)(?:secretary(?:[-_](?:count|\d+))?|(?:token|password|api[-_]?key|secret|credential|auth)[-_]\d+)")
+_MARKERS = ("secret", "token", "password", "passwd", "apikey", "auth", "bearer", "credential", "privatekey", "sessionid")
+
 def _credential_shaped(v):
-    return bool(v) and bool(_CREDENTIAL.search(v) or _JWT.match(v))
+    if not v or type(v) is not str:
+        return False
+    if _BENIGN.fullmatch(v):
+        return False
+    import urllib.parse
+    text = v
+    for _ in range(3):
+        decoded = urllib.parse.unquote(text)
+        if decoded == text:
+            break
+        text = decoded
+    skeleton = re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKC", text).lower())
+    if any(marker in skeleton for marker in _MARKERS):
+        return True
+    if len(skeleton) >= 32 and any(c.isalpha() for c in skeleton) and any(c.isdigit() for c in skeleton):
+        return True
+    return bool(_JWT.match(v))
 
 def _s(v):
     if type(v) is not str:
