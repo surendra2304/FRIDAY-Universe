@@ -132,3 +132,11 @@ def test_m16_non_ascii_writer_unknown():
     out = attribute_evidence({"evidence_id": "ev-1", "producer": "p1", "event_writer": "w1é"}, {"p1": ["w1é"]})
     assert out["verified"] is False
     assert out["status"] == "unknown"
+
+
+def test_m16_credential_identities_never_verified():
+    import json as _json
+    for bad in ("sk.live_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        result = attribute_evidence({"evidence_id": "e1", "producer": bad, "event_writer": "writer-a"}, {bad: ["writer-a"]})
+        assert result["verified"] is False, bad
+        assert bad not in _json.dumps(result), bad
