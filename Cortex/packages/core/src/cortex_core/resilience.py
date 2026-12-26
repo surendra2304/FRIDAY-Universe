@@ -1045,9 +1045,18 @@ class EscalationNotifier:
         try:
             with open(self.ledger_path, encoding="utf-8") as fh:
                 data = json.load(fh)
-            self._attempts = max(0, int(data["attempts"]))
-            self._delivered_count = max(0, int(data["delivered"]))
-            self.suppressed = max(0, int(data["suppressed_duplicates"]))
+            counters = (data["attempts"], data["delivered"],
+                        data["suppressed_duplicates"])
+            if any(type(v) is not int or not 0 <= v <= 1_000_000_000
+                   for v in counters):
+                raise ValueError("invalid escalation ledger counters")
+            attempts, delivered, suppressed = counters
+            if delivered > attempts or suppressed > attempts \
+                    or delivered + suppressed > attempts:
+                raise ValueError("inconsistent escalation ledger counters")
+            self._attempts = attempts
+            self._delivered_count = delivered
+            self.suppressed = suppressed
         except FileNotFoundError:
             logger.info("escalation ledger %s not found; counters start at 0", self.ledger_path)
         except Exception as exc:  # noqa: BLE001 - corrupt ledger must not break startup
