@@ -667,9 +667,12 @@ class CompletenessReport:
         canonical = self._canonical()
         if canonical is None:
             return ""
-        payload = json.dumps(
-            canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        ).encode("utf-8")
+        try:
+            payload = json.dumps(
+                canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+        except (UnicodeEncodeError, ValueError, TypeError):
+            return ""
         return hmac.new(_REPORT_KEY, payload, hashlib.sha256).hexdigest()
 
     @property
