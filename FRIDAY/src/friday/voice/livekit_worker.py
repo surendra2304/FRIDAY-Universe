@@ -1912,6 +1912,10 @@ def _result_verbalized_loose(spoken_reply: str, assistant_texts) -> bool:
     with fewer than two distinctive tokens in total is judged on the
     single token it has). Kept as the LOOSE leg of the tightened
     check below and as the substitute detector's topic test."""
+    # English labels and figures alone cannot establish the Telugu
+    # outcome. Keep the existing Latin heuristic for English replies.
+    if re.search(r"[\u0c00-\u0c7f]", spoken_reply or ""):
+        return _spoken_matches_settled(spoken_reply, assistant_texts)
     want_numbers, want_words = _distinctive_tokens(spoken_reply)
     if not want_numbers and not want_words:
         return True  # nothing distinctive to check — nothing to strand
@@ -1947,6 +1951,14 @@ def _result_verbalized(spoken_reply: str, assistant_texts) -> bool:
     no longer passes; the proven healthy paraphrase of a Stratex
     snapshot still passes, because it carries the balance — the
     payload's head figure — even when it drops a tail figure."""
+    # A shared identifier cannot prove that a failed action succeeded.
+    assistant_texts = list(assistant_texts or [])
+    # "Never fades" describes persistence, not failure of the save.
+    negative = re.compile(
+        r"\b(?:no|not|never(?!\s+fades?\b)|failed|unable|cannot|[a-z]+n['’]t)\b", re.I
+    )
+    if bool(negative.search(spoken_reply or "")) != bool(negative.search(" ".join(assistant_texts))):
+        return False
     want_numbers, _want_words = _distinctive_tokens(spoken_reply)
     distinctive = _distinctive_figures(want_numbers)
     if distinctive:
@@ -2229,7 +2241,9 @@ def _normalize_verbatim(text: str) -> str:
     """Case/punctuation-insensitive form for the strict match: what
     was said may differ from the settled text in transcription
     casing and punctuation, never in wording."""
-    return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+    from friday.voice.transcript_tokens import transcript_tokens
+
+    return " ".join(transcript_tokens(text))
 
 
 def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
@@ -2249,14 +2263,15 @@ def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
     got = _normalize_verbatim(" ".join(assistant_texts or []))
     if not got:
         return False
-    if want in got:
+    if f" {want} " in f" {got} ":
         return True
     want_tokens = want.split()
     got_tokens = got.split()
     if len(got_tokens) > len(want_tokens) + max(2, len(want_tokens) // 10):
         return False
-    it = iter(got_tokens)
-    return all(any(tok == w for tok in it) for w in want_tokens)
+    # Never skip arbitrary words: "did not send" reverses "did send".
+    fillers = {"uh", "um", "erm", "అం", "ఊ"}
+    return [t for t in got_tokens if t not in fillers] == want_tokens
 
 
 def _delivery_action(record, later_texts, now: float) -> str:

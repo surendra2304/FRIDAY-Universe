@@ -5,7 +5,8 @@ from pathlib import Path
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+import hmac
+from fastapi import Header, Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -51,6 +52,7 @@ from app.services.thumbnail import extract_thumbnail
 from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
+from app.services.youtube import owner_key, sign_review
 from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
 from app.services.pexels import import_video_file, search_videos
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
@@ -457,7 +459,7 @@ async function refreshJobs(button){
     };
     descriptionDetails.addEventListener('toggle',()=>{if(descriptionDetails.open){descriptionOpened=true;updateReviewAvailability()}});
     check.addEventListener('change',()=>{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)});
-    btn.onclick=async()=>{if(!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',body:{confirm_review:true}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)}};
+    btn.onclick=async()=>{if(!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;const ownerKey=prompt('YouTube owner key for this approval');if(!ownerKey)return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',headers:{'X-YouTube-Owner-Key':ownerKey},body:{confirm_review:true}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)}};
     card.appendChild(btn);root.appendChild(card);
   }
   return {render_count:result.renders.length,publish_count:result.publishes.length,pending_approval:pending.length};
@@ -1273,9 +1275,18 @@ def execute_publish(
     job_id: int,
     payload: PublishApprovalRequest,
     db: Session = Depends(get_db),
+    x_youtube_owner_key: str = Header(default=""),
 ):
     """Approve a reviewed upload; the separate worker performs the network operation."""
-    if not payload.confirm_review:
+    try:
+        expected = owner_key(settings)
+    except PermissionError:
+        raise HTTPException(503, "YouTube owner approval is not configured") from None
+    if not isinstance(x_youtube_owner_key, str) or not hmac.compare_digest(
+        expected, x_youtube_owner_key.encode()
+    ):
+        raise HTTPException(403, "YouTube owner credential required")
+    if payload.confirm_review is not True:
         raise HTTPException(422, "Explicit review acknowledgment is required before publishing")
     job = db.get(PublishJob, job_id)
     if job is None:
@@ -1313,7 +1324,8 @@ def execute_publish(
     result = db.execute(
         update(PublishJob)
         .where(PublishJob.id == job.id, PublishJob.status == "pending_approval")
-        .values(status="queued", approved_at=utcnow(), updated_at=utcnow(),
+        .values(status="queued", owner_signature=sign_review(settings, job, render),
+                approved_at=utcnow(), updated_at=utcnow(),
                 error="", completed_at=None, started_at=None)
     )
     db.commit()

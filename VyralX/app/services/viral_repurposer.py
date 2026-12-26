@@ -22,7 +22,6 @@ from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
 from app.services.discovery import discover_youtube_videos
-from app.services.youtube import upload_video
 from app.services.ytdlp_support import apply_defaults
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [VyralX-Repurposer] %(message)s")
@@ -296,33 +295,7 @@ def process_and_repurpose_video(candidate: dict[str, Any], db: SessionLocal, *, 
         db.commit()
         db.refresh(publish_job)
 
-        try:
-            log.info("Attempting automated YouTube re-upload for PublishJob %d...", publish_job.id)
-            yt_id = upload_video(
-                str(rendered),
-                title=publish_title[:100],
-                description=publish_desc[:500],
-                tags=["Shorts", "Viral", "Trending", category, "fyp"],
-                privacy_status="private",
-                category_id="24",  # Entertainment
-                publish_job_id=publish_job.id,
-                upload_attempt=1,
-            )
-            publish_job.status = "uploaded"
-            publish_job.youtube_video_id = yt_id
-            publish_job.completed_at = utcnow()
-            db.commit()
-            publish_result = {"status": "uploaded", "video_id": yt_id, "error": None}
-            log.info("SUCCESS! Published to YouTube: https://youtu.be/%s", yt_id)
-        except Exception as yt_err:
-            publish_job.status = "failed"
-            publish_job.error = str(yt_err)
-            db.commit()
-            publish_result = {"status": "failed", "video_id": None, "error": str(yt_err)}
-            if "youtubeSignupRequired" in str(yt_err):
-                log.warning("YouTube publishing paused: Channel entity missing on Google Account. Visit youtube.com and click 'Create a channel'.")
-            else:
-                log.warning("YouTube upload failed: %s", yt_err)
+        publish_result.update(status="pending_approval", job_id=publish_job.id)
 
     return {
         "project_key": project_key,

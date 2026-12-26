@@ -14,7 +14,6 @@ from app.database import SessionLocal
 from app.models import Asset, PublishJob, RenderJob, Source, utcnow
 from app.services.rights import append_stock_attribution, verified_render_sources
 from app.services.sentinel import compute_provenance_hash
-from app.services.youtube import upload_video
 
 
 def publish():
@@ -90,40 +89,12 @@ def publish():
             description=publish_desc,
             tags_json=json.dumps(tags),
             privacy_status="public",
-            status="approved",
-            attempts=1,
-            approved_at=utcnow(),
+            status="pending_approval",
+            category_id="28",
         )
         db.add(job)
         db.commit()
-        db.refresh(job)
-
-        log.info("Uploading to YouTube with PublishJob ID %d...", job.id)
-        video_id = upload_video(
-            str(video_path),
-            title=job.title,
-            description=job.description,
-            tags=tags,
-            privacy_status=job.privacy_status,
-            category_id="28",
-            publish_job_id=job.id,
-            upload_attempt=1,
-        )
-
-        job.youtube_video_id = video_id
-        job.status = "uploaded"
-        job.completed_at = utcnow()
-        db.commit()
-
-        video_url = f"https://www.youtube.com/watch?v={video_id}"
-        shorts_url = f"https://youtube.com/shorts/{video_id}"
-
-        print("\n" + "=" * 60)
-        print("VIDEO PUBLISHED LIVE TO YOUTUBE!")
-        print(f"Video ID: {video_id}")
-        print(f"Watch URL: {video_url}")
-        print(f"Shorts URL: {shorts_url}")
-        print("=" * 60)
+        log.info("Awaiting owner approval for publish job %d", job.id)
 
 
 if __name__ == "__main__":

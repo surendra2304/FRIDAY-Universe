@@ -503,7 +503,14 @@ def discover_via_api(
             bonus=bonus,
         )
 
-    ranked = sorted(found.values(), key=lambda item: item.score, reverse=True)
+    observed = datetime.now(timezone.utc)
+
+    def priority(candidate):
+        detail = details[candidate.video_id]
+        speed = _recent_speed(detail["published_at"], detail["view_count"], observed)
+        return (speed is not None, speed or 0, candidate.score)
+
+    ranked = sorted(found.values(), key=priority, reverse=True)
     try:
         limit = max(1, int(max_candidates))
     except (TypeError, ValueError):
@@ -556,3 +563,62 @@ if __name__ == "__main__":
                 f"{row['duration']:>8.1f}s  "
                 f"{str(row['title'])[:70]}"
             )
+
+
+def popular_archive_candidates(service, channel_id: str, archive_by_id: dict[str, str],
+                               used: set[str], limit: int = 5):
+    """Rank channel hits with curator-matched archive IDs for offline review.
+
+    The caller supplies the used-ID snapshot and source matches. A match
+    identifies footage only. It grants no publishing or monetization rights.
+    """
+    if not channel_id.strip() or not archive_by_id or limit <= 0:
+        return []
+    result = service.search().list(
+        part="id", channelId=channel_id, type="video", order="viewCount", maxResults=50,
+    ).execute()
+    ids = {(row.get("id") or {}).get("videoId") for row in result.get("items", [])}
+    matched = sorted((ids & archive_by_id.keys()) - used)
+    if not matched:
+        return []
+    details = video_details(service, matched)
+    ranked = []
+    for key in matched:
+        item = details.get(key)
+        archive = archive_by_id[key].strip()
+        if (item and archive and item["channel_id"] == channel_id
+                and item["duration_seconds"] >= 20 and item["view_count"] > 0):
+            ranked.append(dict(item, video_id=key, archive_id=archive))
+    ranked.sort(key=lambda item: (-item["view_count"], item["video_id"]))
+    return ranked[:limit]
+
+
+def chart_opportunities(service, region: str, used: set[str], *, now=None):
+    """Find recent topics, never infer reuse permission from chart presence."""
+    now = now or datetime.now(timezone.utc)
+    response = service.videos().list(
+        part="snippet,statistics", chart="mostPopular", regionCode=region, maxResults=50
+    ).execute()
+    hits = {}
+    for row in response.get("items", []):
+        key = row.get("id")
+        info = row.get("snippet") or {}
+        if not key or key in used or info.get("liveBroadcastContent", "none") != "none":
+            continue
+        views = _int_value((row.get("statistics") or {}).get("viewCount"))
+        speed = _recent_speed(info.get("publishedAt"), views, now)
+        if speed is not None:
+            hits[key] = dict(video_id=key, title=info.get("title"), region=region,
+                             views_per_hour=speed, rights_review_required=True)
+    return sorted(hits.values(), key=lambda hit: (-hit["views_per_hour"], hit["video_id"]))
+
+
+def _recent_speed(timestamp, views, now):
+    try:
+        published = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        hours = (now - published).total_seconds() / 3600
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if 0 <= hours <= 72 and views > 0:
+        return views / max(hours, 1)
+    return None

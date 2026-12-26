@@ -141,7 +141,7 @@ class PublishRequest(BaseModel):
 class PublishApprovalRequest(BaseModel):
     """Explicit operator acknowledgement required by the publish approval endpoint."""
 
-    confirm_review: bool
+    confirm_review: bool = Field(strict=True)
 
 
 class ContentGenerationRequest(BaseModel):

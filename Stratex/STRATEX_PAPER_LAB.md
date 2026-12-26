@@ -1,7 +1,6 @@
 # Stratex historical paper lab
 
-`stratex_paper_lab.py` evaluates the unregistered Donchian candidate, Swing,
-ADX/EMA, Bollinger reversion, RSI burst, VWAP trend, and Supertrend candidates
+`stratex_paper_lab.py` evaluates the Donchian and ADX/EMA candidates
 against one local OHLCV CSV. It is separate from
 `paper_forward_runner.py`: it does not create or update experiment configs,
 forward signals, paper positions, or forward ledgers. It has no exchange order
@@ -34,7 +33,7 @@ python stratex_paper_lab.py `
   --candles D:\research\BTCUSDT_1h.csv `
   --manifest D:\research\BTCUSDT_1h.csv.json `
   --output-dir D:\research\paper-lab-run-001 `
-  --strategies donchian20 swing adx_ema bb_reversion rsi_burst vwap_trend supertrend
+  --strategies donchian20 adx_ema
 ```
 
 The only output is `paper_lab_report.json` in the requested output directory.
@@ -58,3 +57,29 @@ sample profitability, forward validation, or permission to promote or execute
 a strategy. Use chronological train/holdout periods and report costs and data
 provenance when interpreting results. No performance result is bundled with
 the capability.
+
+## Offline walk-forward validation
+
+From Stratex, use the same verified CSV and manifest. Choose window sizes
+before inspecting returns. Reserve fresh data if you later change the rules.
+
+```sh
+python demo_validation.py --candles candles.csv --manifest candles.csv.json \
+  --folds 3 --test-bars 500 --holdout-bars 1000
+```
+
+The command prints JSON to stdout. Inspect `passed` for the research verdict.
+Ranges use zero-based row numbers with exclusive ends. The initial training
+prefix needs at least 256 bars. Each successive fit adds the preceding test
+window. The final fit uses all rows preceding the reserved holdout. Each
+segment starts flat with fresh capital and can use earlier indicator history.
+The first possible entry follows the first completed signal bar in the segment.
+
+Training ranks eligible strategy and stop-risk combinations (0.5% and 1%)
+by net return minus maximum drawdown in percentage points, preferring lower
+risk on ties. Eligibility requires five trades, positive net P&L and at most
+5% drawdown. Every test and the holdout must independently meet those
+thresholds under both cost scenarios. A window fails if no candidate qualifies.
+Stress triples slippage and spread, raising equal-notional round-trip friction
+from 32 to 56 bps. These fixed assumptions omit funding and market impact.
+The thresholds are screening choices and provide no statistical guarantee.

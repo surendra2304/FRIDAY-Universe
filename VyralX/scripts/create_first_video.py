@@ -22,7 +22,6 @@ from app.services.sentinel import compute_provenance_hash
 from app.services.thumbnail import extract_thumbnail
 from app.services.unsplash import import_photo, search_photos
 from app.services.voiceover import synthesize_voiceover
-from app.services.youtube import upload_video
 
 
 def main():
@@ -200,43 +199,12 @@ def main():
             description=publish_description,
             tags_json=json.dumps(tags),
             privacy_status="public",
-            status="approved",
-            attempts=1,
-            approved_at=utcnow(),
+            status="pending_approval",
+            category_id="28",
         )
         db.add(publish_job)
         db.commit()
-        db.refresh(publish_job)
-
-        # Step 7: Resumable YouTube Upload
-        log.info("Uploading video directly to YouTube channel 'VyralX'...")
-        video_id = upload_video(
-            str(rendered),
-            title=publish_job.title,
-            description=publish_job.description,
-            tags=tags,
-            privacy_status=publish_job.privacy_status,
-            category_id="28",
-            publish_job_id=publish_job.id,
-            upload_attempt=1,
-        )
-
-        publish_job.youtube_video_id = video_id
-        publish_job.status = "uploaded"
-        publish_job.completed_at = utcnow()
-        db.commit()
-
-        video_url = f"https://www.youtube.com/watch?v={video_id}"
-        shorts_url = f"https://youtube.com/shorts/{video_id}"
-        log.info("=" * 60)
-        log.info("SUCCESS! Video published live to YouTube!")
-        log.info("Video ID: %s", video_id)
-        log.info("Video URL: %s", video_url)
-        log.info("Shorts URL: %s", shorts_url)
-        log.info("=" * 60)
-        print(f"\n[LIVE_VIDEO_ID]: {video_id}")
-        print(f"[LIVE_VIDEO_URL]: {video_url}")
-        print(f"[LIVE_SHORTS_URL]: {shorts_url}")
+        log.info("Awaiting owner approval for publish job %d", publish_job.id)
 
 
 if __name__ == "__main__":

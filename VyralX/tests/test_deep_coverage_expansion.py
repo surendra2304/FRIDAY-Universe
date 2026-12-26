@@ -584,9 +584,17 @@ def test_worker_process_publish_job_sentinel_denial(tmp_path: Path, monkeypatch:
             render_job_id=render.id,
             title="Sentinel Publish Test",
             description=append_stock_attribution("Testing Sentinel rejection", [(asset, source)]),
-            status="approved",
+            status="pending_approval",
         )
         db.add(pub)
+        db.flush()
+        from app.services.youtube import sign_review
+
+        monkeypatch.setattr(settings, "youtube_owner_key", "fixture-only-" * 4)
+        pub.owner_signature = sign_review(settings, pub, render)
+        pub.approved_at = datetime.now(timezone.utc)
+        pub.status = "uploading"
+        pub.attempts += 1
         db.commit()
         db.refresh(pub)
         pub_id = pub.id

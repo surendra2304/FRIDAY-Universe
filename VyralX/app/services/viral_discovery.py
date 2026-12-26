@@ -151,6 +151,7 @@ class Candidate:
     source_url: str = ""
     reddit_score: int = 0
     reddit_comments: int = 0
+    published_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -527,6 +528,25 @@ def utc_today() -> date:
     return datetime.now(timezone.utc).date()
 
 
+def rank_for_audition(candidates, *, now=None) -> list[Candidate]:
+    """Prioritize recent YouTube views/hour while preserving non-YouTube slots."""
+    from app.services.youtube_api_discovery import _recent_speed
+
+    observed = now or datetime.now(timezone.utc)
+    ranked = sorted(candidates, key=lambda item: item.score, reverse=True)
+    slots = [i for i, item in enumerate(ranked)
+             if getattr(item, "source_platform", "youtube") == "youtube"]
+
+    def priority(item):
+        speed = _recent_speed(getattr(item, "published_at", ""), item.view_count, observed)
+        return (speed is not None, speed or 0, item.score)
+
+    videos = sorted((ranked[i] for i in slots), key=priority, reverse=True)
+    for index, video in zip(slots, videos):
+        ranked[index] = video
+    return ranked
+
+
 def candidates_from_api(rows: list[dict[str, Any]]) -> list[Candidate]:
     """Convert :mod:`app.services.youtube_api_discovery` rows into candidates."""
     candidates: list[Candidate] = []
@@ -543,6 +563,7 @@ def candidates_from_api(rows: list[dict[str, Any]]) -> list[Candidate]:
                 view_count=int(row.get("view_count") or 0),
                 like_count=int(row.get("like_count") or 0),
                 upload_date=str(row.get("upload_date") or ""),
+                published_at=str(row.get("published_at") or ""),
                 license=str(row.get("license") or "transformative"),
                 category=str(row.get("category") or "COMEDY"),
                 hook=str(row.get("hook") or ""),
@@ -582,5 +603,4 @@ def discover_candidates_api(
         for candidate in candidates_from_api(rows)
         if candidate.video_id not in exclude and min_seconds <= candidate.duration <= max_seconds
     ]
-    picked.sort(key=lambda candidate: candidate.score, reverse=True)
-    return picked[:limit]
+    return rank_for_audition(picked)[:limit]

@@ -265,6 +265,12 @@ def append_equity_snapshot(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "excluded_venues": list(record.get("excluded_venues") or []),
         "faucet_exclusion": record.get("faucet_exclusion") or "",
     }
+    marks = record.get("venues_unrealized")
+    if isinstance(marks, dict):
+        row["venues_unrealized"] = {
+            venue: pnl for venue, value in marks.items()
+            if row["venues"].get(venue) is not None and math.isfinite(pnl := _finite(value, math.nan))
+        }
     if record.get("realized_pnl") is not None:
         row["realized_pnl"] = _finite(record["realized_pnl"])
     if record.get("daily_realized_pnl") is not None:

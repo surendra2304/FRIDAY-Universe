@@ -7,11 +7,13 @@ against YouTube before retrying, to avoid duplicate public videos.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import os
 import re
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -514,6 +516,61 @@ def _start_upload_session(
     return session_uri
 
 
+def owner_key(settings) -> bytes:
+    key = getattr(settings, "youtube_owner_key", "")
+    if not key or len(key.strip()) < 32 or key in (
+        settings.api_key, getattr(settings, "vyralx_api_key", ""), getattr(settings, "friday_api_key", "")
+    ):
+        raise PermissionError("Separate YouTube owner key required")
+    return key.encode()
+
+
+def owner_signature(settings, job_id, attempt, digest, title, description, tags, privacy, category, schedule):
+    payload = json.dumps([
+        "youtube.publish", job_id, attempt, digest, title, description, tags, privacy,
+        category, schedule, getattr(settings, "youtube_default_language", ""),
+    ], separators=(",", ":"))
+    return hmac.new(owner_key(settings), payload.encode(), "sha256").hexdigest()
+
+
+def sign_review(settings, job, render):
+    return owner_signature(
+        settings, job.id, job.attempts + 1, _file_sha256(Path(render.output_path)), job.title,
+        job.description, json.loads(job.tags_json or "[]"), job.privacy_status,
+        job.category_id or settings.youtube_category_id, job.scheduled_at,
+    )
+
+
+def _active_approval(job_id, attempt, signature):
+    from app.database import SessionLocal
+    from app.models import PublishJob
+
+    with SessionLocal() as db:
+        job = db.get(PublishJob, job_id)
+        return bool(
+            job and job.status == "uploading" and job.attempts == attempt
+            and job.approved_at and job.owner_signature == signature
+            and not job.youtube_video_id
+        )
+
+
+@contextmanager
+def _approved_snapshot(path: Path, digest: str, size: int):
+    """Keep every retry on the same verified bytes even if a render is replaced."""
+    with tempfile.TemporaryFile(mode="w+b") as snapshot:
+        check = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                if snapshot.tell() + len(chunk) > size:
+                    raise PermissionError("Render grew after approval")
+                check.update(chunk)
+                snapshot.write(chunk)
+        if snapshot.tell() != size or not hmac.compare_digest(check.hexdigest(), digest):
+            raise PermissionError("Render changed after approval")
+        snapshot.seek(0)
+        yield snapshot
+
+
 def upload_video(
     file_path: str,
     *,
@@ -525,6 +582,7 @@ def upload_video(
     scheduled_at: str = "",
     publish_job_id: int | None = None,
     upload_attempt: int | None = None,
+    approval: str | None = None,
 ) -> str:
     """Upload through the YouTube resumable protocol with crash-safe session receipts."""
     settings = get_settings()
@@ -577,7 +635,16 @@ def upload_video(
     # Hash the exact input before initiating/reusing a remote session. A changed render
     # or metadata must never be appended to a session created for different content.
     file_sha256 = _file_sha256(path)
+    if not approval or not publish_job_id or not upload_attempt or not hmac.compare_digest(
+        approval, owner_signature(
+            settings, publish_job_id, upload_attempt, file_sha256, title, description, tags,
+            privacy_status, category_id, scheduled_at,
+        )
+    ):
+        raise PermissionError("Explicit owner approval required for this YouTube upload")
     metadata_sha256 = _metadata_sha256(body)
+    if not _active_approval(publish_job_id, upload_attempt, approval):
+        raise PermissionError("YouTube owner approval is no longer active")
     session_state = None
     if publish_job_id is not None and upload_attempt is not None:
         session_state = load_upload_session_checkpoint(publish_job_id, upload_attempt)
@@ -651,7 +718,7 @@ def upload_video(
 
         stalls = 0
         session_renewals = 0
-        with path.open("rb") as media_file:
+        with _approved_snapshot(path, file_sha256, file_size) as media_file:
             while offset < file_size:
                 media_file.seek(offset)
                 chunk = media_file.read(min(UPLOAD_CHUNK_BYTES, file_size - offset))

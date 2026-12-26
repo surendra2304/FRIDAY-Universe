@@ -270,6 +270,14 @@ class MicrophoneStream:
             except Exception:
                 pass
 
+    def discard_pending(self) -> None:
+        """Drop mic frames captured while the transport was unavailable."""
+        while self._queue is not None:
+            try:
+                self._queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
     def stop(self) -> None:
         """Stop microphone capture and safely close the input stream off-loop."""
         self._active = False

@@ -157,6 +157,17 @@ class MissionQueue:
                     return dict(m)
         return None
 
+    def _claim_pending(self, mission: dict[str, Any]) -> bool:
+        # A second dispatcher may have consumed this snapshot while we awaited the brain.
+        with self._lock:
+            for current in self._load():
+                if current["id"] == mission["id"]:
+                    if current["status"] != STATUS_PENDING or current["attempts"] != mission["attempts"]:
+                        return False
+                    self._mutate(current["id"], status=STATUS_RUNNING, attempts=current["attempts"] + 1)
+                    return True
+        return False
+
     def remove(self, mission_id: str) -> bool:
         with self._lock:
             missions = self._load()
@@ -204,7 +215,8 @@ class MissionQueue:
                     int(time.monotonic() - started),
                 )
                 break
-            self._mutate(mission["id"], status=STATUS_RUNNING, attempts=mission["attempts"] + 1)
+            if not self._claim_pending(mission):
+                continue
             try:
                 result = brain(mission["command"])
                 if asyncio.iscoroutine(result):
@@ -213,7 +225,9 @@ class MissionQueue:
                 reply = str(result.get("reply") or "").strip()
                 metadata = result.get("metadata") or {}
                 refused = bool(metadata.get("refused") or metadata.get("security_blocked"))
-                success = not refused and result.get("success") is not False
+                success = bool(reply or (result or {}).get("success") is True) and not (
+                    refused or metadata.get("error") or (result or {}).get("success") is False
+                )
                 status = STATUS_COMPLETED if success else STATUS_SKIPPED if refused else STATUS_FAILED
                 self._mutate(
                     mission["id"],
@@ -277,13 +291,16 @@ class MissionQueue:
                     max(0, len(candidates) - report["executed"]),
                 )
                 break
-            self._mutate(mission["id"], status=STATUS_RUNNING, attempts=mission["attempts"] + 1)
+            if not self._claim_pending(mission):
+                continue
             try:
                 result = brain(mission["command"])
                 reply = str((result or {}).get("reply") or "").strip()
                 metadata = (result or {}).get("metadata") or {}
                 refused = bool(metadata.get("refused") or metadata.get("security_blocked"))
-                success = not refused and (result or {}).get("success") is not False
+                success = bool(reply or (result or {}).get("success") is True) and not (
+                    refused or metadata.get("error") or (result or {}).get("success") is False
+                )
                 status = STATUS_COMPLETED if success else STATUS_SKIPPED if refused else STATUS_FAILED
                 self._mutate(
                     mission["id"],

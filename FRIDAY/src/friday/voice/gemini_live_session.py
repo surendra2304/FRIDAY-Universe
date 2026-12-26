@@ -412,7 +412,7 @@ class GeminiLiveVoiceSession:
                 logger.debug(f"ThinkingConfig thinking_budget error: {e}")
 
         # Session resumption (Developer API mode requires handle without transparent parameter)
-        if self.enable_session_resumption and self._resumption_handle:
+        if self.enable_session_resumption:
             try:
                 config_kwargs["session_resumption"] = genai_types.SessionResumptionConfig(
                     handle=self._resumption_handle,
@@ -692,14 +692,17 @@ class GeminiLiveVoiceSession:
         Used for initial conversation starters (e.g. a greeting request) so
         FRIDAY speaks first. No-op with a warning when no session is open.
         """
-        if not self._session:
+        session = self._session
+        if not session:
             logger.warning("send_text called with no active Live session.")
             return
         try:
-            await self._session.send_realtime_input(text=text)
+            await session.send_realtime_input(text=text)
         except TypeError:
             # Older SDKs: fall back to client_content turns
-            await self._session.send_client_content(
+            if self._session is not session:
+                return
+            await session.send_client_content(
                 turns=genai_types.Content(role="user", parts=[genai_types.Part.from_text(text=text)]),
                 turn_complete=True,
             )
@@ -725,6 +728,7 @@ class GeminiLiveVoiceSession:
         blocks after playback drains, so FRIDAY's own voice is never captured
         and sent back as user input.
         """
+        self._resumption_handle = None
         self._active = True
         client = genai.Client(api_key=self.api_key)
 
@@ -784,10 +788,15 @@ class GeminiLiveVoiceSession:
 
                 try:
                     async with client.aio.live.connect(model=self.model, config=config) as session:
+                        if stop.is_set():
+                            break
+                        if reconnect_attempts or key_rotations_used:
+                            if hasattr(mic, "discard_pending"):
+                                mic.discard_pending()
+                        self._turn_completed = False
                         self._session = session
                         self._connected_event.set()
                         self._set_state(LiveSessionState.CONNECTED)
-                        reconnect_attempts = 0  # Reset retry counter on successful connection
                         logger.info("Gemini Live WebSocket session established.")
 
                         sender_task = asyncio.create_task(
@@ -795,42 +804,38 @@ class GeminiLiveVoiceSession:
                             name="gemini_live_audio_sender",
                         )
                         receiver_task = asyncio.create_task(
-                            self._audio_receiver_loop(session, spk, on_turn_complete, stop, on_server_content),
+                            self._audio_receiver_loop(session, spk, on_turn_complete, stop, on_server_content, continuous=True),
                             name="gemini_live_audio_receiver",
                         )
 
                         stop_task = asyncio.create_task(stop.wait(), name="gemini_live_stop_wait")
 
+                        tasks = (sender_task, receiver_task, stop_task)
                         try:
-                            # Wait until interrupted, stopped, or disconnected
-                            done, pending = await asyncio.wait(
-                                [sender_task, receiver_task, stop_task],
-                                return_when=asyncio.FIRST_COMPLETED,
-                            )
-
-                            for task in pending:
-                                task.cancel()
-                                try:
-                                    await task
-                                except asyncio.CancelledError:
-                                    pass
+                            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                            if stop.is_set() or not self._active:
+                                break
+                            for task in done:
+                                task.result()
+                            raise ConnectionError("Live stream ended")
                         finally:
-                            # Cancellation-safe cleanup (Ctrl+C): always cancel and
-                            # drain both audio loops so no task is destroyed pending,
-                            # letting the WebSocket close cleanly via async-with.
-                            if not stop_task.done():
-                                stop_task.cancel()
-                                try:
-                                    await stop_task
-                                except BaseException:
-                                    pass
+                            self._session = None
+                            self._connected_event.clear()
+                            # Cancellation-safe cleanup also covers cancellation during wait.
+                            stop_task.cancel()
                             for task in (sender_task, receiver_task):
-                                if not task.done():
-                                    task.cancel()
-                                    try:
-                                        await task
-                                    except BaseException:
-                                        pass
+                                task.cancel()
+                            await asyncio.gather(*tasks, return_exceptions=True)
+                            spk.stop()
+                            self._consecutive_speech_frames = 0
+                            self._local_speech_candidate = False
+                            self._local_interruption_active = False
+                            self._friday_speaking_start_time = 0.0
+                            self._last_interruption_time = 0.0
+                            self._last_mic_rms = 0.0
+                            self._biometrics_buffer.clear()
+                            if self._turn_completed:
+                                reconnect_attempts = 0
 
                 except Exception as e:
                     self._session = None
@@ -870,6 +875,7 @@ class GeminiLiveVoiceSession:
                                 f"[rotation {key_rotations_used}/{MAX_KEY_ROTATIONS}]..."
                             )
                             self.api_key = next_key
+                            self._resumption_handle = None
                             client = genai.Client(api_key=self.api_key)
                             reconnect_attempts = 0
                             continue
@@ -886,7 +892,10 @@ class GeminiLiveVoiceSession:
                         f"Gemini Live session disconnected: {e}. Reconnecting in {delay:.1f}s "
                         f"(attempt {reconnect_attempts}/{self.max_retries})..."
                     )
-                    await asyncio.sleep(delay)
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=delay)
+                    except asyncio.TimeoutError:
+                        pass
 
         finally:
             self._set_state(LiveSessionState.STOPPING)
@@ -1052,10 +1061,27 @@ class GeminiLiveVoiceSession:
                             await session.send_realtime_input(media_chunks=[blob])
                 else:
                     await asyncio.sleep(0.02)
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, StopAsyncIteration):
             pass
         except Exception as e:
             logger.warning(f"Audio sender loop encountered exception: {e}")
+            raise
+
+    async def _server_messages(self, session: Any, continuous: bool):
+        """The SDK ends receive() after each turn, even on a healthy socket."""
+        managed = continuous or self._session is session
+        while True:
+            complete = False
+            async for message in session.receive():
+                if managed and self._session is not session:
+                    return
+                complete = getattr(getattr(message, "server_content", None), "turn_complete", False)
+                yield message
+                if complete:
+                    self._turn_completed = True
+            if not continuous or not complete or self._session is not session:
+                return
+            await asyncio.sleep(0)
 
     async def _audio_receiver_loop(
         self,
@@ -1064,6 +1090,7 @@ class GeminiLiveVoiceSession:
         on_turn_complete: Callable[[str, str], None] | None,
         stop_event: asyncio.Event,
         on_server_content: Callable[[Any], None] | None = None,
+        *, continuous: bool = False,
     ) -> None:
         """Consume server responses, stream audio chunks, and handle instant barge-in.
 
@@ -1071,6 +1098,19 @@ class GeminiLiveVoiceSession:
         transcript accumulation, callbacks, and tool handling run after, so
         nothing can block playback.
         """
+        from types import SimpleNamespace
+
+        def discard_partial():
+            if on_server_content:
+                try:
+                    on_server_content(SimpleNamespace(
+                        interrupted=True, turn_complete=True, model_turn=None,
+                        input_transcription=None, output_transcription=None,
+                    ))
+                except Exception as exc:
+                    logger.debug("Transcript reset failed: %s", exc)
+
+        partial = False
         user_transcript_accum = []
         agent_text_parts = []
         agent_output_tx = []
@@ -1079,7 +1119,7 @@ class GeminiLiveVoiceSession:
         local_instant_action_pending = False
 
         try:
-            async for message in session.receive():
+            async for message in self._server_messages(session, continuous):
                 if stop_event.is_set() or not self._active:
                     break
 
@@ -1120,7 +1160,12 @@ class GeminiLiveVoiceSession:
                             self.user_interruptions += 1
                             self._last_interruption_time = now
                         self._set_state(LiveSessionState.INTERRUPTED)
+                        if partial:
+                            discard_partial()
+                            partial = False
                         turn_interrupted = True
+                        suppress_model_until_result = False
+                        local_instant_action_pending = False
                         spk.stop()
                         self._consecutive_speech_frames = 0
                         user_transcript_accum.clear()
@@ -1134,7 +1179,16 @@ class GeminiLiveVoiceSession:
                     model_turn = getattr(server_content, "model_turn", None)
                     incoming_tx = getattr(server_content, "input_transcription", None)
                     incoming_text = getattr(incoming_tx, "text", "") if incoming_tx else ""
-                    if incoming_text and self.agent is not None and type(self.agent).__name__ == "FridayAgent":
+                    # Interruption invalidates earlier fragments, not speech arriving
+                    # after the cut. Ignore output-only tails until fresh input.
+                    if turn_interrupted and not (incoming_text or user_transcript_accum):
+                        if getattr(server_content, "turn_complete", False):
+                            if on_turn_complete:
+                                on_turn_complete("", "")
+                            turn_interrupted = False
+                        continue
+                    partial = not getattr(server_content, "turn_complete", False)
+                    if not turn_interrupted and incoming_text and self.agent is not None and type(self.agent).__name__ == "FridayAgent":
                         try:
                             if not user_transcript_accum:
                                 # A fresh transcription starts a new user turn;
@@ -1148,12 +1202,12 @@ class GeminiLiveVoiceSession:
                                 local_instant_action_pending = True
                         except Exception:
                             pass
-                    if model_turn and getattr(model_turn, "parts", None):
-                        if suppress_model_until_result and not turn_interrupted:
+                    if not turn_interrupted and model_turn and getattr(model_turn, "parts", None):
+                        if suppress_model_until_result:
                             # Don't play or display a speculative model response for a command;
                             # the local controller will provide the verified result to speak.
                             pass
-                        elif not turn_interrupted:
+                        else:
                             self._set_state(LiveSessionState.FRIDAY_SPEAKING)
                             for part in model_turn.parts:
                                 inline_data = getattr(part, "inline_data", None)
@@ -1162,15 +1216,12 @@ class GeminiLiveVoiceSession:
                             for part in model_turn.parts:
                                 if getattr(part, "text", None):
                                     agent_text_parts.append(part.text)
-                        else:
-                            self._set_state(LiveSessionState.INTERRUPTED)
 
                     # Notify observers AFTER audio is enqueued so they can never
                     # delay playback (transcript extraction, diagnostics, etc.)
                     if on_server_content is not None:
                         try:
-                            if suppress_model_until_result:
-                                from types import SimpleNamespace
+                            if suppress_model_until_result or turn_interrupted:
                                 on_server_content(SimpleNamespace(
                                     input_transcription=getattr(server_content, "input_transcription", None),
                                     output_transcription=None,
@@ -1195,11 +1246,11 @@ class GeminiLiveVoiceSession:
                     if getattr(server_content, "turn_complete", False):
                         if hasattr(spk, "flush"):
                             spk.flush()
-                        if not turn_interrupted:
-                            self._set_state(LiveSessionState.CONNECTED)
+                        self._set_state(LiveSessionState.CONNECTED)
                         user_text = "".join(user_transcript_accum).strip()
-                        raw_agent_text = ("".join(agent_output_tx).strip() or "".join(agent_text_parts).strip())
-                        agent_text = f"{raw_agent_text} [interrupted]" if (turn_interrupted and raw_agent_text) else raw_agent_text
+                        agent_text = ("".join(agent_output_tx).strip() or "".join(agent_text_parts).strip())
+                        if turn_interrupted and agent_text:
+                            agent_text += " [interrupted]"
                         local_agent_handled = False
                         defer_turn_callback = False
 
@@ -1228,7 +1279,7 @@ class GeminiLiveVoiceSession:
                                 # model's speculative audio was suppressed, so print
                                 # the verified receipt and speak it locally instead
                                 # of waiting for an unreliable extra Live turn.
-                                if not turn_interrupted and agent_text:
+                                if agent_text:
                                     try:
                                         from friday.cli.main import native_tts
                                         from friday.voice.transcripts import speakable_action_receipt
@@ -1321,7 +1372,9 @@ class GeminiLiveVoiceSession:
                         user_transcript_accum.clear()
                         agent_text_parts.clear()
                         agent_output_tx.clear()
-                        turn_interrupted = False
+                        if turn_interrupted:
+                            turn_interrupted = False
+                            continue
 
                 # 4. Server tool execution requests through the canonical agent
                 # path, which enforces authorization and records a single receipt.
@@ -1331,7 +1384,7 @@ class GeminiLiveVoiceSession:
                 legacy_tool_call = getattr(server_model_turn, "tool_call", None) if server_model_turn else None
                 if tool_call is None:
                     tool_call = legacy_tool_call
-                if tool_call and getattr(tool_call, "function_calls", None):
+                if not turn_interrupted and tool_call and getattr(tool_call, "function_calls", None):
                     self._set_state(LiveSessionState.TOOL_CALL)
                     func_responses = []
                     for fc in tool_call.function_calls:
@@ -1372,3 +1425,7 @@ class GeminiLiveVoiceSession:
             pass
         except Exception as e:
             logger.warning(f"Audio receiver loop encountered exception: {e}")
+            raise
+        finally:
+            if partial and continuous:
+                discard_partial()

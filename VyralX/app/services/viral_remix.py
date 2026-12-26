@@ -618,6 +618,7 @@ def _phrase_chunks(
 
 def _row_cue(row: list[dict[str, Any]]) -> dict[str, Any]:
     return {
+        "words": [dict(word) for word in row],
         "start": round(row[0]["start"], 2),
         "end": round(row[-1]["end"] + 0.06, 2),
         "text": " ".join(str(word["text"]) for word in row),
@@ -648,6 +649,7 @@ def _cues_from_words(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if cues and len(row) == 1:
             previous = cues[-1]
             previous["text"] = f"{previous['text']} {row[0]['text']}"
+            previous["words"].append(dict(row[0]))
             previous["end"] = round(row[0]["end"] + 0.06, 2)
         else:
             cues.append(_row_cue(row))
@@ -1400,6 +1402,33 @@ _ASS_FRAMING_STYLE = (
 _ASS_SAME_BAND_OVERLAP_TOLERANCE_S = 0.1
 
 
+def _active_line(cue, text, start, end):
+    """Apply timed ASS colour changes without adding overlapping dialogue."""
+    words = cue.get("words")
+    if not words or cue.get("framing"):
+        return None
+    tokens = text.split()
+    if len(tokens) != len(words):
+        return None
+    line = []
+    previous = 0
+    for token, word in zip(tokens, words):
+        if str(word.get("text", word.get("word", ""))).strip().upper() != token:
+            return None
+        try:
+            a = round((float(word["start"]) - start) * 1000)
+            b = round((float(word["end"]) - start) * 1000)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if a < previous or b > round((end - start) * 1000) or b - a < 60:
+            return None
+        previous = b
+        line.append(
+            rf"{{\1c&HFFFFFF&\t({a},{a+30},\1c&H52F1BD&)\t({b-30},{b},\1c&HFFFFFF&)}}{token}"
+        )
+    return " ".join(line)
+
+
 def _write_ass(cues: list[dict[str, Any]], ass_path: Path) -> Path:
     """Anton 120pt uppercase captions, one solid accent colour per row.
 
@@ -1474,7 +1503,7 @@ def _write_ass(cues: list[dict[str, Any]], ass_path: Path) -> Path:
                 styled.append(word)
         events.append(
             f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},{style},,0,0,0,,"
-            + " ".join(styled)
+            + (_active_line(cue, text, start, end) or " ".join(styled))
         )
     header = _ASS_HEADER
     if any(cue.get("framing") for cue in cues):
@@ -2480,7 +2509,7 @@ def produce_viral_short(
     db: Session,
     *,
     publish: bool = True,
-    hold_for_review: bool = False,
+    hold_for_review: bool = True,
     meaning_assessment: dict[str, Any] | None = None,
     watch_attestation: dict[str, Any] | None = None,
     subtitle_style: dict[str, Any] | None = None,
@@ -2490,8 +2519,7 @@ def produce_viral_short(
     ``hold_for_review`` (TASK-VYR-019, used by the autonomous loop):
     the publish job is created in ``pending_approval`` with no
     approval timestamp, so no worker can upload it until the owner
-    reviews it. The default keeps the legacy autopilot behaviour
-    (``queued`` + pre-approved) byte-identical.
+    reviews it. Review is mandatory even when legacy callers pass False.
 
     ``meaning_assessment`` / ``watch_attestation`` (TASK-VYR-115): the
     publish gates. A meaning REJECT skips the candidate before anything
@@ -2995,7 +3023,7 @@ def produce_viral_short(
             "quality_gate_attempts": gate_attempts,
             "description_repaired": description_repaired,
             "hook_repaired": hook_repaired,
-            "hold_for_review": hold_for_review,
+            "hold_for_review": True,
             "bgm_source": bgm_source,
             # TASK-VYR-038: the per-job gate field — True only when the bed
             # is a real library track, so a supervised cycle can gate on
@@ -3023,11 +3051,7 @@ def produce_viral_short(
         # never queued — it waits in pending_approval for the owner,
         # exactly like hold_for_review. The publish worker only uploads
         # queued/resumable jobs, so pending_approval is a hard block.
-        publish_job_status = (
-            "pending_approval"
-            if hold_for_review or publish_blocked_reason is not None
-            else "queued"
-        )
+        publish_job_status = "pending_approval"
         publish_job = PublishJob(
             asset_id=asset.id,
             render_job_id=render_job.id,
@@ -3036,7 +3060,7 @@ def produce_viral_short(
             tags_json=json.dumps(meta["tags"]),
             privacy_status=str(getattr(settings, "autonomous_publish_privacy", "unlisted")),
             status=publish_job_status,
-            approved_at=None if publish_job_status != "queued" else utcnow(),
+            approved_at=None,
             thumbnail_path=str(thumbnail_path) if thumbnail_path else "",
             category_id=str(meta.get("category_id") or ""),
         )
@@ -3061,7 +3085,7 @@ def produce_viral_short(
         "quality_gate_attempts": gate_attempts,
         "description_repaired": description_repaired,
         "hook_repaired": hook_repaired,
-        "hold_for_review": hold_for_review,
+        "hold_for_review": True,
         "bgm_source": bgm_source,
         "bgm_real_track": is_real_track_label(bgm_source),
         # TASK-VYR-115: the publish-gate outcomes. "QUEUED_FOR_PUBLISH"

@@ -28,7 +28,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.services.audience_reach_learner import calculate_optimal_post_time
-from app.services.youtube import upload_video
 
 sys.stdout.reconfigure(encoding="utf-8")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [VyralX-Master] %(message)s")
@@ -285,7 +284,7 @@ def render_and_draft_video(vid: str, conf: dict[str, Any]) -> dict[str, Any]:
     size_mb = dest_video.stat().st_size / (1024 * 1024)
     log.info("Render complete: %s (%.2f MB)", dest_video.name, size_mb)
 
-    # 6. Upload strictly to DRAFTS (private)
+    # Prepare local review metadata.
     description = (
         f"{conf['script']}\n\n"
         f"💬 QUESTION OF THE DAY: {conf['debate_question']}\n\n"
@@ -293,47 +292,13 @@ def render_and_draft_video(vid: str, conf: dict[str, Any]) -> dict[str, Any]:
         f"#Shorts #Comedy #Viral #Trending #Relatable #VyralX"
     )
 
-    log.info("Uploading %s to DRAFTS (privacy: private)...", conf["title"])
-    yt_id = upload_video(
-        file_path=str(dest_video),
-        title=conf["title"],
-        description=description,
-        tags=conf["tags"],
-        privacy_status="private",
-        category_id=conf["category_id"]
-    )
-    watch_url = f"https://youtube.com/shorts/{yt_id}"
-    log.info("DRAFT SAVED TO YOUTUBE STUDIO! Watch URL: %s", watch_url)
-
-    # Calculate optimal post time
-    sched = calculate_optimal_post_time(conf["topic"])
-
-    # Update published manifest
-    manifest_path = Path("data/published_shorts_manifest.json")
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
-    except Exception:
-        manifest = []
-
-    manifest.append({
-        "video_id": vid,
-        "yt_id": yt_id,
-        "title": conf["title"],
-        "watch_url": watch_url,
-        "privacy": "private",
-        "published_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "status": "draft",
-        "audience_learning": sched
-    })
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-
     return {
         "video_id": vid,
-        "yt_id": yt_id,
         "title": conf["title"],
-        "watch_url": watch_url,
-        "status": "draft",
-        "optimal_post_time": sched.get("optimal_post_time_ist")
+        "description": description,
+        "file": str(dest_video),
+        "status": "pending_approval",
+        "optimal_post_time": calculate_optimal_post_time(conf["topic"]).get("optimal_post_time_ist"),
     }
 
 
@@ -350,9 +315,9 @@ def main():
 
     result = render_and_draft_video(vid, MASTER_CATALOG[vid])
     log.info("==================================================================")
-    log.info("MASTER DRAFT PRODUCED & SCHEDULED")
+    log.info("LOCAL DRAFT READY FOR OWNER REVIEW")
     log.info("Title: %s", result["title"])
-    log.info("Draft URL: %s", result["watch_url"])
+    log.info("Draft file: %s", result["file"])
     log.info("Optimal Post: %s", result["optimal_post_time"])
     log.info("==================================================================")
 

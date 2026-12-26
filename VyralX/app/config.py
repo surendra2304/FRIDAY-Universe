@@ -309,6 +309,7 @@ class Settings(BaseSettings):
     # Write a cross-post release bundle (Reels/TikTok/Facebook captions +
     # render copy) next to every produced Short.
     crosspost_export_enabled: bool = True
+    youtube_owner_key: str = Field(default="", repr=False)
     youtube_upload_enabled: bool = False
     youtube_analytics_enabled: bool = False
     # TASK-VYR-014: channel identity + YPP eligibility tracker. The channel

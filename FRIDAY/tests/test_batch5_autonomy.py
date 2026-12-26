@@ -529,3 +529,31 @@ class TestSelfHealSweep:
         assert set(results["checks"]).issuperset({"disk", "cert", "journald", "failed_units", "backups"})
         out = capsys.readouterr().out
         assert "self-heal sweep" in out
+
+
+def test_overlapping_dispatch_and_missing_receipts(tmp_path):
+    import asyncio
+    from friday.proactive.mission_queue import MissionQueue
+
+    path = str(tmp_path / "overnight.json")
+    queue = MissionQueue(path)
+    for i in range(100):
+        queue.add(str(i))
+    seen = []
+
+    async def execute(command):
+        seen.append(command)
+        await asyncio.sleep(0)
+        return {"reply": "ok"}
+
+    async def overlap():
+        await asyncio.gather(*(queue.execute_pending_async(execute, limit=100) for _ in range(12)))
+
+    asyncio.run(overlap())
+    assert sorted(seen) == sorted(str(i) for i in range(100))
+    for result in (None, {}, {"reply": " "}, {"reply": "error", "metadata": {"error": "offline"}}):
+        queue.add("check")
+        assert queue.execute_pending(lambda _: result)["failed"] == 1
+        queue.add("async check")
+        assert asyncio.run(queue.execute_pending_async(lambda _: result))["failed"] == 1
+    assert sum(m["status"] == "failed" for m in MissionQueue(path).all_missions()) == 8
