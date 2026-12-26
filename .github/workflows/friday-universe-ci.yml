@@ -1199,6 +1199,9 @@ jobs:
           # UTP-054: worker-drain controls run unfiltered so testmon
           # selection cannot skip them.
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
+          # UTP-044: catalogue-routing states run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_catalogue_routing.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
