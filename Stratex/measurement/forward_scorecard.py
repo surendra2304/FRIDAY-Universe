@@ -126,9 +126,9 @@ ENTRANTS_FILE = "forward_entrants.json"
 # Phase-3 protocol constants (owner-approved 2026-11-14/15). The kill
 # gates mirror measurement/forward_guard.py — imported there, not
 # re-typed, so the scorecard can never drift from the enforcer.
-BAR_TRADES = 100
-BAR_DAYS = 56  # 8 weeks
-DAILY_BREAKER_PCT = 0.03
+BAR_TRADES = forward_guard.BAR_TRADES
+BAR_DAYS = forward_guard.BAR_DAYS
+DAILY_BREAKER_PCT = forward_guard.DAILY_BREAKER_PCT
 KILL_MIN_TRADES = forward_guard.MIN_TRADES_FOR_KILL  # 50
 DD_LIMIT_PCT = forward_guard.DD_LIMIT_PCT  # 0.05
 

@@ -889,6 +889,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
             -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_demo_reconciliation.py \
             tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
             tests/test_real_deep_layer1.py \
