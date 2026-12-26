@@ -1051,6 +1051,9 @@ jobs:
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
+          # UTP-042: standalone unfiltered line so collection/execution
+          # of the declared-files gate tests is proven, not testmon-gated.
+          .venv-forge-ci/bin/python -m pytest -q tests/test_utp042_declared_files.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
