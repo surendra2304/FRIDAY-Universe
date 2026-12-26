@@ -72,3 +72,12 @@ def test_m16_negative_observation_rejected():
                           cadence="daily", units="count",
                           coverage="2026-12", observations=[-1])
     assert result["measured"] is False
+
+
+def test_m16_padded_target_rejected():
+    reg = MeasuredTargetRegistry()
+    result = reg.register(target_id=" t1 ", source="fixture-feed",
+                          cadence="daily", units="count",
+                          coverage="global", observations=[1.0])
+    assert result["status"] == "rejected_incomplete_metadata"
+    assert result["measured"] is False
