@@ -1,0 +1,41 @@
+name: Stratex authenticated demo final observation freshness
+on:
+  push:
+    branches: ['dot/stratex-demo-final-freshness-review-20261226']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/demo-freshness-venv"
+          "$RUNNER_TEMP/demo-freshness-venv/bin/python" -m pip install --disable-pip-version-check flask==3.1.3 flask-cors==6.0.5 python-dotenv==1.2.4 pytest==9.2.0 psutil==7.2.2
+      - name: No daemon, exchange, supervision producer, or config change
+        run: |
+          test "$(git rev-parse HEAD^)" = "aecf9cffe5108b9646e2c7dc1f2bbe58695d2fa9"
+          git diff --exit-code HEAD^ HEAD -- Stratex/autonomy/run_daemon.py Stratex/exchanges/binance_futures_adapter.py Stratex/api/friday_supervision.py Stratex/demo_risk_evidence.py Stratex/config.py
+      - name: Mounted strict authenticated demo snapshot and prior publication boundary, network disabled
+        working-directory: Stratex
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/demo-freshness-venv/bin/python" -m pytest -q -rA -p no:cacheprovider tests/test_supervision_portfolio_evidence.py tests/test_demo_snapshot_read.py tests/test_frd011_status_summary_cache.py
+      - name: Exact prior authenticated source must fail expiration during local diagnostics
+        run: |
+          set -eu
+          path=Stratex/api/demo_snapshot.py
+          test "$(git rev-parse HEAD^:$path)" = "2a9f4c0cebbcc19164816b00a15c8c4226b9a8db"
+          cp "$path" "$RUNNER_TEMP/demo-freshness-candidate.py"
+          trap 'cp "$RUNNER_TEMP/demo-freshness-candidate.py" "$path"' EXIT
+          git show HEAD^:$path > "$path"
+          set +e
+          (cd Stratex && sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/demo-freshness-venv/bin/python" -m pytest -q -rA --tb=short -p no:cacheprovider tests/test_demo_snapshot_read.py::test_snapshot_expires_while_local_diagnostics_are_read) > "$RUNNER_TEMP/demo-freshness-baseline.log" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/demo-freshness-baseline.log"
+          test "$code" = "1"
+          grep -F 'assert 200 == 503' "$RUNNER_TEMP/demo-freshness-baseline.log"
+          grep -F '1 failed' "$RUNNER_TEMP/demo-freshness-baseline.log"

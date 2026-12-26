@@ -306,3 +306,23 @@ def test_matching_counts_and_available_ledger_do_not_attest_identity_or_reconcil
     data = client.get(PATH, headers={"X-API-Key": "fixture"}).get_json()["data"]
     assert data["legacy_headline_count"] is None
     assert data["reconciliation"]["legacy_headline_count_status"] == "UNAVAILABLE"
+
+
+def test_snapshot_expires_while_local_diagnostics_are_read(snapshot_client, monkeypatch):
+    client,state,_,calls=snapshot_client
+    initial=datetime.fromisoformat(state["hb"]["demo_risk_observation"]["observed_at"])+timedelta(seconds=10)
+    clock=[initial]
+    class FixtureClock(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return clock[0] if tz is not None else clock[0].replace(tzinfo=None)
+    monkeypatch.setattr(demo_snapshot,"datetime",FixtureClock)
+    def slow_local_ledger(_):
+        clock[0]+=timedelta(seconds=55)  # observation now 65s old; publication now 60s old
+        return {"status":"UNAVAILABLE"}
+    monkeypatch.setattr(demo_snapshot,"_ledger",slow_local_ledger)
+    response=client.get(PATH,headers={"X-API-Key":"fixture"})
+    assert response.status_code==503
+    assert response.get_json()=={"status":"UNAVAILABLE","reason":"RISK_OBSERVATION_STALE","data":None}
+    assert response.headers["Cache-Control"]=="no-store"
+    assert calls==[60]  # no retry/new heartbeat/venue read

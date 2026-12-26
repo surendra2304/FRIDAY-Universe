@@ -211,6 +211,10 @@ def read_demo_snapshot() -> dict[str, Any]:
     legacy_count = legacy_count if _count(legacy_count) else None
     scorecard = _scorecard(now, count, set(venues))
     ledger = _ledger(now)
+    # Local diagnostics may consume the remaining freshness budget. Revalidate
+    # the SAME authenticated observation just before exposing it, without a
+    # second heartbeat read, venue request or replacement aggregate.
+    validated_demo_wallet_observation(heartbeat, datetime.now(timezone.utc))
     # Separate measurements do not prove a position-identity match or a
     # ledger-to-wallet reconciliation, even if their counts happen to agree.
     legacy_comparison = ("UNAVAILABLE" if legacy_count is None else
