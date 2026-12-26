@@ -6,9 +6,18 @@ locally and returns the evidence record.
 
 Usage (from the FRIDAY repo root)::
 
-    set FRIDAY_API_KEY=<control key>
-    set FRIDAY_CONTROL_TOKEN=<control token from /api/control/session>
-    python scripts/laptop_bridge_client.py
+    python scripts/laptop_bridge_client.py --laptop-id my-laptop
+    # Enter the one-session device token in the hidden prompt.
+    # Optionally add --allow-browser and/or --allow-app kcalc.
+
+The default scoped client has no shared-key fallback, accepts status only
+unless the local owner selects browser/app permissions, opens one session
+(no automatic reconnect) and does not expose a screen, filesystem or input
+devices. It requires the separately reviewed scoped server route.
+
+Legacy broad control is a distinct explicit compatibility mode::
+
+    python scripts/laptop_bridge_client.py --legacy-broad-control
 
 or::
 
@@ -20,12 +29,15 @@ Environment:
     Tunnel URL template. ``{laptop_id}`` (or ``<id>``) is substituted; a URL
     without a placeholder is treated as the base and the id is appended.
     Defaults to ``wss://friday-universe.duckdns.org/friday/api/laptop/connect/{laptop_id}``.
+``FRIDAY_DEVICE_TOKEN``
+    Optional one-session token (fdt1.); if absent a hidden owner prompt is used.
+    Sent only in the scoped WSS header, never in a query or broad fallback.
 ``FRIDAY_API_KEY``
-    Required. The same control key the cloud FRIDAY was configured with. It is
+    Required only for explicit legacy broad control. The same control key the cloud FRIDAY was configured with. It is
     sent in the ``X-FRIDAY-Api-Key`` header (or used to validate a control token)
     and is never logged.
 ``FRIDAY_CONTROL_TOKEN``
-    Optional. A short-lived control token from ``/api/control/session``. When
+    Optional for explicit legacy broad control. A short-lived control token from ``/api/control/session``. When
     set, it is sent as a ``token`` query parameter on the WebSocket upgrade,
     which is the preferred authentication method for the laptop bridge.
 ``FRIDAY_LAPTOP_ID``
@@ -59,13 +71,20 @@ import argparse
 import asyncio
 import contextlib
 import inspect
+import hashlib
+import ipaddress
+import getpass
 import json
 import logging
 import os
 import platform
 import random
+import queue
+import threading
 import re
 import socket
+import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -74,7 +93,7 @@ import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlparse, urlsplit
 
 _REPO_SRC = Path(__file__).resolve().parents[1] / "src"
 if str(_REPO_SRC) not in sys.path:
@@ -96,6 +115,19 @@ except Exception:  # standalone copy outside a repo checkout (owner's laptop)
 DEFAULT_BRIDGE_URL = (
     "wss://friday-universe.duckdns.org/friday/api/laptop/connect/{laptop_id}"
 )
+DEFAULT_SCOPED_BRIDGE_URL = (
+    "wss://friday-universe.duckdns.org/friday/api/laptop/scoped/connect/{laptop_id}"
+)
+_SCOPED_TOKEN = re.compile(r"^fdt1\.[A-Za-z0-9_-]{43}$")
+_SCOPED_PROTOCOL = "friday-device-v1"
+_SCOPED_SESSION_SECONDS = 1800
+_SCOPED_DNS_LOCK = threading.Lock()
+_SCOPED_APPS = {
+    "kcalc": ("kcalc",), "firefox": ("firefox",),
+    "chrome": ("google-chrome-stable", "google-chrome", "chromium"),
+    "dolphin": ("dolphin",), "kate": ("kate",),
+    "libreoffice": ("libreoffice",),
+}
 HEARTBEAT_SECONDS = 20.0
 DEFAULT_COMMAND_TIMEOUT = 30.0
 MAX_OUTPUT_BYTES = 16 * 1024
@@ -115,6 +147,7 @@ ALLOWED_COMMANDS = frozenset(
         "read_file",
         SHELL_COMMAND,
         "system_info",
+        "freefall_status",
         "notify",
         "lock_screen",
         "pc_health",
@@ -193,7 +226,204 @@ def _bridge_url(laptop_id: str, override: str | None = None) -> str:
     return template.rstrip("/") + "/" + encoded
 
 
-def _connect(uri: str, api_key: str, control_token: str | None = None) -> Any:
+def _scoped_url_target(value: Any) -> str:
+    """Reject non-web, ambiguous, and syntactically non-public destinations."""
+    if not isinstance(value, str) or not value or len(value) > 4096 or any(
+        ch.isspace() or ord(ch) < 32 or ord(ch) == 127 or ch == "\\" for ch in value
+    ):
+        raise ValueError("Invalid browser target")
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname
+        if (parsed.scheme.lower() not in {"http", "https"} or not host
+                or parsed.username is not None or parsed.password is not None):
+            raise ValueError
+        _ = parsed.port
+        host = host.rstrip(".").lower()
+        try:
+            literal = ipaddress.ip_address(host)
+        except ValueError:
+            literal = None
+        if literal is not None:
+            if not literal.is_global or literal.is_multicast:
+                raise ValueError
+        else:
+            # Prevent localhost aliases, private suffixes, ambiguous numeric
+            # IP spellings and single-label intranet targets. A browser may
+            # still follow redirects; this is not a DNS/redirect attestation.
+            ascii_host = host.encode("idna").decode("ascii")
+            labels = ascii_host.split(".")
+            if (len(labels) < 2 or not re.fullmatch(r"[a-z][a-z0-9-]*", labels[-1])
+                    or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in labels)
+                    or labels[-1] in {"local", "localhost", "internal", "lan", "home", "test", "invalid"}
+                    or ascii_host == "home.arpa" or ascii_host.endswith(".home.arpa")):
+                raise ValueError
+    except (ValueError, UnicodeError):
+        raise ValueError("Scoped navigation requires an unambiguous public HTTP(S) URL") from None
+    return value
+
+
+def _public_address(value: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(value)
+        return addr.is_global and not addr.is_multicast and not addr.is_unspecified
+    except ValueError:
+        return False
+
+
+def _scoped_public_dns(target: str, remaining: float) -> None:
+    """Require a bounded local DNS resolution with only global addresses.
+
+    One daemon resolver may be outstanding; a timeout never spawns unlimited
+    background lookups. Browsers resolve again/follow redirects, so this is a
+    preflight only, not proof of the page actually reached.
+    """
+    parsed = urlsplit(target)
+    host = parsed.hostname
+    if not host:
+        raise ValueError("Invalid browser target")
+    try:
+        if _public_address(str(ipaddress.ip_address(host))):
+            return
+    except ValueError:
+        pass
+    if remaining <= 0 or not _SCOPED_DNS_LOCK.acquire(blocking=False):
+        raise ValueError("Public destination resolution unavailable")
+    result: queue.Queue = queue.Queue(maxsize=1)
+
+    def resolve():
+        try:
+            port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+            rows = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            addresses = {row[4][0] for row in rows if row[0] in {socket.AF_INET, socket.AF_INET6}}
+            public = bool(addresses) and all(_public_address(addr) for addr in addresses)
+        except Exception:
+            public = False
+        finally:
+            _SCOPED_DNS_LOCK.release()
+        result.put_nowait(public)
+
+    try:
+        threading.Thread(target=resolve, daemon=True).start()
+    except Exception:
+        _SCOPED_DNS_LOCK.release()
+        raise ValueError("Public destination resolution unavailable") from None
+    try:
+        public = result.get(timeout=min(2.0, remaining))
+    except queue.Empty:
+        raise ValueError("Public destination resolution timed out") from None
+    if not public:
+        raise ValueError("Scoped browser destination did not resolve entirely to public addresses")
+
+
+def _scoped_app_path(app_id: str) -> str:
+    """Resolve only owner-selected, fixed GUI app IDs from trusted locations."""
+    import shutil
+
+    for name in _SCOPED_APPS[app_id]:
+        found = shutil.which(name, path="/usr/bin:/usr/local/bin")
+        if not found:
+            continue
+        try:
+            path = Path(found).resolve(strict=True)
+            for entry in (Path(found).parent, path.parent, path):
+                meta = entry.stat()
+                if meta.st_uid not in {0, os.getuid()} or meta.st_mode & 0o022:
+                    raise ValueError
+            if path.is_file() and os.access(path, os.X_OK):
+                return str(path)
+        except (OSError, ValueError):
+            continue
+    raise ValueError("Owner-approved application is not available on this laptop")
+
+
+class ScopedLaptopPolicy:
+    """Local-owner session gate; the server grant is an independent check."""
+
+    def __init__(self, laptop_id: str, *, allow_browser: bool = False,
+                 app_ids: tuple[str, ...] = (), duration: float = _SCOPED_SESSION_SECONDS):
+        if any(app not in _SCOPED_APPS for app in app_ids):
+            raise ValueError("Unknown owner-approved app ID")
+        self.laptop_id = laptop_id
+        self.app_ids = frozenset(app_ids)
+        self.capabilities = frozenset(
+            {"freefall_status"} | ({"open_url"} if allow_browser else set())
+            | ({"open_app"} if app_ids else set())
+        )
+        self.expires = time.monotonic() + min(duration, _SCOPED_SESSION_SECONDS)
+        self.seen: set[str] = set()
+        self.server_capabilities: frozenset[str] = frozenset()
+        self.server_app_ids: frozenset[str] = frozenset()
+
+    def hello(self) -> dict[str, Any]:
+        return {"type": "hello", "protocol": _SCOPED_PROTOCOL, "device_id": self.laptop_id,
+                "capabilities": sorted(self.capabilities), "app_ids": sorted(self.app_ids)}
+
+    def accept_welcome(self, message: dict[str, Any]) -> bool:
+        declared = message.get("capabilities")
+        app_ids = message.get("app_ids")
+        expiry = message.get("session_expires_at")
+        if (message.get("type") != "welcome" or message.get("protocol") != _SCOPED_PROTOCOL
+                or message.get("device_id") != self.laptop_id or not isinstance(declared, list)
+                or not all(isinstance(v, str) for v in declared)
+                or len(set(declared)) != len(declared) or not set(declared) <= self.capabilities
+                or not isinstance(app_ids, list) or not all(isinstance(v, str) for v in app_ids)
+                or len(set(app_ids)) != len(app_ids) or not set(app_ids) <= self.app_ids
+                or ("open_app" in declared) != bool(app_ids)
+                or type(expiry) not in (int, float)):
+            return False
+        remaining = expiry - time.time()
+        if not 0 < remaining <= _SCOPED_SESSION_SECONDS:
+            return False
+        self.expires = min(self.expires, time.monotonic() + remaining)
+        self.server_capabilities = frozenset(declared)
+        self.server_app_ids = frozenset(app_ids)
+        return True
+
+    def authorize(self, message: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+        if time.monotonic() >= self.expires:
+            return None, "Local scoped session expired"
+        request_id = message.get("request_id")
+        if (not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", request_id)
+                or request_id in self.seen or len(self.seen) >= 128):
+            return None, "Invalid, replayed, or exhausted scoped request"
+        self.seen.add(request_id)
+        if (message.get("type") != "command" or message.get("protocol") != _SCOPED_PROTOCOL
+                or message.get("device_id") != self.laptop_id
+                or message.get("laptop_id") not in (None, self.laptop_id)):
+            return None, "Scoped request does not match this device or protocol"
+        command = message.get("command")
+        args = message.get("args")
+        if (not isinstance(command, str) or command not in self.capabilities
+                or command not in self.server_capabilities or not isinstance(args, dict)):
+            return None, "Command not allowed in the locally approved scope"
+        try:
+            if command == "freefall_status" and not args:
+                return {}, None
+            if command == "open_url" and set(args) == {"url"}:
+                target = _scoped_url_target(args["url"])
+                _scoped_public_dns(target, self.expires - time.monotonic())
+                if time.monotonic() >= self.expires:
+                    raise ValueError("Local scoped session expired")
+                return {"url": target}, None
+            if command == "open_app" and set(args) == {"app_id"}:
+                app_id = args["app_id"]
+                if isinstance(app_id, str) and app_id in self.app_ids and app_id in self.server_app_ids:
+                    return {"app": _scoped_app_path(app_id)}, None
+        except ValueError as exc:
+            return None, str(exc)
+        return None, "Invalid scoped command arguments or unapproved app ID"
+
+
+def _scoped_bridge_url(laptop_id: str, override: str | None) -> str:
+    # Scoped credentials never go to a configurable external host or query URL.
+    expected = DEFAULT_SCOPED_BRIDGE_URL.format(laptop_id=quote(laptop_id, safe=""))
+    if override is not None and override != expected:
+        raise ValueError("Scoped pairing requires the exact configured FRIDAY WSS endpoint")
+    return expected
+
+
+def _connect(uri: str, api_key: str, control_token: str | None = None, *, device_token: str | None = None) -> Any:
     """Open a WebSocket across ``websockets`` 11-15 header-kwarg changes.
 
     If ``control_token`` is provided, it is appended as a ``token`` query
@@ -203,7 +433,14 @@ def _connect(uri: str, api_key: str, control_token: str | None = None) -> Any:
     params = inspect.signature(websockets.connect).parameters
     header_kwarg = "additional_headers" if "additional_headers" in params else "extra_headers"
 
-    if control_token:
+    if device_token is not None:
+        if api_key or control_token or not _SCOPED_TOKEN.fullmatch(device_token):
+            raise ValueError("Scoped pairing token is required without broad credentials")
+        connect_kwargs = {
+            header_kwarg: {"X-Friday-Device-Token": device_token},
+            "ping_interval": 20, "ping_timeout": 20, "open_timeout": 20, "max_size": 2**22,
+        }
+    elif control_token:
         # Append token as query param; avoid double-encoding if URI already has query
         sep = "&" if "?" in uri else "?"
         uri = f"{uri}{sep}token={quote(control_token, safe='')}"
@@ -402,6 +639,121 @@ def _cmd_click(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | N
     except Exception as exc:
         return False, "", f"click failed: {type(exc).__name__}: {exc}"
     return False, "", _NO_INPUT_BACKEND
+
+
+# Exact official v0.3.0 Linux x86_64 AppImage SHA256SUMS release entry.
+_FREEFALL_APPIMAGE_SHA256 = "40750bd353c954faa61611cdf4afc6e819dec972d1028a6199eb9b20e6834327"
+
+
+def _cmd_freefall_status(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | None]:
+    """Read the pinned local install and existing private Freefall control socket.
+
+    Do not invoke the MCP tools that automatically start local capture when
+    detached. The existing socket's tasks operation is metadata-only. No task
+    text, screenshot, credential, or raw error is returned across the bridge.
+    No process is started, and this probe grants no action permission.
+    """
+    if args:
+        return False, "", "freefall_status accepts no arguments"
+    state = {"installed_verified": False, "session_attached": False,
+             "action_execution_verified": False, "private_session_verified": False,
+             "version": "0.3.0", "control_port": 8765, "status": "not_installed"}
+    if not sys.platform.startswith("linux") or not hasattr(socket, "SO_PEERCRED"):
+        state["status"] = "unsupported_platform"
+        return True, state, None
+    home = Path.home()
+    binary = home / ".local" / "bin" / "freefall"
+    try:
+        fd = os.open(binary, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return True, state, None
+    except OSError:
+        state["status"] = "unverified_install"
+        return True, state, None
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            meta = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid()
+                    or not meta.st_mode & stat.S_IXUSR or meta.st_size > 100 * 1024 * 1024):
+                state["status"] = "unverified_install"
+                return True, state, None
+            digest = hashlib.sha256()
+            total = 0
+            while chunk := handle.read(1024 * 1024):
+                total += len(chunk)
+                if total > meta.st_size:
+                    state["status"] = "unverified_install"
+                    return True, state, None
+                digest.update(chunk)
+            if total != meta.st_size or digest.hexdigest() != _FREEFALL_APPIMAGE_SHA256:
+                state["status"] = "unverified_install"
+                return True, state, None
+    except OSError:
+        state["status"] = "unverified_install"
+        return True, state, None
+    state["installed_verified"] = True
+    state["status"] = "no_session"
+
+    directory = home / ".freefall"
+    endpoint = directory / "control-8765.sock"
+    try:
+        d = directory.lstat()
+        if not stat.S_ISDIR(d.st_mode) or d.st_uid != os.getuid() or d.st_mode & 0o077:
+            state["status"] = "control_unavailable"
+            return True, state, None
+        e = endpoint.lstat()
+        if not stat.S_ISSOCK(e.st_mode) or e.st_uid != os.getuid():
+            state["status"] = "control_unavailable"
+            return True, state, None
+    except FileNotFoundError:
+        return True, state, None
+    except OSError:
+        state["status"] = "control_unavailable"
+        return True, state, None
+
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            deadline = time.monotonic() + min(max(0.2, timeout), 3.0)
+            conn.settimeout(max(0.01, deadline - time.monotonic()))
+            conn.connect(str(endpoint))
+            _, uid, _ = struct.unpack("3i", conn.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+            ))
+            if uid != os.getuid():
+                state["status"] = "control_unavailable"
+                return True, state, None
+            # Fixed local operation: never accept arbitrary MCP ops or paths.
+            conn.sendall(b'{"op":"tasks"}\n')
+            reply = b""
+            while b"\n" not in reply and len(reply) < 64 * 1024:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
+                conn.settimeout(remaining)
+                chunk = conn.recv(min(4096, 64 * 1024 - len(reply)))
+                if not chunk:
+                    break
+                reply += chunk
+        if b"\n" not in reply:
+            raise ValueError
+        result = json.loads(reply.split(b"\n", 1)[0])
+        if not isinstance(result, dict):
+            raise ValueError
+        if result.get("offline") is True and "value" not in result and "error" not in result:
+            return True, state, None
+        if result.get("error") == "connect only one app for MCP control":
+            state["status"] = "session_ambiguous"
+            return True, state, None
+        if "error" in result or "offline" in result or not isinstance(result.get("value"), list):
+            raise ValueError
+        # Existing session replied, but this does not prove capture scope,
+        # consent, mode, action authorization, or that a screen frame exists.
+        state["session_attached"] = True
+        state["status"] = "session_attached"
+        return True, state, None
+    except (OSError, ValueError, TypeError, UnicodeError):
+        state["status"] = "control_unavailable"
+        return True, state, None
 
 
 def _cmd_open_url(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | None]:
@@ -1387,6 +1739,7 @@ _COMMANDS = {
     "read_file": _cmd_read_file,
     SHELL_COMMAND: _cmd_run_shell,
     "system_info": _cmd_system_info,
+    "freefall_status": _cmd_freefall_status,
     "notify": _cmd_notify,
     "lock_screen": _cmd_lock_screen,
     "pc_health": _cmd_pc_health,
@@ -1480,8 +1833,14 @@ async def _handle_command(
     send_lock: asyncio.Lock,
     laptop_id: str,
     message: dict[str, Any],
+    scoped_policy: ScopedLaptopPolicy | None = None,
 ) -> None:
-    request_id = str(message.get("request_id") or "").strip()
+    raw_request_id = message.get("request_id")
+    if scoped_policy is not None and (not isinstance(raw_request_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", raw_request_id)):
+        logger.warning("Ignoring malformed scoped request ID")
+        return
+    request_id = str(raw_request_id or "").strip()
     if not request_id:
         logger.warning("Ignoring command frame without a request_id")
         return
@@ -1493,7 +1852,18 @@ async def _handle_command(
     except (TypeError, ValueError):
         timeout = DEFAULT_COMMAND_TIMEOUT
     timeout = max(1.0, min(300.0, timeout))
-    if len(json.dumps(args, default=str).encode("utf-8")) > MAX_ARGS_BYTES:
+    scoped_error = None
+    if scoped_policy is not None:
+        cleaned, scoped_error = await asyncio.to_thread(scoped_policy.authorize, message)
+        if cleaned is not None:
+            args = cleaned
+        timeout = min(timeout, 15.0)
+        if time.monotonic() >= scoped_policy.expires:
+            scoped_error = "Local scoped session expired"
+    if scoped_error is not None:
+        result = _evidence_record(laptop_id, request_id, command, ok=False,
+                                  output="", error=scoped_error)
+    elif len(json.dumps(args, default=str).encode("utf-8")) > MAX_ARGS_BYTES:
         result = _evidence_record(
             laptop_id,
             request_id,
@@ -1518,15 +1888,36 @@ async def _handle_command(
             _execute_command, laptop_id, request_id, command, args, timeout
         )
     try:
-        await _send(websocket, send_lock, {"type": "result", **result})
+        frame = {"type": "result", **result}
+        if scoped_policy is not None:
+            frame["device_id"] = laptop_id
+            frame["protocol"] = _SCOPED_PROTOCOL
+        await _send(websocket, send_lock, frame)
     except Exception as exc:
         logger.warning("Could not return result for %s: %s", request_id, type(exc).__name__)
 
 
-async def _run_session(uri: str, api_key: str, laptop_id: str, control_token: str | None = None) -> None:
-    async with _connect(uri, api_key, control_token) as websocket:
+async def _run_session(uri: str, api_key: str, laptop_id: str, control_token: str | None = None,
+                       *, scoped_policy: ScopedLaptopPolicy | None = None, device_token: str | None = None) -> None:
+    if device_token is not None and scoped_policy is None:
+        raise ValueError("A device token requires an explicit local scoped policy")
+    if scoped_policy is not None:
+        if api_key or control_token or not device_token or not _SCOPED_TOKEN.fullmatch(device_token):
+            raise ValueError("Scoped session requires only a one-use device token")
+        if uri != _scoped_bridge_url(laptop_id, None):
+            raise ValueError("Scoped session endpoint mismatch")
+        connection = _connect(uri, "", None, device_token=device_token)
+    else:
+        connection = _connect(uri, api_key, control_token)
+    async with connection as websocket:
         logger.info("Tunnel open to %s as %s", _safe_url(uri), laptop_id)
         send_lock = asyncio.Lock()
+        if scoped_policy is not None:
+            await _send(websocket, send_lock, scoped_policy.hello())
+            raw = await asyncio.wait_for(websocket.recv(), timeout=5.0)
+            welcome = json.loads(raw)
+            if not isinstance(welcome, dict) or not scoped_policy.accept_welcome(welcome):
+                raise ValueError("Scoped pairing welcome did not match this device and local scope")
         heartbeat = asyncio.create_task(_heartbeat_loop(websocket, send_lock, HEARTBEAT_SECONDS))
         try:
             async for raw in websocket:
@@ -1539,9 +1930,10 @@ async def _run_session(uri: str, api_key: str, laptop_id: str, control_token: st
                     continue
                 kind = str(message.get("type") or "").strip().lower()
                 if kind == "command":
-                    asyncio.create_task(
-                        _handle_command(websocket, send_lock, laptop_id, message)
-                    )
+                    if scoped_policy is not None:
+                        await _handle_command(websocket, send_lock, laptop_id, message, scoped_policy)
+                    else:
+                        asyncio.create_task(_handle_command(websocket, send_lock, laptop_id, message))
                 elif kind in {"ping", "heartbeat"}:
                     await _send(websocket, send_lock, {"type": "pong", "timestamp": _now_iso()})
                 elif kind == "welcome":
@@ -1585,6 +1977,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="FRIDAY laptop reverse-tunnel client")
     parser.add_argument("--url", help="Bridge URL template (overrides FRIDAY_BRIDGE_URL)")
     parser.add_argument("--laptop-id", help="Stable laptop id (overrides FRIDAY_LAPTOP_ID)")
+    parser.add_argument("--legacy-broad-control", action="store_true",
+                        help="Explicitly opt into old broad client behavior; never used for scoped pairing.")
+    parser.add_argument("--allow-browser", action="store_true", help="Allow public web navigation in this scoped run.")
+    parser.add_argument("--allow-app", action="append", choices=sorted(_SCOPED_APPS), default=[],
+                        help="Allow one named, vetted GUI application ID for this run (repeatable).")
     return parser.parse_args(argv)
 
 
@@ -1594,16 +1991,50 @@ def main(argv: list[str] | None = None) -> int:
         format="[%(asctime)s] [%(levelname)s] [%(name)s]: %(message)s",
     )
     args = _parse_args(argv)
-    api_key = (os.getenv("FRIDAY_API_KEY") or "").strip()
-    if not api_key:
-        logger.error("FRIDAY_API_KEY is not set; the laptop cannot authenticate to FRIDAY")
-        return 2
-    control_token = (os.getenv("FRIDAY_CONTROL_TOKEN") or "").strip() or None
     laptop_id = _INVALID_ID_CHARS.sub("-", (args.laptop_id or _laptop_id()).strip()).strip("-.")
     if not laptop_id:
         logger.error("No usable laptop id; set FRIDAY_LAPTOP_ID")
         return 2
     laptop_id = laptop_id[:64]
+    device_token = (os.getenv("FRIDAY_DEVICE_TOKEN") or "").strip()
+    if not args.legacy_broad_control:
+        if not sys.platform.startswith("linux"):
+            logger.error("Scoped device client currently supports Linux only")
+            return 2
+        if not device_token and sys.stdin.isatty():
+            try:
+                device_token = getpass.getpass("Enter the one-session device token (hidden): ").strip()
+            except (KeyboardInterrupt, EOFError):
+                logger.info("Scoped pairing cancelled")
+                return 2
+        if not _SCOPED_TOKEN.fullmatch(device_token):
+            logger.error("A valid one-session device token is required; no legacy credentials will be used")
+            return 2
+        try:
+            uri = _scoped_bridge_url(laptop_id, args.url or os.getenv("FRIDAY_BRIDGE_URL"))
+            policy = ScopedLaptopPolicy(laptop_id, allow_browser=args.allow_browser,
+                                        app_ids=tuple(args.allow_app))
+            logger.info("Starting one scoped laptop session for %s; no reconnect", laptop_id)
+            async def once():
+                await asyncio.wait_for(
+                    _run_session(uri, "", laptop_id, scoped_policy=policy, device_token=device_token),
+                    timeout=_SCOPED_SESSION_SECONDS,
+                )
+            asyncio.run(once())
+        except KeyboardInterrupt:
+            logger.info("Scoped laptop session stopped")
+        except Exception as exc:
+            logger.warning("Scoped session ended (%s); fresh owner pairing required", type(exc).__name__)
+            return 2
+        return 0
+    if device_token or args.allow_browser or args.allow_app:
+        logger.error("Scoped device tokens and local scope options cannot be used with legacy broad control")
+        return 2
+    api_key = (os.getenv("FRIDAY_API_KEY") or "").strip()
+    if not api_key:
+        logger.error("FRIDAY_API_KEY is not set for explicitly requested legacy broad control")
+        return 2
+    control_token = (os.getenv("FRIDAY_CONTROL_TOKEN") or "").strip() or None
     uri = _bridge_url(laptop_id, args.url)
     logger.info(
         "Starting laptop bridge for %s (shell_enabled=%s, token_auth=%s)",

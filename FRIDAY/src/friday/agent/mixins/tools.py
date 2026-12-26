@@ -98,6 +98,7 @@ from friday.tools.builtin import (
     LaptopDictateTool,
     LaptopHotkeyTool,
     LaptopListDevicesTool,
+    LaptopFreefallStatusTool,
     LaptopLockTool,
     LaptopMediaKeyTool,
     LaptopMediaStatusTool,
@@ -107,6 +108,7 @@ from friday.tools.builtin import (
     LaptopStorageRepairTool,
     LaptopOpenAppTool,
     LaptopOpenUrlTool,
+    LaptopSearchWebTool,
     LaptopRunCommandTool,
     LaptopScreenshotTool,
     LaptopTypeTextTool,
@@ -274,8 +276,10 @@ class ToolExecutionMixin:
             registry.register(LaunchApplicationTool())
             # TASK-LAP-001: the owner's own laptop, via the reverse tunnel.
             registry.register(LaptopListDevicesTool())
+            registry.register(LaptopFreefallStatusTool())
             registry.register(LaptopOpenAppTool())
             registry.register(LaptopOpenUrlTool())
+            registry.register(LaptopSearchWebTool())
             registry.register(LaptopScreenshotTool())
             # TASK-IG-FRD-008: vision-model description of the laptop screen.
             registry.register(LaptopDescribeScreenTool())
