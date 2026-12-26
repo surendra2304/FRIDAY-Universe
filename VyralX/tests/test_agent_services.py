@@ -412,8 +412,8 @@ def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, 
 
     monkeypatch.setattr(youtube_service, "AuthorizedSession", lambda credentials: FakeSession())
     with pytest.raises(youtube_service.UploadOutcomeUnknown, match="reconcile before retrying"):
-        youtube_service.upload_video(
-            str(video),
+        youtube_service._upload_verified_transport(
+            str(video), expected_review_sha256=youtube_service._file_sha256(video),
             title="Test",
             description="",
             tags=[],
@@ -1099,8 +1099,8 @@ def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypat
     monkeypatch.setattr(youtube_service, "AuthorizedSession", lambda credentials: next(sessions))
 
     with pytest.raises(youtube_service.UploadOutcomeUnknown, match="reconcile before retrying"):
-        youtube_service.upload_video(
-            str(video), title="Resume test", description="", tags=[],
+        youtube_service._upload_verified_transport(
+            str(video), expected_review_sha256=youtube_service._file_sha256(video), title="Resume test", description="", tags=[],
             privacy_status="private", category_id="28",
             publish_job_id=42, upload_attempt=3,
         )
@@ -1109,8 +1109,8 @@ def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypat
     assert saved is not None
     assert saved["confirmed_offset"] == 4
 
-    assert youtube_service.upload_video(
-        str(video), title="Resume test", description="", tags=[],
+    assert youtube_service._upload_verified_transport(
+        str(video), expected_review_sha256=youtube_service._file_sha256(video), title="Resume test", description="", tags=[],
         privacy_status="private", category_id="28",
         publish_job_id=42, upload_attempt=3,
     ) == "abcdefghijk"
@@ -1227,11 +1227,16 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
     from app.models import Asset, PublishJob, RenderJob, Source
     from app.services import youtube as youtube_service
     from app.worker import process_publish_job
+    from app.services.publication_review import record_approval, review_descriptor
 
     video = tmp_path / "reviewed-render.mp4"
     video.write_bytes(b"resumable-upload-fixture")
     settings = SimpleNamespace(youtube_token_file=tmp_path / "secrets" / "youtube-token.json")
     monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
+    receipt_data = tmp_path / "approval-data"
+    receipt_data.mkdir()
+    monkeypatch.setattr(worker.settings, "data_dir", receipt_data)
+    monkeypatch.setattr(worker.settings, "render_dir", tmp_path)
     monkeypatch.setattr(worker.settings, "sentinel_required_for_publish", True)
     monkeypatch.setattr(worker.settings, "sentinel_policy_path", "/api/v1/vyralx/publish-policy")
     policy_requests = []
@@ -1290,6 +1295,7 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
             db.add(job)
             db.commit()
             job_id, render_id, asset_id, source_id = job.id, render.id, asset.id, source.id
+            record_approval(worker.settings, review_descriptor(job, render, [(asset, source)], worker.settings), job.approved_at)
 
         def fake_upload_video(path, **kwargs):
             assert kwargs["publish_job_id"] == job_id

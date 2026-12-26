@@ -401,7 +401,7 @@ def test_safety_invariant_2_media_rights_verification_gate(tmp_path: Path):
             asset_id=asset.id,
             render_job_id=render.id,
             title="Unverified Publish Job",
-            status="queued",
+            status="uploading",
             privacy_status="private",
             tags_json="[]",
             approved_at=datetime.now(timezone.utc),
@@ -455,7 +455,13 @@ def test_safety_invariant_3_audio_loudness_and_black_frame_rejection(
         render_audio_loudness_min_lufs=-24.0,
         render_audio_loudness_max_lufs=-10.0,
     )
-    monkeypatch.setattr("app.worker.get_settings", lambda: settings_obj)
+    from app import worker
+    from app.services.publication_review import record_approval, review_descriptor
+    receipt_data=tmp_path / "approval-data"
+    receipt_data.mkdir()
+    monkeypatch.setattr(worker.settings, "data_dir", receipt_data)
+    monkeypatch.setattr(worker.settings, "render_dir", tmp_path)
+    monkeypatch.setattr(worker.settings, "sentinel_required_for_publish", False)
 
     with SessionLocal() as db:
         source = Source(
@@ -502,6 +508,7 @@ def test_safety_invariant_3_audio_loudness_and_black_frame_rejection(
         db.commit()
 
         job_id = publish.id
+        record_approval(worker.settings, review_descriptor(publish, render, [(asset, source)], worker.settings), publish.approved_at)
 
     try:
         # Mock probe_media to simulate valid media with audio stream

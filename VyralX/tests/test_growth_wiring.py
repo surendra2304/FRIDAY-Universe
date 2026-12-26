@@ -75,24 +75,33 @@ def test_set_thumbnail_rejects_bad_inputs(tmp_path: Path):
         yt.set_thumbnail("dQw4w9WgXcQ", str(tmp_path / "nope.jpg"))
 
 
-def test_apply_job_thumbnail_success_and_skip(monkeypatch: pytest.MonkeyPatch):
+def test_apply_job_thumbnail_success_and_skip(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    import hashlib
     calls = []
-    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path: calls.append((vid, path)) or True)
-    job = SimpleNamespace(id=7, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is True
-    assert calls == [("dQw4w9WgXcQ", "/renders/x-thumb.jpg")]
+    thumb = tmp_path / "x-thumb.jpg"
+    thumb.write_bytes(b"reviewed thumbnail fixture")
+    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path: calls.append((vid, Path(path).read_bytes())) or True)
+    job = SimpleNamespace(id=7, thumbnail_path=str(thumb))
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", hashlib.sha256(thumb.read_bytes()).hexdigest()) is True
+    assert calls == [("dQw4w9WgXcQ", thumb.read_bytes())]
     # No thumbnail on the job -> no API call, no error.
     assert _apply_job_thumbnail(SimpleNamespace(id=8, thumbnail_path=""), "dQw4w9WgXcQ") is False
     assert len(calls) == 1
 
 
-def test_apply_job_thumbnail_failure_is_non_fatal(monkeypatch: pytest.MonkeyPatch):
+def test_apply_job_thumbnail_failure_is_non_fatal(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    import hashlib
+    seen = []
+    thumb = tmp_path / "x-thumb.jpg"
+    thumb.write_bytes(b"reviewed thumbnail fixture")
     def boom(vid, path):
+        seen.append(Path(path).read_bytes())
         raise RuntimeError("quota exceeded")
 
     monkeypatch.setattr(worker, "set_thumbnail", boom)
-    job = SimpleNamespace(id=9, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is False
+    job = SimpleNamespace(id=9, thumbnail_path=str(thumb))
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", hashlib.sha256(thumb.read_bytes()).hexdigest()) is False
+    assert seen == [thumb.read_bytes()]
 
 
 def test_analytics_summary_surfaces_top_and_bottom():
