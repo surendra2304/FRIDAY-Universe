@@ -172,3 +172,9 @@ def test_hostile_and_forged_inputs_typed_never_echoed():
     r = s.request_reschedule(tenant_id="tenant-a", name="Asha", lead_id="lead-1",
                              new_time="2026-12-26T10:00", request_id="req-forge")
     assert r["status"] == "unresolved" and s.write_count == 0
+
+
+def test_m16_non_ascii_identity_rejected():
+    from cortex_api.crm_reschedule import _valid_identity
+
+    assert _valid_identity("caf\u00e9") is False
