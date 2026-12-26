@@ -327,3 +327,12 @@ def test_m16_fullwidth_path_key_collides():
     from app.selfrepair.fixture_repair import _path_key
 
     assert _path_key("ｔests/a.py") == _path_key("tests/a.py")
+
+
+def test_m16_credential_separator_variants_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x"):
+        base = spec()
+        bad_spec = FixtureSpec(requirement=bad, files=dict(base.files), protected_paths=base.protected_paths, allowed_source_paths=base.allowed_source_paths)
+        result = evaluate_repair(bad_spec, dict(base.files), runner)
+        assert bad not in _json.dumps(result, default=str), bad
