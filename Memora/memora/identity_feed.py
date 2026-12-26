@@ -11,6 +11,8 @@ def _clean(v):
         return None
     if not v.strip() or v != v.strip() or len(v) > 512:
         return None
+    if unicodedata.normalize("NFKC", v) != v:
+        return None
     if any(unicodedata.category(ch)[0] == "C" for ch in v):
         return None
     return v
