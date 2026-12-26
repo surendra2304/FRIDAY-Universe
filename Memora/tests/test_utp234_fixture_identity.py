@@ -86,3 +86,15 @@ def test_m16_lowercase_approved_binding():
     import pytest
     with pytest.raises(ValueError):
         FixtureMemoryDispatcher({**APPROVED, "service_name": "Fixture-Memora"})
+
+
+def test_m16_credential_identity_never_dispatched():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123"):
+        try:
+            dispatcher = FixtureMemoryDispatcher({"service_name": bad, "identity_label": "fixture", "binding_version": "v1"})
+            result = dispatcher.dispatch(presented_binding={"service_name": bad, "identity_label": "fixture", "binding_version": "v1"}, memory_key="note", memory_value="x")
+            assert result["dispatched"] is False, bad
+            assert bad not in _json.dumps(result), bad
+        except ValueError:
+            pass
