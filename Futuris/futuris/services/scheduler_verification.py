@@ -26,7 +26,9 @@ class WindowReceipt:
 def _valid_id(value) -> str:
     if type(value) is not str or not value.strip() or len(value) > 128:
         raise ValueError("ids must be non-blank strings")
-    cleaned = value.strip()
+    if value != value.strip():
+        raise ValueError("ids must be exact")
+    cleaned = value
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
     if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk-", "ghp_", "bearer")) or "=" in cleaned:
         raise ValueError("ids must not be secret-shaped")
