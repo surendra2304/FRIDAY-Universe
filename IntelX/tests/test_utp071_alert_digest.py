@@ -86,3 +86,16 @@ def test_m16_internal_space_link_rejected():
          "observed_at": now, "priority": "routine"}, now=now)
     assert result["action"] == "skipped"
     assert result["reason"] == "invalid_source_link"
+
+
+def test_m16_invalid_port_link_rejected():
+    from datetime import datetime, timezone
+    from intelx.upgrade.alert_digest import AlertDigestRouter
+
+    router = AlertDigestRouter()
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    result = router.process(
+        {"event_id": "m16-port", "title": "x", "link": "https://example.com:99999/a",
+         "observed_at": now, "priority": "routine"}, now=now)
+    assert result["action"] == "skipped"
+    assert result["reason"] == "invalid_source_link"
