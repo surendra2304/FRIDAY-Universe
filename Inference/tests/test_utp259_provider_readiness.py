@@ -76,3 +76,11 @@ def test_m16_duplicate_pool_unknown():
     assert view["pools"][1]["status"] == "unknown"
     assert view["total_configured"] == 3
     assert aggregate_readiness([{"pool_id": "sk_live_x", "configured": 1, "eligible": 1}])["pools"][0]["pool_id"] is None
+
+
+def test_m16_credential_pool_never_available():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123"):
+        result = aggregate_readiness([{"pool_id": bad, "configured": 2, "eligible": 1}])
+        assert result["pools"][0]["status"] == "unknown", bad
+        assert bad not in _json.dumps(result), bad
