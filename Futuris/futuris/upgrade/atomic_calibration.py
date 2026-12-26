@@ -11,6 +11,8 @@ observation references. SQLite fixture only; not Oracle proof.
 from __future__ import annotations
 
 import math
+import re
+import urllib.parse
 import unicodedata
 import sqlite3
 from typing import Any, Callable, Mapping, Sequence
@@ -28,6 +30,24 @@ def _clean(value):
     if not value or len(value) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    if all(unicodedata.category(ch).startswith("M") for ch in value):
+        return None
+    folded = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    compact = re.sub(r"[^a-z0-9]+", "", folded)
+    if re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", folded):
+        return None
+    if re.fullmatch(r"[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}", folded):
+        return None
+    if any(w in compact for w in ("apikey", "accesstoken", "password",
+                                  "privatekey", "secretkey", "clientsecret")):
+        return None
+    if re.fullmatch(r"[a-z0-9_-]{32,}", folded):
         return None
     return value
 
