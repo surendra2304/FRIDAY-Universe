@@ -88,3 +88,17 @@ dedicated rooms unless independently integrated with the verified capture
 contract and explicitly reviewed/approved. Invalidation callback failure
 must close the associated scoped worker session, not leave prior authority
 usable. These constraints are integration requirements, not deployed claims.
+
+## Privacy admission contract
+
+The review receipt signer requires independently verified, explicit consent
+for this model/purpose and verified cost-free entitlement; it must never
+sign caller-supplied flags or infer either from owner login or public prices.
+The verifier binds exact RTC room/generation, peer SID, microphone track SID,
+model and short expiry; requires explicit revocation check and an **atomic
+cross-worker** nonce claim supplied by the admission service, not an in-process
+cache. Use a separate model-privacy signing key, never an existing owner/device
+key, and do not put raw consent records or private audio in a token. The
+fixture uses a synthetic key and mocks only; no real receipts or entitlement
+were verified. The actual issuer, consent UX, cross-worker replay store,
+revocation service and worker integration remain unimplemented.
