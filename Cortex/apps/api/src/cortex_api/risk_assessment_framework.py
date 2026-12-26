@@ -230,7 +230,7 @@ class RiskAssessmentFramework:
     ) -> TreatmentPlan:
         """Create a risk treatment plan."""
         for v in (budget, expected_residual):
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if type(v) not in (int, float):
                 raise ValueError("budget/expected_residual must be finite non-negative")
             try:
                 if not math.isfinite(float(v)) or v < 0:
