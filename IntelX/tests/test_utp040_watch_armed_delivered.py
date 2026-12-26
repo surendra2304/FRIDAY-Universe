@@ -148,3 +148,14 @@ def test_m16_never_polled_not_armed_waiting(tmp_path: Path) -> None:
     status = service.status(watch)
     assert status["state"] == "never_polled"
     assert service.record_delivery(watch, ["x"]) is None
+
+
+def test_m16_record_delivery_bad_sink_rejected(tmp_path: Path) -> None:
+    watch = make_watch()
+    service = WatchService(
+        state_path=tmp_path / "state.json",
+        outbox_path=tmp_path / "outbox.jsonl",
+        fetcher=FakeFetcher(UNCHANGED_FEED),
+    )
+    assert service.record_delivery(watch, "env-1", sink=["mock"]) is None
+    assert service.record_delivery(watch, "env-1", sink=" mock ") is None
