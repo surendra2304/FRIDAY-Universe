@@ -19,7 +19,15 @@ the source, never fabricated.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import copy
+import copy, re, unicodedata
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    import urllib.parse
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","ghu","ghs","ghr","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","xoxr","xoxs","eyj")): return True
+    if skeleton in ("token","secret","key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _encodable(v):
     if not isinstance(v,str): return False
@@ -70,6 +78,8 @@ class LessonPromotionScheduler:
         except UnicodeEncodeError:
             return {"lesson_id": None, "status": "not_promoted", "reason": "invalid_candidate", "source_ids": [], "intended_scope": None, "allowed_readers": [], "visibility_broadened": False, "replayed": False}
         lesson_id = lesson_id.strip()
+        if _credential_shaped(lesson_id):
+            return {"lesson_id": None, "status": "not_promoted", "reason": "invalid_candidate", "source_ids": [], "intended_scope": None, "allowed_readers": [], "visibility_broadened": False, "replayed": False}
         prior = self._promotions.get(lesson_id)
         if prior is not None:
             replay = copy.deepcopy(prior)
@@ -92,7 +102,7 @@ class LessonPromotionScheduler:
         scope = scope.strip() if _encodable(scope) and scope.strip() else None
         readers = tuple(x.strip() for x in raw_readers) if valid_lists else ()
         text = candidate.get("text")
-        text = text.strip() if _encodable(text) and text.strip() else None
+        text = text.strip() if _encodable(text) and text.strip() and not _credential_shaped(text.strip()) else None
 
         if not (eligible and supported and scope and readers and text):
             receipt = {
