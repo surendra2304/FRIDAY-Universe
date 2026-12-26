@@ -11,8 +11,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: python3 -m pip install --disable-pip-version-check numpy pandas
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/stratex-backtest-venv"
+          "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy pandas
       - name: Deterministic synthetic fixtures, network disabled
         run: |
           cd Stratex
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" python3 -m unittest discover -s tests -p test_deterministic_backtest_accounting.py -v
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m unittest discover -s tests -p test_deterministic_backtest_accounting.py -v
