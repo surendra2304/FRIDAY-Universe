@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 5
       - run: |
           python3 -m venv "$RUNNER_TEMP/walkforward-venv"
           "$RUNNER_TEMP/walkforward-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6
@@ -25,8 +25,8 @@ jobs:
           path=Stratex/rigorous_backtest/factory_eval.py
           cp "$path" "$RUNNER_TEMP/factory-candidate.py"
           trap 'cp "$RUNNER_TEMP/factory-candidate.py" "$path"' EXIT
-          test "$(git rev-parse bcfd669fac990637225e9cf1030c2b1928c59441:$path)" = "2a264af7a645f762b8cd7ac39b6e9a150d5eddaf"
-          git show bcfd669fac990637225e9cf1030c2b1928c59441:$path > "$path"
+          test "$(git rev-parse 5eb075d97b962217d95aca2bb7e1e0a008e47af9:$path)" = "ad0990b48d453afd0b7ffe9f1177237be6ce5a07"
+          git show 5eb075d97b962217d95aca2bb7e1e0a008e47af9:$path > "$path"
           set +e
           (cd Stratex && sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/walkforward-venv/bin/python" -m unittest rigorous_backtest.tests.test_walkforward_cutoff_integrity.Tests.test_actual_factory_selection_cannot_rank_future_exit -v) > "$RUNNER_TEMP/factory-baseline.log" 2>&1
           result=$?
