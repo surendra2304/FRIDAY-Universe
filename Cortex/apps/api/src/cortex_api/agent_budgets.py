@@ -51,9 +51,15 @@ configured") is recorded on the ledger and exposed via
 from __future__ import annotations
 
 import asyncio
+import copy
+import hashlib
+import json
 import logging
 import os
+import re
+import secrets
 import threading
+from itertools import islice
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
@@ -91,6 +97,15 @@ class AgentBudget:
     daily_token_budget: int
     daily_task_budget: int
 
+    def __post_init__(self) -> None:
+        if type(self.agent) is not str or not re.fullmatch(
+                r"[A-Za-z][A-Za-z0-9_-]{0,63}", self.agent) or re.search(
+                r"(secret|token|password|api[_-]?key)", self.agent, re.I):
+            raise ValueError("budget agent invalid")
+        for value in (self.daily_token_budget, self.daily_task_budget):
+            if type(value) is not int or not (0 <= value <= 10**15):
+                raise ValueError("budget limits must be non-negative integers")
+
 
 def default_budgets() -> dict[str, AgentBudget]:
     """Fleet default budgets with per-agent env overrides."""
@@ -117,6 +132,11 @@ class BudgetDecision:
     tasks_remaining: int
     paused: bool
     critical_override: bool = False
+    # UTP-061: idempotency receipt identity. A retry carrying the same
+    # request_id returns the original decision with replayed=True and
+    # counts nothing again, including after a restart.
+    request_id: str | None = None
+    replayed: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -127,6 +147,8 @@ class BudgetDecision:
             "tasks_remaining": self.tasks_remaining,
             "paused": self.paused,
             "critical_override": self.critical_override,
+            "request_id": self.request_id,
+            "replayed": self.replayed,
         }
 
 
@@ -402,7 +424,8 @@ class WebhookBreachAlertSink:
             # payload above is rejected with HTTP 400 (TASK-COR-010).
             payload, error = telegram_delivery_payload(payload)
             if payload is None:
-                record.update({"delivered": False, "detail": error})
+                record.update({"delivered": False,
+                           "detail": "telegram payload error"})
                 return record
         try:
             import httpx
@@ -427,10 +450,9 @@ class WebhookBreachAlertSink:
                 ),
             })
         except Exception as exc:  # noqa: BLE001 - delivery failure is data
-            detail = f"{type(exc).__name__}: {exc}"
-            if self.webhook_url and self.webhook_url in detail:
-                # Transport errors can embed the URL; the record must not.
-                detail = detail.replace(self.webhook_url, self.channel)
+            # Name only: transport errors can embed the URL (and its
+            # bot token); the persisted record must not carry it.
+            detail = "channel error"
             record.update({
                 "delivered": False,
                 "detail": detail,
@@ -445,21 +467,38 @@ class _DayUsage:
     tasks_used: int = 0
     paused: bool = False
     breach_alerted: bool = False
+    counted_request_ids: list = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "date": self.date, "tokens_used": self.tokens_used,
             "tasks_used": self.tasks_used, "paused": self.paused,
             "breach_alerted": self.breach_alerted,
+            "counted_request_ids": list(self.counted_request_ids[-500:]),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "_DayUsage":
+        # Stored state is untrusted shape: only exact JSON types count.
+        # A forged "false" string must not become True, and negative or
+        # non-integer usage must not inflate the remaining budget.
+        def _count(value: Any) -> int:
+            return value if type(value) is int and 0 <= value <= 10**15 else 0
+        date = data.get("date")
+        raw_ids = data.get("counted_request_ids")
+        counted = []
+        if type(raw_ids) is list:
+            for item in raw_ids[-500:]:
+                if type(item) is str and item and len(item) <= 512 \
+                        and item not in counted:
+                    counted.append(item)
         return cls(
-            date=str(data["date"]), tokens_used=int(data.get("tokens_used", 0)),
-            tasks_used=int(data.get("tasks_used", 0)),
-            paused=bool(data.get("paused", False)),
-            breach_alerted=bool(data.get("breach_alerted", False)),
+            date=date if type(date) is str else "",
+            tokens_used=_count(data.get("tokens_used", 0)),
+            tasks_used=_count(data.get("tasks_used", 0)),
+            paused=data.get("paused") is True,
+            breach_alerted=data.get("breach_alerted") is True,
+            counted_request_ids=counted,
         )
 
 
@@ -473,35 +512,357 @@ class BudgetLedger:
         now_fn: Callable[[], datetime] | None = None,
         alert_sink: AlertSink | None = None,
     ) -> None:
-        self.budgets = budgets if budgets is not None else default_budgets()
+        if budgets is None:
+            budgets = default_budgets()
+        if type(budgets) is not dict or not budgets or len(budgets) > 256:
+            raise ValueError("budgets invalid")
+        clean_budgets: dict[str, AgentBudget] = {}
+        for name, budget in budgets.items():
+            if type(name) is not str or type(budget) is not AgentBudget \
+                    or budget.agent != name:
+                raise ValueError("budgets invalid")
+            # Re-validate fields: a forged instance may bypass __init__.
+            AgentBudget(name, budget.daily_token_budget,
+                        budget.daily_task_budget)
+            clean_budgets[name] = budget
+        self.budgets = clean_budgets
         self.store = store if store is not None else InMemoryBudgetStore()
+        if not callable(getattr(self.store, "load", None)) \
+                or not callable(getattr(self.store, "save", None)):
+            raise ValueError("budget store invalid")
         self._now_fn = now_fn or (lambda: datetime.now(timezone.utc))
         self.alert_sink = alert_sink
-        stored = self.store.load() or {}
-        self._usage: dict[str, _DayUsage] = {
-            agent: _DayUsage.from_dict(data)
-            for agent, data in stored.get("usage", {}).items()
-            if agent in self.budgets
+        # Two ledger instances sharing one store must not lose each
+        # other's updates: serialize per store in-process and reload
+        # persisted state before every operation (see _reload).
+        # One in-process lock for every ledger: id(store)-keyed locks
+        # leak, can be reused after GC, and distinct store objects on
+        # one backend would not serialize against each other.
+        self._lock = BudgetLedger._global_lock
+        self._usage: dict[str, _DayUsage] = {}
+        self._alerts: list[dict[str, Any]] = []
+        self._alert_deliveries: list[dict[str, Any]] = []
+        self._requests: dict[str, dict[str, Any]] = {}
+        self._pending_alerts: list[dict[str, Any]] = []
+        self._reload()
+
+    _global_lock = threading.RLock()
+
+    def _valid_receipt(self, key: Any, rec: Any) -> bool:
+        """A persisted receipt is served only if every field has the
+        exact shape record_usage writes; anything forged is dropped
+        and the request re-evaluates instead of replaying."""
+        if type(key) is not str or len(key) > 1024 or type(rec) is not dict:
+            return False
+        try:
+            parsed = json.loads(key)
+        except (ValueError, RecursionError):
+            return False
+        if type(parsed) is not list or len(parsed) != 2:
+            return False
+        agent, request_id = parsed
+        if type(agent) is not str or agent not in self.budgets:
+            return False
+        if type(request_id) is not str:
+            return False
+        if not request_id or request_id != request_id.strip() or len(request_id) > 512:
+            return False
+        try:
+            request_id.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        if type(rec.get("date")) is not str:
+            return False
+        fingerprint = rec.get("fingerprint")
+        if type(fingerprint) is not list or len(fingerprint) != 3:
+            return False
+        tokens, tasks, critical = fingerprint
+        if type(tokens) is not int or type(tasks) is not int:
+            return False
+        if not (0 <= tokens <= 10**15 and 0 <= tasks <= 10**15):
+            return False
+        if type(critical) is not bool:
+            return False
+        decision = rec.get("decision")
+        if type(decision) is not dict:
+            return False
+        if type(decision.get("allowed")) is not bool:
+            return False
+        if type(decision.get("paused")) is not bool:
+            return False
+        if type(decision.get("critical_override")) is not bool:
+            return False
+        if decision.get("replayed") is not False:
+            return False
+        if type(decision.get("agent")) is not str \
+                or type(decision.get("request_id")) is not str:
+            return False
+        if decision.get("agent") != agent or decision.get("request_id") != request_id:
+            return False
+        reason = decision.get("reason")
+        if type(reason) is not str:
+            return False
+        if reason not in ("ok", "token_budget_exceeded",
+                          "task_budget_exceeded", "paused",
+                          "critical_override"):
+            return False
+        if decision["allowed"] != (reason in ("ok", "critical_override")):
+            return False
+        if decision["critical_override"] != (reason == "critical_override"):
+            return False
+        if reason == "ok" and decision["paused"]:
+            return False
+        if reason in ("token_budget_exceeded", "task_budget_exceeded",
+                      "paused") and not decision["paused"]:
+            return False
+        if reason == "critical_override" and critical is not True:
+            return False
+        if reason in ("token_budget_exceeded", "task_budget_exceeded",
+                      "paused") and critical is not False:
+            return False
+        budget = self.budgets[agent]
+        for used_key, remaining_key, limit in (
+            ("tokens_used", "tokens_remaining", budget.daily_token_budget),
+            ("tasks_used", "tasks_remaining", budget.daily_task_budget),
+        ):
+            used, remaining = decision.get(used_key), decision.get(remaining_key)
+            if type(used) is not int or type(remaining) is not int:
+                return False
+            if not (0 <= used <= 10**15 and 0 <= remaining <= 10**15):
+                return False
+            if remaining != max(0, limit - used):
+                return False
+        # Consistency with the fingerprint and with today's persisted
+        # usage: a shape-valid "ghost" receipt whose usage was never
+        # counted must not replay as allowed.
+        used_tokens = decision["tokens_used"]
+        used_tasks = decision["tasks_used"]
+        if reason in ("ok", "critical_override"):
+            if used_tokens < tokens or used_tasks < tasks:
+                return False
+        if reason == "ok":
+            if budget.daily_token_budget == 0 \
+                    or budget.daily_task_budget == 0:
+                return False
+            if used_tokens > budget.daily_token_budget:
+                return False
+            if used_tasks > budget.daily_task_budget:
+                return False
+        if reason == "critical_override" and not decision["paused"]:
+            return False
+        if reason == "token_budget_exceeded":
+            if used_tokens + tokens <= budget.daily_token_budget:
+                return False
+        if reason == "task_budget_exceeded":
+            if used_tokens + tokens > budget.daily_token_budget:
+                return False
+            if used_tasks + tasks <= budget.daily_task_budget:
+                return False
+        if rec["date"] == self._today():
+            current = self._usage.get(agent)
+            if current is None or request_id not in current.counted_request_ids:
+                return False
+            cap_tokens = current.tokens_used if (
+                current is not None and current.date == rec["date"]) else 0
+            cap_tasks = current.tasks_used if (
+                current is not None and current.date == rec["date"]) else 0
+            if used_tokens > cap_tokens or used_tasks > cap_tasks:
+                return False
+            if reason in ("paused", "token_budget_exceeded",
+                          "task_budget_exceeded", "critical_override"):
+                if current is None or current.date != rec["date"] \
+                        or not current.paused:
+                    return False
+        return True
+
+    _REASONS = ("ok", "token_budget_exceeded", "task_budget_exceeded",
+                "paused", "critical_override")
+    _SAFE_DETAILS = (
+        "no alert sink configured", "delivered",
+        "alert sink reported failure", "telegram payload error",
+        "no escalation channel configured "
+        "(SELF_HEALING_ESCALATION_WEBHOOK is unset)",
+    )
+
+    @classmethod
+    def _safe_detail(cls, detail: Any, delivered: bool) -> str:
+        if type(detail) is str and len(detail) <= 120:
+            if detail in cls._SAFE_DETAILS:
+                return detail
+            if detail in ("alert sink raised", "channel error"):
+                return detail
+            if re.fullmatch(r"channel returned [0-9]{3}", detail):
+                return detail
+        return "delivered" if delivered else "alert sink reported failure"
+
+    @staticmethod
+    def _safe_channel(channel: Any) -> str:
+        # Redact to kind only: no host label ever persists, so a
+        # credential-shaped host cannot be stored verbatim.
+        if type(channel) is not str:
+            return "none"
+        if channel in ("none", "mock"):
+            return channel
+        if True:
+            kind = channel.split(":", 1)[0]
+            if kind in ("webhook", "telegram", "https", "http"):
+                return kind
+        return "none"
+
+    @staticmethod
+    def _safe_stamp(value: Any) -> str:
+        if type(value) is str and len(value) <= 40 and re.fullmatch(
+                r"[0-9T:+-.Z ]+", value):
+            return value
+        return ""
+
+    def _sanitize_alert(self, item: Any) -> dict[str, Any] | None:
+        if type(item) is not dict:
+            return None
+        agent, reason = item.get("agent"), item.get("reason")
+        if type(agent) is not str or agent not in self.budgets:
+            return None
+        if type(reason) is not str or reason not in (
+                "token_budget_exceeded", "task_budget_exceeded"):
+            return None
+        budget = self.budgets[agent]
+        def _count(value: Any) -> int:
+            return value if type(value) is int and 0 <= value <= 10**15 else 0
+        return {
+            "agent": agent,
+            "date": self._safe_stamp(item.get("date"))[:10],
+            "reason": reason,
+            "tokens_used": _count(item.get("tokens_used")),
+            "token_budget": budget.daily_token_budget,
+            "seq": _count(item.get("seq")),
+            "seq2": _count(item.get("seq2")) or int.from_bytes(hashlib.sha256(f"{agent}:{reason}:{_count(item.get('seq'))}:{self._safe_stamp(item.get('date'))[:10]}:{_count(item.get('tokens_used'))}:{_count(item.get('tasks_used'))}".encode()).digest()[:6], "big") + 1,
+            "tasks_used": _count(item.get("tasks_used")),
+            "task_budget": budget.daily_task_budget,
+            "message": (
+                f"{agent} exhausted its daily budget ({reason}); "
+                "non-critical work auto-paused until UTC day rollover."
+            ),
         }
-        # Alert history and delivery outcomes are ledger state too: they
-        # persist with the usage counters so a restart neither loses the
-        # record of a breach nor re-dispatches it.
-        self._alerts: list[dict[str, Any]] = list(stored.get("alerts", []))
-        self._alert_deliveries: list[dict[str, Any]] = list(
-            stored.get("alert_deliveries", [])
-        )
+
+    def _sanitize_delivery(self, item: Any) -> dict[str, Any] | None:
+        if type(item) is not dict:
+            return None
+        agent, reason = item.get("agent"), item.get("reason")
+        if type(agent) is not str or agent not in self.budgets:
+            return None
+        if type(reason) is not str or reason not in (
+                "token_budget_exceeded", "task_budget_exceeded"):
+            return None
+        delivered = item.get("delivered") is True
+        record: dict[str, Any] = {
+            "agent": agent,
+            "date": self._safe_stamp(item.get("date"))[:10],
+            "reason": reason,
+            "at": self._safe_stamp(item.get("at")),
+            "channel": self._safe_channel(item.get("channel")),
+            "delivered": delivered,
+            "detail": self._safe_detail(item.get("detail"), delivered),
+        }
+        status = item.get("status_code")
+        if type(status) is int and 100 <= status <= 599:
+            record["status_code"] = status
+        return record
+
+    def _reload(self) -> None:
+        """Refresh in-memory state from the store, validating shape.
+
+        Called before every operation so a second instance on the same
+        store (or a restarted process) sees the latest persisted usage
+        and receipts instead of overwriting them with stale state.
+        Caps are applied before validation so a huge forged state
+        cannot make loading unbounded."""
+        # Disposition: the store owns materializing its persisted
+        # state (database row / in-memory dict); the ledger cannot
+        # bound that read, so it bounds everything after load —
+        # top-level keys, usage per budget agent, last-50
+        # alerts/deliveries, newest-500 receipts from the end.
+        try:
+            stored = self.store.load() or {}
+        except BaseException:
+            raise ValueError("budget store unavailable") from None
+        if type(stored) is not dict or len(stored) > 16:
+            stored = {}
+        usage_raw = stored.get("usage", {})
+        self._usage = {}
+        if type(usage_raw) is dict:
+            for agent in self.budgets:
+                data = usage_raw.get(agent)
+                if type(data) is dict:
+                    self._usage[agent] = _DayUsage.from_dict(data)
+        alerts_raw = stored.get("alerts", [])
+        self._alerts = [
+            clean for clean in (
+                self._sanitize_alert(item)
+                for item in alerts_raw[-50:]
+            ) if clean is not None
+        ] if type(alerts_raw) is list else []
+        deliveries_raw = stored.get("alert_deliveries", [])
+        self._alert_deliveries = [
+            clean for clean in (
+                self._sanitize_delivery(item)
+                for item in deliveries_raw[-50:]
+            ) if clean is not None
+        ] if type(deliveries_raw) is list else []
+        pending_raw = stored.get("pending_audits", [])
+        stored_pending = [
+            clean for clean in (
+                self._sanitize_delivery(item)
+                for item in pending_raw[-50:]
+            ) if clean is not None
+        ] if type(pending_raw) is list else []
+        existing = getattr(self, "_pending_audits", [])
+        merged = existing + [a for a in stored_pending if a not in existing]
+        if len(merged) > 50:
+            logger.error("alert delivery audit dropped: cap")
+        self._pending_audits = merged[-50:]
+        requests_raw = stored.get("requests", {})
+        self._requests = {}
+        if type(requests_raw) is dict:
+            # Newest 500 only, validated after the cap; reversed()
+            # walks from the end so a huge forged state is not scanned.
+            newest = list(islice(reversed(requests_raw), 500))[::-1]
+            for key in newest:
+                rec = requests_raw[key]
+                if self._valid_receipt(key, rec):
+                    self._requests[key] = {
+                        "date": rec["date"],
+                        "fingerprint": list(rec["fingerprint"]),
+                        "decision": dict(rec["decision"]),
+                    }
 
     # -- internals ---------------------------------------------------------
+    def _now(self) -> datetime:
+        try:
+            value = self._now_fn()
+        except BaseException:
+            raise ValueError("clock unavailable") from None
+        if type(value) is not datetime or value.tzinfo is None:
+            raise ValueError("clock unavailable")
+        return value
+
     def _today(self) -> str:
-        return self._now_fn().date().isoformat()
+        return self._now().date().isoformat()
 
     def _budget_for(self, agent: str) -> AgentBudget:
         try:
             return self.budgets[agent]
         except KeyError:
+            # Never echo the supplied name back: it may carry secrets.
             raise ValueError(
-                f"unknown agent {agent!r}: no budget line exists for it"
+                "unknown agent: no budget line exists for it"
             ) from None
+
+    def _normalize_agent(self, agent: str) -> str:
+        # Exact str only: a hostile str subclass must not run its own
+        # strip()/hash()/eq() inside the ledger.
+        if type(agent) is not str:
+            raise ValueError("agent must be a string")
+        return agent.strip()
 
     def _usage_for(self, agent: str) -> _DayUsage:
         usage = self._usage.get(agent)
@@ -511,24 +872,61 @@ class BudgetLedger:
         return usage
 
     def _persist(self) -> None:
-        self.store.save({
-            "usage": {a: u.as_dict() for a, u in self._usage.items()},
-            "alerts": self._alerts[-50:],
-            "alert_deliveries": self._alert_deliveries[-50:],
-        })
+        today = self._today()
+        self._requests = {
+            key: rec for key, rec in self._requests.items()
+            if rec.get("date") == today
+        }
+        if len(self._requests) > 500:
+            self._requests = dict(list(self._requests.items())[-500:])
+        try:
+            self.store.save({
+                "usage": {a: u.as_dict() for a, u in self._usage.items()},
+                "alerts": self._alerts[-50:],
+                "alert_deliveries": self._alert_deliveries[-50:],
+                "pending_audits": getattr(self, "_pending_audits", [])[-50:],
+                "requests": self._requests,
+            })
+        except BaseException:
+            raise ValueError("budget store unavailable") from None
 
-    def _dispatch_alert(self, alert: dict[str, Any]) -> None:
-        """Hand a breach alert to the alert sink and record the outcome.
+    def _record_request(
+        self, agent: str, request_id: str | None,
+        fingerprint: tuple, decision: BudgetDecision,
+    ) -> BudgetDecision:
+        decision.request_id = request_id
+        if request_id:
+            usage = self._usage_for(agent)
+            if request_id not in usage.counted_request_ids:
+                usage.counted_request_ids.append(request_id)
+                usage.counted_request_ids = usage.counted_request_ids[-500:]
+            self._requests[json.dumps([agent, request_id])] = {
+                "date": self._today(),
+                "fingerprint": list(fingerprint),
+                "decision": decision.as_dict(),
+            }
+        # Single persist: usage increment, counted marker and receipt
+        # land in one store write, so a crash cannot leave counted
+        # usage without its receipt (or vice versa). Receipts are
+        # capped at the newest 500 per the store disposition: replay
+        # of an evicted request_id re-evaluates as a new request.
+        self._persist()
+        self._last_persist_ok = True
+        return decision
 
-        Dispatch must never break enforcement (the same rule Sentinel's
-        alerting follows): a missing or failing sink produces a delivery
-        record with ``delivered: False`` and the reason, not an exception.
-        """
+    def _dispatch_alert(self, alert: dict[str, Any]) -> dict[str, Any]:
+        """Hand a breach alert to the alert sink; return the outcome.
+
+        Dispatch must never break enforcement: a missing or failing
+        sink (including BaseException) produces a delivery record with
+        ``delivered: False`` and a fixed detail, not an exception, and
+        sink-supplied records are sanitized to known bounded fields —
+        never persisted verbatim."""
         record: dict[str, Any] = {
             "agent": alert["agent"],
             "date": alert["date"],
             "reason": alert["reason"],
-            "at": self._now_fn().isoformat(),
+            "at": self._now().isoformat(),
             "channel": "none",
             "delivered": False,
             "detail": "no alert sink configured",
@@ -536,20 +934,129 @@ class BudgetLedger:
         if self.alert_sink is not None:
             try:
                 result = self.alert_sink(dict(alert))
-                if isinstance(result, dict):
-                    record.update(result)
-                    record.setdefault("at", self._now_fn().isoformat())
-            except Exception as exc:  # noqa: BLE001 - dispatch is best-effort
-                record.update({
-                    "delivered": False,
-                    "detail": f"alert sink raised {type(exc).__name__}: {exc}",
-                })
+            except BaseException as exc:  # noqa: BLE001 - best-effort
+                record["detail"] = "alert sink raised"
                 logger.error(
                     "agent budget breach alert dispatch failed for %s: %s",
                     alert["agent"], record["detail"],
                 )
-        self._alert_deliveries.append(record)
-        self._alert_deliveries = self._alert_deliveries[-50:]
+            else:
+                if type(result) is dict:
+                    delivered = result.get("delivered") is True
+                    record["delivered"] = delivered
+                    record["channel"] = self._safe_channel(
+                        result.get("channel"))
+                    record["detail"] = self._safe_detail(
+                        result.get("detail"), delivered)
+                    status = result.get("status_code")
+                    if type(status) is int and 100 <= status <= 599:
+                        record["status_code"] = status
+                else:
+                    record["detail"] = "alert sink reported failure"
+        return record
+
+    def _requeue_audit(self, record) -> None:
+        pending = getattr(self, "_pending_audits", None)
+        if pending is None:
+            pending = self._pending_audits = []
+        if len(pending) < 50:
+            pending.append(record)
+            try:
+                self._persist()
+            except (KeyboardInterrupt, SystemExit):
+                logger.error("alert delivery audit requeue persist failed")
+                raise
+            except Exception:
+                logger.error("alert delivery audit requeue persist failed")
+            except BaseException:
+                logger.error("alert delivery audit requeue persist failed")
+                raise
+        else:
+            logger.error("alert delivery audit dropped: cap")
+
+    def _flush_pending_alerts(self) -> None:
+        """Dispatch queued breach alerts outside the store lock.
+
+        The breach state and alert are already persisted, so a sink
+        that re-enters this or a second ledger instance sees the pause
+        and its record survives: the delivery outcome is appended
+        after a reload under the lock, never overwriting the inner
+        record with stale outer state."""
+        with self._lock:
+            audits = getattr(self, "_pending_audits", [])
+            if audits:
+                self._pending_audits = []
+                try:
+                    self._reload()
+                    self._alert_deliveries = (
+                        self._alert_deliveries + audits)[-50:]
+                    self._persist()
+                except (KeyboardInterrupt, SystemExit):
+                    merged = audits + self._pending_audits
+                    if len(merged) > 50:
+                        logger.error("alert delivery audit dropped: cap")
+                    self._pending_audits = merged[-50:]
+                    raise
+                except BaseException:
+                    merged = audits + self._pending_audits
+                    if len(merged) > 50:
+                        logger.error("alert delivery audit dropped: cap")
+                    self._pending_audits = merged[-50:]
+        while True:
+            with self._lock:
+                drained = self._pending_alerts
+                self._pending_alerts = []
+            if not drained:
+                break
+            for index, alert in enumerate(drained):
+                try:
+                    record = self._dispatch_alert(alert)
+                except (KeyboardInterrupt, SystemExit):
+                    with self._lock:
+                        self._pending_alerts = (drained[index:]
+                                                + self._pending_alerts)
+                    raise
+                except BaseException:
+                    retried = getattr(self, "_retried_seqs", None)
+                    if retried is None:
+                        retried = self._retried_seqs = {}
+                    key = (alert.get("seq"), alert.get("seq2"))
+                    if key not in retried:
+                        while len(retried) >= 10000:
+                            retried.pop(next(iter(retried)))
+                        retried[key] = True
+                        with self._lock:
+                            self._pending_alerts.append(alert)
+                    else:
+                        logger.error("alert dropped after retry failure")
+                    continue
+                getattr(self, "_retried_seqs", {}).pop(
+                    (alert.get("seq"), alert.get("seq2")), None)
+                with self._lock:
+                    try:
+                        self._reload()
+                    except (KeyboardInterrupt, SystemExit):
+                        self._requeue_audit(record)
+                        raise
+                    except Exception:
+                        logger.error("alert delivery audit requeued: reload failed")
+                        self._requeue_audit(record)
+                        continue
+                    except BaseException:
+                        self._requeue_audit(record)
+                        raise
+                    self._alert_deliveries.append(record)
+                    self._alert_deliveries = self._alert_deliveries[-50:]
+                    try:
+                        self._persist()
+                    except (KeyboardInterrupt, SystemExit):
+                        self._requeue_audit(record)
+                        raise
+                    except Exception:
+                        self._requeue_audit(record)
+                    except BaseException:
+                        self._requeue_audit(record)
+                        raise
 
     def _decision(
         self, budget: AgentBudget, usage: _DayUsage, allowed: bool,
@@ -575,6 +1082,8 @@ class BudgetLedger:
         if not usage.breach_alerted:
             usage.breach_alerted = True
             alert = {
+                "seq": secrets.randbits(48) + 1,
+                "seq2": secrets.randbits(48) + 1,
                 "agent": budget.agent, "date": usage.date, "reason": reason,
                 "tokens_used": usage.tokens_used,
                 "token_budget": budget.daily_token_budget,
@@ -587,12 +1096,20 @@ class BudgetLedger:
                 ),
             }
             self._alerts.append(alert)
-            self._dispatch_alert(alert)
-        self._persist()
+            self._pending_alerts.append(alert)
+        # No persist here: breach state, usage, marker and receipt
+        # land in the single _record_request persist.
 
     # -- enforcement -------------------------------------------------------
     def check(self, agent: str, *, critical: bool = False) -> BudgetDecision:
         """Would a unit of work be allowed right now? (No recording.)"""
+        agent = self._normalize_agent(agent)
+        critical = critical is True
+        with self._lock:
+            return self._check_locked(agent, critical=critical)
+
+    def _check_locked(self, agent: str, *, critical: bool) -> BudgetDecision:
+        self._reload()
         budget = self._budget_for(agent)
         usage = self._usage_for(agent)
         if usage.paused and not critical:
@@ -601,30 +1118,147 @@ class BudgetLedger:
             return self._decision(
                 budget, usage, True, "critical_override", critical_override=True
             )
+        # Stored usage at/over budget denies even if the pause flag
+        # was never set (forged or pre-pause state).
+        if usage.tokens_used >= budget.daily_token_budget:
+            if critical:
+                return self._decision(
+                    budget, usage, True, "critical_override",
+                    critical_override=True,
+                )
+            return self._decision(
+                budget, usage, False, "token_budget_exceeded")
+        if usage.tasks_used >= budget.daily_task_budget:
+            if critical:
+                return self._decision(
+                    budget, usage, True, "critical_override",
+                    critical_override=True,
+                )
+            return self._decision(
+                budget, usage, False, "task_budget_exceeded")
         return self._decision(budget, usage, True, "ok")
 
     def record_usage(
         self, agent: str, *, tokens: int = 0, tasks: int = 1,
-        critical: bool = False,
+        critical: bool = False, request_id: str | None = None,
     ) -> BudgetDecision:
-        """Record usage, enforcing the budget. The dispatch-path gate."""
+        """Record usage, enforcing the budget. The dispatch-path gate.
+
+        UTP-061: with ``request_id`` set, a retry of the same request
+        (same agent, tokens, tasks, critical flag, same UTC day) replays
+        the original decision and counts nothing again — before and
+        after a restart, because receipts persist with the usage state.
+        Reusing a request_id with different parameters is denied as
+        ``request_conflict`` and also counts nothing.
+        """
+        # Exact int/str only: hostile subclasses must not run their
+        # own comparisons or strip() (which can raise with secret text).
+        if type(tokens) is not int or type(tasks) is not int:
+            raise ValueError("tokens and tasks must be integers")
         if tokens < 0 or tasks < 0:
             raise ValueError("usage cannot be negative")
+        if tokens > 10**15 or tasks > 10**15:
+            raise ValueError("usage is unreasonably large")
+        critical = critical is True
+        if request_id is not None:
+            if type(request_id) is not str or not request_id.strip() or len(request_id) > 512:
+                raise ValueError("request_id must be non-empty when given")
+            try:
+                request_id.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("request_id invalid") from None
+            request_id = request_id.strip()
+        agent = self._normalize_agent(agent)
+        with self._lock:
+            pending_ids_before = {id(a) for a in self._pending_alerts}
+            self._alerts_before = None
+            self._last_persist_ok = False
+            try:
+                decision = self._record_usage_locked(
+                    agent, tokens=tokens, tasks=tasks, critical=critical,
+                    request_id=request_id,
+                )
+            except BaseException:
+                if not self._last_persist_ok:
+                    # Ambiguous save may have landed: reload and keep
+                    # the alert if this request's marker is persisted.
+                    landed = False
+                    added_seqs = {(a.get("seq"), a.get("seq2")) for a in self._pending_alerts
+                                  if id(a) not in pending_ids_before}
+                    try:
+                        self._reload()
+                        usage = self._usage.get(agent)
+                        landed = bool(usage and (
+                            (request_id and
+                             request_id in usage.counted_request_ids)
+                            or bool(added_seqs & {(a.get('seq'), a.get('seq2')) for a in self._alerts})))
+                    except Exception:
+                        landed = False
+                    if not landed:
+                        # Remove only alerts added by this call; never
+                        # resurrect already-drained alerts.
+                        self._pending_alerts = [
+                            a for a in self._pending_alerts
+                            if id(a) in pending_ids_before]
+                raise
+        # Flush only after successful persist: if the single record
+        # persist failed, the exception propagates above and no alert
+        # is dispatched for a breach that never landed.
+        self._flush_pending_alerts()
+        return decision
+
+    def _record_usage_locked(
+        self, agent: str, *, tokens: int, tasks: int,
+        critical: bool, request_id: str | None,
+    ) -> BudgetDecision:
+        self._reload()
+        self._alerts_before = copy.deepcopy(self._alerts)
         budget = self._budget_for(agent)
         usage = self._usage_for(agent)
+        fingerprint = (tokens, tasks, critical)
+        if request_id:
+            prior = self._requests.get(json.dumps([agent, request_id]))
+            if prior is not None and prior.get("date") == self._today():
+                if tuple(prior.get("fingerprint", ())) == fingerprint:
+                    # Receipt shape was validated in _reload; serve the
+                    # stored fields exactly, never bool()/int() coercions
+                    # of forged values.
+                    stored_decision = prior["decision"]
+                    return BudgetDecision(
+                        allowed=stored_decision["allowed"],
+                        reason=stored_decision["reason"],
+                        agent=agent,
+                        tokens_used=stored_decision["tokens_used"],
+                        tokens_remaining=stored_decision["tokens_remaining"],
+                        tasks_used=stored_decision["tasks_used"],
+                        tasks_remaining=stored_decision["tasks_remaining"],
+                        paused=stored_decision["paused"],
+                        critical_override=stored_decision["critical_override"],
+                        request_id=request_id,
+                        replayed=True,
+                    )
+                return self._decision(
+                    budget, usage, False, "request_conflict"
+                )
 
         if usage.paused:
             if not critical:
-                return self._decision(budget, usage, False, "paused")
+                return self._record_request(
+                    agent, request_id, fingerprint,
+                    self._decision(budget, usage, False, "paused"),
+                )
             usage.tokens_used += tokens
             usage.tasks_used += tasks
-            self._persist()
-            return self._decision(
-                budget, usage, True, "critical_override", critical_override=True
+            return self._record_request(
+                agent, request_id, fingerprint,
+                self._decision(
+                    budget, usage, True, "critical_override",
+                    critical_override=True,
+                ),
             )
 
-        over_tokens = usage.tokens_used + tokens > budget.daily_token_budget
-        over_tasks = usage.tasks_used + tasks > budget.daily_task_budget
+        over_tokens = usage.tokens_used + tokens > budget.daily_token_budget or budget.daily_token_budget == 0
+        over_tasks = usage.tasks_used + tasks > budget.daily_task_budget or budget.daily_task_budget == 0
         if over_tokens or over_tasks:
             reason = (
                 "token_budget_exceeded" if over_tokens
@@ -632,25 +1266,48 @@ class BudgetLedger:
             )
             self._breach(budget, usage, reason)
             if not critical:
-                return self._decision(budget, usage, False, reason)
+                return self._record_request(
+                    agent, request_id, fingerprint,
+                    self._decision(budget, usage, False, reason),
+                )
             usage.tokens_used += tokens
             usage.tasks_used += tasks
-            self._persist()
-            return self._decision(
-                budget, usage, True, "critical_override", critical_override=True
+            return self._record_request(
+                agent, request_id, fingerprint,
+                self._decision(
+                    budget, usage, True, "critical_override",
+                    critical_override=True,
+                ),
             )
 
         usage.tokens_used += tokens
         usage.tasks_used += tasks
-        self._persist()
-        return self._decision(budget, usage, True, "ok")
+        return self._record_request(
+            agent, request_id, fingerprint,
+            self._decision(budget, usage, True, "ok"),
+        )
 
     # -- reporting ---------------------------------------------------------
     def usage_snapshot(self, agent: str) -> dict[str, Any]:
+        agent = self._normalize_agent(agent)
+        with self._lock:
+            self._reload()
+            return self._usage_snapshot_locked(agent)
+
+    def _usage_snapshot_locked(self, agent: str) -> dict[str, Any]:
         budget = self._budget_for(agent)
-        return self._decision(
-            budget, self._usage_for(agent), True, "ok"
-        ).as_dict() | {
+        usage = self._usage_for(agent)
+        if usage.paused:
+            decision = self._decision(budget, usage, False, "paused")
+        elif usage.tokens_used >= budget.daily_token_budget:
+            decision = self._decision(
+                budget, usage, False, "token_budget_exceeded")
+        elif usage.tasks_used >= budget.daily_task_budget:
+            decision = self._decision(
+                budget, usage, False, "task_budget_exceeded")
+        else:
+            decision = self._decision(budget, usage, True, "ok")
+        return decision.as_dict() | {
             "token_budget": budget.daily_token_budget,
             "task_budget": budget.daily_task_budget,
             "date": self._today(),
@@ -660,24 +1317,59 @@ class BudgetLedger:
         return {agent: self.usage_snapshot(agent) for agent in self.budgets}
 
     def alerts(self) -> list[dict[str, Any]]:
-        return list(self._alerts)
+        with self._lock:
+            self._reload()
+            return list(self._alerts)
 
     def alert_deliveries(self) -> list[dict[str, Any]]:
         """One record per breach-alert dispatch attempt (oldest first)."""
-        return list(self._alert_deliveries)
+        with self._lock:
+            self._reload()
+            return list(self._alert_deliveries)
 
     def store_status(self) -> dict[str, Any]:
         status = getattr(self.store, "status", None)
         if callable(status):
-            return status()
-        return {"backend": type(self.store).__name__, "durable": False}
+            try:
+                result = status()
+            except BaseException:
+                raise ValueError("budget store unavailable") from None
+            if type(result) is dict:
+                return {
+                    "backend": result.get("backend")
+                    if type(result.get("backend")) is str
+                    and len(result["backend"]) <= 32 else "unknown",
+                    "durable": result.get("durable") is True,
+                    "load_errors": result.get("load_errors")
+                    if type(result.get("load_errors")) is int
+                    and 0 <= result["load_errors"] <= 10**9 else 0,
+                    "save_errors": result.get("save_errors")
+                    if type(result.get("save_errors")) is int
+                    and 0 <= result["save_errors"] <= 10**9 else 0,
+                }
+        return {"backend": "unknown", "durable": False}
 
     def reset_agent(self, agent: str) -> None:
         """Operator override: clear today's usage and unpause an agent."""
-        self._budget_for(agent)
-        self._usage[agent] = _DayUsage(date=self._today())
-        self._persist()
-
+        agent = self._normalize_agent(agent)
+        with self._lock:
+            self._reload()
+            self._budget_for(agent)
+            self._usage[agent] = _DayUsage(date=self._today())
+            self._requests = {
+                key: rec for key, rec in self._requests.items()
+                if json.loads(key)[0] != agent
+            }
+            self._pending_alerts = [
+                a for a in self._pending_alerts if a.get("agent") != agent
+            ]
+            self._alerts = [
+                a for a in self._alerts if a.get("agent") != agent
+            ]
+            self._alert_deliveries = [
+                d for d in self._alert_deliveries if d.get("agent") != agent
+            ]
+            self._persist()
 
 def _build_production_ledger() -> BudgetLedger:
     """The shared production ledger: durable store + dispatching sink.
