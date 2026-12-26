@@ -132,3 +132,9 @@ def test_m16_pre_epoch_timestamp_rejected():
 def test_m16_credential_path_prefix_rejected():
     out = format_source_receipt({"source_url": "https://example.com/sk_live_x", "timestamp": 1})
     assert out["complete"] is False
+
+
+def test_m16_akia_path_rejected():
+    r = format_source_receipt({"source_url": "https://example.com/AKIAIOSFODNN7EXAMPLE", "timestamp": 1})
+    assert r["status"] == "malformed_receipt"
+    assert r["source_url"] is None
