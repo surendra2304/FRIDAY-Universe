@@ -90,3 +90,14 @@ def test_transcript_is_not_result():
     assert r["outcome"] is None
     assert r["transcript_is_result"] is False
     assert led.actions_for("tenant-a") == []
+
+
+def test_m16_credential_variants_never_echoed():
+    import json as _json
+    for bad in ("sk.live_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        led = CallPermissionLedger()
+        try:
+            result = led.submit(tenant_id=bad, call_id="c1", transcript="please reschedule", interpreted_action="reschedule", permission=GRANT)
+            assert bad not in _json.dumps(result), bad
+        except ValueError:
+            pass
