@@ -115,3 +115,12 @@ def test_m16_exact_type_and_secret_fields():
     event = feed.access("agent-a", "k", "e1")
     assert "token" not in event
     assert "nested" not in event
+
+
+def test_m16_padded_identity_denied():
+    import pytest
+    from memora.identity_feed import IdentityDenied, IdentityScopedFeed
+
+    feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1"}]}})
+    with pytest.raises(IdentityDenied):
+        feed.access(" agent-a ", "k", "e1")
