@@ -7,6 +7,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -159,6 +160,9 @@ def test_cli_apply_fails_before_settings_credentials_or_provider(monkeypatch, ca
 
 @pytest.mark.parametrize("script", [
     "publish_clean_4k.py", "publish_master_4k.py", "publish_video2_draft.py",
+    "publish_approved_videos.py", "create_first_video.py", "publish_motion_video.py",
+    "reupload_first_video.py", "reupload_video1_8k.py", "upload_raw_viral_videos.py",
+    "render_master_candidate.py",
 ])
 def test_retired_upload_entrypoints_fail_closed_without_credentials(script, tmp_path):
     path = _SCRIPT.parent / script
@@ -204,3 +208,46 @@ def test_dry_run_performs_zero_writes(monkeypatch: pytest.MonkeyPatch, capsys: p
     service.videos().update.assert_not_called()
     service.videos().insert.assert_not_called()
     service.thumbnails.assert_not_called()
+
+
+@pytest.mark.parametrize("script, func, arguments", [
+    ("publish_approved_videos.py", "publish_all", ()),
+    ("publish_motion_video.py", "publish", ()),
+    ("upload_raw_viral_videos.py", "upload_all_raw", ()),
+    ("reupload_video1_8k.py", "delete_old_video", (MagicMock(), "fake-video-id")),
+    ("render_master_candidate.py", "render_and_draft_video", ("not-a-real-video", {})),
+])
+def test_imported_legacy_mutation_functions_fail_closed(script, func, arguments):
+    path = _SCRIPT.parent / script
+    spec = importlib.util.spec_from_file_location(script, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with pytest.raises(RuntimeError, match="HELD"):
+        getattr(module, func)(*arguments)
+    for arg in arguments:
+        if isinstance(arg, MagicMock):
+            assert arg.mock_calls == []
+
+
+def test_explicit_fake_oauth_setup_cannot_trigger_publication(tmp_path, monkeypatch):
+    path = _SCRIPT.parent / "authorize_youtube.py"
+    spec = importlib.util.spec_from_file_location("authorize_youtube_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    fake_credentials = SimpleNamespace(to_json=lambda: '{"token":"fixture-only"}')
+    fake_flow = MagicMock()
+    fake_flow.run_local_server.return_value = fake_credentials
+    fake_installed = MagicMock()
+    fake_installed.from_client_secrets_file.return_value = fake_flow
+    monkeypatch.setattr(module, "InstalledAppFlow", fake_installed)
+    trap = SimpleNamespace(publish_all=MagicMock(
+        side_effect=AssertionError("OAuth setup must never trigger a publication")))
+    monkeypatch.setitem(sys.modules, "scripts.publish_approved_videos", trap)
+    monkeypatch.chdir(tmp_path)
+    secrets = tmp_path / "fake-client.json"
+    secrets.write_text("{}")
+    module.run_auth(str(secrets))
+    fake_flow.run_local_server.assert_called_once()
+    assert json.loads((tmp_path / "data/credentials/token.json").read_text()) == {"token":"fixture-only"}
+    trap.publish_all.assert_not_called()
+    assert not (tmp_path / "data/published_shorts_manifest.json").exists()
