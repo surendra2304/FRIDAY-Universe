@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -342,14 +343,16 @@ def bgm_gate(
             return False, "bgm_absent_voiceless", detail
         return False, "bgm_unmeasured", detail
     measure_fn = measure or measure_segment_rms_dbfs
-    voiced_rms = [
-        value for (start, end) in voiced
-        if (value := measure_fn(render_path, start, end,
-                                ffmpeg_bin=ffmpeg_bin)) is not None
-    ]
+    def measured_rms(start: float, end: float) -> float | None:
+        value = measure_fn(render_path, start, end, ffmpeg_bin=ffmpeg_bin)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value) if math.isfinite(value) else None
+
+    voiced_rms = [measured_rms(start, end) for start, end in voiced]
     gap_results = []
     for (start, end) in voiceless:
-        rms = measure_fn(render_path, start, end, ffmpeg_bin=ffmpeg_bin)
+        rms = measured_rms(start, end)
         gap_results.append({
             "start_seconds": round(start, 3),
             "end_seconds": round(end, 3),
@@ -358,15 +361,20 @@ def bgm_gate(
         })
     detail["voiced_segments"] = len(voiced)
     detail["voiceless_segments"] = len(voiceless)
-    detail["voiced_mean_dbfs"] = _mean(voiced_rms)
+    detail["voiced_mean_dbfs"] = _mean(
+        [value for value in voiced_rms if value is not None])
     detail["voiceless_mean_dbfs"] = _mean(
         [g["rms_dbfs"] for g in gap_results if g["rms_dbfs"] is not None])
     detail["voiceless_gaps"] = gap_results
     detail["silent_voiceless_gaps"] = [
-        g for g in gap_results if g["silent"] or g["rms_dbfs"] is None
-        or g["rms_dbfs"] <= BGM_FLOOR_DBFS
+        g for g in gap_results if g["silent"] or (
+            g["rms_dbfs"] is not None and g["rms_dbfs"] <= BGM_FLOOR_DBFS
+        )
     ]
-    if detail["voiced_mean_dbfs"] is None or detail["voiceless_mean_dbfs"] is None:
+    if (detail["voiced_mean_dbfs"] is None
+            or detail["voiceless_mean_dbfs"] is None
+            or any(value is None for value in voiced_rms)
+            or any(g["rms_dbfs"] is None for g in gap_results)):
         return False, "bgm_unmeasured", detail
     if detail["silent_voiceless_gaps"]:
         return False, "bgm_absent_voiceless", detail
