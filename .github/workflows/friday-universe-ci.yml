@@ -535,6 +535,7 @@ jobs:
             --job "test-memora" \
             -- env TESTMON_DATAFILE=.testmondata-viking .venv-vector-ci/bin/python -m pytest -q --testmon \
             tests/test_viking_context_durability.py
+          .venv-vector-ci/bin/python -m pytest -q tests/test_utp219_scoped_vector_recall.py
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
       # ran repo-root suites only, so Cortex tests never ran in CI. The two
