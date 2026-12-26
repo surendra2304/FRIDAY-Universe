@@ -327,10 +327,11 @@ def test_sentinel_audit_fail_closed_on_denial_and_unreachable(tmp_path: Path, mo
         )
 
 
-def test_safety_invariant_2_media_rights_verification_gate(tmp_path: Path):
+def test_safety_invariant_2_media_rights_verification_gate(tmp_path: Path, monkeypatch):
     """Safety Invariant 2: Stock media from Pexels requires verified license confirmation and FFprobe inspection.
     Unverified assets cannot be included in final renders or published.
     """
+    monkeypatch.setattr("app.worker.upload_video", lambda *a, **kw: pytest.fail("Upload must not run"))
     # 1. Unverified Pexels asset without valid license is not publishable
     invalid_pexels_source = Source(
         title="Unverified Pexels Clip",
@@ -401,7 +402,8 @@ def test_safety_invariant_2_media_rights_verification_gate(tmp_path: Path):
             asset_id=asset.id,
             render_job_id=render.id,
             title="Unverified Publish Job",
-            status="queued",
+            status="uploading",
+            attempts=1,
             privacy_status="private",
             tags_json="[]",
             approved_at=datetime.now(timezone.utc),
@@ -442,6 +444,9 @@ def test_safety_invariant_3_audio_loudness_and_black_frame_rejection(
     """Safety Invariant 3: Video renders must pass audio loudness scanning (-14 LUFS standard)
     and black-frame/silence gap detection before publication.
     """
+    monkeypatch.setattr("app.worker.upload_video", lambda *a, **kw: pytest.fail("Upload must not run"))
+    monkeypatch.setattr("app.services.echo.dispatch_echo_notification", lambda *a, **kw: None)
+    monkeypatch.setattr("app.services.datax.stream_datax_telemetry", lambda *a, **kw: None)
     video = _make_dummy_media(tmp_path, "qa_test.mp4")
     token_file = tmp_path / "secrets" / "token.json"
     settings_obj = SimpleNamespace(
