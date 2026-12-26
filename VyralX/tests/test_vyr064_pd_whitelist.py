@@ -428,7 +428,8 @@ def test_review_discovery_real_silent_asset_and_adverse(tmp_path):
     assert select_silent_preview(ranked, [])["selection"] is None
     result = select_silent_preview(ranked, [grant])
     assert result["selection"]["lead"]["video_id"] == row["video_id"]
-    assert result["selection"]["source_is_verified_short"] is False
+    assert result["selection"]["lead_is_verified_short"] is False
+    assert result["selection"]["asset_is_exact_short_edit"] is False
     assert result["selection"]["credit"] == "Example credit"
     assert not result["publication_allowed"] and not result["music_authorized"]
     assert result["rejected"][restricted_short["video_id"]] == "no_unique_independent_grant"
@@ -437,6 +438,20 @@ def test_review_discovery_real_silent_asset_and_adverse(tmp_path):
         {"local_path": str(audible), "sha256": hashlib.sha256(audible.read_bytes()).hexdigest()},
     ):
         assert select_silent_preview(ranked, [{**grant, **change}])["selection"] is None
+    # A popular Short plus a local media grant still does not prove the
+    # local visual was actually part of that Short.
+    short_grant = {**grant, "video_id": restricted_short["video_id"]}
+    held = select_silent_preview(ranked, [grant, short_grant])
+    assert held["selection"]["lead"]["video_id"] == row["video_id"]
+    assert held["rejected"][restricted_short["video_id"]] == "short_visual_relationship_unverified"
+    linked_short = {**short_grant, "visual_relationship": "shared_visual_excerpt",
+                    "visual_match_receipt_sha256": "a" * 64}
+    chosen = select_silent_preview(ranked, [grant, linked_short])["selection"]
+    assert chosen["lead"]["video_id"] == restricted_short["video_id"]
+    assert chosen["lead_is_verified_short"] is True
+    assert chosen["asset_is_exact_short_edit"] is False
+    assert chosen["visual_relationship"] == "shared_visual_excerpt"
+    assert chosen["visual_match_receipt_sha256"] == "a" * 64
     assert select_silent_preview(ranked, [grant, grant])["selection"] is None
     link = tmp_path / "link.mp4"
     link.symlink_to(silent)

@@ -181,6 +181,18 @@ def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
                 or not inspect_silent_asset(Path(grant["local_path"]), grant.get("sha256"))):
             rejected[video_id] = "rights_or_exact_silent_asset_unverified"
             continue
+        # A lead's platform format does not make a related local asset
+        # that exact Short. When a Short is the lead, a trusted independent
+        # review must bind the visual source relationship and a match receipt.
+        is_short = lead["video_format"] == "verified_short"
+        relationship = grant.get("visual_relationship")
+        match_receipt = grant.get("visual_match_receipt_sha256")
+        if is_short and (
+            relationship not in {"shared_visual_excerpt", "reviewed_exact_source"}
+            or not isinstance(match_receipt, str) or not _HASH.fullmatch(match_receipt)
+        ):
+            rejected[video_id] = "short_visual_relationship_unverified"
+            continue
         eligible.append({
             "lead": lead,
             "source_sha256": grant["sha256"],
@@ -188,8 +200,11 @@ def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
             "rights_evidence_url": grant["rights_evidence_url"],
             "credit": grant["credit"],
             "mode": "silent_internal_remix_preview",
-            "source_is_verified_short": lead["video_format"] == "verified_short",
+            "lead_is_verified_short": is_short,
+            "asset_is_exact_short_edit": False,
+            "visual_relationship": relationship if is_short else "reviewed_other_visual_source",
+            "visual_match_receipt_sha256": match_receipt if is_short else None,
         })
-    eligible.sort(key=lambda item: not item["source_is_verified_short"])
+    eligible.sort(key=lambda item: not item["lead_is_verified_short"])
     return {"selection": eligible[0] if eligible else None, "rejected": rejected,
             "publication_allowed": False, "music_authorized": False}
