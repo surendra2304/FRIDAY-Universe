@@ -107,6 +107,7 @@ from friday.tools.builtin import (
     LaptopStorageRepairTool,
     LaptopOpenAppTool,
     LaptopOpenUrlTool,
+    LaptopSearchWebTool,
     LaptopRunCommandTool,
     LaptopScreenshotTool,
     LaptopTypeTextTool,
@@ -276,6 +277,7 @@ class ToolExecutionMixin:
             registry.register(LaptopListDevicesTool())
             registry.register(LaptopOpenAppTool())
             registry.register(LaptopOpenUrlTool())
+            registry.register(LaptopSearchWebTool())
             registry.register(LaptopScreenshotTool())
             # TASK-IG-FRD-008: vision-model description of the laptop screen.
             registry.register(LaptopDescribeScreenTool())
