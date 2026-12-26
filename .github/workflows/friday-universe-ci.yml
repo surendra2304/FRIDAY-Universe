@@ -698,6 +698,8 @@ jobs:
           # fix; without this the tier-1 job never collects them (on PR #2547
           # testmon deselected all 198 collected tests and 0 ran).
           # Proven locally in the same venv: 14 passed.
+          # UTP-050: standalone unfiltered CRM-reschedule tests.
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp050_crm_reschedule.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-cortex" \
