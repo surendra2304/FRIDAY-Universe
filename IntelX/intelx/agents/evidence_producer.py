@@ -10,7 +10,18 @@ the attribution result.
 from __future__ import annotations
 
 from typing import Any, Collection, Iterable, Mapping
+import re, unicodedata
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    import urllib.parse
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj")): return True
+    if skeleton in ("token","secret","key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _unknown(evidence_id, reason):
     return {"evidence_id": evidence_id, "producer": "unknown",
@@ -32,7 +43,7 @@ def attribute_evidence(record: Mapping[str, Any],
     if type(evidence_id) is str:
         if evidence_id != evidence_id.strip():
             return _unknown(None, "invalid_evidence_id")
-        if len(evidence_id) > 512:
+        if len(evidence_id) > 512 or _credential_shaped(evidence_id):
             return _unknown(None, "invalid_evidence_id")
         try:
             evidence_id.encode()
@@ -51,7 +62,7 @@ def attribute_evidence(record: Mapping[str, Any],
             if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
-                if candidate != candidate.strip() or len(candidate) > 512:
+                if candidate != candidate.strip() or len(candidate) > 512 or _credential_shaped(candidate):
                     return _unknown(evidence_id, "invalid_declared_producer")
                 try:
                     candidate.encode()
@@ -67,7 +78,7 @@ def attribute_evidence(record: Mapping[str, Any],
             if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
-                if candidate != candidate.strip() or len(candidate) > 512:
+                if candidate != candidate.strip() or len(candidate) > 512 or _credential_shaped(candidate):
                     return _unknown(evidence_id, "invalid_declared_producer")
                 try:
                     candidate.encode()
@@ -84,7 +95,7 @@ def attribute_evidence(record: Mapping[str, Any],
     if type(writer) is str:
         if writer != writer.strip():
             return _unknown(evidence_id, "invalid_event_writer")
-        if len(writer) > 512:
+        if len(writer) > 512 or _credential_shaped(writer):
             return _unknown(evidence_id, "invalid_event_writer")
         try:
             writer.encode()
