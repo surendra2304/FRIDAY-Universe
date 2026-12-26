@@ -42,11 +42,15 @@ def _valid_id(value) -> str:
     cleaned = value
     if "=" in cleaned:
         raise ValueError("ids must not be secret-shaped")
+    if re.fullmatch(r"(?i)(?:key|auth|pwd)[-_]?\d*", cleaned):
+        raise ValueError("ids must not be secret-shaped")
     if not _BENIGN_LABEL.match(cleaned):
         squashed = re.sub(r"[^a-z0-9]", "", cleaned.casefold())
         leet = squashed.translate(str.maketrans("013457@$", "oieast as".replace(" ", "")))
         if _SECRET.search(cleaned) or any(w in squashed or w in leet for w in _SECRET_WORDS):
             raise ValueError("ids must not be secret-shaped")
+        if len(squashed) >= 36 and any(c.isalpha() for c in squashed) and any(c.isdigit() for c in squashed):
+            raise ValueError("ids must not be credential-shaped")
         if any(len(seg) >= 36 and seg.isalnum()
                and any(c.isalpha() for c in seg)
                for seg in re.split(r"[-_.:]", cleaned)):
