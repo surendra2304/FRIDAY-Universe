@@ -30,7 +30,7 @@ def _valid_id(value) -> str:
         raise ValueError("ids must be exact")
     cleaned = value
     _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
-    if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk", "ghp", "bearer", "akia")) or "=" in cleaned:
+    if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")) or "=" in cleaned:
         raise ValueError("ids must not be secret-shaped")
     if not any(c.isdigit() for c in cleaned) and len(cleaned) > 16:
         raise ValueError("ids must not be credential-shaped")
