@@ -12,6 +12,7 @@ import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
+from weakref import WeakSet
 
 from sqlalchemy import event as sa_event
 from sqlalchemy.exc import TimeoutError as SQLATimeoutError
@@ -431,6 +432,8 @@ _SCHEMA_PROBE_TIMEOUT_SECONDS = 5.0
 _SCHEMA_PROBE_MAX_AGE_SECONDS = 15.0
 _schema_probe_task: asyncio.Task | None = None
 _schema_probe_started: float = 0.0
+_schema_probe_detached: asyncio.Task | None = None
+_schema_probe_abandoned: WeakSet[asyncio.Task] = WeakSet()
 
 
 def _retrieve_probe_outcome(task: asyncio.Task) -> None:
@@ -452,64 +455,7 @@ def _probe_error_report(exc: BaseException) -> dict[str, object]:
     }
 
 
-async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[str, object]:
-    """Live schema verdict inside a fixed wall-clock budget, never cancelling.
-
-    A ``verify_schema()`` run that does not finish inside the budget is left
-    running in the background -- cancelling DB work during checkout is what
-    lost pool slots in the first place -- and this call reports ``pending``
-    (unknown, not down).  Concurrent polls share one in-flight probe, so a
-    burst of /health calls runs at most one schema inspection.
-    """
-    global _schema_probe_task, _schema_probe_started
-    if timeout_seconds is None:
-        timeout_seconds = _SCHEMA_PROBE_TIMEOUT_SECONDS
-    loop = asyncio.get_running_loop()
-    task = _schema_probe_task
-    if task is not None and task.get_loop() is not loop:
-        # A probe bound to another (closed) event loop cannot be awaited here.
-        _schema_probe_task = None
-        _schema_probe_started = 0.0
-        task = None
-    if task is not None and task.done():
-        _schema_probe_task = None
-        _schema_probe_started = 0.0
-        if task.cancelled():
-            return _probe_error_report(asyncio.CancelledError())
-        try:
-            return task.result()
-        except BaseException as exc:  # noqa: BLE001 - reported as a stable type name
-            return _probe_error_report(exc)
-    if (
-        task is not None
-        and not task.done()
-        and _SCHEMA_PROBE_MAX_AGE_SECONDS > 0
-        and (time.monotonic() - _schema_probe_started) > _SCHEMA_PROBE_MAX_AGE_SECONDS
-    ):
-        logger.warning(
-            "schema_probe_stale_abandoned",
-            age_s=round(time.monotonic() - _schema_probe_started, 1),
-        )
-        task.add_done_callback(_retrieve_probe_outcome)
-        _schema_probe_task = None
-        _schema_probe_started = 0.0
-        task = None
-    if task is None:
-        task = loop.create_task(verify_schema())
-        task.add_done_callback(_retrieve_probe_outcome)
-        _schema_probe_task = task
-        _schema_probe_started = time.monotonic()
-    done, _ = await asyncio.wait({task}, timeout=timeout_seconds)
-    if task in done:
-        if _schema_probe_task is task:
-            _schema_probe_task = None
-            _schema_probe_started = 0.0
-        if task.cancelled():
-            return _probe_error_report(asyncio.CancelledError())
-        try:
-            return task.result()
-        except BaseException as exc:  # noqa: BLE001 - reported as a stable type name
-            return _probe_error_report(exc)
+def _probe_pending_report(*, capacity_exhausted: bool = False) -> dict[str, object]:
     return {
         "ready": False,
         "expected": 0,
@@ -517,7 +463,82 @@ async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[st
         "missing": [],
         "error": None,
         "pending": True,
+        "probe_capacity_exhausted": capacity_exhausted,
     }
+
+
+def _probe_stale(started: float) -> bool:
+    return (
+        _SCHEMA_PROBE_MAX_AGE_SECONDS > 0
+        and time.monotonic() - started > _SCHEMA_PROBE_MAX_AGE_SECONDS
+    )
+
+
+async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[str, object]:
+    """Bounded live schema evidence, at most one current and one detached probe.
+
+    Never cancel driver checkout. A stuck probe can be replaced once; if both
+    slots remain stuck, report unavailable rather than create more connections.
+    Results older than the probe age budget never establish readiness, even
+    when a previously hung task finally completes.
+    """
+    global _schema_probe_task, _schema_probe_started, _schema_probe_detached
+    if timeout_seconds is None:
+        timeout_seconds = _SCHEMA_PROBE_TIMEOUT_SECONDS
+    loop = asyncio.get_running_loop()
+    if _schema_probe_detached is not None and _schema_probe_detached.done():
+        _schema_probe_detached = None
+
+    task = _schema_probe_task
+    if task is not None and task.get_loop() is not loop:
+        # A live task on another event loop still consumes a slot; don't forget it.
+        if not task.done():
+            return _probe_pending_report(capacity_exhausted=True)
+        _schema_probe_abandoned.add(task)
+        _schema_probe_task = task = None
+        _schema_probe_started = 0.0
+
+    if task is not None and _probe_stale(_schema_probe_started):
+        if not task.done() and _schema_probe_detached is not None:
+            # Both outstanding checkouts are still running; no third probe.
+            return _probe_pending_report(capacity_exhausted=True)
+        _schema_probe_abandoned.add(task)
+        if not task.done():
+            logger.warning(
+                "schema_probe_stale_abandoned",
+                age_s=round(time.monotonic() - _schema_probe_started, 1),
+            )
+            _schema_probe_detached = task
+        _schema_probe_task = task = None
+        _schema_probe_started = 0.0
+
+    if task is None:
+        task = loop.create_task(verify_schema())
+        task.add_done_callback(_retrieve_probe_outcome)
+        _schema_probe_task = task
+        _schema_probe_started = time.monotonic()
+
+    started = _schema_probe_started
+    if not task.done():
+        done, _ = await asyncio.wait({task}, timeout=timeout_seconds)
+        if task not in done:
+            return _probe_pending_report()
+
+    # A superseded or expired probe can never overwrite or establish readiness.
+    if task in _schema_probe_abandoned or _probe_stale(started):
+        if _schema_probe_task is task:
+            _schema_probe_task = None
+            _schema_probe_started = 0.0
+        return _probe_pending_report()
+    if _schema_probe_task is task:
+        _schema_probe_task = None
+        _schema_probe_started = 0.0
+    if task.cancelled():
+        return _probe_error_report(asyncio.CancelledError())
+    try:
+        return task.result()
+    except BaseException as exc:  # noqa: BLE001 - report stable type only
+        return _probe_error_report(exc)
 
 
 async def ensure_schema() -> dict[str, object]:
