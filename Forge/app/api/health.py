@@ -313,7 +313,12 @@ async def _run_probe() -> None:
     # after a timeout let a late sync thread match a newer run's id.
     _CURRENT_PROBE_RUN_ID = (_CURRENT_PROBE_RUN_ID or 0) + 1
     run_id = _CURRENT_PROBE_RUN_ID
-    _start_checked_at = _LAST_PROBE.get("checked_at") or 0.0
+    try:
+        _start_checked_at = float(_LAST_PROBE.get("checked_at") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        _start_checked_at = 0.0
+    if _start_checked_at != _start_checked_at or _start_checked_at in (float("inf"), float("-inf")):
+        _start_checked_at = 0.0
     try:
         # No effective Oracle URL (test doubles, sqlite CI): the sync
         # fallback ran the async connection on a new event loop in a
@@ -404,11 +409,11 @@ async def _run_probe() -> None:
         # Slice B: never overwrite a newer successful result.
         try:
             _checked = float(_LAST_PROBE.get("checked_at") or 0.0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             _checked = 0.0
-        if _checked != _checked:  # NaN
+        if _checked != _checked or _checked in (float("inf"), float("-inf")):  # NaN/inf
             _checked = 0.0
-        if _LAST_PROBE.get("state") and _checked >= _start_checked_at and _checked > 0.0:
+        if _LAST_PROBE.get("state") is True and _checked > _start_checked_at and _checked > 0.0:
             return
         _LAST_PROBE = {
             "state": False,
