@@ -13,6 +13,7 @@ Fixture evidence only -- not historical production acceptance.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping, Sequence
 
 BOOST_CAP = 0.10
@@ -24,11 +25,19 @@ def rank_with_graph_boost(
     authorized_ids: Sequence[str],
     boost_cap: float = BOOST_CAP,
 ) -> dict[str, Any]:
+    # An authorization collection is not a string, mapping or arbitrary
+    # iterable. Reject malformed members as a whole rather than widening scope.
+    if type(boost_cap) not in (int, float) or not 0 <= boost_cap <= BOOST_CAP or not math.isfinite(boost_cap):
+        raise ValueError("Graph boost cap must be finite and within the declared bound")
+    if type(authorized_ids) not in (list, tuple) or any(
+        type(entry_id) is not str or not entry_id for entry_id in authorized_ids
+    ):
+        return {"results": [], "ids": [], "boost_cap": boost_cap}
     authorized = set(authorized_ids)
     receipts = []
     for entry in entries:
         entry_id = entry.get("id")
-        if entry_id not in authorized:
+        if type(entry_id) is not str or entry_id not in authorized:
             continue
         base = float(entry.get("base_score") or 0.0)
         raw_boost = float(entry.get("graph_weight") or 0.0)
