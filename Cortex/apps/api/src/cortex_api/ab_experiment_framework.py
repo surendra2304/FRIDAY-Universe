@@ -9,7 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
+import statistics
 import time
+import unicodedata
+import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -63,6 +67,12 @@ class ExperimentResult:
     confidence_level: float = 0.0
     recommended_action: str = ""
     analysis_method: str = "frequentist"
+    # UTP-062: winning_variant is set only when decision == "winner".
+    # decision: winner / no_winner / insufficient_data / invalid_input.
+    decision: str = "no_winner"
+    difference: float = 0.0
+    difference_ci: list[float] = field(default_factory=list)
+    min_sample_size: int = 100
 
 
 @dataclass
@@ -93,6 +103,12 @@ class BayesianAnalysis:
     posterior_b: list[float] = field(default_factory=list)
     map_estimate: str = ""
     confidence: float = 0.0
+    # UTP-062: map_estimate is a winner label only under the same
+    # predeclared rule as the frequentist decision.
+    decision: str = "no_winner"
+    method: str = "beta_posterior_normal_approximation"
+    counts: dict = field(default_factory=dict)
+    min_sample_size: int = 100
 
 
 @dataclass
@@ -137,6 +153,155 @@ def _normal_cdf(x: float) -> float:
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2)))
 
 
+# UTP-062 predeclared minimum per variant before any winner label,
+# matching ABTestFramework.create_test's default min_sample_size.
+# A caller may strengthen the rule (smaller alpha) but never weaken
+# it: significance_level above 0.05 clamps to 0.05.
+MIN_SAMPLE_PER_VARIANT = 100
+ALPHA_CEILING = 0.05
+MAX_COUNT = 10_000_000
+MAX_VARIANTS = 20
+
+_SCREEN_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
+_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+
+
+
+
+
+_HOMOGLYPHS = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y",
+    "х": "x", "і": "i", "ј": "j", "ѕ": "s", "һ": "h", "ԁ": "d",
+    "ɡ": "g", "ⅼ": "l", "ο": "o", "α": "a",
+})
+_CREDENTIAL_PATTERNS = (
+    re.compile(r"\bsk-(?:proj-)?[a-z0-9_-]{16,}"),
+    re.compile(r"\bgh[pousr]_[a-z0-9]{20,}"),
+    re.compile(r"\bgithub_pat_[a-z0-9_]{20,}"),
+    re.compile(r"\bxox[baprs]-[a-z0-9-]{10,}"),
+    re.compile(r"\bAIza[a-z0-9_-]{20,}"),
+    re.compile(r"\beyj[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}"),
+    re.compile(r"\bbearer\s+\S{8,}"),
+    re.compile(
+        r"(?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|"
+        r"credential|private[_-]?key)\s*[:=]\s*\S+"
+    ),
+)
+
+
+def _folded(value: str) -> str:
+    text = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(text)
+        if decoded == text:
+            break
+        text = decoded
+    return unicodedata.normalize("NFKC", text).casefold().translate(_HOMOGLYPHS)
+
+
+def _credential_shaped(value: str) -> bool:
+    if _screen_shaped(value):
+        return True
+    folded = _folded(value)
+    if any(p.search(folded) for p in _CREDENTIAL_PATTERNS):
+        return True
+    if re.search(r"\bAKIA[0-9A-Z]{16}\b", value):
+        return True
+    for token in re.split(r"[^A-Za-z0-9_-]+", value):
+        if (
+            len(token) >= 40
+            and any(c.isdigit() for c in token)
+            and any(c.isalpha() for c in token)
+        ):
+            return True
+    return False
+
+
+def _safe_text(value: Any, max_len: int = 512, *, allow_empty: bool = False) -> bool:
+    """Exact bounded text: no surrogates, controls, zero-width
+    characters, padding, or credential-shaped content."""
+    if type(value) is not str:
+        return False
+    if not allow_empty and not value:
+        return False
+    if len(value) > max_len or value != value.strip():
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    for char in value:
+        if unicodedata.category(char) in ("Cc", "Cf", "Cs"):
+            return False
+    return not _credential_shaped(value)
+
+
+def _clamped_alpha(alpha: Any) -> float:
+    if (
+        type(alpha) not in (int, float)
+        or not math.isfinite(alpha)
+        or not (0 < alpha <= 0.1)
+    ):
+        return ALPHA_CEILING
+    return min(float(alpha), ALPHA_CEILING)
+
+
+def _valid_variant_counts(variant: "ExperimentVariant") -> bool:
+    return (
+        type(variant.sample_count) is int
+        and type(variant.conversion_count) is int
+        and 0 <= variant.conversion_count <= variant.sample_count <= MAX_COUNT
+    )
+
+
+def _difference_ci(rate_a, n_a, rate_b, n_b, alpha):
+    """Wald CI for rate_b - rate_a (unpooled SE), [] when undefined."""
+    if n_a <= 0 or n_b <= 0:
+        return []
+    se = math.sqrt(rate_a * (1 - rate_a) / n_a + rate_b * (1 - rate_b) / n_b)
+    zcrit = statistics.NormalDist().inv_cdf(1 - alpha / 2)
+    diff = rate_b - rate_a
+    return [diff - zcrit * se, diff + zcrit * se]
+
+
 def _expected_loss_normal(mu: float, sd: float) -> float:
     """E[max(X, 0)] for X ~ N(mu, sd^2) — the Bayesian expected loss of
     choosing the other variant when the true difference is X."""
@@ -165,7 +330,63 @@ class ABExperimentFramework:
         target_sample_size: int = 10000,
         significance_level: float = 0.05,
     ) -> Experiment:
-        """Create an A/B experiment."""
+        """Create an A/B experiment.
+
+        Malformed variants (non-list, non-dict rows, missing/extra
+        keys, missing name or allocation, junk allocation,
+        surrogate/control/credential-shaped names, duplicates)
+        raise a typed ValueError that never echoes caller text.
+        significance_level clamps to the 0.05 ceiling.
+        """
+        if not _safe_text(name, 512):
+            raise ValueError("text invalid")
+        if not _safe_text(description, 512, allow_empty=True):
+            raise ValueError("text invalid")
+        if not _safe_text(metric, 128):
+            raise ValueError("text invalid")
+        if type(target_sample_size) is not int or not (
+            MIN_SAMPLE_PER_VARIANT <= target_sample_size <= MAX_COUNT
+        ):
+            raise ValueError("target sample size invalid")
+        significance_level = _clamped_alpha(significance_level)
+        if variants is None or (type(variants) is list and not variants):
+            variants = [
+                {"name": "control", "allocation": 0.5, "config": {}},
+                {"name": "treatment", "allocation": 0.5, "config": {}},
+            ]
+        if type(variants) is not list or not (2 <= len(variants) <= MAX_VARIANTS):
+            raise ValueError("variants invalid")
+        seen_names: set[str] = set()
+        total_allocation = 0.0
+        clean_variants: list[dict] = []
+        for variant in variants:
+            if type(variant) is not dict or not (
+                {"name", "allocation"} <= set(variant) <= {"name", "allocation", "config"}
+            ):
+                raise ValueError("variants invalid")
+            vname = variant["name"]
+            allocation = variant["allocation"]
+            config = variant.get("config", {})
+            if not _safe_text(vname, 128):
+                raise ValueError("variants invalid")
+            folded_name = re.sub(r"[-_.]+", "-", _folded(vname))
+            if folded_name in seen_names:
+                raise ValueError("duplicate variant names")
+            seen_names.add(folded_name)
+            if (
+                type(allocation) not in (int, float)
+                or not math.isfinite(allocation)
+                or not (0 < allocation <= 1)
+            ):
+                raise ValueError("variants invalid")
+            if type(config) is not dict or len(config) > 32:
+                raise ValueError("variants invalid")
+            total_allocation += float(allocation)
+            clean_variants.append(
+                {"name": vname, "allocation": float(allocation), "config": dict(config)}
+            )
+        if abs(total_allocation - 1.0) > 1e-6:
+            raise ValueError("variant allocations must sum to 1")
         experiment = Experiment(
             experiment_id=hashlib.md5(
                 f"experiment:{name}:{time.time()}".encode()
@@ -176,10 +397,7 @@ class ABExperimentFramework:
             target_sample_size=target_sample_size,
             significance_level=significance_level,
             created_at=time.time(),
-            variants=variants or [
-                {"name": "control", "allocation": 0.5, "config": {}},
-                {"name": "treatment", "allocation": 0.5, "config": {}},
-            ],
+            variants=clean_variants,
         )
         self._experiments[experiment.experiment_id] = experiment
 
@@ -202,7 +420,7 @@ class ABExperimentFramework:
         """Start an experiment."""
         experiment = self._experiments.get(experiment_id)
         if not experiment:
-            raise HTTPException(404, f"Experiment {experiment_id} not found")
+            raise HTTPException(404, "Experiment not found")
 
         experiment.status = "running"
         experiment.started_at = time.time()
@@ -218,8 +436,10 @@ class ABExperimentFramework:
         """Record a participant in an experiment."""
         experiment = self._experiments.get(experiment_id)
         if not experiment:
-            raise HTTPException(404, f"Experiment {experiment_id} not found")
+            raise HTTPException(404, "Experiment not found")
 
+        if not _safe_text(variant_name, 128) or type(converted) is not bool:
+            raise HTTPException(422, "participant invalid")
         variant = None
         for v in self._variants.values():
             if v.experiment_id == experiment_id and v.name == variant_name:
@@ -227,10 +447,12 @@ class ABExperimentFramework:
                 break
 
         if not variant:
-            raise HTTPException(404, f"Variant {variant_name} not found in experiment")
+            raise HTTPException(404, "Variant not found in experiment")
+        if not _valid_variant_counts(variant) or variant.sample_count >= MAX_COUNT:
+            raise HTTPException(422, "participant invalid")
 
         variant.sample_count += 1
-        if converted:
+        if converted is True:
             variant.conversion_count += 1
 
         variant.conversion_rate = variant.conversion_count / max(1, variant.sample_count)
@@ -247,74 +469,130 @@ class ABExperimentFramework:
         experiment_id: str,
         method: str = "frequentist",
     ) -> ExperimentResult:
-        """Analyze experiment results."""
+        """Analyze experiment results.
+
+        UTP-062: the highest observed rate is not a winner. A winner is
+        declared only under the predeclared rule — control and the best
+        non-control variant each reach MIN_SAMPLE_PER_VARIANT, the
+        pooled two-proportion p-value (TASK-REL-030) is below the
+        experiment significance level, and the difference CI excludes
+        zero. Close rates report p-value, difference and CI with
+        decision "no_winner"; insufficient/invalid counts return an
+        explicit non-decision with winning_variant "".
+        """
         experiment = self._experiments.get(experiment_id)
         if not experiment:
-            raise HTTPException(404, f"Experiment {experiment_id} not found")
+            raise HTTPException(404, "Experiment not found")
 
         variants = [v for v in self._variants.values() if v.experiment_id == experiment_id]
+        alpha = _clamped_alpha(experiment.significance_level)
+        # Method is an allowlist; anything else (including
+        # credential-shaped text) is invalid and never echoed.
+        method_valid = method in ("frequentist", "bayesian")
+        names_valid = all(_safe_text(v.name, 128) for v in variants)
+        counts_valid = all(_valid_variant_counts(v) for v in variants)
+        total_participants = (
+            sum(v.sample_count for v in variants) if counts_valid else 0
+        )
+        variant_results = [
+            {
+                "variant": v.name if _safe_text(v.name, 128) else "",
+                "sample_count": v.sample_count if _valid_variant_counts(v) else 0,
+                "conversion_rate": (
+                    v.conversion_count / v.sample_count
+                    if _valid_variant_counts(v) and v.sample_count
+                    else 0.0
+                ),
+                "conversions": v.conversion_count if _valid_variant_counts(v) else 0,
+            }
+            for v in variants
+        ]
 
-        # Calculate results
-        total_participants = sum(v.sample_count for v in variants)
+        control = next((v for v in variants if v.name == "control"), None)
+        others = [v for v in variants if v is not control]
+        # Only variants meeting the predeclared minimum are eligible
+        # to win or to block: a tiny variant (e.g. 1/1) neither
+        # declares nor vetoes a separated eligible comparison.
+        eligible = [
+            v for v in others if v.sample_count >= MIN_SAMPLE_PER_VARIANT
+        ] if counts_valid else []
+        treatment = (
+            max(eligible, key=lambda v: v.conversion_count / v.sample_count)
+            if eligible
+            else None
+        )
 
-        # Find winner
-        sorted_variants = sorted(variants, key=lambda v: v.conversion_rate, reverse=True)
-        winning_variant = sorted_variants[0].name if sorted_variants else ""
+        decision = "insufficient_data"
+        winning_variant = ""
+        significant = False
+        p_value = 1.0
+        lift = 0.0
+        difference = 0.0
+        ci: list[float] = []
+        action = "Insufficient data — no decision; continue collecting data"
 
-        # Calculate lift and a real p-value (pooled two-proportion z-test
-        # between the control and the best-performing variant).
-        # TASK-REL-030: the previous body fabricated the p-value from the
-        # participant count alone — p = clamp(0.05 / (N / 1000)) — without
-        # ever looking at the conversion difference, so any experiment
-        # with N >= 50,000 and lift > 0 was declared significant.
-        if len(variants) >= 2:
-            control = next((v for v in variants if v.name == "control"), variants[0])
-            treatment = sorted_variants[0]
-            lift = (treatment.conversion_rate - control.conversion_rate) / max(0.01, control.conversion_rate) * 100
+        if not method_valid or not names_valid or not counts_valid:
+            decision = "invalid_input"
+            action = "Invalid input — no decision"
+        elif control is None or sum(1 for v in variants if v.name == "control") != 1:
+            decision = "invalid_input"
+            action = "Invalid experiment — exactly one control required; no decision"
+        elif (
+            control.sample_count >= MIN_SAMPLE_PER_VARIANT
+            and treatment is not None
+        ):
+            rate_c = control.conversion_count / control.sample_count
+            rate_t = treatment.conversion_count / treatment.sample_count
+            difference = rate_t - rate_c
+            lift = difference / max(0.01, rate_c) * 100
             p_value = _two_proportion_p_value(
                 control.conversion_count,
                 control.sample_count,
                 treatment.conversion_count,
                 treatment.sample_count,
             )
-        else:
-            lift = 0.0
-            p_value = 1.0
-
-        significant = p_value < experiment.significance_level
-
-        # Determine recommended action
-        if significant and lift > 0:
-            action = f"Launch variant {winning_variant}"
-        elif significant and lift < 0:
-            action = "Revert to control, discard treatment"
-        else:
-            action = "Continue collecting data"
+            ci = _difference_ci(
+                rate_c, control.sample_count,
+                rate_t, treatment.sample_count, alpha,
+            )
+            # Bonferroni across all non-control comparisons.
+            if p_value < alpha / max(1, len(others)) and ci and (ci[0] > 0 or ci[1] < 0):
+                significant = True
+                decision = "winner"
+                if difference > 0:
+                    winning_variant = treatment.name
+                    action = f"Launch variant {winning_variant}"
+                else:
+                    winning_variant = control.name
+                    action = "Revert to control, discard treatment"
+            else:
+                decision = "no_winner"
+                action = "Continue collecting data"
 
         result = ExperimentResult(
             experiment_id=experiment_id,
             total_participants=total_participants,
-            variant_results=[
-                {
-                    "variant": v.name,
-                    "sample_count": v.sample_count,
-                    "conversion_rate": v.conversion_rate,
-                    "conversions": v.conversion_count,
-                }
-                for v in variants
-            ],
+            variant_results=variant_results,
             winning_variant=winning_variant,
             p_value=p_value,
             statistical_significance=significant,
             lift_pct=lift,
-            confidence_level=1 - experiment.significance_level,
+            confidence_level=1 - alpha,
             recommended_action=action,
-            analysis_method=method,
+            analysis_method=(
+                "pooled_two_proportion_z_test"
+                if method == "frequentist"
+                else "beta_posterior_normal_approximation"
+                if method == "bayesian"
+                else "invalid_method"
+            ),
+            decision=decision,
+            difference=difference,
+            difference_ci=ci,
+            min_sample_size=MIN_SAMPLE_PER_VARIANT,
         )
-
         self._results[experiment_id] = result
 
-        # Bayesian analysis if requested
         if method == "bayesian":
             bayesian = self._bayesian_analysis(experiment_id, variants)
             self._bayesian[experiment_id] = bayesian
@@ -326,15 +604,59 @@ class ABExperimentFramework:
         experiment_id: str,
         variants: list[ExperimentVariant],
     ) -> BayesianAnalysis:
-        """Perform Bayesian analysis."""
-        sorted_variants = sorted(variants, key=lambda v: v.conversion_rate, reverse=True)
+        """Perform Bayesian analysis.
 
-        if len(sorted_variants) >= 2:
-            variant_a = sorted_variants[0]
-            variant_b = sorted_variants[1]
-        else:
-            variant_a = variants[0]
-            variant_b = variants[0]
+        Invalid counts or unsafe names are an explicit
+        invalid_input non-decision; fewer than two variants meeting
+        the predeclared minimum is insufficient_data. Rates are
+        computed from counts, never from a stored conversion_rate.
+        """
+        if (
+            not variants
+            or not all(_safe_text(v.name, 128) for v in variants)
+            or not all(_valid_variant_counts(v) for v in variants)
+        ):
+            return BayesianAnalysis(
+                experiment_id=experiment_id,
+                variant_a="",
+                variant_b="",
+                probability_a_wins=0.5,
+                map_estimate="",
+                confidence=0.0,
+                decision="invalid_input",
+                counts={},
+                min_sample_size=MIN_SAMPLE_PER_VARIANT,
+            )
+        eligible = [
+            v for v in variants if v.sample_count >= MIN_SAMPLE_PER_VARIANT
+        ]
+        if len(eligible) < 2:
+            first = variants[0]
+            second = variants[1] if len(variants) > 1 else variants[0]
+            return BayesianAnalysis(
+                experiment_id=experiment_id,
+                variant_a=first.name,
+                variant_b=second.name,
+                probability_a_wins=0.5,
+                map_estimate="",
+                confidence=0.0,
+                decision="insufficient_data",
+                counts={
+                    v.name: {
+                        "conversions": v.conversion_count,
+                        "samples": v.sample_count,
+                    }
+                    for v in variants
+                },
+                min_sample_size=MIN_SAMPLE_PER_VARIANT,
+            )
+        sorted_variants = sorted(
+            eligible,
+            key=lambda v: v.conversion_count / v.sample_count,
+            reverse=True,
+        )
+        variant_a = sorted_variants[0]
+        variant_b = sorted_variants[1]
 
         # Probability A wins: normal approximation to the Beta posteriors
         # (the same approximation ab_test_framework.bayesian_test uses).
@@ -360,6 +682,22 @@ class ABExperimentFramework:
         expected_loss_a = _expected_loss_normal(mean_b - mean_a, diff_sd)
         expected_loss_b = _expected_loss_normal(mean_a - mean_b, diff_sd)
 
+        # UTP-062: MAP label only under the predeclared rule.
+        if (
+            variant_a.sample_count < MIN_SAMPLE_PER_VARIANT
+            or variant_b.sample_count < MIN_SAMPLE_PER_VARIANT
+        ):
+            decision = "insufficient_data"
+            map_estimate = ""
+        elif prob_a_wins > 0.95:
+            decision = "winner"
+            map_estimate = variant_a.name
+        elif prob_a_wins < 0.05:
+            decision = "winner"
+            map_estimate = variant_b.name
+        else:
+            decision = "no_winner"
+            map_estimate = ""
         bayesian = BayesianAnalysis(
             experiment_id=experiment_id,
             variant_a=variant_a.name,
@@ -369,8 +707,20 @@ class ABExperimentFramework:
             expected_loss_b=expected_loss_b,
             posterior_a=[float(alpha_a), float(beta_a)],
             posterior_b=[float(alpha_b), float(beta_b)],
-            map_estimate=variant_a.name if prob_a_wins > 0.5 else variant_b.name,
+            map_estimate=map_estimate,
             confidence=abs(prob_a_wins - 0.5) * 2,
+            decision=decision,
+            counts={
+                variant_a.name: {
+                    "conversions": variant_a.conversion_count,
+                    "samples": variant_a.sample_count,
+                },
+                variant_b.name: {
+                    "conversions": variant_b.conversion_count,
+                    "samples": variant_b.sample_count,
+                },
+            },
+            min_sample_size=MIN_SAMPLE_PER_VARIANT,
         )
 
         return bayesian
@@ -379,7 +729,7 @@ class ABExperimentFramework:
         """Complete an experiment."""
         experiment = self._experiments.get(experiment_id)
         if not experiment:
-            raise HTTPException(404, f"Experiment {experiment_id} not found")
+            raise HTTPException(404, "Experiment not found")
 
         result = self.analyze_experiment(experiment_id)
 
@@ -390,8 +740,13 @@ class ABExperimentFramework:
             "experiment_id": experiment_id,
             "status": "completed",
             "winning_variant": result.winning_variant,
+            "decision": result.decision,
             "lift_pct": result.lift_pct,
             "significant": result.statistical_significance,
+            "p_value": result.p_value,
+            "difference": result.difference,
+            "difference_ci": result.difference_ci,
+            "analysis_method": result.analysis_method,
             "recommended_action": result.recommended_action,
         }
 
@@ -429,14 +784,19 @@ ab_framework = ABExperimentFramework()
 @router.post("/api/v1/cortex/ab/experiments")
 async def create_experiment(payload: dict):
     """Create an A/B experiment."""
-    experiment = ab_framework.create_experiment(
-        name=payload["name"],
-        description=payload.get("description", ""),
-        metric=payload.get("metric", "conversion_rate"),
-        variants=payload.get("variants", []),
-        target_sample_size=payload.get("target_sample_size", 10000),
-        significance_level=payload.get("significance_level", 0.05),
-    )
+    if type(payload) is not dict or "name" not in payload:
+        raise HTTPException(422, "experiment invalid")
+    try:
+        experiment = ab_framework.create_experiment(
+            name=payload["name"],
+            description=payload.get("description", ""),
+            metric=payload.get("metric", "conversion_rate"),
+            variants=payload.get("variants", []),
+            target_sample_size=payload.get("target_sample_size", 10000),
+            significance_level=payload.get("significance_level", 0.05),
+        )
+    except ValueError:
+        raise HTTPException(422, "experiment invalid") from None
     return {"experiment_id": experiment.experiment_id, "name": experiment.name, "status": experiment.status}
 
 
@@ -463,7 +823,12 @@ async def analyze_experiment(experiment_id: str, method: str = "frequentist"):
     return {
         "experiment_id": result.experiment_id,
         "winning_variant": result.winning_variant,
+        "decision": result.decision,
         "p_value": result.p_value,
+        "difference": result.difference,
+        "difference_ci": result.difference_ci,
+        "analysis_method": result.analysis_method,
+        "min_sample_size": result.min_sample_size,
         "lift_pct": result.lift_pct,
         "significant": result.statistical_significance,
         "confidence_level": result.confidence_level,
