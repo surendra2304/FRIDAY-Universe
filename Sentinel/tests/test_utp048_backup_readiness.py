@@ -63,3 +63,11 @@ def test_m16_traversal_and_empty_rejected(tmp_path):
     report = startup_report(config_ok="false", archive=archive, manifest=manifest,
                             expected_entries=sorted(RECORDS))
     assert report["startup_readiness"]["ok"] is False
+
+
+def test_m16_unhashable_entry_typed_error(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest
+
+    with pytest.raises(ValueError):
+        build_manifest(tmp_path, [["a.txt"]])
