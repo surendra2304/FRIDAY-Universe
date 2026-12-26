@@ -133,7 +133,8 @@ class AlertDigestRouter:
             return self._skip(event_id, "stale")
         material = item.get("material")
         priority = item.get("priority")
-        priority_clean = _clean(priority, 64).casefold() if type(priority) is str else None
+        _pc = _clean(priority, 64) if type(priority) is str else None
+        priority_clean = _pc.casefold() if _pc is not None else None
         if (material is not None and type(material) is not bool) or (
                 priority is not None and priority_clean not in ("material", "routine")) or (
                 material is not None and priority_clean is not None and

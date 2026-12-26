@@ -196,3 +196,11 @@ def test_x3_case_shadow_flush_tz_hostile_and_bounds():
     for i in range(10005):
         router.process({"event_id": f"cap{i}", "observed_at": NOW}, now=NOW)
     assert len(router.skips) <= 10000
+
+def test_blank_combining_oversize_priority_typed_skip():
+    for i, bad in enumerate([" ", "\u0301\u0302", "x" * 65]):
+        router = AlertDigestRouter()
+        out = router.process({"event_id": f"p{i}", "title": "T",
+                              "link": "https://example.test/a",
+                              "observed_at": NOW, "priority": bad}, now=NOW)
+        assert out["action"] == "skipped" and out["reason"] == "invalid_priority", out
