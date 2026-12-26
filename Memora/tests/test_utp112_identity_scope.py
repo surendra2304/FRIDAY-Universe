@@ -217,3 +217,17 @@ def test_x3_case_shadow_stated_and_state_unforgeable():
     assert not hasattr(feed, "_IdentityScopedFeed__subs")
     with pytest.raises(AttributeError):
         feed._IdentityScopedFeed__subs = {}
+
+
+def test_m16_separator_credential_refused_benign_labels():
+    for bad in ("s.e.c.r.e.t-1", "s/e/c/r/e/t-1", "%73ecret-1"):
+        feed = IdentityScopedFeed({bad: {"key": "k", "events": [{"event_id": "e1", "note": bad}]}})
+        with pytest.raises(IdentityDenied):
+            feed.access(bad, "k", "e1")
+    feed = IdentityScopedFeed({
+        "agent-a": {"key": "k", "events": [{"event_id": "e1", "note": "s.e.c.r.e.t-1", "other": "%73ecret"}]}})
+    event = feed.access("agent-a", "k", "e1")
+    assert "note" not in event and "other" not in event
+    for good in ("secretary", "token-1", "password-1"):
+        feed = IdentityScopedFeed({good: {"key": "k", "events": [{"event_id": "e1"}]}})
+        assert feed.access(good, "k", "e1")["event_id"] == "e1"
