@@ -59,6 +59,7 @@ import argparse
 import asyncio
 import contextlib
 import inspect
+import hashlib
 import json
 import logging
 import os
@@ -66,6 +67,8 @@ import platform
 import random
 import re
 import socket
+import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -115,6 +118,7 @@ ALLOWED_COMMANDS = frozenset(
         "read_file",
         SHELL_COMMAND,
         "system_info",
+        "freefall_status",
         "notify",
         "lock_screen",
         "pc_health",
@@ -402,6 +406,121 @@ def _cmd_click(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | N
     except Exception as exc:
         return False, "", f"click failed: {type(exc).__name__}: {exc}"
     return False, "", _NO_INPUT_BACKEND
+
+
+# Exact official v0.3.0 Linux x86_64 AppImage SHA256SUMS release entry.
+_FREEFALL_APPIMAGE_SHA256 = "40750bd353c954faa61611cdf4afc6e819dec972d1028a6199eb9b20e6834327"
+
+
+def _cmd_freefall_status(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | None]:
+    """Read the pinned local install and existing private Freefall control socket.
+
+    Do not invoke the MCP tools that automatically start local capture when
+    detached. The existing socket's tasks operation is metadata-only. No task
+    text, screenshot, credential, or raw error is returned across the bridge.
+    No process is started, and this probe grants no action permission.
+    """
+    if args:
+        return False, "", "freefall_status accepts no arguments"
+    state = {"installed_verified": False, "session_attached": False,
+             "action_execution_verified": False, "private_session_verified": False,
+             "version": "0.3.0", "control_port": 8765, "status": "not_installed"}
+    if not sys.platform.startswith("linux") or not hasattr(socket, "SO_PEERCRED"):
+        state["status"] = "unsupported_platform"
+        return True, state, None
+    home = Path.home()
+    binary = home / ".local" / "bin" / "freefall"
+    try:
+        fd = os.open(binary, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return True, state, None
+    except OSError:
+        state["status"] = "unverified_install"
+        return True, state, None
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            meta = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid()
+                    or not meta.st_mode & stat.S_IXUSR or meta.st_size > 100 * 1024 * 1024):
+                state["status"] = "unverified_install"
+                return True, state, None
+            digest = hashlib.sha256()
+            total = 0
+            while chunk := handle.read(1024 * 1024):
+                total += len(chunk)
+                if total > meta.st_size:
+                    state["status"] = "unverified_install"
+                    return True, state, None
+                digest.update(chunk)
+            if total != meta.st_size or digest.hexdigest() != _FREEFALL_APPIMAGE_SHA256:
+                state["status"] = "unverified_install"
+                return True, state, None
+    except OSError:
+        state["status"] = "unverified_install"
+        return True, state, None
+    state["installed_verified"] = True
+    state["status"] = "no_session"
+
+    directory = home / ".freefall"
+    endpoint = directory / "control-8765.sock"
+    try:
+        d = directory.lstat()
+        if not stat.S_ISDIR(d.st_mode) or d.st_uid != os.getuid() or d.st_mode & 0o077:
+            state["status"] = "control_unavailable"
+            return True, state, None
+        e = endpoint.lstat()
+        if not stat.S_ISSOCK(e.st_mode) or e.st_uid != os.getuid():
+            state["status"] = "control_unavailable"
+            return True, state, None
+    except FileNotFoundError:
+        return True, state, None
+    except OSError:
+        state["status"] = "control_unavailable"
+        return True, state, None
+
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            deadline = time.monotonic() + min(max(0.2, timeout), 3.0)
+            conn.settimeout(max(0.01, deadline - time.monotonic()))
+            conn.connect(str(endpoint))
+            _, uid, _ = struct.unpack("3i", conn.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+            ))
+            if uid != os.getuid():
+                state["status"] = "control_unavailable"
+                return True, state, None
+            # Fixed local operation: never accept arbitrary MCP ops or paths.
+            conn.sendall(b'{"op":"tasks"}\n')
+            reply = b""
+            while b"\n" not in reply and len(reply) < 64 * 1024:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
+                conn.settimeout(remaining)
+                chunk = conn.recv(min(4096, 64 * 1024 - len(reply)))
+                if not chunk:
+                    break
+                reply += chunk
+        if b"\n" not in reply:
+            raise ValueError
+        result = json.loads(reply.split(b"\n", 1)[0])
+        if not isinstance(result, dict):
+            raise ValueError
+        if result.get("offline") is True and "value" not in result and "error" not in result:
+            return True, state, None
+        if result.get("error") == "connect only one app for MCP control":
+            state["status"] = "session_ambiguous"
+            return True, state, None
+        if "error" in result or "offline" in result or not isinstance(result.get("value"), list):
+            raise ValueError
+        # Existing session replied, but this does not prove capture scope,
+        # consent, mode, action authorization, or that a screen frame exists.
+        state["session_attached"] = True
+        state["status"] = "session_attached"
+        return True, state, None
+    except (OSError, ValueError, TypeError, UnicodeError):
+        state["status"] = "control_unavailable"
+        return True, state, None
 
 
 def _cmd_open_url(args: dict[str, Any], timeout: float) -> tuple[bool, Any, str | None]:
@@ -1387,6 +1506,7 @@ _COMMANDS = {
     "read_file": _cmd_read_file,
     SHELL_COMMAND: _cmd_run_shell,
     "system_info": _cmd_system_info,
+    "freefall_status": _cmd_freefall_status,
     "notify": _cmd_notify,
     "lock_screen": _cmd_lock_screen,
     "pc_health": _cmd_pc_health,

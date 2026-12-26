@@ -28,6 +28,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode, urlsplit
 
 from friday.core.logging import get_logger
 from friday.core.types import SafetyLevel, ToolResult
@@ -142,13 +143,16 @@ class _LaptopTool(BaseTool):
         )
 
     def _evidence_result(self, evidence: dict[str, Any], ok_text: str) -> ToolResult:
-        if evidence.get("ok"):
+        if evidence.get("ok") is True and not evidence.get("error"):
             return ToolResult(
                 name=self.name,
                 content=ok_text,
                 is_error=False,
                 safety_level=self.safety_level,
-                metadata={"laptop_id": evidence.get("laptop_id"), "command": self.command},
+                metadata={"laptop_id": evidence.get("laptop_id"), "command": self.command,
+                          "request_id": evidence.get("request_id"),
+                          "finished_at": evidence.get("finished_at"),
+                          "evidence_class": "laptop_client_ack"},
             )
         detail = evidence.get("error") or evidence.get("output") or "unknown laptop-side error"
         return self._error(f"The laptop refused/failed '{self.command}': {detail}")
@@ -172,9 +176,23 @@ class LaptopListDevicesTool(_LaptopTool):
         except Exception as exc:
             return self._error(f"Could not list laptops: {type(exc).__name__}: {exc}")
         online = [d for d in devices if d.get("online")]
-        content = json.dumps({"devices": devices}, default=str)
-        if not online:
-            content += f"\n{_CONNECT_HINT}"
+        # These are registered bridge surfaces, not proof of an installed browser,
+        # graphical session, or permission to perform arbitrary desktop actions.
+        state = "disconnected" if not online else ("single_connected" if len(online) == 1 else "choose_device")
+        content = json.dumps({
+            "devices": devices,
+            "bridge_state": state,
+            "registered_local_actions": [
+                {"tool": "laptop_freefall_status", "input": "none", "authorization": "read_only"},
+                {"tool": "laptop_open_app", "input": "application", "authorization": "user_intent"},
+                {"tool": "laptop_open_url", "input": "url", "authorization": "user_intent"},
+                {"tool": "laptop_search_web", "input": "query", "authorization": "user_intent"},
+                {"tool": "laptop_browser_task", "input": "instruction", "authorization": "sensitive"},
+            ],
+            "effect_verified": False,
+            "connect_hint": _CONNECT_HINT if not online else None,
+            "limitation": "Tunnel liveness does not verify a browser, app, or action effect.",
+        }, default=str)
         return ToolResult(
             name=self.name,
             content=content,
@@ -182,6 +200,51 @@ class LaptopListDevicesTool(_LaptopTool):
             safety_level=self.safety_level,
             metadata={"online_count": len(online)},
         )
+
+
+class LaptopFreefallStatusTool(_LaptopTool):
+    """Report only a pinned Freefall install and existing local session liveness."""
+
+    name = "laptop_freefall_status"
+    description = (
+        "Check whether the connected laptop has the verified Freefall v0.3.0 Linux release "
+        "and an already attached local client. Read-only: no screenshot, app launch, "
+        "Freefall task, mode change, or permission grant."
+    )
+    safety_level = SafetyLevel.SAFE
+    command = "freefall_status"
+    parameters = {
+        "type": "object",
+        "properties": {"laptop_id": {"type": "string", "description": "Optional laptop id."}},
+        "required": [],
+    }
+
+    def execute(self, laptop_id: str = "", **kwargs: Any) -> ToolResult:
+        evidence, error = self._dispatch({}, laptop_id or None)
+        if error is not None:
+            return error
+        if evidence.get("ok") is not True or evidence.get("error"):
+            return self._evidence_result(evidence, "")
+        try:
+            result = json.loads(evidence.get("output", ""))
+            status = result["status"]
+            installed = result["installed_verified"]
+            attached = result["session_attached"]
+            if (status not in {"not_installed", "unverified_install", "no_session",
+                               "session_attached", "session_ambiguous", "control_unavailable",
+                               "unsupported_platform"} or type(installed) is not bool
+                    or type(attached) is not bool or attached != (status == "session_attached")
+                    or (attached and not installed)
+                    or (status in {"no_session", "session_attached", "session_ambiguous", "control_unavailable"}
+                        and not installed)):
+                raise ValueError
+        except (ValueError, TypeError, KeyError):
+            return self._error("Laptop returned an invalid Freefall status receipt.")
+        # Reconstruct public fields instead of relaying arbitrary local data.
+        clean = {"status": status, "version": "0.3.0", "installed_verified": installed,
+                 "session_attached": attached, "private_session_verified": False,
+                 "action_execution_verified": False, "control_port": 8765}
+        return self._evidence_result(evidence, json.dumps(clean))
 
 
 class LaptopOpenAppTool(_LaptopTool):
@@ -211,7 +274,27 @@ class LaptopOpenAppTool(_LaptopTool):
         evidence, error = self._dispatch({"app": app}, laptop_id or None)
         if error is not None:
             return error
-        return self._evidence_result(evidence, f"Opened {app} on laptop '{evidence.get('laptop_id')}'.")
+        return self._evidence_result(evidence, f"Laptop '{evidence.get('laptop_id')}' accepted the launch request for {app}; window visibility is not verified.")
+
+
+def _validated_browser_url(value: Any) -> str:
+    """Accept only an unambiguous HTTP(S) browser navigation target."""
+    if not isinstance(value, str):
+        raise ValueError("An absolute HTTP(S) URL is required.")
+    target = value.strip()
+    if not target or len(target) > 4096 or any(
+        ch.isspace() or ord(ch) < 32 or ord(ch) == 127 or ch == "\\" for ch in target
+    ):
+        raise ValueError("An absolute HTTP(S) URL without whitespace or control characters is required.")
+    try:
+        parsed = urlsplit(target)
+        if (parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None):
+            raise ValueError
+        _ = parsed.port
+    except ValueError:
+        raise ValueError("An absolute HTTP(S) URL without embedded credentials is required.") from None
+    return target
 
 
 class LaptopOpenUrlTool(_LaptopTool):
@@ -231,13 +314,52 @@ class LaptopOpenUrlTool(_LaptopTool):
     }
 
     def execute(self, url: str = "", laptop_id: str = "", **kwargs: Any) -> ToolResult:
-        target = (url or "").strip()
-        if not target:
-            return self._error("No URL provided.")
+        try:
+            target = _validated_browser_url(url)
+        except ValueError as exc:
+            return self._error(str(exc))
         evidence, error = self._dispatch({"url": target}, laptop_id or None)
         if error is not None:
             return error
-        return self._evidence_result(evidence, f"Opened {target} on laptop '{evidence.get('laptop_id')}'.")
+        return self._evidence_result(
+            evidence, f"Laptop '{evidence.get('laptop_id')}' browser accepted the URL; page rendering is not verified."
+        )
+
+
+class LaptopSearchWebTool(_LaptopTool):
+    """Open a web search query in the owner's browser without a shell."""
+
+    name = "laptop_search_web"
+    description = (
+        "Open web search results in the owner's own laptop browser for a plain-language query. "
+        "Use only for an explicitly requested search; this opens the page, not fetches results."
+    )
+    safety_level = SafetyLevel.SAFE
+    command = "open_url"
+    parameters = {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Search terms, not a command or URL."},
+            "laptop_id": {"type": "string", "description": "Optional laptop id if multiple are connected."},
+        },
+        "required": ["query"],
+    }
+
+    def execute(self, query: str = "", laptop_id: str = "", **kwargs: Any) -> ToolResult:
+        if not isinstance(query, str) or not query.strip() or len(query) > 1024 or any(
+            ord(ch) < 32 or ord(ch) == 127 for ch in query
+        ):
+            return self._error("A nonempty search query of at most 1024 characters is required.")
+        try:
+            target = _validated_browser_url("https://www.google.com/search?" + urlencode({"q": query.strip()}))
+        except ValueError as exc:
+            return self._error(str(exc))
+        evidence, error = self._dispatch({"url": target}, laptop_id or None)
+        if error is not None:
+            return error
+        return self._evidence_result(
+            evidence, f"Laptop '{evidence.get('laptop_id')}' browser accepted the search URL; search results have not been inspected."
+        )
 
 
 class LaptopScreenshotTool(_LaptopTool):
