@@ -102,11 +102,29 @@ def test_partial_or_negative_ledger_fails_open(tmp_path):
     ledger.write_text(json.dumps({"attempts": 7}), encoding="utf-8")
     notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
     assert notifier.status()["attempts"] == 0
-    # Negative values clamp to 0 per counter; valid counters are kept.
+    # Negative/inconsistent counters reject the whole ledger.
     ledger.write_text(
         json.dumps({"attempts": -3, "delivered": 2, "suppressed_duplicates": 1}),
         encoding="utf-8",
     )
     notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
     status = notifier.status()
-    assert (status["attempts"], status["delivered"], status["suppressed_duplicates"]) == (0, 2, 1)
+    assert (status["attempts"], status["delivered"], status["suppressed_duplicates"]) == (0, 0, 0)
+
+
+def test_m16_ledger_rejects_coerced_or_inconsistent_counters(tmp_path):
+    ledger = tmp_path / "ledger.json"
+    cases = [
+        {"attempts": True, "delivered": 0, "suppressed_duplicates": 0},
+        {"attempts": "7", "delivered": 0, "suppressed_duplicates": 0},
+        {"attempts": 7.0, "delivered": 0, "suppressed_duplicates": 0},
+        {"attempts": 10**18, "delivered": 0, "suppressed_duplicates": 0},
+        {"attempts": 1, "delivered": 2, "suppressed_duplicates": 0},
+        {"attempts": 2, "delivered": 1, "suppressed_duplicates": 2},
+    ]
+    for data in cases:
+        ledger.write_text(json.dumps(data), encoding="utf-8")
+        notifier = EscalationNotifier(webhook_url="", ledger_path=str(ledger))
+        status = notifier.status()
+        assert (status["attempts"], status["delivered"],
+                status["suppressed_duplicates"]) == (0, 0, 0), data
