@@ -136,3 +136,10 @@ def test_m16_credential_prefix_payload_dropped():
     r.subscribe("c", ["t"])
     r.ingest({"event_id": "e", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "k", "source_supported": True, "source_available": True, "payload": "sk_live_x"})
     assert r.retrieve("c")[0]["payload"] is None
+
+
+def test_m16_non_ascii_consumer_rejected():
+    r = CitedResearchRouter()
+    out = r.subscribe("c1é", ["t"])
+    assert out["accepted"] is False
+    assert out["reason"] == "invalid_consumer"
