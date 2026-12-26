@@ -95,3 +95,11 @@ def test_m16_surrogate_and_extra_field_invalid():
     assert validate_audit_schema_plan({"version": 1, "required_tables": ["a\ud800"]}, present_tables=[])["approved"] is False
     assert validate_audit_schema_plan({**PLAN, "ddl": "x"}, present_tables=["fixture_audit_events"])["approved"] is False
     assert validate_audit_schema_plan({"version": None, "required_tables": ["a"]}, present_tables=["a"])["approved"] is False
+
+
+def test_m16_credential_table_never_approved():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "eyJabc.def.ghi"):
+        result = validate_audit_schema_plan({"version": 1, "required_tables": [bad]}, present_tables=[bad])
+        assert result["approved"] is False, bad
+        assert bad not in _json.dumps(result), bad
