@@ -169,3 +169,17 @@ def test_credential_shaped_id_never_returned_or_echoed():
     assert result.ok is False
     assert result.ids == ()
     assert credential not in repr(result)
+
+
+
+def test_m16_credential_separator_variants_never_returned_or_echoed():
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "ghp.12345678",
+                "pass word=12345678", "api+key=12345678",
+                "bearer.12345678", "github-pat-12345678",
+                "api key:12345678", "xoxb-12345678",
+                "eyJ12345678", "\u0301\u0300"):
+        result = scoped_vector_recall(
+            _backend([{"id": bad}]), authorized_ids={bad})
+        assert result.ok is False
+        assert bad not in repr(result)
