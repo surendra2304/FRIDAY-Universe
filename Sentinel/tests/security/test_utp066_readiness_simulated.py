@@ -159,3 +159,10 @@ def test_m16_credential_dependency_name_invalid():
 def test_m16_lowercase_dependency_name():
     result = dependency_report({"Database": True})
     assert result == {}
+
+
+def test_m16_health_report_string_checks_not_ok():
+    from sentinel.core.health.readiness import HealthReport
+
+    report = HealthReport(True, "audit", 0.0)
+    assert report.ok is False
