@@ -73,14 +73,21 @@ def _has_bad_chars(value: str, *, allow_newline_tab: bool = False) -> bool:
     return False
 
 
+_HOMOGLYPHS = {"\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c", "\u0445": "x", "\u0443": "y", "\u0456": "i", "\u0458": "j", "\u04bb": "h", "\u0455": "s", "\u043a": "k", "\u043c": "m", "\u043d": "h", "\u0442": "t", "\u0432": "b", "\u03b1": "a", "\u03b5": "e", "\u03bf": "o", "\u03c1": "p", "\u03c4": "t", "\u03bd": "v", "\u03ba": "k", "\u03c7": "x"}
+
+
 def _credential_shaped(value: str) -> bool:
     folded = unicodedata.normalize("NFKC", unquote(value)).casefold()
+    folded = "".join(_HOMOGLYPHS.get(ch, ch) for ch in folded)
+    folded = "".join(ch for ch in unicodedata.normalize("NFD", folded) if unicodedata.category(ch) != "Mn")
     if _CREDENTIAL_RE.search(folded):
         return True
     compact = re.sub(r"[^a-z0-9]", "", folded)
     for benign in ("secretary", "secretariat", "secretaries"):
         compact = compact.replace(benign, "")
     if any(marker in compact for marker in ("sklive","sktest","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")):
+        return True
+    if re.search(r"(?<![a-z])(auth|key|pwd)[-_. /]?\d", folded) or re.match(r"(auth|key|pwd)(\d|$)", compact):
         return True
     if _COMPACT_CREDENTIAL_RE.search(compact):
         return True
