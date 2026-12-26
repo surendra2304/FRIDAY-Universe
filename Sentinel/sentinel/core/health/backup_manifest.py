@@ -10,7 +10,7 @@ caller-supplied destination.
 """
 from __future__ import annotations
 
-import hashlib
+import hashlib, unicodedata
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -25,6 +25,8 @@ def _safe_name(name) -> bool:
     try:
         name.encode("utf-8")
     except UnicodeEncodeError:
+        return False
+    if unicodedata.normalize("NFKC", name) != name:
         return False
     _low = name.lower().replace(" ", "").replace("_", "").replace("-", "")
     if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")):
