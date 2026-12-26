@@ -70,7 +70,7 @@ def test_outside_allowed_paths_rejected():
                                  "tests/test_sample.py": TESTS,
                                  "config/settings.py": "X = 1\n"}, runner)
     assert r.decision == "rejected"
-    assert r.reason.startswith("outside_allowed_source_paths:")
+    assert r.reason == "outside_allowed_source_paths"
 
 
 def test_no_change_is_no_improvement():
@@ -192,3 +192,27 @@ def test_m16_exact_str_path():
     r = evaluate_repair(spec(), {HostileStr("src/sample.py"): FIXED,
                                  "tests/test_sample.py": TESTS}, runner)
     assert r.decision == "rejected"
+
+
+def test_m16_secret_actual_exception_and_outside_path_not_echoed():
+    bad = "sk-" + "A" * 24
+    calls = {"n": 0}
+    def secret_runner(files):
+        calls["n"] += 1
+        return {"passed": 1 if calls["n"] == 1 else 3, "total": 3,
+                "actual": bad}
+    r = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                 "tests/test_sample.py": TESTS}, secret_runner)
+    assert bad not in str(r.as_dict())
+    assert r.negative_control["actual"] is None
+    def boom(files):
+        raise type(bad.replace("-", "_"), (Exception,), {})("x")
+    r = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                 "tests/test_sample.py": TESTS}, boom)
+    assert bad not in r.reason and bad.replace("-", "_") not in r.reason
+    outside = "config/" + bad + ".py"
+    r = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                 "tests/test_sample.py": TESTS,
+                                 outside: "X = 1\n"}, runner)
+    assert r.decision == "rejected"
+    assert bad not in r.reason
