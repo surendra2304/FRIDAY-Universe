@@ -8,7 +8,7 @@ class TestPaperEvidenceHealth(unittest.TestCase):
  def summarize(self,**overrides):
   args=dict(now=NOW,runner={"timestamp":T-10,"status":"RUNNING","alive":True,"last_error":None},
             forward_health={"last_update":T-60,"market_data":"OK","strategy":"OK","portfolio":"OK"},
-            equity={"timestamp":T-100000,"equity":999},"fill":{"paper_only":True,"fill_time":T-10000},
+            equity={"timestamp":T-100000,"equity":999},fill={"paper_only":True,"fill_time":T-10000},
             ledger={"evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","exit_time":T-20000})
   args.update(overrides)
   return summarize_paper_evidence(**args)
