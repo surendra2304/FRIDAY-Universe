@@ -15,6 +15,7 @@ only; no production writer is inferred and no service state changes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re, unicodedata
 
 
 @dataclass
@@ -45,8 +46,11 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 return False
-            _low = v.lower().replace(" ", "").replace("_", "").replace("-", "")
-            if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")):
+            import urllib.parse
+            _low = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+            if any(t in _low for t in ("apikey", "password", "passwd", "secret", "token", "sklive", "sktest", "ghp", "gho", "githubpat", "bearer", "akia", "xoxb", "xoxp", "eyj")):
+                return False
+            if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in v):
                 return False
             return True
         if not all(_ok(v) for v in
@@ -54,10 +58,10 @@ class FreshnessStore:
             return {
                 "status": "write_rejected",
                 "reason": "empty_or_invalid_fields",
-                "source": source,
-                "source_observed_at": observed_at,
-                "authoring_revision": revision,
-                "last_attempted_processing_at": attempted_at,
+                "source": None,
+                "source_observed_at": None,
+                "authoring_revision": None,
+                "last_attempted_processing_at": self._last_attempted_at,
                 "last_successfully_persisted_at": self._last_persisted_at,
                 "last_delivered_at": self._last_delivered_at,
             }
@@ -82,6 +86,7 @@ class FreshnessStore:
                 "last_successfully_persisted_at": self._last_persisted_at,
                 "last_delivered_at": self._last_delivered_at,
             }
+        self._last_attempted_at = attempted_at
         if fail:
             return {
                 "status": "write_failed",
