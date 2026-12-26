@@ -7,7 +7,8 @@ Monitors the 10 containers on friday_mesh via read-only /var/run/docker.sock:
 4. Container Health, Restart Loops, and OOM Kill Prevention
 
 Fail-Soft Policy: If the Docker socket is absent (e.g. Windows local development),
-operates smoothly in synthetic/network fallback mode without failing readiness checks.
+reports an explicitly simulated fallback (zero verified containers)
+without presenting it as observed evidence or failing readiness checks.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from sentinel.audit.audit_logger import audit_logger
 from sentinel.config.settings import get_settings
@@ -68,11 +69,32 @@ class ContainerAuditReport(BaseModel):
     mode: str  # live_socket | synthetic_fallback
     total_containers: int
     passed_containers: int
+    # UTP-066: simulated results are never verified/passed results.
+    verified_containers: int = 0
+    simulated_containers: int = 0
+    evidence_class: str = "live_socket_observation"
+    security_assurance: str = "not_claimed"
+    dependency_reason: dict[str, Any] | None = None
     issues_count: int
     critical_count: int
     high_count: int
     issues: list[ContainerSecurityIssue] = Field(default_factory=list)
     container_statuses: list[dict[str, Any]] = Field(default_factory=list)
+
+    @field_validator("security_assurance", mode="before")
+    @classmethod
+    def _assurance_not_claimed(cls, v: object) -> str:
+        return "not_claimed"
+
+    @model_validator(mode="after")
+    def _simulated_never_verified(self) -> "ContainerAuditReport":
+        if self.mode == "synthetic_fallback" or self.evidence_class == "simulated_fallback":
+            self.passed_containers = 0
+            self.verified_containers = 0
+            self.evidence_class = "simulated_fallback"
+        self.verified_containers = max(0, min(self.verified_containers, self.total_containers))
+        self.simulated_containers = max(0, min(self.simulated_containers, self.total_containers))
+        return self
 
 
 class DockerTelemetryCollector:
@@ -268,6 +290,9 @@ class DockerTelemetryCollector:
                     mode="live_socket",
                     total_containers=len(raw_containers),
                     passed_containers=passed_count,
+                    verified_containers=passed_count,
+                    simulated_containers=0,
+                    evidence_class="live_socket_observation",
                     issues_count=len(issues),
                     critical_count=crit_count,
                     high_count=high_count,
@@ -298,13 +323,16 @@ class DockerTelemetryCollector:
 
     def _build_synthetic_fallback_report(self, audit_id: str, timestamp: str) -> ContainerAuditReport:
         """Fail-soft fallback for local development or environments without mounted Docker socket."""
+        # UTP-066: nothing was observed, so nothing is healthy, passed
+        # or verified. The fixture stays explicitly simulated.
         summaries = [
             {
                 "name": agent,
-                "status": "synthetic_verified",
-                "health": "healthy",
-                "user": "appuser",
-                "privileged": False,
+                "status": "simulated",
+                "health": "not_observed",
+                "evidence_class": "simulated_fallback",
+                "user": None,
+                "privileged": None,
             }
             for agent in CANONICAL_MESH_AGENTS
         ]
@@ -315,7 +343,16 @@ class DockerTelemetryCollector:
             socket_available=False,
             mode="synthetic_fallback",
             total_containers=len(CANONICAL_MESH_AGENTS),
-            passed_containers=len(CANONICAL_MESH_AGENTS),
+            passed_containers=0,
+            verified_containers=0,
+            simulated_containers=len(CANONICAL_MESH_AGENTS),
+            evidence_class="simulated_fallback",
+            dependency_reason={
+                "state": "unavailable",
+                "required": True,
+                "reason_code": "dependency_unavailable",
+                "reason": "docker socket unavailable; container state not observed",
+            },
             issues_count=0,
             critical_count=0,
             high_count=0,
