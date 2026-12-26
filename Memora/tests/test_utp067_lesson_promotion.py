@@ -133,13 +133,14 @@ def test_m16_sweep_invalid_later_candidate_no_partial_promotion():
     assert scheduler.snapshot()["promotion_count"] == 0
 
 
-def test_m16_fullwidth_lesson_id_not_promoted():
+def test_m16_fullwidth_lesson_id_rejected():
+    import pytest
     from memora_upgrade.lesson_promotion import LessonPromotionScheduler
 
     scheduler = LessonPromotionScheduler()
-    result = scheduler.sweep([{"lesson_id": "ｌesson-1", "source_ids": ["src-1"],
-                               "eligible": True, "supported": True,
-                               "intended_scope": "team", "allowed_readers": ["reader-1"],
-                               "text": "lesson text"}])[0]
-    assert result["status"] == "not_promoted"
+    with pytest.raises(ValueError):
+        scheduler.sweep([{"lesson_id": "ｌesson-1", "source_ids": ["src-1"],
+                          "eligible": True, "supported": True,
+                          "intended_scope": "team", "allowed_readers": ["reader-1"],
+                          "text": "lesson text"}])
     assert scheduler.snapshot()["promotion_count"] == 0
