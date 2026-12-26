@@ -21,7 +21,7 @@ class NativeStream(unittest.IsolatedAsyncioTestCase):
         before=len(queue._subscribers)
         bridge=LiveKitDedicatedBridge(binding,room_generation=1,connect=lambda **_:None,
             make_vad=model.stream,close_stream=_close_input_energy_stream,
-            observe_final=lambda _:None,invalidate_final=lambda _:None)
+            observe_final=lambda _:None,invalidate_final=lambda _:None,revoke_authority=lambda:None,close_scope=lambda:None)
         try:
             bridge.start()
             await asyncio.sleep(.1)

@@ -20,7 +20,7 @@ class Lane:
 
 class Native(unittest.IsolatedAsyncioTestCase):
     async def test_onset_order_no_end_duplicate(self):
-        l=Lane();s=VADSource(l)
+        l=Lane();revoked=[];s=VADSource(l,on_start=lambda:revoked.append(True))
         await s.event(event(T.INFERENCE_DONE,100,b"\x01\0"*10))
         await s.event(event(T.START_OF_SPEECH,100,b"\x02\0"*20))
         await s.event(event(T.INFERENCE_DONE,100,b"\x02\0"*10))
@@ -33,6 +33,7 @@ class Native(unittest.IsolatedAsyncioTestCase):
         await s.event(event(T.INFERENCE_DONE,180,b"\x01\0"*10))
         await s.event(event(T.START_OF_SPEECH,150,b"\x01\0"*20))
         self.assertEqual(s.epoch,1)
+        self.assertEqual(revoked,[True])
         await s.close()
         self.assertTrue(l.closed)
 

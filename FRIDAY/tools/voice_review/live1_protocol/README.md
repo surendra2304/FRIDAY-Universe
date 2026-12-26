@@ -77,3 +77,14 @@ returns FFI subscribers to baseline. Run from this directory with the FRIDAY
 source directory on PYTHONPATH (for the existing cleanup helper).
 It is deliberately not wired to the production worker admission or watchdog:
 those integrations require verified privacy scope and account entitlement.
+
+Authority lifetime: each new local VAD-positive START synchronously clears
+the prior speech authority before awaiting a new final, even if the new
+speech times out. Revocation/track loss/reconnect/close also clears authority.
+The worker callback must clear current-call control and owner read state
+without granting identity or adding a fake SDK transcript event. The
+currently separate device-action SDK listener must remain disabled on
+dedicated rooms unless independently integrated with the verified capture
+contract and explicitly reviewed/approved. Invalidation callback failure
+must close the associated scoped worker session, not leave prior authority
+usable. These constraints are integration requirements, not deployed claims.

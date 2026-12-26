@@ -58,19 +58,19 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_interim_only_no_dispatch(self):
         l,s,c,_=self.make([event(interimInputTranscription={"text":"speculative"}),event(turnComplete=True)])
         self.assertFalse(await l.run(epoch=1,utterance=1,frames=frames()))
-        self.assertTrue(s.closed);self.assertEqual(c,[])
+        self.assertTrue(s.closed);self.assertEqual(c,[("invalidate",(1,1,1))])
 
     async def test_timeout_cancel_clean(self):
         l,s,c,_=self.make([],timeout=.05)
         self.assertFalse(await l.run(epoch=1,utterance=1,frames=frames()))
-        self.assertTrue(s.closed);self.assertFalse(c)
+        self.assertTrue(s.closed);self.assertEqual(c,[("invalidate",(1,1,1))])
 
     async def test_close_cancels_transport(self):
         l,s,c,_=self.make([],timeout=5)
         task=asyncio.create_task(l.run(epoch=1,utterance=1,frames=frames()))
         while not s.sent:await asyncio.sleep(0)
         await l.close()
-        self.assertTrue(task.cancelled());self.assertTrue(s.closed);self.assertFalse(c)
+        self.assertTrue(task.cancelled());self.assertTrue(s.closed);self.assertEqual(c,[("invalidate",(1,1,1))])
 
     async def test_stale_room_no_dispatch(self):
         l,s,c,current=self.make([event(inputTranscription={"text":"old"}),event(turnComplete=True)])
@@ -78,6 +78,6 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             yield bytes(3200)
             current[0]=False
         self.assertFalse(await l.run(epoch=1,utterance=1,frames=stale()))
-        self.assertTrue(s.closed);self.assertFalse(c)
+        self.assertTrue(s.closed);self.assertEqual(c,[("invalidate",(1,1,1))])
 
 if __name__=="__main__":unittest.main()

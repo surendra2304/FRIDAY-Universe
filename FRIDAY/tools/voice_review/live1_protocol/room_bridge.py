@@ -63,30 +63,55 @@ class LiveKitDedicatedBridge:
     wire this while ordinary realtime audio forwarding remains enabled.
     """
     def __init__(self,binding,*,room_generation,connect,make_vad,close_stream,
-                 observe_final,invalidate_final,stream_factory=rtc.AudioStream):
+                 observe_final,invalidate_final,revoke_authority,close_scope,stream_factory=rtc.AudioStream):
         self.binding=binding
         self.make_vad=make_vad
         self.close_stream=close_stream
         self.stream_factory=stream_factory
         self._task=None
         self._closed=False
+        self._revoke_authority=revoke_authority
+        self._close_scope=close_scope
+        self._authority_revoked=False
+        self.authority_clear_failed=False
+        def invalidate(key):
+            try:invalidate_final(key)
+            except Exception:
+                self._revoke()
+                self.authority_clear_failed=True
+                try:self._close_scope()
+                except Exception:pass
         self.lane=DedicatedLane(room_generation=room_generation,connect=connect,
             is_current=lambda key:self.binding.current(),
             observe_final=observe_final,
             # AgentSession.generate_reply(user_input=...) is the existing
             # genuine user text path, after the same final evidence hook.
             generate_reply=lambda text:self.binding.session.generate_reply(user_input=text),
-            invalidate_final=invalidate_final)
-        self.source=VADSource(self.lane)
+            invalidate_final=invalidate)
+        self.source=VADSource(self.lane,on_start=revoke_authority)
 
     def start(self):
         if self._task or self._closed or not self.binding.current():
             raise ValueError("dedicated voice admission unavailable")
         self._task=asyncio.create_task(self._run())
 
+    def _revoke(self):
+        self.binding.revoke()
+        if not self._authority_revoked:
+            self._authority_revoked=True
+            try:
+                self._revoke_authority()
+            except Exception:
+                # Dedicated binding is already irrevocably closed. Fail
+                # closed on stale authority by requesting scoped-session
+                # closure; still finish local resource cleanup.
+                self.authority_clear_failed=True
+                try:self._close_scope()
+                except Exception:pass
+
     async def close(self):
         self._closed=True
-        self.binding.revoke()
+        self._revoke()
         task=self._task
         if task and task is not asyncio.current_task():
             task.cancel()
@@ -119,7 +144,7 @@ class LiveKitDedicatedBridge:
             # resources. Track ending is not a local VAD speech end.
             await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
         finally:
-            self.binding.revoke()
+            self._revoke()
             for task in tasks:
                 task.cancel()
             if tasks:

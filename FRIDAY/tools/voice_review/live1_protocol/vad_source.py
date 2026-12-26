@@ -11,8 +11,9 @@ from livekit.agents.vad import VADEventType
 _STOP=object()
 
 class VADSource:
-    def __init__(self,lane,*,max_queue_chunks=128):
+    def __init__(self,lane,*,on_start=lambda:None,max_queue_chunks=128):
         self.lane=lane
+        self.on_start=on_start
         self.max_queue_chunks=max_queue_chunks
         self.task=None
         self.queue=None
@@ -55,6 +56,9 @@ class VADSource:
         if ev.type==VADEventType.START_OF_SPEECH:
             if index<=self.last or index<self.observed:return
             # New turn invalidates outstanding one; never replays its audio.
+            # Immediately revoke previous final authority before cancelling
+            # or starting a new recognition task.
+            self.on_start()
             await self._retire()
             self.observed=self.last=self.start=index
             self.epoch+=1

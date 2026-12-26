@@ -33,7 +33,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_stream_cancel_native_cleanup_callback(self):
         args,_,_=self.fixtures()
         b=RoomBinding(*args,authorize=lambda **_:True)
-        closed=[];started=asyncio.Event();block=asyncio.Event()
+        closed=[];revoked=[];started=asyncio.Event();block=asyncio.Event()
         class Stream:
             def __init__(self,track,**kwargs):
                 self.kwargs=kwargs
@@ -51,9 +51,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             closed.append("stream")
         bridge=LiveKitDedicatedBridge(b,room_generation=1,connect=lambda **_:None,
             make_vad=VAD,close_stream=cleanup,observe_final=lambda _:None,
-            invalidate_final=lambda _:None,stream_factory=Stream)
+            invalidate_final=lambda _:None,revoke_authority=lambda:revoked.append(True),close_scope=lambda:None,stream_factory=Stream)
         bridge.start();await started.wait();await bridge.close()
         self.assertEqual(closed,["vad","stream"])
+        self.assertEqual(revoked,[True])
         self.assertFalse(b.current())
     async def test_idle_admission_revocation_closes_without_audio(self):
         args,_,peer=self.fixtures()
@@ -72,11 +73,24 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         async def cleanup(_):closed.append("stream")
         bridge=LiveKitDedicatedBridge(b,room_generation=1,connect=lambda **_:None,
             make_vad=VAD,close_stream=cleanup,observe_final=lambda _:None,
-            invalidate_final=lambda _:None,stream_factory=Stream)
+            invalidate_final=lambda _:None,revoke_authority=lambda:None,close_scope=lambda:None,stream_factory=Stream)
         bridge.start();await started.wait()
         peer.metadata="changed"
         await asyncio.wait_for(bridge._task,timeout=1)
         self.assertEqual(closed,["vad","stream"])
         self.assertFalse(b.current())
         await bridge.close()
+    async def test_authority_clear_failure_requests_scoped_close(self):
+        args,_,_=self.fixtures()
+        binding=RoomBinding(*args,authorize=lambda **_:True)
+        requests=[]
+        def fail():raise RuntimeError("fixture")
+        bridge=LiveKitDedicatedBridge(binding,room_generation=1,connect=lambda **_:None,
+            make_vad=lambda:None,close_stream=lambda _:None,observe_final=lambda _:None,
+            invalidate_final=lambda _:None,revoke_authority=fail,
+            close_scope=lambda:requests.append(True))
+        await bridge.close()
+        self.assertFalse(binding.current())
+        self.assertTrue(bridge.authority_clear_failed)
+        self.assertEqual(requests,[True])
 if __name__=="__main__":unittest.main()

@@ -61,7 +61,7 @@ class DedicatedLane:
             raise DedicatedTurnError("lane unavailable")
         key=self._dispatch.begin(epoch=epoch,utterance=utterance)
         self._active=asyncio.current_task()
-        observed=False
+        served=False
         try:
             if not self._is_current(key):
                 return False
@@ -75,21 +75,20 @@ class DedicatedLane:
             # Both callbacks are synchronous, binding the exact same current
             # room/session before requesting generation. No typed or recovery
             # prompts may invoke observe_final.
-            observed=True
             self._observe(final)
             self._reply(final.text)
+            served=True
             return True
         except asyncio.CancelledError:
-            if observed:
-                self._invalidate(key)
             raise
         except Exception:
-            if observed:
-                self._invalidate(key)
             # Provider exceptions may carry content; do not log or propagate.
             return False
         finally:
-            self._active=None
+            try:
+                if not served:self._invalidate(key)
+            finally:
+                self._active=None
 
     async def _recognize(self,key,frames):
         gate=StrictTurn(room_generation=key[0],epoch=key[1],utterance=key[2])
