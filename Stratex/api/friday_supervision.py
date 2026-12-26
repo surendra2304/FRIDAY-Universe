@@ -841,6 +841,20 @@ def get_supervision_status():
     }), 200
 
 
+@friday_supervision_bp.route("/v1/friday/supervision/demo-snapshot", methods=["GET"])
+@require_api_scope(scope=SCOPE_FRIDAY, is_control=False)
+def get_demo_snapshot():
+    """Owner-authorized read of attested local demo evidence; no task dispatch."""
+    from api.demo_snapshot import DemoSnapshotUnavailable, read_demo_snapshot
+
+    headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+    try:
+        data = read_demo_snapshot()
+    except DemoSnapshotUnavailable as exc:
+        return jsonify({"status": "UNAVAILABLE", "reason": str(exc), "data": None}), 503, headers
+    return jsonify({"status": "SUCCESS", "data": data}), 200, headers
+
+
 # ==============================================================================
 # EMERGENCY PANIC & KILL SWITCH ENDPOINTS
 # ==============================================================================

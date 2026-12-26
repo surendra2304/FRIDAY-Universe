@@ -910,6 +910,7 @@ jobs:
             tests/test_exp001_slice2_decl0044_book.py \
             tests/test_fwd003_forward_test_lane.py \
             tests/test_snapshot_fill_ledger.py \
+            tests/test_demo_snapshot_read.py \
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
             tests/test_measurement_phase2.py \

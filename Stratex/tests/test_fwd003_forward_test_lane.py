@@ -810,8 +810,8 @@ def test_rd3_additions_do_not_expand_the_executable_lane():
         if entry.get("status") == "FORWARD_TEST"
         and entry.get("forward_protocol") is True
     }
-    # The RD-003 documentary additions remain excluded. The lane's
-    # executable set has since grown by deliberate, separately-tasked
+    # The RD-003 documentary additions remain excluded. The registered
+    # protocol set has since grown by deliberate, separately-tasked
     # admissions only: TASK-STR-FWD-018's wave-1 bracket variants
     # (the eight bracket keys below), TASK-STR-FWD-021's 21 RD-014
     # overlay entries (execution_mode "overlay", executed by the
@@ -937,6 +937,10 @@ def test_rd3_additions_do_not_expand_the_executable_lane():
         "tsmom2_dual_crypto_1d",
         "shock_breakout_1wk",
         "zscore_reversion",
+        # Registered FORWARD_TEST sleeves, not evidence of actual execution.
+        # v4.3 remains disabled; v4.5 is separately gated to demo venues.
+        "sleeve_v43",
+        "sleeve_v45",
     } | overlay
 
 
@@ -1080,6 +1084,10 @@ def test_non_tradable_lane_registrations_are_nulled_not_counted():
         "tsmom2_dual_crypto_1d",
         "shock_breakout_1wk",
         "zscore_reversion",
+        # Registered FORWARD_TEST sleeves, not evidence of actual execution.
+        # v4.3 remains disabled; v4.5 is separately gated to demo venues.
+        "sleeve_v43",
+        "sleeve_v45",
     } | overlay
     for key in non_tradable:
         entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
@@ -1193,6 +1201,17 @@ def test_non_tradable_lane_registrations_are_nulled_not_counted():
         assert entry["runtime_priors_nulled"] is False, key
         assert entry["oos_win_rate_prior"] is not None, key
         assert entry["expected_net_edge_bps"] is not None, key
+
+    # Sleeves have no published runtime bracket priors; registration
+    # must not manufacture a prior or imply promotion to VALIDATED.
+    for key in ("sleeve_v43", "sleeve_v45"):
+        entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
+        assert entry["forward_protocol"] is True
+        assert entry["validated_assets"] == []
+        assert entry["oos_win_rate_prior"] is None
+        assert entry["expected_net_edge_bps"] is None
+    assert cs.PRODUCTION_STRATEGY_REGISTRY["sleeve_v43"]["sleeve_capital_pct"] is None
+    assert cs.PRODUCTION_STRATEGY_REGISTRY["sleeve_v45"]["execution_mode"] == "sleeve"
 
 
 def test_tsmom2_cost_fragile_recorded():
