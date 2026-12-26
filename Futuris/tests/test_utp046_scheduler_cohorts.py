@@ -134,3 +134,13 @@ def test_m16_chron_beyond_eight_digit_groups():
         receipts=[WindowReceipt(b, ("f2",)), WindowReceipt(a, ("f1",))],
         outcomes={"f1": 1.0, "f2": 2.0}, scored_forecast_ids={"f1"})
     assert report["scoring_persistence"]["cohort_window_id"] == a
+
+
+def test_m16_padded_window_id_rejected():
+    import pytest
+    from futuris.services.scheduler_verification import verify_scheduler_and_scoring
+
+    with pytest.raises(ValueError):
+        verify_scheduler_and_scoring(
+            expected_window_ids=[" window-1"], receipts=[], outcomes={},
+            scored_forecast_ids=set())
