@@ -11,10 +11,17 @@ import logging
 import re
 import time
 
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
+try:
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+except ImportError:  # fail closed cleanly without Google dependencies
+    Credentials = None
+    build = None
 
-from app.config import get_settings
+try:
+    from app.config import get_settings
+except ImportError:  # fail closed cleanly without app dependencies
+    get_settings = None
 
 log = logging.getLogger("vyralx.watcher")
 _CHANNEL_ID = re.compile(r"UC[A-Za-z0-9_-]{22}\Z")
@@ -27,9 +34,12 @@ def check_channel_ready() -> bool:
     channel lists are unavailable/false, not evidence of channel readiness.
     No upload, metadata mutation or new permission request is a fallback.
     """
-    settings = get_settings()
-    token_file = settings.data_dir / "credentials" / "token.json"
+    if Credentials is None or build is None or get_settings is None:
+        log.warning("Channel readiness unavailable (missing dependency)")
+        return False
     try:
+        settings = get_settings()
+        token_file = settings.data_dir / "credentials" / "token.json"
         if not token_file.is_file() or token_file.stat().st_size > 65_536:
             return False
         with token_file.open(encoding="utf-8") as f:

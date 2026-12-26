@@ -426,3 +426,17 @@ def test_channel_watcher_leaves_durable_publish_states_unchanged(monkeypatch):
                 if job is not None:
                     db.delete(job)
             db.commit()
+
+
+def test_x12_channel_watcher_fails_closed_without_google_dependencies(
+        monkeypatch):
+    # Regression (PR #4956 NEEDS): top-level google.oauth2/
+    # googleapiclient imports tracebacked without dependencies
+    # instead of failing closed cleanly. Names stay monkeypatchable.
+    from app.services import channel_watcher as watcher
+
+    monkeypatch.setattr(watcher, "Credentials", None)
+    monkeypatch.setattr(watcher, "build", None)
+    assert watcher.check_channel_ready() is False
+    assert watcher.flush_pending_uploads()["status"] == "held"
+    assert watcher.watch_and_publish_loop(15, max_checks=1) is False
