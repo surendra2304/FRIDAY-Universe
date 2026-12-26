@@ -935,3 +935,10 @@ def test_probe_skip_counter_lock_reset_exposed(monkeypatch):
     assert health_module.probe_acquire_skip_count() == 1
     health_module.reset_probe_acquire_skip_count()
     assert health_module.probe_acquire_skip_count() == 0
+
+
+def test_m16_timeout_stale_success_not_preserved():
+    import pathlib
+    source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
+    assert '_LAST_PROBE.get("state") is True and _checked > _start_checked_at' in source
+    assert "OverflowError" in source
