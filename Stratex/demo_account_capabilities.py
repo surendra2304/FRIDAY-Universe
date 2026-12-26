@@ -25,7 +25,7 @@ def build_demo_account_capabilities(payload, *, config, base_url, environment):
     observed=payload.observed_at
     if not isinstance(observed,datetime) or observed.tzinfo is None or observed.utcoffset() is None:
         return None
-    structure=describe_account_scope(payload)
+    structure=describe_account_scope(dict(payload))
     wallet=equity=positions=None
     if structure["currency_schema"]=="USDT_SINGLE_ASSET_WALLET_SCHEMA":
         try:
