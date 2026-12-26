@@ -75,7 +75,9 @@ def test_contract_ok_path() -> None:
 
 def test_api_requests_feed_measured_friday_metrics() -> None:
     """Real API traffic records FRIDAY health without counting metric scrapes."""
-    before = universe_metrics_engine._agents["FRIDAY"].request_count
+    # FRIDAY is lazily registered by its first measured /api/ request.
+    previous = universe_metrics_engine._agents.get("FRIDAY")
+    before = previous.request_count if previous is not None else 0
     client = _client()
 
     response = client.get("/api/v1/health/universe")
@@ -192,7 +194,8 @@ def test_environment_invalid_degrades_both_probes() -> None:
 def test_peer_mesh_unknown_does_not_degrade() -> None:
     """peer_mesh is optional (§2.4): unknown never changes top-level status."""
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"UNVERIFIED": 2}}
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"UNVERIFIED": 2}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
         resp = _client().get("/health")

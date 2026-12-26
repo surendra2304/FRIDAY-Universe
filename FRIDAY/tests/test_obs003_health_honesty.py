@@ -77,7 +77,8 @@ def test_health_status_healthy_when_report_healthy() -> None:
 
 def test_peers_mesh_connected_only_with_completed_outcome() -> None:
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"COMPLETED": 3}}
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"COMPLETED": 3}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
         assert _peers_mesh_state() == "connected"
@@ -85,7 +86,8 @@ def test_peers_mesh_connected_only_with_completed_outcome() -> None:
 
 def test_peers_mesh_configured_but_unverified_without_outcomes() -> None:
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"UNVERIFIED": 2}}
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"UNVERIFIED": 2}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
         assert _peers_mesh_state() == "configured_unverified"
@@ -96,3 +98,52 @@ def test_peers_mesh_unavailable_when_mesh_uninspectable() -> None:
         "friday.api.server.get_mesh", side_effect=RuntimeError("mesh down")
     ):
         assert _peers_mesh_state() == "unavailable"
+
+
+def test_contract_harness_completion_does_not_claim_live_connections() -> None:
+    mesh = _MeshStub(
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "ContractTransport", "state_counts": {"COMPLETED": 12}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        assert _peers_mesh_state() == "configured_unverified"
+
+
+def test_missing_peer_urls_or_transport_cannot_claim_config_verified() -> None:
+    for payload in (
+        {"peers": [{"name": "inference", "base_url": ""}], "transport": "HttpTransport"},
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}]},
+        {"peers": [], "transport": "HttpTransport", "state_counts": {"COMPLETED": 3}},
+    ):
+        with patch("friday.api.server.get_mesh", return_value=_MeshStub(payload)):
+            assert _peers_mesh_state() == "unavailable"
+
+
+def test_health_peer_mesh_config_only_is_unknown_not_healthy() -> None:
+    client = TestClient(app, raise_server_exceptions=False)
+    mesh = _MeshStub(
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"PENDING": 4, "UNVERIFIED": 1}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        resp = client.get("/health")
+    data = resp.json()
+    assert resp.status_code == 200  # peer mesh is optional in the health contract
+    assert data["peers_mesh"] == "configured_unverified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
+    assert data["capabilities"]["peer_mesh"]["detail"] == "CONFIG_UNVERIFIED"
+
+
+def test_health_peer_mesh_completed_receipt_evidence_is_explicitly_historical() -> None:
+    client = TestClient(app, raise_server_exceptions=False)
+    mesh = _MeshStub(
+        {"peers": [{"name": "inference", "base_url": "http://inference:8000"}],
+         "transport": "HttpTransport", "state_counts": {"COMPLETED": 1, "ERROR": 3}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        resp = client.get("/health")
+    data = resp.json()
+    assert data["peers_mesh"] == "connected"
+    entry = data["capabilities"]["peer_mesh"]
+    assert entry["state"] == "ok"
+    assert "current fleet reachability not probed" in entry["evidence"]

@@ -11,6 +11,8 @@ import {
   clearControlSession,
   clearStoredControlKey,
   controlAuthHeaders,
+  ownerReadAuthHeaders,
+  OWNER_READ_SESSION_HEADER,
   getControlSession,
   hasStoredControlKey,
   isControlAuthError,
@@ -216,4 +218,42 @@ const mintOk = () => ({
   }
 }
 
+// Dedicated evidence capability is short-lived, held only in module memory,
+// and reminted after its own earlier expiry even while control remains valid.
+{
+  const storage = memoryStorage({ [CONTROL_KEY_STORAGE]: "owner-key" });
+  setControlSessionStorage(storage);
+  clearControlSession();
+  let now = NOW;
+  let mints = 0;
+  const { fetchImpl, calls } = mockFetch(() => {
+    mints++;
+    const expiry = Math.floor(now / 1000) + 300;
+    return { ...mintOk(), body: {
+      ...mintOk().body,
+      expires_at: new Date(now + 1_200_000).toISOString(),
+      owner_read_token: `for1.${expiry}.${"1".repeat(32)}.${"a".repeat(64)}`,
+      owner_read_expires_at: new Date(expiry * 1000).toISOString(),
+    }};
+  });
+  const options = { fetchImpl, now: () => now };
+  try {
+    const first = await ownerReadAuthHeaders(options);
+    assert.ok(first[OWNER_READ_SESSION_HEADER]);
+    assert.equal((await controlAuthHeaders(options))[OWNER_READ_SESSION_HEADER], undefined);
+    assert.equal(mints, 1);
+    assert.deepEqual([...storage.keys()], [CONTROL_KEY_STORAGE]);
+    now += 290_000;
+    const next = await ownerReadAuthHeaders(options);
+    assert.equal(mints, 2);
+    assert.notEqual(next[OWNER_READ_SESSION_HEADER], first[OWNER_READ_SESSION_HEADER]);
+    clearStoredControlKey();
+    assert.deepEqual(await ownerReadAuthHeaders(options), {});
+    assert.equal(calls.length, 2);
+    assert.throws(() => parseControlSession({ ...mintOk().body, owner_read_token: "bad-proof", owner_read_expires_at: "bad" }, NOW), (e: unknown) => isControlAuthError(e));
+  } finally {
+    clearControlSession();
+    setControlSessionStorage(null);
+  }
+}
 console.log("controlSession.test.ts: all expectations passed");

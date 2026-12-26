@@ -1782,12 +1782,22 @@
   var ws = null;
   var wsRetry = null;
 
+  var privateActivityConnecting = false;
   function connectActivity() {
-    if (ws && ws.readyState <= 1) return;
-    ensureToken().then(function () {
-      var proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      var url = proto + "//" + window.location.host + BASE + "/api/ws/activity?token=" + encodeURIComponent(token);
-      ws = new WebSocket(url);
+    if (privateActivityConnecting || (ws && ws.readyState <= 1)) return;
+    var key;
+    try { key = localStorage.getItem("friday_prime_key"); } catch (e) {}
+    if (!key) { $("activityState").textContent = "owner key required"; return; }
+    privateActivityConnecting = true;
+    fetch("/api/private/activity-session", {
+      headers: { "X-FRIDAY-API-Key": key, "X-FRIDAY-Activity-Origin": location.origin },
+      cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error"
+    }).then(function (r) {
+      if (!r.ok) throw new Error("private activity unavailable");
+      return r.json();
+    }).then(function (session) {
+      var url = location.origin.replace(/^http/, "ws") + "/api/ws/activity";
+      ws = new WebSocket(url, ["friday-private-activity", session.token]);
       ws.onopen = function () { $("activityState").textContent = "live"; };
       ws.onmessage = function (ev) {
         var data;
@@ -1802,10 +1812,10 @@
         $("activityState").textContent = "reconnecting";
         ws = null;
         clearTimeout(wsRetry);
-        wsRetry = setTimeout(connectActivity, 2500);
+        if (Date.now() / 1000 >= session.expires_at - 1) wsRetry = setTimeout(connectActivity, 2500);
       };
       ws.onerror = function () { try { ws.close(); } catch (e) {} };
-    }).catch(function () { $("activityState").textContent = "offline"; });
+    }).catch(function () { $("activityState").textContent = "offline"; }).finally(function () { privateActivityConnecting = false; });
   }
 
   /* ----------------------------------------------------------------- laptop */

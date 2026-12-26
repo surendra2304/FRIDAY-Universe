@@ -128,6 +128,7 @@ class AutonomousRepairLoop:
 
     def __init__(self, config: LoopConfig | None = None) -> None:
         self._config = config or LoopConfig.from_env()
+        self._pass_task: asyncio.Task | None = None
         self._state: dict[str, Any] = {
             "running": False,
             "enabled": self._config.enabled,
@@ -223,8 +224,64 @@ class AutonomousRepairLoop:
             ),
         )
 
+    def _get_or_start_pass(self) -> tuple[asyncio.Task, bool]:
+        # Coalesce manual and scheduled calls on the server event loop. The
+        # actual repair trigger still stops at the owner decision gate.
+        if self._pass_task is not None and not self._pass_task.done():
+            return self._pass_task, False
+        self._state["last_started_at"] = datetime.now(timezone.utc).isoformat()
+        self._pass_task = asyncio.create_task(self._run_pass(), name="friday-repair-review-pass")
+        return self._pass_task, True
+
+    def request_review_pass(self) -> dict[str, Any]:
+        """Stage the configured review-only pass, never approve/apply."""
+        gaps = self._config.missing()
+        if gaps:
+            return {"status": "NOT_CONFIGURED", "missing": gaps}
+        task, started = self._get_or_start_pass()
+        if not started:
+            last = self._state.get("manual_request") or {}
+            return {"status": "ALREADY_RUNNING", "request_id": last.get("request_id") if last.get("status") == "QUEUED" else None}
+        import uuid
+
+        request_id = "repair_review_" + uuid.uuid4().hex
+        queued = {"status": "QUEUED", "request_id": request_id}
+        self._state["manual_request"] = queued
+
+        def finished(done: asyncio.Task) -> None:
+            try:
+                result = done.result()
+                outcome = str(result.get("status") or "UNKNOWN")
+            except asyncio.CancelledError:
+                outcome = "CANCELLED"
+            except Exception:
+                outcome = "ERROR"
+            current = self._state.get("manual_request") or {}
+            if current.get("request_id") == request_id:
+                # A finished pass is not approved/applied and may have found
+                # nothing or reached no verdict. Preserve those distinctions.
+                final = {"status": "REVIEW_PASS_FINISHED", "outcome": outcome, "request_id": request_id}
+                if outcome == "COMPLETED":
+                    final.update({k: result.get(k) for k in ("specs", "unfinished", "waiting_on_owner")})
+                self._state["manual_request"] = final
+
+        task.add_done_callback(finished)
+        return dict(queued)
+
     async def run_once(self) -> dict[str, Any]:
-        """One pass. The returned status is what the caller is entitled to believe."""
+        """One coalesced pass; await its actual outcome, not enqueue success."""
+        task, _ = self._get_or_start_pass()
+        return await asyncio.shield(task)
+
+    async def cancel_active_pass(self) -> None:
+        """Stop an unfinished proposal/review pass during service shutdown."""
+        task = self._pass_task
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def _run_pass(self) -> dict[str, Any]:
+        """Run the existing gated proposal/review loop once."""
         gaps = self._config.missing()
         if gaps:
             result = {
@@ -242,7 +299,10 @@ class AutonomousRepairLoop:
                     "detail": f"The watchlist could not be read: {exc}",
                 }
             else:
-                result = await self._drive(specs)
+                if not specs:
+                    result = {"status": "NOT_CONFIGURED", "detail": "The configured watchlist contains no specs; nothing was checked."}
+                else:
+                    result = await self._drive(specs)
 
         self._state.update(result)
         self._state["last_completed_at"] = datetime.now(timezone.utc).isoformat()

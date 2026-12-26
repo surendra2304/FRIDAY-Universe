@@ -140,9 +140,9 @@ export function EditorialSheet() {
                   {featured.name} is {featured.status === "online" ? "awake and answering" : "quiet"} at the
                   time of this edition
                   {featuredLive?.in_flight
-                    ? `, and is at work right now: ${oneLine(featuredLive.in_flight.description, 120)}`
+                    ? `, and is at work right now: ${(oneLine(featuredLive.in_flight.description, 120) || "Private task details")}`
                     : featuredLive?.last_outcome
-                      ? `; its last recorded work was ${oneLine(featuredLive.last_outcome.description, 120)}`
+                      ? `; its last recorded work was ${(oneLine(featuredLive.last_outcome.description, 120) || "Private task details")}`
                       : ""}
                   .
                 </p>
@@ -189,7 +189,7 @@ export function EditorialSheet() {
                         <dt>Current task</dt>
                         <dd>
                           {spotlightLive?.in_flight
-                            ? oneLine(spotlightLive.in_flight.description, 90)
+                            ? (oneLine(spotlightLive.in_flight.description, 90) || "Private task details")
                             : "Nothing in flight"}
                         </dd>
                       </div>

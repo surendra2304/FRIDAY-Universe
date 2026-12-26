@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import ShinyText from "../reactbits/ShinyText";
 import { ControlGate } from "../ControlGate";
 import { CHAT_CEILING_MS, clockTime, fetchHistory, sendChat } from "@/lib/wire";
+import { createChatAttemptController, type AttemptResult } from "@/lib/chatAttempt";
 import { hasStoredControlKey, isControlAuthError, startControlSessionRefresh } from "@/lib/controlSession";
 import type { LiveTurn } from "../VoiceCall";
 
@@ -49,8 +50,14 @@ export function Conversation({
 }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [restored, setRestored] = useState(false);
+  const [historyAccess, setHistoryAccess] = useState<"locked" | "rejected" | "unavailable" | "ready">("ready");
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waitSeconds, setWaitSeconds] = useState(0);
+  const startedAt = useRef(0);
+  const sentSinceMount = useRef(false);
+  const [attempts] = useState(() => createChatAttemptController(sendChat));
   /* TASK-FRD-038: the paste-once key gate, raised when a chat call
      answers 401 — "required" when this browser holds no key,
      "rejected" when the stored key was refused. */
@@ -65,31 +72,50 @@ export function Conversation({
     if (hasStoredControlKey()) void startControlSessionRefresh();
   }, []);
 
-  /* Restore the durable thread once, on mount. */
+  /* Restore private durable history only after explicit owner authentication. */
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const entries = await fetchHistory(RESTORE_LIMIT);
-        if (cancelled || entries.length === 0) return;
+        if (cancelled) return;
+        setHistoryAccess("ready");
+        if (entries.length === 0) return;
         const restoredBubbles: Bubble[] = [];
         for (const entry of [...entries].reverse()) {
           const at = new Date(entry.timestamp).getTime() || Date.now();
           if (entry.user_input) restoredBubbles.push({ id: nextId(), role: "owner", text: entry.user_input, at });
           if (entry.friday_reply) restoredBubbles.push({ id: nextId(), role: "friday", text: entry.friday_reply, at });
         }
-        if (!cancelled && restoredBubbles.length > 0) {
+        // A late restore must never replace an in-flight or freshly completed local exchange.
+        if (!cancelled && !sentSinceMount.current && restoredBubbles.length > 0) {
           setBubbles(restoredBubbles.slice(-MAX_BUBBLES));
           setRestored(true);
         }
-      } catch {
-        /* history unreachable → a fresh thread, not an error wall */
+      } catch (error) {
+        if (cancelled) return;
+        if (isControlAuthError(error)) {
+          setHistoryAccess(error.code === "control-key-rejected" ? "rejected" : "locked");
+        } else {
+          setHistoryAccess("unavailable");
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [restoreAttempt]);
+
+  /* Unmount only cancels the local wait, never claims to cancel server work. */
+  useEffect(() => () => attempts.stop(false), [attempts]);
+
+  useEffect(() => {
+    if (!busy) return;
+    const update = () => setWaitSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   /* Keep the newest words in view. */
   useEffect(() => {
@@ -108,54 +134,60 @@ export function Conversation({
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [draft, textareaRef]);
 
-  const send = useCallback(async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setDraft("");
-    setBusy(true);
-    onBusyChange?.(true);
-    const ownerBubble: Bubble = { id: nextId(), role: "owner", text, at: Date.now() };
-    setBubbles((current) => [...current, ownerBubble].slice(-MAX_BUBBLES));
-    try {
-      const reply = await sendChat(text);
-      const answer = typeof reply?.reply === "string" && reply.reply.trim() ? reply.reply : "…";
-      const fridayBubble: Bubble = { id: nextId(), role: "friday", text: answer, at: Date.now() };
-      setBubbles((current) => [...current, fridayBubble].slice(-MAX_BUBBLES));
-    } catch (error) {
-      const timedOut = error instanceof DOMException && error.name === "AbortError";
-      const reason = error instanceof Error ? error.message : "unknown";
-      /* TASK-FRD-038: a 401 is not a lost link — it is the key gate.
-         Raise the paste-once prompt instead of a generic failure. */
-      if (isControlAuthError(error)) {
-        const rejected = error.code === "control-key-rejected";
-        setGateReason(rejected ? "rejected" : "required");
-        const errorBubble: Bubble = {
-          id: nextId(),
-          role: "friday",
-          error: true,
-          at: Date.now(),
-          text: rejected
-            ? "That key was rejected, so I can't answer from this browser yet. Paste the current key below."
-            : "I need the owner key in this browser before I can answer. Paste it once below.",
-        };
-        setBubbles((current) => [...current, errorBubble].slice(-MAX_BUBBLES));
+  const appendError = useCallback((text: string) => {
+    setBubbles(current => [...current, { id: nextId(), role: "friday" as const, text, at: Date.now(), error: true }].slice(-MAX_BUBBLES));
+  }, []);
+
+  const settle = useCallback((result: AttemptResult) => {
+    setBusy(false);
+    setWaitSeconds(0);
+    onBusyChange?.(false);
+    if (result.kind === "stopped") {
+      appendError("Stopped waiting here. FRIDAY may still be executing that request; its outcome is unknown. Check the task status or conversation history before sending it again.");
+      return;
+    }
+    if (result.kind === "reply") {
+      const answer = typeof result.reply?.reply === "string" && result.reply.reply.trim() ? result.reply.reply : null;
+      if (!answer) {
+        appendError("FRIDAY returned no usable reply. The request outcome is unconfirmed; check its status before retrying.");
         return;
       }
-      const errorBubble: Bubble = {
-        id: nextId(),
-        role: "friday",
-        error: true,
-        at: Date.now(),
-        text: timedOut
-          ? `No answer inside ${Math.round(CHAT_CEILING_MS / 1000)} seconds. FRIDAY may still finish it in the background — if it does, the reply lands in this thread's history.`
-          : `That didn't get through (${reason}). Nothing was passed on — send it again when you're ready.`,
-      };
-      setBubbles((current) => [...current, errorBubble].slice(-MAX_BUBBLES));
-    } finally {
-      setBusy(false);
-      onBusyChange?.(false);
+      setBubbles(current => [...current, { id: nextId(), role: "friday" as const, text: answer, at: Date.now() }].slice(-MAX_BUBBLES));
+      return;
     }
-  }, [draft, busy, onBusyChange]);
+    if (isControlAuthError(result.error)) {
+      // Authentication failure is explicit; restore the rejected text only
+      // if the user hasn’t already typed a newer draft.
+      setDraft(current => current.trim() ? current : result.text);
+      if (result.error.code === "control-unavailable") {
+        appendError("The owner session is unavailable. Your rejected message remains in the composer if it was empty. Reconnect before sending it.");
+        return;
+      }
+      const rejected = result.error.code === "control-key-rejected";
+      setGateReason(rejected ? "rejected" : "required");
+      appendError(rejected
+        ? "The owner key was rejected. Connect the current key, then send the message when ready."
+        : "An owner key is required. Connect it below, then send the message when ready.");
+      return;
+    }
+    const timedOut = result.error instanceof DOMException && result.error.name === "AbortError";
+    appendError(timedOut
+      ? `No confirmed reply within ${Math.round(CHAT_CEILING_MS / 1000)} seconds. FRIDAY may still be working; check the task or history before retrying.`
+      : "The connection ended before a confirmed reply. FRIDAY may have received the request; its outcome is unknown. Check its status before retrying.");
+  }, [appendError, onBusyChange]);
+
+  const send = useCallback(() => {
+    const text = draft.trim();
+    attempts.start(text, () => {
+      sentSinceMount.current = true;
+      startedAt.current = Date.now();
+      setDraft(current => current.trim() === text ? "" : current);
+      setWaitSeconds(0);
+      setBusy(true);
+      onBusyChange?.(true);
+      setBubbles(current => [...current, { id: nextId(), role: "owner" as const, text, at: Date.now() }].slice(-MAX_BUBBLES));
+    }, settle);
+  }, [draft, attempts, onBusyChange, settle]);
 
   return (
     <section className="stream-wrap" aria-label="Conversation">
@@ -183,12 +215,22 @@ export function Conversation({
         ))}
         {busy && (
           <p className="stream-working" aria-live="polite">
-            <ShinyText text="FRIDAY is on it…" speed={2.4} />
+            <ShinyText text={waitSeconds >= 30 ? "Still waiting for a confirmed reply…" : "FRIDAY is on it…"} speed={2.4} />
+            <span className="stream-wait-time"> {waitSeconds}s</span>
           </p>
         )}
       </div>
 
-      {gateReason && <ControlGate reason={gateReason} onConnected={() => setGateReason(null)} />}
+      {historyAccess !== "ready" && !gateReason && (
+        <div className="stream-divider" role="status">
+          {historyAccess === "unavailable" ? "Saved history is unavailable." : "Saved history is private."}{" "}
+          <button type="button" className="control-gate-button"
+            onClick={() => historyAccess === "unavailable" ? setRestoreAttempt((x) => x + 1) : setGateReason(historyAccess === "rejected" ? "rejected" : "required")}>
+            {historyAccess === "unavailable" ? "Retry history" : "Unlock history"}
+          </button>
+        </div>
+      )}
+      {gateReason && <ControlGate reason={gateReason} onConnected={() => { setGateReason(null); setRestoreAttempt((x) => x + 1); }} />}
 
       <form
         className="composer"
@@ -204,7 +246,7 @@ export function Conversation({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void send();
             }
@@ -212,9 +254,15 @@ export function Conversation({
           placeholder="Write it instead…"
           aria-label="Write a message to FRIDAY"
         />
-        <button type="submit" className="composer-send" disabled={busy || draft.trim().length === 0} aria-label="Send message">
-          <ArrowUp size={18} aria-hidden="true" />
-        </button>
+        {busy ? (
+          <button key="stop-waiting" type="button" className="composer-stop" onClick={(event) => { event.preventDefault(); attempts.stop(); }} aria-label="Stop waiting for reply" title="Stop waiting here (server work may continue)">
+            <Square size={14} aria-hidden="true" /> Stop waiting
+          </button>
+        ) : (
+          <button key="send-message" type="submit" className="composer-send" disabled={draft.trim().length === 0} aria-label="Send message">
+            <ArrowUp size={18} aria-hidden="true" />
+          </button>
+        )}
       </form>
     </section>
   );

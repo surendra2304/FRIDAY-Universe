@@ -1,0 +1,52 @@
+[Unit]
+Description=Isolated sealed Stratex stored aggregate sender (read-only)
+After=network-online.target Stratex-Daemon.service
+Wants=network-online.target
+# No Requires/PartOf/BindsTo on the trading daemon. No restart or signal.
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+WorkingDirectory=/opt/stratex-sealed-aggregate
+ExecStart=/usr/bin/python3 -E -s -B /opt/stratex-sealed-aggregate/publisher.py
+OpenFile=/opt/friday_universe/Stratex/state/daemon_heartbeat.json:heartbeat:read-only
+LoadCredential=signer.pem:/etc/stratex-sealed-aggregate/signer.pem
+Environment=STRATEX_SEALED_AGGREGATE_ENABLED=0
+EnvironmentFile=/etc/stratex-sealed-aggregate/public.conf
+UnsetEnvironment=FRIDAY_API_KEY STRATEX_API_KEY API_KEY_FRIDAY BOT_API_KEY API_KEY_CONTROL API_KEY_READONLY HTTP_PROXY HTTPS_PROXY ALL_PROXY SSL_CERT_FILE SSL_CERT_DIR PYTHONPATH
+TimeoutStartSec=8s
+Restart=no
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=/opt/friday_universe
+NoExecPaths=/tmp /var/tmp /dev/shm
+# Default denies all non-loopback egress. Separate approved drop-in must
+# allow only the verified existing FRIDAY TLS edge addresses and DNS resolver.
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=64M
+CPUQuota=20%
+TasksMax=8
+Nice=10
+IOSchedulingClass=idle

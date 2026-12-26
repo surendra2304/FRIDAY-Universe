@@ -38,7 +38,11 @@ def test_memora_interaction_writes_cloud_before_local_fallback(monkeypatch):
         def __exit__(self, *_):
             return False
         def read(self):
-            return b'{"status":"success","recorded_count":1}'
+            return json.dumps({"status": "success", "agent": "friday", "owner_agent": "friday", "scope": "PRIVATE",
+                "recorded_count": 1, "memory_ids": ["fixture-id"],
+                "receipts": [{"id": "fixture-id", "owner_agent": "friday", "scope": "PRIVATE", "storage_backend": "sqlite"}],
+                "episodic_recorded": True, "skipped": [], "security_rejections": [],
+                "storage_backend": "sqlite", "storage_durable": False, "storage_durability": "process_local"}).encode()
 
     def fake_urlopen(request, timeout):
         calls.append(

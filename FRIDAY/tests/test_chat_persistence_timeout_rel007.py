@@ -42,7 +42,9 @@ def _preserve_history():
 
 
 def _history(client: TestClient) -> list[dict]:
-    resp = client.get("/api/v1/conversation/history", params={"limit": 50})
+    from unittest.mock import patch
+    with patch.object(server, "_control_secret", return_value="synthetic-history-owner-key"):
+        resp = client.get("/api/v1/conversation/history", params={"limit": 50}, headers={"X-FRIDAY-API-Key": "synthetic-history-owner-key"})
     assert resp.status_code == 200
     body = resp.json()
     return body.get("entries") or body.get("history") or body.get("items") or []

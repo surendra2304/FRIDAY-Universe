@@ -1,0 +1,24 @@
+name: FRIDAY Memora receipt safety successor
+on:
+  push:
+    branches: [dot/friday-memora-receipt-safety-successor-20261225]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FRIDAY
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install isolated test dependencies
+        run: python -m pip install -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Fake HTTP receipts and actual health endpoints, no INET sockets
+        run: |
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_memora_interaction_partial_receipts.py
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_memora_hardening.py tests/test_mem029_production_callers.py -k interaction
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_obs003_health_honesty.py tests/test_friday_health_contract.py tests/test_tier1_resilience_and_contracts.py tests/test_container_compatibility.py -k 'mesh or health'
