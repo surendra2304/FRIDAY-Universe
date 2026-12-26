@@ -56,14 +56,14 @@ def _contract_failings(body: dict) -> list[tuple[str, str, str]] | None:
     never a crash.
     """
     capabilities = body.get("capabilities")
-    if not isinstance(capabilities, dict):
+    if not isinstance(capabilities, dict) or not capabilities:
         return None
     failings: list[tuple[str, str, str]] = []
     for name, cap in capabilities.items():
         if not isinstance(cap, dict):
             return None
         state = cap.get("state")
-        if state not in _CONTRACT_CAPABILITY_STATES:
+        if not isinstance(state, str) or state not in _CONTRACT_CAPABILITY_STATES:
             return None
         if state == "ok":
             continue
