@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 import fnmatch
+import math
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
@@ -249,7 +250,60 @@ class TargetValueResolutionRuleV1:
             raise ResolutionNotReadyError(
                 f"latest observation for {forecast.target!r} is outside the allowed expiry window"
             )
-        value = float(window["value"].iloc[-1])
+        # UTP-212: every row at the latest timestamp must agree on one
+        # finite numeric value. Conflicting, missing, or non-finite
+        # latest values defer (ResolutionNotReadyError); row order never
+        # decides the measured outcome, an older valid row is never
+        # silently promoted, and malformed values (bool/str/bytes,
+        # complex, overflow, missing column) defer instead of raising
+        # raw OverflowError/TypeError/KeyError or being coerced.
+        if "value" not in window.columns:
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} has no value "
+                "column; deferring measured outcome"
+            )
+        raw_latest = window.loc[window.index == observed_at, "value"]
+        if not isinstance(raw_latest, pd.Series) or raw_latest.empty:
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is conflicting "
+                "or non-finite; deferring measured outcome"
+            )
+        distinct = set()
+        for raw in raw_latest:
+            if isinstance(raw, (bool, str, bytes, bytearray, complex)) or (
+                type(raw).__module__ == "numpy"
+                and type(raw).__name__ in ("bool_", "bool", "complex64", "complex128")
+            ):
+                raise ResolutionNotReadyError(
+                    f"latest observation for {forecast.target!r} is "
+                    "conflicting or non-finite; deferring measured outcome"
+                )
+            try:
+                if pd.isna(raw):
+                    raise ResolutionNotReadyError(
+                        f"latest observation for {forecast.target!r} is "
+                        "conflicting or non-finite; deferring measured outcome"
+                    )
+                converted = float(raw)
+            except ResolutionNotReadyError:
+                raise
+            except Exception:
+                raise ResolutionNotReadyError(
+                    f"latest observation for {forecast.target!r} is "
+                    "conflicting or non-finite; deferring measured outcome"
+                ) from None
+            if not math.isfinite(converted):
+                raise ResolutionNotReadyError(
+                    f"latest observation for {forecast.target!r} is "
+                    "conflicting or non-finite; deferring measured outcome"
+                )
+            distinct.add(converted)
+        if len(distinct) != 1:
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is conflicting "
+                "or non-finite; deferring measured outcome"
+            )
+        value = distinct.pop()
         return Outcome(
             outcome_id=uuid4(),
             forecast_id=forecast.forecast_id,
