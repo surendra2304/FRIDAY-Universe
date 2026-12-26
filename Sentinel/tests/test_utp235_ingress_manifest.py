@@ -72,3 +72,10 @@ def test_m16_padded_route_not_matching():
     ])
     assert r["status"] != "matching"
     assert "route:private-a" not in r["matching"]
+
+
+def test_m16_padded_authorized_route_not_matching():
+    r = compare_ingress(authorized_routes=[" route:private-a "], declared=[
+        {"route": "route:private-a", "exposure": "private"},
+    ])
+    assert r["matching"] == []
