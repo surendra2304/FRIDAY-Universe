@@ -66,7 +66,7 @@ class SubscriptionStore:
         except Exception:
             raise CrmIntelligenceRejected(
                 "topics must be a collection of topic strings")
-        if len(topic_list) > 1000 or any(type(t) is not str or not t.strip() or len(t) > 512 for t in topic_list):
+        if len(topic_list) > 1000 or any(type(t) is not str or not t.strip() or len(t) > 512 or any(unicodedata.category(ch).startswith("C") for ch in t) for t in topic_list):
             raise CrmIntelligenceRejected(
                 "every topic must be a non-empty string")
         cleaned = frozenset(t.strip() for t in topic_list)
