@@ -269,3 +269,12 @@ def test_m16_consume_bounded_delivered():
     with pytest.raises(ValueError):
         store.consume(consumer="digest",
                       delivered_at="2026-12-24t10:02:00+00:00" + "0" * 100)
+
+
+def test_m16_consume_bounded_consumer():
+    import pytest
+
+    store, _ = _seeded()
+    with pytest.raises(ValueError):
+        store.consume(consumer="c" * 300,
+                      delivered_at="2026-12-24t10:02:00+00:00")
