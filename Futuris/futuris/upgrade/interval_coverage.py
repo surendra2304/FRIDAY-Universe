@@ -95,7 +95,7 @@ def _provenance_ok(provenance: Any) -> bool:
         return False
     if provenance != provenance.strip() or not provenance.strip():
         return False
-    if len(provenance) > 512:
+    if len(provenance) > 512 or not provenance.isascii():
         return False
     if any(unicodedata.category(ch).startswith("C") for ch in provenance):
         return False
