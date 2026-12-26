@@ -79,7 +79,7 @@ _CONFUSABLES = {
 
 def _canonical_id(value):
     """Canonical identity/request form, or None if malformed."""
-    if type(value) is not str:
+    if type(value) is not str or len(value) > MAX_IDENTITY_CHARS:
         return None
     value = unicodedata.normalize("NFC", value)
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
