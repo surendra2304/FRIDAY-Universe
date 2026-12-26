@@ -170,7 +170,8 @@ def score_holdout(records: Iterable[Any], *,
             continue
 
         signature = (horizon, probability, reference, outcome)
-        prior = seen.get(forecast_id)
+        shadow_id = unicodedata.normalize("NFC", unicodedata.normalize("NFKC", forecast_id).casefold())
+        prior = seen.get(shadow_id)
         if prior is not None:
             if prior == signature:
                 duplicates += 1
@@ -178,7 +179,7 @@ def score_holdout(records: Iterable[Any], *,
             # Supersession: identical forecast, unresolved -> resolved.
             if prior[:3] == signature[:3] and prior[3] is None \
                     and outcome is not None:
-                seen[forecast_id] = signature
+                seen[shadow_id] = signature
                 unresolved -= 1
                 superseded += 1
                 eligible.append({
@@ -202,7 +203,7 @@ def score_holdout(records: Iterable[Any], *,
                 duplicate_count=duplicates,
                 superseded_count=superseded,
             )
-        seen[forecast_id] = signature
+        seen[shadow_id] = signature
         if outcome is None:
             unresolved += 1
             continue
