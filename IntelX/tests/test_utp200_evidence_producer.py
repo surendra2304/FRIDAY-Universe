@@ -92,3 +92,11 @@ def test_m16_batch_bare_string_rejected():
 def test_m16_huge_int_id_rejected():
     r = attribute_evidence({"evidence_id": 10**400, "declared_producer": "p", "event_writer": "w"}, {"p": ["w"]})
     assert r["verified"] is False
+
+
+def test_m16_padded_evidence_id_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": " ev-1 ", "producer": "p1", "event_writer": "w1"}, {"p1": ["w1"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
