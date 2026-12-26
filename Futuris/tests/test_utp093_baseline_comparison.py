@@ -128,7 +128,9 @@ def test_holdout_gap_is_reported_not_hidden():
 
 def test_secret_and_unbounded_units_refused_without_echo():
     secret = "sk-" + "A" * 32
-    for units in (secret, "x" * 1_000_000, "api-key/day", "token/day",
+    for units in (secret, "x" * 1_000_000, "api-key/day", "token/day", "privatekey/day", "secret1/day",
+                  "apikey1/day", "s-e-c-r-e-t/day", "token1/day",
+                  "auth1/day", "accesstoken/day",
                   "follow-ups", "", None, 7, "follow-ups/day\ud800"):
         result = compare(training=dated([1, 2, 3]),
                          holdout=dated([2], START + timedelta(days=3)),

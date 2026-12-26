@@ -56,8 +56,27 @@ def _clean_units(units):
     if len(folded) > MAX_UNITS_LENGTH or not _UNITS_RE.fullmatch(folded):
         return None
     numerator = folded[: -len("/day")]
-    if any(segment in _CREDENTIAL_SEGMENTS
-           for segment in re.split(r"[-_]", numerator)):
+    segments = re.split(r"[-_]", numerator)
+    if any(segment in _CREDENTIAL_SEGMENTS for segment in segments):
+        return None
+    # Compact / digit-suffixed / split-letter credential shapes must not
+    # slip past the segment-exact screen: privatekey, secret1, apikey1
+    # and s-e-c-r-e-t are refused, while benign secretary, follow-ups
+    # and leads keep passing.
+    compact = re.sub(r"[^a-z]", "", numerator)
+    if compact in {
+            "privatekey", "apikey", "accesstoken", "authtoken",
+            "clientsecret", "signingkey", "sessiontoken",
+            "refreshtoken", "bearertoken", "secretkey"}:
+        return None
+    if any(re.fullmatch(
+            r"(?:secret|token|password|passwd|credential|credentials|"
+            r"apikey|auth|bearer|private|key)[0-9]+", segment)
+            for segment in segments):
+        return None
+    singles = "".join(segment for segment in segments if len(segment) == 1)
+    if singles in _CREDENTIAL_SEGMENTS or singles in {
+            "privatekey", "apikey", "accesstoken", "authtoken"}:
         return None
     return folded
 

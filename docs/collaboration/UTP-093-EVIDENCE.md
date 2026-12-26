@@ -54,3 +54,14 @@ NEEDS WORK review 6508723085. Base main
 
 Five states: implemented YES / tested PARTIAL (local tests + probe;
 CI to confirm) / merged NO / deployed NO / production-verified NO.
+
+Muse X12 author-fix (claim 8099553391, per Muse X12 NEEDS verdict
+8098319042 on PR #5021 head 72768558, main Muse assignment):
+credential-shaped units privatekey/day, secret1/day, apikey1/day and
+s-e-c-r-e-t/day no longer pass the segment-exact screen (compact
+compounds, marker+digits and split-letter joins refused whole, never
+echoed), while secretary/day, follow-ups/day and leads/day keep
+passing. Five states: implemented YES / tested PARTIAL (local tests;
+fresh CI on replacement PR) / merged NO / deployed NO /
+production-verified NO. Author does not self-verify or self-merge;
+paired verdict requested.
