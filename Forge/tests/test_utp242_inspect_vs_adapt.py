@@ -106,3 +106,12 @@ def test_m16_credential_utility_never_permitted():
         result = inspect_utility(card)
         assert result["adapt_permitted"] is False, bad
         assert bad not in _json.dumps(result), bad
+
+
+def test_m16_bare_string_inputs_single_entry():
+    card = {"utility_id": " u ", "inputs": "a", "capabilities": "x",
+            "license": "MIT", "relevance": 0.5,
+            "inspect_authorized": True}
+    result = inspect_utility(card)
+    assert result["inputs"] == ["a"]
+    assert result["capabilities"] == ["x"]
