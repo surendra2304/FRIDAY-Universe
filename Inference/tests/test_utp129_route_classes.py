@@ -144,3 +144,20 @@ def test_m16_exact_bool_deadline_met():
     row = dict(RECEIPTS[0], deadline_met=1)
     report = route_class_report([row], mandatory_hops=["gateway", "provider"])
     assert report["status"] == "incomplete"
+
+
+def test_m16_credential_names_never_complete_or_echoed():
+    bad = "sk-" + "A" * 24
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart"
+    for value in [bad, jwt, "api%2Dkey%3Dvalue", "\u0301\u0302"]:
+        for field in ["request_id", "request_class"]:
+            out = route_class_report([_row(**{field: value})],
+                                     mandatory_hops=["gateway", "provider"])
+            assert out["status"] == "incomplete"
+            assert value not in str(out)
+        out = route_class_report(
+            [_row(hops=[{"name": value, "elapsed_ms": 5},
+                        {"name": "provider", "elapsed_ms": 50}])],
+            mandatory_hops=["gateway", "provider"])
+        assert out["status"] == "incomplete"
+        assert value not in str(out)
