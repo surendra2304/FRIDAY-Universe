@@ -12,9 +12,19 @@ same receipt; another tenant's records are never touched.
 
 from __future__ import annotations
 
-import copy
+import copy, re, unicodedata
 from typing import Any
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    import urllib.parse
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","ghu","ghs","ghr","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","xoxr","xoxs","eyj")): return True
+    if skeleton in ("token","secret","key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 class CallPermissionLedger:
     """In-memory, tenant-scoped ledger (fixture-grade, no live writes)."""
@@ -32,7 +42,7 @@ class CallPermissionLedger:
     @classmethod
     def _key(cls, tenant_id: str, call_id: str) -> tuple[str, str]:
         tenant_id, call_id = cls._norm(tenant_id), cls._norm(call_id)
-        if not isinstance(tenant_id, str) or not isinstance(call_id, str) or not tenant_id or not call_id:
+        if not isinstance(tenant_id, str) or not isinstance(call_id, str) or not tenant_id or not call_id or _credential_shaped(tenant_id) or _credential_shaped(call_id):
             raise ValueError("tenant_id and call_id are required")
         return (tenant_id, call_id)
 
@@ -76,6 +86,10 @@ class CallPermissionLedger:
                permission=None):
         tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
         interpreted_action = self._norm(interpreted_action)
+        if _credential_shaped(interpreted_action):
+            raise ValueError("interpreted_action must be a string")
+        if _credential_shaped(transcript):
+            transcript = None
         if interpreted_action is not None and not isinstance(interpreted_action, str):
             raise ValueError("interpreted_action must be a string")
         if candidates is not None and not isinstance(candidates, (list, tuple)):
@@ -107,6 +121,8 @@ class CallPermissionLedger:
                 permission=None):
         tenant_id, call_id = self._norm(tenant_id), self._norm(call_id)
         corrected_action = self._norm(corrected_action)
+        if _credential_shaped(corrected_action):
+            raise ValueError("corrected_action must be a string")
         if not isinstance(corrected_action, str):
             raise ValueError("corrected_action must be a string")
         key = self._key(tenant_id, call_id)
