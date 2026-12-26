@@ -1567,6 +1567,10 @@ jobs:
           # (4 MEM-005-R2 chain-order + 4 INT-037 guard); stdlib-only imports,
           # loads the fallback module by path, runs in this venv. CI on this PR
           # is the proof of the run.
+          # UTP-123: measured-target controls run unfiltered in the
+          # Futuris venv so conftest deps exist and testmon selection
+          # cannot skip them (standalone pre-venv step failed exit 4).
+          .venv-futuris-ci/bin/python -m pytest -q tests/test_utp123_measured_target.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-futuris" \
@@ -1574,7 +1578,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp005_forecast_availability.py
+            tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp005_forecast_availability.py tests/test_utp123_measured_target.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
