@@ -40,7 +40,7 @@ class PromptVersionError(ValueError):
 
 
 def _clean(value, label):
-    if type(value) is not str:
+    if type(value) is not str or len(value) > 512:
         raise PromptVersionError(f"{label} must be text")
     cleaned = unicodedata.normalize("NFKC", value).strip().casefold()
     if (
