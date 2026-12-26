@@ -489,3 +489,46 @@ def test_review_discovery_rejects_malformed_allowed_container(tmp_path):
     path = tmp_path / "malformed.mp4"
     path.write_bytes(payload)
     assert not inspect_silent_asset(path, hashlib.sha256(payload).hexdigest())
+
+
+def test_review_discovery_index_reader_and_cli(tmp_path, monkeypatch, capsys):
+    from datetime import datetime, timezone
+    import json
+    import sys
+    from app.services.review_discovery import observations_from_public_index, main
+
+    channel = "UC" + "x" * 22
+    url = f"https://digitalcreators.jp/en/channel/en/{channel}/popular-videos/"
+    today = datetime.now(timezone.utc).date().isoformat().replace("-", "/")
+    def row(video_id, visible_views="5,000", data_views="5000"):
+        return f"""
+        <tr><td><a href="/en/channel/en/{channel}/videos/{video_id}/"><img></a></td>
+        <td><a href="/en/channel/en/{channel}/videos/{video_id}/">A &amp; B</a></td>
+        <td>2025/01/01 12:00</td><td>00:00:30</td>
+        <td data-value="{data_views}">{visible_views}</td>
+        <td data-value="50">50</td><td data-value="0">0</td><td>1%</td></tr>"""
+    def page(rows):
+        return f'<h1 class="creatorh1"> Example – Popular Videos </h1><span>Last Updated: {today}</span><table class="video-list-table"><tbody>{rows}</tbody></table>'
+    html = page(row("abcdefghijk") + row("abcdefghijz", "6,000"))
+    proof = {"abcdefghijk":{"video_format":"verified_short","format_evidence_url":"https://example.org/short"}}
+    rows = observations_from_public_index(html, url, trusted_format_proofs=proof)
+    assert len(rows) == 1
+    assert rows[0]["title"] == "A & B" and rows[0]["view_count"] == 5000
+    assert rows[0]["comment_count"] == 0 and rows[0]["video_format"] == "verified_short"
+    no_proof = observations_from_public_index(page(row("abcdefghijk")), url, trusted_format_proofs={})
+    assert no_proof[0]["video_format"] == "unverified"  # 30s does not prove a Short
+    for invalid_url in ("https://example.org" + url.split("digitalcreators.jp")[1], url.replace("popular-videos", "videos")):
+        with pytest.raises(ValueError, match="approved public channel index"):
+            observations_from_public_index(html, invalid_url, trusted_format_proofs=proof)
+    index = tmp_path / "index.html"
+    index.write_text(html, encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"index_pages":[{"path":str(index),"evidence_url":url}],"format_proofs":proof}))
+    grants = tmp_path / "grants.json"
+    grants.write_text("[]")
+    monkeypatch.setattr(sys, "argv", ["review_discovery", "--manifest", str(manifest), "--trusted-grants", str(grants)])
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert len(result["ranked"]["leads"]) == 1
+    assert result["review"]["selection"] is None
+    assert result["review"]["publication_allowed"] is False

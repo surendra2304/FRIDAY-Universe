@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from pathlib import Path
+import argparse
 import hashlib
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -25,6 +27,9 @@ _HASH = re.compile(r"[a-f0-9]{64}\Z")
 _SCOPES = {"youtube_api_statistics", "indexed_channel_statistics"}
 _FORMATS = {"verified_short", "other_video", "unverified"}
 _MAX_BYTES = 500_000_000
+_MAX_INDEX_BYTES = 2_000_000
+_INDEX_PATH = re.compile(r"/en/channel/en/(UC[A-Za-z0-9_-]{22})/popular-videos/\Z")
+
 
 
 def _https(value: object) -> bool:
@@ -38,6 +43,114 @@ def _https(value: object) -> bool:
     except ValueError:
         return False
 
+
+
+class _PublicIndexParser(HTMLParser):
+    """Parse only the public popular-video table, never external detail links."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.table = False
+        self.row = None
+        self.cell = None
+        self.rows = []
+        self.title = []
+        self.in_title = False
+        self.observed = set()
+
+    def handle_starttag(self, tag, pairs):
+        attrs = dict(pairs)
+        if tag == "h1" and "creatorh1" in attrs.get("class", "").split():
+            self.in_title = True
+        if tag == "table" and "video-list-table" in attrs.get("class", "").split():
+            self.table = True
+        if self.table and tag == "tr":
+            self.row = []
+        if self.row is not None and tag == "td":
+            self.cell = {"text": [], "value": attrs.get("data-value"), "href": None}
+        if self.cell is not None and tag == "a":
+            self.cell["href"] = attrs.get("href")
+
+    def handle_endtag(self, tag):
+        if tag == "h1":
+            self.in_title = False
+        if tag == "td" and self.cell is not None and self.row is not None:
+            self.row.append(self.cell)
+            self.cell = None
+        if tag == "tr" and self.row is not None:
+            if self.row:
+                self.rows.append(self.row)
+            self.row = None
+        if tag == "table":
+            self.table = False
+
+    def handle_data(self, text):
+        if self.in_title:
+            self.title.append(text)
+        if self.cell is not None:
+            self.cell["text"].append(text)
+        match = re.fullmatch(r"\s*Last Updated:\s*(\d{4}/\d{2}/\d{2})\s*", text)
+        if match:
+            self.observed.add(match.group(1).replace("/", "-"))
+
+
+def observations_from_public_index(html: str, evidence_url: str, *,
+                                   trusted_format_proofs: dict[str, dict]) -> list[dict]:
+    """Extract bounded public indexed counters from a previously collected page.
+
+    The source is this specific channel-level public table, never its restricted
+    video-detail pages. The caller retrieves it lawfully. Do not infer Shorts
+    status from duration; a separately reviewed format proof is required.
+    """
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _MAX_INDEX_BYTES:
+        raise ValueError("public index is too large")
+    u = urlsplit(evidence_url)
+    match = _INDEX_PATH.fullmatch(u.path)
+    if not _https(evidence_url) or u.hostname != "digitalcreators.jp" or not match or u.query or u.fragment:
+        raise ValueError("not an approved public channel index")
+    channel = match.group(1)
+    p = _PublicIndexParser()
+    p.feed(html)
+    title = " ".join("".join(p.title).split())
+    if not title.endswith(" – Popular Videos") or len(p.observed) != 1 or len(p.rows) > 100:
+        raise ValueError("public index structure or observation date changed")
+    channel_title = title.removesuffix(" – Popular Videos")
+    observed = next(iter(p.observed))
+    _date(observed)
+    rows = []
+    for cells in p.rows:
+        if len(cells) != 8:
+            continue
+        href = cells[1]["href"] or ""
+        link = re.fullmatch(r"/en/channel/en/" + re.escape(channel) + r"/videos/([A-Za-z0-9_-]{11})/", href)
+        if not link:
+            continue
+        video_id = link.group(1)
+        values = [" ".join("".join(c["text"]).split()) for c in cells]
+        uploaded = re.fullmatch(r"(\d{4}/\d{2}/\d{2}) \d{2}:\d{2}", values[2])
+        if not uploaded:
+            continue
+        counters = []
+        for c, value in zip(cells[4:7], values[4:7]):
+            raw = c["value"]
+            if (not isinstance(raw, str) or not re.fullmatch(r"[0-9]{1,13}", raw)
+                    or raw != value.replace(",", "")):
+                break
+            counters.append(int(raw))
+        if len(counters) != 3:
+            continue
+        proof = trusted_format_proofs.get(video_id, {})
+        rows.append({
+            "video_id": video_id, "title": values[1], "channel_title": channel_title,
+            "published_on": uploaded.group(1).replace("/", "-"), "observed_on": observed,
+            "view_count": counters[0], "like_count": counters[1], "comment_count": counters[2],
+            "metric_scope": "indexed_channel_statistics", "evidence_url": evidence_url,
+            "video_format": proof.get("video_format", "unverified"),
+            "format_evidence_url": proof.get("format_evidence_url"),
+        })
+    if not rows:
+        raise ValueError("no complete public observation rows")
+    return rows
 
 def _date(value: object) -> date:
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
@@ -167,6 +280,9 @@ def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
     eligible = []
     for lead in leads:
         video_id = lead["video_id"]
+        if lead["video_format"] == "unverified":
+            rejected[video_id] = "source_format_unverified"
+            continue
         grants = [g for g in trusted_grants if g.get("video_id") == video_id]
         if len(grants) != 1:
             rejected[video_id] = "no_unique_independent_grant"
@@ -208,3 +324,43 @@ def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
     eligible.sort(key=lambda item: not item["lead_is_verified_short"])
     return {"selection": eligible[0] if eligible else None, "rejected": rejected,
             "publication_allowed": False, "music_authorized": False}
+
+
+def _read_bounded(path: Path) -> str:
+    with path.open("rb") as data:
+        value = data.read(_MAX_INDEX_BYTES + 1)
+    if len(value) > _MAX_INDEX_BYTES:
+        raise ValueError("review input too large")
+    return value.decode("utf-8")
+
+
+def main() -> int:
+    """Run private review intake from local collector snapshots and trusted grants.
+
+    This CLI is intentionally not an automated public fetch or publication path.
+    It never reads API keys or opens remote video; output is evidence JSON only.
+    """
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manifest", required=True, type=Path,
+                   help="local JSON: index_pages [{path,evidence_url}], format_proofs {id: proof}")
+    p.add_argument("--trusted-grants", required=True, type=Path,
+                   help="independently reviewed private local grants, not public inputs")
+    args = p.parse_args()
+    manifest = json.loads(_read_bounded(args.manifest))
+    grants = json.loads(_read_bounded(args.trusted_grants))
+    pages = manifest["index_pages"]
+    if not isinstance(pages, list) or not 1 <= len(pages) <= 5 or not isinstance(grants, list) or len(grants) > 500:
+        raise ValueError("invalid bounded review inputs")
+    rows = []
+    for page in pages:
+        rows.extend(observations_from_public_index(
+            _read_bounded(Path(page["path"])), page["evidence_url"],
+            trusted_format_proofs=manifest["format_proofs"],
+        ))
+    ranked = review_leads(rows, today=datetime.now(timezone.utc).date())
+    print(json.dumps({"ranked": ranked, "review": select_silent_preview(ranked, grants)}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
