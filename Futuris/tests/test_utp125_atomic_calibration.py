@@ -230,3 +230,17 @@ def test_m16_closed_db_typed():
     store._db.close()
     with pytest.raises(ValueError):
         store.counts()
+
+
+def test_m16_credential_and_combining_identity_never_complete():
+    bad = "sk-" + "A" * 24
+    for value in [bad, "api%2Dkey%3Dvalue", "\u0301\u0302"]:
+        store = AtomicCalibrationStore()
+        with pytest.raises(ValueError):
+            store.write_evaluation(value, ROWS)
+        with pytest.raises(ValueError):
+            store.write_evaluation(
+                "cohort-ok",
+                [{"observation_ref": value, "score": 0.5}])
+        assert store.counts() == {"evaluations": 0, "calibrations": 0,
+                                  "orphans": 0}
