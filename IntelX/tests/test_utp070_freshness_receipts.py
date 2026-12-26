@@ -296,3 +296,12 @@ def test_m16_freshness_bounded_state():
     store._current["source"] = "s" * 300
     with pytest.raises(ValueError):
         store.freshness()
+
+
+def test_m16_write_colon_source_rejected():
+    import pytest
+
+    store, _ = _seeded()
+    with pytest.raises(ValueError):
+        store.write(source="bad:source", observed_at="2026-12-24t11:00:00+00:00",
+                    revision="rev-2", attempted_at="2026-12-24t11:01:00+00:00")
