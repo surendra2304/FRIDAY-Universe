@@ -40,7 +40,7 @@ MAX_COUNT = 1_000_000
 # Cyrillic/Greek letters that shadow Latin letters.
 _HOMOGLYPHS = {
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y",
-    "х": "x", "і": "i", "ј": "j", "ѕ": "s", "һ": "h", "ԁ": "d",
+    "х": "x", "і": "i", "ј": "j", "ѕ": "s", "һ": "h", "ԁ": "d", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b",
     "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H",
     "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X", "І": "I",
     "Ј": "J", "Ѕ": "S", "α": "a", "ο": "o", "ρ": "p", "τ": "t",
@@ -86,8 +86,15 @@ def _identity(value: Any) -> Optional[str]:
         folded = unicodedata.normalize("NFKC", ch)
         if folded != ch and folded.isascii():
             return None
-    if _CREDENTIAL_RE.search(pool_id) or _CREDENTIAL_RE.search(_fold(pool_id)):
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in pool_id):
         return None
+    import urllib.parse
+    for candidate in (pool_id, _fold(pool_id), urllib.parse.unquote(_fold(pool_id))):
+        if _CREDENTIAL_RE.search(candidate):
+            return None
+        skeleton = re.sub(r"[^a-z0-9]+", "", candidate.casefold())
+        if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
+            return None
     return pool_id
 
 
