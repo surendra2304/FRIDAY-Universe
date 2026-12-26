@@ -12,8 +12,18 @@ bytes. Audit over the first scenario shows no missing ID.
 from __future__ import annotations
 
 import hashlib
+import re, unicodedata, urllib.parse as _up
 from typing import Any, Optional
 
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
+    if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
+    if skeleton in ("key","auth","pwd"): return True
+    return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 def _digest(content: str) -> str:
     return hashlib.sha256(content.encode()).hexdigest()
@@ -34,7 +44,8 @@ class LocalWatchOutbox:
     def append(self, *, evidence_id: str, content: str,
                acknowledge: bool = True) -> dict[str, Any]:
         if type(evidence_id) is not str or not evidence_id.strip() or len(evidence_id) > 512 \
-                or type(content) is not str or not content.strip() or type(acknowledge) is not bool:
+                or type(content) is not str or not content.strip() or type(acknowledge) is not bool \
+                or _credential_shaped(evidence_id) or _credential_shaped(content):
             return {"status": "rejected_invalid_identity",
                     "envelope": None, "effects": self.effects}
         try:
