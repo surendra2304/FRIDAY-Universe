@@ -26,7 +26,7 @@ import pandas as pd
 
 from .data_feed import Dataset
 from .simulator import Costs, Trade, trade_metrics
-from .walkforward import FOLDS, trades_in_window
+from .walkforward import FOLDS, trades_in_window, trades_closed_in_window
 
 
 # --- Indicator replicas (identical formulas to the legacy mass_backtester) ---
@@ -220,22 +220,24 @@ def evaluate_factory(variants: list[dict], datasets: dict[str, Dataset],
     for fid, start, end in FOLDS:
         is_rows = []
         for v in variants:
-            is_trades = trades_in_window(variant_trades[v["id"]], None, start)
+            is_entered=trades_in_window(variant_trades[v["id"]],None,start)
+            is_trades = trades_closed_in_window(variant_trades[v["id"]], None, start)
             m = trade_metrics(is_trades)
             is_rows.append({"id": v["id"], "name": v["name"], "type": v["type"],
-                            "timeframe": v["timeframe"], **m})
+                            "timeframe": v["timeframe"], "unresolved_or_invalid_at_cutoff":len(is_entered)-len(is_trades), **m})
         ranked = [r for r in is_rows if r["trades"] > 0 and r["profit_factor_net"] is not None]
         ranked.sort(key=lambda r: (r["profit_factor_net"] if r["profit_factor_net"] != float("inf") else 1e18,
                                    r["win_rate"] or 0.0), reverse=True)
         top5 = ranked[:5]
         selected = []
         for r in top5:
-            oos_trades = trades_in_window(variant_trades[r["id"]], start, end)
+            oos_entered=trades_in_window(variant_trades[r["id"]],start,end)
+            oos_trades = trades_closed_in_window(variant_trades[r["id"]], start, end)
             procedure_oos_trades.extend(oos_trades)
             selected.append({
                 "id": r["id"], "name": r["name"],
-                "is_metrics": {k: r[k] for k in ("trades", "win_rate", "expectancy_net", "profit_factor_net")},
-                "oos_metrics": trade_metrics(oos_trades),
+                "is_metrics": {k: r[k] for k in ("trades", "win_rate", "expectancy_net", "profit_factor_net","unresolved_or_invalid_at_cutoff")},
+                "oos_metrics": {**trade_metrics(oos_trades),"unresolved_or_invalid_at_cutoff":len(oos_entered)-len(oos_trades)},
             })
         pf_values = [r["profit_factor_net"] for r in ranked
                      if r["profit_factor_net"] not in (None, float("inf"))]
@@ -251,5 +253,8 @@ def evaluate_factory(variants: list[dict], datasets: dict[str, Dataset],
     return {
         "folds": folds_out,
         "procedure_pooled_oos": trade_metrics(procedure_oos_trades),
+        "procedure_pooled_unresolved_or_invalid_at_cutoff":sum(
+            row["oos_metrics"]["unresolved_or_invalid_at_cutoff"]
+            for fold in folds_out for row in fold["selected_top5"]),
         "variant_trades": variant_trades,
     }
