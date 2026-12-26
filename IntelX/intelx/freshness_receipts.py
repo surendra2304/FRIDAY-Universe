@@ -194,8 +194,8 @@ class FreshnessStore:
             "consumer": consumer,
             "record": dict(st["current"]),
             "consumer_correlation": (
-                f"{consumer}:{st["current"]['source']}:"
-                f"{st["current"]['authoring_revision']}"
+                f"{consumer}:{st['current']['source']}:"
+                f"{st['current']['authoring_revision']}"
             ),
             "source_observed_at": st["current"]["source_observed_at"],
             "last_successfully_persisted_at": st["persisted"],
