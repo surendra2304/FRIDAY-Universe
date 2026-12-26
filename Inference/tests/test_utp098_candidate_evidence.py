@@ -190,3 +190,13 @@ def test_m16_hostile_measurement_no_echo():
     result = evaluate_candidate(Hostile(), baseline_fixture_version="fx-1", minimum_graded_examples=5)
     assert not result.qualified
     assert "SECRET-VALUE" not in str(result.as_dict())
+
+
+def test_m16_padded_model_id_unqualified():
+    from app.providers.candidate_evidence import evaluate_candidate
+
+    result = evaluate_candidate(
+        {"model_id": " model-a ", "fixture_version": "fx1",
+         "graded_examples": 10, "serve_status": "served"},
+        baseline_fixture_version="fx1", minimum_graded_examples=1)
+    assert result.qualified is False
