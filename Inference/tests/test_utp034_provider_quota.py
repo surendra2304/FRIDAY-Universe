@@ -122,3 +122,12 @@ def test_m16_key_fingerprint_bad_input_none():
 
     assert key_fingerprint(["key"]) is None
     assert key_fingerprint(" key ") is None
+
+
+def test_m16_record_model_case_same_bucket(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.record(provider="provider-a", model="Fixture", api_key="fixture-key",
+                  outcome="success", ts=NOW)
+    adm = ledger.admission(provider="provider-a", model="fixture",
+                           api_key="fixture-key", now=NOW)
+    assert adm["model"] == "fixture"
