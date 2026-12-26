@@ -127,6 +127,12 @@ class _Engine:
     def get_venue_equity(self, venue):
         return 10_000.0
 
+    def get_venue_trading_equity(self, venue):
+        # TASK-STR-USDT-001: the daemon sizes on TRADING
+        # equity; this fake has no faucet assets, so trading
+        # equity == venue equity.
+        return 10_000.0
+
     def get_free_margin(self, venue):
         return 1_000_000.0
 

@@ -36,11 +36,29 @@ SLEEVE_SHOCK_STRATEGY = "strategy_sleeve_shock_breakout"
 # strategy name "strategy_sleeve_v45", 4h, 5 symbols, execution_mode
 # "sleeve". The manager drives the venue book toward the wiring
 # targets (autonomy/sleeve_v45_wiring.py) on attested demo venues
-# only, under the registry allowlist; decl_0044 and the overlays
-# keep running untouched alongside it.
+# only, under the registry allowlist. Since TASK-STR-USDT-001
+# (2026-12-15) the sleeve's 5 symbols are reserved for the sleeve
+# book — decl_0044 and the overlays keep their existing positions
+# there but open nothing new in them (see SLEEVE_RESERVED_SYMBOLS_
+# FALLBACK and _sleeve_reserved_symbols).
 SLEEVE_V45_KEY = "sleeve_v45"
 SLEEVE_V45_STRATEGY = "strategy_sleeve_v45"
 SLEEVE_V45_TIMEFRAME = "4h"
+# TASK-STR-USDT-001 (2026-12-15): sleeve-symbol reservation. The v4.5
+# sleeve starved to zero live executions because the bracket book
+# (decl_0044) and the overlays hold its 5 symbols — one venue position
+# per symbol means the sleeve manager's contention check skips them
+# forever. The sleeve's judged model needs to OWN its symbols, so
+# they are reserved for the sleeve book: no other strategy opens a NEW
+# position in them (gates in _execute_signal and _overlay_manage_one).
+# Existing positions are NEVER touched — they wind down on their own
+# brackets; once a symbol is flat the sleeve owns it. The sleeve
+# manager's contention check stays as the safety net. Reversal:
+# remove the reservation (or the registry entry) and the bracket book
+# trades the symbols again.
+SLEEVE_RESERVED_SYMBOLS_FALLBACK = (
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+)
 # TASK-STR-FWD-035: the venue label for the weekly timeframe is "1w"
 # (Stratex/api/validation.py TIMEFRAMES; the Binance weekly interval),
 # not "1wk". The daemon env list historically carried "1wk", which
@@ -538,6 +556,44 @@ class StratexTradingEngine:
         if buckets is None:
             buckets = self._last_closed_bucket = {}
         return deferred, buckets
+
+    def _sleeve_reserved_symbols(self):
+        """Symbols reserved for the sleeve book (TASK-STR-USDT-001).
+
+        Union of the lane_assets of every FORWARD_TEST registry entry
+        with execution_mode "sleeve" (today: sleeve_v45's 5 symbols;
+        v4.6 joins automatically when wired), over the judged
+        fallback universe. Cached 10 minutes; on a registry read
+        failure the fallback still applies (and warns) so a config
+        hiccup never silently re-opens the symbols to the bracket
+        book. The sleeve manager's contention check remains the safety
+        net for any path this gate does not cover.
+        """
+        now = time.time()
+        cached = getattr(self, "_sleeve_reserved_cache", None)
+        cached_at = getattr(self, "_sleeve_reserved_cache_at", 0.0)
+        if cached is not None and now - cached_at < 600:
+            return cached
+        symbols = set(SLEEVE_RESERVED_SYMBOLS_FALLBACK)
+        try:
+            from config_strategy import PRODUCTION_STRATEGY_REGISTRY
+
+            for entry in PRODUCTION_STRATEGY_REGISTRY.values():
+                if (
+                    entry.get("status") == "FORWARD_TEST"
+                    and entry.get("execution_mode") == "sleeve"
+                    and entry.get("lane_assets")
+                ):
+                    symbols |= set(entry["lane_assets"])
+        except Exception as e:
+            logger.warning(
+                "[STRATEX] Sleeve reservation registry read failed "
+                f"({e}); using the judged fallback universe"
+            )
+        reserved = frozenset(symbols)
+        self._sleeve_reserved_cache = reserved
+        self._sleeve_reserved_cache_at = now
+        return reserved
 
     def _resolve_contradictions(self, confluenced: list) -> list:
         """Contradiction guard, with sleeve timeframe precedence.
@@ -2135,7 +2191,9 @@ class StratexTradingEngine:
                 if adapter is None:
                     continue
                 try:
-                    equity = float(self.engine.get_venue_equity(venue) or 0.0)
+                    equity = float(
+                        self.engine.get_venue_trading_equity(venue) or 0.0
+                    )
                 except Exception:
                     equity = 0.0
                 if equity <= 0:
@@ -2326,6 +2384,18 @@ class StratexTradingEngine:
                 f"[STRATEX] Overlay open refused for {key} {venue}:{symbol}: "
                 "no venue bracket computable from sigma "
                 f"{target['sigma']:.6g} tf={tf} price={price:.6g}"
+            )
+            return "held"
+        # TASK-STR-USDT-001: sleeve-symbol reservation — the overlays
+        # open nothing NEW in a sleeve-reserved symbol (the v4.5 sleeve
+        # starved while other books held its symbols). An existing
+        # overlay position in such a symbol is untouched (closes,
+        # reductions and bracket maintenance above still run); only
+        # this open branch is gated.
+        if symbol in self._sleeve_reserved_symbols():
+            logger.info(
+                f"[STRATEX] Overlay open skipped for {key} {venue}:{symbol}: "
+                "symbol reserved for the sleeve book"
             )
             return "held"
         result = self.engine.place_order(
@@ -2552,7 +2622,9 @@ class StratexTradingEngine:
             if adapter is None:
                 continue
             try:
-                equity = float(self.engine.get_venue_equity(venue) or 0.0)
+                equity = float(
+                    self.engine.get_venue_trading_equity(venue) or 0.0
+                )
             except Exception:
                 equity = 0.0
             if equity <= 0:
@@ -3414,11 +3486,13 @@ class StratexTradingEngine:
             rows = fill_ledger.read_fills()
             unrealized = self._open_unrealized_by_strategy()
             # Venue basis: every daemon forward book trades on
-            # binance_futures; its DD limit is 5% of THAT account.
+            # binance_futures; its DD limit is 5% of THAT account's
+            # TRADING equity (USDT-only — TASK-STR-USDT-001).
             binance_equity = 0.0
             try:
                 binance_equity = float(
-                    self.engine.get_venue_equity("binance_futures") or 0.0
+                    self.engine.get_venue_trading_equity("binance_futures")
+                    or 0.0
                 )
             except Exception:
                 binance_equity = 0.0
@@ -3482,7 +3556,7 @@ class StratexTradingEngine:
                 oanda_equity = 0.0
                 try:
                     oanda_equity = float(
-                        self.engine.get_venue_equity("oanda") or 0.0
+                        self.engine.get_venue_trading_equity("oanda") or 0.0
                     )
                 except Exception:
                     oanda_equity = 0.0
@@ -3730,6 +3804,30 @@ class StratexTradingEngine:
                 logger.error(f"[STRATEX] Panic-state read failed ({e}); failing CLOSED, entry refused")
                 return False
 
+            # TASK-STR-USDT-001: sleeve-symbol reservation. A symbol
+            # reserved for the sleeve book takes no NEW entry from any
+            # other strategy — the v4.5 sleeve starved to zero live
+            # executions because the bracket book held its 5 symbols
+            # and the sleeve's one-position-per-symbol contention check
+            # then skipped them on every pass (live 2026-12-15: 5
+            # contention skips, 5 symbols evaluated, sleeve flat).
+            # Exempt: the sleeve itself and the older sleeve shock leg
+            # (its FWD-016 deferred retry routes through here). This
+            # gate touches no existing position — the bracket book's
+            # open legs wind down on their own brackets; once a symbol
+            # is flat, the sleeve owns it.
+            _strat = signal.get("strategy") or signal.get("strategy_name") or ""
+            if (
+                _strat not in (SLEEVE_V45_STRATEGY, SLEEVE_SHOCK_STRATEGY)
+                and symbol in self._sleeve_reserved_symbols()
+            ):
+                logger.info(
+                    f"[STRATEX] {venue}:{symbol} reserved for the sleeve "
+                    f"book; {_strat or 'unattributed'} entry skipped "
+                    "(sleeve reservation)"
+                )
+                return False
+
             # Check position limits + free-margin floor (restored gates; the
             # exchange-side rejection loop this replaces produced ~2,000
             # failed orders/day when fully margined).
@@ -3946,9 +4044,13 @@ class StratexTradingEngine:
             # its true per-trade risk). A venue whose equity cannot be
             # measured does not get entries (fail-closed, consistent
             # with the engine's venue-health accounting).
+            # TASK-STR-USDT-001: the equity here is TRADING equity
+            # (USDT-only for Binance demo/testnet) — the venue-reported
+            # total values the faucet grants too and sized every trade
+            # at ~2.08x the intended risk (live 2026-12-15).
             equity = 0.0
             try:
-                equity = float(self.engine.get_venue_equity(venue) or 0)
+                equity = float(self.engine.get_venue_trading_equity(venue) or 0)
             except Exception:
                 equity = 0.0
             if equity <= 0:
