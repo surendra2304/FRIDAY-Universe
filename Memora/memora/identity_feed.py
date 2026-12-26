@@ -26,8 +26,21 @@ _MARKERS = ("apikey", "password", "secret", "token", "bearer", "akia",
             "xoxb", "auth", "credential", "privatekey", "sessionid")
 _JWT = re.compile(r"^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 
+_BENIGN = re.compile(r"(?i)(?:secretary(?:[-_ ]?\d+)?|(?:token|password|api[-_ ]?key|secret|credential)[-_ ]?\d+)")
+_HOMOGLYPHS = str.maketrans({"а":"a","е":"e","о":"o","р":"p","с":"c","х":"x","у":"y","к":"k","м":"m","н":"h","т":"t","в":"b","α":"a","ε":"e","ο":"o","ρ":"p","τ":"t","χ":"x"})
+
 def _credential_shaped(v):
-    low = v.lower().replace(" ", "").replace("_", "").replace("-", "")
+    if type(v) is str and _BENIGN.fullmatch(v):
+        return False
+    import urllib.parse
+    text = v
+    for _ in range(3):
+        decoded = urllib.parse.unquote(text)
+        if decoded == text:
+            break
+        text = decoded
+    folded = unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS).lower()
+    low = re.sub(r"[^a-z0-9]+", "", folded)
     return any(t in low for t in _MARKERS) or bool(_JWT.match(v)) \
         or low.startswith(("sk", "ghp"))
 
