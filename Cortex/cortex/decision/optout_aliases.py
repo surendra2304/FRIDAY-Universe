@@ -64,6 +64,13 @@ def _credential_shaped(value: str) -> bool:
         return True
     if re.match(r"^(sk|ghp|gho)[a-z0-9]{16,}$", compact):
         return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _CREDENTIAL_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded)
+    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "token", "key", "auth", "pwd")):
+        return True
     # Long opaque token-like blob with no separators.
     if (len(value) > 48 and re.fullmatch(r"[A-Za-z0-9_\-]+", value)
             and any(c.isdigit() for c in value)
@@ -92,6 +99,8 @@ def _identity(value: Any) -> str | None:
     if _bad_chars(stripped) or any(c.isspace() for c in stripped):
         return None
     if unicodedata.normalize("NFC", stripped) != stripped:
+        return None
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in stripped):
         return None
     if _credential_shaped(stripped):
         return None
