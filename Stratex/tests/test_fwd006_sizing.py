@@ -16,6 +16,7 @@ removed in TASK-REL-054 with the oanda_demo package they exercised.
 from __future__ import annotations
 
 import sys
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -167,3 +168,45 @@ def test_open_unrealized_by_strategy():
     # mark: (49 - 50) x 1 = -1. alpha total -7; beta +5.
     assert out["strategy_alpha"] == -7.0
     assert out["strategy_beta"] == 5.0
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("quantity", float("nan")), ("entry_price", float("inf")),
+    ("stop_loss", "broken"), ("entry_price", 0), ("quantity", None),
+    ("stop_loss", float("nan")), ("stop_loss", -1), ("quantity", True),
+])
+def test_bad_second_position_never_leaves_partial_budget(field, bad):
+    from autonomy.run_daemon import heat_capped_risk_amount
+    daemon = _daemon_with_book()
+    setattr(daemon.engine.positions["binance_futures:ETHUSDT"], field, bad)
+    risk = daemon._strategy_open_risk("strategy_alpha", "binance_futures")
+    assert heat_capped_risk_amount(10000, .001, risk, .02) <= 0
+    assert daemon._strategy_open_risk("strategy_beta", "binance_futures") == 5
+
+
+@pytest.mark.parametrize("index,value", [
+    (0, float("inf")), (1, float("nan")), (2, float("nan")),
+    (2, -1), (2, None), (3, float("nan")), (3, "bad"), (3, True),
+])
+def test_invalid_sizing_inputs_cannot_create_capacity(index, value):
+    from autonomy.run_daemon import heat_capped_risk_amount
+    args = [10000, .001, 0, .02]
+    args[index] = value
+    assert heat_capped_risk_amount(*args) == 0
+
+
+def test_unavailable_book_or_missing_strategy_blocks_only_affected_venue():
+    from autonomy.run_daemon import heat_capped_risk_amount
+    daemon = _daemon_with_book()
+    del daemon.engine.position_strategy["binance_futures:BTCUSDT"]
+
+    def budget(venue):
+        risk = daemon._strategy_open_risk("strategy_alpha", venue)
+        return heat_capped_risk_amount(10000, .001, risk, .02)
+
+    assert budget("binance_futures") == 0
+    assert budget("other") == 10
+    daemon.engine.positions = None
+    assert budget("binance_futures") == 0
+    daemon.engine.positions = {}
+    assert budget("binance_futures") == 10
