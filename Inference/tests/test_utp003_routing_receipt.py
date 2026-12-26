@@ -203,3 +203,24 @@ def test_hostile_str_subclass_identity_and_prompt_typed():
         deadline_seconds=5)
     assert receipt["complete"] is False
     assert receipt["error_code"] == "invalid_request"
+
+
+
+def test_m16_credential_separator_variants_never_echoed_or_served():
+    for bad in ("sk_live_12345678", "sk.live.12345678",
+                "ghp.12345678", "github-pat-12345678",
+                "xoxb-12345678", "eyJ12345678",
+                "api+key=12345678", "pass word=12345678",
+                "bearer.12345678", "\u0301\u0300"):
+        provider = FakeProvider(bad, "model-a", answer="ok")
+        result = route("hello", providers=[provider],
+                       deadline_seconds=10)
+        assert result["status"] != "completed", bad
+        assert bad not in repr(result)
+        assert provider.calls == []
+    bad_answer = FakeProvider("provider-a", "model-a",
+                              answer="sk_live_12345678")
+    result = route("hello", providers=[bad_answer],
+                   deadline_seconds=10)
+    assert result["status"] != "completed"
+    assert "sk_live_12345678" not in repr(result)
