@@ -118,3 +118,16 @@ def test_word_boundaries_and_whitespace_normalised():
     assert classify("draft contentment")["status"] == "clarification_needed"
     assert classify("fleet   status")["scores"]["fleet_status"] == 5
     assert classify("fleet-status")["scores"]["fleet_status"] == 5
+
+
+def test_m16_split_shaped_prefixes_refused():
+    for bad in ("s k_live_abc123 fleet status", "g h p abc123 fleet status"):
+        result = classify(bad)
+        assert result["status"] == "clarification_needed", bad
+        assert all(score == 0 for score in result["scores"].values()), bad
+
+
+def test_m16_negation_beyond_two_tokens_does_not_score():
+    for text in ("not in any way fleet status", "do not ever fleet status"):
+        result = classify(text)
+        assert result["scores"]["fleet_status"] == 0, text
