@@ -43,7 +43,14 @@ _CREDENTIAL_RE = re.compile(
 
 def _credential_shaped(v: str) -> bool:
     folded = unicodedata.normalize("NFKC", v).translate(_CONFUSABLES)
-    return bool(_CREDENTIAL_RE.search(folded))
+    if _CREDENTIAL_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _CREDENTIAL_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
 
 
 def _clean_str(v):
@@ -52,6 +59,8 @@ def _clean_str(v):
     if type(v) is not str or not v.strip() or v != v.strip() or len(v) > 512:
         return None
     if unicodedata.normalize("NFC", v) != v:
+        return None
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in v):
         return None
     if any(ord(c) < 0x20 or ord(c) == 0x7f
            or 0x200b <= ord(c) <= 0x200f or ord(c) == 0xfeff
