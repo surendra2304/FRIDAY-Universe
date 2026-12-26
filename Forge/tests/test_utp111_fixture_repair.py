@@ -321,3 +321,9 @@ def test_receipt_not_forgeable_or_replace_flippable():
     except Exception:
         mutated = False
     assert mutated is False
+
+
+def test_m16_fullwidth_path_key_collides():
+    from app.selfrepair.fixture_repair import _path_key
+
+    assert _path_key("ｔests/a.py") == _path_key("tests/a.py")
