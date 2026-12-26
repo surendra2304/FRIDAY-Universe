@@ -267,3 +267,12 @@ def test_m16_percent_combining_secret_name_never_echoed():
         result = dependency_report({bad: True})
         assert bad not in _json.dumps(result), bad
         assert list(result.values())[0]["reason_code"] == "invalid_dependency_name", bad
+
+
+def test_m16_separator_secret_auth_key_token_never_echoed():
+    import json as _json
+    from sentinel.core.health.readiness import dependency_report
+    for bad in ("s.e.c.r.e.t-1", "s_e_c_r_e_t-1", "s-e-c-r-e-t-1", "auth-1", "key-1", "token-1"):
+        result = dependency_report({bad: True})
+        assert bad not in _json.dumps(result), bad
+        assert result["invalid"]["reason_code"] == "invalid_dependency_name", bad
