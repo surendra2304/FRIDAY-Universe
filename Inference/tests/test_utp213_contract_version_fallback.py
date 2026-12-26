@@ -149,3 +149,12 @@ def test_m16_padded_identity_normalized():
 def test_m16_non_ascii_contract_invalid():
     bad = Contract("answer-contract:v1é", "answer-contract", ["answer"])
     assert bad.is_valid() is False
+
+
+def test_m16_credential_contract_never_completed():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "eyJabc.def.ghi"):
+        contract = Contract(bad, "Summary", ["answer"])
+        result = route_with_contract("q", contract=contract, providers=[FakeProvider("p1", {"answer": "ok"})], cache={})
+        assert result["complete"] is False, bad
+        assert bad not in _json.dumps(result), bad
