@@ -177,6 +177,9 @@ class MicrophoneStream:
         # Echo suppression: while muted, captured frames are dropped instead of
         # enqueued (e.g. while the speaker is playing FRIDAY's voice).
         self._muted = False
+        self._capture_state_lock = threading.Lock()
+        self._capture_token: object | None = None
+        self._mute_epoch = 0
         self.muted_dropped_frames = 0
 
         self.overflow_count = 0
@@ -193,33 +196,50 @@ class MicrophoneStream:
             return
 
         try:
-            self._loop = loop or asyncio.get_running_loop()
+            capture_loop = loop or asyncio.get_running_loop()
         except RuntimeError:
-            self._loop = None
+            capture_loop = None
 
-        self._queue = asyncio.Queue(maxsize=self.max_queue_size)
-        self._active = True
-        self._error = None
+        with self._capture_state_lock:
+            if self._active:
+                return
+            capture_token = object()
+            self._loop = capture_loop
+            self._capture_token = capture_token
+            self._queue = asyncio.Queue(maxsize=self.max_queue_size)
+            self._active = True
+            self._error = None
 
         def _callback(indata, frames, time_info, status):
-            if status and status.input_overflow:
-                self.overflow_count += 1
-                logger.debug(f"Microphone input buffer overflow (count: {self.overflow_count})")
-            if self._active and self._queue is not None:
+            # Capture ownership and mute intent belong to this frame, not to
+            # whichever session happens to be active when the loop runs it.
+            with self._capture_state_lock:
+                if not self._active or self._capture_token is not capture_token:
+                    return
+                if status and status.input_overflow:
+                    self.overflow_count += 1
+                    logger.debug(f"Microphone input buffer overflow (count: {self.overflow_count})")
                 pcm_bytes = bytes(indata)
                 self.captured_chunks += 1
                 self.captured_bytes += len(pcm_bytes)
-                if self._loop is not None and not self._loop.is_closed():
-                    try:
-                        self._loop.call_soon_threadsafe(self._safe_enqueue, pcm_bytes)
-                    except Exception:
-                        pass
-                else:
-                    # PortAudio callback thread must never mutate asyncio.Queue directly.
-                    self.overflow_count += 1
+                if self._muted:
+                    self.muted_dropped_frames += 1
+                    return
+                mute_epoch = self._mute_epoch
+            if capture_loop is not None and not capture_loop.is_closed():
+                try:
+                    capture_loop.call_soon_threadsafe(
+                        self._safe_enqueue, pcm_bytes, capture_token, mute_epoch
+                    )
+                except Exception:
+                    pass
+            else:
+                # PortAudio callback thread must never mutate asyncio.Queue directly.
+                self.overflow_count += 1
 
+        stream = None
         try:
-            self._stream = sd.RawInputStream(
+            stream = sd.RawInputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.block_size,
                 device=self.device,
@@ -227,95 +247,126 @@ class MicrophoneStream:
                 dtype="int16",
                 callback=_callback,
             )
-            self._stream.start()
+            stream.start()
+            with self._capture_state_lock:
+                owns_capture = self._active and self._capture_token is capture_token
+                if owns_capture:
+                    self._stream = stream
+            if not owns_capture:
+                _close_stream_safely(stream)
+                return
             logger.info(f"MicrophoneStream started ({self.sample_rate}Hz, chunk: {self.chunk_duration_ms}ms, block size: {self.block_size})")
         except Exception as e:
-            self._error = f"Failed to start microphone stream: {e}"
-            logger.warning(self._error)
-            self._active = False
-            self._stream = None
+            with self._capture_state_lock:
+                if self._capture_token is capture_token:
+                    self._error = f"Failed to start microphone stream: {e}"
+                    logger.warning(self._error)
+                    self._active = False
+                    self._capture_token = None
+                    self._stream = None
+            if stream is not None:
+                _close_stream_safely(stream)
 
     def set_muted(self, muted: bool) -> None:
         """Mute/unmute capture: muted frames are dropped, not enqueued.
 
         Used for speaker-echo suppression (half-duplex): the speaker stream
         mutes the mic while it is playing and unmutes once playback drains.
-        Cheap atomic bool flip — safe from audio callbacks and any thread.
+        A transition invalidates frames waiting to reach the event loop.
         """
-        self._muted = bool(muted)
+        with self._capture_state_lock:
+            next_muted = bool(muted)
+            if next_muted != self._muted:
+                self._muted = next_muted
+                self._mute_epoch += 1
 
     @property
     def is_muted(self) -> bool:
         return self._muted
 
-    def _safe_enqueue(self, pcm_bytes: bytes) -> None:
-        """Safely push chunk into queue, dropping oldest if full to avoid unbounded memory."""
-        if self._muted:
-            # Echo suppression: drop the frame entirely (never echo FRIDAY's
-            # own speaker output back to the server as user input).
-            self.muted_dropped_frames += 1
-            return
-        if self._queue is None:
-            return
-        try:
-            self._queue.put_nowait(pcm_bytes)
-        except asyncio.QueueFull:
-            self.overflow_count += 1
-            try:
-                self._queue.get_nowait()
-            except Exception:
-                pass
+    def _safe_enqueue(
+        self, pcm_bytes: bytes, capture_token: object | None = None, mute_epoch: int | None = None
+    ) -> None:
+        """Queue only frames from the current, continuously unmuted capture."""
+        with self._capture_state_lock:
+            if not self._active or (capture_token is not None and self._capture_token is not capture_token):
+                return
+            if self._muted or (mute_epoch is not None and mute_epoch != self._mute_epoch):
+                self.muted_dropped_frames += 1
+                return
+            if self._queue is None:
+                return
             try:
                 self._queue.put_nowait(pcm_bytes)
-            except Exception:
-                pass
+            except asyncio.QueueFull:
+                self.overflow_count += 1
+                try:
+                    self._queue.get_nowait()
+                except Exception:
+                    pass
+                try:
+                    self._queue.put_nowait(pcm_bytes)
+                except Exception:
+                    pass
 
     def stop(self) -> None:
         """Stop microphone capture and safely close the input stream off-loop."""
-        self._active = False
-        if self._queue is not None:
-            try:
-                self._queue.put_nowait(b"")
-            except Exception:
-                pass
-        if self._stream is not None:
+        with self._capture_state_lock:
+            self._active = False
+            self._capture_token = None
+            capture_queue = self._queue
             stream = self._stream
             self._stream = None
+        if capture_queue is not None:
+            try:
+                capture_queue.put_nowait(b"")
+            except Exception:
+                pass
+        if stream is not None:
             _close_stream_safely(stream)
         logger.debug("MicrophoneStream stopped")
 
     async def stop_async(self) -> None:
         """Asynchronously stop microphone capture without blocking the event loop."""
-        self._active = False
-        if self._queue is not None:
-            try:
-                self._queue.put_nowait(b"")
-            except Exception:
-                pass
-        if self._stream is not None:
+        with self._capture_state_lock:
+            self._active = False
+            self._capture_token = None
+            capture_queue = self._queue
             stream = self._stream
             self._stream = None
+        if capture_queue is not None:
+            try:
+                capture_queue.put_nowait(b"")
+            except Exception:
+                pass
+        if stream is not None:
             await asyncio.to_thread(_close_stream_safely, stream)
         logger.debug("MicrophoneStream stopped asynchronously")
 
     async def read_chunk(self) -> bytes:
-        """Read the next captured 16kHz PCM chunk from the queue."""
-        if not self._active or self._queue is None:
+        """Read the next captured chunk from this capture, never a replacement."""
+        with self._capture_state_lock:
+            capture_queue = self._queue if self._active else None
+            capture_token = self._capture_token
+        if capture_queue is None:
             await asyncio.sleep(0.02)
             return b""
         try:
-            chunk = await self._queue.get()
-            if not self._active or not chunk:
-                return b""
+            chunk = await capture_queue.get()
+            with self._capture_state_lock:
+                if (not self._active or self._capture_token is not capture_token
+                        or self._queue is not capture_queue or not chunk):
+                    return b""
             return chunk
         except Exception:
             return b""
 
     async def iter_chunks(self) -> AsyncIterator[bytes]:
-        """Yield captured PCM audio chunks indefinitely while active."""
-        while self._active:
+        """Yield chunks only while this invocation owns the active capture."""
+        capture_token = self._capture_token
+        while self._active and self._capture_token is capture_token:
             chunk = await self.read_chunk()
-            if chunk:
+            if chunk and self._active and self._capture_token is capture_token:
                 yield chunk
 
     @property
