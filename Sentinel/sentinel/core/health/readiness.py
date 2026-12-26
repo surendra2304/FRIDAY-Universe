@@ -31,6 +31,14 @@ def _clean_name(name):
     cleaned = unicodedata.normalize("NFKC", name).strip()
     if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or any(unicodedata.category(ch).startswith("C") for ch in cleaned):
         return None
+    import urllib.parse
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(cleaned).lower())
+    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
+        return None
+    if skeleton in ("token", "key", "auth", "pwd"):
+        return None
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in cleaned):
+        return None
     try:
         cleaned.encode("utf-8")
     except UnicodeEncodeError:
