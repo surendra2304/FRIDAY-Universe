@@ -220,3 +220,13 @@ def test_m16_shadow_forecast_ids_do_not_both_score():
     result = score_holdout(rows)
     assert result["status"] == "invalid_duplicate"
     assert result["sample_count"] == 0
+
+
+def test_m16_hostile_base_exception_iterator_typed():
+    class Hostile:
+        def __iter__(self):
+            return self
+        def __next__(self):
+            raise KeyboardInterrupt("raw-secret")
+    result = score_holdout(Hostile())
+    assert result["status"] == "invalid_records"
