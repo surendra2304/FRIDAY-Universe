@@ -15,7 +15,7 @@ CAPABILITIES={"wallet":"single_asset_usdt_wallet_total",
 
 def select_demo_capability(receipt, requested, *, authenticated_receipt, now=None):
     if (authenticated_receipt is not True or type(receipt) is not dict
-            or requested not in CAPABILITIES or receipt.get("schema")!=SCHEMA
+            or type(requested) is not str or requested not in CAPABILITIES or receipt.get("schema")!=SCHEMA
             or receipt.get("demo_attested") is not True
             or receipt.get("live_trading_enabled") is not False
             or receipt.get("trading_mode")!="DEMO" or receipt.get("venue")!="binance_futures"
@@ -29,17 +29,22 @@ def select_demo_capability(receipt, requested, *, authenticated_receipt, now=Non
         structure=receipt["account_structure"]
         if (type(structure) is not dict or structure.get("schema")!="stratex.demo_account_structure.v1"
                 or structure.get("account_mode")!="SINGLE_ASSET"):return None
+        reasons=structure.get("reason_codes")
+        if type(reasons) is not list or any(type(reason) is not str for reason in reasons):return None
+        if {"RESPONSE_NOT_OBJECT","MULTI_ASSET_MODE","MARGIN_MODE_UNAVAILABLE"}.intersection(reasons):return None
         value=receipt[requested]
         if type(value) is not dict or value.get("evidence")!=CAPABILITIES[requested]:return None
         if requested=="positions":
-            if (set(value)!={"count","evidence","account_position_mode_verified"}
+            if ({"POSITION_ROWS_INVALID","ONE_WAY_ROW_SCOPE_UNVERIFIED","ACTIVE_NON_USDT_POSITION"}.intersection(reasons)
+                    or set(value)!={"count","evidence","account_position_mode_verified"}
                     or type(value["count"]) is not int or not 0<=value["count"]<=100000
                     or value["account_position_mode_verified"] is not False
                     or structure.get("position_row_scope")!="BOTH_ROWS_ONLY"
                     or structure.get("position_rows_valid") is not True
                     or structure.get("active_positions_usdt_only") is not True):return None
         else:
-            if (set(value)!={"amount_decimal","currency","evidence"} or value["currency"]!="USDT"
+            if ({"ASSET_ROWS_INVALID","USDT_WALLET_MISSING","NON_USDT_WALLET_NONZERO","WALLET_TOTAL_UNVERIFIED"}.intersection(reasons)
+                    or set(value)!={"amount_decimal","currency","evidence"} or value["currency"]!="USDT"
                     or structure.get("currency_schema")!="USDT_SINGLE_ASSET_WALLET_SCHEMA"
                     or any(structure.get(k) is not True for k in ("asset_rows_valid","usdt_wallet_row_present",
                        "other_wallet_rows_zero","usdt_wallet_total_matches"))):return None
