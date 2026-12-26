@@ -5,8 +5,10 @@ REQUIRED = ("source", "cadence", "units", "coverage")
 def _s(v):
     if type(v) is not str:
         return None
+    if v != v.strip():
+        return None
     v = v.strip()
-    if not v or len(v) > 512:
+    if not v or len(v) > 512 or not v.isascii():
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in v):
         return None
