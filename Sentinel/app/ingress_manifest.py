@@ -40,7 +40,8 @@ def compare_ingress(
     for entry in [e for e in declared if type(e) is dict]:
         if type(entry.get("route")) is str and len(entry.get("route")) > 512:
             missing_facts.append("unnamed_route"); continue
-        route = entry.get("route").strip() if type(entry.get("route")) is str else entry.get("route")
+        _raw_route = entry.get("route")
+        route = _raw_route if type(_raw_route) is str and _raw_route == _raw_route.strip() else (None if type(_raw_route) is str else _raw_route)
         exposure = entry.get("exposure").strip().lower() if type(entry.get("exposure")) is str else entry.get("exposure")
         _route_ok = type(route) is str and bool(route) and len(route) <= 512
         if _route_ok:
