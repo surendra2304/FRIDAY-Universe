@@ -698,6 +698,9 @@ jobs:
           # fix; without this the tier-1 job never collects them (on PR #2547
           # testmon deselected all 198 collected tests and 0 ran).
           # Proven locally in the same venv: 14 passed.
+          # UTP-275: standalone unfiltered line, before the tier-1 wrapper,
+          # so collection/execution is proven despite pre-existing failures.
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp275_decision_scores.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-cortex" \
