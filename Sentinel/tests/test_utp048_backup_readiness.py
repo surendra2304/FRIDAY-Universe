@@ -107,3 +107,11 @@ def test_m16_xoxp_entry_typed_error(tmp_path):
 
     with pytest.raises(ValueError):
         build_manifest(tmp_path, ["xoxp1234567890.txt"])
+
+
+def test_m16_fullwidth_entry_typed_error(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest
+
+    with pytest.raises(ValueError):
+        build_manifest(tmp_path, ["ａｋｉａ1234567890.txt"])
