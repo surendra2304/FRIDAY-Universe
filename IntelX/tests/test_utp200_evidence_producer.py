@@ -100,3 +100,11 @@ def test_m16_padded_evidence_id_unknown():
     out = attribute_evidence({"evidence_id": " ev-1 ", "producer": "p1", "event_writer": "w1"}, {"p1": ["w1"]})
     assert out["verified"] is False
     assert out["status"] == "unknown"
+
+
+def test_m16_padded_producer_unknown():
+    from intelx.agents.evidence_producer import attribute_evidence
+
+    out = attribute_evidence({"evidence_id": "ev-1", "producer": " p1 ", "event_writer": "w1"}, {"p1": ["w1"]})
+    assert out["verified"] is False
+    assert out["status"] == "unknown"
