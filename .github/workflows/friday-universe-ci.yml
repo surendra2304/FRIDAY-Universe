@@ -686,6 +686,7 @@ jobs:
         run: |
           python3 -m venv .venv-cortex-ci
           .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp009_lead_followup.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary — this is the step
           # that runs test_f3_peer_transport_exponential_backoff, the test
