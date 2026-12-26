@@ -204,3 +204,14 @@ def test_m16_bare_credential_names_refused(tmp_path):
             build_manifest(tmp_path, [bad])
     (tmp_path / "signing_key.json").write_bytes(b"x")
     assert build_manifest(tmp_path, ["signing_key.json"])
+
+
+def test_m16_separator_secret_and_benign_labels(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest
+    for bad in ("s.e.c.r.e.t", "s_e_c_r_e_t", "s-e-c-r-e-t", "auth-1", "key-1"):
+        with pytest.raises(ValueError):
+            build_manifest(tmp_path, [bad])
+    for benign in ("token-1", "password-1", "api-key-1"):
+        (tmp_path / benign).write_bytes(b"x")
+        assert build_manifest(tmp_path, [benign])
