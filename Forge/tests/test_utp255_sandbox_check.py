@@ -181,3 +181,19 @@ def test_invalid_digest_shape_typed():
         r = _check(_manifest(expected_digest=bad))
         assert r["status"] == "denied"
         assert r["reason"] == "invalid_expected_digest"
+
+
+
+def test_m16_credential_separator_variants_denied_not_echoed():
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "ghp.12345678",
+                "pass word=12345678", "api+key=12345678",
+                "bearer.12345678", "github-pat-12345678",
+                "api key:12345678", "xoxb-12345678",
+                "eyJ12345678", "\u0301\u0300"):
+        manifest = _manifest()
+        manifest["local_roots"] = [bad]
+        result = check_sandbox_manifest(
+            manifest, allowed_roots=[bad], segments=SEGMENTS)
+        assert result["status"] == "denied", bad
+        assert bad not in repr(result)
