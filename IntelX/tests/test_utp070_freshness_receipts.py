@@ -323,3 +323,13 @@ def test_m16_uppercase_timestamp_accepted():
     result = store.write(source="source-a", observed_at="2026-12-24T11:00:00+00:00",
                          revision="rev-1", attempted_at="2026-12-24T11:01:00+00:00")
     assert result["status"] == "persisted"
+
+
+def test_m16_fullwidth_source_rejected():
+    import pytest
+    from intelx.freshness_receipts import FreshnessStore
+
+    store = FreshnessStore()
+    with pytest.raises(ValueError):
+        store.write(source="ｓource-a", observed_at="2026-12-24T11:00:00+00:00",
+                    revision="rev-1", attempted_at="2026-12-24T11:01:00+00:00")
