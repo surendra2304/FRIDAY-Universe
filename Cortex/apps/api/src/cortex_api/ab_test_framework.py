@@ -96,7 +96,7 @@ def _valid_counts(data: dict) -> tuple[int, int] | None:
     sample the caller never supplied. A confidence value cannot be
     promoted to a recommendation with missing inputs.
     """
-    if type(data) is not dict:
+    if type(data) is not dict or set(data) != {"conversions", "visitors"}:
         return None
     conv = data.get("conversions")
     visitors = data.get("visitors")
