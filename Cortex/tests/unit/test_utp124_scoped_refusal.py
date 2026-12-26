@@ -317,3 +317,9 @@ def test_m002_padded_identity_request_replay_one():
     assert len(gate.audit_events) == 1
     assert gate.audit_events[0]["identity"] == "agent-b"
     assert gate.audit_events[0]["request_id"] == "req-p"
+
+
+def test_m16_oversize_identity_refused():
+    gate = ScopedRefusalGate(["alice"])
+    out = gate.run(identity="x" * 100000, request_id="r1", reason="check", action=lambda: "ran")
+    assert out["status"] != "executed"
