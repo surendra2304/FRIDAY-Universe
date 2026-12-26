@@ -203,6 +203,12 @@ class Tests(unittest.TestCase):
    altered=json.dumps({**envelope,field:value}).encode()
    with self.assertRaisesRegex(ReceiptInvalid,"INVALID_DEMO_RECEIPT"):
     open_receipt(altered,signer.public_key(),recipient,clock[0])
+  # Even a correctly pinned signer with the legacy aggregate domain is rejected.
+  from stratex_demo_capability_sealed import canonical,b64
+  signed={k:v for k,v in envelope.items() if k!='signature'}
+  wrong_domain=canonical({**signed,'signature':b64(signer.sign(b'FRIDAY/Stratex/stored-aggregate/receipt/v1\x00sig\x00'+canonical(signed)))})
+  with self.assertRaisesRegex(ReceiptInvalid,'INVALID_DEMO_RECEIPT'):
+   open_receipt(wrong_domain,signer.public_key(),recipient,clock[0])
   # Fresh authenticated payload cannot assert a contradictory wallet/position proof.
   for forged in ({**data,"wallet":data["equity"]},{**data,"positions":{"count":0,"evidence":"observed_one_way_usdt_position_rows","account_position_mode_verified":False}},
                  {**data,"account_structure":{**data["account_structure"],"reason_codes":["WALLET_TOTAL_UNVERIFIED"]}},
