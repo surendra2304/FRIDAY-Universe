@@ -1051,6 +1051,15 @@ jobs:
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
+          # UTP-035: invalid-graph failure receipts; standalone unfiltered
+          # line so collection/execution is proven on every Forge PR.
+          .venv-forge-ci/bin/python -m pytest -q tests/test_frg012_dag_drain.py
+          # UTP-041: unsettled/cancelled builds must not enter final
+          # repair or supervised settlement; standalone unfiltered lines
+          # so collection/execution of the staged guard tests is proven
+          # on every Forge PR.
+          .venv-forge-ci/bin/python -m pytest -q tests/staged/test_offline_unsettled_run_guard.py
+          .venv-forge-ci/bin/python -m pytest -q tests/staged/test_offline_supervised_run_guard.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \

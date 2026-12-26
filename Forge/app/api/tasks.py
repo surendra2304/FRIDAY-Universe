@@ -138,7 +138,46 @@ async def _run_task_body(
     tracker = ProgressTracker.get_tracker(task_id)
     try:
         orchestrator = OrchestratorCore(store=store)
+
+        async def _reread_persisted():
+            """Re-read the task, failing closed on deletion/read error.
+
+            UTP-041: never fall back to the stale in-memory ``final``
+            snapshot. A deleted task must not proceed to verification,
+            tracker completion or webhook dispatch, and a transient
+            re-read error must not be converted (via the generic
+            exception handler below) into FAILED + task_failed for
+            work that may merely be paused. Returns None for both;
+            the caller returns without settling anything.
+            """
+            try:
+                refreshed = await store.get_task(task_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning(
+                    f"State re-read failed for task {task_id}: "
+                    f"{type(exc).__name__}; leaving persisted state untouched"
+                )
+                return None
+            if refreshed is None:
+                logger.warning(
+                    f"Task {task_id} no longer exists; skipping "
+                    "verification, tracker and webhook settlement"
+                )
+            return refreshed
+
         final = await orchestrator.run_task(task_id)
+        # UTP-041: a stopped wave loop is not necessarily a settled build.
+        # Do not advertise pending/paused work as terminal, or run a second
+        # verification battery on work that the caller stopped.
+        terminal = (TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED)
+        refreshed = await _reread_persisted()
+        if refreshed is None:
+            return
+        final = refreshed
+        if final.state not in terminal:
+            return
         # TASK-FRG-038: the delegate execute_now path used to do its
         # verification re-run, Sentinel gate and Memora writeback inline
         # on the request. They now run here, after run_task's own
@@ -147,7 +186,9 @@ async def _run_task_body(
         # The flags ride the runner, not the task record: a duplicate
         # submission reuses the live runner and its flags (see
         # _schedule_execution).
-        if require_sentinel or memora_goal is not None:
+        if final.state != TaskState.CANCELLED and (
+            require_sentinel or memora_goal is not None
+        ):
             report = await verification_engine.verify_task(task_id)
             manifest = verification_engine.generate_manifest(task_id, report)
             # TASK-FRG-011: re-settle against THIS battery run, the same
@@ -158,6 +199,13 @@ async def _run_task_body(
                     final = settled
             except Exception as settle_exc:
                 logger.warning(f"Verdict settling failed for task {task_id}: {settle_exc}")
+            # UTP-041: the task may have been deleted, paused or
+            # cancelled while the battery ran; settle the gate/writeback
+            # decision from persisted state, never the stale snapshot.
+            refreshed = await _reread_persisted()
+            if refreshed is None:
+                return
+            final = refreshed
             # The gate and the writeback run only on a settled SUCCESS
             # (state COMPLETED after the re-settle): the inline path
             # returned before both on any other verdict.
@@ -183,9 +231,10 @@ async def _run_task_body(
                             logger.warning(
                                 f"Verdict settling failed for task {task_id}: {settle_exc}"
                             )
-                        refreshed = await store.get_task(task_id)
-                        if refreshed is not None:
-                            final = refreshed
+                        refreshed = await _reread_persisted()
+                        if refreshed is None:
+                            return
+                        final = refreshed
             if (
                 memora_goal is not None
                 and manifest.all_passed
@@ -204,6 +253,12 @@ async def _run_task_body(
                     logger.info(f"Recorded verified build experience to Memora for task {task_id}")
                 except Exception as mem_err:
                     logger.warning(f"Memora writeback non-fatal warning: {mem_err}")
+        refreshed = await _reread_persisted()
+        if refreshed is None:
+            return
+        final = refreshed
+        if final.state not in terminal:
+            return
         if tracker:
             await tracker.complete_task(success=final.state == TaskState.COMPLETED)
         # TASK-P22-379: FRG-009 provider stamp for the completion webhook —
@@ -225,6 +280,28 @@ async def _run_task_body(
         raise
     except Exception as exc:
         logger.error(f"Background execution failed for task {task_id}: {exc}", exc_info=True)
+        # UTP-041: do not overwrite a deleted, paused or cancelled task
+        # with FAILED (or fire task_failed for it) when execution raised
+        # around the stop. If persisted state cannot be read, fail
+        # closed and leave it untouched for recovery.
+        try:
+            current = await store.get_task(task_id)
+        except Exception:
+            logger.warning(
+                f"Cannot verify persisted state for task {task_id} after "
+                "execution failure; leaving it untouched"
+            )
+            return
+        if current is None or current.state in (
+            TaskState.BLOCKED,
+            TaskState.CANCELLED,
+        ):
+            logger.warning(
+                f"Task {task_id} is "
+                f"{'deleted' if current is None else current.state.value}; "
+                "not overwriting with FAILED or firing task_failed"
+            )
+            return
         try:
             await store.update_task_state(task_id, TaskState.FAILED, error_message=str(exc))
         except Exception:
