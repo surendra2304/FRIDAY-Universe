@@ -80,3 +80,12 @@ def test_m16_far_future_due_rejected():
     out = store.schedule_followup(tenant_id="t", event_id="e", lead_id="l",
                                   due_at=99999999999)
     assert out["complete"] is False
+
+
+def test_m16_replay_event_other_tenant_isolated():
+    store = _store()
+    store.create_lead(tenant_id="tenant-b", lead_id="lead-1", spoken_name="Asha")
+    a = store.schedule_followup(tenant_id="tenant-a", event_id="evt-x", spoken_name="Asha", due_at=1000)
+    b = store.schedule_followup(tenant_id="tenant-b", event_id="evt-x", spoken_name="Asha", due_at=1000)
+    assert a["complete"] and b["complete"] and b.get("replayed") is not True
+    assert len(store.read_back(tenant_id="tenant-b")["followups"]) == 1
