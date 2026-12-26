@@ -139,3 +139,9 @@ def test_m16_material_priority_conflict_rejected():
          "observed_at": now, "material": False, "priority": "material"}, now=now)
     assert result["action"] == "skipped"
     assert result["reason"] == "invalid_priority"
+
+
+def test_m16_oversize_clean_rejected():
+    from intelx.upgrade.alert_digest import _clean
+
+    assert _clean("x" * 100000, 512) is None
