@@ -78,6 +78,8 @@ def _credential_shaped(value: str) -> bool:
     if _CREDENTIAL_RE.search(folded):
         return True
     compact = re.sub(r"[^a-z0-9]", "", folded)
+    for benign in ("secretary", "secretariat", "secretaries"):
+        compact = compact.replace(benign, "")
     if any(marker in compact for marker in ("sklive","sktest","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")):
         return True
     if _COMPACT_CREDENTIAL_RE.search(compact):
