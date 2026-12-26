@@ -949,3 +949,9 @@ def test_health_detailed_db_error_logs_type_honest_response(monkeypatch, caplog)
     assert resp.status_code == 200
     assert resp.json()["database"]["connected"] is False
     assert "RuntimeError" in caplog.text and "hunter2" not in caplog.text
+
+
+def test_m16_detailed_task_count_capped():
+    import pathlib
+    source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
+    assert "min(int(row[0]), 1000000000)" in source
