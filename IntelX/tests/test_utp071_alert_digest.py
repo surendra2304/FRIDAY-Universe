@@ -266,3 +266,15 @@ def test_muse11_residual_variants_shadow():
     r = AlertDigestRouter()
     assert r.process({"event_id": "e-1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": NOW}, now=NOW)["action"] == "instant_alert"
     assert r.process({"event_id": "e_1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": NOW}, now=NOW)["reason"] == "replay_duplicate"
+
+
+def test_muse11_hostile_tzinfo_typed_skip():
+    from datetime import datetime, timedelta, timezone, tzinfo
+    class _EvilTZ(tzinfo):
+        def utcoffset(self, dt):
+            raise KeyboardInterrupt
+        def dst(self, dt):
+            return timedelta(0)
+    r = AlertDigestRouter()
+    out = r.process({"event_id": "e1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": datetime(2026, 12, 24, 12, tzinfo=_EvilTZ())}, now=NOW)
+    assert out["action"] == "skipped"
