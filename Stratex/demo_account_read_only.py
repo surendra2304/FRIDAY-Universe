@@ -62,6 +62,7 @@ def read_demo_account(*, api_key, secret_key, config, environment,
         if not isinstance(private_key,Ed25519PrivateKey):
             raise DemoReadUnavailable("DEMO_SIGNER_UNVERIFIED")
     conn=None
+    received_status=None
     try:
         started=time.monotonic()
         query=urlencode({"timestamp":int(time.time()*1000),"recvWindow":5000})
@@ -77,12 +78,17 @@ def read_demo_account(*, api_key, secret_key, config, environment,
         conn=factory(HOST,port=443,timeout=5,context=context)
         conn.request("GET",PATH+"?"+signed,headers={"X-MBX-APIKEY":api_key,"Accept":"application/json"})
         response=conn.getresponse()
+        received_status=response.status if type(response.status) is int and 100<=response.status<=599 else None
         try:
             if response.status != 200:
                 raise DemoReadUnavailable("DEMO_HTTP_REJECTED",response.status)
             declared=response.getheader("Content-Length")
-            if declared is not None and not 0<int(declared)<=MAX_BODY:
-                raise DemoReadUnavailable("DEMO_RESPONSE_SIZE_INVALID",200)
+            if declared is not None:
+                try:
+                    if not 0<int(declared)<=MAX_BODY:
+                        raise ValueError("size")
+                except (ValueError,TypeError,OverflowError):
+                    raise DemoReadUnavailable("DEMO_RESPONSE_SIZE_INVALID",200) from None
             raw=response.read(MAX_BODY+1)
             if not 0<len(raw)<=MAX_BODY or time.monotonic()-started>8:
                 raise DemoReadUnavailable("DEMO_RESPONSE_BOUND_EXCEEDED",200)
@@ -117,13 +123,14 @@ def read_demo_account(*, api_key, secret_key, config, environment,
                 pass
             return result
         finally:
-            response.close()
+            try:response.close()
+            except Exception:pass
     except DemoReadUnavailable:
         raise
     except TimeoutError:
-        raise DemoReadUnavailable("DEMO_TRANSPORT_TIMEOUT") from None
+        raise DemoReadUnavailable("DEMO_TRANSPORT_TIMEOUT",received_status) from None
     except Exception:
-        raise DemoReadUnavailable("DEMO_TRANSPORT_UNAVAILABLE") from None
+        raise DemoReadUnavailable("DEMO_TRANSPORT_UNAVAILABLE",received_status) from None
     finally:
         if conn is not None:
             try:conn.close()

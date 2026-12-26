@@ -78,3 +78,15 @@ class Tests(unittest.TestCase):
   result,_=self.run_read(connection_factory=factory)
   self.assertIsNone(result);self.assertEqual(calls,[True])
   self.assertEqual(self.last_error,("DEMO_TRANSPORT_TIMEOUT",None))
+
+ def test_body_timeout_after_status_preserves_only_status(self):
+  calls=[]
+  class Timed(Response):
+   def read(self,n):raise TimeoutError("fixture private data")
+  class Connection:
+   def request(self,*a,**k):calls.append(True)
+   def getresponse(self):return Timed({},200)
+   def close(self):pass
+  result,_=self.run_read(connection_factory=lambda *a,**k:Connection())
+  self.assertIsNone(result);self.assertEqual(calls,[True])
+  self.assertEqual(self.last_error,("DEMO_TRANSPORT_TIMEOUT",200))
