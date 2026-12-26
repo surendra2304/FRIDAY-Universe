@@ -64,7 +64,7 @@ class AlertDigestRouter:
         if link is None:
             return self._skip(event_id, "missing_source_link")
         parsed = urlparse(link)
-        if parsed.scheme != "https" or not parsed.netloc or _SECRET.search(link):
+        if any(ch.isspace() for ch in link) or parsed.username or parsed.password or parsed.scheme != "https" or not parsed.netloc or _SECRET.search(link):
             self._seen.add(event_id)
             return self._skip(event_id, "invalid_source_link")
         title = _clean(item.get("title"), 512) if item.get("title") is not None else None
