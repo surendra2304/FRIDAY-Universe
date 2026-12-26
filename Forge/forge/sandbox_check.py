@@ -56,6 +56,9 @@ def _valid_identity(value: Any, *, max_len: int = _MAX_IDENTITY) -> bool:
         return False
     if not any(c.isalnum() for c in value):
         return False
+    skeleton = re.sub(r"[^a-z0-9]+", "", value.lower())
+    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "githubpat", "secret", "password", "apikey", "bearer")):
+        return False
     return _SECRET_RE.search(value) is None
 
 
