@@ -59,6 +59,7 @@ class MultiVenueEngine:
         risk_per_trade_pct: float = 0.02,
         max_daily_loss_pct: float = 1.0,
         telegram_bot: Optional[Any] = None,
+        execution_mode: Optional[str] = None,
     ):
         self.starting_balance = starting_balance
         # No position limits
@@ -68,6 +69,14 @@ class MultiVenueEngine:
         # No daily loss limit
         self.max_daily_loss_pct = max_daily_loss_pct
         self.telegram_bot = telegram_bot
+        self.execution_mode = str(
+            execution_mode or os.getenv("STRATEX_EXECUTION_MODE", "demo")
+        ).strip().lower()
+        if self.execution_mode not in {"demo", "offline"}:
+            raise ValueError(
+                "MultiVenueEngine permits demo/offline execution only; "
+                f"refusing mode {self.execution_mode!r} before adapter initialization"
+            )
 
         # Initialize venues
         self.venues: Dict[str, Any] = {}
@@ -109,6 +118,9 @@ class MultiVenueEngine:
         self._candle_cache: Dict[str, tuple] = {}
         self.order_history: List[Dict] = []
         self.daily_loss_limit_hit: bool = False
+        self.daily_loss_reason: str = ""
+        self.risk_state_verified: bool = False
+        self.last_entry_rejection: Dict[str, Any] = {}
 
         # Re-entry protection: a symbol that just exited is quarantined for a
         # while so a stale signal cannot immediately put the risk back on.
@@ -518,6 +530,8 @@ class MultiVenueEngine:
             self.daily_realized_pnl = 0.0
             self.daily_start_equity = self.get_total_equity()
             self.daily_loss_limit_hit = False
+            self.daily_loss_reason = ""
+            self.risk_state_verified = self.daily_start_equity > 0
             self.save_state()
         elif self.daily_start_equity <= 0:
             # Same-day restart with a zero baseline: the persisted state
@@ -529,6 +543,7 @@ class MultiVenueEngine:
             equity = self.get_total_equity()
             if equity > 0:
                 self.daily_start_equity = equity
+                self.risk_state_verified = True
                 logger.warning(
                     f"[MULTI_VENUE] Seeded daily-loss breaker baseline from "
                     f"live equity: ${equity:,.2f} (persisted baseline was 0.0)"
@@ -550,6 +565,10 @@ class MultiVenueEngine:
             path = self._state_path()
             path.parent.mkdir(parents=True, exist_ok=True)
             if not path.exists():
+                logger.warning(
+                    "[MULTI_VENUE] Risk state is missing; entries remain blocked "
+                    "until reconciliation establishes a daily baseline"
+                )
                 return
             with open(path, "r", encoding="utf-8") as fh:
                 data = json.load(fh) or {}
@@ -563,6 +582,22 @@ class MultiVenueEngine:
             # early on a non-positive baseline). Restore it here; the
             # daily reset overwrites it when the date rolls over.
             self.daily_start_equity = float(data.get("daily_start_equity", 0.0) or 0.0)
+            required = {
+                "daily_start_date",
+                "daily_start_equity",
+                "daily_realized_pnl",
+                "daily_loss_limit_hit",
+            }
+            finite = all(
+                math.isfinite(float(data.get(field, 0.0) or 0.0))
+                for field in ("daily_start_equity", "daily_realized_pnl")
+            )
+            self.risk_state_verified = (
+                required.issubset(data)
+                and finite
+                and self.daily_start_equity > 0
+            )
+            self.daily_loss_reason = str(data.get("daily_loss_reason", "") or "")
             # Restore the breaker latch: a restart used to clear it, so a
             # limit-hit day resumed trading the moment the daemon recycled.
             if self.daily_start_date == time.strftime("%Y-%m-%d"):
@@ -589,6 +624,8 @@ class MultiVenueEngine:
                 "daily_realized_pnl": round(self.daily_realized_pnl, 8),
                 "daily_start_date": self.daily_start_date,
                 "daily_loss_limit_hit": self.daily_loss_limit_hit,
+                "daily_loss_reason": self.daily_loss_reason,
+                "risk_state_verified": self.risk_state_verified,
                 "daily_start_equity": round(self.daily_start_equity, 8),
                 "updated_at": time.time(),
             }
@@ -694,6 +731,19 @@ class MultiVenueEngine:
         Limits restored: per-venue count, total count, and a free-margin
         floor so new entries stop before the exchange rejects them.
         """
+        execution_mode = getattr(self, "execution_mode", "demo")
+        if execution_mode not in {"demo", "offline"}:
+            return False, f"execution mode {execution_mode!r} is not permitted"
+        if hasattr(self, "risk_state_verified"):
+            if not self.risk_state_verified:
+                return False, "risk state missing or invalid; reconciliation required"
+            self._check_daily_reset()
+        if self.daily_loss_limit_hit:
+            threshold = self.max_daily_loss_pct * self.daily_start_equity
+            return False, (
+                "daily loss breaker active "
+                f"(threshold={threshold:.2f}, reason={self.daily_loss_reason or 'persisted latch'})"
+            )
         if venue not in self.venues:
             return False, f"Venue {venue} not available"
 
@@ -779,6 +829,7 @@ class MultiVenueEngine:
         take_profit: Optional[float] = None,
         strategy_name: str = "",
         timeframe: str = "",
+        request_id: str = "",
     ) -> Optional[UnifiedOrderResult]:
         """Place an order after venue availability and position-limit checks.
 
@@ -793,6 +844,14 @@ class MultiVenueEngine:
         # portfolio position limits plus available margin before submission.
         can_open, reason = self.can_open_position(venue)
         if not can_open:
+            breaker_trace = self.get_daily_loss_trace()
+            self.last_entry_rejection = {
+                **breaker_trace,
+                "request_id": str(request_id or ""),
+                "venue": venue,
+                "breaker_reason": breaker_trace["reason"],
+                "reason": reason,
+            }
             logger.warning(f"[MULTI_VENUE] Cannot open position on {venue}: {reason}")
             return None
 
@@ -1081,6 +1140,7 @@ class MultiVenueEngine:
         )
         if not all(math.isfinite(float(value)) for value in risk_inputs):
             self.daily_loss_limit_hit = True
+            self.daily_loss_reason = "non_finite_risk_input"
             logger.error(
                 "[MULTI_VENUE] DAILY LOSS LIMIT LATCHED: non-finite risk input; "
                 "entries halted until UTC midnight."
@@ -1091,6 +1151,7 @@ class MultiVenueEngine:
         cap = self.max_daily_loss_pct * self.daily_start_equity
         if not math.isfinite(cap):
             self.daily_loss_limit_hit = True
+            self.daily_loss_reason = "invalid_loss_cap"
             logger.error(
                 "[MULTI_VENUE] DAILY LOSS LIMIT LATCHED: invalid loss cap; "
                 "entries halted until UTC midnight."
@@ -1100,12 +1161,32 @@ class MultiVenueEngine:
             return
         if self.daily_realized_pnl <= -cap:
             self.daily_loss_limit_hit = True
+            self.daily_loss_reason = "realized_loss_threshold_exceeded"
             logger.warning(
                 f"[MULTI_VENUE] DAILY LOSS LIMIT HIT: realized "
                 f"{self.daily_realized_pnl:+.2f} <= -{cap:.2f} "
                 f"({self.max_daily_loss_pct*100:.1f}% of day-start equity "
                 f"{self.daily_start_equity:.2f}). Entries halted until UTC midnight."
             )
+
+    def get_daily_loss_trace(self) -> Dict[str, Any]:
+        """Return the durable demo breaker decision without creating a ledger event."""
+        threshold = (
+            self.max_daily_loss_pct * self.daily_start_equity
+            if self.daily_start_equity > 0
+            else None
+        )
+        return {
+            "risk_state_verified": self.risk_state_verified,
+            "breaker_active": self.daily_loss_limit_hit,
+            "threshold": round(threshold, 8) if threshold is not None else None,
+            "daily_realized_pnl": self.daily_realized_pnl,
+            "reason": self.daily_loss_reason or (
+                "risk_state_missing_or_invalid"
+                if not self.risk_state_verified
+                else "within_threshold"
+            ),
+        }
 
     def get_risk_summary(self) -> Dict[str, Any]:
         """Get comprehensive risk summary."""

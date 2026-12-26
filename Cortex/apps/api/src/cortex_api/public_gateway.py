@@ -198,6 +198,7 @@ async def create_lead(
             )
         )
         if profile_result.scalar_one_or_none() is None:
+
             # Do not distinguish a nonexistent profile from another tenant's profile.
             raise HTTPException(status_code=404, detail="Profile not found.")
 
@@ -217,6 +218,120 @@ async def create_lead(
 
     return {
         "lead": {"id": lead_id, "tenant_id": db_lead.tenant_id, "score": db_lead.score, "status": db_lead.status},
+        "trace_id": get_current_trace_id(),
+    }
+
+
+# 3b. Tenant-scoped follow-up records. These are CRM notes only: no message
+# transport, email client, phone client, or outreach adapter is invoked.
+def _normalized_lead_name(lead: LeadModel) -> str:
+    metadata = lead.lead_metadata if isinstance(lead.lead_metadata, dict) else {}
+    value = metadata.get("name") or metadata.get("full_name") or metadata.get("lead_name")
+    return " ".join(str(value or "").split()).casefold()
+
+
+@router.post("/leads/follow-ups")
+async def create_lead_follow_up(
+    payload: dict[str, Any],
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    tenant_id = str(auth.get("tenant_id") or "default")
+    lead_name = " ".join(str(payload.get("lead_name") or "").split())
+    note = str(payload.get("note") or "").strip()
+    request_id = str(payload.get("request_id") or "").strip()
+    if not lead_name or not note or not request_id:
+        raise HTTPException(
+            status_code=422,
+            detail="lead_name, note and request_id are required",
+        )
+
+    result = await db.execute(select(LeadModel).where(LeadModel.tenant_id == tenant_id))
+    matches = [
+        lead
+        for lead in result.scalars().all()
+        if _normalized_lead_name(lead) == lead_name.casefold()
+    ]
+    if not matches:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if len(matches) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "lead_name_ambiguous",
+                "clarification_required": True,
+                "match_count": len(matches),
+            },
+        )
+
+    lead = matches[0]
+    metadata = dict(lead.lead_metadata or {})
+    follow_ups = [
+        dict(item)
+        for item in metadata.get("follow_ups", [])
+        if isinstance(item, dict)
+    ]
+    existing = next(
+        (item for item in follow_ups if item.get("request_id") == request_id),
+        None,
+    )
+    if existing is not None:
+        return {
+            "status": "recorded",
+            "created": False,
+            "lead_id": lead.id,
+            "follow_up": existing,
+            "trace_id": get_current_trace_id(),
+        }
+
+    record = {
+        "id": "fu_" + uuid.uuid5(
+            uuid.NAMESPACE_URL, f"{tenant_id}:{lead.id}:{request_id}"
+        ).hex[:16],
+        "request_id": request_id,
+        "note": note,
+        "created_at": _utcnow().isoformat(),
+        "delivery_status": "not_sent",
+    }
+    follow_ups.append(record)
+    metadata["follow_ups"] = follow_ups
+    lead.lead_metadata = metadata
+    await db.commit()
+    return {
+        "status": "recorded",
+        "created": True,
+        "lead_id": lead.id,
+        "follow_up": record,
+        "trace_id": get_current_trace_id(),
+    }
+
+
+@router.get("/leads/{lead_id}/follow-ups")
+async def get_lead_follow_ups(
+    lead_id: str,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_VIEWER)),
+):
+    tenant_id = str(auth.get("tenant_id") or "default")
+    result = await db.execute(
+        select(LeadModel).where(
+            LeadModel.id == lead_id,
+            LeadModel.tenant_id == tenant_id,
+        )
+    )
+    lead = result.scalar_one_or_none()
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    metadata = lead.lead_metadata if isinstance(lead.lead_metadata, dict) else {}
+    follow_ups = [
+        dict(item)
+        for item in metadata.get("follow_ups", [])
+        if isinstance(item, dict)
+    ]
+    return {
+        "lead_id": lead.id,
+        "follow_ups": follow_ups,
+        "total": len(follow_ups),
         "trace_id": get_current_trace_id(),
     }
 
@@ -282,6 +397,7 @@ async def create_intelligence_request(
 ):
     res = await ai_client.evaluate(req)
     return {"response": res.model_dump(mode="json"), "trace_id": get_current_trace_id()}
+
 
 
 # 6. Agents - List requires VIEWER, Run requires OPERATOR

@@ -525,8 +525,17 @@ async def synthesize_grounded(query: str, documents: list[dict], gateway: Any = 
         if entailment_failures:
             if attempt == 1:
                 continue
-            return _degraded("synthesis_entailment_unverified", supplied,
-                             entailment_failures=entailment_failures)
+            if not findings:
+                return _degraded("synthesis_entailment_unverified", supplied,
+                                 entailment_failures=entailment_failures)
+            # Keep only individually quote- and entailment-supported findings.
+            # The unsupported statements are retained as explicit exclusions,
+            # never exposed as verified claims or used to replace the evidence.
+            return {"status": "SUCCESS", "findings": findings,
+                    "answer_kind": "source_attributed_model_draft", "question_answered": False,
+                    "synthesis_provider": response.provider, "quotes_verified": True,
+                    "semantic_entailment_verified": True,
+                    "excluded_findings": entailment_failures}
         return {"status": "SUCCESS", "findings": findings,
                 "answer_kind": "source_attributed_model_draft", "question_answered": False,
                 "synthesis_provider": response.provider, "quotes_verified": True,

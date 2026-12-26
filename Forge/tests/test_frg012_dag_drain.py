@@ -223,7 +223,11 @@ async def test_step_task_never_completes_on_corrupt_graph(
 
     reloaded = await state_store.get_task(task.id)
     assert reloaded is not None
-    assert reloaded.state != TaskState.COMPLETED
+    assert reloaded.state == TaskState.FAILED
+    events = await state_store.get_audit_trail(task.id)
+    invalid = [event for event in events if event.event_type == "task.graph_invalid"]
+    assert len(invalid) == 1
+    assert invalid[0].payload["executed_nodes"] == []
 
 
 @pytest.mark.asyncio
@@ -237,7 +241,29 @@ async def test_step_task_refuses_empty_graph(state_store: StateStore, temp_dir):
 
     reloaded = await state_store.get_task(task.id)
     assert reloaded is not None
-    assert reloaded.state != TaskState.COMPLETED
+    assert reloaded.state == TaskState.FAILED
+    events = await state_store.get_audit_trail(task.id)
+    assert any(event.event_type == "task.graph_invalid" for event in events)
+
+
+@pytest.mark.asyncio
+async def test_missing_graph_fails_with_receipt_without_dispatch(
+    state_store: StateStore, temp_dir
+):
+    task = TaskEntity(goal="build a thing", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    orchestrator = _orchestrator(state_store, temp_dir)
+
+    with pytest.raises(ValueError, match="not found"):
+        await orchestrator.step_task(task.id)
+
+    reloaded = await state_store.get_task(task.id)
+    assert reloaded is not None
+    assert reloaded.state == TaskState.FAILED
+    events = await state_store.get_audit_trail(task.id)
+    invalid = [event for event in events if event.event_type == "task.graph_invalid"]
+    assert len(invalid) == 1
+    assert invalid[0].payload["executed_nodes"] == []
 
 
 @pytest.mark.asyncio
@@ -256,3 +282,74 @@ async def test_large_graph_round_trips_through_store(
     first = next(iter(loaded.nodes.values()))
     assert first.result is not None
     assert len(first.result["spec"]) == 45_000
+
+
+@pytest.mark.asyncio
+async def test_large_graph_worker_reload_drains_remaining_nodes_once(
+    temp_dir,
+):
+    """A worker restart after a >32 KB result must retain DAG identity and drain."""
+    db_path = temp_dir / "frg012-reload.db"
+    first_db = SQLiteTestDatabase(db_path)
+    await first_db.init_db()
+    first_store = StateStore(first_db)
+
+    graph = _graph("placeholder", big_result=True)
+    task = await _persist_task_and_graph(first_store, temp_dir, graph)
+    first_node = next(iter(graph.nodes.values()))
+    first_node.status = TaskState.COMPLETED
+    await first_store.update_task_state(task.id, TaskState.RUNNING)
+    await first_store.save_task_graph(graph)
+
+    # Reconstruct both the store and orchestrator as a worker process would.
+    reopened_store = StateStore(SQLiteTestDatabase(db_path))
+    reopened_graph = await reopened_store.get_latest_task_graph_for_project(task.id)
+    assert reopened_graph is not None
+    assert list(reopened_graph.nodes) == list(graph.nodes)
+    assert [(edge.source, edge.target) for edge in reopened_graph.edges] == [
+        (edge.source, edge.target) for edge in graph.edges
+    ]
+    assert reopened_graph.nodes[first_node.id].status == TaskState.COMPLETED
+    assert len(reopened_graph.nodes[first_node.id].result["spec"]) == 45_000
+
+    calls: list[str] = []
+
+    class _Agent:
+        provider = None
+        state = None
+
+        async def execute_step(self, *, task_id, node_title, context, engine):
+            calls.append(node_title)
+            return {"status": "success"}
+
+    class _Registry:
+        def create_agent(self, role_name):
+            return _Agent()
+
+    class _Context:
+        def build_agent_context(self, **kwargs):
+            return {}
+
+        def record_step_result(self, *args, **kwargs):
+            return None
+
+    orchestrator = _orchestrator(reopened_store, temp_dir)
+    orchestrator.registry = _Registry()
+    orchestrator.context_manager = _Context()
+
+    completed_task, executed = await orchestrator.step_task(task.id)
+    assert completed_task.state == TaskState.COMPLETED
+    remaining_node = next(node for node in graph.nodes.values() if node.id != first_node.id)
+    assert executed == [remaining_node.id]
+    assert calls == ["stage-1"]
+
+    # A post-drain retry after a worker reload is idempotent.
+    completed_task, executed = await orchestrator.step_task(task.id)
+    assert completed_task.state == TaskState.COMPLETED
+    assert executed == []
+    assert calls == ["stage-1"]
+
+    drained = await reopened_store.get_latest_task_graph_for_project(task.id)
+    assert drained is not None
+    assert set(drained.nodes) == set(graph.nodes)
+    assert all(node.status == TaskState.COMPLETED for node in drained.nodes.values())

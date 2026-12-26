@@ -89,4 +89,4 @@ async def test_memora_health_probe_does_not_send_placeholder_auth():
     status = await client.probe_memora(http)
     headers = http.get.await_args.kwargs["headers"]
     assert "Authorization" not in headers
-    assert status.status == "ONLINE"
+    assert status.status == "REACHABLE"

@@ -27,9 +27,89 @@ from friday.tools.base import BaseTool
 from friday.tools.builtin.fleet_dispatch import record_specialist_dispatch
 
 logger = logging.getLogger(__name__)
+_SOURCE_TOOL_CONTRACT = "forge.source-lookup/v1"
 
 
-def _format_build(data: dict[str, Any], summary: str) -> str:
+def _consume_source_tool_artifact(
+    data: dict[str, Any], *, consumed_at: str | None = None
+) -> dict[str, Any] | None:
+    """Validate Forge source evidence and create the FRIDAY consumer receipt."""
+    import hashlib
+    from datetime import datetime, timezone
+    from urllib.parse import urlparse
+
+    if data.get("tool_contract") != _SOURCE_TOOL_CONTRACT:
+        return None
+    revision = str(data.get("artifact_revision") or "")
+    base = {"artifact_revision": revision or None, "source": None}
+    manifest = data.get("artifact_manifest")
+    if not isinstance(manifest, list) or not manifest:
+        return dict(base, status="rejected", error="artifact manifest is missing")
+    for entry in manifest:
+        if (
+            not isinstance(entry, dict)
+            or not str(entry.get("path") or "")
+            or len(str(entry.get("sha256") or "")) != 64
+            or type(entry.get("size")) is not int
+        ):
+            return dict(base, status="rejected", error="artifact manifest is malformed")
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    expected = hashlib.sha256(encoded).hexdigest()
+    if revision != expected:
+        return dict(base, status="rejected", error="artifact revision does not match manifest")
+
+    source = data.get("source_receipt")
+    if source is None:
+        return dict(base, status="input_missing", error="source receipt is required")
+    if not isinstance(source, dict):
+        return dict(base, status="rejected", error="source receipt must be an object")
+    if source.get("permission") != "permitted":
+        return dict(base, status="rejected", error="source receipt is not permitted")
+    url = str(source.get("url") or "").strip()
+    parsed_url = urlparse(url)
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        return dict(base, status="rejected", error="source receipt URL is invalid")
+    observed_at = str(source.get("observed_at") or "").strip()
+    try:
+        observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except ValueError:
+        return dict(base, status="rejected", error="source receipt timestamp is invalid")
+    if observed.tzinfo is None:
+        return dict(base, status="rejected", error="source receipt timestamp has no timezone")
+
+    verification = data.get("verification_manifest") or {}
+    stages = verification.get("stages") if isinstance(verification, dict) else None
+    stage_values = list(stages.values()) if isinstance(stages, dict) else stages
+    if not isinstance(stage_values, list) or not stage_values or not all(
+        isinstance(stage, dict)
+        and stage.get("passed") is True
+        and type(stage.get("exit_code")) is int
+        and stage["exit_code"] == 0
+        for stage in stage_values
+    ):
+        return dict(base, status="rejected", error="tool test evidence is not passing")
+
+    consumed_at = consumed_at or datetime.now(timezone.utc).isoformat()
+    receipt_id = hashlib.sha256(
+        f"{revision}|{url}|{observed_at}|{consumed_at}".encode()
+    ).hexdigest()[:24]
+    return {
+        "status": "consumed",
+        "artifact_revision": revision,
+        "source": {"url": url, "observed_at": observed_at},
+        "test_result": stage_values[0],
+        "consumer_receipt": {
+            "receipt_id": f"friday-{receipt_id}",
+            "consumed_at": consumed_at,
+        },
+    }
+
+
+def _format_build(
+    data: dict[str, Any],
+    summary: str,
+    consumer_source_receipt: dict[str, Any] | None = None,
+) -> str:
     """Render Forge's build result for the owner."""
     lines: list[str] = []
     if summary:
@@ -68,6 +148,26 @@ def _format_build(data: dict[str, Any], summary: str) -> str:
     if artifacts:
         names = [str(a.get("name", a.get("path", a))) if isinstance(a, dict) else str(a) for a in artifacts[:6]]
         lines.append(f"Artifacts: {', '.join(names)}")
+    if consumer_source_receipt is None:
+        consumer_source_receipt = _consume_source_tool_artifact(data)
+    if consumer_source_receipt is not None:
+        lines.append("")
+        if consumer_source_receipt.get("status") == "consumed":
+            source = consumer_source_receipt["source"]
+            receipt = consumer_source_receipt["consumer_receipt"]
+            lines.extend(
+                [
+                    f"Source URL: {source['url']}",
+                    f"Source observed at: {source['observed_at']}",
+                    f"Artifact revision: {consumer_source_receipt['artifact_revision']}",
+                    f"FRIDAY consumer receipt: {receipt['receipt_id']}",
+                ]
+            )
+        else:
+            lines.append(
+                f"Source handoff {consumer_source_receipt.get('status', 'rejected')}: "
+                f"{consumer_source_receipt.get('error', 'invalid evidence')}"
+            )
     source_block = _source_block(data)
     if source_block:
         lines.append("")
@@ -248,11 +348,16 @@ class ForgeCodeTool(BaseTool):
                               metadata={"verification_manifest": manifest, "completion_verified": False})
         summary = str(getattr(result, "summary", "") or data.get("summary", ""))
         record_specialist_dispatch(getattr(result, "task_id", "") or "", "forge", goal, "success")
-        content = _format_build(data, summary)
+        consumer_source_receipt = _consume_source_tool_artifact(data)
+        content = _format_build(data, summary, consumer_source_receipt)
+        consumer_error = bool(
+            consumer_source_receipt
+            and consumer_source_receipt.get("status") != "consumed"
+        )
         return ToolResult(
             name=self.name,
             content=content,
-            is_error=False,
+            is_error=consumer_error,
             safety_level=self.safety_level,
             metadata={
                 "forge": {
@@ -263,5 +368,6 @@ class ForgeCodeTool(BaseTool):
                 "verification_manifest": manifest,
                 "artifacts": data.get("artifacts") or [],
                 "raw": json.dumps(data, default=str)[:4000],
+                "consumer_source_receipt": consumer_source_receipt,
             },
         )

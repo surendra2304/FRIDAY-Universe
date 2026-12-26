@@ -1107,6 +1107,13 @@ class ForecastScheduler:
                 report = await tracker.calibration_report()
                 result["report_status"] = report["status"]
                 result["n_scored_total"] = report["n_scored"]
+                # Distinguish rows this cycle inserted from rows already
+                # present in the durable score store. This is persistence
+                # accounting only; it says nothing about forecast skill.
+                result["newly_scored"] = int(result.get("scored", 0))
+                result["existing_scores"] = max(
+                    0, int(report["n_scored"]) - result["newly_scored"]
+                )
                 result["rolling_hit_rate_30d"] = report["rolling_hit_rate_30d"]
             self.last_scoring_summary = {
                 **result,

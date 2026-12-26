@@ -1540,10 +1540,14 @@ class ModelGateway:
                 _quota_record("litellm", request.model, None, "error")
                 logger.error("LiteLLM fallback failed: %s", str(litellm_exc))
 
-        # If all fallbacks failed, raise the original error
-        if last_error:
-            raise last_error
-        raise GatewayError(f"Provider {failed_provider} and all fallback routes failed.", provider=failed_provider)
+        # Do not expose a provider's raw exception to the caller or routing receipt.
+        # A bounded stable code is more useful than an upstream body that can include
+        # credentials, prompt fragments, or provider-specific internal details.
+        raise GatewayError(
+            "PROVIDER_ROUTE_FAILED: no provider route completed the request.",
+            provider=failed_provider,
+            model=request.model,
+        ) from None
 
     async def execute_speculative(
         self,

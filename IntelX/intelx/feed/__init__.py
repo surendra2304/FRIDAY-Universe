@@ -11,6 +11,7 @@ from intelx.feed.entries import (
     IntelFeedEntry,
     publish_feed_entry,
 )
+from intelx.feed.consumer_delivery import FeedConsumerRouter
 from intelx.feed.subscriptions import (
     DEFAULT_SUBSCRIPTIONS,
     accepts,
@@ -19,6 +20,7 @@ from intelx.feed.subscriptions import (
 
 __all__ = [
     "DEFAULT_SUBSCRIPTIONS",
+    "FeedConsumerRouter",
     "WATCH_ALERT_FEED_CONFIDENCE",
     "IntelFeedEntry",
     "accepts",

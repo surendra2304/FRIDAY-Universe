@@ -139,7 +139,10 @@ def test_scope_resolver_adversarial_cases():
 async def test_policy_engine_all_dimensions(tmp_path):
     audit_file = tmp_path / "audit_test.jsonl"
     audit_logger = AuditLogger(log_path=str(audit_file), signing_key="test-key")
-    engine = PolicyEngine(audit_logger=audit_logger)
+    engine = PolicyEngine(
+        audit_logger=audit_logger,
+        approval_repository=InMemoryApprovalRepository(),
+    )
 
     scope = Scope(
         id="scope-pci",
@@ -331,3 +334,86 @@ async def test_approval_workflow(tmp_path):
     await approval_repository.save_approval(expired_rec)
     with pytest.raises(ValueError, match="expired"):
         await engine.decide_approval(expired_rec.approval_id, True, "operator", "Justification")
+
+
+@pytest.mark.asyncio
+async def test_utp008_noop_execution_requires_exact_approval_once(tmp_path):
+    audit = AuditLogger(log_path=str(tmp_path / "utp008-audit.jsonl"), signing_key="utp008-fixture-key")
+    repository = InMemoryApprovalRepository()
+    engine = PolicyEngine(audit_logger=audit, approval_repository=repository)
+    scope = Scope(
+        id="fixture-scope-r1",
+        name="UTP-008 disposable scope",
+        allowed_targets=["alpha.fixture.test", "beta.fixture.test"],
+        maximum_impact=ImpactLevel.HIGH,
+    )
+    policy = Policy(
+        id="fixture-policy-r1",
+        name="UTP-008 versioned fixture policy",
+        allowed_module_classes=["recon"],
+        allowed_action_classes=["recon.*"],
+        require_approval_for_offensive=False,
+        kill_switch_active=False,
+    )
+    policy_snapshot = (policy.id, policy.kill_switch_active)
+    task = Task(
+        id="task-utp008",
+        objective="Exercise approval with no-op fixtures",
+        target_set=TargetSet(id="targets-utp008", name="Fixture targets"),
+        scope=scope,
+        policy=policy,
+        correlation_id="corr-utp008",
+    )
+    executed = []
+    review_sink = []
+
+    async def no_op_executor(action):
+        executed.append(action.id)
+        return {"status": "no_op", "action_id": action.id}
+
+    low = ActionRequest(
+        id="action-utp008-low", task_id=task.id, agent="fixture-agent",
+        action_type="recon.status_check", target_refs=["alpha.fixture.test"],
+        expected_impact_level=ImpactLevel.LOW,
+    )
+    low_decision = await engine.evaluate_action(low, task)
+    assert low_decision.decision == PolicyDecisionType.ALLOW
+    await no_op_executor(low)
+    assert executed == [low.id]
+
+    guarded = ActionRequest(
+        id="action-utp008-guarded", task_id=task.id, agent="fixture-agent",
+        action_type="recon.config_audit", target_refs=["alpha.fixture.test"],
+        expected_impact_level=ImpactLevel.HIGH, requires_approval=True,
+    )
+    before_approval = await engine.evaluate_action(guarded, task)
+    assert before_approval.decision == PolicyDecisionType.REQUIRE_APPROVAL
+    approval_id = before_approval.approval_id
+    review_sink.append({"approval_id": approval_id, "action_id": guarded.id})
+    pending = await repository.get_approval(approval_id)
+    assert pending.status == "PENDING"
+    assert pending.action_id == guarded.id
+    assert pending.action_fingerprint == engine._approval_action_fingerprint(guarded)
+    assert review_sink == [{"approval_id": approval_id, "action_id": guarded.id}]
+    assert executed == [low.id]
+
+    approved = await engine.decide_approval(
+        approval_id, approve=True, operator="fixture-reviewer", justification="approved fixture action"
+    )
+    assert approved.status == "APPROVED"
+    changed_target = guarded.model_copy(update={"target_refs": ["beta.fixture.test"]})
+    mismatched = await engine.evaluate_action(changed_target, task)
+    assert mismatched.decision == PolicyDecisionType.REQUIRE_APPROVAL
+    assert executed == [low.id]
+
+    matching = await engine.evaluate_action(guarded, task)
+    assert matching.decision == PolicyDecisionType.ALLOW
+    await no_op_executor(guarded)
+    replay = await engine.evaluate_action(guarded, task)
+    assert replay.decision == PolicyDecisionType.REQUIRE_APPROVAL
+    assert executed == [low.id, guarded.id]
+    assert policy_snapshot == (policy.id, policy.kill_switch_active)
+    consumed = await repository.get_approval(approval_id)
+    assert consumed.status == "CONSUMED"
+    assert consumed.action_id == guarded.id
+    assert consumed.action_fingerprint == engine._approval_action_fingerprint(guarded)

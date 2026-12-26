@@ -698,6 +698,7 @@ class SeenStore:
     def save(self) -> None:
         cutoff = datetime.now(UTC) - timedelta(days=PRUNE_DAYS)
         for section in self.data["watches"].values():
+
             seen = section.get("seen", {})
             for fp in [
                 fp
@@ -859,6 +860,14 @@ class PollResult:
     feed_errors: int = 0
     # TASK-INT-015: how many of this poll's alerts were instant-class.
     alerted_instant: int = 0
+    # UTP-040: an armed watch, a queued notification, and a sink-confirmed
+    # delivery are deliberately different states.
+    state: str = "armed_waiting"
+    observed_at: str | None = None
+    next_due_at: str | None = None
+    delivery_pending: list[dict[str, Any]] = field(default_factory=list)
+    delivery_receipts: list[dict[str, Any]] = field(default_factory=list)
+    delivery_errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -873,6 +882,12 @@ class PollResult:
             "feed_published": self.feed_published,
             "feed_errors": self.feed_errors,
             "alerted_instant": self.alerted_instant,
+            "state": self.state,
+            "observed_at": self.observed_at,
+            "next_due_at": self.next_due_at,
+            "delivery_pending": self.delivery_pending,
+            "delivery_receipts": self.delivery_receipts,
+            "delivery_errors": self.delivery_errors,
         }
 
 
@@ -903,6 +918,7 @@ class WatchService:
         feed_publisher: Any = None,
         feed_enabled: bool | None = None,
         instant_outbox_path: Path | None = None,
+        alert_sink: Any = None,
     ) -> None:
         self.store = SeenStore(state_path or default_state_path())
         self.outbox = Outbox(outbox_path or default_outbox_path())
@@ -920,12 +936,19 @@ class WatchService:
         # this code changes nothing until the coordinator enables it).
         self.feed_publisher = feed_publisher
         self.feed_enabled = feed_enabled
+        # UTP-040: optional acknowledgement boundary. The default never sends
+        # externally; writing an outbox envelope is only delivery-pending.
+        self.alert_sink = alert_sink
 
     async def poll_once(
         self, watch: WatchDefinition, *, now: datetime | None = None
     ) -> PollResult:
         now = now or datetime.now(UTC)
-        result = PollResult(watch_id=watch.id)
+        result = PollResult(
+            watch_id=watch.id,
+            observed_at=now.isoformat(),
+            next_due_at=(now + timedelta(seconds=watch.poll_interval_seconds)).isoformat(),
+        )
         section = self.store.section(watch.id)
         first_run = not section["seen"]
 
@@ -999,6 +1022,16 @@ class WatchService:
                     result.alerted_instant += 1
                 self.store.mark(watch.id, item, "alerted", fired_at=now)
                 result.alerted.append(envelope)
+                pending = {
+                    "watch_id": watch.id,
+                    "envelope_id": envelope["envelope_id"],
+                    "dedupe_key": envelope["dedupe_key"],
+                    "source_url": envelope["url"],
+                    "observed_at": now.isoformat(),
+                }
+                result.delivery_pending.append(pending)
+                result.state = "delivery_pending"
+                await self._deliver_alert(envelope, pending, result)
                 await self._publish_to_feed(watch, envelope, result)
             else:
                 self.store.mark(watch.id, item, "suppressed_budget")
@@ -1017,6 +1050,38 @@ class WatchService:
             result.below_threshold,
         )
         return result
+
+    async def _deliver_alert(
+        self,
+        envelope: dict[str, Any],
+        pending: dict[str, Any],
+        result: PollResult,
+    ) -> None:
+        """Record delivery only for a correlated receipt from the injected sink."""
+        if self.alert_sink is None:
+            return
+        try:
+            receipt = await self.alert_sink(envelope)
+            if not isinstance(receipt, dict) or not receipt.get("receipt_id"):
+                raise ValueError("alert sink did not return a receipt")
+            receipt_envelope_id = receipt.get("envelope_id")
+            if receipt_envelope_id not in (None, envelope["envelope_id"]):
+                raise ValueError("alert sink receipt does not match envelope")
+            correlated = {
+                **receipt,
+                "watch_id": result.watch_id,
+                "envelope_id": envelope["envelope_id"],
+                "dedupe_key": envelope["dedupe_key"],
+                "source_url": envelope["url"],
+                "observed_at": pending["observed_at"],
+            }
+            result.delivery_receipts.append(correlated)
+            result.delivery_pending.remove(pending)
+            result.state = "delivered"
+        except Exception as err:
+            # The durable outbox remains available for retry; an unacknowledged
+            # attempt must never be reported as delivered.
+            result.delivery_errors.append(f"{type(err).__name__}: {err}")
 
     # -- TASK-INT-014: Universe intel feed --------------------------------
 

@@ -8,9 +8,8 @@ from typing import Any
 from friday.core.logging import get_logger
 from friday.ecosystem.fleet_client import AgentStatus, FleetClient, fleet_client
 from friday.ecosystem.registry import EcosystemRegistry
+from friday.ecosystem.readiness_evidence import classify_readiness_evidence, readiness_claim_dict
 from friday.skills.base_skill import BaseSkill, SkillExecutionResult
-
-logger = get_logger("skills.ecosystem_status")
 
 _AGENT_NAMES = {
     "inference": "Inference",
@@ -29,7 +28,7 @@ class EcosystemStatusSkill(BaseSkill):
     """Report live endpoint reachability without inventing task or business metrics."""
 
     name = "ecosystem_status"
-    description = "Checks the configured FRIDAY Universe service health endpoints and labels what was verified."
+    description = "Checks configured service health and labels behavioral evidence separately."
 
     def __init__(
         self,
@@ -37,8 +36,6 @@ class EcosystemStatusSkill(BaseSkill):
         fleet: FleetClient | None = None,
     ) -> None:
         super().__init__()
-        # A supplied registry is useful for offline diagnostics and tests. The
-        # default command uses actual configured service probes.
         self.registry = registry
         self.fleet = fleet or fleet_client
 
@@ -52,8 +49,8 @@ class EcosystemStatusSkill(BaseSkill):
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="friday-fleet-status") as pool:
             return pool.submit(asyncio.run, coro).result(timeout=20)
 
-    def _registry_statuses(self) -> dict[str, tuple[str, str, str]]:
-        result: dict[str, tuple[str, str, str]] = {}
+    def _registry_statuses(self) -> dict[str, tuple[str, str, str, Any, Any]]:
+        result: dict[str, tuple[str, str, str, Any, Any]] = {}
         if self.registry is None:
             return result
         snapshot = self.registry.get_ecosystem_status()
@@ -62,7 +59,7 @@ class EcosystemStatusSkill(BaseSkill):
             data = row.get("data") or {}
             status = str(data.get("status", row.get("status", "UNVERIFIED")))
             evidence = str(data.get("evidence", "Local registry value; no live service probe was run."))
-            result[key] = (display, status, evidence)
+            result[key] = (display, status, evidence, data.get("behavioral_receipt"), data.get("reason"))
         return result
 
     def execute(
@@ -74,7 +71,7 @@ class EcosystemStatusSkill(BaseSkill):
         authorizer: Any | None = None,
         **kwargs: Any,
     ) -> SkillExecutionResult:
-        """Probe all configured peers, or show an explicitly unverified local registry snapshot."""
+        """Probe peers or show a local snapshot, exporting bounded evidence grades."""
         try:
             checked_at = datetime.now(timezone.utc).isoformat()
             if self.registry is not None:
@@ -86,7 +83,7 @@ class EcosystemStatusSkill(BaseSkill):
                     item.id: (
                         item.name,
                         "HEALTH_ENDPOINT_OK" if item.status == "ONLINE" else item.status,
-                        item.details,
+                        item.details, None, None,
                     )
                     for item in statuses
                 }
@@ -97,28 +94,42 @@ class EcosystemStatusSkill(BaseSkill):
                 f"Checked at (UTC): {checked_at}",
                 f"Evidence: {evidence_mode}",
                 "",
-                "| Agent | Status | Evidence |",
-                "|---|---|---|",
+                "| Agent | Status | Evidence | Readiness claim |",
+                "|---|---|---|---|",
             ]
+            claims = []
             for key, name in _AGENT_NAMES.items():
                 if key in rows:
-                    display, status, evidence = rows[key]
+                    display, status, evidence, receipt, reason = rows[key]
                 else:
-                    display, status = name, "UNVERIFIED"
-                    evidence = "No configured probe result is available."
+                    display, status, evidence, receipt, reason = name, "UNVERIFIED", "No configured probe result is available.", None, None
+                claim = classify_readiness_evidence(status, reason=reason, behavioral_receipt=receipt)
+                exported = {"agent": display, **readiness_claim_dict(claim)}
+                claims.append(exported)
                 evidence = " ".join(str(evidence).split()).replace("|", "\\|")
-                lines.append(f"| {display} | {status} | {evidence} |")
+                detail = claim.reason or (
+                    f"task {claim.task_id}; receipt {claim.receipt_id}; revision {claim.revision}; {claim.timestamp}"
+                    if claim.grade == "journey_verified" else ""
+                )
+                lines.append(f"| {display} | {status} | {evidence} | {claim.grade}{(': ' + detail) if detail else ''} |")
 
-            lines.append("| FRIDAY (local) | RUNNING | This status request is executing in the local FRIDAY process. |")
+            local_claim = classify_readiness_evidence("RUNNING")
+            claims.append({"agent": "FRIDAY (local)", **readiness_claim_dict(local_claim)})
+            lines.append("| FRIDAY (local) | RUNNING | This status request is executing in the local FRIDAY process. | reachable_only |")
             lines.extend([
                 "",
-                "A successful HTTP health check confirms only that endpoint responded. It does not verify background jobs, memory synchronization, agent-to-agent delivery, or completed tasks.",
+                "A successful HTTP health check confirms only reachability. It does not verify background jobs, memory synchronization, agent-to-agent delivery, or completed tasks.",
             ])
             return SkillExecutionResult(
                 skill_name=self.name,
                 success=True,
                 output="\n".join(lines),
-                step_results=[{"action": "fleet_health_probe", "checked_at": checked_at, "probe_count": len(rows)}],
+                step_results=[{
+                    "action": "fleet_health_probe",
+                    "checked_at": checked_at,
+                    "probe_count": len(rows),
+                    "readiness_claims": claims,
+                }],
             )
         except Exception as exc:
             logger.error("Ecosystem status probe failed: %s", type(exc).__name__)

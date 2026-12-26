@@ -439,3 +439,59 @@ async def test_telemetry_refresh_commits_before_emitting(
         row = await ForecastRepository(session).get(new_forecast.forecast_id)
     assert row is not None
     assert row.prediction == 1000.0
+
+
+@pytest.mark.asyncio
+async def test_score_rows_read_back_once_after_worker_reinitialization(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """UTP-039: replay scoring after a fresh scheduler keeps the same rows."""
+    first = _forecast(prediction=100.0)
+    second = _forecast(prediction=120.0)
+    unresolved = _forecast(prediction=500.0)
+    async with session_factory() as session:
+        await _issue_and_resolve(session, first, 105.0)
+        await _issue_and_resolve(session, second, 100.0)
+        await ForecastRepository(session).create(unresolved)
+        await session.commit()
+
+    first_worker = ForecastScheduler(session_factory=session_factory)
+    first_run = await first_worker.forecast_scoring_job()
+    assert first_run.get("status") != "error"
+    assert first_run["newly_scored"] == 2
+    assert first_run["existing_scores"] == 0
+    assert first_run["n_scored_total"] == 2
+
+    async with session_factory() as fresh_session:
+        repository = ForecastScoreRepository(fresh_session)
+        first_rows = await repository.list_scores()
+        by_forecast = {row.forecast_id: row for row in first_rows}
+        assert set(by_forecast) == {first.forecast_id, second.forecast_id}
+        assert unresolved.forecast_id not in by_forecast
+        assert by_forecast[first.forecast_id].observed_value == 105.0
+        assert by_forecast[second.forecast_id].observed_value == 100.0
+        assert by_forecast[first.forecast_id].abs_error == 5.0
+        assert by_forecast[second.forecast_id].abs_error == 20.0
+        first_values = {
+            forecast_id: (row.score_id, row.observed_value, row.abs_error)
+            for forecast_id, row in by_forecast.items()
+        }
+
+    # A new scheduler instance models a worker reinitialization; the durable
+    # store is unchanged and the replay inserts no duplicate rows.
+    second_worker = ForecastScheduler(session_factory=session_factory)
+    replay = await second_worker.forecast_scoring_job()
+    assert replay.get("status") != "error"
+    assert replay["newly_scored"] == 0
+    assert replay["existing_scores"] == 2
+    assert replay["n_scored_total"] == 2
+
+    async with session_factory() as fresh_session:
+        replay_rows = await ForecastScoreRepository(fresh_session).list_scores()
+        replay_values = {
+            row.forecast_id: (row.score_id, row.observed_value, row.abs_error)
+            for row in replay_rows
+        }
+    assert replay_values == first_values
+    assert await _count_scores(session_factory) == 2
+    assert await _unscored_count(session_factory) == 0

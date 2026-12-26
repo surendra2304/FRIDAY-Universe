@@ -48,6 +48,40 @@ export interface Forecast {
   input_telemetry_verified?: boolean;
 }
 
+export interface MarketObservationProvenance {
+  status: 'measured' | 'unavailable' | 'synthetic_rejected';
+  source: string | null;
+  provider: string | null;
+  observed_at: string | null;
+  sample_size: number;
+  interval: string | null;
+  unit: string;
+}
+
+export interface MarketForecastResponse {
+  status: 'OK';
+  symbol: string;
+  target: string;
+  horizon_hours: number;
+  unit: string;
+  observation_provenance: MarketObservationProvenance;
+  volatility_forecast: {
+    probability: number;
+    confidence: number;
+    horizon_hours: number;
+    range_pct: number[];
+    expected_volatility: number;
+    drivers: string[];
+  };
+  regime_outlook: {
+    current: string;
+    predicted_direction: string;
+  };
+  intelx_context_included: boolean;
+  forecast_id: string;
+  timestamp: string;
+}
+
 export interface Outcome {
   outcome_id: string;
   forecast_id: string;
