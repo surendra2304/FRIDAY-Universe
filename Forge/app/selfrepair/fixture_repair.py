@@ -15,6 +15,8 @@ credential is ever touched here.
 from __future__ import annotations
 
 import hashlib
+import math
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional
@@ -109,12 +111,45 @@ class RepairReceipt:
         }
 
 
+def _secret_shaped(value) -> bool:
+    if type(value) is not str:
+        return False
+    lower = value.lower()
+    compact = re.sub(r"[^a-z0-9]+", "", lower)
+    return bool(
+        re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", lower)
+        or re.fullmatch(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", value)
+        or any(w in compact for w in ("apikey", "accesstoken", "password",
+                                      "privatekey", "secretkey", "clientsecret"))
+        or re.fullmatch(r"[A-Za-z0-9_-]{32,}", value))
+
+
+def _safe_actual(value):
+    if value is None or type(value) is bool or type(value) is int:
+        return value
+    if type(value) is float and math.isfinite(value):
+        return value
+    if type(value) is str and len(value) <= 128 and not _secret_shaped(value) \
+            and all(unicodedata.category(c)[0] != "C" for c in value):
+        return value
+    return None
+
+
+def _safe_exc_name(exc) -> str:
+    name = type(exc).__name__
+    if type(name) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name) \
+            and not _secret_shaped(name):
+        return name
+    return "Exception"
+
+
 def _run(runner: Runner, files: Mapping) -> dict:
     result = runner(dict(files))
     passed, total = result["passed"], result["total"]
     if type(passed) is not int or type(total) is not int or not (0 <= passed <= total <= 1000000):
         raise ValueError("invalid runner counts")
-    return {"passed": passed, "total": total, "actual": result.get("actual")}
+    return {"passed": passed, "total": total,
+            "actual": _safe_actual(result.get("actual"))}
 
 
 def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
@@ -178,20 +213,20 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
         return receipt("rejected", "protected_test_changed")
     outside = [p for p in changed if not spec._allowed(p)]
     if outside:
-        return receipt("rejected", "outside_allowed_source_paths:" + ",".join(outside))
+        return receipt("rejected", "outside_allowed_source_paths")
     if not changed:
         return receipt("no_improvement", "no_change_proposed")
 
     try:
         negative = _run(runner, original)
     except Exception as exc:  # runner itself broken: no evidence either way
-        return receipt("unverified", f"negative_control_failed:{type(exc).__name__}")
+        return receipt("unverified", f"negative_control_failed:{_safe_exc_name(exc)}")
     if negative["total"] <= 0:
         return receipt("unverified", "negative_control_no_tests", negative)
     try:
         result = _run(runner, proposed)
     except Exception as exc:
-        return receipt("unverified", f"proposed_run_failed:{type(exc).__name__}",
+        return receipt("unverified", f"proposed_run_failed:{_safe_exc_name(exc)}",
                        negative)
     if result["total"] != negative["total"]:
         return receipt("unverified", "test_total_changed_incomparable",
