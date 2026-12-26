@@ -7,9 +7,9 @@ assumed: run_validation() compares this implementation against the legacy
 backtest function itself on real data and reports any divergence.
 
 What changes versus the legacy run — deliberately:
-- Walk-forward: in each fold, variants are ranked ONLY on trades entered
-  before the fold (in-sample segment); the selected top-5 are then judged
-  ONLY on trades entered inside the fold (out-of-sample).
+- Walk-forward: rank only trades entered and closed strictly before the
+  fold; evaluate selected candidates only on trades entered and closed
+  within that fold. Outcomes not yet known at the cutoff are withheld.
 - Costs: this harness's stated cost model (16 bps round trip) instead of
   the legacy 8 bps.
 - The full in-sample distribution is reported, not just the top of it.
