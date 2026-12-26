@@ -31,7 +31,7 @@ class FreshnessStore:
 
     @staticmethod
     def _parse_ts(value: str) -> datetime:
-        if type(value) is not str or value != value.lower() or value != value.strip() or len(value) > 64:
+        if type(value) is not str or value != value.strip() or len(value) > 64:
             raise ValueError("state invalid")
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -49,7 +49,7 @@ class FreshnessStore:
         if type(fail) is not bool:
             raise ValueError("fail must be bool")
         for idx, v in enumerate((source,observed_at,revision,attempted_at)):
-            if type(v) is not str or not v.strip() or v != v.lower() or len(v) > 256 or (":" in v and idx in (0, 2)):
+            if type(v) is not str or not v.strip() or (idx in (0, 2) and v != v.lower()) or len(v) > 256 or (":" in v and idx in (0, 2)):
                 raise ValueError("fields invalid")
             if any(unicodedata.category(ch).startswith("C") for ch in v):
                 raise ValueError("fields invalid")
@@ -112,7 +112,7 @@ class FreshnessStore:
             raise ValueError("consumer invalid") from None
         if re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
-        if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip() or delivered_at != delivered_at.lower():
+        if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip():
             raise ValueError("consume fields must be exact")
         delivered_dt = self._parse_ts(delivered_at)
         if self._last_persisted_at is not None and delivered_dt < self._parse_ts(self._last_persisted_at):
