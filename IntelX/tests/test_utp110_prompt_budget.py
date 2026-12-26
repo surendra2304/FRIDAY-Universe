@@ -216,3 +216,11 @@ def test_generator_input_accepted_when_well_formed():
                                required_citation="src-b")
     assert r["status"] == "accepted"
     assert synthesis_receipt(r, synthesis_ok=True)["status"] == "complete"
+
+
+def test_m16_percent_credential_never_in_prompt():
+    import json as _json
+    for bad in ("sk%2Dlive_abc123xyz", "api%5Fkey%3Dabc123", "token%3Dabc123"):
+        result = build_synthesis_prompt([{"text": bad, "source": "src-a"}], configured_limit=5000)
+        assert result["status"] == "limited", bad
+        assert bad not in _json.dumps(result), bad
