@@ -29,11 +29,11 @@ _MAX_ANSWER = 100_000
 _MAX_PROMPT = 100_000
 
 _SECRET_IDENTITY = re.compile(
-    r"(?i)(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_|"
-    r"AKIA[0-9A-Z]{16}|xox[baprs]-|bearer\s+\S+|"
-    r"(?:api[_-]?key|password|passwd|secret|token)\s*[:=]\s*\S+|"
-    r"sensitive[-_ ]marker)"
-)
+    r"(?i)(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S"
+    r"|(?:api[\s_./:+%-]*key|pass[\s_./:+%-]*word|passwd|secret|token)"
+    r"\s*[:=]|eyJ[A-Za-z0-9_-]{8,}|sensitive[-_ ]marker)")
 
 
 class ProviderError(Exception):
@@ -50,6 +50,8 @@ def _clean_id(value: Any) -> Optional[str]:
         return None
     cleaned = value.strip()
     if not cleaned or len(cleaned) > _MAX_IDENTITY:
+        return None
+    if not any(c.isalnum() for c in cleaned):
         return None
     if any(ord(ch) < 32 or ord(ch) == 127 or ord(ch) in
            (0x200B, 0x200C, 0x200D, 0xFEFF) for ch in cleaned):
@@ -71,6 +73,8 @@ def _valid_answer(value: Any) -> bool:
     try:
         value.encode("utf-8")
     except UnicodeEncodeError:
+        return False
+    if _SECRET_IDENTITY.search(value):
         return False
     return True
 
