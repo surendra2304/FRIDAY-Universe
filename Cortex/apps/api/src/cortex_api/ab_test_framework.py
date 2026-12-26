@@ -103,7 +103,7 @@ def _valid_counts(data: dict) -> tuple[int, int] | None:
     for value in (conv, visitors):
         if type(value) is not int:
             return None
-    if visitors < 0 or conv < 0 or conv > visitors or visitors > 10_000_000:
+    if visitors <= 0 or conv < 0 or conv > visitors or visitors > 10_000_000:
         return None
     return conv, visitors
 
