@@ -20,6 +20,16 @@ import weakref
 from datetime import datetime, timezone
 
 
+_BENIGN_LABEL_RE = re.compile(r"(?:secretary(?:[-_ ]?\d+)?|(?:token|password|api[-_ ]?key|secret|credential)[-_ ]?\d+)")
+
+def _benign_label(value: object) -> bool:
+    return type(value) is str and _BENIGN_LABEL_RE.fullmatch(value.lower()) is not None
+
+def _inline_credential(value: str) -> bool:
+    if _benign_label(value):
+        return False
+    return re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", value), re.I) is not None
+
 def _credential_shaped(value: str) -> bool:
     import urllib.parse
     text = value
@@ -28,6 +38,8 @@ def _credential_shaped(value: str) -> bool:
         if decoded == text:
             break
         text = decoded
+    if _benign_label(value):
+        return False
     skeleton = re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKC", text).lower())
     if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "redacted")):
         return True
@@ -35,7 +47,7 @@ def _credential_shaped(value: str) -> bool:
         return True
     if any(marker in skeleton for marker in ("secret", "token", "credential")) and skeleton not in ("secretary",) and not skeleton.startswith("secretary"):
         return True
-    if skeleton in ("token", "key", "auth", "pwd"):
+    if skeleton in ("token", "key", "auth", "pwd") or re.fullmatch(r"(?:key|auth|pwd)\d+", skeleton):
         return True
     if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
         return True
@@ -111,7 +123,7 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if any(re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
+        if any(_inline_credential(v) for v in (source, revision)):
             raise ValueError("fields invalid")
         if any(_credential_shaped(v) for v in (source, revision)):
             raise ValueError("fields invalid")
@@ -167,7 +179,7 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
-        if _credential_shaped(consumer) or re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
+        if _credential_shaped(consumer) or _inline_credential(consumer) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
         if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip():
             raise ValueError("consume fields must be exact")
@@ -210,7 +222,7 @@ class FreshnessStore:
             if type(st["current"]) is not dict or set(st["current"]) != {"source","source_observed_at","authoring_revision"} or st["persisted"] is None:
                 raise ValueError("state invalid")
             for v in (st["current"]["source"], st["current"]["authoring_revision"]):
-                if type(v) is not str or v != v.strip() or v != v.lower() or not v or len(v) > 256 or ":" in v or re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+                if type(v) is not str or v != v.strip() or v != v.lower() or not v or len(v) > 256 or ":" in v or _inline_credential(v) or any(unicodedata.category(ch).startswith("C") for ch in v):
                     raise ValueError("state invalid")
             observed_dt = self._parse_ts(st["current"]["source_observed_at"])
             persisted_dt = self._parse_ts(st["persisted"])
