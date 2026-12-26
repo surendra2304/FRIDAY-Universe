@@ -77,6 +77,8 @@ class IdentityScopedFeed:
         if not ident or ident not in self.__subs:
             raise IdentityDenied("unknown_identity")
         configured = self.__subs[ident].get("key")
+        if type(configured) is not str or len(configured) > 512:
+            raise IdentityDenied("invalid_configured_key")
         if not configured:
             raise IdentityDenied("missing_configured_key")
         # Exact key match: a padded key is a different credential.
