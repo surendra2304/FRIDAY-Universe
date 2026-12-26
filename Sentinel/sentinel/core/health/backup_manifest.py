@@ -61,6 +61,8 @@ def verify_backup(archive: Path, manifest: Mapping[str, str],
     if type(manifest) is not dict:
         raise ValueError("manifest invalid")
     expected = _expected(expected_entries)
+    if any(k not in expected for k in manifest):
+        raise ValueError("manifest extra entry invalid")
     for n in expected:
         if n in manifest and (type(manifest[n]) is not str or len(manifest[n]) != 64 or any(c not in "0123456789abcdef" for c in manifest[n])):
             raise ValueError("manifest digest invalid")
