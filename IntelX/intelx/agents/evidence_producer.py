@@ -82,7 +82,8 @@ def attribute_evidence(record: Mapping[str, Any],
 
     writer = record.get("event_writer") or record.get("writer")
     if type(writer) is str:
-        writer = writer.strip()
+        if writer != writer.strip():
+            return _unknown(evidence_id, "invalid_event_writer")
         if len(writer) > 512:
             return _unknown(evidence_id, "invalid_event_writer")
         try:
