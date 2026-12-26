@@ -12,14 +12,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
       - name: Patch exactly reviewed Forge producer overlay in CI checkout only
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "e70778adac969d01b703149612a84f85e3f29315"
+          test "$(git rev-parse HEAD^^)" = "e70778adac969d01b703149612a84f85e3f29315"
           test "$(git hash-object Forge/app/api/tasks.py)" = "4a7ed569ecbf9671cb9ef7725cf73eaf3246e61e"
           test "$(git hash-object Forge/app/api/provider_stamp.py)" = "30797d02a08f26b9dd706e4933bdbcd2d2dc6973"
           test "$(git hash-object Forge/app/api/health.py)" = "a39acc29c4f6e1a8e599ce0424079d2a3cdf99ac"
@@ -37,10 +37,14 @@ jobs:
           before='        # A task holding a slot is "running"; one blocked on the semaphore has\n        # not started its body yet. asyncio cannot tell us which directly, so we\n        # ask the coroutine for its current frame name.\n        coro = task_obj.get_coro()\n        frames = getattr(coro, "cr_frame", None)\n        if frames is not None and frames.f_code.co_name == "_run_task_body":\n'
           after='        # The outer coroutine frame remains _run_task_supervised even while\n        # awaiting its body. Use explicit local semaphore ownership instead.\n        if task_obj in _running_task_slots:\n'
           replace_once(before,after)
+          replace_once('    _running_tasks[task_id] = loop.create_task(\n        _run_task_supervised(task_id, webhook_url, require_sentinel, memora_goal)\n    )\n', '    runner = loop.create_task(\n        _run_task_supervised(task_id, webhook_url, require_sentinel, memora_goal)\n    )\n    _running_tasks[task_id] = runner\n\n    def _forget_runner(completed: asyncio.Task) -> None:\n        if _running_tasks.get(task_id) is completed:\n            _running_tasks.pop(task_id, None)\n        _running_task_slots.discard(completed)\n\n    runner.add_done_callback(_forget_runner)\n')
           p.write_text(s)
           PY
           git diff --check -- Forge/app/api/tasks.py
           git hash-object Forge/app/api/tasks.py
+          git fetch --depth=1 origin 05ad59be1937fd236bfe80543b8ea4e3b9f025a9
+          git show 05ad59be1937fd236bfe80543b8ea4e3b9f025a9:FRIDAY/src/friday/agent/specialist_result_reads.py > Forge/tests/.review_exact_friday_reader.py
+          test "$(git hash-object Forge/tests/.review_exact_friday_reader.py)" = "dc2e965bf652bbe1baee84eebaa36af427a759ae"
       - name: Install native isolated Forge fixture dependencies
         working-directory: Forge
         run: |
@@ -50,7 +54,7 @@ jobs:
         working-directory: Forge
         run: |
           set -euo pipefail
-          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FORGE_ROLE_PROVIDER=direct PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q --noconftest -p no:cacheprovider tests/test_live_preimage_stored_summary.py tests/test_live_queue_slot_evidence.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 FORGE_ROLE_PROVIDER=direct PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q --noconftest -p no:cacheprovider tests/test_live_preimage_stored_summary.py tests/test_live_queue_slot_evidence.py tests/test_exact_friday_forge_read_contract.py
       - name: Retain proved source only (not a deployment)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
