@@ -82,3 +82,14 @@ helper, run from the repo root.
   identity is the invoked stream_model. A mid-stream ladder move
   inside the gateway is not observable at this layer.
 - "auto" still delegates choice to the gateway ladder by contract.
+
+Muse X12 author-fix (claim 8099670133, per Muse X12 NEEDS verdict
+8098577657 on PR #4998 head 214661dc, main Muse assignment): root
+contract harness tests/test_inference_explicit_model_contract.py now
+extracts _SELECTION_REASONS and _fallback_reason_code as actual
+source alongside chat_completions, fixing the validator NameError
+(fleet layout + monorepo policy). Both validators green on fresh CI
+is the gate. Five states: implemented YES / tested PARTIAL (fresh CI
+on replacement PR) / merged NO / deployed NO /
+production-verified NO. Author does not self-verify or self-merge;
+paired verdict requested.
