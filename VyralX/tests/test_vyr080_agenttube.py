@@ -12,7 +12,7 @@ Pins:
   an approved run waits unlisted and pending review;
 * one scene can be repaired without restarting the run;
 * an approved long video repurposes into up to three 9:16 Short drafts
-  (local mode only, missing BGM falls back to the ambient pad, doubled
+  (local mode only, missing BGM blocks rendering until authorized, doubled
   captions are deduped and counted);
 * comment mining turns repeated requests into ideas, never one-offs;
 * the learning loop only proposes — the owner approves, and approval is
@@ -223,8 +223,8 @@ def test_repurpose_shorts_from_approved_long_video():
         assert plan["publish"] is False
         assert plan["privacy_if_published"] == "unlisted"
         assert plan["review"] == "pending_review"
-        # Missing BGM is a named fallback, never a silent render.
-        assert plan["bgm_fallback"] == "ambient_pad"
+        # Planning is permitted; unauthorized BGM cannot be synthesized.
+        assert plan["bgm_fallback"] == "authorization_required"
         assert plan["bgm_path"] is None
     assert run["shorts"] == [p["destination"] for p in plans]
 
