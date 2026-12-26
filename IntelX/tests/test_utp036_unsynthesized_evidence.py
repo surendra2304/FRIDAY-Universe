@@ -124,3 +124,16 @@ def test_m16_nonascii_claim_id_dropped():
     from intelx.agents.synthesizer import _normalize_claim_ids
 
     assert _normalize_claim_ids(["ｃ1", "c2"]) == ["c2"]
+
+
+def test_m16_draft_secret_surrogate_combining_never_retained():
+    secret = "sk-" + "A" * 24
+    for statement, cid in [(secret, secret), ("bad\ud800", "bad\ud800"),
+                           ("\u0301\u0302", "\u0301\u0302")]:
+        out = DraftFinding.model_validate(
+            {"statement": statement, "claim_ids": [cid, "claim-1"]})
+        assert secret not in out.statement
+        assert out.claim_ids == ["claim-1"]
+        direct = DraftFinding(statement=statement, claim_ids=[cid, "claim-1"])
+        assert secret not in direct.statement
+        assert direct.claim_ids == ["claim-1"]
