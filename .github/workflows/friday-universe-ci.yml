@@ -567,6 +567,9 @@ jobs:
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp176_stale_search_cache.py
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp002_reconnect_preference_recall.py
+          # UTP-024: deletion-recall controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-memora-ci/bin/python -m pytest -q tests/test_utp024_deletion_recall.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
