@@ -58,8 +58,10 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import re
 import sys
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -591,6 +593,314 @@ def classify_pairs(
             outcome.classification = "uncorroborated"
     return GoldenReport(outcomes=outcomes)
 
+
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
+_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+
+
+
+
+
+def verify_against_reference(
+    pairs: list[GoldenPair],
+    reference_values: dict[str, Any] | None,
+    *,
+    reference_revision: str | None = None,
+) -> dict[str, Any]:
+    """UTP-043: check generated expected values against an independent
+    reference, never against the implementation's own output.
+
+    ``reference_values`` maps a call source (as extracted, e.g.
+    ``"add(2, 3)"``) to a reviewed expected value established
+    independently of the implementation under test, identified by
+    ``reference_revision``. Per pair: ``accepted`` when the generated
+    expectation equals the reference, ``flagged`` when it differs, and
+    ``unresolved`` when the reference has no entry for the call. With
+    no reference at all the whole verdict is ``unresolved`` — the
+    implementation's output is never substituted as ground truth, and
+    nothing here rewrites expectations, so a mutated implementation
+    still fails against the reference-backed tests.
+
+    Hardened (Muse 002 fix of PR #4734, verdict 8082472033): malformed
+    pair items, hostile ``__iter__``/``__eq__`` objects, and
+    secret-shaped/surrogate/control text are refused typed as
+    ``unresolved`` and never echoed; pair/reference/container sizes
+    are bounded (1000 pairs, 1000 reference entries); only exact-type
+    sanitized values are compared or reported.
+    """
+    import math
+    import re as _re
+
+    _MAX_PAIRS = 1000
+    _SECRET = _re.compile(
+        r"(?i)(?:\bsk-[A-Za-z0-9_-]{8,}|\bghp_[A-Za-z0-9]{8,}"
+        r"|\bgithub_pat_[A-Za-z0-9_]{8,}|\bAKIA[0-9A-Z]{16}"
+        r"|\bxox[baprs]-[A-Za-z0-9-]{8,}|\bAIza[0-9A-Za-z_-]{8,}"
+        r"|\b(?:api[_-]?key|password|passwd|secret|token|authorization)\s*[:=]"
+        r"|\bbearer\s+\S+|-----BEGIN"
+        r"|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"
+    )
+
+    def _text(value, max_len, *, allow_blank=False):
+        if type(value) is not str or len(value) > max_len or not value.isascii():
+            return None
+        if not allow_blank and not value.strip():
+            return None
+        for ch in value:
+            code = ord(ch)
+            if code < 32 or 127 <= code < 160 or 0xD800 <= code <= 0xDFFF:
+                return None
+        if _screen_shaped(value) or _SECRET.search(value):
+            return None
+        return value
+
+    def _sanitize(value, depth=0):
+        """(ok, copy) for exact-type bounded literal values only."""
+        if value is None or type(value) is bool:
+            return True, value
+        if type(value) is int:
+            return (value.bit_length() <= 256), value
+        if type(value) is float:
+            return True, value
+        if type(value) is str:
+            text = _text(value, 512, allow_blank=True)
+            return text is not None, text
+        if type(value) is bytes:
+            if len(value) > 512:
+                return False, None
+            try:
+                decoded = value.decode("ascii")
+            except (UnicodeDecodeError, ValueError):
+                return False, None
+            if _text(decoded, 512, allow_blank=True) is None:
+                return False, None
+            return True, value
+        if depth >= 5:
+            return False, None
+        if type(value) in (list, tuple):
+            if len(value) > 100:
+                return False, None
+            items = []
+            for item in value:
+                ok, clean = _sanitize(item, depth + 1)
+                if not ok:
+                    return False, None
+                items.append(clean)
+            return True, type(value)(items)
+        if type(value) is dict:
+            if len(value) > 100:
+                return False, None
+            clean_dict = {}
+            for key, item in value.items():
+                clean_key = _text(key, 128)
+                if clean_key is None:
+                    return False, None
+                ok, clean = _sanitize(item, depth + 1)
+                if not ok:
+                    return False, None
+                clean_dict[clean_key] = clean
+            return True, clean_dict
+        if type(value) in (set, frozenset):
+            if len(value) > 100:
+                return False, None
+            items = []
+            for item in value:
+                if type(item) in (list, tuple, dict, set, frozenset):
+                    return False, None
+                ok, clean = _sanitize(item, depth + 1)
+                if not ok:
+                    return False, None
+                items.append(clean)
+            return True, type(value)(items)
+        return False, None
+
+    def _strict_equal(left, right):
+        if type(left) is not type(right):
+            return False
+        if type(left) is float:
+            if math.isnan(left) or math.isnan(right):
+                return False
+            return left == right
+        if type(left) in (list, tuple):
+            return len(left) == len(right) and all(
+                _strict_equal(a, b) for a, b in zip(left, right))
+        if type(left) is dict:
+            return set(left) == set(right) and all(
+                _strict_equal(left[k], right[k]) for k in left)
+        if type(left) in (set, frozenset):
+            if len(left) != len(right):
+                return False
+            remaining = list(right)
+            for item in left:
+                for index, other in enumerate(remaining):
+                    if _strict_equal(item, other):
+                        del remaining[index]
+                        break
+                else:
+                    return False
+            return True
+        return left == right
+
+    # Bounded pair collection; hostile iterators fail closed, unechoed.
+    items: list = []
+    overflow = False
+    iteration_failed = False
+    if pairs is None or type(pairs) in (str, bytes, bytearray, dict):
+        items = []
+    elif type(pairs) in (list, tuple):
+        overflow = len(pairs) > _MAX_PAIRS
+        items = list(pairs[:_MAX_PAIRS])
+    else:
+        try:
+            iterator = iter(pairs)
+        except BaseException:
+            iteration_failed = True
+            iterator = None
+        if iterator is not None:
+            while True:
+                try:
+                    item = next(iterator)
+                except StopIteration:
+                    break
+                except BaseException:
+                    iteration_failed = True
+                    break
+                if len(items) >= _MAX_PAIRS:
+                    overflow = True
+                    break
+                items.append(item)
+
+    revision = _text(reference_revision, 512)
+    revision_ok = revision is not None and revision == revision.strip()
+    reference: dict[str, Any] = {}
+    if type(reference_values) is dict and len(reference_values) <= 1000:
+        for key, value in reference_values.items():
+            clean_key = _text(key, 512)
+            if clean_key is not None:
+                clean_key = "".join(clean_key.split())
+            if clean_key is None:
+                continue
+            ok, clean = _sanitize(value)
+            if ok:
+                reference[clean_key] = clean
+    available = bool(reference) and revision_ok and bool(items) \
+        and not overflow and not iteration_failed
+
+    def _fields(pair):
+        blank = {"call": None, "file": None, "test_name": None,
+                 "expected": None, "valid": False}
+        if type(pair) is not GoldenPair:
+            return blank
+        try:
+            raw_call = pair.call_source
+            raw_file = pair.file
+            raw_name = pair.test_name
+            raw_expected = pair.expected
+        except Exception:
+            return blank
+        call = _text(raw_call, 512)
+        file = _text(raw_file, 512)
+        name = _text(raw_name, 256)
+        ok, expected = _sanitize(raw_expected)
+        return {
+            "call": call, "file": file, "test_name": name,
+            "expected": expected if ok else None,
+            "valid": call is not None and file is not None
+                     and name is not None and ok,
+        }
+
+    rows = [_fields(pair) for pair in items]
+    seen_calls: set = set()
+    duplicate_calls: set = set()
+    for row in rows:
+        if row["valid"]:
+            canon = "".join(row["call"].split())
+            row["canon"] = canon
+            if canon in seen_calls:
+                duplicate_calls.add(canon)
+            seen_calls.add(canon)
+
+    outcomes: list[dict[str, Any]] = []
+    for row in rows:
+        call = row["call"]
+        canon = row.get("canon")
+        in_reference = row["valid"] and canon in reference
+        if not available or not row["valid"] or canon in duplicate_calls \
+                or not in_reference:
+            status = "unresolved"
+        elif _strict_equal(row["expected"], reference[canon]):
+            status = "accepted"
+        else:
+            status = "flagged"
+        outcomes.append({
+            "call": call,
+            "file": row["file"],
+            "test_name": row["test_name"],
+            "expected": row["expected"],
+            "reference_value": reference[canon]
+                if available and in_reference else None,
+            "status": status,
+        })
+    if not available:
+        overall = "unresolved"
+    elif any(o["status"] == "flagged" for o in outcomes):
+        overall = "flagged"
+    elif any(o["status"] == "unresolved" for o in outcomes):
+        overall = "unresolved"
+    else:
+        overall = "accepted"
+    return {
+        "status": overall,
+        "reference_available": available,
+        "reference_revision": revision if available else None,
+        "overflow": overflow,
+        "iteration_failed": iteration_failed,
+        "outcomes": outcomes,
+        "counts": {
+            "pairs": len(outcomes),
+            "accepted": sum(1 for o in outcomes if o["status"] == "accepted"),
+            "flagged": sum(1 for o in outcomes if o["status"] == "flagged"),
+            "unresolved": sum(1 for o in outcomes if o["status"] == "unresolved"),
+        },
+    }
 
 def correction_records(report: GoldenReport) -> list[dict[str, Any]]:
     """Machine-readable correction records for TEST-defect mismatches.
