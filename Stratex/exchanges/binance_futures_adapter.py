@@ -16,6 +16,7 @@ import os
 import time
 import hmac
 import hashlib
+from math import isfinite
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode, quote
 
@@ -417,12 +418,24 @@ class BinanceFuturesAdapter(BaseExchange):
                 continue
         return res
 
-    def _parse_positions(self, data: Any) -> List[UnifiedPosition]:
-        """Turn a /fapi/v2/positionRisk payload into unified positions."""
+    def _parse_positions(self, data: Any, *, strict: bool = False) -> List[UnifiedPosition]:
+        """Parse positions; strict reads must never silently drop a row."""
+        if strict and not isinstance(data, list):
+            raise ValueError("positions response is not a list")
         positions = []
         for p in data or []:
             try:
-                amt = float(p.get("positionAmt", 0) or 0)
+                if strict:
+                    if not isinstance(p, dict) or not isinstance(p.get("symbol"), str) or not p["symbol"].strip():
+                        raise ValueError("invalid position identity")
+                    raw_amount = p.get("positionAmt")
+                    if isinstance(raw_amount, bool) or raw_amount is None:
+                        raise ValueError("invalid position amount")
+                    amt = float(raw_amount)
+                    if not isfinite(amt):
+                        raise ValueError("non-finite position amount")
+                else:
+                    amt = float(p.get("positionAmt", 0) or 0)
                 if amt == 0:
                     continue
 
@@ -431,6 +444,8 @@ class BinanceFuturesAdapter(BaseExchange):
                 u_pnl = float(p.get("unRealizedProfit", 0) or 0)
                 lev = float(p.get("leverage", 1) or 1)
                 symbol = p.get("symbol", "")
+                if strict and not all(isfinite(value) for value in (entry, mark, u_pnl, lev)):
+                    raise ValueError("non-finite position fields")
 
                 positions.append(UnifiedPosition(
                     symbol=self.normalize_symbol(symbol),
@@ -443,6 +458,8 @@ class BinanceFuturesAdapter(BaseExchange):
                     exchange="binance_futures",
                 ))
             except Exception as e:
+                if strict:
+                    raise ValueError("invalid position row") from e
                 logger.warning(f"[BINANCE_FUTURES] Position parse error: {e}")
                 continue
 
@@ -473,7 +490,11 @@ class BinanceFuturesAdapter(BaseExchange):
             logger.warning("[BINANCE_FUTURES] positionRisk request failed; positions unknown")
             return None
 
-        return self._parse_positions(data)
+        try:
+            return self._parse_positions(data, strict=True)
+        except ValueError:
+            logger.warning("[BINANCE_FUTURES] Invalid positionRisk response; positions unknown")
+            return None
 
     def get_user_trades(
         self,
