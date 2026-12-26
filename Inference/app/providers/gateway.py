@@ -1609,66 +1609,82 @@ class ModelGateway:
             resp = await self.execute(prov, prov_req, stage_name=stage_name)
             return prov, resp
 
-        tasks = [asyncio.create_task(_call_provider(p)) for p in providers]
+        tasks = {asyncio.create_task(_call_provider(p)): p for p in providers}
+        pending = set(tasks)
         first_error: Exception | None = None
 
-        while tasks:
-            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for d in done:
-                try:
-                    winning_prov, winning_resp = d.result()
-                    if _is_empty_completion(winning_resp):
-                        # A racer that returns instantly with a structural
-                        # non-answer has not answered: keep the slower racers
-                        # running instead of crowning the empty response.
-                        logger.warning(
-                            "SPECULATIVE RACE: '%s' returned an empty completion; discarding it.",
-                            winning_prov,
-                        )
+        try:
+            while pending:
+                done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                for d in done:
+                    if d.cancelled():
                         if first_error is None:
                             first_error = TemporaryUnavailableError(
-                                f"Provider '{winning_prov}' returned an empty completion "
-                                "(no candidates/choices in the upstream response).",
-                                provider=winning_prov,
+                                f"Provider '{tasks[d]}' cancelled its speculative attempt.",
+                                provider=tasks[d],
                             )
                         continue
-                    for p in pending:
-                        p.cancel()
-                    elapsed = time.monotonic() - start_time
-                    # The candidate LABEL that returned first is not necessarily the
-                    # provider that produced the text. When a raced candidate has no
-                    # usable credential (or the self-hosted tier is preferred) the call is
-                    # served locally, yet callers were told the winning *label* answered:
-                    # an instant request served by the local rig reported
-                    # provider="groq"/model="gemini-3.8-flash". Recording the true
-                    # serving provider alongside the label is what makes the race
-                    # metadata usable for cost attribution instead of misleading.
-                    served_by = winning_resp.provider or winning_prov
-                    logger.info(
-                        "SPECULATIVE RACE: '%s' returned first among %s in %.3fs; served_by=%s",
-                        winning_prov,
-                        providers,
-                        elapsed,
-                        served_by,
-                    )
-                    if not winning_resp.raw_response:
-                        winning_resp.raw_response = {}
-                    winning_resp.raw_response["speculative_race"] = {
-                        "winner": winning_prov,
-                        "served_by": served_by,
-                        "fell_back": served_by != winning_prov,
-                        "competitors": providers,
-                        "elapsed_seconds": round(elapsed, 4),
-                    }
-                    return winning_resp
-                except Exception as exc:
-                    logger.warning("SPECULATIVE RACE: Provider attempt failed: %s", exc)
-                    first_error = exc
-            tasks = list(pending)
+                    try:
+                        winning_prov, winning_resp = d.result()
+                        if _is_empty_completion(winning_resp):
+                            # A racer that returns instantly with a structural
+                            # non-answer has not answered: keep the slower racers
+                            # running instead of crowning the empty response.
+                            logger.warning(
+                                "SPECULATIVE RACE: '%s' returned an empty completion; discarding it.",
+                                winning_prov,
+                            )
+                            if first_error is None:
+                                first_error = TemporaryUnavailableError(
+                                    f"Provider '{winning_prov}' returned an empty completion "
+                                    "(no candidates/choices in the upstream response).",
+                                    provider=winning_prov,
+                                )
+                            continue
+                        elapsed = time.monotonic() - start_time
+                        # The candidate LABEL that returned first is not necessarily the
+                        # provider that produced the text. When a raced candidate has no
+                        # usable credential (or the self-hosted tier is preferred) the call is
+                        # served locally, yet callers were told the winning *label* answered:
+                        # an instant request served by the local rig reported
+                        # provider="groq"/model="gemini-3.8-flash". Recording the true
+                        # serving provider alongside the label is what makes the race
+                        # metadata usable for cost attribution instead of misleading.
+                        served_by = winning_resp.provider or winning_prov
+                        logger.info(
+                            "SPECULATIVE RACE: '%s' returned first among %s in %.3fs; served_by=%s",
+                            winning_prov,
+                            providers,
+                            elapsed,
+                            served_by,
+                        )
+                        if not winning_resp.raw_response:
+                            winning_resp.raw_response = {}
+                        winning_resp.raw_response["speculative_race"] = {
+                            "winner": winning_prov,
+                            "served_by": served_by,
+                            "fell_back": served_by != winning_prov,
+                            "competitors": providers,
+                            "elapsed_seconds": round(elapsed, 4),
+                        }
+                        return winning_resp
+                    except Exception as exc:
+                        logger.warning("SPECULATIVE RACE: Provider attempt failed: %s", exc)
+                        first_error = exc
 
-        if first_error:
-            raise first_error
-        raise GatewayError("All speculative race candidates failed.")
+            if first_error:
+                raise first_error
+            raise GatewayError("All speculative race candidates failed.")
+        finally:
+            # Cancel every unfinished attempt and observe every result, including
+            # completed siblings in the winner's batch. The caller does not return
+            # until provider cleanup has released its resources; cancellation of
+            # this request also drains the race instead of leaving paid/limited work.
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
 
     async def stream(
         self,
