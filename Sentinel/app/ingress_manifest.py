@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 import re
+import unicodedata
 
 MAX_ROUTE_LENGTH = 256
 MAX_ENTRIES = 1000
@@ -33,6 +34,21 @@ _SECRET_RE = re.compile(
     re.IGNORECASE)
 
 
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+
+def _credential_shaped(value):
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
+    if _SECRET_RE.search(folded):
+        return True
+    import urllib.parse
+    decoded = urllib.parse.unquote(folded)
+    if decoded != folded and _SECRET_RE.search(decoded):
+        return True
+    skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+
+
 def _clean_route(value: Any) -> str | None:
     """Return the stripped route, or None if it is not a usable route."""
     # Exact str only: a str subclass can carry hostile
@@ -47,9 +63,9 @@ def _clean_route(value: Any) -> str | None:
         # Reject surrogates/control/non-ASCII shadow spellings and
         # secret-shaped strings; labelled by callers, never echoed.
         route.encode("ascii")
-        if not _ROUTE_RE.match(route) or _SECRET_RE.search(route):
+        if not _ROUTE_RE.match(route) or _credential_shaped(route):
             return None
-    except Exception:
+    except BaseException:
         return None
     return route
 
@@ -65,7 +81,7 @@ def _bounded_items(value: Any) -> list[Any] | None:
         return None
     try:
         iterator = iter(value)
-    except Exception:
+    except BaseException:
         return None
     items: list[Any] = []
     try:
@@ -73,7 +89,7 @@ def _bounded_items(value: Any) -> list[Any] | None:
             items.append(item)
             if len(items) > MAX_ENTRIES:
                 return None
-    except Exception:
+    except BaseException:
         return None
     return items
 
@@ -145,7 +161,7 @@ def compare_ingress(
         try:
             raw_route = entry.get("route")
             raw_exposure = entry.get("exposure")
-        except Exception:
+        except BaseException:
             # Hostile mapping: labelled, never raised.
             missing_facts.append("malformed_entry")
             continue
