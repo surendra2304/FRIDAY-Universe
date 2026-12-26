@@ -65,3 +65,12 @@ def test_unsupported_or_ambiguous_never_promotes():
     ):
         assert sched.sweep([candidate])[0]["status"] == "not_promoted"
     assert sched.snapshot()["promotion_count"] == 0
+
+
+def test_m16_credential_separator_variants_never_promoted():
+    import json as _json
+    for bad in ("sk.live_abc123", "ghp.abc123", "xoxb_abc123", "eyJabc.def.ghi", "\u0301\u0302"):
+        cand = dict(ELIGIBLE, lesson_id=bad)
+        result = LessonPromotionScheduler().sweep([cand])[0]
+        assert result["status"] == "not_promoted", bad
+        assert bad not in _json.dumps(result), bad
