@@ -84,7 +84,7 @@ class DurableOutbox:
                     raise ValueError("stored event shape invalid")
                 if _clean(e.get("consumer")) != e.get("consumer"):
                     raise ValueError("stored event shape invalid")
-                if not isinstance(e.get("payload"), dict):
+                if type(e.get("payload")) is not dict:
                     raise ValueError("stored event shape invalid")
                 json.dumps(e["payload"], allow_nan=False)
                 if type(e.get("attempts")) is not int or not 0 <= e["attempts"] <= 1000000:
