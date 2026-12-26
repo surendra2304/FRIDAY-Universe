@@ -49,7 +49,7 @@ class FreshnessStore:
         if type(fail) is not bool:
             raise ValueError("fail must be bool")
         for idx, v in enumerate((source,observed_at,revision,attempted_at)):
-            if type(v) is not str or not v.strip() or (idx in (0, 2) and (v != v.lower() or unicodedata.normalize("NFKC", v) != v)) or len(v) > 256 or (":" in v and idx in (0, 2)):
+            if type(v) is not str or not v.strip() or (idx in (0, 2) and (v != v.lower() or unicodedata.normalize("NFKC", v) != v or not v.isascii())) or len(v) > 256 or (":" in v and idx in (0, 2)):
                 raise ValueError("fields invalid")
             if any(unicodedata.category(ch).startswith("C") for ch in v):
                 raise ValueError("fields invalid")
