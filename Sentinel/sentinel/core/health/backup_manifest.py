@@ -36,7 +36,7 @@ def _expected(expected_entries) -> list:
         expected = list(expected_entries)
     except Exception:
         raise ValueError("expected_entries invalid") from None
-    if not expected or len(expected) > 1000 or len(set(expected)) != len(expected) or not all(_safe_name(n) for n in expected):
+    if not expected or len(expected) > 1000 or not all(_safe_name(n) for n in expected) or len(set(expected)) != len(expected):
         raise ValueError("expected_entries invalid")
     return expected
 
