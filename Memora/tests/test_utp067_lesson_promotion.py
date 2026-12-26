@@ -189,3 +189,27 @@ def test_x3_credential_combining_case_shadow_universal():
     assert first["status"] == "promoted" and shadow["replayed"] is True
     assert sched.snapshot()["promotion_count"] == 1
     assert not hasattr(sched, "_promotions")
+
+def test_x3_muse1_residuals_homoglyph_longtoken_broadens_invalid():
+    sched = LessonPromotionScheduler()
+    # Cyrillic lookalike + combining-accent identities refused (raise)
+    for bad_id in ("\u0430dmin-1", "cafe\u0301-1", "x" * 40, "key", "auth-1", "pwd-1"):
+        try:
+            sched.sweep([dict(ELIGIBLE, lesson_id=bad_id)])
+            raise AssertionError(bad_id)
+        except ValueError:
+            pass
+    for i, kw in enumerate(({"intended_scope": "universal/sub"},
+                            {"intended_scope": "public"},
+                            {"allowed_readers": ["team/*"]},
+                            {"allowed_readers": ["all"]},
+                            {"allowed_readers": ["public"]},
+                            {"source_ids": ["\u0430-src"]},
+                            {"allowed_readers": ["cafe\u0301"]})):
+        r = sched.sweep([dict(ELIGIBLE, lesson_id=f"m1-{i}", **kw)])[0]
+        assert r["status"] == "not_promoted", kw
+    r = sched.sweep([dict(ELIGIBLE, lesson_id="m1-inv", source_ids="nope")])[0]
+    assert r["reason"] == "invalid_fields" and r["invalid_fields"] == ["source_ids"]
+    r = sched.sweep([dict(ELIGIBLE, lesson_id="m1-inv2", allowed_readers=[123])])[0]
+    assert "allowed_readers" in r["invalid_fields"]
+    assert sched.sweep([dict(ELIGIBLE, lesson_id="m1-ok")])[0]["status"] == "promoted"

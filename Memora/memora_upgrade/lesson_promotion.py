@@ -1,8 +1,8 @@
 """Automatic lesson promotion, eligible and supported only (UTP-067).
 
 Dispositions: lesson identity is case-insensitive (case-shadow ids are the
-same lesson, replay/conflict rules apply). UNIVERSAL scope or an
-everyone/* reader would broaden visibility and is never promoted.
+same lesson, replay/conflict rules apply). UNIVERSAL/public/all scope or an
+everyone/*, team/*, all, public reader would broaden visibility and is never promoted.
 Padded, combining-marks-only, fullwidth/NFKC-variant, or credential-shaped
 identity/scope/reader/source/text values are refused, never echoed.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy, re, unicodedata
 
 _SECRET = re.compile(
-    r"(?i)(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
+    r"(?i)(?<![a-z])(secret|token|password|passwd|pwd|auth|key|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
     r"|sk-[A-Za-z0-9_-]{8,}|sk_live_[A-Za-z0-9_]*|ghp_[A-Za-z0-9]{8,}"
     r"|github_pat_[A-Za-z0-9_]{8,}|AKIA[A-Z0-9]{12,}"
     r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.|-----BEGIN")
@@ -50,8 +50,13 @@ class LessonPromotionScheduler:
         if unicodedata.normalize("NFKC", value) != value:
             return None
         cleaned = value
-        if not cleaned or len(cleaned) > 512 or _credential_shaped(cleaned) or any(
-                unicodedata.category(ch).startswith("C") for ch in cleaned):
+        # Identity/scope/reader/source are ASCII-only: homoglyph and
+        # combining-mark shadows are refused, never echoed. Long
+        # token-like values are refused too.
+        if not cleaned or len(cleaned) > 128 or not cleaned.isascii() or _credential_shaped(cleaned) or any(
+                unicodedata.category(ch)[0] in "CM" for ch in cleaned):
+            return None
+        if re.search(r"[A-Za-z0-9_\-]{32,}", cleaned):
             return None
         if not any(unicodedata.category(ch)[0] in "LN" for ch in cleaned):
             return None
@@ -80,11 +85,13 @@ class LessonPromotionScheduler:
         lesson_id = self._clean(candidate.get("lesson_id"))
         if lesson_id is None:
             raise ValueError("lesson_id must be non-empty")
-        source_ids = self._clean_list(candidate.get("source_ids")) or []
+        raw_sources = self._clean_list(candidate.get("source_ids"))
+        source_ids = raw_sources or []
         eligible = candidate.get("eligible") is True
         supported = bool(source_ids) and candidate.get("supported") is True
         scope = self._clean(candidate.get("intended_scope"))
-        readers = tuple(self._clean_list(candidate.get("allowed_readers")) or ())
+        raw_readers = self._clean_list(candidate.get("allowed_readers"))
+        readers = tuple(raw_readers or ())
         raw_text = candidate.get("text")
         text = raw_text if type(raw_text) is str and raw_text.strip() and raw_text == raw_text.strip() and len(raw_text) <= 100000 else None
         if text is not None:
@@ -106,12 +113,21 @@ class LessonPromotionScheduler:
                 and readers == tuple(prior["allowed_readers"])
                 and source_ids == prior["source_ids"] and text == prior["text"])
             return replay
-        broadens = (scope is not None and scope.casefold() == "universal") or any(
-            r.casefold() in ("everyone", "*")
-            or r.casefold().startswith("everyone/") for r in readers)
+        broad_scope = scope is not None and (
+            scope.casefold() in ("universal", "public", "all", "everyone", "*")
+            or scope.casefold().startswith("universal/"))
+        broadens = broad_scope or any(
+            r.casefold() in ("everyone", "*", "all", "public", "anyone")
+            or r.casefold().startswith("everyone/")
+            or r.casefold().endswith("/*") for r in readers)
         if not (eligible and supported and scope and readers and text) or broadens:
+            invalid = []
+            if raw_sources is None: invalid.append("source_ids")
+            if raw_readers is None: invalid.append("allowed_readers")
+            if scope is None: invalid.append("intended_scope")
             return {"lesson_id": lesson_id, "status": "not_promoted",
-                    "reason": "ineligible_or_unsupported",
+                    "reason": "invalid_fields" if invalid else "ineligible_or_unsupported",
+                    "invalid_fields": invalid,
                     "source_ids": list(source_ids), "intended_scope": scope,
                     "allowed_readers": list(readers),
                     "visibility_broadened": False, "replayed": False}
