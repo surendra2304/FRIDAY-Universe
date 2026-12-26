@@ -22,8 +22,10 @@ MAX_SEEN_CORRELATIONS = 8192
 def _clean(value):
     if type(value) is not str:
         return None
+    if value != value.strip():
+        return None
     value = value.strip()
-    if not value or len(value) > 512:
+    if not value or len(value) > 512 or not value.isascii():
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
         return None
