@@ -60,8 +60,7 @@ class CandidateEvidence:
 def _clean_str(value: Any) -> str | None:
     if type(value) is not str:
         return None
-    value = value.strip()
-    if not value or len(value) > 512:
+    if not value.strip() or value != value.strip() or len(value) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
         return None
