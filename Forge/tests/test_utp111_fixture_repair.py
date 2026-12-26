@@ -336,3 +336,10 @@ def test_m16_credential_separator_variants_never_echoed():
         bad_spec = FixtureSpec(requirement=bad, files=dict(base.files), protected_paths=base.protected_paths, allowed_source_paths=base.allowed_source_paths)
         result = evaluate_repair(bad_spec, dict(base.files), runner)
         assert bad not in _json.dumps(result, default=str), bad
+
+
+def test_m16_combining_only_and_bare_credential_requirement_rejected():
+    for bad in ("\u0301\u0302", "token.", "secret."):
+        bad_spec = FixtureSpec(requirement=bad, files={"src/sample.py": BROKEN, "tests/test_sample.py": TESTS}, protected_paths=("tests/test_sample.py",), allowed_source_paths=("src/",))
+        result = evaluate_repair(bad_spec, {"src/sample.py": FIXED, "tests/test_sample.py": TESTS}, runner)
+        assert result.decision != "repaired_verified", bad
