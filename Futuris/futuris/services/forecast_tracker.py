@@ -698,7 +698,23 @@ class ForecastTracker:
         failing the whole sweep on the unique ``forecast_id`` -- and
         never reports the winner's rows as its own. The sweep's
         ``scored`` count is only the rows this run inserted.
+
+        UTP-039: the result reports new versus existing writes
+        separately -- ``new_writes`` is the rows this run inserted and
+        ``existing_writes`` the score rows already persisted before it
+        ran -- so a replay after worker reinitialisation reads as
+        ``new_writes == 0`` with the prior rows counted as existing,
+        never as fresh scoring. Rows another sweep inserts while this
+        one runs are neither new nor existing for this run; they are
+        reported as ``concurrent_writes`` so the accounting always
+        sums: ``existing + new + concurrent == total_after`` (a
+        negative concurrent value means net rows were removed during
+        the sweep). Persistence is reported separately from forecast
+        skill: these counts say nothing about accuracy.
         """
+        if type(limit) is not int or limit < 1 or limit > 10000:
+            raise ValueError("limit must be a positive int")
+        existing_writes = await self.score_repo.count_scores()
         pairs = await self.score_repo.list_unscored_resolved(limit=limit)
         scored = 0
         skipped_no_numeric_actual = 0
@@ -715,9 +731,14 @@ class ForecastTracker:
                 skipped_duplicate += 1
                 continue
             scored += 1
+        total_after = await self.score_repo.count_scores()
         return {
             "considered": len(pairs),
             "scored": scored,
+            "new_writes": scored,
+            "existing_writes": existing_writes,
+            "concurrent_writes": total_after - existing_writes - scored,
+            "total_after": total_after,
             "skipped_no_numeric_actual": skipped_no_numeric_actual,
             "skipped_duplicate": skipped_duplicate,
             # State count, not work done: event-only resolutions are never
@@ -735,6 +756,8 @@ class ForecastTracker:
         min_samples: int = MIN_REPORT_SAMPLES,
     ) -> dict[str, Any]:
         """Rolling calibration over everything the tracker has scored."""
+        if type(min_samples) is not int or min_samples < 1 or min_samples > 100000:
+            raise ValueError("min_samples must be a positive int")
         rows = await self.score_repo.list_scores(
             target=target, evidence_class=evidence_class
         )
