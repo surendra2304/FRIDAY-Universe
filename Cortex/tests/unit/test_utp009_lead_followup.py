@@ -211,3 +211,12 @@ def test_m16_credential_variants_never_created():
         result = store.create_lead(tenant_id="t1", lead_id=bad, spoken_name="Ann")
         assert result["status"] != "created", bad
         assert bad not in _json.dumps(result), bad
+
+
+def test_m16_separator_double_percent_homoglyph_secret_refused():
+    import json as _json
+    store = LeadFollowupStore()
+    for bad in ("s.e.c.r.e.t-1", "%2573ecret-1", "s\u0435cret-1", "secret1", "token1"):
+        result = store.create_lead(tenant_id="t1", lead_id=bad, spoken_name="Ann")
+        assert result["complete"] is False, bad
+        assert bad not in _json.dumps(result), bad
