@@ -935,3 +935,29 @@ def test_probe_skip_counter_lock_reset_exposed(monkeypatch):
     assert health_module.probe_acquire_skip_count() == 1
     health_module.reset_probe_acquire_skip_count()
     assert health_module.probe_acquire_skip_count() == 0
+
+
+def test_health_detailed_db_error_logs_type_honest_response(monkeypatch, caplog):
+    import logging
+    from app.api import health as health_module
+    class _Boom:
+        def connection(self):
+            raise RuntimeError("password=hunter2 secret")
+    monkeypatch.setattr(health_module, "db_manager", _Boom())
+    with caplog.at_level(logging.WARNING):
+        resp = client.get("/forge/health/detailed")
+    assert resp.status_code == 200
+    assert resp.json()["database"]["connected"] is False
+    assert "RuntimeError" in caplog.text and "hunter2" not in caplog.text
+
+
+def test_m16_detailed_task_count_capped():
+    import pathlib
+    source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
+    assert "min(int(row[0]), 1000000000)" in source
+
+
+def test_m16_cleanup_grace_bounded_by_deadline():
+    import pathlib
+    source = pathlib.Path(__file__).resolve().parents[2].joinpath("app/api/health.py").read_text()
+    assert "_grace = max(0.0, min(0.5, _deadline - _loop.time()))" in source
