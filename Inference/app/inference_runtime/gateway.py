@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 import time
 import unicodedata
 from dataclasses import replace
@@ -134,6 +135,9 @@ class HardenedGateway:
             cleaned_model.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("model invalid") from None
+        if re.search(r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+                     cleaned_model, re.IGNORECASE):
+            raise ValueError("model invalid")
         request = replace(request, model=cleaned_model)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")
@@ -182,9 +186,14 @@ class HardenedGateway:
                                 for ch in cleaned):
                             return None
                         return cleaned
+                    _credential_like = re.compile(
+                        r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+                        re.IGNORECASE)
                     provider = _clean_identity(cached_fields.get("provider"))
                     model = _clean_identity(cached_fields.get("model"))
-                    if provider is None or model is None or model != request.model:
+                    if provider is None or model is None or model != request.model \
+                            or _credential_like.search(provider) \
+                            or _credential_like.search(model):
                         raise ValueError("cached entry missing serving provenance")
                     text = cached_fields.get("text")
                     if type(text) is not str or len(text) > 1000000:
@@ -193,6 +202,8 @@ class HardenedGateway:
                         text.encode("utf-8")
                     except UnicodeEncodeError:
                         raise ValueError("cached text invalid") from None
+                    if _credential_like.search(text):
+                        raise ValueError("cached text credential-like")
                     # UTP-076 residual: only the exact CompletionResult
                     # shape may be served from cache. Unknown keys
                     # (usage/cost aliases, junk) evict the entry; every
@@ -231,7 +242,7 @@ class HardenedGateway:
                     finish = cached_fields.get("finish_reason", "stop")
                     if finish is not None:
                         finish = _clean_identity(finish)
-                        if finish is None:
+                        if finish is None or _credential_like.search(finish):
                             raise ValueError(
                                 "cached finish_reason invalid")
                         cached_fields["finish_reason"] = finish
@@ -250,7 +261,7 @@ class HardenedGateway:
                                 value.encode("utf-8")
                             except UnicodeEncodeError:
                                 return False
-                            return not any(
+                            return not _credential_like.search(value) and not any(
                                 unicodedata.category(ch).startswith("C")
                                 and ch not in "\n\t" for ch in value)
                         if depth >= 5:
