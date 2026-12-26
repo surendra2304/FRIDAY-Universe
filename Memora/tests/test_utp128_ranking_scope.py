@@ -109,3 +109,20 @@ def test_m16_exact_relevance():
     records = [{"id": "x", "scope": "team", "relevance": HostileFloat(1.0)}]
     result = rank_scoped(records, allowed_scope="team")
     assert result["considered"] == 0
+
+
+def test_m16_credential_and_combining_id_scope_never_ranked():
+    bad = "sk-" + "A" * 24
+    for value in [bad, "api%2Dkey%3Dvalue", "\u0301\u0302"]:
+        result = rank_scoped([
+            {"id": value, "scope": "team", "relevance": 9},
+            {"id": "ok", "scope": "team", "relevance": 0.5},
+        ], allowed_scope="team")
+        assert [r["id"] for r in result["ordering"]] == ["ok"]
+        assert value not in str(result)
+        try:
+            rank_scoped(RECORDS, allowed_scope=value)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(value)
