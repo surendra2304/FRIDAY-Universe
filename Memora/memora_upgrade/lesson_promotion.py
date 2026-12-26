@@ -13,6 +13,9 @@ class LessonPromotionScheduler:
     def sweep(self, candidates):
         if type(candidates) not in (list, tuple) or len(candidates) > 10000:
             raise ValueError("candidates invalid")
+        for candidate in candidates:
+            if type(candidate) is not dict or self._clean(candidate.get("lesson_id")) is None:
+                raise ValueError("candidate invalid")
         return [self._consider(c) for c in candidates]
 
     @staticmethod
