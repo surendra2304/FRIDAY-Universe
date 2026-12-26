@@ -527,6 +527,11 @@ def test_worker_process_render_job_montage_failure(tmp_path: Path, monkeypatch: 
 
 def test_worker_process_publish_job_sentinel_denial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Verify Sentinel policy rejection causes publish job to fail with policy reason."""
+    from app.services.publication_review import record_approval, review_descriptor
+    receipt_data = tmp_path / "approval-data"
+    receipt_data.mkdir()
+    monkeypatch.setattr(settings, "data_dir", receipt_data)
+    monkeypatch.setattr(settings, "render_dir", tmp_path)
     render_file = tmp_path / "sentinel_test_render.mp4"
     render_file.write_bytes(b"render bytes")
 
@@ -584,12 +589,13 @@ def test_worker_process_publish_job_sentinel_denial(tmp_path: Path, monkeypatch:
             render_job_id=render.id,
             title="Sentinel Publish Test",
             description=append_stock_attribution("Testing Sentinel rejection", [(asset, source)]),
-            status="approved",
+            status="uploading", approved_at=datetime.now(timezone.utc), attempts=1,
         )
         db.add(pub)
         db.commit()
         db.refresh(pub)
         pub_id = pub.id
+        record_approval(settings, review_descriptor(pub, render, [(asset, source)], settings), pub.approved_at)
 
     process_publish_job(pub_id)
 
