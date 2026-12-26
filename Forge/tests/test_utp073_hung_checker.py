@@ -227,3 +227,9 @@ def test_utp073_outer_cancellation_cancels_checker():
 
     asyncio.run(main())
     assert events == ["checker_cancelled", "outer_cancelled"]
+
+
+def test_m16_non_ascii_stage_rejected():
+    from app.verification.checker_deadline import _clean_stage
+
+    assert _clean_stage("st\u00e4ge") is None
