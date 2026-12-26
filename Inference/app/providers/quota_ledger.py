@@ -40,8 +40,8 @@ The picture is served at ``GET /v1/quota``.
 Honesty bounds (also stated in every snapshot)
 ----------------------------------------------
 * Counts are attempts made **through this Inference process** since the
-  ledger started, plus today's events replayed from the JSONL ledger after
-  a restart. Usage of the same keys by other clients (e.g. FRIDAY's own
+  ledger started, plus yesterday's and today's events replayed from
+  the JSONL ledger after a restart. Usage of the same keys by other clients (e.g. FRIDAY's own
   direct Gemini pool) is not visible here and is not claimed.
 * Token figures are the providers' own reported usage. A response that
   reports no usage is counted as a request with *unmeasured* tokens —
@@ -59,11 +59,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 import threading
 import time
+import unicodedata
+import uuid
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -92,21 +96,99 @@ UNPROVEN_FREE_TIER_PROVIDERS = frozenset({"bytez"})
 
 OUTCOMES = frozenset({"success", "rate_limited", "unavailable", "timeout", "error"})
 
+#: UTP-156 replay/record bounds. A persisted line outside these bounds is
+#: corrupt or hostile input, never a measurement: it is skipped whole at
+#: replay instead of being coerced, bucketed under a phantom provider, or
+#: crashing startup/snapshot with a raw OverflowError.
+MAX_TOKENS_PER_EVENT = 1_000_000_000
+MAX_PROVIDER_CHARS = 64
+MAX_MODEL_CHARS = 256
+MAX_REPLAY_LINES = 200_000
+MAX_REPLAY_LINE_CHARS = 4096
+#: Clock-skew allowance for a replayed event stamped slightly ahead of
+#: the restart clock; anything further in the future is not counted yet.
+MAX_FUTURE_SKEW_SECONDS = 300.0
+_PROVIDER_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
+_KEY_FP_RE = re.compile(r"[0-9a-f]{10}\Z")
+_EVENT_ID_RE = re.compile(r"[0-9a-f]{32}\Z")
+_EVENT_KEYS = frozenset({
+    "ts", "date", "provider", "model", "key_fp", "outcome",
+    "prompt_tokens", "completion_tokens", "total_tokens", "event_id",
+})
+
+
+def _valid_ts(value: Any) -> bool:
+    """Exact int/float epoch that datetime can actually represent."""
+    if type(value) not in (int, float):
+        return False
+    try:
+        ts = float(value)
+    except (OverflowError, ValueError):
+        return False
+    if not math.isfinite(ts):
+        return False
+    try:
+        datetime.fromtimestamp(ts, tz=PACIFIC)
+    except (OverflowError, OSError, ValueError):
+        return False
+    return True
+
+
+def _clean_text(value: Any, max_chars: int) -> bool:
+    """Bounded exact str with no surrogate/control/format characters."""
+    if type(value) is not str or not value or len(value) > max_chars:
+        return False
+    if value != value.strip():
+        return False
+    for ch in value:
+        if unicodedata.category(ch) in ("Cs", "Cc", "Cf"):
+            return False
+    return True
+
+
+def _valid_provider(value: Any) -> bool:
+    # Persisted providers are already canonical (record() lower/strips);
+    # a padded, upper-case, blank, non-string or surrogate provider in
+    # the file is corrupt and must not vanish into a phantom bucket.
+    return (
+        _clean_text(value, MAX_PROVIDER_CHARS)
+        and value == value.lower()
+        and _PROVIDER_RE.match(value) is not None
+    )
+
+
+def _valid_token_count(value: Any) -> bool:
+    return value is None or (type(value) is int and 0 <= value <= MAX_TOKENS_PER_EVENT)
+
+
+def _measured_tokens(value: Any) -> int | None:
+    if type(value) is int and 0 < value <= MAX_TOKENS_PER_EVENT:
+        return value
+    return None
+
+
 def key_fingerprint(api_key: str | None) -> str | None:
     """Stable, non-reversible identity for a key. Never returns the key."""
-    if not api_key:
+    if type(api_key) is not str or not api_key:
         return None
-    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:10]
+    try:
+        return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:10]
+    except UnicodeEncodeError:
+        return None
 
 
 def pacific_date(ts: float) -> str:
     """The Pacific-calendar date (ISO) containing epoch ``ts``."""
-    return datetime.fromtimestamp(ts, tz=PACIFIC).date().isoformat()
+    if not _valid_ts(ts):
+        raise ValueError("ts must be a finite, representable epoch")
+    return datetime.fromtimestamp(float(ts), tz=PACIFIC).date().isoformat()
 
 
 def next_reset_ts(ts: float) -> float:
     """Epoch of the next Pacific midnight strictly after ``ts``."""
-    local = datetime.fromtimestamp(ts, tz=PACIFIC)
+    if not _valid_ts(ts):
+        raise ValueError("ts must be a finite, representable epoch")
+    local = datetime.fromtimestamp(float(ts), tz=PACIFIC)
     midnight = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     return midnight.timestamp()
 
@@ -134,7 +216,7 @@ def _new_bucket() -> dict[str, Any]:
 class QuotaLedger:
     """Thread-safe in-memory ledger + append-only JSONL persistence."""
 
-    def __init__(self, ledger_dir: Path | None = None) -> None:
+    def __init__(self, ledger_dir: Path | None = None, now: float | None = None) -> None:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
@@ -144,7 +226,9 @@ class QuotaLedger:
         self._events_recorded = 0
         self._events_replayed = 0
         self._persist_failures = 0
-        self._load_today()
+        if now is not None and not _valid_ts(now):
+            raise ValueError("now must be a finite, representable epoch")
+        self._load_today(time.time() if now is None else float(now))
 
     # ------------------------------------------------------------------
     # persistence
@@ -152,23 +236,107 @@ class QuotaLedger:
     def _path_for(self, date_iso: str) -> Path:
         return self._dir / f"quota_ledger-{date_iso}.jsonl"
 
-    def _load_today(self) -> None:
-        """Replay today's JSONL events (post-restart continuity)."""
-        path = self._path_for(pacific_date(time.time()))
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
+    def _validated_event(self, event: Any, file_day: str, now: float) -> dict[str, Any] | None:
+        """Strict persisted-event schema; None means skip the line whole.
+
+        UTP-156: replay is type-exact (no string/bool/NaN coercion), the
+        provider must already be canonical, token counts are bounded
+        exact ints, and file day, ``date`` field and ``ts`` must all
+        agree — a future event in yesterday's file, or a yesterday-ts
+        event carrying today's date, is corrupt, not today's usage.
+        """
+        if type(event) is not dict or not set(event) <= _EVENT_KEYS:
+            return None
+        if not {"ts", "date", "provider"} <= set(event):
+            return None
+        ts = event["ts"]
+        if not _valid_ts(ts):
+            return None
+        ts = float(ts)
+        if ts > now + MAX_FUTURE_SKEW_SECONDS:
+            return None
+        if type(event["date"]) is not str or event["date"] != file_day:
+            return None
+        if pacific_date(ts) != file_day:
+            return None
+        if not _valid_provider(event["provider"]):
+            return None
+        model = event.get("model", "unknown")
+        if not _clean_text(model, MAX_MODEL_CHARS):
+            return None
+        key_fp = event.get("key_fp")
+        if key_fp is not None and not (type(key_fp) is str and _KEY_FP_RE.match(key_fp)):
+            return None
+        outcome = event.get("outcome", "error")
+        if type(outcome) is not str or outcome not in OUTCOMES:
+            return None
+        for field in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            if not _valid_token_count(event.get(field)):
+                return None
+        event_id = event.get("event_id")
+        if event_id is not None and not (type(event_id) is str and _EVENT_ID_RE.match(event_id)):
+            return None
+        return {
+            "ts": ts,
+            "date": file_day,
+            "provider": event["provider"],
+            "model": model,
+            "key_fp": key_fp,
+            "outcome": outcome,
+            "prompt_tokens": event.get("prompt_tokens"),
+            "completion_tokens": event.get("completion_tokens"),
+            "total_tokens": event.get("total_tokens"),
+            "event_id": event_id,
+        }
+
+    def _load_today(self, now: float) -> None:
+        """Replay yesterday + today JSONL events (post-restart continuity).
+
+        UTP-156: a restart just after Pacific midnight must preserve
+        rolling-window attempts from before midnight. Yesterday's
+        events rebuild the rolling window; their daily buckets keep
+        yesterday's date and snapshot/prune exclude them from today.
+        Identical lines (or a repeated event_id) replay once only, so
+        a duplicated ledger line cannot double-count usage.
+        """
+        today = date.fromisoformat(pacific_date(now))
+        seen: set[Any] = set()
+        lines_read = 0
+        for day in dict.fromkeys((today - timedelta(days=1), today)):
+            file_day = day.isoformat()
             try:
-                event = json.loads(line)
-                self._apply(event)
-                self._events_replayed += 1
-            except (ValueError, KeyError, TypeError):
-                continue  # a torn final line must not kill startup
+                fh = open(self._path_for(file_day), encoding="utf-8")
+            except OSError:
+                continue
+            with fh:
+                for raw in fh:
+                    lines_read += 1
+                    if lines_read > MAX_REPLAY_LINES:
+                        break
+                    line = raw.strip()
+                    if not line or len(line) > MAX_REPLAY_LINE_CHARS:
+                        continue
+                    try:
+                        event = self._validated_event(json.loads(line), file_day, now)
+                    except (ValueError, KeyError, TypeError):
+                        continue  # a torn/corrupt line must not kill startup
+                    if event is None:
+                        continue
+                    dedup = event["event_id"] or tuple(
+                        event[k] for k in (
+                            "ts", "date", "provider", "model", "key_fp",
+                            "outcome", "prompt_tokens", "completion_tokens",
+                            "total_tokens",
+                        )
+                    )
+                    if dedup in seen:
+                        continue
+                    seen.add(dedup)
+                    self._apply(event)
+                    self._events_replayed += 1
+        # Replay order is file order; the rolling window prunes from
+        # the left, so it must be chronological even if a file was not.
+        self._groq_window = deque(sorted(self._groq_window))
 
     def _persist(self, event: dict[str, Any]) -> None:
         try:
@@ -205,17 +373,17 @@ class QuotaLedger:
             bucket["timeouts"] += 1
         else:
             bucket["errors"] += 1
-        total = event.get("total_tokens")
-        if isinstance(total, int) and total > 0:
+        total = _measured_tokens(event.get("total_tokens"))
+        if total is not None:
             bucket["tokens_measured_requests"] += 1
             bucket["total_tokens"] += total
-        ts = float(event.get("ts") or 0.0)
+        ts = float(event["ts"])
         if bucket["first_ts"] is None or ts < bucket["first_ts"]:
             bucket["first_ts"] = ts
         if bucket["last_ts"] is None or ts > bucket["last_ts"]:
             bucket["last_ts"] = ts
         if provider == "groq":
-            self._groq_window.append((ts, total if isinstance(total, int) and total > 0 else None))
+            self._groq_window.append((ts, total))
 
     def record(
         self,
@@ -232,19 +400,35 @@ class QuotaLedger:
     ) -> None:
         """Record one provider attempt. Never raises into the serving path."""
         try:
-            when = time.time() if ts is None else float(ts)
+            when = time.time() if ts is None else ts
+            if not _valid_ts(when):
+                return
+            when = float(when)
+            prompt_tokens = prompt_tokens if _valid_token_count(prompt_tokens) else None
+            completion_tokens = completion_tokens if _valid_token_count(completion_tokens) else None
+            if not _valid_token_count(total_tokens):
+                total_tokens = None
             if total_tokens is None and prompt_tokens is not None and completion_tokens is not None:
-                total_tokens = prompt_tokens + completion_tokens
+                summed = prompt_tokens + completion_tokens
+                total_tokens = summed if summed <= MAX_TOKENS_PER_EVENT else None
+            canonical_provider = provider.strip().lower() if type(provider) is str else ""
+            if not _valid_provider(canonical_provider):
+                canonical_provider = "unknown"
+            clean_model = model if _clean_text(model, MAX_MODEL_CHARS) else "unknown"
+            clean_fp = key_fp if type(key_fp) is str and _KEY_FP_RE.match(key_fp) else None
+            if clean_fp is None and key_fp is None:
+                clean_fp = key_fingerprint(api_key)
             event = {
                 "ts": when,
                 "date": pacific_date(when),
-                "provider": (provider or "unknown").lower().strip(),
-                "model": model or "unknown",
-                "key_fp": key_fp if key_fp is not None else key_fingerprint(api_key),
-                "outcome": outcome if outcome in OUTCOMES else "error",
+                "provider": canonical_provider,
+                "model": clean_model,
+                "key_fp": clean_fp,
+                "outcome": outcome if type(outcome) is str and outcome in OUTCOMES else "error",
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
                 "total_tokens": total_tokens,
+                "event_id": uuid.uuid4().hex,
             }
             with self._lock:
                 self._apply(event)
@@ -273,11 +457,15 @@ class QuotaLedger:
             p = getattr(response, "prompt_tokens", None)
             c = getattr(response, "completion_tokens", None)
             t = getattr(response, "total_tokens", None)
-            if isinstance(t, int) and t > 0:
+            if _measured_tokens(t) is not None:
                 total = t
-                prompt = p if isinstance(p, int) and p > 0 else None
-                completion = c if isinstance(c, int) and c > 0 else None
-            elif isinstance(p, int) and isinstance(c, int) and (p + c) > 0:
+                prompt = p if _measured_tokens(p) is not None else None
+                completion = c if _measured_tokens(c) is not None else None
+            elif (
+                _valid_token_count(p) and p is not None
+                and _valid_token_count(c) and c is not None
+                and 0 < p + c <= MAX_TOKENS_PER_EVENT
+            ):
                 prompt, completion, total = p, c, p + c
         self.record(
             provider=provider,
@@ -311,7 +499,7 @@ class QuotaLedger:
 
     def _groq_rolling(self, now: float) -> dict[str, Any]:
         cutoff = now - 60.0
-        window = [(ts, tok) for ts, tok in self._groq_window if ts >= cutoff]
+        window = [(ts, tok) for ts, tok in self._groq_window if cutoff <= ts <= now]
         measured = [tok for _, tok in window if tok is not None]
         tokens = sum(measured)
         fraction = (tokens / GROQ_FLEET_TPM_LIMIT) if GROQ_FLEET_TPM_LIMIT > 0 else 0.0
@@ -328,6 +516,8 @@ class QuotaLedger:
 
     def snapshot(self, now: float | None = None) -> dict[str, Any]:
         """The full current usage picture, as served at ``GET /v1/quota``."""
+        if now is not None and not _valid_ts(now):
+            raise ValueError("now must be a finite, representable epoch")
         when = time.time() if now is None else float(now)
         today = pacific_date(when)
         reset_ts = next_reset_ts(when)
@@ -469,7 +659,7 @@ class QuotaLedger:
             "honesty": {
                 "basis": (
                     "Counts are provider attempts made through this Inference process since the "
-                    "ledger started, plus today's JSONL events replayed after a restart. Usage of "
+                    "ledger started, plus yesterday's and today's JSONL events replayed after a restart. Usage of "
                     "the same keys by other clients (e.g. FRIDAY's own direct pool) is not visible "
                     "here. Unmeasured token counts are reported as null, never as zero."
                 )
