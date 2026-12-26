@@ -185,3 +185,37 @@ def test_m16_secret_variants_incomplete_benign_labels_complete():
     for good in ("password-1", "api-key-1", "access-token-1", "secretary-1"):
         out = route_class_report([_row(request_id=good)], mandatory_hops=["gateway", "provider"])
         assert out["status"] == "complete"
+
+
+def test_unbounded_generators_consumed_boundedly():
+    # Muse X12 author-fix of PR #5020 NEEDS verdict 8098369880:
+    # list(receipts)/list(mandatory_hops) materialized unbounded
+    # iterables before truncating/invalidating.
+    pulled = {"receipts": 0, "hops": 0}
+
+    def receipt_gen():
+        while True:
+            pulled["receipts"] += 1
+            yield dict(RECEIPTS[0], request_id=f"r{pulled['receipts']}")
+
+    bounded = route_class_report(receipt_gen(),
+                                 mandatory_hops=["gateway", "provider"])
+    assert pulled["receipts"] == 10001
+    assert bounded["status"] == "incomplete"
+    assert bounded["distinct_receipts"] == 10000
+    assert "receipts_truncated" in bounded["incomplete_reasons"]
+
+    def hop_gen():
+        while True:
+            pulled["hops"] += 1
+            yield f"hop{pulled['hops']}"
+
+    invalid = route_class_report(RECEIPTS, mandatory_hops=hop_gen())
+    assert pulled["hops"] == 1001
+    assert invalid["status"] == "incomplete"
+    assert "invalid_mandatory_hops" in invalid["incomplete_reasons"]
+
+    # Finite generators within bounds still work exactly.
+    finite = route_class_report(iter(RECEIPTS),
+                                mandatory_hops=iter(["gateway", "provider"]))
+    assert finite["status"] == "complete"

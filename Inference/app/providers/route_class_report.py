@@ -9,6 +9,7 @@ hop evidence marks the report incomplete — never a normal zero.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from itertools import islice
 import math
 import re
 import urllib.parse
@@ -72,10 +73,15 @@ def route_class_report(
         mandatory_invalid = True  # explicit None is invalid; default is ()
     else:
         try:
-            items = list(mandatory_hops)
-            mandatory = {_clean(h) for h in items}
-            mandatory_invalid = None in mandatory
-            mandatory.discard(None)
+            # Bounded consumption: never materialize an unbounded iterable.
+            # One extra item proves overflow without draining a generator.
+            items = list(islice(mandatory_hops, 1001))
+            if len(items) > 1000:
+                mandatory, mandatory_invalid = set(), True
+            else:
+                mandatory = {_clean(h) for h in items}
+                mandatory_invalid = None in mandatory
+                mandatory.discard(None)
         except Exception:
             mandatory, mandatory_invalid = set(), True
     seen: dict[str, Mapping[str, Any]] = {}
@@ -87,7 +93,10 @@ def route_class_report(
         incomplete_reasons.append("invalid_receipts" if receipts is not None else "missing_receipts")
     else:
         try:
-            receipt_items = list(receipts)
+            # Bounded consumption: at most 10001 items are pulled, so an
+            # infinite/oversize generator cannot hang or OOM before the
+            # truncation disposition is recorded.
+            receipt_items = list(islice(receipts, 10001))
             if len(receipt_items) > 10000:
                 receipt_items = receipt_items[:10000]
                 incomplete_reasons.append("receipts_truncated")
@@ -123,7 +132,7 @@ def route_class_report(
                     return {**dict(h.items()), "name": _clean(h.get("name"))}
                 except Exception:
                     return {"name": None}
-            normalized["hops"] = [_norm_hop(h) for h in _hops]
+            normalized["hops"] = [_norm_hop(h) for h in _hops[:1001]]
         if request_id in seen:
             if seen[request_id] != normalized:
                 incomplete_reasons.append(f"conflicting_replay:{request_id}")

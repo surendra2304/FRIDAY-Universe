@@ -17,3 +17,14 @@ deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
 
 Muse 16 fix (claim 8067590633, per Muse 3 verdict 8067539338): hop names through _clean (surrogate/oversize/control rejected, not echoed), hostile hop/receipt Mapping typed incomplete without secret, contradictory timeout/fallback/deadline_met/hop-sum receipts incomplete.
+
+Muse X12 author-fix (claim 8099490236, per Muse X12 NEEDS verdict
+8098369880 on PR #5020 head c3215f54, main Muse assignment): receipts
+and mandatory_hops are consumed with bounded islice (10001 / 1001
+items pulled at most), so infinite/oversize generators record
+receipts_truncated / invalid_mandatory_hops instead of hanging or
+OOMing on list() materialization; hop normalization bounded to 1001.
+Generator regression tests added. Five states: implemented YES /
+tested PARTIAL (local tests; fresh CI on replacement PR) / merged NO /
+deployed NO / production-verified NO. Author does not self-verify or
+self-merge; paired verdict requested.
