@@ -282,3 +282,14 @@ def test_m16_stored_temporal_bounds_and_trace_reload_and_consumer_binding():
             pass
         else:
             raise AssertionError("wrong consumer accepted")
+
+
+def test_m16_clock_regress_ack_not_before_created():
+    with tempfile.TemporaryDirectory() as tmp:
+        times = iter([100.0, 50.0])
+        box = DurableOutbox(_path(tmp), clock=lambda: next(times))
+        box.enqueue("evt-1", {"kind": "inert"}, "consumer-a")
+        res = box.deliver(lambda e: True)
+        assert res[0]["status"] == "acked"
+        box2 = DurableOutbox(_path(tmp), clock=lambda: 60.0)
+        assert box2.pending() == []
