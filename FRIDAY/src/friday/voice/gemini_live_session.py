@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -726,57 +727,66 @@ class GeminiLiveVoiceSession:
         and sent back as user input.
         """
         self._active = True
-        client = genai.Client(api_key=self.api_key)
-
-        settings = get_settings()
-        mic_device = normalize_audio_device(getattr(settings, "audio_input_device", None))
-        spk_device = normalize_audio_device(getattr(settings, "audio_output_device", None))
-        mic = input_stream or MicrophoneStream(sample_rate=self.sample_rate_in, device=mic_device)
-        spk = output_stream or SpeakerStream(
-            sample_rate=self.sample_rate_out,
-            device=spk_device,
-            prebuffer_ms=float(getattr(settings, "voice_playback_buffer_ms", 100)),
-        )
-        stop = stop_event or asyncio.Event()
-
-        loop = asyncio.get_running_loop()
-        mic.start(loop=loop)
-        spk.start()
-
-        if not mic.is_active or mic.error:
-            self._set_state(LiveSessionState.FAILED)
-            err_msg = mic.error or "Microphone stream failed to initialize."
-            logger.error(f"Cannot run Gemini Live loop: {err_msg}")
-            raise VoiceError(f"Microphone unavailable: {err_msg}")
-
-        if not spk.is_active or spk.error:
-            self._set_state(LiveSessionState.FAILED)
-            err_msg = spk.error or "Speaker stream failed to initialize."
-            logger.error(f"Cannot run Gemini Live loop: {err_msg}")
-            raise VoiceError(f"Speaker unavailable: {err_msg}")
-
-        # Half-duplex echo suppression: energy-gated. The mic stays OPEN while
-        # the speaker plays, but the sender drops low-energy frames (speaker
-        # echo) and passes loud frames (a nearby human voice) so the server
-        # VAD can still detect genuine interruptions.
-        if echo_mute and not self.headphones_mode:
-            self._echo_suppression = True
-            spk.set_echo_mute_target(mic)
-            logger.info(
-                "Echo suppression enabled: low-energy frames suppressed during playback "
-                f"(interrupt threshold RMS {self.echo_interrupt_rms_threshold:.0f})."
-            )
-        elif echo_mute and self.headphones_mode:
-            logger.info(
-                "Headphones mode: echo suppression DISABLED and client-side barge-in "
-                "ENABLED (full-duplex interruptions allowed)."
-            )
-
-        reconnect_attempts = 0
-        key_rotations_used = 0
-        MAX_KEY_ROTATIONS = 5
-
+        mic = None
+        spk = None
+        mic_start_attempted = False
+        spk_start_attempted = False
         try:
+            stop = stop_event or asyncio.Event()
+            if stop.is_set():
+                return
+            client = genai.Client(api_key=self.api_key)
+
+            settings = get_settings()
+            mic_device = normalize_audio_device(getattr(settings, "audio_input_device", None))
+            spk_device = normalize_audio_device(getattr(settings, "audio_output_device", None))
+            mic = input_stream or MicrophoneStream(sample_rate=self.sample_rate_in, device=mic_device)
+            spk = output_stream or SpeakerStream(
+                sample_rate=self.sample_rate_out,
+                device=spk_device,
+                prebuffer_ms=float(getattr(settings, "voice_playback_buffer_ms", 100)),
+            )
+            loop = asyncio.get_running_loop()
+            if stop.is_set():
+                return
+            mic_start_attempted = True
+            mic.start(loop=loop)
+
+            if not mic.is_active or mic.error:
+                self._set_state(LiveSessionState.FAILED)
+                err_msg = mic.error or "Microphone stream failed to initialize."
+                logger.error(f"Cannot run Gemini Live loop: {err_msg}")
+                raise VoiceError(f"Microphone unavailable: {err_msg}")
+
+            spk_start_attempted = True
+            spk.start()
+            if not spk.is_active or spk.error:
+                self._set_state(LiveSessionState.FAILED)
+                err_msg = spk.error or "Speaker stream failed to initialize."
+                logger.error(f"Cannot run Gemini Live loop: {err_msg}")
+                raise VoiceError(f"Speaker unavailable: {err_msg}")
+
+            # Half-duplex echo suppression: energy-gated. The mic stays OPEN while
+            # the speaker plays, but the sender drops low-energy frames (speaker
+            # echo) and passes loud frames (a nearby human voice) so the server
+            # VAD can still detect genuine interruptions.
+            if echo_mute and not self.headphones_mode:
+                self._echo_suppression = True
+                spk.set_echo_mute_target(mic)
+                logger.info(
+                    "Echo suppression enabled: low-energy frames suppressed during playback "
+                    f"(interrupt threshold RMS {self.echo_interrupt_rms_threshold:.0f})."
+                )
+            elif echo_mute and self.headphones_mode:
+                logger.info(
+                    "Headphones mode: echo suppression DISABLED and client-side barge-in "
+                    "ENABLED (full-duplex interruptions allowed)."
+                )
+
+            reconnect_attempts = 0
+            key_rotations_used = 0
+            MAX_KEY_ROTATIONS = 5
+
             while self._active and not stop.is_set():
                 config = self._build_live_config()
                 self._set_state(LiveSessionState.CONNECTING if reconnect_attempts == 0 else LiveSessionState.RECONNECTING)
@@ -888,28 +898,55 @@ class GeminiLiveVoiceSession:
                     )
                     await asyncio.sleep(delay)
 
+        except Exception:
+            self._set_state(LiveSessionState.FAILED)
+            raise
         finally:
-            self._set_state(LiveSessionState.STOPPING)
+            failed = self._state == LiveSessionState.FAILED
+            error_in_flight = sys.exc_info()[0] is not None
+            cleanup_failed = False
+            if not failed:
+                self._set_state(LiveSessionState.STOPPING)
             self._active = False
             self._session = None
             self._connected_event.clear()
-            if hasattr(mic, "stop_async"):
+            try:
+                if mic_start_attempted:
+                    try:
+                        if hasattr(mic, "stop_async"):
+                            try:
+                                await mic.stop_async()
+                            except Exception:
+                                mic.stop()
+                        else:
+                            mic.stop()
+                    except Exception as exc:
+                        cleanup_failed = True
+                        logger.warning("Microphone cleanup failed: %s", type(exc).__name__)
+            finally:
                 try:
-                    await mic.stop_async()
-                except Exception:
-                    mic.stop()
-            else:
-                mic.stop()
-            spk.stop()
-            if hasattr(spk, "close_async"):
-                try:
-                    await spk.close_async()
-                except Exception:
-                    spk.close()
-            else:
-                spk.close()
-            self._set_state(LiveSessionState.STOPPED)
-            logger.info("Gemini Live session closed.")
+                    if spk_start_attempted:
+                        try:
+                            spk.stop()
+                        except Exception as exc:
+                            cleanup_failed = True
+                            logger.warning("Speaker stop failed: %s", type(exc).__name__)
+                        try:
+                            if hasattr(spk, "close_async"):
+                                try:
+                                    await spk.close_async()
+                                except Exception:
+                                    spk.close()
+                            else:
+                                spk.close()
+                        except Exception as exc:
+                            cleanup_failed = True
+                            logger.warning("Speaker close failed: %s", type(exc).__name__)
+                finally:
+                    self._set_state(LiveSessionState.FAILED if failed or cleanup_failed else LiveSessionState.STOPPED)
+                    logger.info("Gemini Live session closed.")
+            if cleanup_failed and not error_in_flight:
+                raise VoiceError("Gemini Live audio cleanup did not complete.")
 
     async def _audio_sender_loop(
         self,

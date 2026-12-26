@@ -1952,6 +1952,9 @@ jobs:
       # FRIDAY/tests/test_voice_*.py — the 17 FRD/greeting/routing files the
       # REL-068 guard showed as collected by no PR-triggered workflow on main
       # 404f5014 were appended here (voice-regressions is their home job).
+      - name: Run full voice session device ownership regressions
+        run: python -m pytest -q tests/test_voice_session_device_cleanup.py
+
       - name: Run voice, LiveKit, Gemini, and CLI regressions
         run: |
           python -m pytest -q $TESTMON \
