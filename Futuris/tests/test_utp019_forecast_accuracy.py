@@ -210,3 +210,13 @@ def test_m16_bare_credential_names_refused_never_echoed():
         result = score_holdout([], holdout_version=bad)
         assert result["status"] == "invalid_holdout_version", bad
         assert bad not in _json.dumps(result), bad
+
+
+def test_m16_shadow_forecast_ids_do_not_both_score():
+    rows = [
+        {"forecast_id": "Case-Id", "horizon": "1d", "probability": 0.8, "reference_probability": 0.5, "outcome": 1},
+        {"forecast_id": "case-id", "horizon": "1d", "probability": 0.2, "reference_probability": 0.5, "outcome": 0},
+    ]
+    result = score_holdout(rows)
+    assert result["status"] == "invalid_duplicate"
+    assert result["sample_count"] == 0
