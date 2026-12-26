@@ -57,6 +57,8 @@ def _secret_shaped(name: str) -> bool:
     if _PERCENT_ESCAPE.search(name):
         return True
     folded = _fold(name)
+    if re.fullmatch(r"(token|password|api[-_ ]?key)[-_ ]?\d+(\.[a-z0-9]+)?", folded):
+        return False
     tokens = [t for t in re.split(r"[^a-z0-9]+", folded) if t]
     stem = tokens[:-1] if len(tokens) > 1 and tokens[-1] in ("json", "txt", "bin", "dat", "log", "md") else tokens
     if stem in (["key"], ["auth"], ["pwd"], ["access", "key"], ["accesskey"]):
@@ -74,6 +76,10 @@ def _secret_shaped(name: str) -> bool:
         compact = compact.replace(benign, "")
     if any(marker in compact for marker in
            ("apikey", "password", "privatekey", "accesstoken", "authtoken")):
+        return True
+    if re.match(r"(secret|auth|key|pwd|bearer|credential|passwd)(\d|$)", compact):
+        return True
+    if re.search(r"(?<![a-z])s[-_.\s/]*e[-_.\s/]*c[-_.\s/]*r[-_.\s/]*e[-_.\s/]*t(?![a-z])", folded):
         return True
     if compact.startswith(_SECRET_PREFIXES):
         return True
