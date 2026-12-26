@@ -194,3 +194,13 @@ def test_oversize_entry_refused(tmp_path):
     (tmp_path / "big.bin").write_bytes(b"\0" * (MAX_FILE_BYTES + 1))
     with pytest.raises(ValueError):
         build_manifest(tmp_path, ["big.bin"])
+
+
+def test_m16_bare_credential_names_refused(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest
+    for bad in ("key", "auth", "pwd", "access_key", "a" * 31 + "1"):
+        with pytest.raises(ValueError):
+            build_manifest(tmp_path, [bad])
+    (tmp_path / "signing_key.json").write_bytes(b"x")
+    assert build_manifest(tmp_path, ["signing_key.json"])
