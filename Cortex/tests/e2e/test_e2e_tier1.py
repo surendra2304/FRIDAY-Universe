@@ -438,10 +438,13 @@ def test_f6_health_probe_contract(client):
     res = client.get("/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "healthy"
+    # Fleet capability contract (Dec 21/22): /health status is "ok" with
+    # evidence_class "capability_report"; process liveness is a capability.
+    assert data["status"] == "ok"
     assert data["service"] == "cortex"
     assert data["version"] == "2.1.0"
-    assert "process_liveness" in data["evidence_class"]
+    assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["process_liveness"]["state"] == "ok"
 
 
 def test_f6_readiness_probe_contract(client):

@@ -20,7 +20,25 @@ from app.optimization.cache import TTLCache, cached
 
 
 @pytest.fixture
-def test_client():
+def test_client(monkeypatch):
+    # /health serves the cached DB probe (Dec 23 rework: #4582/#4599/#4608);
+    # the probe worker only runs under lifespan, which this TestClient does
+    # not enter, so an unseeded cache reads probe_stale -> honest 503.
+    # Seed a fresh ok probe, same pattern as test_health_bounded_deadline.py.
+    from app.api import health as health_module
+
+    monkeypatch.setattr(
+        health_module,
+        "_LAST_PROBE",
+        {
+            "state": True,
+            "evidence": "SELECT 1 succeeded",
+            "checked_at": time.monotonic(),
+            "observed_at": health_module._observed_at(),
+            "detail": None,
+            "error": None,
+        },
+    )
     return TestClient(app, raise_server_exceptions=False)
 
 
