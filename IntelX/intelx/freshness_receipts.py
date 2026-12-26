@@ -29,9 +29,6 @@ class FreshnessStore:
     def write(self, *, source: str, observed_at: str, revision: str,
               attempted_at: str, fail: bool = False) -> dict:
         """Attempt a write; only success advances persisted freshness."""
-        try:
-            from datetime import datetime as _dt; _dt.fromisoformat(str(attempted_at).replace("Z","+00:00")); self._last_attempted_at = attempted_at
-        except Exception: pass
         def _parse(v):
             try:
                 from datetime import datetime, timezone
