@@ -273,3 +273,17 @@ def test_m16_secretary_benign_leetspeak_refused():
             verify_scheduler_and_scoring(
                 expected_window_ids=[bad], receipts=[], outcomes={},
                 scored_forecast_ids=set())
+
+
+def test_m16_bare_key_auth_pwd_and_split_opaque_refused():
+    import pytest
+    for bad in ("key-1", "auth-1", "pwd-1", "a1b2c3d4-e5f6g7h8_i9j0k1l2.m3n4o5p6:q7r8"):
+        with pytest.raises(ValueError):
+            verify_scheduler_and_scoring(
+                expected_window_ids=["w1"],
+                receipts=[WindowReceipt("w1", (bad,))],
+                outcomes={}, scored_forecast_ids=set())
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=["w1"], receipts=[WindowReceipt("w1", ("token-1",))],
+        outcomes={"token-1": 1.0}, scored_forecast_ids={"token-1"})
+    assert report["scoring_persistence"]["forecast_ids"] == ["token-1"]
