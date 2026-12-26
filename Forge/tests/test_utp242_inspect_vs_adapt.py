@@ -163,3 +163,7 @@ def test_digest_format_exact_and_credential_artifact_refused():
             "expected_digest": hashlib.sha256(secret_art.encode()).hexdigest()}
     r = adapt_utility(card, artifact_text=secret_art)
     assert r["adapted"] is False and secret_art not in str(r)
+
+
+def test_m16_non_ascii_artifact_rejected():
+    assert adapt_utility(OWNED, artifact_text="caf\u00e9")["reason"] == "invalid_artifact"
