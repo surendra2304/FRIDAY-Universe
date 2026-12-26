@@ -167,3 +167,21 @@ def test_digest_format_exact_and_credential_artifact_refused():
 
 def test_m16_non_ascii_artifact_rejected():
     assert adapt_utility(OWNED, artifact_text="caf\u00e9")["reason"] == "invalid_artifact"
+
+
+def test_m16_credential_separator_variants_refused_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "pass word=x", "api+key=x", "bearer.x", "github-pat-x", "api key: x", "xoxb_x", "eyJabc.def", "api.key.x", "s\u043a_live_x"):
+        card = dict(OWNED, utility_id=bad, inputs=[bad])
+        view = inspect_utility(card)
+        result = adapt_utility(card, artifact_text=ARTIFACT)
+        assert view["utility_id"] is None, bad
+        assert result["adapted"] is False, bad
+        assert bad not in _json.dumps(view), bad
+        assert bad not in _json.dumps(result), bad
+
+
+def test_m16_combining_only_identity_refused():
+    card = dict(OWNED, utility_id="\u0301\u0302")
+    assert inspect_utility(card)["utility_id"] is None
+    assert adapt_utility(card, artifact_text=ARTIFACT)["adapted"] is False
