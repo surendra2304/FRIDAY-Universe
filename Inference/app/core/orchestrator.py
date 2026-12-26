@@ -20,6 +20,7 @@ from app.memory.factory import create_memory_store
 from app.monitoring import monitor
 from app.security.prompt_isolation import scrub_credentials
 from app.utils.bounded_store import BoundedStore, missing_entry_detail
+from app.utils.detached_work import DetachedWorkKind, detached_work
 from app.utils.ids import generate_task_id
 from app.utils.logger import logger
 
@@ -281,7 +282,7 @@ class Orchestrator(BaseOrchestrator):
         )
         self._recent_tasks[task_id] = task_record
         try:
-            asyncio.create_task(self.memory.save_task(task_record))
+            detached_work.spawn(self.memory.save_task(task_record), kind=DetachedWorkKind.ORCHESTRATOR_TASK_SAVE)
         except RuntimeError:
             await self.memory.save_task(task_record)
 
@@ -366,7 +367,7 @@ class Orchestrator(BaseOrchestrator):
                 )
             self._recent_tasks[task_id] = task_record
             try:
-                asyncio.create_task(self.memory.save_task(task_record))
+                detached_work.spawn(self.memory.save_task(task_record), kind=DetachedWorkKind.ORCHESTRATOR_TASK_SAVE)
             except RuntimeError:
                 await self.memory.save_task(task_record)
 

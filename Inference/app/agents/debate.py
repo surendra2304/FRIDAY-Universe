@@ -34,6 +34,7 @@ from app.providers.base import ProviderMessage, ProviderRequest, ProviderRespons
 from app.providers.gateway import model_gateway
 from app.providers.health import provider_health_tracker
 from app.security.prompt_isolation import scrub_credentials
+from app.utils.detached_work import DetachedWorkKind, detached_work
 from app.utils.ids import generate_debate_id, generate_message_id, generate_run_id
 from app.utils.logger import logger
 
@@ -404,7 +405,7 @@ class CollaborationEngine:
                 status="completed"
             )
             try:
-                asyncio.create_task(self.memory.save_run(run_rec))
+                detached_work.spawn(self.memory.save_run(run_rec), kind=DetachedWorkKind.DEBATE_RUN_SAVE)
             except RuntimeError:
                 await self.memory.save_run(run_rec)
 
@@ -419,7 +420,7 @@ class CollaborationEngine:
                 stage=f"round_{round_number}_{stage_name}"
             )
             try:
-                asyncio.create_task(self.memory.save_message(msg_rec))
+                detached_work.spawn(self.memory.save_message(msg_rec), kind=DetachedWorkKind.DEBATE_MESSAGE_SAVE)
             except RuntimeError:
                 await self.memory.save_message(msg_rec)
 
@@ -453,7 +454,7 @@ class CollaborationEngine:
             error=error_msg
         )
         try:
-            asyncio.create_task(self.memory.save_run(run_rec))
+            detached_work.spawn(self.memory.save_run(run_rec), kind=DetachedWorkKind.DEBATE_RUN_SAVE)
         except RuntimeError:
             await self.memory.save_run(run_rec)
 

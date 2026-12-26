@@ -26,6 +26,7 @@ from app.api.v1_core_routes import v1_router
 from app.config_production import production_config
 from app.core.config import settings
 from app.core.orchestrator import orchestrator
+from app.utils.detached_work import DetachedWorkKind, detached_work
 from app.core.security import require_inference_api_key
 from app.health import health_router
 from app.middleware.rate_limiter import EnhancedRateLimiterMiddleware
@@ -111,13 +112,14 @@ async def lifespan(app: FastAPI):
         logger.warning("Orphaned-task reconciliation skipped: %s", exc)
     # Initialize shared HTTP connection pool and pre-warm primary endpoints
     await http_client_pool.get_client()
-    asyncio.create_task(
+    detached_work.spawn(
         http_client_pool.prewarm([
             "https://api.groq.com",
             "https://generativelanguage.googleapis.com",
             "https://integrate.api.nvidia.com",
             "https://openrouter.ai",
-        ])
+        ]),
+        kind=DetachedWorkKind.STARTUP_PROVIDER_PREWARM,
     )
     # Memory hygiene for the quiet tail: while traffic flows, the middleware considers a trim
     # on every completed request; once it stops, this loop (guard policy still applies) returns

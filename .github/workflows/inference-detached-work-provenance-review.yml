@@ -1,0 +1,71 @@
+name: Inference exact detached work provenance review
+on:
+  push:
+    branches: [dot/inference-detached-work-provenance-review-20261226]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify exact live source and unchanged scheduling arguments and business AST
+        run: |
+          set -euo pipefail
+          git diff --name-only 1cd581718b432e372d8dcfab6b0b4686118c0dae HEAD
+          test "$(git diff --name-only 1cd581718b432e372d8dcfab6b0b4686118c0dae HEAD | wc -l)" -eq 6
+          test "$(git rev-parse 1cd581718b432e372d8dcfab6b0b4686118c0dae:Inference/app/main.py)" = dff1cb82a0841cf39acd0af95a31cf9ba38ebacf
+          test "$(git rev-parse 1cd581718b432e372d8dcfab6b0b4686118c0dae:Inference/app/core/orchestrator.py)" = 1c2315b02f6e951af8bc0afe0e51362514adb76f
+          test "$(git rev-parse 1cd581718b432e372d8dcfab6b0b4686118c0dae:Inference/app/agents/debate.py)" = 82ab2bf7cd6e23c7ba6f7bed4a885045616fda95
+          test "$(git rev-parse HEAD:Inference/app/middleware/drain_admission.py)" = bfe6bec4bdeb84378593befab7464a866f324650
+          python - <<'PY'
+          import ast, pathlib, subprocess
+          base="1cd581718b432e372d8dcfab6b0b4686118c0dae"
+          expected={
+              "Inference/app/main.py":["STARTUP_PROVIDER_PREWARM"],
+              "Inference/app/core/orchestrator.py":["ORCHESTRATOR_TASK_SAVE","ORCHESTRATOR_TASK_SAVE"],
+              "Inference/app/agents/debate.py":["DEBATE_RUN_SAVE","DEBATE_MESSAGE_SAVE","DEBATE_RUN_SAVE"],
+          }
+          class Reverse(ast.NodeTransformer):
+              def __init__(self): self.kinds=[]; self.imports=0
+              def visit_ImportFrom(self,node):
+                  if node.module=="app.utils.detached_work":
+                      assert [n.name for n in node.names]==["DetachedWorkKind","detached_work"]
+                      self.imports+=1
+                      return None
+                  return node
+              def visit_Call(self,node):
+                  self.generic_visit(node)
+                  if ast.unparse(node.func)=="detached_work.spawn":
+                      assert len(node.args)==1 and len(node.keywords)==1
+                      kw=node.keywords[0]
+                      assert kw.arg=="kind" and ast.unparse(kw.value.value)=="DetachedWorkKind"
+                      self.kinds.append(kw.value.attr)
+                      node.func=ast.Attribute(value=ast.Name(id="asyncio",ctx=ast.Load()),attr="create_task",ctx=ast.Load())
+                      node.keywords=[]
+                  return node
+          for file,kinds in expected.items():
+              old=ast.parse(subprocess.check_output(["git","show",f"{base}:{file}"],text=True))
+              current=ast.parse(pathlib.Path(file).read_text())
+              reverse=Reverse()
+              reverse.visit(current)
+              assert reverse.imports==1 and sorted(reverse.kinds)==sorted(kinds)
+              assert ast.dump(old)==ast.dump(current),file
+              print(file,"exact business AST unchanged apart from classified scheduling wrapper",reverse.kinds)
+          PY
+      - name: Install isolated native fixtures
+        working-directory: Inference
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-socket
+      - name: Verify actual detached call sites with fake memory and provider boundaries
+        working-directory: Inference
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest --disable-socket --allow-unix-socket -q -p no:cacheprovider tests/test_detached_work_provenance_review.py
