@@ -189,7 +189,8 @@ def _latest_fill_exit_time() -> str | None:
 
 def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[str, Any]:
     """Describe the persisted publication separately from attested money data."""
-    unavailable = {"status": "UNAVAILABLE", "observed_at": None, "source": "daemon_heartbeat",
+    unavailable = {"status": "UNAVAILABLE", "observed_at": None, "published_at": None,
+                   "observation_status": "UNVERIFIED", "source": "daemon_heartbeat",
                    "currency_basis": None, "demo_attested": False, "reconciliation_status": "UNKNOWN",
                    "measurement_alerts": None, "raw_observation": None, "metrics": None,
                    "wallet_scope_evidence": None}
@@ -215,7 +216,7 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
     age = (now - published).total_seconds()
     if not 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS:
         return {**unavailable, "status": "STALE" if age > 0 else "INVALID_TIMESTAMP",
-                "observed_at": published.isoformat()}
+                "published_at": published.isoformat()}
     raw = {}
     for key in ("total_balance", "total_equity", "unrealized_pnl", "realized_pnl"):
         value = heartbeat.get(key)
@@ -228,7 +229,7 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
                       else "RESET" if valid_alerts and "fill_ledger_reconciliation_reset" in alerts
                       else "UNKNOWN")
     evidence = {**unavailable, "status": "FRESH_PUBLICATION_SCOPE_UNVERIFIED",
-                "observed_at": published.isoformat(), "raw_observation": raw,
+                "published_at": published.isoformat(), "raw_observation": raw,
                 "measurement_alerts": alerts if valid_alerts else None,
                 "reconciliation_status": reconciliation}
     if not valid_alerts:
@@ -247,7 +248,8 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
     # metadata and explicitly unverified raw values, never promotes them.
     return {
         **evidence, "status": "ATTESTED_METRICS_UNVERIFIED",
-        "observed_at": observed.isoformat(),
+        "observed_at": observed.isoformat(), "published_at": published.isoformat(),
+        "observation_status": "ATTESTED_WALLET_SCOPE_ONLY",
         "wallet_scope_evidence": {
             "source": risk["evidence_source"],
             "scope": "single_venue_usdt_wallet_and_open_position_count",
@@ -260,23 +262,52 @@ def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[s
 
 
 def _refresh_portfolio_freshness(summary: dict[str, Any]) -> dict[str, Any]:
-    """Cached compute time is not observation time; expire money fields when served."""
+    """Expire publication and narrow observation separately, never substitute one."""
     evidence = summary.get("portfolio_evidence")
     if not isinstance(evidence, dict):
         return summary
-    stamp = evidence.get("observed_at")
-    try:
-        at = datetime.datetime.fromisoformat(stamp)
-        age = (datetime.datetime.now(datetime.timezone.utc) - at).total_seconds()
-    except (TypeError, ValueError, OverflowError):
-        age = None
-    if age is not None and 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS:
+    observed_stamp = evidence.get("observed_at")
+    published_stamp = evidence.get("published_at")
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    def parse(value):
+        try:
+            dt = datetime.datetime.fromisoformat(value)
+            if dt.tzinfo is None or dt.utcoffset() is None:
+                return None, None
+            return dt, (now - dt).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None, None
+
+    published, published_age = parse(published_stamp)
+    observed, observed_age = parse(observed_stamp)
+    fresh = lambda age: age is not None and 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS
+    status = evidence.get("status")
+    scope = evidence.get("wallet_scope_evidence")
+    publication_only = (status == "FRESH_PUBLICATION_SCOPE_UNVERIFIED"
+                        and evidence.get("observation_status") == "UNVERIFIED"
+                        and observed_stamp is None and scope is None)
+    narrow_scope = (status == "ATTESTED_METRICS_UNVERIFIED"
+                    and evidence.get("observation_status") == "ATTESTED_WALLET_SCOPE_ONLY"
+                    and type(scope) is dict and scope.get("observed_at") == observed_stamp
+                    and scope.get("published_at") == published_stamp
+                    and observed is not None and published is not None and observed <= published)
+    if fresh(published_age) and (publication_only or (narrow_scope and fresh(observed_age))):
         return summary
+    # Older/malformed cache schemas never gain an observation timestamp by
+    # aliasing a fresh heartbeat publication. Stale narrow scope is removed.
+    stale = (published_age is not None and published_age > MAX_TELEMETRY_STALENESS_SECONDS
+             or narrow_scope and observed_age is not None and observed_age > MAX_TELEMETRY_STALENESS_SECONDS)
     result = dict(summary)
-    result["portfolio_evidence"] = {**evidence, "status": "STALE" if age is not None and age > 0 else "UNAVAILABLE",
+    result["portfolio_evidence"] = {**evidence, "status": "STALE" if stale else "UNAVAILABLE",
+        "published_at": published_stamp if published is not None else None,
+        "observed_at": observed_stamp if narrow_scope else None,
+        "observation_status": "STALE" if narrow_scope and stale else "UNVERIFIED",
         "raw_observation": None, "metrics": None, "demo_attested": False, "currency_basis": None,
         "wallet_scope_evidence": None}
-    result["telemetry_freshness"] = {"status": result["portfolio_evidence"]["status"], "observed_at": stamp,
+    updated = result["portfolio_evidence"]
+    result["telemetry_freshness"] = {"status": updated["status"], "observed_at": updated["observed_at"],
+        "published_at": updated["published_at"], "observation_status": updated["observation_status"],
         "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS}
     result["portfolio"] = {**summary["portfolio"], "equity": None, "cash": None, "open_positions_count": None}
     result["market_conditions"] = {**summary.get("market_conditions", {}), "trading_mode": None, "active_positions": None}
@@ -908,6 +939,7 @@ def _compute_engine_status_summary() -> dict[str, Any]:
         "exchange_connected": mode in ["TESTNET", "FUTURES"] and getattr(config, "TESTNET_ENABLED", False),
         "telemetry_freshness": {
             "status": evidence["status"], "observed_at": evidence["observed_at"],
+            "published_at": evidence["published_at"], "observation_status": evidence["observation_status"],
             "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS
         },
         "portfolio_evidence": evidence,

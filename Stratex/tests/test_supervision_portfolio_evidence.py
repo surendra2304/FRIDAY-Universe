@@ -27,6 +27,9 @@ def test_raw_aggregate_is_not_attested_money(observation):
     now, _, heartbeat, _ = observation
     result = supervision._portfolio_status_evidence(heartbeat, now)
     assert result["status"] == "FRESH_PUBLICATION_SCOPE_UNVERIFIED"
+    assert result["observed_at"] is None
+    assert result["published_at"] == heartbeat["timestamp"]
+    assert result["observation_status"] == "UNVERIFIED"
     assert result["raw_observation"]["total_equity"] == 4742.23091288
     assert result["metrics"] is None
     assert result["currency_basis"] is None
@@ -39,6 +42,8 @@ def test_invalid_publication(observation, age, status):
     now, before, heartbeat, _ = observation
     result = supervision._portfolio_status_evidence(dict(heartbeat, timestamp=before(age)), now)
     assert result["status"] == status
+    assert result["observed_at"] is None
+    assert result["published_at"] == before(age)
     assert result["raw_observation"] is None
 
 
@@ -66,6 +71,9 @@ def test_producer_scope_cannot_attest_aggregate_even_with_matching_extra_fields(
     )
     result = supervision._portfolio_status_evidence(heartbeat, now)
     assert result["status"] == "ATTESTED_METRICS_UNVERIFIED"
+    assert result["observed_at"] == risk["observed_at"]
+    assert result["published_at"] == heartbeat["timestamp"]
+    assert result["observation_status"] == "ATTESTED_WALLET_SCOPE_ONLY"
     assert result["metrics"] is None
     assert result["demo_attested"] is False
     assert result["currency_basis"] is None
@@ -125,14 +133,56 @@ def test_real_status_route_and_cache(monkeypatch, observation, scenario):
     assert data["balance"] is None and data["unrealized_pnl"] is None
     assert data["portfolio_evidence"]["currency_basis"] is None
     assert data["positions"] == []
+    assert data["telemetry_freshness"]["published_at"] == heartbeat["timestamp"]
     if scenario == "legacy":
         assert data["portfolio_evidence"]["wallet_scope_evidence"] is None
+        assert data["telemetry_freshness"]["observed_at"] is None
+        assert data["telemetry_freshness"]["observation_status"] == "UNVERIFIED"
+        supervision._STATUS_SUMMARY_CACHE["portfolio_evidence"]["published_at"] = before(70)
     else:
         assert data["portfolio_evidence"]["wallet_scope_evidence"]["currency_basis"] == "USDT"
-    # Cached summary is recently computed but the underlying observation expires.
-    supervision._STATUS_SUMMARY_CACHE["portfolio_evidence"]["observed_at"] = before(70)
+        assert data["telemetry_freshness"]["observed_at"] == risk["observed_at"]
+        assert data["telemetry_freshness"]["observation_status"] == "ATTESTED_WALLET_SCOPE_ONLY"
+        # New heartbeat/cache publication cannot prolong an old actual observation.
+        supervision._STATUS_SUMMARY_CACHE["portfolio_evidence"]["observed_at"] = before(70)
+        supervision._STATUS_SUMMARY_CACHE["portfolio_evidence"]["wallet_scope_evidence"]["observed_at"] = before(70)
     aged = client.get("/v1/friday/supervision/status").get_json()["data"]
     assert aged["portfolio"]["equity"] is None
     assert aged["portfolio_evidence"]["raw_observation"] is None
     assert aged["portfolio_evidence"]["wallet_scope_evidence"] is None
     assert aged["balance"] is None
+
+
+def test_stale_publication_cannot_be_refreshed_by_unverified_observation_alias(observation):
+    now,before,heartbeat,_=observation
+    evidence=supervision._portfolio_status_evidence(heartbeat,now)
+    evidence["published_at"]=before(70)
+    evidence["observed_at"]=before(1)  # forged/relabelled cache time is not venue evidence
+    summary={"portfolio_evidence":evidence,"portfolio":{"equity":100.0},"market_conditions":{}}
+    refreshed=supervision._refresh_portfolio_freshness(summary)
+    assert refreshed["portfolio_evidence"]["status"]=="STALE"
+    assert refreshed["portfolio_evidence"]["observed_at"] is None
+    assert refreshed["portfolio_evidence"]["raw_observation"] is None
+    assert refreshed["portfolio"]["equity"] is None
+    assert summary["portfolio"]["equity"]==100.0  # no mutation of cached object
+
+
+def test_unversioned_cache_with_only_old_alias_fails_closed(observation):
+    now,before,heartbeat,_=observation
+    evidence=supervision._portfolio_status_evidence(heartbeat,now)
+    evidence.pop("published_at")
+    evidence["observed_at"]=before(1)
+    refreshed=supervision._refresh_portfolio_freshness({"portfolio_evidence":evidence,"portfolio":{}})
+    assert refreshed["portfolio_evidence"]["status"]=="UNAVAILABLE"
+    assert refreshed["portfolio_evidence"]["observed_at"] is None
+    assert refreshed["portfolio_evidence"]["raw_observation"] is None
+
+
+def test_attested_scope_mismatch_cannot_prolong_cached_read(observation):
+    now,before,heartbeat,risk=observation
+    evidence=supervision._portfolio_status_evidence(dict(heartbeat,demo_risk_observation=risk),now)
+    evidence["wallet_scope_evidence"]["published_at"]=before(2)
+    refreshed=supervision._refresh_portfolio_freshness({"portfolio_evidence":evidence,"portfolio":{}})
+    assert refreshed["portfolio_evidence"]["status"]=="UNAVAILABLE"
+    assert refreshed["portfolio_evidence"]["wallet_scope_evidence"] is None
+    assert refreshed["portfolio_evidence"]["raw_observation"] is None
