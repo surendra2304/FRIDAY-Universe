@@ -197,3 +197,11 @@ def test_m16_credential_separator_variants_denied_not_echoed():
             manifest, allowed_roots=[bad], segments=SEGMENTS)
         assert result["status"] == "denied", bad
         assert bad not in repr(result)
+
+
+def test_m16_spaced_sk_live_denied_not_echoed():
+    for bad in ("s k_live_12345678", "s.k.live.12345678", "s e c r e t-1"):
+        manifest = _manifest()
+        manifest["local_roots"] = [bad]
+        result = check_sandbox_manifest(manifest, allowed_roots=[bad], segments=SEGMENTS)
+        assert result["status"] == "denied" and bad not in repr(result)
