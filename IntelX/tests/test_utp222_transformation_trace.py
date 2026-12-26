@@ -75,3 +75,11 @@ def test_nested_non_finite_record_incomplete():
               "output_type": "record", "output": {"x": float("nan")}}]
     r = trace_transformation(steps)
     assert r["status"] == "incomplete" and r["result"] is None
+
+
+def test_m16_credential_name_never_complete():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123"):
+        r = trace_transformation([{"name": bad, "input_type": "text", "output_type": "text", "output": "x"}])
+        assert r["status"] != "complete", bad
+        assert bad not in _json.dumps(r, default=str), bad
