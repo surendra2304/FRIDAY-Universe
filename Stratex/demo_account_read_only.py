@@ -24,7 +24,11 @@ MAX_BODY = 2 * 1024 * 1024
 
 
 class DemoReadUnavailable(ValueError):
-    """Content-free, fixed failure reason."""
+    """Content-free reason and HTTP status. Never transport exception/body."""
+    def __init__(self, reason, http_status=None):
+        super().__init__(reason)
+        self.reason=reason
+        self.http_status=http_status if type(http_status) is int and 100<=http_status<=599 else None
 
 
 def _unique(pairs):
@@ -75,21 +79,24 @@ def read_demo_account(*, api_key, secret_key, config, environment,
         response=conn.getresponse()
         try:
             if response.status != 200:
-                raise ValueError("account read unavailable")
+                raise DemoReadUnavailable("DEMO_HTTP_REJECTED",response.status)
             declared=response.getheader("Content-Length")
             if declared is not None and not 0<int(declared)<=MAX_BODY:
-                raise ValueError("invalid response size")
+                raise DemoReadUnavailable("DEMO_RESPONSE_SIZE_INVALID",200)
             raw=response.read(MAX_BODY+1)
             if not 0<len(raw)<=MAX_BODY or time.monotonic()-started>8:
-                raise ValueError("bounded observation exceeded")
-            payload=json.loads(raw,object_pairs_hook=_unique,parse_constant=_constant)
+                raise DemoReadUnavailable("DEMO_RESPONSE_BOUND_EXCEEDED",200)
+            try:
+                payload=json.loads(raw,object_pairs_hook=_unique,parse_constant=_constant)
+            except (ValueError,UnicodeError,RecursionError):
+                raise DemoReadUnavailable("DEMO_RESPONSE_JSON_INVALID",200) from None
             if type(payload) is not dict:
-                raise ValueError("invalid account response")
+                raise DemoReadUnavailable("DEMO_RESPONSE_SCHEMA_INVALID",200)
             result=build_demo_risk_observation(
                 ObservedDemoAccount(payload,datetime.now(timezone.utc)),config=config,
                 base_url=DEMO_ORIGIN,environment=environment)
             if result is None:
-                raise ValueError("unsupported account scope")
+                raise DemoReadUnavailable("DEMO_ACCOUNT_SCOPE_UNVERIFIED",200)
             # A separate equity attestation is optional. Exact decimal
             # equality avoids introducing inferred amounts or currency.
             try:
@@ -111,8 +118,12 @@ def read_demo_account(*, api_key, secret_key, config, environment,
             return result
         finally:
             response.close()
+    except DemoReadUnavailable:
+        raise
+    except TimeoutError:
+        raise DemoReadUnavailable("DEMO_TRANSPORT_TIMEOUT") from None
     except Exception:
-        raise DemoReadUnavailable("DEMO_ACCOUNT_READ_UNAVAILABLE") from None
+        raise DemoReadUnavailable("DEMO_TRANSPORT_UNAVAILABLE") from None
     finally:
         if conn is not None:
             try:conn.close()

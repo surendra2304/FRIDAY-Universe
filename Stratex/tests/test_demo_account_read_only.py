@@ -28,7 +28,9 @@ class Tests(unittest.TestCase):
             credential_scope_verified=True,connection_factory=factory)
   opts.update(overrides)
   try:result=read_demo_account(**opts)
-  except DemoReadUnavailable:return None,calls
+  except DemoReadUnavailable as exc:
+   self.last_error=(exc.reason,exc.http_status)
+   return None,calls
   return result,calls
  def test_exact_get_and_attestation(self):
   result,calls=self.run_read()
@@ -43,10 +45,12 @@ class Tests(unittest.TestCase):
  def test_redirect_and_error_no_retry(self):
   for status in (301,401,403,429,500):
    result,calls=self.run_read(status=status);self.assertIsNone(result);self.assertEqual(len(calls),1)
+   self.assertEqual(self.last_error,("DEMO_HTTP_REJECTED",status))
  def test_invalid_scope_rejected(self):
   for payload in ({**ACCOUNT,"multiAssetsMargin":True},{**ACCOUNT,"totalWalletBalance":"999"},
                   {**ACCOUNT,"positions":[{"symbol":"BTCUSDT","positionSide":"LONG","positionAmt":"1"}]}):
    self.assertIsNone(self.run_read(payload)[0])
+   self.assertEqual(self.last_error,("DEMO_ACCOUNT_SCOPE_UNVERIFIED",200))
  def test_unreconciled_equity_withheld(self):
   result,_=self.run_read({**ACCOUNT,"totalMarginBalance":"500"})
   self.assertEqual(result["balance"],100);self.assertNotIn("equity_decimal",result)
@@ -62,3 +66,15 @@ class Tests(unittest.TestCase):
   body,sig=query.rsplit("&signature=",1)
   signature=base64.b64decode(parse_qs(query)["signature"][0])
   key.public_key().verify(signature,body.encode())
+
+ def test_invalid_json_shape_is_content_free(self):
+  result,calls=self.run_read(["private-fixture-body"])
+  self.assertIsNone(result);self.assertEqual(len(calls),1)
+  self.assertEqual(self.last_error,("DEMO_RESPONSE_SCHEMA_INVALID",200))
+ def test_transport_error_is_content_free_and_not_retried(self):
+  calls=[]
+  def factory(*args,**kwargs):
+   calls.append(True);raise TimeoutError("sensitive fixture URL and credential")
+  result,_=self.run_read(connection_factory=factory)
+  self.assertIsNone(result);self.assertEqual(calls,[True])
+  self.assertEqual(self.last_error,("DEMO_TRANSPORT_TIMEOUT",None))
