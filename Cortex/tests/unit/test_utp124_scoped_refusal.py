@@ -218,3 +218,17 @@ def test_m16_allowed_identities_exact_container():
         action=lambda: 1,
     )
     assert result["status"] == "refused"
+
+
+def test_m16_padded_allowed_identity_refused():
+    gate = ScopedRefusalGate(allowed_identities={" agent-a "})
+    calls = []
+    result = gate.run(
+        identity="agent-a",
+        credential_marker=None,
+        request_id="req-m16",
+        reason="out_of_scope",
+        action=lambda: calls.append(1),
+    )
+    assert result["status"] == "refused"
+    assert calls == []
