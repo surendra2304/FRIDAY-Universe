@@ -232,3 +232,10 @@ def test_examples_bounded_before_runner_calls():
     assert result.decision == "invalid_input" and calls == []
     result = registry().compare("assistant", "v1", "v2", EXAMPLES, stub, min_examples=1001)
     assert result.decision == "invalid_input"
+
+
+def test_m16_oversize_clean_rejected():
+    from app.inference_runtime.prompt_versions import PromptVersionError, _clean
+
+    with pytest.raises(PromptVersionError):
+        _clean("x" * 100000, "name")
