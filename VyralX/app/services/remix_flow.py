@@ -39,6 +39,7 @@ import hashlib
 import json
 import logging
 import re
+import tempfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -531,17 +532,34 @@ def download_media(record: ProvenanceRecord, dest_dir: Path) -> Path:
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     suffix = Path(record.media_url.split("?")[0]).suffix or ".mp4"
-    destination = dest_dir / f"{record.record_id}{suffix}"
-    if destination.exists() and destination.stat().st_size > 0:
+    # The record_id identifies a source page, not the exact media asset.
+    # A new URL must not reuse the previous URL's cached bytes.
+    media_key = hashlib.sha256(record.media_url.encode("utf-8")).hexdigest()[:24]
+    destination = dest_dir / f"{record.record_id}-{media_key}{suffix}"
+    if not destination.is_symlink() and destination.is_file() and destination.stat().st_size > 0:
         return destination
-    with httpx.Client(
-        timeout=600.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
-    ) as client:
-        with client.stream("GET", record.media_url) as response:
-            response.raise_for_status()
-            with destination.open("wb") as fh:
-                for chunk in response.iter_bytes(1 << 20):
-                    fh.write(chunk)
+    temporary: Path | None = None
+    try:
+        with httpx.Client(
+            timeout=600.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        ) as client:
+            with client.stream("GET", record.media_url) as response:
+                response.raise_for_status()
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", dir=dest_dir, prefix=f".{destination.name}.",
+                    suffix=".part", delete=False,
+                ) as fh:
+                    temporary = Path(fh.name)
+                    for chunk in response.iter_bytes(1 << 20):
+                        fh.write(chunk)
+        if temporary is None or temporary.stat().st_size == 0:
+            raise ValueError("source download returned no media bytes")
+        # Publish the complete cache entry only after the stream closed.
+        # Other readers cannot mistake a partial file for a successful download.
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return destination
 
 
