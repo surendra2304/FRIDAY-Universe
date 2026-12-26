@@ -62,6 +62,8 @@ def _clean_str(value: Any) -> str | None:
         return None
     if not value.strip() or value != value.strip() or len(value) > 512:
         return None
+    if unicodedata.normalize("NFKC", value) != value:
+        return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
         return None
     return value
