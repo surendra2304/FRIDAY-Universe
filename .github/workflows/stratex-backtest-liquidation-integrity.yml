@@ -11,9 +11,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 3
       - run: |
           python3 -m venv "$RUNNER_TEMP/stratex-backtest-venv"
-          "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy pandas
+          "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6
+      - name: Exact baseline differential proof
+        run: |
+          set -euo pipefail
+          BASE="$RUNNER_TEMP/stratex-accounting-baseline"
+          mkdir -p "$BASE/tests"
+          git show 5eb075d97b962217d95aca2bb7e1e0a008e47af9:Stratex/backtest_engine.py > "$BASE/backtest_engine.py"
+          git show 5eb075d97b962217d95aca2bb7e1e0a008e47af9:Stratex/numeric_safety.py > "$BASE/numeric_safety.py"
+          cp Stratex/tests/test_deterministic_backtest_accounting.py "$BASE/tests/"
+          cd "$BASE"
+          set +e
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m unittest discover -s tests -p test_deterministic_backtest_accounting.py -v > "$RUNNER_TEMP/stratex-baseline.log" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/stratex-baseline.log"
+          test "$rc" = 1
+          grep -F 'FAIL: test_final_liquidation_cost_and_next_bar_signal' "$RUNNER_TEMP/stratex-baseline.log"
+          grep -F 'FAIL: test_nonfinite_and_negative_data_never_simulated' "$RUNNER_TEMP/stratex-baseline.log"
+          grep -F 'FAILED (failures=2)' "$RUNNER_TEMP/stratex-baseline.log"
       - name: Deterministic synthetic fixtures, network disabled
         run: |
           cd Stratex
