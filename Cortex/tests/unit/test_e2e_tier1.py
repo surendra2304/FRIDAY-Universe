@@ -401,10 +401,14 @@ def test_f6_health_probe_contract(client):
     res = client.get("/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "healthy"
+    # Fleet capability contract: /health liveness verdict is "ok" with
+    # evidence_class "capability_report" (same vocabulary as FRIDAY's
+    # health contract); "healthy" is the /v1/health route's status.
+    assert data["status"] == "ok"
     assert data["service"] == "cortex"
     assert data["version"] == "2.1.0"
-    assert "process_liveness" in data["evidence_class"]
+    assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["process_liveness"]["state"] == "ok"
 
 
 def test_f6_readiness_probe_contract(client):
@@ -968,3 +972,12 @@ def test_f17_pyproject_version_matches_service():
     assert pyproject.exists()
     content = pyproject.read_text(encoding="utf-8")
     assert "name = \"cortex-monorepo\"" in content
+
+
+def test_m16_health_deadline_env_junk_and_inf_bounded():
+    from cortex_api.production_router import _health_deadline_seconds
+
+    for bad in ("junk", "inf", "-inf", "nan", "0", "-1", None.__class__):
+        assert _health_deadline_seconds(bad) == 2.0
+    assert _health_deadline_seconds("0.5") == 0.5
+    assert _health_deadline_seconds("999") == 30.0
