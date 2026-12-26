@@ -965,6 +965,32 @@ class ModelGateway:
                 # No active key available
                 break
 
+            # UTP-034: pre-call quota admission (atomic reservation). A
+            # configured daily cap already reached for this key bucket
+            # fails closed before the provider is reached, so no real
+            # quota is spent; the next key is tried, and only when every
+            # key is refused does the loop end into the fallback ladder.
+            _admission = quota_ledger.admission(
+                provider=prov_name, model=request.model, api_key=current_key
+            )
+            if not _admission["allowed"]:
+                last_error = RateLimitError(
+                    f"Provider '{prov_name}' daily quota exhausted "
+                    f"({_admission['used']}/{_admission['limit_requests_per_day']} "
+                    f"requests today); window resets {_admission['window_reset_utc']}.",
+                    provider=prov_name,
+                    model=request.model,
+                )
+                logger.warning(
+                    "GATEWAY: Quota admission refused '%s' before provider call "
+                    "(%s/%s today, resets %s); trying next key/provider.",
+                    prov_name,
+                    _admission["used"],
+                    _admission["limit_requests_per_day"],
+                    _admission["window_reset_utc"],
+                )
+                continue
+
             start_time = time.perf_counter()
 
             try:
@@ -1001,6 +1027,7 @@ class ModelGateway:
                         is_503=True,
                         latency_seconds=latency,
                     )
+                    _quota_record(prov_name, request.model, current_key, "error", resp)
                     last_error = TemporaryUnavailableError(
                         f"Provider '{prov_name}' returned an empty completion "
                         "(no candidates/choices in the upstream response).",
@@ -1239,6 +1266,7 @@ class ModelGateway:
         if failed_provider != "openrouter" and openrouter_has_credentials:
             openrouter_key: str | None = None
             dynamic_model: str | None = None
+            openrouter_quota_denied = False
             openrouter_pool = self.key_pools.get("openrouter")
             try:
                 import app.providers
@@ -1326,6 +1354,19 @@ class ModelGateway:
                     openrouter_limiter = ProviderRateLimiter("openrouter")
                     self.rate_limiters["openrouter"] = openrouter_limiter
 
+                # UTP-034: fallback rungs obey the same quota admission;
+                # a capped provider is never reached via the ladder.
+                _or_admission = quota_ledger.admission(
+                    provider="openrouter", model=dynamic_model, api_key=openrouter_key
+                )
+                if not _or_admission["allowed"]:
+                    openrouter_quota_denied = True
+                    raise RateLimitError(
+                        "Provider 'openrouter' daily quota exhausted; "
+                        f"window resets {_or_admission['window_reset_utc']}.",
+                        provider="openrouter",
+                        model=dynamic_model,
+                    )
                 acquire_timeout = (deadline - time.monotonic()) if deadline else 60.0
                 if acquire_timeout <= 0:
                     raise TimeoutError("Deadline exceeded while waiting for OpenRouter limiter.")
@@ -1377,9 +1418,10 @@ class ModelGateway:
                     is_503=isinstance(typed_error, TemporaryUnavailableError),
                 )
                 _record_ladder_rung_outcome(request.model, dynamic_model, served=False)
-                _quota_record(
-                    "openrouter", dynamic_model or request.model, openrouter_key, _quota_outcome(typed_error)
-                )
+                if not openrouter_quota_denied:
+                    _quota_record(
+                        "openrouter", dynamic_model or request.model, openrouter_key, _quota_outcome(typed_error)
+                    )
                 if openrouter_key and typed_error.is_retryable() and openrouter_pool:
                     openrouter_pool.quarantine(openrouter_key, duration_seconds=60.0)
                 logger.error(
@@ -1421,6 +1463,20 @@ class ModelGateway:
                     continue
                 if not provider_has_credentials(sec_name):
                     logger.debug("GATEWAY FALLBACK: Skipping '%s' — no credentials configured.", sec_name)
+                    continue
+                # UTP-034: quota admission/reservation for this rung;
+                # refused rungs are skipped to the next provider.
+                _sec_admission = quota_ledger.admission(provider=sec_name, model=sec_model)
+                if not _sec_admission["allowed"]:
+                    logger.info(
+                        "GATEWAY FALLBACK: Skipping '%s' — daily quota exhausted (%s/%s).",
+                        sec_name, _sec_admission["used"], _sec_admission["limit_requests_per_day"],
+                    )
+                    last_error = RateLimitError(
+                        f"Provider '{sec_name}' daily quota exhausted; "
+                        f"window resets {_sec_admission['window_reset_utc']}.",
+                        provider=sec_name, model=sec_model,
+                    )
                     continue
 
                 try:
