@@ -42,7 +42,7 @@ class AtomicCalibrationStore:
             raise ValueError("database unavailable") from None
         try:
             self._init_schema()
-        except sqlite3.OperationalError:
+        except sqlite3.Error:
             raise ValueError("database unavailable") from None
 
     def _init_schema(self) -> None:
@@ -124,7 +124,7 @@ class AtomicCalibrationStore:
                 stored = [(r[0], r[1]) for r in self._db.execute(
                     "SELECT observation_ref, score FROM calibrations"
                     " WHERE evaluation_id = ? ORDER BY id", (existing[0],))]
-        except sqlite3.OperationalError:
+        except sqlite3.Error:
             raise ValueError("database unavailable") from None
         if existing:
             proposed = [(r["observation_ref"], r["score"]) for r in calibrations]
@@ -139,7 +139,7 @@ class AtomicCalibrationStore:
                         "DELETE FROM evaluations WHERE id = ?",
                         (existing[0],))
                     self._db.commit()
-                except sqlite3.OperationalError:
+                except sqlite3.Error:
                     self._db.rollback()
                     raise ValueError("database unavailable") from None
             elif existing[1] != "complete" or sorted(stored) != sorted(proposed):
@@ -167,7 +167,7 @@ class AtomicCalibrationStore:
                     (evaluation_id, row["observation_ref"], float(row["score"])),
                 )
             self._db.commit()
-        except sqlite3.OperationalError:
+        except sqlite3.Error:
             self._db.rollback()
             raise ValueError("database unavailable") from None
         except BaseException:
@@ -179,7 +179,7 @@ class AtomicCalibrationStore:
     def counts(self) -> dict[str, int]:
         try:
             return self._counts()
-        except sqlite3.OperationalError:
+        except sqlite3.Error:
             raise ValueError("database unavailable") from None
 
     def _counts(self) -> dict[str, int]:
@@ -201,5 +201,5 @@ class AtomicCalibrationStore:
             return [r[0] for r in self._db.execute(
                 "SELECT observation_ref FROM calibrations"
                 " WHERE evaluation_id = ? ORDER BY id", (evaluation_id,))]
-        except sqlite3.OperationalError:
+        except sqlite3.Error:
             raise ValueError("database unavailable") from None
