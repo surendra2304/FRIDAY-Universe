@@ -90,13 +90,13 @@ class DurableOutbox:
                 if type(e.get("attempts")) is not int or not 0 <= e["attempts"] <= 1000000:
                     raise ValueError("stored event shape invalid")
                 for stamp in (e.get("created_at"),):
-                    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
+                    if type(stamp) not in (int, float) or not math.isfinite(float(stamp)):
                         raise ValueError("stored event shape invalid")
                 if e.get("status") == "acked":
                     if e.get("receipt_id") != f"receipt:{e['consumer']}:{k}":
                         raise ValueError("stored event shape invalid")
                     stamp = e.get("acked_at")
-                    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(float(stamp)):
+                    if type(stamp) not in (int, float) or not math.isfinite(float(stamp)):
                         raise ValueError("stored event shape invalid")
                     if e["attempts"] < 1 or float(stamp) < float(e["created_at"]):
                         raise ValueError("stored event shape invalid")
