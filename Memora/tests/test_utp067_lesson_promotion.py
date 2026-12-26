@@ -225,3 +225,11 @@ def test_muse11_residual_variants_shadow():
     sched = LessonPromotionScheduler()
     assert sched.sweep([dict(base, lesson_id="lesson-1")])[0]["status"] == "promoted"
     assert sched.sweep([dict(base, lesson_id="lesson_1")])[0]["replayed"] is True
+
+
+def test_muse11_text_variant_shadow_readers():
+    base = dict(ELIGIBLE)
+    out = LessonPromotionScheduler().sweep([dict(base, text="akia123 lesson")])[0]
+    assert out["status"] == "not_promoted"
+    out = LessonPromotionScheduler().sweep([dict(base, allowed_readers=["agent-1", "agent_1"])])[0]
+    assert out["allowed_readers"] == ["agent-1"]
