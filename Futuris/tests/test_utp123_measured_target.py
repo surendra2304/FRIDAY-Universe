@@ -133,3 +133,19 @@ def test_x3_traversal_source_refused():
     for src in ("feed/../etc", "feed/./x", "feed//x"):
         assert _valid(reg, source=src)["measured"] is False
     assert _valid(reg, source="feed/daily")["status"] == "registered"
+
+
+def test_m16_separator_percent_credential_refused_benign_labels():
+    for bad in ("s.e.c.r.e.t-1", "s/e/c/r/e/t-1", "s:e:c:r:e:t-1", "%73ecret-1"):
+        reg = MeasuredTargetRegistry()
+        result = _valid(reg, target_id=bad)
+        assert result["measured"] is False and bad not in repr(result)
+    reg = MeasuredTargetRegistry()
+    assert _valid(reg, units="s.e.c.r.e.t-value")["measured"] is False
+    assert _valid(reg, coverage="%73ecret-window")["measured"] is False
+    assert _valid(reg, source="s.e.c.r.e.t-feed")["measured"] is False
+    for good in ("secretary-1", "token-1", "password-1", "auth-1"):
+        reg = MeasuredTargetRegistry()
+        assert _valid(reg, target_id=good)["status"] == "registered"
+    reg = MeasuredTargetRegistry()
+    assert _valid(reg, units="secretary-count")["status"] == "registered"
