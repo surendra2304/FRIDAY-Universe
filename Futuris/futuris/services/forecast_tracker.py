@@ -749,6 +749,8 @@ class ForecastTracker:
         min_samples: int = MIN_REPORT_SAMPLES,
     ) -> dict[str, Any]:
         """Rolling calibration over everything the tracker has scored."""
+        if type(min_samples) is not int or min_samples < 1 or min_samples > 100000:
+            raise ValueError("min_samples must be a positive int")
         rows = await self.score_repo.list_scores(
             target=target, evidence_class=evidence_class
         )
