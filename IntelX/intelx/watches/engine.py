@@ -49,7 +49,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("intelx.watches")
@@ -915,7 +915,7 @@ _UTP040_SECRET_QUERY_NAMES = {
     "access_token", "auth", "authorization", "signature", "sig",
     "client_secret", "private_key",
 }
-_UTP040_OPAQUE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-]{40,}$")
+_UTP040_OPAQUE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-]{32,}$")
 
 
 def _utp040_secret_shaped(value: str) -> bool:
@@ -976,13 +976,24 @@ def _utp040_valid_url(value: Any) -> bool:
         return False
     if parts.username or parts.password:
         return False
-    for name, val in parse_qsl(parts.query, keep_blank_values=True):
-        if name.lower() in _UTP040_SECRET_QUERY_NAMES:
-            return False
-        if _UTP040_OPAQUE_SEGMENT_RE.match(val):
-            return False
+    # Query, fragment and semicolon path parameters are all places a
+    # credential can hide; check every name/value shape in each.
+    param_texts = [parts.query, parts.fragment]
+    param_texts += [seg.split(";", 1)[1] for seg in parts.path.split("/")
+                    if ";" in seg]
+    for text in param_texts:
+        for pair in re.split(r"[&;]", text):
+            if not pair:
+                continue
+            name, _, val = pair.partition("=")
+            if unquote(name).lower() in _UTP040_SECRET_QUERY_NAMES:
+                return False
+            if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(val)):
+                return False
+            if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(pair)):
+                return False
     for segment in parts.path.split("/"):
-        if _UTP040_OPAQUE_SEGMENT_RE.match(segment):
+        if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(segment.split(";", 1)[0])):
             return False
     return True
 
