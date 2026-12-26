@@ -1,6 +1,6 @@
 """Measure ranking quality without admitting out-of-scope records (UTP-128)."""
 from __future__ import annotations
-import copy, math, unicodedata
+import copy, math, re, unicodedata, urllib.parse
 from typing import Mapping
 
 MAX_K = 10000
@@ -14,6 +14,25 @@ def _clean(value):
     if not value or len(value) > 512:
         return None
     if any(unicodedata.category(ch)[0] == "C" for ch in value):
+        return None
+    if all(unicodedata.category(ch).startswith("M") for ch in value):
+        return None
+    folded = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    lower = unicodedata.normalize("NFKC", folded).lower()
+    compact = re.sub(r"[^a-z0-9]+", "", lower)
+    if re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", lower):
+        return None
+    if re.fullmatch(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
+        return None
+    if any(w in compact for w in ("apikey", "accesstoken", "password",
+                                  "privatekey", "secretkey", "clientsecret")):
+        return None
+    if re.fullmatch(r"[A-Za-z0-9_-]{32,}", folded):
         return None
     return value
 
