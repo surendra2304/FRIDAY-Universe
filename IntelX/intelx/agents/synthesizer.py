@@ -31,6 +31,15 @@ logger = logging.getLogger(__name__)
 
 
 
+def _safe_confidence(v) -> float:
+    if type(v) not in (int, float):
+        return 0.05
+    try:
+        fv = float(v)
+    except (ValueError, TypeError, OverflowError):
+        return 0.05
+    return max(0.05, min(0.95, fv)) if math.isfinite(fv) else 0.05
+
 def _normalize_claim_ids(value):
     if isinstance(value, str):
         value = [value]
@@ -690,7 +699,7 @@ class SynthesizerAgent(BaseAgent):
         result_findings = [
             DraftFinding(
                 statement=gf.get("statement") or gf.get("conclusion") or "",
-                confidence=(lambda v: max(0.05, min(0.95, v)) if type(v) in (int, float) and math.isfinite(float(v)) else 0.05)(gf.get("confidence", 0.8)),
+                confidence=_safe_confidence(gf.get("confidence", 0.8)),
                 confidence_label=gf.get("confidence_label") or "Moderate",
                 claim_ids=_normalize_claim_ids(gf.get("claim_ids")),
             )
