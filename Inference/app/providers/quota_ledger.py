@@ -94,7 +94,7 @@ OUTCOMES = frozenset({"success", "rate_limited", "unavailable", "timeout", "erro
 
 def key_fingerprint(api_key: str | None) -> str | None:
     """Stable, non-reversible identity for a key. Never returns the key."""
-    if not api_key:
+    if type(api_key) is not str or not api_key.strip() or api_key != api_key.strip():
         return None
     return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:10]
 
