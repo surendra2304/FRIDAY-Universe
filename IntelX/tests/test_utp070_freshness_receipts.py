@@ -333,3 +333,11 @@ def test_m16_fullwidth_source_rejected():
     with pytest.raises(ValueError):
         store.write(source="ｓource-a", observed_at="2026-12-24T11:00:00+00:00",
                     revision="rev-1", attempted_at="2026-12-24T11:01:00+00:00")
+
+
+def test_m16_nonascii_source_rejected():
+    import pytest
+
+    store = FreshnessStore()
+    with pytest.raises(ValueError):
+        store.write(source="ｓrc", observed_at="2026-12-24T10:00:00Z", revision="rev-1", attempted_at="2026-12-24T10:01:00Z")
