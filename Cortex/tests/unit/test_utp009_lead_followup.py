@@ -202,3 +202,12 @@ def test_surrogate_control_and_invalid_selector_fail_closed():
                                   due_at=1)
     assert out["complete"] is False
     assert store.read_back(tenant_id="tenant-a")["followups"] == []
+
+
+def test_m16_credential_variants_never_created():
+    import json as _json
+    store = LeadFollowupStore()
+    for bad in ("%74oken", "key", "auth", "pwd", "\u0301\u0302"):
+        result = store.create_lead(tenant_id="t1", lead_id=bad, spoken_name="Ann")
+        assert result["status"] != "created", bad
+        assert bad not in _json.dumps(result), bad
