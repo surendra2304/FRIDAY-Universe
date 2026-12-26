@@ -16,8 +16,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import edge_tts
-
+# NOTE: edge_tts is imported lazily inside generate_speech_cues so that
+# importing this retired entrypoint (or running it to its HELD guard)
+# never tracebacks on a missing optional voice dependency.
 # Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -148,6 +149,8 @@ def sec_to_ass(s: float) -> str:
 
 
 async def generate_speech_cues(text: str, voice: str, audio_file: Path) -> list[dict[str, Any]]:
+    import edge_tts  # lazy: retired entrypoint must hold without it
+
     comm = edge_tts.Communicate(text, voice)
     audio_bytes = b""
     cues = []

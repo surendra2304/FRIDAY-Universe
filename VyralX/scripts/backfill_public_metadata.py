@@ -53,12 +53,28 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.config import get_settings  # noqa: E402
-from app.services.viral_remix import (  # noqa: E402
-    YOUTUBE_CATEGORY_BY_EDITORIAL,
-    _derive_tags,
-)
-from app.services.youtube import youtube_service  # noqa: E402
+# App imports are lazy (inside the helpers below) so that importing this
+# module or reaching the retired --apply HELD guard never tracebacks on
+# missing app dependencies (pydantic etc.) before failing closed.
+def get_settings():  # noqa: D103 - lazy wrapper, monkeypatchable in tests
+    from app.config import get_settings as _get_settings
+
+    return _get_settings()
+
+
+def youtube_service():  # noqa: D103 - lazy wrapper, monkeypatchable in tests
+    from app.services.youtube import youtube_service as _youtube_service
+
+    return _youtube_service()
+
+
+def _viral_remix_helpers():
+    from app.services.viral_remix import (
+        YOUTUBE_CATEGORY_BY_EDITORIAL,
+        _derive_tags,
+    )
+
+    return YOUTUBE_CATEGORY_BY_EDITORIAL, _derive_tags
 
 # Strong per-lane signals for videos that carry no stored lane (the
 # manual-era uploads). Weak/generic words ("relatable", "viral",
@@ -141,8 +157,9 @@ def build_plan(
     # chosen for this exact clip); _derive_tags re-anchors them with the
     # channel anchors + lane base set + title keywords, deduped/capped.
     candidate = SimpleNamespace(tags=list(current["tags"]))
-    new_tags = _derive_tags(candidate, current["title"], lane)
-    new_category = YOUTUBE_CATEGORY_BY_EDITORIAL.get(lane, "24")
+    category_by_editorial, derive_tags = _viral_remix_helpers()
+    new_tags = derive_tags(candidate, current["title"], lane)
+    new_category = category_by_editorial.get(lane, "24")
 
     if thumbnail_path is None:
         thumbnail = {"path": None, "status": "none_provided"}

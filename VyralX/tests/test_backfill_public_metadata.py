@@ -158,6 +158,20 @@ def test_cli_apply_fails_before_settings_credentials_or_provider(monkeypatch, ca
     assert "HELD" in capsys.readouterr().err
 
 
+def test_cli_apply_subprocess_holds_without_app_dependencies(tmp_path):
+    # Regression (PR #4957 fix): app imports must be lazy so --apply
+    # reaches the HELD guard (exit 2) instead of tracebacking on missing
+    # app dependencies before failing closed.
+    run = subprocess.run(
+        [sys.executable, str(_SCRIPT), "--video-id", "fixture-id", "--apply"],
+        cwd=tmp_path, env={"HOME": str(tmp_path)},
+        capture_output=True, text=True, timeout=10)
+    assert run.returncode == 2
+    assert "HELD" in run.stderr
+    assert "Traceback" not in run.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.parametrize("script", [
     "publish_clean_4k.py", "publish_master_4k.py", "publish_video2_draft.py",
     "publish_approved_videos.py", "create_first_video.py", "publish_motion_video.py",
