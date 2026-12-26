@@ -159,3 +159,17 @@ def test_m16_record_delivery_bad_sink_rejected(tmp_path: Path) -> None:
     )
     assert service.record_delivery(watch, "env-1", sink=["mock"]) is None
     assert service.record_delivery(watch, "env-1", sink=" mock ") is None
+
+
+def test_m16_status_non_dict_receipts_no_crash(tmp_path: Path) -> None:
+    watch = make_watch()
+    service = WatchService(
+        state_path=tmp_path / "state.json",
+        outbox_path=tmp_path / "outbox.jsonl",
+        fetcher=FakeFetcher(UNCHANGED_FEED),
+    )
+    asyncio.run(service.poll_once(watch, now=NOW))
+    section = service.store.section(watch.id)
+    section["delivery_receipts"] = "junk"
+    status = service.status(watch)
+    assert status["state"] == "armed_waiting"
