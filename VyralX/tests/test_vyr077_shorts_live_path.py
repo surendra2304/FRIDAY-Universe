@@ -165,3 +165,50 @@ def test_execute_plan_writes_ass_and_m4a_pad_and_passes_resources(monkeypatch, t
     assert calls["render_kw"]["max_memory_mb"] == 1024
     assert calls["render_kw"]["cpu_threads"] == 2
     assert result["bgm_path"].endswith("ambient_pad.m4a")
+
+def test_clip_subtitles_rebase_and_clamp_both_edges():
+    words = [
+        {"word": "before", "start": 8.0, "end": 9.0},
+        {"word": "leading", "start": 9.8, "end": 10.2},
+        {"word": "middle", "start": 10.5, "end": 11.0},
+        {"word": "trailing", "start": 11.8, "end": 12.5},
+        {"word": "after", "start": 12.5, "end": 13.0},
+    ]
+    clip = {"start": 10.0, "end": 12.0, "duration": 2.0,
+            "publish": False, "privacy": "unlisted"}
+    plan = lp.build_clip_render_plan(clip, words, source_path="owned.mp4",
+                                     output_dir="/tmp/vyr077",
+                                     music_dir="/tmp/vyr077/no-such-music-dir")
+    assert plan["subtitle_cues"] == [{
+        "start_seconds": 0.0, "end_seconds": 2.0,
+        "text": "leading middle trailing",
+    }]
+    assert plan["clip_start"] == 10.0 and plan["clip_end"] == 12.0
+    assert plan["publish"] is False
+
+
+def test_clip_subtitles_preserve_zero_start_and_four_word_groups():
+    words = [{"word": str(i), "start": float(i), "end": float(i + 1)}
+             for i in range(5)]
+    assert lp.clip_subtitles(words, 0.0, 5.0) == [
+        {"start_seconds": 0.0, "end_seconds": 4.0, "text": "0 1 2 3"},
+        {"start_seconds": 4.0, "end_seconds": 5.0, "text": "4"},
+    ]
+
+
+@pytest.mark.parametrize(("start", "end"), [(float("nan"), 2.0), (0.0, float("inf")), (2.0, 2.0), (-1.0, 2.0)])
+def test_clip_subtitles_invalid_window_fails_closed(start, end):
+    with pytest.raises(lp.LivePathError):
+        lp.clip_subtitles([], start, end)
+
+
+@pytest.mark.parametrize("word", [
+    {"start": float("nan"), "end": 2.0, "word": "invalid"},
+    {"start": 1.0, "end": float("inf"), "word": "invalid"},
+    {"start": 1.0, "end": 1.0, "word": "invalid"},
+    {"start": 1.0, "end": 2.0, "word": None},
+    {"start": 1.0, "word": "invalid"},
+])
+def test_clip_subtitles_invalid_word_fails_closed(word):
+    with pytest.raises(lp.LivePathError):
+        lp.clip_subtitles([word], 0.0, 3.0)
