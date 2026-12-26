@@ -1,0 +1,56 @@
+# Gemini Live 1 / Transcribe Live 1 migration preflight (not deployed)
+
+This isolated review directory runs with the installed pinned google-genai 2.33.0.
+No network, API key resolution, real audio, worker activation, or cost is needed:
+
+    python -m unittest -v
+
+## Why not switch the live model environment variable?
+
+Google's current Gemini Live 1 Bidi specification rejects setup.history_config
+and role:model client_content turns. The pinned LiveKit 1.8.10 Google plugin
+can replay those turns and uses a model-role inline instruction by default for
+a model not named 3.1/3.8. A runtime adapter must explicitly preserve the
+existing system-instruction/tool authority, owner typing, resumption and
+fail-closed stale context behavior. The fixture does not replace that adapter.
+
+## Dedicated transcription design
+
+The official Gemini Transcribe Live 1 model is recognition-only, with interim
+and final fields, support for 16k PCM, and English/Telugu auto-detection.
+The pinned LiveKit beta Gemini STT plugin converts pending interim to final on
+a turn/generation-complete event; that behavior must not be used for action
+dispatch. A strict gate accepts only dedicated input_transcription, never
+interim/model-turn, and does not invent language tags. The gate is bound to one
+room generation, connection epoch and utterance. It cannot be rearmed within
+a connection: there is no reliable turn ID in the pinned event schema, so a
+late provider final could otherwise be mistaken for the next utterance. An
+exclusive source selector prevents processing both realtime and dedicated
+ASR for the same turn. These are protocol constraints, not authentication.
+Existing owner/guest scope and action confirmation remain authoritative.
+
+Tradeoff: a one-utterance connection adds startup latency; it also needs
+bounded endpointing, preserved onset, transport authorization, cleanup,
+and actual measurement. Multiple conflicting finals before local EOS fail
+closed rather than guessing. The reviewed prototype does not initiate
+connections or retain audio. It is not an integrated voice fix.
+
+## Rollout blockers
+
+- Verify configured account entitlement and no-cost usage, with no new paid
+  service activation.
+- Free tiers permit provider product improvement; no owner/private audio or
+  instructions should be sent without appropriate authorization and privacy
+  scope. Only one bounded synthetic test after explicit review.
+- Integrate owner typed and dedicated/realtime source selection without
+  duplicate speech dispatch; preserve existing authentication and tool gates.
+- Measure real provider final, response delivery, Telugu/English and call
+  closure; native fixture results do not prove actual provider recognition.
+- Maintain exact worker rollback, authoritative zero-room drain and separate
+  API/UI service health.
+
+References:
+- https://aistudio.google.com/docs/models/gemini-live-1
+- https://aistudio.google.com/docs/live-api/capabilities
+- https://aistudio.google.com/docs/models/gemini-transcribe-live-1
+- https://aistudio.google.com/docs/live-api/live-transcribe
