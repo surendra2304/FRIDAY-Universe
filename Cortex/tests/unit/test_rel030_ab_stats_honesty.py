@@ -83,7 +83,10 @@ def test_zero_visitors_does_not_crash_or_invent_significance():
         {"conversions": 0, "visitors": 0},
         {"conversions": 0, "visitors": 0},
     )
-    assert result.status == "not_significant"
+    # UTP-062: zero-size group is an explicit non-decision.
+    assert result.status == "inconclusive"
+    assert result.decision == "insufficient_data"
+    assert result.winner == ""
     assert result.p_value == pytest.approx(1.0, abs=1e-9)
 
 
@@ -91,20 +94,13 @@ def test_zero_visitors_does_not_crash_or_invent_significance():
 
 
 def _seed_experiment(fw: ABExperimentFramework, counts: dict[str, tuple[int, int]]) -> str:
-    """Create an experiment and set variant tallies directly.
-
-    ``counts`` maps variant name -> (sample_count, conversion_count); the
-    conversion_rate is maintained exactly as record_participant maintains
-    it (conversions / samples).
-    """
+    """Create an experiment and record tallies via record_participant
+    (counts of record are internal; variant fields are a view)."""
     exp = fw.create_experiment(name="rel030-probe")
-    for variant in fw._variants.values():
-        if variant.experiment_id != exp.experiment_id:
-            continue
-        samples, conversions = counts[variant.name]
-        variant.sample_count = samples
-        variant.conversion_count = conversions
-        variant.conversion_rate = conversions / samples if samples else 0.0
+    for name, (samples, conversions) in counts.items():
+        for i in range(samples):
+            fw.record_participant(exp.experiment_id, name,
+                                  converted=i < conversions)
     return exp.experiment_id
 
 
