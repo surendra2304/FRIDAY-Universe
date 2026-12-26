@@ -1,0 +1,116 @@
+name: Sentinel local root covered admission review
+on:
+  push:
+    branches: [dot/sentinel-root-covered-admission-20261226]
+permissions:
+  contents: read
+jobs:
+  covered-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Derive isolated opt-in exact live preimage overlay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "adc30a420e89f8c5f432c7b5815270dbf756e8e2"
+          test "$(git rev-parse HEAD^:Sentinel/sentinel/apps/api/main.py)" = "2308411535cb95d827f35113d416b43a27ae6207"
+          test "$(git rev-parse HEAD^:Sentinel/sentinel/modules/operations/scheduler.py)" = "f8af1ecd12fa0a5de8d2b2bcc6c860015ac6c6c7"
+          test "$(git rev-parse HEAD:Sentinel/sentinel/apps/api/middleware.py)" = "bc3d112dbcce8d84be52f2830a8b9daf505f1c23"
+          git diff --exit-code HEAD^ HEAD -- Sentinel/sentinel/apps/api/main.py Sentinel/sentinel/apps/api/middleware.py Sentinel/sentinel/core Sentinel/sentinel/storage FRIDAY
+          python - <<'PY'
+          import pathlib, hashlib, subprocess, json, zipfile
+          root=pathlib.Path('Sentinel')
+          main=root/'sentinel/apps/api/main.py'
+          before=main.read_bytes()
+          source=before.decode()
+          old='    try:\n        yield\n    finally:\n        logger.info("Initiating graceful shutdown'
+          assert source.count(old)==1
+          source=source.replace(old, '    local_maintenance_socket = None\n    try:\n        if getattr(app.state, "covered_admission", None) is not None:\n            local_maintenance_socket = LocalRootAdmissionSocket(app.state.covered_admission)\n            await local_maintenance_socket.start()\n        yield\n    finally:\n        logger.info("Initiating graceful shutdown')
+          old='        async def _graceful_drain():\n'
+          assert source.count(old)==1
+          source=source.replace(old, old+'            if local_maintenance_socket is not None:\n                await local_maintenance_socket.stop()\n')
+          source+='\n\n# Isolated review overlay; default-off, no HTTP control endpoint.\nif os.getenv("SENTINEL_LOCAL_MAINTENANCE_CONTROL") == "1":\n    from sentinel.apps.api.maintenance_admission import MaintenanceAdmission, MaintenanceAdmissionMiddleware\n    from sentinel.apps.api.local_root_admission import CoveredAdmissionControl, LocalRootAdmissionSocket\n    _covered_gate = MaintenanceAdmission()\n    app.state.covered_admission = CoveredAdmissionControl(_covered_gate, assessment_scheduler)\n    app.add_middleware(MaintenanceAdmissionMiddleware, gate=_covered_gate)\n'
+          main.write_text(source)
+          files=['sentinel/apps/api/main.py','sentinel/apps/api/maintenance_admission.py','sentinel/apps/api/local_root_admission.py','sentinel/modules/operations/scheduler.py']
+          def blob(b): return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          manifest={'scope':'review_only; no deploy; not authoritative drain','base':'adc30a420e89f8c5f432c7b5815270dbf756e8e2','forward':{},'rollback':{}}
+          with zipfile.ZipFile('sentinel-covered-admission-review.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for f in files:
+                  p=root/f; b=p.read_bytes()
+                  manifest['forward'][f]={'git_blob':blob(b),'sha256':hashlib.sha256(b).hexdigest()}
+                  z.writestr('forward/'+f,b)
+                  if f.endswith('main.py') or f.endswith('scheduler.py'):
+                      rb=subprocess.check_output(['git','show','HEAD^:Sentinel/'+f])
+                      manifest['rollback'][f]=blob(rb);z.writestr('rollback/'+f,rb)
+                  else:
+                      manifest['rollback'][f]=None
+              z.writestr('manifest.json',json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          PY
+      - name: Native dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+      - name: Native isolated foreground and scheduler admission
+        working-directory: Sentinel
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/unit/test_maintenance_admission.py tests/unit/test_scheduler_probe_admission.py
+      - name: Kernel root peer and actual mounted application fixture
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.." "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider tests/unit/test_local_root_admission.py
+          sudo unshare --net -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" SENTINEL_ENVIRONMENT=testing SENTINEL_STORAGE_BACKEND=memory SENTINEL_API_AUTH_REQUIRED=true SENTINEL_API_KEY=fixture-sentinel-only-summary-key-0123456789 SENTINEL_AUDIT_SIGNING_KEY=fixture-audit-signing-not-production-0123456789 SENTINEL_AUDIT_LOG_FILE_PATH=/dev/null SENTINEL_MEMORA_EVENTS_ENABLED=false SENTINEL_TLS_DNS_DAEMON_ENABLED=false SENTINEL_OPERATIONS_SCHEDULER_ENABLED=false SENTINEL_DEPLOY_WATCHDOG_ENABLED=false "$PWD/.venv-proof/bin/python" - <<'PY'
+          import json, os, socket, subprocess, sys
+          env=os.environ.copy()
+          # Separate fresh imports verify exact default-off and non-1 values.
+          for flag in (None, 'true', '0'):
+              e=env.copy()
+              if flag is not None: e['SENTINEL_LOCAL_MAINTENANCE_CONTROL']=flag
+              subprocess.run([sys.executable,'-c','from sentinel.apps.api.main import app; assert not hasattr(app.state, "covered_admission")'],env=e,check=True)
+          os.environ['SENTINEL_LOCAL_MAINTENANCE_CONTROL']='1'
+          from fastapi.testclient import TestClient
+          from sentinel.apps.api.main import app
+          from sentinel.config.settings import get_settings
+          assert get_settings().storage_backend_normalized=='memory' and not get_settings().uses_database_backend
+          addr=chr(0)+'sentinel-maintenance-'+str(os.getpid())
+          def cmd(body):
+              with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
+                  s.settimeout(2);s.connect(addr);s.sendall(json.dumps(body).encode()+b'\n')
+                  return json.loads(s.makefile('rb').readline())
+          h={'X-API-Key':os.environ['SENTINEL_API_KEY']}
+          with TestClient(app,raise_server_exceptions=True) as c:
+              assert c.get('/health').status_code==200
+              assert c.get('/api/v1/findings').status_code==401
+              assert c.get('/api/v1/maintenance',headers=h).status_code==404
+              start=cmd({'action':'status'})
+              close=cmd({'action':'close','instance':start['instance'],'generation':start['generation']})
+              assert close['covered_work_quiescent'] and not close['maintenance_authorized'] and not close['complete_process_quiescence_verified']
+              assert c.get('/health').status_code==503
+              assert c.get('/api/v1/findings',headers=h).status_code==503
+              assert cmd({'action':'reopen','instance':start['instance'],'generation':start['generation']})['error']=='stale_instance_or_generation'
+              opened=cmd({'action':'reopen','instance':close['instance'],'generation':close['generation']})
+              assert not opened['covered_admission_closed']
+              assert c.get('/health').status_code==200 and c.get('/api/v1/findings').status_code==401
+          try:
+              cmd({'action':'status'})
+          except OSError:
+              pass
+          else:
+              raise AssertionError('Socket still reachable after native shutdown')
+          print('Exact app default-off, kernel-root close, HTTP refusal, stale rollback denial, reopen, shutdown: passed.')
+          PY
+      - name: Preserve exact forward and rollback after proof
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sentinel-covered-admission-review
+          path: sentinel-covered-admission-review.zip
+          retention-days: 7

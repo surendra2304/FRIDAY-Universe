@@ -105,6 +105,10 @@ class ScheduledJob(BaseModel):
     failure_count: int = 0
 
 
+class ProbeAdmissionClosed(RuntimeError):
+    """The reviewed operator boundary closed admission; no probe was attempted."""
+
+
 class AssessmentScheduler:
     """In-process scheduler managing continuous security monitoring jobs."""
 
@@ -121,6 +125,54 @@ class AssessmentScheduler:
         self._tick_seconds = max(0.05, tick_seconds)
         self._failure_escalation_threshold = max(1, failure_escalation_threshold)
         self._consecutive_failures: dict[str, int] = {}
+        self._probe_admission_open = True
+        self._probe_generation = 0
+        self._active_probes = 0
+
+    def close_probe_admission(self) -> int:
+        """Internal process-local gate; does not authorize maintenance."""
+        if self._probe_admission_open:
+            self._probe_admission_open = False
+            self._probe_generation += 1
+        return self._probe_generation
+
+    def reopen_probe_admission(self, *, expected_generation: int) -> bool:
+        if self._probe_admission_open or expected_generation != self._probe_generation:
+            return False
+        self._probe_admission_open = True
+        self._probe_generation += 1
+        return True
+
+    def probe_admission_receipt(self) -> dict:
+        return {"scope": "this_process_assessment_scheduler_only",
+                "generation": self._probe_generation,
+                "admission_open": self._probe_admission_open,
+                "active_probes": self._active_probes,
+                "local_probe_quiescent": not self._probe_admission_open and self._active_probes == 0,
+                "other_background_work_verified": False, "fleet_quiescent": False,
+                "maintenance_authorized": False}
+
+    async def wait_probe_quiescence(self, *, generation: int, timeout: float) -> dict:
+        if timeout < 0:
+            raise ValueError("Timeout must be nonnegative")
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while True:
+            result = self.probe_admission_receipt()
+            if result["generation"] != generation or result["admission_open"]:
+                return {**result, "wait_result": "generation_invalidated"}
+            if result["local_probe_quiescent"]:
+                return {**result, "wait_result": "local_probe_only"}
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                return {**result, "wait_result": "timeout"}
+            await asyncio.sleep(min(0.05, remaining))
+
+    def _admit_probe(self) -> None:
+        # No await between open-check and counter increment on this scheduler's loop.
+        if not self._probe_admission_open:
+            raise ProbeAdmissionClosed("Assessment scheduler maintenance admission is closed")
+        self._active_probes += 1
 
     # -- job registry -----------------------------------------------------
 
@@ -150,6 +202,13 @@ class AssessmentScheduler:
     # -- probe execution --------------------------------------------------
 
     async def execute_job_probe(self, job_id: str, current_snapshot: SecurityBaselineSnapshot) -> list[Alert]:
+        self._admit_probe()
+        try:
+            return await self._execute_admitted_job_probe(job_id, current_snapshot)
+        finally:
+            self._active_probes -= 1
+
+    async def _execute_admitted_job_probe(self, job_id: str, current_snapshot: SecurityBaselineSnapshot) -> list[Alert]:
         job = self._jobs.get(job_id)
         if not job or job.status != ScheduleStatus.ACTIVE:
             return []
@@ -172,13 +231,17 @@ class AssessmentScheduler:
         job = self._jobs.get(job_id)
         if not job or job.status != ScheduleStatus.ACTIVE:
             return []
-        provider = self._snapshot_provider or findings_snapshot_provider
-        snapshot = provider(job)
-        if inspect.isawaitable(snapshot):
-            snapshot = await snapshot
-        if snapshot is None:
-            return []
-        return await self.execute_job_probe(job_id, snapshot)
+        self._admit_probe()
+        try:
+            provider = self._snapshot_provider or findings_snapshot_provider
+            snapshot = provider(job)
+            if inspect.isawaitable(snapshot):
+                snapshot = await snapshot
+            if snapshot is None:
+                return []
+            return await self._execute_admitted_job_probe(job_id, snapshot)
+        finally:
+            self._active_probes -= 1
 
     async def run_due_jobs(self) -> dict[str, list[Alert]]:
         """Run every ACTIVE job whose next_run has arrived."""
@@ -192,6 +255,10 @@ class AssessmentScheduler:
             try:
                 results[job.job_id] = await self.run_job_now(job.job_id)
                 self._consecutive_failures[job.job_id] = 0
+            except ProbeAdmissionClosed:
+                # A deferred probe is neither success nor failure. Preserve due time,
+                # run/failure counters and existing failure streak.
+                continue
             except Exception as e:
                 job.failure_count += 1
                 consecutive = self._consecutive_failures.get(job.job_id, 0) + 1
