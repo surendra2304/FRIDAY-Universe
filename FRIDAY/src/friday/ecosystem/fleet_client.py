@@ -419,9 +419,13 @@ class FleetClient:
         self.stratex_key = configured_key("stratex_api_key")
         self.intelx_url = configured_url("intelx_url", "")
         self.intelx_key = configured_key("intelx_api_key")
+        # Owner-scoped result route must not reuse legacy or generic peer keys.
+        self.intelx_owner_read_key = os.getenv("FRIDAY_INTELX_API_KEY", "").strip()
         self.futuris_url = configured_url("futuris_url", "")
         self.futuris_local_url = os.getenv("FRIDAY_FUTURIS_LOCAL_URL", "").rstrip("/")
         self.futuris_key = configured_key("futuris_api_key")
+        # Owner reads must not borrow a legacy or generic peer credential.
+        self.futuris_owner_read_key = os.getenv("FRIDAY_FUTURIS_API_KEY", "").strip()
         self.cortex_url = configured_url("cortex_url", "")
         self.cortex_key = configured_key("cortex_api_key")
         self.forge_url = configured_url("forge_url", "")

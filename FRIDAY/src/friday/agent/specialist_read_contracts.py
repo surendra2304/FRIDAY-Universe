@@ -1,0 +1,420 @@
+"""Typed, owner-authorized specialist reads for a capability-selecting planner.
+
+This module is deliberately independent of prompt matching and provider selection.
+A planner can discover these contracts and propose a structured plan; neither a
+planner nor a service response can grant owner permission or request arbitrary
+network targets. Existing specialist readers remain the source of validation.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from friday.agent import specialist_result_reads as readers
+
+
+@dataclass(frozen=True)
+class ReadCapability:
+    capability_id: str
+    peer: str
+    description: str
+    query_required: bool = False
+    include_latest: bool = False
+    cortex_history: bool = False
+    # All evidence-scope token groups must match for the optional tool-free
+    # explicit direct read. No matching group is a model-only capability.
+    direct_scope: tuple[str, ...] = ()
+
+
+_CAPABILITIES = (
+    ReadCapability("inference.catalogue", "inference", "Configured model catalogue and recent process-local completed response evidence if present; current active model count is unknown and this read never probes providers.", direct_scope=(r"\b(?:configured|configuration|catalogue|catalog)\b", r"\bmodels?\b")),
+    ReadCapability("memora.owner_search", "memora", "Search existing FRIDAY-owned active owner-visible memory using an explicit short non-sensitive lexical term. Stored matches do not verify that historical facts remain current.", query_required=True, direct_scope=(r"\b(?:search|query|recall from)\s+memora\s+(?:for|about)\b",)),
+    ReadCapability("stratex.demo_snapshot", "stratex", "Read explicitly scoped single Binance Futures demo USDT wallet and open position count, with peer authenticated-account source but unverified account identity. Scorecard and legacy count comparisons plus historical ledger count are not verified position or wallet reconciliation. No equity, available balance, P&L, or trading.", direct_scope=(r"\b(?:demo|paper)\b", r"\b(?:wallet|balance|positions?)\b")),
+    ReadCapability("vyralx.performance", "vyralx", "Read typed stored latest-per-tracked-video summary and current public channel statistics independently. Neither proves ownership or current Shorts count.", direct_scope=(r"\b(?:stored|recorded|existing|tracked)\b", r"\b(?:views?|likes?|comments?|analytics|metrics|subscribers?)\b")),
+    ReadCapability("vyralx.publish_evidence", "vyralx", "Read historical stored publish ledger, typed tracked-video summary and channel evidence independently. Latest Short specifically remains unverified.", include_latest=True, direct_scope=(r"\b(?:stored|recorded|existing|historical)\b", r"\b(?:latest|most recent|last)\b", r"\b(?:published|short|ledger)\b")),
+    ReadCapability("intelx.latest_report", "intelx", "Read latest answered stored research with verified-span receipts and exact public source references, preserving omitted/truncated evidence and historical freshness. No external verification or new research.", direct_scope=(r"\b(?:latest|most recent|last)\b", r"\b(?:stored|recorded|existing|answered|completed)\b", r"\b(?:research report|findings|sources|research results?)\b")),
+    ReadCapability("futuris.latest_result", "futuris", "Retrieve latest stored forecast and its available resolution evidence; no forecasting.", direct_scope=(r"\b(?:latest|most recent|last)\b", r"\b(?:stored|recorded|existing|completed|resolved)\b", r"\b(?:forecast|forecasts|resolution|prediction)\b")),
+    ReadCapability("forge.stored_tasks", "forge", "Read bounded existing task lifecycle records and completed-task provider degradation evidence when available. Stored state does not establish current worker execution, progress, or artifact success.", direct_scope=(r"\b(?:stored|recorded|existing|completed)\b", r"\b(?:tasks?|engineering records?)\b")),
+    ReadCapability("sentinel.open_findings", "sentinel", "Read stored open-finding count; does not perform an assessment.", direct_scope=(r"\b(?:stored|recorded|existing)\b", r"\b(?:open|unresolved)\b", r"\b(?:findings?|vulnerabilities)\b", r"\b(?:count|number|how many)\b")),
+    ReadCapability("cortex.property_registry", "cortex", "Read governed property records; registry membership is not live ownership proof.", direct_scope=(r"\b(?:property registry|governed properties|governed sites)\b",)),
+    ReadCapability("cortex.historical_counts", "cortex", "Read historical error/incident and total event counts for the prior 24 hours, and UTC-day cognitive-loop audit counts in the peer-authorized tenant scope. Current uptime, unresolved incidents, agent liveness, repairs and decision execution are unknown; no live probe.", cortex_history=True),
+)
+_BY_ID = {entry.capability_id: entry for entry in _CAPABILITIES}
+# Only the signed voice ingress may opt in. Never exposed to a generic model plan.
+_VOICE_AGGREGATE = ReadCapability("stratex.stored_aggregate", "stratex",
+    "Stored daemon headline balance/equity with unknown currency, account scope, demo status and observation time; no attested wallet or live result.")
+
+
+def discover_read_capabilities() -> list[dict[str, Any]]:
+    """Stable model-facing contracts: no URLs, secrets, or authority grants."""
+    return [
+        {
+            "capability_id": entry.capability_id,
+            "description": entry.description,
+            "effect": "read_existing",
+            "arguments": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 120}}
+                if entry.query_required else {},
+                "required": ["query"] if entry.query_required else [],
+                "additionalProperties": False,
+            },
+        }
+        for entry in _CAPABILITIES
+    ]
+
+
+@dataclass(frozen=True)
+class ReadOperation:
+    capability: ReadCapability
+    query: str | None = None
+
+
+class InvalidReadPlan(ValueError):
+    pass
+
+
+def validate_read_plan(plan: Any, *, allow_voice_aggregate: bool = False) -> tuple[ReadOperation, ...]:
+    """Validate an entire untrusted proposal before executing even one read."""
+    if not isinstance(plan, dict) or set(plan) != {"operations"}:
+        raise InvalidReadPlan("invalid plan shape")
+    operations = plan["operations"]
+    if not isinstance(operations, list) or not 1 <= len(operations) <= 9:
+        raise InvalidReadPlan("invalid operation count")
+    seen_peers = set()
+    validated = []
+    for raw in operations:
+        if not isinstance(raw, dict) or set(raw) != {"capability_id", "arguments"}:
+            raise InvalidReadPlan("invalid operation shape")
+        ident = raw["capability_id"]
+        cap = _BY_ID.get(ident) if isinstance(ident, str) else None
+        if allow_voice_aggregate is True and ident == _VOICE_AGGREGATE.capability_id:
+            cap = _VOICE_AGGREGATE
+        if cap is None or cap.peer in seen_peers:
+            raise InvalidReadPlan("unsupported or duplicate specialist operation")
+        args = raw["arguments"]
+        if not isinstance(args, dict):
+            raise InvalidReadPlan("arguments must be an object")
+        term = None
+        if cap.query_required:
+            if set(args) != {"query"} or not isinstance(args["query"], str):
+                raise InvalidReadPlan("explicit memory search term required")
+            term = args["query"].strip()
+            if not readers._valid_memory_query(term):
+                raise InvalidReadPlan("invalid or sensitive memory search term")
+        elif args:
+            raise InvalidReadPlan("unexpected specialist arguments")
+        seen_peers.add(cap.peer)
+        validated.append(ReadOperation(cap, term))
+    return tuple(validated)
+
+
+def validated_explicit_fallback(request: str) -> dict[str, Any] | None:
+    """Resolve an explicit, already-supported read without a model.
+
+    Reuse the existing peer/topic safety grammar and the registered typed
+    contracts; never infer an unnamed specialist, default private search,
+    unsupported operation, endpoint or result. This is only a bounded
+    fallback for unavailable planning, not authority to execute actions.
+    """
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return None
+    # Restrict degraded mode to a clear read-only request. The semantic
+    # planner remains responsible for all other natural-language intent.
+    if not re.search(r"\bread[- ]only\b", request, re.I):
+        return None
+    from friday.security.scrubber import redact_secrets
+    if (redact_secrets(request) != request
+            or readers._SECRET_INTENT.search(request)
+            or readers._SECRET_LITERAL.search(request)
+            or re.search(r"https?://|[\x00-\x08\x0b-\x1f\x7f]", request, re.I)):
+        return None
+
+    # Legacy routing removes negative clauses. In degraded mode do not
+    # let a compound exception/redirect hide a positive action. The
+    # normal "do not run X or create Y" scope remains valid.
+    for clause in re.split(r"[.!?;]+|\b(?:but|then|also)\b", request, flags=re.I):
+        if re.match(r"^\s*(?:do not|don't|never|without)\b", clause, re.I):
+            if re.search(r"[,]|\b(?:instead|unless|except|however|although|please)\b", clause, re.I):
+                return None
+
+    legacy = readers.match_read_plan(request)
+    if not legacy or legacy.get("allowed") is not True:
+        return None
+    peers = legacy.get("peers")
+    if not isinstance(peers, list) or not peers:
+        return None
+    clean = readers._read_only_clauses(request)
+    # "Open" is an action when used imperatively or with a pronoun;
+    # the permitted adjectival status must bind directly to typed findings
+    # or positions. A count request such as "stored open Sentinel findings"
+    # is a read, but "open Sentinel findings" is not an explicit read.
+    if re.search(
+        r"(?:^|[,:;]|\b(?:and|or|then|also|please|to)\b)\s*open\b|"
+        r"\b(?:can|could|would|will)\s+you\s+(?:please\s+)?open\b",
+        clean, re.I,
+    ):
+        return None
+    if readers._WRITE_TERMS.search(clean) or re.search(
+        r"\b(?:repair|fix|install|uninstall|enable|disable|shutdown|reboot|click|"
+        r"type|navigate|visit|book|apply|pay|transfer|connect|disconnect|"
+        r"schedule|set up|turn (?:on|off)|share|record|capture|browse|"
+        r"open\s+(?!(?:(?:sentinel\s+)?(?:security\s+)?findings?|(?:stratex\s+)?positions?)\b)|"
+        r"recommend|compare|best|should|why|how to|what if)\b", clean, re.I
+    ):
+        return None
+
+    operations = []
+    for peer in peers:
+        candidates = [
+            cap for cap in _CAPABILITIES if cap.peer == peer
+            and not cap.cortex_history
+            and cap.include_latest == (
+                peer == "vyralx" and legacy.get("vyralx_latest") is True
+            )
+        ]
+        if len(candidates) != 1:
+            return None
+        cap = candidates[0]
+        args = {}
+        if cap.query_required:
+            # The older reader's deployment-runbook default is not an
+            # explicit owner search. Never substitute it on a timeout.
+            if not re.search(r"\b(?:search|query|recall from)\s+memora\s+(?:for|about)\s+[^;!?]+", request, re.I):
+                return None
+            query = legacy.get("query")
+            if not readers._valid_memory_query(query):
+                return None
+            args["query"] = query
+        # Do not substitute a registry list for a historical scope, or
+        # a wallet count for equity/profit/every-venue evidence.
+        if peer == "cortex" and re.search(
+            r"\b(?:historical|incidents?|events?|uptime|errors?|cognitive[- ]loop)\b", clean, re.I
+        ):
+            return None
+        if peer == "stratex" and re.search(
+            r"\b(?:profit|pnl|equity|available balance|all venues|all accounts|live)\b", clean, re.I
+        ):
+            return None
+        # Current model activity is not evidenced by the catalogue.
+        # The normal typed reader can report the unknown activity status,
+        # but no claim about provider execution is added by this fallback.
+        operations.append({"capability_id": cap.capability_id, "arguments": args})
+    proposed = {"operations": operations}
+    try:
+        validate_read_plan(proposed)
+    except InvalidReadPlan:
+        return None
+    return proposed
+
+
+def validated_explicit_direct_plan(request: str) -> dict[str, Any] | None:
+    """Resolve a single clearly scoped existing read without a model.
+
+    Unlike the outage fallback, direct resolution requires a standalone
+    leading read-only declaration, one affirmative request and a registered
+    concrete evidence scope. Everything else stays on semantic planning.
+    No request text, URL or tool call is used as an execution target.
+    """
+    if not isinstance(request, str):
+        return None
+    marker = re.match(r"^\s*read[- ]only\s*[:.,]\s*", request, re.I)
+    if not marker:
+        return None
+    proposed = validated_explicit_fallback(request)
+    if not proposed:
+        return None
+    operations = validate_read_plan(proposed)
+    if len(operations) != 1:
+        return None
+    operation = operations[0]
+    if not operation.capability.direct_scope:
+        return None
+    clauses = [part.strip() for part in re.split(
+        r"[.!?;]+|\b(?:but|then|also)\b", request[marker.end():], flags=re.I
+    ) if part.strip()]
+    positive = [part for part in clauses if not re.match(
+        r"^(?:do not|don't|never|without)\b", part, re.I
+    )]
+    if len(positive) != 1:
+        return None
+    scope_text = positive[0]
+    # A second requested action/read joined into the affirmative clause
+    # needs interpretation, even when it names only one specialist.
+    if re.search(
+        r"\b(?:and|or)\s+(?:please\s+)?(?:show|tell|list|give|read|get|check|"
+        r"search|recall|report|retrieve|count|ask|find|explain|describe)\b",
+        scope_text, re.I,
+    ):
+        return None
+    if re.search(r"\b(?:close|resolve|dismiss|reject|mark|archive|remove)\b", scope_text, re.I):
+        return None
+    if not all(re.search(group, scope_text, re.I)
+               for group in operation.capability.direct_scope):
+        return None
+    return proposed
+
+
+def validated_signed_voice_plan(request: str) -> dict[str, Any] | None:
+    """Resolve clear spoken read scope with trusted *transport* read-only intent.
+
+    The exact signed utterance stays unchanged for authority and model input.
+    The synthetic marker is local classifier context, not a user claim.
+    """
+    if not isinstance(request, str) or not 1 <= len(request) <= 6000:
+        return None
+    marked = request if re.match(r"^\s*read[- ]only\s*[:.,]\s*", request, re.I) else "Read-only: " + request
+    direct = validated_explicit_direct_plan(marked)
+    if direct is not None:
+        return direct
+    # A single unqualified current balance question can receive only the
+    # stored aggregate, with its mandatory evidence caveats. Do not substitute
+    # it for an explicit attested demo, available balance, live or scoped wallet.
+    fallback = validated_explicit_fallback(marked)
+    if fallback != {"operations": [{"capability_id":"stratex.demo_snapshot","arguments":{}}]}:
+        return None
+    clean = readers._read_only_clauses(request)
+    clean = re.sub(r"^\s*read[- ]only\s*[:.,]\s*", "", clean, flags=re.I)
+    clauses = [x.strip() for x in re.split(r"[.!?;]+|\b(?:but|then|also)\b", clean, flags=re.I) if x.strip()]
+    if (len(clauses) != 1 or not re.search(r"\bstratex\b", clean, re.I)
+            or not re.search(r"\bbalance\b", clean, re.I)
+            or re.search(r"\b(?:demo|paper|live|real|wallet|available|usdt|usd|inr|equity|profit|pnl|venue|account|position|positions|history|historical|previous|yesterday|all|another)\b", clean, re.I)
+            or re.search(r"\b(?:and|or)\b", clean, re.I)
+            or not re.match(r"^\s*(?:(?:hey\s+)?friday[, ]+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:what(?:['’]s|\s+is)|tell|show|give|get|check|read|report)\b", clean, re.I)):
+        return None
+    return {"operations":[{"capability_id":_VOICE_AGGREGATE.capability_id,"arguments":{}}]}
+
+
+def _receipt_evidence(cap: ReadCapability, meta: dict[str, Any]) -> tuple[bool, bool]:
+    """A confirmed observation requires actual successful, registered GETs.
+
+    HTTP success is necessary, not sufficient: the specialist reader must
+    separately verify the response body. Partial evidence needs at least one
+    successful known read, never an unrelated or mutating receipt.
+    """
+    if cap == _VOICE_AGGREGATE:
+        from friday.api.stratex_aggregate_receipt import verify_cached_stratex_aggregate_witness
+        verified = (meta.get("source_receipt_verified") is True
+                    and meta.get("method") == "LOCAL_READ"
+                    and meta.get("request_attempted") is False
+                    and meta.get("http_receipts") == []
+                    and meta.get("read_endpoints") == ["stratex.sealed_receipt_slot"]
+                    and verify_cached_stratex_aggregate_witness(meta.get("_sealed_receipt_witness")))
+        return verified, verified
+    expected = {"/v1/friday/health_summary" if cap.cortex_history else readers._ENDPOINTS[cap.peer]}
+    if cap.peer == "vyralx":
+        expected.add("/api/analytics/channel-current")
+        if cap.include_latest:
+            expected.add("/api/analytics/publish-ledger")
+    receipts = meta.get("http_receipts")
+    if meta.get("request_attempted") is not True or not isinstance(receipts, list) or not receipts:
+        return False, False
+    declared = meta.get("read_endpoints")
+    if not isinstance(declared, list) or any(not isinstance(x, str) for x in declared) or set(declared) != expected or len(declared) != len(expected):
+        return False, False
+    seen, successful = set(), set()
+    for receipt in receipts:
+        if not isinstance(receipt, dict) or receipt.get("method") != "GET":
+            return False, False
+        endpoint, status = receipt.get("endpoint"), receipt.get("http_status")
+        if not isinstance(endpoint, str) or endpoint not in expected or endpoint in seen:
+            return False, False
+        if status is not None and (type(status) is not int or not 100 <= status <= 599):
+            return False, False
+        seen.add(endpoint)
+        if status == 200:
+            successful.add(endpoint)
+    return successful == expected and seen == expected, bool(successful)
+
+
+def _rejected() -> dict[str, Any]:
+    return {
+        "reply": "The proposed read plan is not authorized or invalid. No specialist task was dispatched.",
+        "metadata": {"success": False, "read_only": True, "plan_validated": False,
+                     "agent_results": {}, "automatic_retry": False},
+    }
+
+
+async def execute_discovered_read_plan(
+    fleet: Any, proposed_plan: Any, *, owner_read_authorized: bool, allow_voice_aggregate: bool = False,
+) -> dict[str, Any]:
+    """Execute typed existing-result reads, not a model-selected action.
+
+    The caller supplies authorization from its trusted owner-session policy;
+    this value is never taken from the model proposal. Any invalid operation
+    rejects the entire plan. No generic task dispatch or provider is invoked.
+    """
+    if owner_read_authorized is not True:
+        return _rejected()
+    try:
+        operations = validate_read_plan(proposed_plan, allow_voice_aggregate=allow_voice_aggregate)
+    except InvalidReadPlan:
+        return _rejected()
+
+    async def run(op: ReadOperation):
+        cap = op.capability
+        try:
+            return await readers.reply_single_read(
+                fleet, cap.peer, True, query=op.query, include_latest=cap.include_latest,
+                **({"cortex_history": True} if cap.cortex_history else {}),
+                **({"stratex_stored_aggregate": True} if cap == _VOICE_AGGREGATE else {}),
+            )
+        except Exception:
+            # One unavailable specialist must not fabricate or erase another.
+            return {"reply": "Stored result unavailable. No new task was dispatched.",
+                    "metadata": {"success": False, "specialist_result_confirmed": False}}
+
+    caps = {op.capability.capability_id: op.capability for op in operations}
+    tasks = {op.capability.capability_id: asyncio.create_task(run(op)) for op in operations}
+    try:
+        done, _ = await asyncio.wait(tasks.values(), timeout=25)
+        results = {}
+        lines = []
+        for ident, task in tasks.items():
+            if task in done and not task.cancelled():
+                result = task.result()
+            else:
+                result = {"reply": "Read deadline exceeded. No new task was dispatched.", "metadata": {}}
+            if not isinstance(result, dict) or not isinstance(result.get("metadata"), dict) or not isinstance(result.get("reply"), str):
+                result = {"reply": "Stored result unavailable: malformed reader result. No new task was dispatched.", "metadata": {}}
+            meta = result["metadata"]
+            complete_receipts, any_receipt = _receipt_evidence(caps[ident], meta)
+            claimed = meta.get("success") is True and meta.get("specialist_result_confirmed") is True
+            partial = meta.get("partial_evidence") is True
+            confirmed = claimed and complete_receipts
+            partial = partial and any_receipt and not confirmed
+            if (meta.get("success") is True or meta.get("specialist_result_confirmed") is True or meta.get("partial_evidence") is True) and not (confirmed or partial):
+                result = {**result, "reply": ("Stored result unavailable: required sealed receipt provenance not verified. No new task was dispatched."
+                                               if caps[ident] == _VOICE_AGGREGATE else
+                                               "Stored result unavailable: required GET provenance not verified. No new task was dispatched.")}
+            results[ident] = {
+                "confirmed": confirmed,
+                "partial_evidence": partial,
+                "http_receipts": meta.get("http_receipts", []),
+                "read_endpoints": meta.get("read_endpoints", []),
+                "request_attempted": meta.get("request_attempted") is True,
+                **({"method": "LOCAL_READ", "source_receipt_verified": confirmed} if caps[ident] == _VOICE_AGGREGATE else {}),
+                "automatic_retry": False,
+            }
+            lines.append(f"**{ident}**: {result['reply']}")
+        count = sum(item["confirmed"] for item in results.values())
+        return {
+            "reply": "\n".join(lines),
+            "metadata": {"success": count == len(operations), "read_only": True,
+                         "plan_validated": True, "agent_results": results,
+                         "confirmed_read_count": count,
+                         "partial_success": 0 < count < len(operations),
+                         "automatic_retry": False},
+        }
+    finally:
+        pending = [task for task in tasks.values() if not task.done()]
+        for task in pending:
+            task.cancel()
+        # Existing HTTP read operations are cancellation-cooperative; consume
+        # task exceptions without allowing an unfinished read to become a new task.
+        if pending:
+            from friday.api.chat_budget import observe_background
+            for task in pending:
+                observe_background(task)

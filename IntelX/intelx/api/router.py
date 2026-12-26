@@ -32,6 +32,7 @@ from intelx.db.models import ApiKey
 
 from routers.real_osint_routes import router as real_osint_router
 from intelx.api.real_threat_router import real_threat_router
+from intelx.api.latest_research import router as latest_research_router
 root_api_router = APIRouter()
 logger = logging.getLogger("intelx.api.router")
 
@@ -56,6 +57,7 @@ root_api_router.include_router(campaign_predictor_router)
 root_api_router.include_router(real_osint_router)
 # TASK-REL-017: mount the real threat-intel engines (was never mounted).
 root_api_router.include_router(real_threat_router)
+root_api_router.include_router(latest_research_router)
 
 
 

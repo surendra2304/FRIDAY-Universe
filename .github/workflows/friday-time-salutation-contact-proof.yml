@@ -1,0 +1,116 @@
+name: FRIDAY text contact recovery and API-only release proof
+on:
+  push:
+    branches: [dot/friday-time-salutation-contact-recovery-20261225]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  native-api-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify exact deployed API base and no voice source change
+        if: github.event_name == 'push' || github.head_ref == 'dot/friday-time-salutation-contact-recovery-20261225'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e"
+          test "$(git diff --name-only 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e HEAD | sort)" = "$(printf '%s\n' '.github/workflows/friday-time-salutation-contact-proof.yml' 'FRIDAY/src/friday/persona/contact.py' 'FRIDAY/tests/test_contact_ingress.py' | sort)"
+          test "$(git hash-object FRIDAY/src/friday/persona/contact.py)" = "6cbb45dad50ec58a9b1873b8be2b7a63d1e4f6d6"
+          test "$(git hash-object FRIDAY/tests/test_contact_ingress.py)" = "2eb964b738e2937a971a168792be053498d69812"
+          test "$(git rev-parse 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e:FRIDAY/ui)" = "$(git rev-parse HEAD:FRIDAY/ui)"
+          echo "cec29fce846145e6e6be7ff6474bff365b7b4d135dfc1325b78a11882790a922  FRIDAY/src/friday/api/server.py" | sha256sum -c -
+      - name: Install native tests and verify exact deployed classifier fixture
+        working-directory: FRIDAY
+        run: |
+          set -euo pipefail
+          git show 5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e:FRIDAY/src/friday/persona/contact.py > "$RUNNER_TEMP/deployed_contact_fixture.py"
+          test "$(git hash-object "$RUNNER_TEMP/deployed_contact_fixture.py")" = "a78eab03ad41f354debc6595d4a2b223e2fc1515"
+          python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Actual mounted API normal adverse and deadline proof, isolated network
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}/FRIDAY/src:${{ github.workspace }}/FRIDAY/apps/core/src:${{ github.workspace }}
+          FRIDAY_ENV: testing
+          FRIDAY_LLM_PROVIDER: mock
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_EMBEDDING_PROVIDER: none
+          FRIDAY_AUTONOMOUS_MODE: "false"
+          FRIDAY_FULL_ACCESS_MODE: "false"
+          FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED: "0"
+          FRIDAY_DEPLOYED_CONTACT_FIXTURE: ${{ runner.temp }}/deployed_contact_fixture.py
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH" FRIDAY_ENV=testing FRIDAY_LLM_PROVIDER=mock FRIDAY_INTENT_CLASSIFIER=off FRIDAY_MEMORY_BACKEND=sqlite FRIDAY_EMBEDDING_PROVIDER=none FRIDAY_AUTONOMOUS_MODE=false FRIDAY_FULL_ACCESS_MODE=false FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED=0 FRIDAY_DEPLOYED_CONTACT_FIXTURE="$FRIDAY_DEPLOYED_CONTACT_FIXTURE" python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_owner_voice_session.py tests/test_voice_browser_issuance.py tests/test_owner_read_session.py tests/test_semantic_specialist_ingress.py tests/test_futuris_owner_read_identity.py tests/test_contact_ingress.py tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_sources_are_actual_stored_references tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_intelx_unverified_span_not_presented_as_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_completed_and_resolution_evidence tests/test_live_owner_specialist_reads.py::TestSpecialistRead::test_futuris_inconsistent_forecast_is_unavailable tests/test_memora_interaction_partial_receipts.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH" FRIDAY_ENV=testing FRIDAY_LLM_PROVIDER=mock FRIDAY_INTENT_CLASSIFIER=off FRIDAY_MEMORY_BACKEND=sqlite FRIDAY_EMBEDDING_PROVIDER=none FRIDAY_AUTONOMOUS_MODE=false FRIDAY_FULL_ACCESS_MODE=false FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED=0 python -m pytest --noconftest -q -rA --disable-socket --allow-unix-socket tests/test_specialist_read_contracts.py tests/test_specialist_semantic_planner.py
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH" FRIDAY_ENV=testing FRIDAY_LLM_PROVIDER=mock FRIDAY_INTENT_CLASSIFIER=off FRIDAY_MEMORY_BACKEND=sqlite FRIDAY_EMBEDDING_PROVIDER=none FRIDAY_AUTONOMOUS_MODE=false FRIDAY_FULL_ACCESS_MODE=false FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED=0 python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_memora_hardening.py tests/test_mem029_production_callers.py -k interaction
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH" FRIDAY_ENV=testing FRIDAY_LLM_PROVIDER=mock FRIDAY_INTENT_CLASSIFIER=off FRIDAY_MEMORY_BACKEND=sqlite FRIDAY_EMBEDDING_PROVIDER=none FRIDAY_AUTONOMOUS_MODE=false FRIDAY_FULL_ACCESS_MODE=false FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED=0 python -m pytest -q -rA --disable-socket --allow-unix-socket tests/test_obs003_health_honesty.py tests/test_friday_health_contract.py tests/test_tier1_resilience_and_contracts.py tests/test_container_compatibility.py -k 'mesh or health'
+      - name: Seal API-only source candidate and exact preimage; never include voice
+        if: github.event_name == 'push' || github.head_ref == 'dot/friday-time-salutation-contact-recovery-20261225'
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,subprocess,zipfile
+          from pathlib import Path
+          root="FRIDAY/src/friday/"
+          prior="5fc2e26a2349240c33b2cb38c0bc2eda82e3df9e"
+          candidate=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          out=Path(os.environ["RUNNER_TEMP"])/"friday-contact-api-review"
+          out.mkdir(exist_ok=False)
+          def h(data):return hashlib.sha256(data).hexdigest()
+          def source(revision):
+              result={}
+              for row in subprocess.check_output(["git","ls-tree","-r",revision,root],text=True).splitlines():
+                  head,path=row.split("\t",1)
+                  mode,kind,blob=head.split()
+                  assert path.startswith(root) and kind=="blob" and mode in {"100644","100755"}
+                  name=path[len(root):]
+                  assert not name.startswith("/") and all(x not in {"",".",".."} for x in name.split("/"))
+                  if name.startswith("voice/"):
+                      continue
+                  data=subprocess.check_output(["git","cat-file","blob",blob])
+                  assert hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()==blob
+                  assert name not in result
+                  result[name]=(data,mode,blob)
+              return result
+          def pack(name, revision, rows):
+              path=out/name
+              receipt={}
+              with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as z:
+                  for member,(data,mode,blob) in sorted(rows.items()):
+                      info=zipfile.ZipInfo(member,date_time=(1980,1,1,0,0,0))
+                      info.compress_type=zipfile.ZIP_DEFLATED
+                      info.external_attr=int(mode,8)<<16
+                      z.writestr(info,data)
+                      receipt[member]={"sha256":h(data),"git_blob_sha1":blob,"bytes":len(data),"mode":mode}
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None and set(z.namelist())==set(rows) and len(z.namelist())==len(rows)
+                  for member in rows:
+                      assert h(z.read(member))==receipt[member]["sha256"]
+              return {"archive":name,"archive_sha256":h(path.read_bytes()),"revision":revision,"files":receipt}
+          before,after=source(prior),source(candidate)
+          assert set(before)==set(after)
+          changed={x for x in before if before[x]!=after[x]}
+          assert changed=={"persona/contact.py"}
+          assert all(not x.startswith("voice/") for x in after)
+          result={"schema":"friday-api-nonvoice-contact-review/v1","candidate":pack("api-nonvoice-candidate.zip",candidate,after),"rollback":pack("api-nonvoice-rollback.zip",prior,before),"contact_patch":pack("contact-candidate.zip",candidate,{p:after[p] for p in changed}),"contact_preimage":pack("contact-rollback.zip",prior,{p:before[p] for p in changed}),"changed_paths":sorted(changed),"voice_ui_untouched":True,"production_verified":False,"install_constraint":"Deploy only contact.py after verifying exact active preimage and preserving voice and UI, never extract entire archives over running worker."}
+          (out/"release-plan.json").write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
+          PY
+          sha256sum "$RUNNER_TEMP/friday-contact-api-review/"*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' || github.head_ref == 'dot/friday-time-salutation-contact-recovery-20261225'
+        with:
+          name: friday-api-time-salutation-contact-review
+          path: ${{ runner.temp }}/friday-contact-api-review/
+          if-no-files-found: error
+          retention-days: 7

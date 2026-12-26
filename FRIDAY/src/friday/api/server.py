@@ -22,6 +22,8 @@ import re
 import subprocess
 import sys
 import time
+import threading
+from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -58,6 +60,7 @@ from friday.devices.app_launcher import launch_desktop_app
 from friday.ecosystem.fleet_client import fleet_client, CANONICAL_INTERNAL_MESH_URLS
 from friday.memory.event_consumer import MemoraEventConsumer
 from friday.memory.memora_client import memora_client
+from friday.api.browser_vision import create_browser_vision_router
 from friday.api.companion_ws import companion_multiplexer
 from friday.api.activity_stream import register as register_activity_client, unregister as unregister_activity_client
 from friday.remote.laptop_bridge import (
@@ -704,6 +707,12 @@ async def lifespan(_: FastAPI):
             logger.warning("Background tasks cancellation timed out after 5.0 seconds")
         except Exception as e:
             logger.debug(f"Exception during background task cancellation: {e}")
+        # The coalesced proposal/review pass may have been queued manually;
+        # cancelling the scheduled driver alone would leave its task running.
+        try:
+            await asyncio.wait_for(repair_loop.cancel_active_pass(), timeout=5.0)
+        except asyncio.TimeoutError:
+            logger.warning("Repair review pass cancellation timed out")
         telegram_gateway.stop()
         whatsapp_gateway.stop()
 
@@ -847,7 +856,17 @@ async def _dashboard_cache_headers(request: Request, call_next):
             latency_ms=(time.perf_counter() - started_at) * 1000.0,
             error=response.status_code >= 500,
         )
-    if "/_next/static/" in path:
+    if (path in {"/api/v1/conversation/history", "/api/v1/conversation/export", "/api/v1/conversation/entry", "/api/agents/live",
+                "/api/autonomous/emergency-halt", "/api/autonomous/history",
+                "/api/tasks/timeline", "/api/memory/browser", "/api/owner/preferences",
+                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/"))
+            or (path in {"/api/chat", "/api/command"} and request.method == "POST")):
+        # The global HTTP exception renderer intentionally reconstructs error
+        # responses. Apply private cache policy to every outcome here, including
+        # authentication failures and validation errors.
+        for name, value in _PRIVATE_HISTORY_HEADERS.items():
+            response.headers[name] = value
+    elif "/_next/static/" in path:
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path.endswith(".txt"):
         # Next.js RSC payload files (index.txt, __next.*.txt) pair with the
@@ -920,6 +939,39 @@ def _control_secret_is_usable(secret: str) -> bool:
         "change-me",
         "your_api_key",
     }
+
+
+_PRIVATE_HISTORY_HEADERS = {
+    "Cache-Control": "no-store, private, max-age=0",
+    "Pragma": "no-cache",
+    "Vary": "X-FRIDAY-API-Key, Authorization, Origin",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+async def _require_private_history_access(request: Request, response: Response) -> None:
+    """Require the explicit owner key for private owner surfaces.
+
+    Legacy control tokens may have been minted keylessly on loopback. They
+    cannot establish owner authentication for these endpoints, including
+    behind a reverse proxy. Existing chat/control behavior is unchanged.
+    """
+    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
+        raise HTTPException(status_code=403, detail="Origin not permitted.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    expected = _control_secret()
+    if not _control_secret_is_usable(expected):
+        raise HTTPException(status_code=503, detail="Private owner data is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Owner key required for private data.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    for name, value in _PRIVATE_HISTORY_HEADERS.items():
+        response.headers[name] = value
 
 
 def _mint_control_token(secret: str) -> tuple[str, int]:
@@ -1295,17 +1347,27 @@ async def control_session(request: Request) -> JSONResponse:
     except ValueError:
         pass
     remotely_exposed = bool(os.getenv("RENDER") or client_is_remote)
-    if remotely_exposed:
-        provided = request.headers.get("x-friday-api-key", "")
-        authorization = request.headers.get("authorization", "")
-        if not provided and authorization.lower().startswith("bearer "):
-            provided = authorization[7:].strip()
-        if not provided or not hmac.compare_digest(provided, secret):
-            raise HTTPException(
-                status_code=401,
-                detail="Owner key required: present FRIDAY_API_KEY as x-friday-api-key to mint a control session.",
-            )
+    provided = request.headers.get("x-friday-api-key", "")
+    authorization = request.headers.get("authorization", "")
+    if not provided and authorization.lower().startswith("bearer "):
+        provided = authorization[7:].strip()
+    explicit_owner = bool(provided) and hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
+    if remotely_exposed and not explicit_owner:
+        raise HTTPException(
+            status_code=401,
+            detail="Owner key required: present FRIDAY_API_KEY as x-friday-api-key to mint a control session.",
+        )
     token, expires = _mint_control_token(secret)
+    # The ordinary loopback mint is retained, but it cannot mint the dedicated
+    # owner-evidence capability without verified explicit owner credentials.
+    owner_read = {}
+    if explicit_owner:
+        from friday.api.owner_read_session import mint_owner_read_token
+        evidence_token, evidence_expires = mint_owner_read_token(secret, token, expires)
+        owner_read = {
+            "owner_read_token": evidence_token,
+            "owner_read_expires_at": datetime.fromtimestamp(evidence_expires, tz=timezone.utc).isoformat(),
+        }
     response = JSONResponse(
         {
             "status": "ok",
@@ -1313,6 +1375,7 @@ async def control_session(request: Request) -> JSONResponse:
             "expires_at": datetime.fromtimestamp(expires, tz=timezone.utc).isoformat(),
             "ttl_seconds": _CONTROL_TOKEN_TTL_SECONDS,
             "header": "X-FRIDAY-Control-Token",
+            **owner_read,
         }
     )
     response.headers["Cache-Control"] = "no-store, max-age=0"
@@ -1389,7 +1452,9 @@ def _probe_memory_database() -> tuple[str, str, str | None]:
 
         from friday.core.oracle import get_engine
 
-        engine = get_engine(dsn)
+        # A health poll must not bootstrap tables or wait on its own DDL.
+        # SELECT DUAL proves connectivity only, not schema completeness.
+        engine = get_engine(dsn, create_schema=False)
         with engine.connect() as conn:
             conn.execute(text("SELECT 1 FROM DUAL"))
         return "connected", backend, None
@@ -1416,25 +1481,99 @@ def _probe_disk() -> tuple[float | None, str, bool]:
 
 
 def _peers_mesh_state() -> str:
-    """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
+    """Report configured vs observed peer connectivity without probing live peers.
 
-    "connected" is earned only by evidence: at least one mesh outcome in a
-    COMPLETED/SUCCESS state recorded by this process (the live mesh reported
-    CONFIGURED-BUT-UNVERIFIED with zero observed peer responses while /health
-    claimed "connected" unconditionally). A configured mesh with no observed
-    peer outcome reports "configured_unverified"; a mesh that cannot even be
-    inspected reports "unavailable". Never a hardcoded claim.
+    Only a recorded verified COMPLETED receipt from the real HTTP transport
+    earns "connected". This is historical in-process evidence of at least one
+    peer response, not a claim that every peer is healthy now. A configured
+    mesh with no such proof is "configured_unverified".
     """
     try:
         mesh_status = get_mesh().status()
+        peers = mesh_status.get("peers") or []
+        configured = any(
+            isinstance(peer, dict)
+            and isinstance(peer.get("base_url"), str)
+            and bool(peer["base_url"].strip())
+            for peer in peers
+        )
+        if not configured or not mesh_status.get("transport"):
+            return "unavailable"
+        counts = mesh_status.get("state_counts") or {}
+        completed = counts.get("COMPLETED", 0) if isinstance(counts, dict) else 0
+        if (
+            mesh_status["transport"] == "HttpTransport"
+            and isinstance(completed, int)
+            and not isinstance(completed, bool)
+            and completed > 0
+        ):
+            return "connected"
+        return "configured_unverified"
     except Exception:
         return "unavailable"
-    peers = mesh_status.get("peers") or []
-    if not peers:
-        return "unavailable"
-    if not mesh_status.get("transport"):
-        return "unavailable"
-    return "config_verified"
+
+
+# Health checks may block in a DB driver, import, filesystem, or local mesh
+# lock. Never run them on the event loop, and never create a new queued worker
+# for every poll after a timed-out request. A single *daemon* worker per fixed
+# probe is shared by concurrent /health and /ready calls. No previous verdict
+# is cached: once the worker completes, the next request starts a fresh probe.
+_HEALTH_PROBE_TIMEOUT_SECONDS = 2.0
+_HEALTH_PROBE_LOCK = threading.Lock()
+_HEALTH_PROBE_WORKERS: dict[str, Future] = {}
+
+
+async def _bounded_health_probe(name: str, check, unavailable):
+    with _HEALTH_PROBE_LOCK:
+        future = _HEALTH_PROBE_WORKERS.get(name)
+        if future is None or future.done():
+            future = Future()
+            _HEALTH_PROBE_WORKERS[name] = future
+
+            def run_probe(target=future, operation=check):
+                try:
+                    target.set_result((True, operation()))
+                except BaseException as exc:
+                    # Never return driver strings, DSNs or credentials.
+                    target.set_result((False, type(exc).__name__))
+
+            try:
+                threading.Thread(target=run_probe, name=f"friday-health-{name}", daemon=True).start()
+            except Exception as exc:
+                future.set_result((False, type(exc).__name__))
+
+    # Poll the shared concurrent future rather than registering a new callback
+    # per request: a permanently hung driver must not accumulate abandoned
+    # asyncio futures. The caller's cancellation never cancels the worker.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _HEALTH_PROBE_TIMEOUT_SECONDS
+    while not future.done():
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return unavailable("HealthProbeTimeout")
+        await asyncio.sleep(min(0.025, remaining))
+    ok, result = future.result()
+    return result if ok else unavailable(result)
+
+
+async def _bounded_database_probe():
+    return await _bounded_health_probe(
+        "database", _probe_memory_database,
+        lambda reason: ("unavailable", "unverified", reason),
+    )
+
+
+async def _bounded_disk_probe():
+    return await _bounded_health_probe(
+        "disk", _probe_disk, lambda reason: (None, f"unknown: {reason}", False),
+    )
+
+
+async def _bounded_environment_probe():
+    return await _bounded_health_probe(
+        "environment", lambda: validate_runtime_environment(fail_fast=False),
+        lambda reason: {"valid": False, "issues": [reason]},
+    )
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -1452,16 +1591,35 @@ async def health_check() -> JSONResponse:
     (200 iff ok, else 503). Existing fields (overall, checks, peers_mesh,
     service, agent, version) are kept unchanged.
     """
-    rep = build_health_report(["friday", "friday_deep"])
-    data = rep.as_dict()
+    rep, db_probe, mesh_state, disk_probe, env_rep = await asyncio.gather(
+        _bounded_health_probe(
+            "imports", lambda: build_health_report(["friday", "friday_deep"]),
+            lambda reason: reason,
+        ),
+        _bounded_database_probe(),
+        _bounded_health_probe("mesh", _peers_mesh_state, lambda _: "unavailable"),
+        _bounded_disk_probe(),
+        _bounded_environment_probe(),
+    )
+    if isinstance(rep, str):
+        # A timed-out import probe is not evidence of a healthy process.
+        data = {
+            "overall": "failed",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "checks": [{"name": "import_probe", "state": "failed", "details": rep}],
+        }
+    else:
+        data = rep.as_dict()
     # TASK-OBS-003: `status` must be the report's own computed verdict. This
     # handler previously overwrote it with the constant "healthy", so a
     # degraded import check still surfaced as healthy to every consumer that
     # reads `status` (including FRIDAY's own fleet classifier vocabulary).
     # REL-067: the contract vocabulary is ok/degraded/unavailable, derived
     # from the capabilities below — never the report's "healthy" string.
-    failed_checks = [c.name for c in rep.checks if c.state is not Health.HEALTHY]
-    if rep.overall is Health.HEALTHY:
+    failed_checks = [] if isinstance(rep, str) else [c.name for c in rep.checks if c.state is not Health.HEALTHY]
+    if isinstance(rep, str):
+        orchestration = _capability_entry("unavailable", "import probe did not complete", rep)
+    elif rep.overall is Health.HEALTHY:
         orchestration = _capability_entry(
             "ok", "import checks ok: friday, friday_deep"
         )
@@ -1478,12 +1636,13 @@ async def health_check() -> JSONResponse:
             "IMPORT_CHECK_FAILED",
         )
 
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_status, db_backend, db_error = db_probe
     db_evidence = (
         "Oracle SELECT 1 FROM DUAL"
         if db_backend == "oracle"
         else "SQLite SELECT 1"
         if db_backend == "sqlite"
+        else "database probe did not establish backend" if db_backend == "unverified"
         else "no Oracle DSN configured"
     )
     if db_status in ("connected", "healthy"):
@@ -1497,30 +1656,35 @@ async def health_check() -> JSONResponse:
             "unavailable", db_evidence, "DATABASE_UNCONFIGURED"
         )
     else:
+        detail = "DATABASE_PROBE_TIMEOUT" if db_error == "HealthProbeTimeout" else "DATABASE_UNREACHABLE"
         memory_backend = _capability_entry(
             "unavailable",
             f"{db_evidence} failed ({db_error})",
-            "DATABASE_UNREACHABLE",
+            detail,
         )
         database = _capability_entry(
             "unavailable",
             f"{db_evidence} failed ({db_error})",
-            "DATABASE_UNREACHABLE",
+            detail,
         )
 
-    mesh_state = _peers_mesh_state()
-    if mesh_state == "config_verified":
+    if mesh_state == "connected":
         peer_mesh = _capability_entry(
-            "ok", "mesh config verified: URL and peer list readable"
+            "ok", "verified completed peer receipt observed in this process; current fleet reachability not probed"
         )
-    else:  # "unavailable" — the mesh cannot even be inspected.
+    elif mesh_state == "configured_unverified":
+        peer_mesh = _capability_entry(
+            "unknown", "peer URL configured; no verified live completion observed in this process",
+            "CONFIG_UNVERIFIED",
+        )
+    else:  # "unavailable" — no usable peer configuration or status.
         peer_mesh = _capability_entry(
             "unknown",
             "mesh status not inspectable in-process (no URL or peers)",
             "MESH_UNAVAILABLE",
         )
 
-    free_mb, disk_label, disk_low = _probe_disk()
+    free_mb, disk_label, disk_low = disk_probe
     if disk_low:
         disk = _capability_entry(
             "unavailable",
@@ -1531,12 +1695,14 @@ async def health_check() -> JSONResponse:
         disk = _capability_entry("ok", f"{round(free_mb, 1)} MB free")
     else:  # probe exception — "unknown: <ExcType>".
         disk = _capability_entry(
-            "unknown", f"disk probe failed ({disk_label})", "DISK_PROBE_FAILED"
+            "unknown", f"disk probe failed ({disk_label})",
+            "DISK_PROBE_TIMEOUT" if disk_label == "unknown: HealthProbeTimeout" else "DISK_PROBE_FAILED",
         )
 
-    env_rep = validate_runtime_environment(fail_fast=False)
     if env_rep["valid"]:
         environment = _capability_entry("ok", "runtime environment valid")
+    elif env_rep["issues"] == ["HealthProbeTimeout"]:
+        environment = _capability_entry("unavailable", "environment probe timed out", "ENVIRONMENT_PROBE_TIMEOUT")
     else:
         environment = _capability_entry(
             "degraded",
@@ -1620,7 +1786,10 @@ async def readiness_check() -> JSONResponse:
     # recorded separately in database_error for the operator. Never embed
     # the raw exception string here: k8s/compose probes and fleet watchers
     # compare this field literally (tier1 + e2e F7.B2, pinned 2026-11-12).
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_probe, disk_probe, env_rep = await asyncio.gather(
+        _bounded_database_probe(), _bounded_disk_probe(), _bounded_environment_probe(),
+    )
+    db_status, db_backend, db_error = db_probe
     status["database_backend"] = db_backend
     if db_error is not None:
         status["database_error"] = db_error
@@ -1630,15 +1799,14 @@ async def readiness_check() -> JSONResponse:
         status["status"] = "not_ready"
 
     # TASK-REL-067: /ready shares the disk probe with /health (REL-004 §2.5).
-    free_mb, disk_label, disk_low = _probe_disk()
+    free_mb, disk_label, disk_low = disk_probe
     if free_mb is not None:
         status["disk_free_mb"] = round(free_mb, 1)
     status["disk"] = disk_label
-    if disk_low:
+    if disk_low or disk_label == "unknown: HealthProbeTimeout":
         status["ready"] = False
         status["status"] = "not_ready"
 
-    env_rep = validate_runtime_environment(fail_fast=False)
     if not env_rep["valid"]:
         status["ready"] = False
         status["status"] = "not_ready"
@@ -1784,7 +1952,7 @@ async def get_system_telemetry() -> dict[str, Any]:
 from friday.core.task_manager import task_manager
 
 
-@app.get("/api/tasks/timeline")
+@app.get("/api/tasks/timeline", dependencies=[Depends(_require_private_history_access)])
 async def get_tasks_timeline(
     limit: int = 50,
     _: None = Depends(_require_origin_gate),
@@ -1954,6 +2122,19 @@ async def livekit_token(
     fall back to an explicit AgentDispatchService call; both paths
     degrade to the legacy bare token if anything is unavailable.
     """
+    # Legacy anonymous per-call tokens remain available; only explicit owner
+    # authentication or the dedicated issuance endpoint may create private rooms.
+    owner_verified = False
+    try:
+        await _require_private_history_access(request, Response())
+        owner_verified = True
+    except HTTPException:
+        pass
+    return await _mint_livekit_room(room, identity, owner_verified=owner_verified)
+
+
+async def _mint_livekit_room(room: str, identity: str, *, owner_verified: bool,
+                             require_owner: bool = False):
     room = room.strip()
     identity = identity.strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", room):
@@ -1961,10 +2142,27 @@ async def livekit_token(
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", identity):
         raise HTTPException(status_code=400, detail="Invalid LiveKit identity")
 
+    from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied, usable_voice_signing_key
+    voice_key = _voice_owner_signing_key()
+    owner_session = None
+    if owner_verified and usable_voice_signing_key(voice_key):
+        try:
+            owner_session = voice_owner_sessions.issue(voice_key, owner_key_verified=True)
+        except VoiceOwnerDenied:
+            raise HTTPException(status_code=503, detail="Owner voice session unavailable") from None
+        room, identity = owner_session["room"], owner_session["identity"]
+    elif require_owner:
+        raise HTTPException(503, detail="Private voice binding is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    elif voice_owner_sessions.is_private_room(room):
+        raise HTTPException(status_code=403, detail="Private voice room requires owner authentication")
+
     api_key = os.getenv("LIVEKIT_API_KEY", "").strip()
     api_secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
     livekit_url = os.getenv("LIVEKIT_URL", "").strip()
     if not api_key or not api_secret or not livekit_url:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
         raise HTTPException(
             status_code=503,
             detail="LiveKit is not configured on this FRIDAY instance",
@@ -1973,19 +2171,32 @@ async def livekit_token(
     try:
         from livekit import api
     except ImportError as exc:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
         logger.error("LiveKit token service is unavailable: %s", exc)
         raise HTTPException(status_code=503, detail="LiveKit server SDK is unavailable") from exc
 
     # Must match WorkerOptions(agent_name=...) in src/friday/voice/livekit_worker.py.
     voice_agent_name = os.getenv("FRIDAY_VOICE_AGENT_NAME", "friday").strip() or "friday"
 
-    builder = (
-        api.AccessToken(api_key, api_secret)
-        .with_identity(identity)
-        .with_name(identity)
-        .with_ttl(timedelta(minutes=10))
-        .with_grants(api.VideoGrants(room_join=True, room=room))
-    )
+    try:
+        grants = (api.VideoGrants(room_join=True, room=room, can_update_own_metadata=False)
+                  if owner_session else api.VideoGrants(room_join=True, room=room))
+        builder = (
+            api.AccessToken(api_key, api_secret)
+            .with_identity(identity)
+            .with_name(identity)
+            .with_ttl(timedelta(minutes=5 if owner_session else 10))
+            .with_grants(grants)
+        )
+        if owner_session:
+            # Metadata is a signed room binding, not a bearer credential; it
+            # cannot be created or modified by an anonymous participant.
+            builder = builder.with_metadata(owner_session["metadata"])
+    except Exception:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
+        raise HTTPException(status_code=503, detail="LiveKit owner binding unavailable") from None
 
     dispatch_mode = "none"
     try:
@@ -2000,7 +2211,12 @@ async def livekit_token(
     except Exception as exc:
         logger.warning("token room-config dispatch unavailable (%s); trying explicit dispatch", exc)
 
-    token = builder.to_jwt()
+    try:
+        token = builder.to_jwt()
+    except Exception:
+        if owner_session:
+            voice_owner_sessions.revoke(owner_session["session_id"])
+        raise HTTPException(status_code=503, detail="Voice room token unavailable") from None
 
     if dispatch_mode == "none":
         # Fallback: create the dispatch explicitly through the server API.
@@ -2018,13 +2234,95 @@ async def livekit_token(
         except Exception as exc:
             logger.warning("explicit agent dispatch failed for room %s: %s", room, exc)
 
-    return {
+    return JSONResponse(content={
         "server_url": livekit_url,
         "token": token,
         "room": room,
         "identity": identity,
         "agent_dispatch": dispatch_mode,
-    }
+        "owner_binding_status": "issued" if owner_session else "unavailable" if owner_verified else "anonymous",
+        **({"owner_session_id": owner_session["session_id"], "owner_session_expires_at": str(owner_session["expires_at"])}
+           if owner_session else {}),
+    }, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+def _voice_owner_signing_key() -> str:
+    """Dedicated server/worker secret; never reuse or disclose the owner key."""
+    # Default-off at the API too, including the legacy explicit-key token
+    # path and already-issued worker assertions. The worker has its own gate.
+    if os.getenv("FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED") != "1":
+        return ""
+    key = os.getenv("FRIDAY_VOICE_BRIDGE_SIGNING_KEY", "")
+    return key if key and key != _control_secret() else ""
+
+
+@app.post("/api/livekit/owner-issuance")
+async def exchange_owner_voice_issuance(request: Request):
+    """Explicit owner-key exchange for a new, 30-second voice-only control session."""
+    await _require_private_history_access(request, Response())
+    from friday.voice.owner_session import usable_voice_signing_key
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied
+    if (os.getenv("FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED") != "1"
+            or not usable_voice_signing_key(_voice_owner_signing_key())):
+        raise HTTPException(503, detail="Private voice issuance is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    try:
+        issued = voice_issuance.issue(explicit_owner_verified=True)
+    except VoiceIssuanceDenied:
+        raise HTTPException(503, detail="Private voice issuance unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse(issued, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+def _dedicated_voice_browser_credentials(request: Request):
+    from friday.voice.voice_issuance import VOICE_CONTROL_HEADER, VOICE_ISSUE_HEADER
+    if not _origin_allowed(request.headers.get("origin", "").strip(), request):
+        raise HTTPException(403, detail="Origin not permitted.", headers=_PRIVATE_HISTORY_HEADERS)
+    if any(header in request.headers for header in (
+        "x-friday-api-key", "authorization", "x-friday-control-token",
+        "x-friday-owner-read-token",
+    )):
+        raise HTTPException(403, detail="Voice issuance accepts only dedicated credentials.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    return request.headers.get(VOICE_ISSUE_HEADER, ""), request.headers.get(VOICE_CONTROL_HEADER, "")
+
+
+@app.post("/api/livekit/owner-token")
+async def consume_owner_voice_issuance(request: Request):
+    from friday.voice.owner_session import usable_voice_signing_key
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied, VOICE_ISSUE_AUDIENCE
+    ticket, control = _dedicated_voice_browser_credentials(request)
+    if (os.getenv("FRIDAY_OWNER_VOICE_ISSUANCE_ENABLED") != "1"
+            or not usable_voice_signing_key(_voice_owner_signing_key())):
+        raise HTTPException(503, detail="Private voice issuance is unavailable.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    try:
+        voice_issuance.consume(ticket, control, audience=VOICE_ISSUE_AUDIENCE)
+    except VoiceIssuanceDenied:
+        raise HTTPException(401, detail="Voice issuance expired, revoked or invalid.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    # Server chooses the unpredictable room and immutable participant metadata;
+    # no caller-supplied room, identity, role or owner flag crosses this boundary.
+    return await _mint_livekit_room("friday", "owner", owner_verified=True, require_owner=True)
+
+
+@app.delete("/api/livekit/owner-issuance")
+async def revoke_owner_voice_issuance(request: Request):
+    from friday.voice.voice_issuance import voice_issuance, VoiceIssuanceDenied
+    ticket, control = _dedicated_voice_browser_credentials(request)
+    try:
+        voice_issuance.revoke(ticket, control)
+    except VoiceIssuanceDenied:
+        raise HTTPException(401, detail="Voice issuance expired, revoked or invalid.",
+                            headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse({"revoked": True}, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+@app.delete("/api/livekit/owner-session/{session_id}")
+async def revoke_owner_voice_session(session_id: str, request: Request):
+    from friday.voice.owner_session import voice_owner_sessions
+    await _require_private_history_access(request, Response())
+    return JSONResponse(content={"revoked": voice_owner_sessions.revoke(session_id)}, headers=_PRIVATE_HISTORY_HEADERS)
 
 
 @app.get("/api/agents")
@@ -2228,7 +2526,7 @@ async def get_agents_supervision() -> dict[str, Any]:
     }
 
 
-@app.get("/api/memory/browser")
+@app.get("/api/memory/browser", dependencies=[Depends(_require_private_history_access)])
 async def get_memory_browser(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist B12: what-FRIDAY-knows browser — the owner's memory, visible.
 
@@ -2279,7 +2577,7 @@ async def get_memory_browser(_: None = Depends(_require_origin_gate)) -> dict[st
 
 
 @app.get("/api/agents/live")
-async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
+async def get_agents_live(request: Request, _: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist D12: per-agent 'what is each agent doing RIGHT NOW' surface.
 
     Combines the supervision snapshot's peer reachability with the unified
@@ -2292,6 +2590,18 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
     - nothing is ever synthesized: an agent with no records says so
       (``total_records: 0``) and is never dressed up as busy.
     """
+    # Anonymous status retains reachability, counts and lifecycle state but
+    # never exposes owner-entered descriptions or identifiers. Legacy session
+    # tokens are not proof of ownership; they can be minted keylessly.
+    expected = _control_secret()
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    private_details_visible = bool(
+        supplied and _control_secret_is_usable(expected)
+        and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+    )
     records_store = None
     try:
         from friday_core.task_records import get_shared_task_records
@@ -2342,11 +2652,9 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
                 entry["total_records"] = len(records_store.list(agent=agent_id))
             except Exception:
                 pass
-            shared = {
-                "task_id": record.task_id,
-                "description": record.description,
-                "status": record.status,
-            }
+            shared = {"status": record.status}
+            if private_details_visible:
+                shared.update(task_id=record.task_id, description=record.description)
             if record.status in {"submitted", "assigned", "dispatched"}:
                 entry["in_flight"] = {
                     **shared,
@@ -2367,6 +2675,7 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
     return {
         "status": "ok",
         "scope": "reachability_plus_task_ledger",
+        "private_details_visible": private_details_visible,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "ledger_total": ledger_total,
         "in_flight_count": in_flight_count,
@@ -2407,7 +2716,7 @@ async def get_agents_usage(_: None = Depends(_require_origin_gate)) -> dict[str,
     }
 
 
-@app.get("/api/owner/preferences")
+@app.get("/api/owner/preferences", dependencies=[Depends(_require_private_history_access)])
 async def get_owner_preferences(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist D17 (batch 8, ZAI Agent 2): owner preferences dashboard.
 
@@ -2421,7 +2730,7 @@ async def get_owner_preferences(_: None = Depends(_require_origin_gate)) -> dict
     return owner_preferences.get()
 
 
-@app.post("/api/owner/preferences")
+@app.post("/api/owner/preferences", dependencies=[Depends(_require_private_history_access)])
 async def update_owner_preferences(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2446,7 +2755,7 @@ async def update_owner_preferences(
 # so the control-token tier (fleet/system actions) does not apply.
 
 
-@app.post("/api/rsvp/start")
+@app.post("/api/rsvp/start", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_start(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2466,7 +2775,7 @@ async def rsvp_start(
     )
 
 
-@app.post("/api/rsvp/control")
+@app.post("/api/rsvp/control", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_control(
     payload: dict[str, Any] = Body(default={}),
     _: None = Depends(_require_origin_gate),
@@ -2487,7 +2796,7 @@ async def rsvp_control(
     )
 
 
-@app.get("/api/rsvp/status/{session_id}")
+@app.get("/api/rsvp/status/{session_id}", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_status(
     session_id: str, _: None = Depends(_require_origin_gate)
 ) -> dict[str, Any]:
@@ -2502,7 +2811,7 @@ async def rsvp_status(
     return progress
 
 
-@app.get("/api/rsvp/session/{session_id}")
+@app.get("/api/rsvp/session/{session_id}", dependencies=[Depends(_require_private_history_access)])
 async def rsvp_session(
     session_id: str, _: None = Depends(_require_origin_gate)
 ) -> dict[str, Any]:
@@ -3314,33 +3623,63 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     # TASK-FRD-003: per-stage wall-clock for the chat latency breakdown
     # attached to the response metadata below (persist-begin / dispatch /
     # persist-finalize / total). Pure measurement — no behaviour change.
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized
+    private_recall = history_intent(req.command)
+    from friday.persona.contact import match_contact_turn
+    from friday.voice.owner_session import owner_voice_binding
+    contact_only = (not private_recall and owner_voice_binding.get() is None
+                    and match_contact_turn(req.command) is not None)
+    if private_recall and not private_recall_authorized.get():
+        return JSONResponse(status_code=401, content={"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True}}, headers=_PRIVATE_HISTORY_HEADERS)
     _frd003_t0 = time.perf_counter()
     entry = await _begin_conversation_entry(req.command)
     _frd003_t1 = time.perf_counter()
     timeout_s = _chat_timeout_seconds()
     try:
-        result = await asyncio.wait_for(
-            _dispatch_command(req.command, boss_verified=boss_verified),
-            timeout=timeout_s,
-        )
+        from friday.api.chat_budget import run_bounded
+        from friday.api.chat_history_lookup import current_entry_id
+
+        async def dispatch_current_entry():
+            token = current_entry_id.set(entry.id)
+            try:
+                return await _dispatch_command(req.command, boss_verified=boss_verified)
+            finally:
+                current_entry_id.reset(token)
+
+        result = await run_bounded(dispatch_current_entry(), timeout=timeout_s)
     except asyncio.TimeoutError:
         logger.warning(
             "chat dispatch exceeded %.0fs budget; returning timeout reply (message already persisted)", timeout_s
         )
         result = {
             "reply": (
-                f"That request is still running after {int(timeout_s)} seconds, Boss — "
-                "I have saved your message and stopped waiting on it here. The work may "
-                "still finish in the background; ask me again shortly and I will report "
-                "what came back."
+                "I couldn’t finish this contact reply in time. No action was requested. "
+                "I stopped waiting and won’t retry automatically." if contact_only else
+                f"The request exceeded {int(timeout_s)} seconds. I stopped waiting and "
+                "requested cancellation. A remote action may already have been dispatched; "
+                "its outcome is unknown. I will not retry it automatically. Verify its status before repeating."
             ),
             "metadata": {
                 "success": False,
                 "timeout": True,
                 "error": "chat_timeout",
                 "timeout_seconds": timeout_s,
+                "outcome_unknown": not contact_only,
+                **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {}),
+                "automatic_retry": False,
             },
         }
+    except asyncio.CancelledError:
+        from friday.api.chat_budget import observe_background
+        observe_background(asyncio.create_task(_finalize_conversation_entry(
+            entry, friday_reply=("Contact reply interrupted; no action was requested. No automatic retry."
+                                 if contact_only else "Request interrupted; dispatch outcome unknown. No automatic retry."),
+            status="failed", agents_involved=[],
+            metadata={"outcome_unknown": not contact_only, "automatic_retry": False,
+                      **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {})},
+        )))
+        raise
     except Exception:
         await _finalize_conversation_entry(
             entry, friday_reply="", status="failed", agents_involved=[], metadata={"dispatch_exception": True}
@@ -3365,13 +3704,14 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     try:
         from friday.api.activity_stream import emit
 
-        emit({
-            "type": "chat_command",
-            "command": (req.command or "")[:140],
-            "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
-            "status": "received",
-            "detail": (result.get("reply") or "")[:140],
-        })
+        if not private_recall and owner_specialist_read_authorized.get() is not True:
+            emit({
+                "type": "chat_command",
+                "command": (req.command or "")[:140],
+                "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
+                "status": "received",
+                "detail": (result.get("reply") or "")[:140],
+            })
     except Exception as exc:
         logger.debug(f"activity emit skipped in execute_command: {exc}")
     
@@ -3403,6 +3743,13 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     for _tool_key in ("forge", "intelx", "futuris", "stratex"):
         if isinstance(meta.get(_tool_key), dict) and _tool_key not in agents_involved:
             agents_involved.append(_tool_key)
+
+    # Deterministic multi-peer reads carry an explicit result per requested
+    # peer, including unavailable legs; retain all participants in history.
+    if meta.get("parallel_snapshot") and isinstance(meta.get("agent_results"), dict):
+        for _peer in ("inference", "stratex", "vyralx"):
+            if _peer in meta["agent_results"] and _peer not in agents_involved:
+                agents_involved.append(_peer)
     
     _frd003_t2 = time.perf_counter()
     # Complete the persist-first conversation entry in place (TASK-REL-007B).
@@ -3514,6 +3861,68 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     if _boss_cat and not boss_verified:
         return _boss_gate.refusal_reply(raw_cmd, _boss_cat)
 
+    # The HTTP/voice command router has several pre-agent fast paths (recall,
+    # direct specialist, and local commands). Route only the bounded read-only
+    # shapes to the brain now, AFTER destructive/injection/owner security gates,
+    # so these requests cannot be swallowed by a single specialist or memory.
+    from friday.agent.read_only_snapshots import match_history_lookup, match_parallel_snapshot
+    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent, private_recall_authorized
+    if history_intent(raw_cmd):
+        if not private_recall_authorized.get():
+            return {"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True,"fast_path":True}}
+        async with _conversation_lock:
+            retained = list(_conversation_history)
+        return exact_history_reply(raw_cmd, retained, current_entry_id.get())
+
+    from friday.agent.specialist_result_reads import (
+        match_read_plan, reply_read_plan, match_static_interfaces, static_interfaces_reply,
+        match_bilingual_greeting, bilingual_greeting_reply,
+    )
+    if match_bilingual_greeting(raw_cmd):
+        return bilingual_greeting_reply()
+    if match_static_interfaces(raw_cmd):
+        return static_interfaces_reply()
+    # Preserve a prior deterministic no-call/security refusal before the model
+    # sees an intent. It is a safety veto, not the new intent-selection path.
+    _read_plan = match_read_plan(raw_cmd)
+    if _read_plan and not _read_plan.get("allowed"):
+        return await reply_read_plan(fleet_client, _read_plan)
+
+    # Owner-authenticated specialist conversations use the discovered semantic
+    # catalogue before legacy generic dispatch. The model may propose a read,
+    # but cannot grant authority or turn an uncertain read into a task.
+    from friday.routing.specialist_semantic_planner import (
+        SpecialistSemanticPlanner, names_discovered_specialist,
+        owner_specialist_read_authorized,
+    )
+    from friday.voice.owner_session import owner_voice_binding
+    # Contact-only text turns use casual, tool-free conversation. Signed
+    # voice specialist reads keep their existing dedicated read-only scope.
+    from friday.persona.contact import match_contact_turn, reply_contact
+    if owner_voice_binding.get() is None:
+        contact = match_contact_turn(raw_cmd)
+        if contact is not None:
+            return await reply_contact(
+                raw_cmd, contact, getattr(agent, "llm", None),
+                getattr(_live_settings(), "user_name", "Surendra") or "Surendra",
+            )
+    if owner_specialist_read_authorized.get() is True and (owner_voice_binding.get() is not None or names_discovered_specialist(raw_cmd)):
+        semantic = await SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
+            fleet_client, raw_cmd, owner_read_authorized=True,
+        )
+        # The semantic read path cannot authorize a new action. A separate
+        # trusted action workflow must validate any action proposal; do not
+        # let a model label alone fall back to generic dispatch.
+        semantic["metadata"]["fast_path"] = True
+        return semantic
+
+    if _read_plan:
+        return await reply_read_plan(fleet_client, _read_plan)
+
+    if match_history_lookup(raw_cmd) or match_parallel_snapshot(raw_cmd):
+        response = await asyncio.to_thread(agent.process_message, raw_cmd)
+        return {"reply": response.content, "metadata": response.metadata}
+
     # =========================================================================
     # A0. Boss Identity Fast-path (owner directive 2026-11-11 IST)
     # =========================================================================
@@ -3581,6 +3990,21 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             "reply": _reply,
             "metadata": {"fast_path": True, "conversational": True, "boss_identity": True},
         }
+
+    # Infrastructure capability questions require bounded inventory, not the
+    # generic desktop answer or semantic memory. Explicit self-repair stages
+    # only the existing proposal/review pipeline; no approval or apply is done.
+    from friday.autonomous.owner_capabilities import (
+        inventory_reply, match_inventory, match_repair_request, repair_request_reply,
+        match_revision_request, revision_reply,
+    )
+    if match_revision_request(raw_cmd):
+        return await revision_reply()
+    _inventory_scopes = match_inventory(raw_cmd)
+    if _inventory_scopes:
+        return await inventory_reply(agent, fleet_client, repair_loop, _inventory_scopes)
+    if match_repair_request(raw_cmd):
+        return repair_request_reply(repair_loop)
 
     # =========================================================================
     # A0.5 Memory Fast-path (owner directive 2026-11-11 IST: autonomous memory)
@@ -4806,106 +5230,14 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     if agent_id and sub_task:
         return await autonomous_controller.execute_agent_control(agent_id, sub_task)
 
-    # 0. Conversational & Voice Interaction Fast-paths
-    # These use the same persona layer as the agent greeting fast-path so FRIDAY
-    # speaks with one voice everywhere (owner directive 2026-11-10: talk like a
-    # friend, Jarvis-style). A greeting may say that FRIDAY is listening; it
-    # may not certify a fleet.
-    # Router truth fix (2026-11-13, ZAI Agent 2): this used to be a
-    # startswith() match, so "Hey FRIDAY, compute 17*23" was answered with a
-    # GREETING and the real question never reached the brain — measured live:
-    # three phrasings, three wrong fast-path hijacks (date, greeting, CPU
-    # briefing). A greeting is only a greeting when it is the WHOLE message
-    # (anchored pattern, same rule as the agent layer's _GREETING_PATTERN).
-    _GREETING_ONLY = re.compile(
-        r"^\s*(?:hello|hi|hey|sup|good\s(?:morning|afternoon|evening))"
-        r"(?:\s+there|\s+friday|\s+friends)?[\s,!.?]*$",
-        re.IGNORECASE,
-    )
-    if _GREETING_ONLY.match(raw_cmd):
-        _persona = getattr(_live_settings(), "persona", "friday") or "friday"
-        _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
-        # BUGFIX (2026-11-13): this API/voice greeting path still served random
-        # canned lines while the chat fast-path composed context-aware ones —
-        # the owner heard the same scripted greetings on every return. Use the
-        # SAME compose_greeting layer with real context: the IST clock and the
-        # live mission-queue count (the router is per-command, so last_topic is
-        # unknown here; compose_greeting degrades gracefully without it and
-        # never invents a topic).
-        _pending_n: int | None = None
-        try:
-            from friday.proactive.mission_queue import mission_queue as _mq
-
-            _pending_n = len(_mq.pending())
-        except Exception as _e:
-            logger.debug(f"Mission queue count skipped in API greeting: {_e}")
-        if _persona == "friday":
-            from friday.persona.friday import compose_greeting
-
-            _reply = compose_greeting(_user, pending_tasks=_pending_n)
-        else:
-            from friday.persona.friday import greeting_responses_for
-            import random as _random
-
-            _reply = _random.choice(greeting_responses_for(_persona)).format(user_name=_user)
-        # TASK-MEM-003: proactive memory — the owner is (re)opening the
-        # conversation, so FRIDAY volunteers one short remembered line without
-        # being asked. Recall failure never breaks the greeting.
-        _remembered_line = ""
-        try:
-            from friday.memory.memora_client import memora_client as _memora
-            from friday.memory.hygiene import is_memory_noise as _is_noise
-            from friday.memory.hygiene import is_experience_hit as _is_experience
-            _hits = await asyncio.to_thread(
-                _memora.recall_memories,
-                "friday", f"{_user} recent work preferences", limit=3,
-            )
-            _seen: set[str] = set()
-            for _m in _hits or []:
-                _text = str(_m.get("content_text", "")).strip()
-                # TASK-REL-027: an experience record is not a memory of the
-                # owner — never volunteer one as the remembered line.
-                if _is_noise(_text) or _is_experience(_m):
-                    continue
-                if _text and _text not in _seen and len(_text) > 8:
-                    _seen.add(_text)
-                    if not _remembered_line:
-                        _remembered_line = _text.rstrip(".!? ")
-                        if len(_remembered_line) > 140:
-                            _remembered_line = _remembered_line[:137].rstrip() + "…"
-        except Exception as _e:
-            logger.debug(f"Memora proactive recall skipped in greeting: {_e}")
-        if _remembered_line:
-            _reply = f"{_reply}\n\nSince we last talked, I still remember this: {_remembered_line}."
-        # TASK-VOI-002: the proactive morning brief (once per morning, from
-        # real data — daily goal, live fleet status, portfolio snapshot,
-        # overnight events) joins the greeting so the owner gets it on his
-        # first "hello" of the day. A failed component contributes an honest
-        # line; delivery failure never breaks the greeting.
-        try:
-            from friday.proactive.morning_brief import maybe_deliver_morning_brief
-
-            _brief = maybe_deliver_morning_brief(agent.notifications)
-            if _brief:
-                _reply = f"{_brief}\n\n{_reply}"
-        except Exception as _brief_exc:
-            logger.debug(f"morning brief skipped in server greeting: {_brief_exc}")
-        return {
-            "reply": _reply,
-            "metadata": {
-                "fast_path": True,
-                "conversational": True,
-                "peer_health_checked": False,
-                "proactive_memory": bool(_remembered_line),
-            },
-        }
-
+    # Contact-only greetings were handled above without proactive private
+    # recall or tool dispatch. Composite requests continue on their actual
+    # intent path rather than being swallowed by a greeting substring.
     if any(k in cmd for k in ["not tracking", "hands are not tracking", "these two hands", "two hands", "tracking", "gesture", "calibrate hands", "test hands"]):
         return {"reply": "Dual-hand optical sensors are active and calibrated. Hold both hands facing the camera with open palms for reticle lock.", "metadata": {"fast_path": True, "conversational": True}}
 
-    if any(k in cmd for k in ["who are you", "who made you", "what are you", "your name", "are you there", "can you hear me"]):
-        _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
-        return {"reply": "I'm FRIDAY — Fully Responsive Intelligent Digital Assistant for You. You built me, Boss — you and me plus my nine specialist agents run this universe together. I'm here, I'm listening, and I remember where we left off. What do you need?", "metadata": {"fast_path": True, "conversational": True}}
+    if cmd.rstrip(" .!?") in {"who are you", "who made you", "what are you", "your name", "what is your name"}:
+        return {"reply": "I'm FRIDAY, the conversational assistant in FRIDAY Universe.", "metadata": {"fast_path": True, "conversational": True}}
 
     if any(k in cmd for k in ["thank you", "thanks", "great job", "good job", "nice", "awesome"]):
         _user = getattr(_live_settings(), "user_name", "Surendra") or "Surendra"
@@ -5370,8 +5702,80 @@ def _memory_consolidation_intent(cmd: str) -> bool:
 
 
 
+# One best-effort history write worker for response-only text contacts.
+# Action-bearing commands retain the existing persist-first policy.
+_contact_history_task: asyncio.Task | None = None
+
+
+async def _record_contact_history(message: str, result: dict[str, Any]) -> None:
+    """Record a completed action-free reply locally; never wait on remote storage."""
+    global _contact_history_task
+    from friday.api.chat_budget import observe_background
+
+    meta = result["metadata"]
+    meta["history_durability"] = "unverified"
+    entry = ConversationEntry(
+        id=str(_uuid.uuid4()), timestamp=datetime.now(timezone.utc).isoformat(),
+        user_input=message, friday_reply=result["reply"], input_type="text",
+        status="success", agents_involved=[], metadata=dict(meta),
+    )
+    try:
+        # Only the in-memory lock is cancellable here, never a driver checkout.
+        await asyncio.wait_for(_conversation_lock.acquire(), timeout=0.1)
+    except asyncio.TimeoutError:
+        meta["history_local_status"] = "unavailable"
+        meta["history_sync_queued"] = False
+        return
+    try:
+        _conversation_history.appendleft(entry)
+    finally:
+        _conversation_lock.release()
+    meta["history_local_status"] = "recorded"
+    # A conversation-only reply must never evict pending action history just
+    # to make room. Preserve the in-memory entry and report no queued sync.
+    if len(_history_pending_sync) >= 1000:
+        meta["history_sync_queued"] = False
+        entry.metadata = dict(meta)
+        return
+    meta["history_sync_queued"] = True
+    entry.metadata = dict(meta)
+    # Existing bounded pending-sync queue and stable ID upsert semantics.
+    # If the worker stalls, subsequent action-free contacts still return;
+    # existing history writes can later retry this queue. Do not claim a
+    # durable commit until independently observed.
+    _history_pending_sync[entry.id] = entry
+    if _contact_history_task is None or _contact_history_task.done():
+        _contact_history_task = asyncio.create_task(_persist_history_entry(entry, update=True))
+        observe_background(_contact_history_task)
+
+
+async def _reply_text_contact(message: str, turn: Any) -> dict[str, Any]:
+    """Action-free response path; no general command dispatcher is called."""
+    from friday.persona.contact import reply_contact
+    started = time.perf_counter()
+    result = await reply_contact(message, turn, getattr(agent, "llm", None),
+                                 getattr(_live_settings(), "user_name", "Surendra") or "Surendra")
+    replied = time.perf_counter()
+    await _record_contact_history(message, result)
+    result["metadata"]["latency_ms"] = {
+        "contact_reply_ms": round((replied - started) * 1000.0, 1),
+        "history_local_record_ms": round((time.perf_counter() - replied) * 1000.0, 1),
+        "total_ms": round((time.perf_counter() - started) * 1000.0, 1),
+    }
+    return result
+
+
+def _contact_security_veto(message: str) -> bool:
+    """Reuse the actual command security vetoes; never grant action authority."""
+    from friday.security.production_security import ProductionSecurityManager
+    from friday.security import boss_gate
+    raw = (message or "").strip()
+    detected, _, _ = ProductionSecurityManager().scan_prompt_injection(raw)
+    return bool(detected or _is_destructive(raw.lower()) or boss_gate.is_boss_only(raw))
+
+
 @app.post("/api/chat")
-async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access), request: Request = None) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
 
     Owner decision (2026-11-10 IST) made the chat surface public and keyless —
@@ -5400,15 +5804,234 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     non-empty ``reply`` as 200. Security refusals (403) and hard crashes (500)
     keep their status codes, and /api/command's pinned contract is untouched.
     """
-    result = await execute_command(CommandRequest(command=req.message), boss_verified=False)
-    if isinstance(result, Response) and result.status_code == 502:
+    from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    private_recall = history_intent(req.message)
+    if private_recall:
+        # Exact prior-message lookup is a private-history read even when
+        # reached via chat. Same explicit owner key; never a legacy token.
+        if request is None:
+            return JSONResponse(status_code=401, content={"detail":"Owner key required for private history."}, headers=_PRIVATE_HISTORY_HEADERS)
+        await _require_private_history_access(request, Response())
+    # A legacy token or keyless loopback cannot grant private owner evidence
+    # rights. Use the same explicit-owner check as private retained history.
+    from friday.routing.specialist_semantic_planner import owner_specialist_read_authorized, names_discovered_specialist
+    from friday.voice.owner_session import owner_voice_binding
+    # A signed owner turn establishes voice scope independently of text evidence.
+    specialist_owner = owner_voice_binding.get() is not None
+    from friday.persona.contact import match_contact_turn
+    # This is exactly the tool-free full-turn grammar used in dispatch, not
+    # a substring or LLM guess. Signed voice uses a different route scope.
+    contact_turn = match_contact_turn(req.message) if not private_recall and not specialist_owner else None
+    contact_only = contact_turn is not None
+    # A scoped proof is never a general owner/key substitute. It is checked
+    # only at this chat ingress and binds the currently supplied control
+    # session. Invalid supplied proof fails before history/dispatch.
+    scoped_owner = False
+    if request is not None:
+        from friday.api.owner_read_session import OWNER_READ_HEADER, owner_read_token_valid
+        proof = request.headers.get(OWNER_READ_HEADER)
+        if proof is not None:
+            control = request.headers.get("x-friday-control-token", "")
+            secret = _control_secret()
+            try:
+                scoped_owner = (
+                    _origin_allowed(request.headers.get("origin", "").strip(), request)
+                    and _control_secret_is_usable(secret)
+                    and _control_token_valid(control, secret)
+                    and owner_read_token_valid(proof, secret, control)
+                )
+            except (TypeError, ValueError):
+                scoped_owner = False
+            if not scoped_owner:
+                return JSONResponse(status_code=401, content={"detail":"Owner evidence session expired or invalid."},
+                                    headers=_PRIVATE_HISTORY_HEADERS)
+    if not specialist_owner and request is not None and names_discovered_specialist(req.message):
+        if private_recall or scoped_owner:
+            specialist_owner = True
+        else:
+            try:
+                await _require_private_history_access(request, Response())
+                specialist_owner = True
+            except HTTPException:
+                pass
+    specialist_token = owner_specialist_read_authorized.set(specialist_owner)
+    token = private_recall_authorized.set(private_recall)
+    headers = _PRIVATE_HISTORY_HEADERS if private_recall or specialist_owner else None
+    try:
         try:
-            body = json.loads(result.body.decode("utf-8"))
-        except Exception:
-            body = None
-        if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
-            return JSONResponse(status_code=200, content=body)
-    return result
+            if contact_only and not specialist_owner and not _contact_security_veto(req.message):
+                # This is a response-only conversation, not a dispatched
+                # command. Slow history storage must not hold the reply.
+                result = await run_bounded(
+                    _reply_text_contact(req.message, contact_turn),
+                    timeout=3.0,
+                    disconnected=request.is_disconnected if request else None,
+                )
+            else:
+                result = await run_bounded(
+                    execute_command(CommandRequest(command=req.message), boss_verified=False),
+                    timeout=min(_chat_timeout_seconds(), 45.0),
+                    disconnected=request.is_disconnected if request else None,
+                )
+        except ChatDisconnected:
+            return JSONResponse(status_code=499, content={"metadata": {
+                "success": False, "disconnected": True, "outcome_unknown": not contact_only,
+                **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {}),
+                "automatic_retry": False,
+            }}, headers=headers)
+        except ChatDeadline:
+            return JSONResponse(status_code=200, content={
+                "reply": ("I couldn’t finish this contact reply in time. No action was requested. "
+                          "I stopped waiting and won’t retry automatically." if contact_only else
+                          "This chat timed out. I stopped waiting and requested cancellation. "
+                          "A dispatched action may still have taken effect; its outcome is unknown. "
+                          "I will not retry automatically. You can send a new message now, but verify "
+                          "the previous action before repeating it."),
+                "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
+                             "outcome_unknown": not contact_only, "automatic_retry": False,
+                             **({"tool_dispatch": False, "response_only_greeting": True} if contact_only else {})},
+            }, headers=headers)
+        if isinstance(result, Response) and result.status_code == 502:
+            try:
+                body = json.loads(result.body.decode("utf-8"))
+            except Exception:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
+                return JSONResponse(status_code=200, content=body, headers=headers)
+        if private_recall or specialist_owner:
+            if isinstance(result, Response):
+                for name, value in _PRIVATE_HISTORY_HEADERS.items():
+                    result.headers[name] = value
+            else:
+                return JSONResponse(status_code=200, content=result, headers=headers)
+        return result
+    finally:
+        private_recall_authorized.reset(token)
+        owner_specialist_read_authorized.reset(specialist_token)
+
+
+async def _require_voice_bridge_transport(request: Request) -> None:
+    """Dedicated worker transport restriction; the signed turn is authorization.
+
+    The worker never needs the owner's API key or ordinary control token. This
+    dependency does not establish owner context and must not decorate other API
+    routes. Proxies or spoofed Origin alone never grant authority: the endpoint
+    still consumes the one-use signed assertion against the active issuer.
+    """
+    host = request.client.host if request.client else ""
+    try:
+        local = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    origin = request.headers.get("origin", "").strip()
+    if not local or origin != "http://127.0.0.1:10000":
+        raise HTTPException(403, detail="Voice bridge transport not permitted.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+    # Dedicated proof must not be combined with broader browser credentials.
+    if any(header in request.headers for header in (
+        "x-friday-api-key", "authorization", "x-friday-control-token",
+        "x-friday-owner-read-token",
+    )):
+        raise HTTPException(403, detail="Voice bridge accepts only dedicated proof.",
+                            headers=_PRIVATE_HISTORY_HEADERS)
+
+
+async def _execute_signed_voice_read(message: str, request: Request):
+    """Dedicated signed read surface, without generic chat/history persistence."""
+    from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
+    from friday.api.chat_history_lookup import history_intent
+    from friday.security.scrubber import redact_secrets
+    from friday.agent.specialist_result_reads import match_read_plan
+    from friday.routing.specialist_semantic_planner import SpecialistSemanticPlanner
+    def refusal(reply, disposition="clarify", code=200):
+        return JSONResponse(status_code=code, content={"reply": reply, "metadata": {
+            "success": False, "semantic_disposition": disposition, "read_only": True,
+            "action_authorized": False, "automatic_retry": False, "agent_results": {},
+        }}, headers=_PRIVATE_HISTORY_HEADERS)
+    if history_intent(message):
+        return refusal("Exact private history needs separately authenticated text chat.", code=401)
+    if _contact_security_veto(message) or redact_secrets(message) != message:
+        return refusal("This voice request is not a permitted specialist read. No task was dispatched.")
+    # Preserve the no-call/ambiguous/sensitive or mixed action veto before
+    # any model. This marker is trusted local read-surface context only.
+    marker = message if re.match(r"^\s*read[- ]only\s*[:.,]\s*", message, re.I) else "Read-only: " + message
+    proposed = match_read_plan(marker)
+    if proposed is not None and proposed.get("allowed") is not True:
+        return refusal("The voice request is ambiguous or conflicts with a read-only request. No task was dispatched.")
+    try:
+        result = await run_bounded(
+            SpecialistSemanticPlanner(getattr(agent, "llm", None)).plan_and_read(
+                fleet_client, message, owner_read_authorized=True, trusted_voice_read=True,
+            ), timeout=38.0, disconnected=request.is_disconnected,
+        )
+    except (ChatDeadline, ChatDisconnected, asyncio.TimeoutError):
+        return refusal("The specialist read was not confirmed. No new task was dispatched; I will not automatically retry.", "unavailable")
+    if (not isinstance(result, dict) or not isinstance(result.get("metadata"), dict)
+            or not isinstance(result.get("reply"), str)):
+        return refusal("The specialist read returned no verified result. No task was dispatched.", "unavailable")
+    meta = result["metadata"]
+    if (meta.get("action_authorized") is not False or meta.get("read_only") is not True
+            or meta.get("semantic_disposition") not in {"read", "clarify", "conversation", "action", "denied", "unavailable"}):
+        return refusal("The specialist read did not return a valid read-only receipt. No task was dispatched.", "unavailable")
+    return JSONResponse(content=result, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+@app.post("/api/voice/chat")
+async def owner_voice_chat(req: ChatRequest, request: Request, _: None = Depends(_require_voice_bridge_transport)):
+    """Private voice work requires a one-use assertion from the trusted worker.
+
+    Anonymous voice remains conversational in the realtime layer; this brain
+    work endpoint never falls back to generic dispatch for a missing assertion.
+    """
+    from friday.voice.owner_session import voice_owner_sessions, owner_voice_binding, VoiceOwnerDenied
+    try:
+        binding = voice_owner_sessions.consume(
+            _voice_owner_signing_key(), request.headers.get("x-friday-voice-proof"),
+            message=req.message, operation="chat",
+        )
+    except VoiceOwnerDenied:
+        return JSONResponse(status_code=401, content={
+            "reply": "This voice room is not owner-authenticated. Conversation is available, but private data and device work are not.",
+            "metadata": {"success": False, "refused": True, "action_authorized": False, "read_only": True},
+        }, headers=_PRIVATE_HISTORY_HEADERS)
+    token = owner_voice_binding.set(binding)
+    try:
+        return await _execute_signed_voice_read(req.message, request)
+    finally:
+        owner_voice_binding.reset(token)
+
+
+@app.post("/api/voice/session/revoke")
+async def revoke_worker_voice_session(request: Request, _: None = Depends(_require_voice_bridge_transport)):
+    from friday.voice.owner_session import voice_owner_sessions, VoiceOwnerDenied
+    try:
+        binding = voice_owner_sessions.consume(
+            _voice_owner_signing_key(), request.headers.get("x-friday-voice-proof"),
+            message="revoke voice owner session", operation="revoke",
+        )
+    except VoiceOwnerDenied:
+        raise HTTPException(status_code=401, detail="Invalid owner voice revocation", headers=_PRIVATE_HISTORY_HEADERS) from None
+    return JSONResponse(content={"revoked": voice_owner_sessions.revoke(binding.session_id)}, headers=_PRIVATE_HISTORY_HEADERS)
+
+
+# Browser vision requires an explicit owner session even on loopback:
+# a proxy or keyless local request must not upload private frame contents.
+async def _require_browser_vision_owner(request: Request) -> None:
+    await _require_control_access(request)
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        raise HTTPException(503, "Owner authentication is unavailable for vision.")
+    token = request.headers.get("x-friday-control-token", "")
+    if not token or not _control_token_valid(token, secret):
+        raise HTTPException(401, "An authenticated browser owner session is required for vision.")
+
+
+app.include_router(create_browser_vision_router(_require_browser_vision_owner))
+
+# Dedicated default-disabled sealed Stratex receipt intake; no public read.
+from friday.api.stratex_aggregate_receipt import create_sealed_stratex_router
+app.include_router(create_sealed_stratex_router())
 
 
 @app.get("/api/screenshot")
@@ -5570,21 +6193,80 @@ async def companion_status_endpoint(_: None = Depends(_require_control_access)) 
 # =========================================================================
 # Real-Time Activity Stream WebSocket
 # =========================================================================
+_ACTIVITY_PROTOCOL = "friday-private-activity"
+_ACTIVITY_TOKEN_PREFIX = "fas1"
+_ACTIVITY_TTL_SECONDS = 5 * 60
+
+
+def _activity_origin_allowed(origin: str, connection: Any) -> bool:
+    # Explicit browser origin; normalize websocket schemes for same-host comparison.
+    if not origin or origin == "null" or origin != origin.rstrip("/"):
+        return False
+    scheme = {"ws": "http", "wss": "https"}.get(connection.url.scheme, connection.url.scheme)
+    host = connection.headers.get("host", "")
+    allowed = set(_configured_origins())
+    if host:
+        allowed.add(f"{scheme}://{host}")
+    return origin in allowed
+
+
+def _activity_signature(secret: str, expires: int, origin: str) -> str:
+    payload = f"{_ACTIVITY_TOKEN_PREFIX}.{expires}|{origin}"
+    return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+@app.get("/api/private/activity-session", dependencies=[Depends(_require_private_history_access)])
+async def mint_private_activity_session(request: Request) -> dict[str, Any]:
+    origin = request.headers.get("x-friday-activity-origin", "").strip()
+    if not _activity_origin_allowed(origin, request):
+        raise HTTPException(403, "Activity origin required.")
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        raise HTTPException(503, "Private activity unavailable.")
+    expires = int(time.time()) + _ACTIVITY_TTL_SECONDS
+    signature = _activity_signature(secret, expires, origin)
+    return {"token": f"{_ACTIVITY_TOKEN_PREFIX}.{expires}.{signature}", "expires_at": expires}
+
+
+def _activity_token_expiry(websocket: WebSocket) -> int | None:
+    origin = websocket.headers.get("origin", "").strip()
+    if not _activity_origin_allowed(origin, websocket):
+        return None
+    protocols = websocket.scope.get("subprotocols", [])
+    if len(protocols) != 2 or protocols[0] != _ACTIVITY_PROTOCOL:
+        return None
+    token = protocols[1]
+    if not re.fullmatch(r"fas1\.[0-9]{1,12}\.[0-9a-f]{64}", token):
+        return None
+    _, expiry, signature = token.split(".")
+    expires = int(expiry)
+    now = time.time()
+    if not now < expires <= now + _ACTIVITY_TTL_SECONDS:
+        return None
+    secret = _control_secret()
+    if not _control_secret_is_usable(secret):
+        return None
+    if not hmac.compare_digest(signature, _activity_signature(secret, expires, origin)):
+        return None
+    return expires
+
+
 @app.websocket("/api/ws/activity")
 async def activity_ws_endpoint(websocket: WebSocket) -> None:
     """Stream autonomous agent activity events to dashboard clients in real time."""
-    try:
-        await _require_origin_gate_ws(websocket)
-    except HTTPException:
-        await websocket.close(code=1008, reason="Origin not permitted")
+    expires = _activity_token_expiry(websocket)
+    if expires is None:
+        await websocket.close(code=1008, reason="Private activity authorization required")
         return
-    await websocket.accept()
-    register_activity_client(websocket)
+    await websocket.accept(subprotocol=_ACTIVITY_PROTOCOL)
+    register_activity_client(websocket, authorized=lambda: _activity_token_expiry(websocket) is not None)
     # Send a short backlog so a freshly connected dashboard reflects recent work.
     try:
         from friday.autonomous.controller import autonomous_controller
 
         for entry in list(autonomous_controller.action_history)[-20:]:
+            if _activity_token_expiry(websocket) is None:
+                break
             await websocket.send_json({
                 "type": "activity",
                 "agent": entry.target,
@@ -5605,13 +6287,19 @@ async def activity_ws_endpoint(websocket: WebSocket) -> None:
         logger.debug("Activity backlog send failed: %s", exc)
     try:
         while True:
-            msg = await websocket.receive_json()
+            remaining = expires - time.time()
+            if remaining <= 0 or _activity_token_expiry(websocket) is None:
+                await websocket.close(code=1008, reason="Activity authorization expired")
+                break
+            msg = await asyncio.wait_for(websocket.receive_json(), timeout=remaining)
             if isinstance(msg, dict) and msg.get("type") == "ping":
                 await websocket.send_json({"type": "pong", "timestamp": datetime.now(timezone.utc).isoformat()})
     except WebSocketDisconnect:
         pass
-    except Exception as exc:
-        logger.debug("Activity WS session error: %s", exc)
+    except asyncio.TimeoutError:
+        await websocket.close(code=1008, reason="Activity authorization expired")
+    except Exception:
+        logger.debug("Activity WS session closed")
     finally:
         unregister_activity_client(websocket)
 
@@ -6022,7 +6710,7 @@ class ConversationEntry(BaseModel):
     metadata: dict[str, Any] = {}
 
 
-@app.get("/api/v1/conversation/history")
+@app.get("/api/v1/conversation/history", dependencies=[Depends(_require_private_history_access)])
 async def get_conversation_history(
     limit: int = 50,
     offset: int = 0,
@@ -6077,7 +6765,7 @@ async def get_conversation_history(
     }
 
 
-@app.get("/api/v1/conversation/export")
+@app.get("/api/v1/conversation/export", dependencies=[Depends(_require_private_history_access)])
 async def export_conversation_history(
     format: str = "json",
     date_from: str | None = None,
@@ -6141,29 +6829,29 @@ async def export_conversation_history(
                 "---",
                 ""
             ])
-        if entry.metadata:
-            lines.extend([
-                "**Metadata:**",
-                "```json",
-                json.dumps(entry.metadata, indent=2),
-                "```",
-                ""
-            ])
+            if entry.metadata:
+                lines.extend([
+                    "**Metadata:**",
+                    "```json",
+                    json.dumps(entry.metadata, indent=2),
+                    "```",
+                    ""
+                ])
         return Response(
             content="\n".join(lines),
             media_type="text/markdown",
-            headers={"Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.md"'}
+            headers={**_PRIVATE_HISTORY_HEADERS, "Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.md"'}
         )
 
     # Default to JSON
     return JSONResponse(
         content={"entries": [e.model_dump() for e in filtered]},
-        headers={"Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json"'}
+        headers={**_PRIVATE_HISTORY_HEADERS, "Content-Disposition": f'attachment; filename="friday-conversation-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json"'}
     )
 
 
 @app.post("/api/v1/conversation/entry")
-async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_require_private_history_access)) -> dict[str, Any]:
     """Add a new conversation entry (for real-time logging)."""
     now = datetime.now(timezone.utc).isoformat()
     entry_id = entry.id or str(_uuid.uuid4())
@@ -6203,7 +6891,7 @@ async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_re
 
 
 @app.delete("/api/v1/conversation/history")
-async def clear_conversation_history(_: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def clear_conversation_history(_: None = Depends(_require_private_history_access)) -> dict[str, Any]:
     """Clear all conversation history."""
     global _history_hydrated
     async with _conversation_lock:
@@ -6929,7 +7617,7 @@ async def execute_plan_autonomous(
         raise HTTPException(500, f"Plan execution failed: {exc}")
 
 
-@app.get("/api/autonomous/history")
+@app.get("/api/autonomous/history", dependencies=[Depends(_require_private_history_access)])
 async def get_execution_history():
     """Get recent autonomous execution history."""
     from friday.autonomous.enhanced_controller import enhanced_controller
@@ -6948,7 +7636,7 @@ async def get_fleet_status():
         raise HTTPException(500, f"Fleet status failed: {exc}")
 
 
-@app.post("/api/autonomous/emergency-halt")
+@app.post("/api/autonomous/emergency-halt", dependencies=[Depends(_require_private_history_access)])
 async def emergency_halt_agent(agent: str):
     """Emergency halt a specific agent."""
     from mesh.fleet_orchestrator import fleet_orchestrator

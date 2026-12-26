@@ -81,12 +81,25 @@
     timer = setInterval(tick, Math.round(60000 / wpm));
   }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function privateFetch(path, options) {
+    var key;
+    try { key = localStorage.getItem("friday_prime_key"); } catch(e) {}
+    if (!key) return Promise.reject(new Error("Owner key required. Unlock FRIDAY first."));
+    options = options || {};
+    return fetch(path, Object.assign({}, options, {
+      headers: Object.assign({}, options.headers || {}, {"X-FRIDAY-API-Key": key}),
+      cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error"
+    })).then(function (response) {
+      if (!response.ok) throw new Error("Private reading session unavailable.");
+      return response;
+    });
+  }
   function sync(action, value) {
     if (!sessionId) return Promise.resolve();
     var body = { session_id: sessionId, action: action };
     if (action === 'set_rate') body.wpm = wpm;
     if (action === 'jump') body.position = value;
-    return fetch('/api/rsvp/control', {
+    return privateFetch('/api/rsvp/control', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(function (r) { return r.json(); }).then(function (d) {
@@ -108,13 +121,13 @@
     showError('');
     var text = $('text').value.trim(), url = $('url').value.trim();
     if (!text && !url) { showError('Paste text or give an article URL first.'); return; }
-    fetch('/api/rsvp/start', {
+    privateFetch('/api/rsvp/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: text || undefined, url: url || undefined, wpm: wpm }),
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) { showError(d.error || 'Could not start the session.'); return; }
       sessionId = d.session_id; wpm = d.wpm; pos = 0; paused = false;
-      return fetch('/api/rsvp/session/' + encodeURIComponent(sessionId));
+      return privateFetch('/api/rsvp/session/' + encodeURIComponent(sessionId));
     }).then(function (r) { return r && r.json(); }).then(function (d) {
       if (!d || !d.ok) { showError((d && d.error) || 'Could not load the session.'); return; }
       words = d.words || [];

@@ -1,21 +1,19 @@
 """Cloud Security Agent for Sentinel.
 
-Coordinates read-only cloud infrastructure inventory across AWS, Azure, and GCP,
-evaluates configurations against data-driven posture rulesets, and logs verified Findings.
+Coordinates offline read-only cloud posture reports across AWS, Azure, and GCP.
+These adapters do not contact providers; their hypothetical findings must not
+enter the verified finding ledger.
 """
 
-import json
 from typing import Any
 
 from sentinel.core.agents.base import AgentReport, BaseAgent
 from sentinel.core.models import (
     Policy,
     Scope,
-    SeverityLevel,
     TargetSet,
     Task,
 )
-from sentinel.intelligence.risk.finding_engine import Observation
 
 
 class CloudAgent(BaseAgent):
@@ -52,34 +50,18 @@ class CloudAgent(BaseAgent):
         report = AgentReport(
             agent_name=self.name,
             task_id=task.id,
-            reasoning="Analyzed cloud infrastructure configuration evidence and posture compliance.",
+            reasoning=(
+                "Offline cloud posture evaluation only; no AWS, Azure, or GCP "
+                "provider was contacted or verified. Hypothetical findings remain "
+                "in source evidence and are not promoted to verified observations."
+            ),
         )
 
         for evi in available_evidence:
             report.evidence_refs.append(evi["id"])
-            raw_payload = evi.get("raw_payload", "{}")
-            source_tool = evi.get("source_tool", "")
-            target_ref = evi.get("target_ref", "target")
-
-            try:
-                data = json.loads(raw_payload) if isinstance(raw_payload, str) else raw_payload
-            except Exception:
-                data = {}
-
-            if source_tool in ("aws_cloud_adapter", "azure_cloud_adapter", "gcp_cloud_adapter"):
-                for f in data.get("findings", []):
-                    res_id = f.get("resource_arn") or f.get("resource_id") or target_ref
-                    obs = Observation(
-                        task_id=task.id,
-                        target_ref=res_id,
-                        source_module="cloud",
-                        title=f.get("title", "Cloud Security Posture Violation"),
-                        description=f.get("description", "Misconfigured cloud resource exposure."),
-                        severity=SeverityLevel(f.get("severity", "high").lower()),
-                        confidence=1.0,
-                        evidence_refs=[evi["id"]],
-                        remediation=f.get("remediation", "Update cloud resource configuration."),
-                    )
-                    report.observations.append(obs)
+            # The three current cloud adapters have no provider SDK connection.
+            # Even a payload claiming live_cloud_verified=True is untrusted
+            # until a separate authenticated, scoped SDK evidence path exists.
+            # Keep the evidence references but do not manufacture findings.
 
         return report

@@ -26,11 +26,13 @@
    loopback callers keep working keyless and a remote 401 surfaces as
    a ControlAuthError the UI answers with the key gate. */
 import {
-  CONTROL_SESSION_HEADER,
   ControlAuthError,
   controlAuthHeaders,
+  controlSessionHeaders,
+  ownerReadAuthHeaders,
   hasStoredControlKey,
   refreshControlSession,
+  readStoredControlKey,
 } from "./controlSession.ts";
 
 export interface FleetAgent {
@@ -94,8 +96,8 @@ export interface LiveAgent {
   reachability: string;
   latency_ms?: number;
   last_checked?: string;
-  in_flight?: { task_id: string; description: string; status: string; since: string } | null;
-  last_outcome?: { task_id: string; description: string; status: string; at: string } | null;
+  in_flight?: { task_id?: string; description?: string; status: string; since: string } | null;
+  last_outcome?: { task_id?: string; description?: string; status: string; at: string } | null;
   total_records?: number;
 }
 
@@ -104,6 +106,7 @@ export interface AgentsLiveSnapshot {
   scope: string;
   timestamp: string;
   ledger_total: number;
+  private_details_visible?: boolean;
   agents: LiveAgent[];
   note?: string;
 }
@@ -231,17 +234,40 @@ async function throwForBadResponse(res: Response): Promise<never> {
   throw new Error(`${res.status} ${res.statusText}${detail ? ` — ${detail}` : ""}`);
 }
 
-export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean }): Promise<T> {
+/** Bound asynchronous token mint/refresh and any transport that ignores a
+ * cancellation signal. The underlying credential mint carries no chat body;
+ * a stopped wait can never dispatch after that late mint resolves. */
+function abortAware<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      signal.removeEventListener("abort", abort);
+      reject(new DOMException("Request cancelled", "AbortError"));
+    };
+    if (signal.aborted) { void promise.catch(() => {}); abort(); return; }
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(
+      value => { signal.removeEventListener("abort", abort); resolve(value); },
+      error => { signal.removeEventListener("abort", abort); reject(error); },
+    );
+  });
+}
+
+export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean; ownerRead?: boolean }): Promise<T> {
   const baseHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...((init?.headers as Record<string, string> | undefined) ?? {}),
   };
-  const call = (headers: Record<string, string>) =>
-    fetch(`${apiBase()}${path}`, {
+  const scopedOwnerChat = opts?.ownerRead === true && path === "/api/chat" && (typeof window === "undefined" || apiBase() === window.location.origin);
+  const call = (headers: Record<string, string>) => {
+    if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+    return abortAware(fetch(scopedOwnerChat ? path : `${apiBase()}${path}`, {
       cache: "no-store",
       ...init,
+      ...(scopedOwnerChat ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } as const : {}),
       headers,
-    });
+    }), init?.signal);
+  };
   if (!opts?.auth) {
     const res = await call(baseHeaders);
     if (!res.ok) await throwForBadResponse(res);
@@ -250,7 +276,8 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
   /* Authenticated call (TASK-FRD-038): attach the fcs1 session when
      this browser holds the owner key; without a key the request goes
      out bare, exactly as before. */
-  const first = await call({ ...baseHeaders, ...(await controlAuthHeaders()) });
+  if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+  const first = await call({ ...baseHeaders, ...(await abortAware(scopedOwnerChat ? ownerReadAuthHeaders() : controlAuthHeaders(), init?.signal)) });
   if (first.ok) return (await first.json()) as T;
   if (first.status !== 401) await throwForBadResponse(first);
   if (!hasStoredControlKey()) {
@@ -262,8 +289,9 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
   /* One refresh-and-retry: the cached token may predate a key rotation
      or a server restart. A second 401 means the stored key itself is
      refused, not a stale token. */
-  const fresh = await refreshControlSession();
-  const retry = await call({ ...baseHeaders, [CONTROL_SESSION_HEADER]: fresh.token });
+  if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+  const fresh = await abortAware(refreshControlSession(), init?.signal);
+  const retry = await call({ ...baseHeaders, ...controlSessionHeaders(fresh, scopedOwnerChat) });
   if (retry.ok) return (await retry.json()) as T;
   if (retry.status === 401) {
     throw new ControlAuthError(
@@ -279,30 +307,75 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
 /** The chat ceiling is a contract, not a preference: five minutes. */
 export const CHAT_CEILING_MS = 300_000;
 
-export async function sendChat(message: string): Promise<ChatReply> {
+export async function sendChat(message: string, externalSignal?: AbortSignal): Promise<ChatReply> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CHAT_CEILING_MS);
+  const cancel = () => controller.abort();
+  if (externalSignal?.aborted) cancel();
+  externalSignal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, CHAT_CEILING_MS);
   try {
-    return await requestJson<ChatReply>(
+    // The backend enforces strict owner-key authorization when exact
+    // retained history is requested. Route likely recall phrases using
+    // the explicit key only on the fixed same-origin chat endpoint. This
+    // is a convenience hint, never the authorization boundary.
+    const key = readStoredControlKey();
+    const recallCandidate = /\b(?:previous|preceding|last|first|earliest|most recent|second|third|older)\s+(?:user\s+)?(?:message|word|question|sentence|turn|phrase)\b|\bwhat\s+did\s+i\s+(?:say|ask|write|send)\s+(?:immediately\s+)?(?:before\s+this|last)\b/i.test(message);
+    if (recallCandidate && typeof window !== "undefined" && apiBase() !== window.location.origin) {
+      throw new ControlAuthError("control-auth-required", "Exact retained history requires the original same-origin FRIDAY chat.");
+    }
+    if (recallCandidate && key && typeof window !== "undefined") {
+      const res = await abortAware(fetch("/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ message }),
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", "X-FRIDAY-API-Key": key },
+        cache: "no-store",
+        credentials: "same-origin",
+        mode: "same-origin",
+        redirect: "error",
+      }), controller.signal);
+      if (res.status === 401 || res.status === 403) {
+        throw new ControlAuthError("control-key-rejected", "The owner key is required for exact retained chat history.");
+      }
+      if (!res.ok) await throwForBadResponse(res);
+      return (await res.json()) as ChatReply;
+    }
+    return await abortAware(requestJson<ChatReply>(
       "/api/chat",
       {
         method: "POST",
         body: JSON.stringify({ message }),
         signal: controller.signal,
       },
-      { auth: true },
-    );
+      { auth: true, ownerRead: true },
+    ), controller.signal);
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", cancel);
   }
 }
 
 export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
-  const page = await requestJson<{ entries?: HistoryEntry[] }>(
-    `/api/v1/conversation/history?limit=${limit}`,
-    undefined,
-    { auth: true },
-  );
+  // Private history cannot accept keylessly minted legacy session tokens.
+  // Never use apiBase() here: its ?api= override is user-controlled and must
+  // not receive the browser's owner credential. Relative same-origin URL only;
+  // redirects are not followed, and no response is cached.
+  const key = readStoredControlKey();
+  if (!key) {
+    throw new ControlAuthError("control-auth-required", "The owner key is required to restore saved history.");
+  }
+  const res = await fetch(`/api/v1/conversation/history?limit=${encodeURIComponent(String(limit))}`, {
+    headers: { "X-FRIDAY-API-Key": key },
+    cache: "no-store",
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new ControlAuthError("control-key-rejected", "The owner key was rejected for private history.");
+  }
+  if (!res.ok) await throwForBadResponse(res);
+  const page = await res.json() as { entries?: HistoryEntry[] };
   return Array.isArray(page?.entries) ? page.entries : [];
 }
 
@@ -311,7 +384,11 @@ export function fetchFleet(): Promise<FleetSnapshot> {
 }
 
 export function fetchLive(): Promise<AgentsLiveSnapshot> {
-  return requestJson<AgentsLiveSnapshot>("/api/agents/live");
+  // Anonymous readers retain status; only an explicit owner credential may
+  // request task descriptions, and only on the same origin.
+  return readStoredControlKey()
+    ? privateOwnerJson<AgentsLiveSnapshot>("/api/agents/live")
+    : requestJson<AgentsLiveSnapshot>("/api/agents/live");
 }
 
 export function fetchTelemetry(): Promise<HostTelemetry> {
@@ -323,7 +400,7 @@ export function fetchAutonomy(): Promise<AutonomySnapshot> {
 }
 
 export function fetchTimeline(): Promise<TimelineSnapshot> {
-  return requestJson<TimelineSnapshot>("/api/tasks/timeline");
+  return privateOwnerJson<TimelineSnapshot>("/api/tasks/timeline");
 }
 
 export async function fetchWorker(): Promise<WorkerStatus | null> {
@@ -332,27 +409,52 @@ export async function fetchWorker(): Promise<WorkerStatus | null> {
 }
 
 export function fetchMemories(): Promise<MemoryBrowserSnapshot> {
-  return requestJson<MemoryBrowserSnapshot>("/api/memory/browser");
+  return privateOwnerJson<MemoryBrowserSnapshot>("/api/memory/browser");
 }
 
-export function openActivitySocket(onFrame: (frame: ActivityFrame) => void): WebSocket | null {
+async function privateOwnerJson<T>(
+  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session" | "/api/agents/live",
+  extra: Record<string,string> = {},
+): Promise<T> {
+  const key = readStoredControlKey();
+  if (!key) throw new ControlAuthError("control-auth-required", "Owner key required for private data.");
+  const res = await fetch(path, {
+    headers: { ...extra, "X-FRIDAY-API-Key": key },
+    cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error",
+  });
+  if (!res.ok) await throwForBadResponse(res);
+  return await res.json() as T;
+}
+
+export function openActivitySocket(onFrame: (frame: ActivityFrame) => void): { close: () => void } | null {
   if (typeof window === "undefined") return null;
-  try {
-    const base = apiBase();
-    const url = `${base.replace(/^http/, "ws")}/api/ws/activity`;
-    const socket = new WebSocket(url);
-    socket.onmessage = (event) => {
-      try {
-        const parsed = JSON.parse(String(event.data)) as ActivityFrame;
-        if (parsed && typeof parsed === "object") onFrame(parsed);
-      } catch {
-        /* a malformed frame is dropped, never rendered */
-      }
-    };
-    return socket;
-  } catch {
-    return null;
+  let socket: WebSocket | null = null;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  async function connect(): Promise<void> {
+    if (closed) return;
+    try {
+      const session = await privateOwnerJson<{token: string; expires_at: number}>(
+        "/api/private/activity-session", { "X-FRIDAY-Activity-Origin": location.origin });
+      if (closed || !/^fas1\.[0-9]{1,12}\.[0-9a-f]{64}$/.test(session.token)) return;
+      const url = `${location.origin.replace(/^http/, "ws")}/api/ws/activity`;
+      socket = new WebSocket(url, ["friday-private-activity", session.token]);
+      socket.onmessage = event => {
+        if (closed) return;
+        try {
+          const parsed = JSON.parse(String(event.data)) as ActivityFrame;
+          if (parsed && typeof parsed === "object") onFrame(parsed);
+        } catch { /* drop malformed frames */ }
+      };
+      socket.onclose = () => {
+        // Renew only a normally expired session, never loop on an auth denial.
+        if (!closed && Date.now() / 1000 >= session.expires_at - 1)
+          retry = setTimeout(() => void connect(), 1000);
+      };
+    } catch { /* locked/unavailable activity must not expose data */ }
   }
+  void connect();
+  return { close: () => { closed = true; if (retry) clearTimeout(retry); socket?.close(); } };
 }
 
 /* ------------------------------------------------------------- wording */

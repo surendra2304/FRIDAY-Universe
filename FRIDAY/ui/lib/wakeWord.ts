@@ -101,6 +101,8 @@ export function saveWakeArmed(storage: WakeStorageLike, on: boolean): void {
 }
 
 let wakeListeners: Array<() => void> = [];
+// Preserve the current tab’s choice when browser storage is blocked.
+let sessionWakeArmed: boolean | null = null;
 
 export function subscribeWakeArmed(callback: () => void): () => void {
   wakeListeners = [...wakeListeners, callback];
@@ -111,10 +113,14 @@ export function subscribeWakeArmed(callback: () => void): () => void {
 
 export function getWakeArmedSnapshot(): boolean {
   if (typeof window === "undefined") return false;
-  return loadWakeArmed(window.localStorage);
+  if (sessionWakeArmed !== null) return sessionWakeArmed;
+  try { return loadWakeArmed(window.localStorage); } catch { return true; }
 }
 
 export function setWakeArmedPref(on: boolean): void {
-  if (typeof window !== "undefined") saveWakeArmed(window.localStorage, on);
+  sessionWakeArmed = on;
+  if (typeof window !== "undefined") {
+    try { saveWakeArmed(window.localStorage, on); } catch { /* storage getter blocked */ }
+  }
   for (const listener of wakeListeners) listener();
 }

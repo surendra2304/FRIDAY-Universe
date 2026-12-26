@@ -96,7 +96,7 @@ class CompilerResponse(BaseModel):
 class SelfRepairRequest(BaseModel):
     task_id: str = Field(..., description="Task ID whose workspace needs self-healing")
     initial_error: str = Field(default="", description="Error traceback or build message")
-    test_command: str | None = Field(default=None, description="Optional test command to verify repair")
+    test_command: str | None = Field(default=None, description="Reserved; caller-supplied shell commands are rejected")
     max_attempts: int = Field(default=3, ge=1, le=5)
 
 
@@ -232,6 +232,15 @@ async def compile_workspace(req: CompilerRequest) -> CompilerResponse:
     summary="Run autonomous closed-loop self-repair",
 )
 async def self_repair_task(req: SelfRepairRequest) -> SelfRepairResponse:
+    # The HTTP caller has no scoped arbitrary shell-execution grant.
+    # SelfRepairEngine's internal verifier invokes a shell for test_command;
+    # do not forward external strings into it. Reject before workspace access
+    # or any repair mutation, including apparently harmless test commands.
+    if req.test_command is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Caller-supplied shell test commands are disabled. A separately scoped isolated test runner is required.",
+        )
     paths = workspace_manager.get_workspace_paths(req.task_id)
     if not paths or not Path(paths.project).is_dir():
         raise HTTPException(

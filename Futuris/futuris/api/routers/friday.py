@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from futuris.api.deps import get_db_session, get_event_repo, get_outcome_repo
+from futuris.api.routers.latest_forecast import latest_forecast_router
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.enums import (
     EvidenceClass,
@@ -134,6 +135,9 @@ async def verify_friday_auth(
         tenant_id="tenant_friday",
     )
 
+
+# Mount the read-only results route behind the existing FRIDAY service auth.
+router.include_router(latest_forecast_router, dependencies=[Depends(verify_friday_auth)])
 
 class DriverItem(BaseModel):
     metric: str

@@ -1,5 +1,6 @@
 "use client";
 
+import { voicePresentation } from "@/lib/voicePresentation";
 import type { VoicePhase } from "../VoiceCall";
 
 /* ================================================================
@@ -20,20 +21,16 @@ import type { VoicePhase } from "../VoiceCall";
    stills every rotation.
    ================================================================ */
 
-export function UltronOrb({ phase, onTap }: { phase: VoicePhase; onTap?: () => void }) {
+export function UltronOrb({ phase, voicePhase, onTap }: { phase: VoicePhase; voicePhase: VoicePhase; onTap?: () => void }) {
+  const call = voicePresentation(voicePhase, false);
   return (
     <button
       type="button"
       className="ultron-orb"
       data-phase={phase}
-      onClick={onTap}
-      aria-label={
-        phase === "resting" || phase === "down"
-          ? "Start a voice call with FRIDAY"
-          : phase === "opening"
-            ? "Voice call is connecting"
-            : "Voice call in progress — use End the line to close it"
-      }
+      onClick={call.canStart ? onTap : undefined}
+      disabled={!call.canStart}
+      aria-label={call.label}
     >
       <span className="ultron-orb-glow" aria-hidden="true" />
       <svg className="ultron-orb-svg" viewBox="0 0 440 440" aria-hidden="true">
@@ -93,7 +90,7 @@ export function UltronOrb({ phase, onTap }: { phase: VoicePhase; onTap?: () => v
         <circle cx="220" cy="220" r="140" fill="none" stroke="#ff7a3c" strokeWidth="1.6" opacity=".85" />
       </svg>
       <span className="ultron-orb-hint" aria-hidden="true">
-        {phase === "resting" ? "tap to talk" : phase === "down" ? "tap to retry" : ""}
+        {call.hint}
       </span>
     </button>
   );

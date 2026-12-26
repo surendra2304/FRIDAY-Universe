@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import {
   extractAfterWake,
+  getWakeArmedSnapshot,
+  setWakeArmedPref,
   loadWakeArmed,
   matchWakePhrase,
   normalizeTranscript,
@@ -72,4 +74,12 @@ const broken = {
 assert.equal(loadWakeArmed(broken), true);
 saveWakeArmed(broken, true); // must not throw
 
+// Private mode can even forbid access to window.localStorage itself.
+Object.defineProperty(globalThis, "window", { configurable: true, value: { get localStorage() { throw Error("denied"); } } });
+assert.equal(getWakeArmedSnapshot(), true);
+setWakeArmedPref(false);
+assert.equal(getWakeArmedSnapshot(), false);
+setWakeArmedPref(true);
+assert.equal(getWakeArmedSnapshot(), true);
+Reflect.deleteProperty(globalThis, "window");
 console.log("wakeWord.test: all expectations passed");

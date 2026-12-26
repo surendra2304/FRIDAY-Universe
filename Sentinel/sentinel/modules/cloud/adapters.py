@@ -1,7 +1,9 @@
 """Cloud Security Tool Adapters for Sentinel.
 
-Provides strictly READ-ONLY cloud posture assessment adapters:
-1. AWSCloudAdapter: S3 public bucket access, IAM wildcard policies, CloudTrail logging (boto3 / mock).
+Provides strictly READ-ONLY, offline cloud posture assessment adapters.
+No live provider SDK is wired here. Caller inventories and built-in fixtures
+are unverified input, not evidence that a cloud account was contacted.
+1. AWSCloudAdapter: S3 public bucket access, IAM wildcard policies, CloudTrail logging (offline).
 2. AzureCloudAdapter: Storage account public blob access, Subscription inventory.
 3. GCPCloudAdapter: GCS bucket IAM public sharing (allUsers), Project inventory.
 
@@ -51,7 +53,22 @@ class CloudProviderAdapter(ToolAdapter, ABC):
     """Strictly READ-ONLY base interface for all cloud infrastructure providers.
 
     Guarantees that no write, update, delete, or mutate methods exist on the adapter.
+    health_check is local adapter readiness, not provider connectivity.
     """
+
+    @staticmethod
+    def _offline_evidence(credentials: dict[str, Any]) -> dict[str, Any]:
+        """Classify only inputs we actually receive, never caller-declared trust."""
+        return {
+            "evidence_class": (
+                "caller_supplied_inventory"
+                if isinstance(credentials.get("inventory"), dict)
+                else "synthetic_fixture"
+            ),
+            "provider_contacted": False,
+            "live_cloud_verified": False,
+            "findings_verified": False,
+        }
 
     @abstractmethod
     async def get_account_identity(self, credentials: dict[str, Any]) -> dict[str, Any]:
@@ -94,6 +111,7 @@ class AWSCloudAdapter(CloudProviderAdapter):
         return ["cloud.aws_inventory", "cloud.aws_posture_assess"]
 
     async def health_check(self) -> bool:
+        """Local offline evaluator is available; no provider health was tested."""
         return True
 
     def validate_params(self, action: ActionRequest) -> tuple[bool, str | None]:
@@ -181,9 +199,11 @@ class AWSCloudAdapter(CloudProviderAdapter):
             })
 
         duration = time.time() - start_time
-        summary = f"AWS posture assessment for '{identity['account_id']}': {len(findings_list)} compliance findings identified."
+        evidence = self._offline_evidence(creds)
+        summary = f"AWS offline posture assessment ({evidence['evidence_class']}): {len(findings_list)} hypothetical findings; no provider contacted."
 
         data = {
+            **evidence,
             "identity": identity,
             "inventory_summary": {
                 "s3_buckets_count": len(inventory.get("s3_buckets", [])),
@@ -227,6 +247,7 @@ class AzureCloudAdapter(CloudProviderAdapter):
         return ["cloud.azure_inventory", "cloud.azure_posture_assess"]
 
     async def health_check(self) -> bool:
+        """Local offline evaluator is available; no provider health was tested."""
         return True
 
     def validate_params(self, action: ActionRequest) -> tuple[bool, str | None]:
@@ -271,8 +292,9 @@ class AzureCloudAdapter(CloudProviderAdapter):
                 })
 
         duration = time.time() - start_time
-        summary = f"Azure posture assessment completed: {len(findings_list)} compliance issues."
-        data = {"identity": identity, "findings": findings_list, "findings_count": len(findings_list)}
+        evidence = self._offline_evidence(creds)
+        summary = f"Azure offline posture assessment ({evidence['evidence_class']}): {len(findings_list)} hypothetical findings; no provider contacted."
+        data = {**evidence, "identity": identity, "findings": findings_list, "findings_count": len(findings_list)}
         raw_bytes = json.dumps(redact_credentials(data), indent=2).encode("utf-8")
 
         result = ActionResult(
@@ -305,6 +327,7 @@ class GCPCloudAdapter(CloudProviderAdapter):
         return ["cloud.gcp_inventory", "cloud.gcp_posture_assess"]
 
     async def health_check(self) -> bool:
+        """Local offline evaluator is available; no provider health was tested."""
         return True
 
     def validate_params(self, action: ActionRequest) -> tuple[bool, str | None]:
@@ -349,8 +372,9 @@ class GCPCloudAdapter(CloudProviderAdapter):
                 })
 
         duration = time.time() - start_time
-        summary = f"GCP posture audit completed: {len(findings_list)} compliance issues."
-        data = {"identity": identity, "findings": findings_list, "findings_count": len(findings_list)}
+        evidence = self._offline_evidence(creds)
+        summary = f"GCP offline posture assessment ({evidence['evidence_class']}): {len(findings_list)} hypothetical findings; no provider contacted."
+        data = {**evidence, "identity": identity, "findings": findings_list, "findings_count": len(findings_list)}
         raw_bytes = json.dumps(redact_credentials(data), indent=2).encode("utf-8")
 
         result = ActionResult(

@@ -562,15 +562,22 @@ def _ledger_scorecard_block() -> dict[str, Any] | None:
 # the snapshot: fresh inside the TTL, stale-while-revalidate (one
 # background refresh, single-flight) up to the hard staleness bound —
 # Stratex's own telemetry limit (MAX_TELEMETRY_STALENESS_SECONDS = 60 s,
-# advisory_gate.py) — and computed synchronously beyond it rather than
-# serving ancient money data. The payload's "timestamp" is the
+# advisory_gate.py). Beyond it, a reader waits at most two seconds
+# for a single asynchronous refresh rather than serving ancient money data.
+# The payload's "timestamp" is the
 # snapshot's compute time, so its age is visible, not hidden.
 _STATUS_SUMMARY_TTL_S: float = 10.0
 _STATUS_SUMMARY_MAX_STALE_S: float = 60.0
 _STATUS_SUMMARY_CACHE: dict[str, Any] | None = None
 _STATUS_SUMMARY_TS: float = 0.0
 _STATUS_SUMMARY_LOCK = threading.Lock()
+_STATUS_SUMMARY_READY = threading.Condition(_STATUS_SUMMARY_LOCK)
 _STATUS_SUMMARY_REFRESHING = False
+_STATUS_SUMMARY_WAIT_S: float = 2.0
+
+
+class StatusSummaryUnavailable(RuntimeError):
+    """No current, validated demo portfolio snapshot can be served."""
 
 
 def _refresh_status_summary() -> None:
@@ -583,15 +590,15 @@ def _refresh_status_summary() -> None:
     except Exception as exc:
         logger.debug(f"[FRIDAY_SUPERVISION] status summary refresh failed: {exc}")
     finally:
-        with _STATUS_SUMMARY_LOCK:
+        with _STATUS_SUMMARY_READY:
             _STATUS_SUMMARY_REFRESHING = False
+            _STATUS_SUMMARY_READY.notify_all()
 
 
 # TASK-FRD-013: snapshot keeper. The FRD-011 cache serves reads inside the
-# TTL / SWR window, but a read that arrives cold (no snapshot yet) or past
-# the 60 s hard bound pays _compute_engine_status_summary() SYNCHRONOUSLY —
-# and that compute is unbounded: its first call in a process also constructs
-# the autonomous-engine singleton (full strategy-registry load). Production
+# TTL / SWR window. Before the bounded-wait change, a cold or expired
+# read paid an unbounded _compute_engine_status_summary() inline,
+# including construction of the retired autonomous-engine singleton. Production
 # incident 2026-11-16 13:38 IST: Stratex.service had restarted at 13:26:37
 # (deploy), so the owner's figures question was the FIRST status read in
 # the new process — audit logged 13:38:13, response completed 13:39:16
@@ -603,10 +610,9 @@ def _refresh_status_summary() -> None:
 # The keeper supplies that cadence instead: started once from dashboard
 # startup, it computes the snapshot immediately and refreshes it every
 # _STATUS_SUMMARY_KEEPER_INTERVAL_S via the same single-flight machinery,
-# so in a running process a read always lands inside the TTL/SWR window
-# and the snapshot never ages past the 60 s telemetry bound (FRD-011's
-# "never serve ancient money data" contract is preserved — the bound is
-# now enforced by cadence, not by making a reader pay the compute).
+# so ordinary reads find a warm snapshot. If a refresh fails or overruns,
+# the reader still enforces the 60 s hard limit and returns unavailable
+# rather than waiting indefinitely or serving ancient money data.
 _STATUS_SUMMARY_KEEPER_INTERVAL_S: float = 30.0
 _STATUS_SUMMARY_KEEPER_THREAD: threading.Thread | None = None
 _STATUS_SUMMARY_KEEPER_LOCK = threading.Lock()
@@ -655,8 +661,8 @@ def start_status_summary_keeper() -> threading.Thread | None:
 
     Called from dashboard startup, after the supervision blueprint is
     registered. Returns the keeper thread, or None when it was already
-    running. Fails soft: a keeper that cannot start leaves the FRD-011
-    read-path behaviour unchanged (first read computes synchronously).
+    running. Fails soft: a reader can start one bounded background refresh
+    when the keeper cannot start.
     """
     global _STATUS_SUMMARY_KEEPER_THREAD
     with _STATUS_SUMMARY_KEEPER_LOCK:
@@ -729,35 +735,48 @@ def stop_status_summary_keeper(timeout: float = 180.0) -> bool:
 
 
 def _get_engine_status_summary() -> dict[str, Any]:
-    global _STATUS_SUMMARY_CACHE, _STATUS_SUMMARY_TS, _STATUS_SUMMARY_REFRESHING
-    now = time.time()
-    cache = _STATUS_SUMMARY_CACHE
-    if cache is not None:
-        age = now - _STATUS_SUMMARY_TS
-        if age < _STATUS_SUMMARY_TTL_S:
+    """Serve a bounded-age snapshot, never calculate it on the request thread."""
+    global _STATUS_SUMMARY_REFRESHING
+    with _STATUS_SUMMARY_READY:
+        cache = _STATUS_SUMMARY_CACHE
+        age = time.time() - _STATUS_SUMMARY_TS
+        if cache is not None and 0 <= age < _STATUS_SUMMARY_TTL_S:
             return cache
-        if age < _STATUS_SUMMARY_MAX_STALE_S:
-            with _STATUS_SUMMARY_LOCK:
-                start = not _STATUS_SUMMARY_REFRESHING
-                if start:
-                    _STATUS_SUMMARY_REFRESHING = True
-            if start:
-                try:
-                    threading.Thread(
-                        target=_refresh_status_summary,
-                        daemon=True,
-                        name="stratex-status-summary-refresh",
-                    ).start()
-                except Exception as exc:
-                    with _STATUS_SUMMARY_LOCK:
-                        _STATUS_SUMMARY_REFRESHING = False
-                    logger.debug(f"[FRIDAY_SUPERVISION] status refresh could not start: {exc}")
+        usable = cache is not None and 0 <= age < _STATUS_SUMMARY_MAX_STALE_S
+        start = not _STATUS_SUMMARY_REFRESHING and not _STATUS_SUMMARY_KEEPER_STOP.is_set()
+        if start:
+            _STATUS_SUMMARY_REFRESHING = True
+
+    if start:
+        try:
+            threading.Thread(
+                target=_refresh_status_summary,
+                daemon=True,
+                name="stratex-status-summary-refresh",
+            ).start()
+        except Exception as exc:
+            with _STATUS_SUMMARY_READY:
+                _STATUS_SUMMARY_REFRESHING = False
+                _STATUS_SUMMARY_READY.notify_all()
+            logger.debug(f"[FRIDAY_SUPERVISION] status refresh could not start: {exc}")
+
+    if usable:
+        return cache
+
+    # Cold/expired reads may wait briefly for the single refresh already
+    # claimed by a reader or the keeper. No duplicate compute is allowed.
+    # Failed refreshes wake readers; an expired snapshot is never served.
+    with _STATUS_SUMMARY_READY:
+        if _STATUS_SUMMARY_REFRESHING:
+            _STATUS_SUMMARY_READY.wait_for(
+                lambda: not _STATUS_SUMMARY_REFRESHING,
+                timeout=_STATUS_SUMMARY_WAIT_S,
+            )
+        cache = _STATUS_SUMMARY_CACHE
+        age = time.time() - _STATUS_SUMMARY_TS
+        if cache is not None and 0 <= age < _STATUS_SUMMARY_MAX_STALE_S:
             return cache
-    data = _compute_engine_status_summary()
-    with _STATUS_SUMMARY_LOCK:
-        _STATUS_SUMMARY_CACHE = data
-        _STATUS_SUMMARY_TS = time.time()
-    return data
+    raise StatusSummaryUnavailable("No current demo portfolio snapshot is available")
 
 
 def _compute_engine_status_summary() -> dict[str, Any]:
@@ -769,13 +788,16 @@ def _compute_engine_status_summary() -> dict[str, Any]:
     # Keep the market analysis fresh (TASK-VOI-006: ensured in the
     # background — a status read never waits on the refresh; it serves
     # the last computed snapshot with its timestamp).
-    engine = _safe_engine()
     try:
-        _ensure_market_analysis(engine)
+        # The analysis refresh constructs its own engine on its background
+        # thread. The persisted demo book does not need the retired MT5 engine.
+        _ensure_market_analysis()
     except Exception as exc:
         logger.debug(f"[FRIDAY_SUPERVISION] ensure analysis failed: {exc}")
 
-    trading = _real_trading_data(engine)
+    trading = _real_trading_data()
+    if trading.get("engine_data_status") == "daemon_unavailable":
+        raise StatusSummaryUnavailable("The demo daemon heartbeat is unavailable")
 
     # Preserve legacy portfolio fields but sourced from real engine data.
     equity = trading.get("balance", 0.0)
@@ -834,7 +856,14 @@ def _compute_engine_status_summary() -> dict[str, Any]:
 @friday_supervision_bp.route("/api/v1/friday/status", methods=["GET"])
 def get_supervision_status():
     """Returns structured Stratex operational status for FRIDAY supervision."""
-    summary = _get_engine_status_summary()
+    try:
+        summary = _get_engine_status_summary()
+    except StatusSummaryUnavailable:
+        return jsonify({
+            "status": "ERROR",
+            "error": "STATUS_SNAPSHOT_UNAVAILABLE",
+            "message": "No current demo portfolio snapshot; retry shortly.",
+        }), 503
     return jsonify({
         "status": "SUCCESS",
         "data": summary
@@ -1111,7 +1140,20 @@ def execute_friday_task():
 
     # Handle supported supervisory actions
     if action in ["status", "health", "supervision_status"]:
-        res_data = _get_engine_status_summary()
+        try:
+            res_data = _get_engine_status_summary()
+        except StatusSummaryUnavailable:
+            # Domain failure, not transport timeout; no success receipt.
+            if idempotency_key:
+                get_idempotency_store().remove(idempotency_key)
+            return jsonify({
+                "task_id": task_id,
+                "target_agent": "stratex",
+                "status": "FAILED",
+                "error": "STATUS_SNAPSHOT_UNAVAILABLE",
+                "summary": "No current demo portfolio snapshot; retry shortly.",
+                "execution_time_ms": int((time.time() - t0) * 1000),
+            }), 200
         response_payload = {
             "task_id": task_id,
             "target_agent": "stratex",
@@ -1194,11 +1236,25 @@ def execute_friday_task():
             "execution_time_ms": int((time.time() - t0) * 1000)
         }
     else:
+        try:
+            res_data = _get_engine_status_summary()
+        except StatusSummaryUnavailable:
+            # Domain failure, not transport timeout; no success receipt.
+            if idempotency_key:
+                get_idempotency_store().remove(idempotency_key)
+            return jsonify({
+                "task_id": task_id,
+                "target_agent": "stratex",
+                "status": "FAILED",
+                "error": "STATUS_SNAPSHOT_UNAVAILABLE",
+                "summary": "No current demo portfolio snapshot; retry shortly.",
+                "execution_time_ms": int((time.time() - t0) * 1000),
+            }), 200
         response_payload = {
             "task_id": task_id,
             "target_agent": "stratex",
             "status": "SUCCESS",
-            "result": _get_engine_status_summary(),
+            "result": res_data,
             "summary": f"Processed supervisory action '{action}' for {source_agent}.",
             "execution_time_ms": int((time.time() - t0) * 1000)
         }

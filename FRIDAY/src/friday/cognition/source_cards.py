@@ -23,6 +23,8 @@ from typing import Any, List, Optional
 from urllib.parse import urlparse
 
 MAX_CARDS = 8
+# Only actual successful external research tools can emit source cards.
+_RESEARCH_TOOLS = frozenset({"web_search", "fetch_webpage", "fetch_webpage_content", "web_research", "web_fetch_summarize", "intelx_research"})
 _URL_RE = re.compile(r"https?://[^\s<>\)\]\"']+")
 _URL_KEYS = ("url", "link", "source_url", "href")
 _TITLE_KEYS = ("title", "name", "headline")
@@ -119,6 +121,9 @@ def extract_source_cards(tool_results: Any) -> List[SourceCard]:
             via = str(result.get("name", "") or "")
             content = result.get("content")
             metadata = result.get("metadata")
+        error = result.get("is_error", False) if isinstance(result, dict) else getattr(result, "is_error", False)
+        if via not in _RESEARCH_TOOLS or error:
+            continue
         if metadata:
             _walk(metadata, via, raw)
         if content is not None:

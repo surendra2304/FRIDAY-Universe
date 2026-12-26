@@ -521,9 +521,27 @@
   }
 
   /* ============================================================ WEBSOCKET */
-  function connectWS() {
-    const wsUrl = (location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host + BASE + "/api/ws/activity?token=" + encodeURIComponent(token || "");
-    ws = new WebSocket(wsUrl);
+  let privateActivityConnecting = false;
+  async function connectWS() {
+    if (privateActivityConnecting || (ws && ws.readyState <= 1)) return;
+    privateActivityConnecting = true;
+    let session;
+    try {
+      const key = localStorage.getItem("friday_prime_key");
+      if (!key) throw new Error("Owner key required");
+      const response = await fetch("/api/private/activity-session", {
+        headers: { "X-FRIDAY-API-Key": key, "X-FRIDAY-Activity-Origin": location.origin },
+        cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error"
+      });
+      if (!response.ok) throw new Error("Private activity unavailable");
+      session = await response.json();
+      const wsUrl = location.origin.replace(/^http/, "ws") + "/api/ws/activity";
+      ws = new WebSocket(wsUrl, ["friday-private-activity", session.token]);
+    } catch {
+      $("wsChip").className = "chip bad";
+      $("wsChipText").textContent = "WS: private activity locked";
+      return;
+    } finally { privateActivityConnecting = false; }
     ws.onopen = () => {
       $("wsChip").className = "chip good";
       $("wsChipText").textContent = "WS: connected";
@@ -531,7 +549,7 @@
     ws.onclose = () => {
       $("wsChip").className = "chip bad";
       $("wsChipText").textContent = "WS: disconnected";
-      setTimeout(connectWS, 3000);
+      if (Date.now() / 1000 >= session.expires_at - 1) setTimeout(connectWS, 3000);
     };
     ws.onerror = () => {
       $("wsChip").className = "chip bad";
