@@ -140,7 +140,7 @@ def finding_counts(findings: Any) -> dict[str, int]:
 class HealthReport:
     def __post_init__(self):
         object.__setattr__(self, "security_assurance", SECURITY_ASSURANCE_NOT_CLAIMED)
-        object.__setattr__(self, "ok", bool(self.checks) and all(v is True for v in self.checks.values()))
+        object.__setattr__(self, "ok", type(self.checks) is dict and bool(self.checks) and all(v is True for v in self.checks.values()))
     ok: bool
     checks: dict[str, bool]
     generated_at: float
