@@ -31,7 +31,7 @@ def build_demo_account_capabilities(payload, *, config, base_url, environment):
         try:
             total=_money(payload["totalWalletBalance"])
             for row in payload["assets"]:_money(row["walletBalance"])
-            wallet={"amount_decimal":str(total),"currency":"USDT","evidence":"single_asset_usdt_wallet_total"}
+            wallet={"amount_decimal":format(total.copy_abs() if total==0 else total,"f"),"currency":"USDT","evidence":"single_asset_usdt_wallet_total"}
             pnl=_money(payload["totalUnrealizedProfit"])
             margin=_money(payload["totalMarginBalance"])
             assets=payload["assets"]
@@ -44,7 +44,7 @@ def build_demo_account_capabilities(payload, *, config, base_url, environment):
                     and _money(usdt["unrealizedProfit"])==pnl
                     and all(_money(row["marginBalance"])==0 and _money(row["unrealizedProfit"])==0
                             for row in assets if row["asset"]!="USDT")):
-                equity={"amount_decimal":str(margin),"currency":"USDT","evidence":"single_asset_usdt_margin_balance"}
+                equity={"amount_decimal":format(margin.copy_abs() if margin==0 else margin,"f"),"currency":"USDT","evidence":"single_asset_usdt_margin_balance"}
         except (KeyError,ValueError,TypeError,ArithmeticError,StopIteration):
             pass
     # Position rows are observed evidence, never account-position-mode proof.
