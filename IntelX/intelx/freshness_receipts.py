@@ -20,6 +20,18 @@ import unicodedata
 from datetime import datetime, timezone
 
 
+def _credential_shaped(value: str) -> bool:
+    import urllib.parse
+    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(value).lower())
+    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
+        return True
+    if skeleton in ("token", "key", "auth", "pwd"):
+        return True
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
+        return True
+    return False
+
+
 @dataclass
 class FreshnessStore:
     """Isolated writer/store/consumer with persisted receipts."""
@@ -58,6 +70,8 @@ class FreshnessStore:
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
         if any(re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
+            raise ValueError("fields invalid")
+        if any(_credential_shaped(v) for v in (source, revision)):
             raise ValueError("fields invalid")
         if any(v != v.strip() for v in (source,observed_at,revision,attempted_at)):
             raise ValueError("write fields must be exact")
