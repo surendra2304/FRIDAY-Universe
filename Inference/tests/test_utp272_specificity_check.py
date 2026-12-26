@@ -48,3 +48,11 @@ def test_m16_padded_input_clarification():
 
 def test_m16_credential_input_clarification():
     assert classify("fleet status token abc")["status"] == "clarification_needed"
+
+
+def test_m16_credential_variant_clarification():
+    for bad in ("sk.live_abc123 fleet status", "sk%2Dlive_abc123 fleet status", "ghp.abc123 fleet status"):
+        result = classify(bad)
+        assert result["status"] == "clarification_needed", bad
+        assert result["category"] is None, bad
+        assert result["dispatched"] is False, bad
