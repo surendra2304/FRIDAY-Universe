@@ -67,7 +67,7 @@ class CitedResearchRouter:
         source = event.get("source")
         observed = event.get("observed_at")
         correlation = event.get("correlation_id")
-        if type(event_id) is not str or not event_id.strip() or len(event_id) > 512 or event_id != event_id.strip():
+        if type(event_id) is not str or not event_id.strip() or len(event_id) > 512 or event_id != event_id.strip() or not event_id.isascii():
             return {"accepted": False, "reason": "invalid_event_id"}
         try:
             event_id.encode("utf-8")
