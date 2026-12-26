@@ -3,7 +3,8 @@
 Pins the §3 mapping: orchestration from the import-check report,
 memory_backend + database from the live DB round-trip /ready performs,
 disk from the /ready disk check (>= 50 MB), environment from the runtime
-validator, peer_mesh (optional) from observed in-process mesh outcomes.
+validator, peer_mesh (optional) from readable transport and peer configuration
+(Stage-7 corrected contract); configuration is not live peer connectivity.
 Top-level status is derived (ok iff every required capability/dependency
 is ok) and HTTP is 200 iff ok else 503. /ready behaviour is unchanged.
 
@@ -199,9 +200,25 @@ def test_peer_mesh_unknown_does_not_degrade() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
+    assert data["peers_mesh"] == "unavailable"
     assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
-    assert (
-        data["capabilities"]["peer_mesh"]["detail"] == "CONFIG_UNVERIFIED"
+    assert data["capabilities"]["peer_mesh"]["detail"] == "MESH_UNAVAILABLE"
+
+
+def test_peer_mesh_config_verified_is_configuration_evidence_only() -> None:
+    mesh = _MeshStub(
+        {"transport": "http", "peers": [{"name": "inference"}],
+         "state_counts": {"COMPLETED": 12, "DEGRADED": 3}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        resp = _client().get("/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert data["peers_mesh"] == "config_verified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "ok"
+    assert data["capabilities"]["peer_mesh"]["evidence"] == (
+        "mesh config verified: URL and peer list readable"
     )
 
 
