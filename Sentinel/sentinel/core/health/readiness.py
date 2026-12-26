@@ -100,6 +100,8 @@ def _clean_name(name: Any) -> str | None:
         return None
     if cleaned in _CREDENTIAL_EXACT:
         return None
+    if re.match(r"(secret|auth|key|pwd|token|password|bearer|credential|passwd)(\d|$)", skeleton):
+        return None
     return cleaned
 
 
