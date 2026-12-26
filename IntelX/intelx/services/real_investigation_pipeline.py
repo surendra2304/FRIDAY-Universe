@@ -17,45 +17,18 @@ from typing import Any, Callable
 import uuid
 
 
-_ORACLE_PREFIXES = ("oracle://", "oracle+oracledb://", "oracledb://")
+from intelx.research_case_db import CaseRoute, case_engine, resolve_case_route
 
 
-def _oracle_dsn(value: str | None) -> str | None:
-    text = (value or "").strip()
-    if not text.lower().startswith(_ORACLE_PREFIXES):
-        return None
-    scheme, _, rest = text.partition("://")
-    if scheme.lower() in {"oracle", "oracledb"}:
-        return "oracle+oracledb://" + rest
-    return text
+def _store_route(directory: str | None) -> CaseRoute | None:
+    testing = "pytest" in sys.modules or (os.getenv("INTELX_ENV") or os.getenv("FRIDAY_ENV") or "").strip().lower() in {"testing", "test"}
+    return resolve_case_route(directory, testing=testing)
 
 
 def _store_dsn(directory: str | None) -> str | None:
-    """Resolve the investigation store backend.
-
-    An explicit Oracle DSN wins, then ``INTELX_DB_URL``/``DATABASE_URL``. A
-    SQLite store exists only for the test suite, which passes an explicit
-    directory while pytest is loaded; every other environment fails closed.
-    """
-    explicit = _oracle_dsn(directory)
-    if explicit:
-        return explicit
-    testing = "pytest" in sys.modules or (os.getenv("INTELX_ENV") or os.getenv("FRIDAY_ENV") or "").strip().lower() in {"testing", "test"}
-    if directory and testing:
-        return None
-    configured_raw = (os.getenv("INTELX_DB_URL") or os.getenv("DATABASE_URL") or "").strip()
-    configured = _oracle_dsn(configured_raw)
-    if configured:
-        return configured
-    if configured_raw:
-        raise RuntimeError(
-            "INTELX_DB_URL must be an oracle+oracledb:// DSN; SQLite and PostgreSQL "
-            "are not supported backends."
-        )
-    raise RuntimeError(
-        "IntelX investigation cases require an Oracle DSN. Set INTELX_DB_URL to an "
-        "oracle+oracledb:// DSN; local SQLite storage is test-only."
-    )
+    """Compatibility accessor for callers inspecting the configured case DSN."""
+    route = _store_route(directory)
+    return route.dsn if route else None
 
 
 def _lob_text(value: Any) -> str:
@@ -72,44 +45,12 @@ def _lob_text(value: Any) -> str:
 class _OracleCases:
     """Oracle-backed durable case history owned by the IntelX schema."""
 
-    def __init__(self, dsn: str) -> None:
-        self.dsn = dsn
-        self._engine: Any | None = None
-        self._lock = threading.RLock()
-        self._ensure_schema()
+    def __init__(self, route: CaseRoute) -> None:
+        self._route = route
+        self._engine = case_engine(route)
 
     def _get_engine(self):
-        if self._engine is not None:
-            return self._engine
-        with self._lock:
-            if self._engine is None:
-                from sqlalchemy import create_engine
-
-                self._engine = create_engine(
-                    self.dsn,
-                    pool_pre_ping=True,
-                    pool_size=2,
-                    max_overflow=3,
-                    pool_recycle=1800,
-                )
         return self._engine
-
-    def _ensure_schema(self) -> None:
-        from sqlalchemy import text
-
-        with self._get_engine().begin() as conn:
-            present = conn.execute(
-                text("SELECT COUNT(*) FROM user_tables WHERE table_name = 'INVESTIGATION_CASES'")
-            ).scalar_one()
-            if not present:
-                conn.exec_driver_sql(
-                    """CREATE TABLE investigation_cases (
-                        id VARCHAR2(64) PRIMARY KEY,
-                        started NUMBER NOT NULL,
-                        query_text VARCHAR2(4000),
-                        body CLOB NOT NULL
-                    )"""
-                )
 
     def save(self, record: "Investigation") -> None:
         from sqlalchemy import text
@@ -205,9 +146,9 @@ class InvestigationStore:
     """Transactional storage; generated IDs only, no user-controlled filenames."""
 
     def __init__(self, directory: str) -> None:
-        dsn = _store_dsn(directory)
-        self._oracle: _OracleCases | None = _OracleCases(dsn) if dsn else None
-        self.path = dsn if self._oracle is not None else str(Path(directory) / "investigations.sqlite3")
+        route = _store_route(directory)
+        self._oracle: _OracleCases | None = _OracleCases(route) if route else None
+        self.path = "oracle://intelx-investigation-cases" if self._oracle is not None else str(Path(directory) / "investigations.sqlite3")
         if self._oracle is None:
             Path(directory).mkdir(parents=True, exist_ok=True)
             with sqlite3.connect(self.path) as db:

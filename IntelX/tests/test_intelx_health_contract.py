@@ -403,3 +403,140 @@ async def test_readyz_fields_unchanged_in_mock_mode(client: AsyncClient):
     assert data["model_provider"] == "mock"
     assert data["model_provider_check"] == "local_mock"
     assert data["storage"] == "ok"
+
+
+
+# These tests use fake engines/metadata only, never an Oracle connection.
+def test_investigation_case_route_requires_explicit_verified_split():
+    from intelx.research_case_db import resolve_case_route
+
+    core = "oracle+oracledb://test:dummy@adb.example/FRIDAYCORE_low"
+    target = "oracle+oracledb://test:dummy@adb.example/RESEARCH_high"
+    base = {"INTELX_DB_URL": core}
+    assert resolve_case_route(None, environ=base).role == "core"
+    assert resolve_case_route(None, environ=base).dsn == core
+
+    with pytest.raises(RuntimeError, match="without verified cutover"):
+        resolve_case_route(None, environ={**base, "INTELX_RESEARCH_DB_URL": target})
+    with pytest.raises(RuntimeError, match="requires two Oracle DSNs"):
+        resolve_case_route(None, environ={**base, "INTELX_RESEARCH_CASES_CUTOVER": "verified"})
+    with pytest.raises(RuntimeError, match="requires two Oracle DSNs"):
+        resolve_case_route(None, environ={
+            **base, "INTELX_RESEARCH_CASES_CUTOVER": "verified",
+            "INTELX_RESEARCH_DB_URL": "mysql://test@remote/research",
+        })
+    with pytest.raises(RuntimeError, match="must be distinct"):
+        resolve_case_route(None, environ={
+            **base, "INTELX_RESEARCH_CASES_CUTOVER": "verified",
+            "INTELX_RESEARCH_DB_URL": core.replace("_low", "_high"),
+        })
+
+    split = {**base, "INTELX_RESEARCH_CASES_CUTOVER": "verified",
+             "INTELX_RESEARCH_DB_URL": target}
+    routed = resolve_case_route(None, environ=split)
+    assert routed.role == "research" and routed.dsn == target
+    assert target not in repr(routed)
+    with pytest.raises(RuntimeError, match="conflicts"):
+        resolve_case_route(core, environ=split)
+    # Explicit local fixture storage remains test-only.
+    assert resolve_case_route("/tmp/test-case", testing=True, environ=base) is None
+
+
+def test_investigation_case_pool_shared_and_research_must_exist(monkeypatch):
+    import sqlalchemy
+    from intelx import research_case_db as routing
+
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+        def fetchall(self):
+            return self.rows
+        def scalar_one(self):
+            return 1
+
+    class FakeEngine:
+        def __init__(self, schema_ok):
+            self.schema_ok = schema_ok
+            self.disposed = False
+            self.ddl = 0
+            self.probes = 0
+        def connect(self):
+            return self
+        def begin(self):
+            return self
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def execute(self, query):
+            self.probes += 1
+            if "user_tab_columns" in str(query):
+                return Result([
+                    ("ID", "VARCHAR2"), ("STARTED", "NUMBER"),
+                    ("QUERY_TEXT", "VARCHAR2"), ("BODY", "CLOB"),
+                ] if self.schema_ok else [])
+            if "user_constraints" in str(query):
+                return Result([("ID",)])
+            return Result([])
+        def exec_driver_sql(self, query):
+            self.ddl += 1
+        def dispose(self):
+            self.disposed = True
+
+    calls = []
+    created = []
+    def fake_create_engine(dsn, **kwargs):
+        calls.append((dsn, kwargs))
+        engine = FakeEngine(schema_ok=len(created) > 0)
+        created.append(engine)
+        return engine
+
+    monkeypatch.setattr(routing, "_POOL", None)
+    monkeypatch.setattr(sqlalchemy, "create_engine", fake_create_engine)
+    target = routing.CaseRoute("oracle+oracledb://test:dummy@adb.example/research", "research")
+    with pytest.raises(RuntimeError, match="missing or incompatible"):
+        routing.case_engine(target)
+    assert created[0].disposed and created[0].ddl == 0
+    assert routing._POOL is None
+
+    first = routing.case_engine(target)
+    assert first is routing.case_engine(target)
+    assert first.ddl == 0 and first.probes == 2
+    assert len(calls) == 2  # failed candidate + one shared successful pool
+    assert calls[-1][1]["pool_size"] == 1
+    assert calls[-1][1]["max_overflow"] == 0
+    assert calls[-1][1]["pool_timeout"] == 5
+    with pytest.raises(RuntimeError, match="controlled cutover"):
+        routing.case_engine(routing.CaseRoute("oracle+oracledb://test:dummy@adb.example/core"))
+    assert len(calls) == 2
+
+    # The owner-facing durable investigation store uses the same pool;
+    # different store instances do not construct a second engine.
+    from intelx.services.real_investigation_pipeline import InvestigationStore
+    monkeypatch.setenv("INTELX_DB_URL", "oracle+oracledb://test:dummy@adb.example/core")
+    monkeypatch.setenv("INTELX_RESEARCH_DB_URL", target.dsn)
+    monkeypatch.setenv("INTELX_RESEARCH_CASES_CUTOVER", "verified")
+    a, b = InvestigationStore(target.dsn), InvestigationStore(target.dsn)
+    assert a._oracle._get_engine() is b._oracle._get_engine() is first
+    assert "dummy" not in a.path and len(calls) == 2
+
+
+def test_intelx_core_pool_is_bounded_and_shared(monkeypatch):
+    from intelx.db import engine as core_engine
+
+    fake = object()
+    calls = []
+    def create(url, **kwargs):
+        calls.append((url, kwargs))
+        return fake
+
+    monkeypatch.setattr(core_engine, "_engine", None)
+    monkeypatch.setattr(core_engine, "create_async_engine", create)
+    monkeypatch.setattr(core_engine, "create_oracle_async_creator", lambda url, agent: object())
+    dsn = "oracle+oracledb://test:dummy@adb.example/core"
+    assert core_engine.get_async_engine(dsn) is fake
+    assert core_engine.get_async_engine(dsn) is fake
+    assert len(calls) == 1
+    assert calls[0][1]["pool_size"] == 2
+    assert calls[0][1]["max_overflow"] == 0
+    assert calls[0][1]["pool_timeout"] == 5
