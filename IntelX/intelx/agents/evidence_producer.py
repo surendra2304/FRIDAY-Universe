@@ -97,7 +97,7 @@ def attribute_evidence(record: Mapping[str, Any],
     permitted = permitted_writers.get(producer, ()) if type(permitted_writers) is dict else ()
     if not isinstance(permitted, (list, tuple, set, frozenset)):
         permitted = ()
-    if writer not in {x.strip() for x in permitted if type(x) is str and x.strip() and len(x) <= 512}:
+    if writer not in {x for x in permitted if type(x) is str and x.strip() and x == x.strip() and len(x) <= 512}:
         return _unknown(evidence_id, "event_writer_not_permitted")
 
     return {"evidence_id": evidence_id, "producer": producer,
