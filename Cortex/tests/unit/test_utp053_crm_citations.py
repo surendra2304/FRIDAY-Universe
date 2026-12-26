@@ -117,3 +117,11 @@ def test_m16_conflicting_payload_replay_rejected():
     intake.deliver(ITEM_A)
     with pytest.raises(CrmIntelligenceRejected):
         intake.deliver({**ITEM_A, "payload": {"headline": "changed"}})
+
+
+def test_m16_subscribe_nul_topic_rejected():
+    import pytest
+    from cortex_upgrade.crm_intelligence import CrmIntelligenceRejected, SubscriptionStore
+
+    with pytest.raises(CrmIntelligenceRejected):
+        SubscriptionStore().subscribe("tenant-1", ["topic\x00x"])
