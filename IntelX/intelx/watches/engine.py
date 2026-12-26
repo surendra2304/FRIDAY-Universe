@@ -49,7 +49,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("intelx.watches")
@@ -893,6 +893,168 @@ def default_instant_outbox_path(outbox_path: Path) -> Path:
     return outbox_path.parent / "instant_outbox.jsonl"
 
 
+# ---------------------------------------------------------------------------
+# UTP-040 validation helpers: persisted/outbox data is untrusted input.
+# Junk or secret-shaped values are refused and never echoed back.
+# ---------------------------------------------------------------------------
+
+_UTP040_MAX_RECEIPTS = 100
+_UTP040_MAX_STORED_RECEIPTS = 1000
+_UTP040_IDENTITY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,511}$")
+_UTP040_SINK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,63}$")
+_UTP040_JWT_RE = re.compile(
+    r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$"
+)
+_UTP040_SECRET_MARKER_RE = re.compile(
+    r"(?i)(bearer\s|api[_-]?key|access[_-]?token|refresh[_-]?token"
+    r"|client[_-]?secret|password|passwd|private[_-]?key|github_pat_"
+    r"|gh[pousr]_|sk-[A-Za-z0-9]|xox[baprs]-|AKIA[0-9A-Z]{16}|-----BEGIN)"
+)
+_UTP040_SECRET_QUERY_NAMES = {
+    "token", "key", "secret", "password", "passwd", "api_key", "apikey",
+    "access_token", "auth", "authorization", "signature", "sig",
+    "client_secret", "private_key",
+}
+_UTP040_OPAQUE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-]{32,}$")
+
+
+def _utp040_secret_shaped(value: str) -> bool:
+    return bool(
+        _UTP040_SECRET_MARKER_RE.search(value) or _UTP040_JWT_RE.match(value)
+    )
+
+
+def _utp040_valid_identity(value: Any, max_len: int = 512) -> bool:
+    """ASCII-only identity (envelope/dedupe/watch id); no combining marks,
+    no whitespace, no secret-shaped values."""
+    return (
+        type(value) is str
+        and 0 < len(value) <= max_len
+        and value.isascii()
+        and bool(_UTP040_IDENTITY_RE.match(value))
+        and not _utp040_secret_shaped(value)
+    )
+
+
+def _utp040_valid_sink(value: Any) -> bool:
+    if type(value) is not str or not value.isascii():
+        return False
+    if not _UTP040_SINK_RE.match(value) or _utp040_secret_shaped(value):
+        return False
+    # A long hex/base64 blob is a credential shape, not a sink name.
+    if len(value) >= 32 and re.fullmatch(r"[A-Fa-f0-9]+", value):
+        return False
+    return True
+
+
+def _utp040_parse_aware_iso(value: Any) -> datetime | None:
+    """Timezone-aware ISO timestamp or None; junk/naive/secret refused."""
+    if type(value) is not str or not value.isascii() or len(value) > 64:
+        return None
+    if "T" not in value or _utp040_secret_shaped(value):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
+
+def _utp040_valid_url(value: Any) -> bool:
+    if type(value) is not str or not value.isascii() or len(value) > 2048:
+        return False
+    if _utp040_secret_shaped(value):
+        return False
+    try:
+        parts = urlsplit(value)
+        _ = parts.port
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    if parts.username or parts.password:
+        return False
+    # Query, fragment and semicolon path parameters are all places a
+    # credential can hide; check every name/value shape in each.
+    param_texts = [parts.query, parts.fragment]
+    param_texts += [seg.split(";", 1)[1] for seg in parts.path.split("/")
+                    if ";" in seg]
+    for text in param_texts:
+        for pair in re.split(r"[&;]", text):
+            if not pair:
+                continue
+            name, _, val = pair.partition("=")
+            if unquote(name).lower() in _UTP040_SECRET_QUERY_NAMES:
+                return False
+            if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(val)):
+                return False
+            if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(pair)):
+                return False
+    for segment in parts.path.split("/"):
+        if _UTP040_OPAQUE_SEGMENT_RE.match(unquote(segment.split(";", 1)[0])):
+            return False
+    return True
+
+
+def _utp040_valid_receipt(rec: Any, envelope_id: str) -> dict[str, Any] | None:
+    """Strict stored-receipt shape; anything forged/junk is not delivered."""
+    if not isinstance(rec, dict):
+        return None
+    if set(rec.keys()) != {"envelope_id", "state", "delivered_at", "sink"}:
+        return None
+    if rec.get("envelope_id") != envelope_id or rec.get("state") != "delivered":
+        return None
+    delivered = _utp040_parse_aware_iso(rec.get("delivered_at"))
+    if delivered is None or not _utp040_valid_sink(rec.get("sink")):
+        return None
+    return {
+        "envelope_id": envelope_id,
+        "state": "delivered",
+        "delivered_at": delivered.isoformat(),
+        "sink": rec["sink"],
+    }
+
+
+def _utp040_valid_envelope(env: Any, watch_id: str) -> bool:
+    return (
+        isinstance(env, dict)
+        and env.get("watch_id") == watch_id
+        and _utp040_valid_identity(env.get("envelope_id"))
+        and _utp040_valid_identity(env.get("dedupe_key"))
+        and _utp040_valid_url(env.get("url"))
+    )
+
+
+def _utp040_schedule(
+    section: dict[str, Any], poll_interval: Any
+) -> tuple[str, str | None, str | None]:
+    """('absent'|'valid'|'invalid', last_poll_at, next_due_at).
+
+    Both timestamps must be timezone-aware ISO strings with next after
+    last, and the poll interval a sane positive int; typed junk (ints,
+    bools, lists, naive/secret strings) is 'invalid', never armed.
+    """
+    if (
+        type(poll_interval) is not int
+        or not 1 <= poll_interval <= 7 * 86400
+    ):
+        return ("invalid", None, None)
+    last_raw = section.get("last_poll_at")
+    next_raw = section.get("next_due_at")
+    if last_raw is None and next_raw is None:
+        return ("absent", None, None)
+    last = _utp040_parse_aware_iso(last_raw)
+    nxt = _utp040_parse_aware_iso(next_raw)
+    if last is None or nxt is None or nxt <= last:
+        return ("invalid", None, None)
+    if nxt - last > timedelta(days=7):
+        return ("invalid", None, None)
+    return ("valid", last.isoformat(), nxt.isoformat())
+
+
+
 class WatchService:
     def __init__(
         self,
@@ -1005,6 +1167,18 @@ class WatchService:
                 result.suppressed_budget.append(
                     {"title": item.title, "url": item.url, "score": score}
                 )
+        # UTP-040: persist the observation schedule so "armed" is
+        # positive evidence (watch ID + next due), not silence.
+        if (
+            now.tzinfo is not None
+            and now.utcoffset() is not None
+            and type(watch.poll_interval_seconds) is int
+            and 1 <= watch.poll_interval_seconds <= 7 * 86400
+        ):
+            section["last_poll_at"] = now.isoformat()
+            section["next_due_at"] = (
+                now + timedelta(seconds=watch.poll_interval_seconds)
+            ).isoformat()
         self.store.save()
         logger.info(
             "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d",
@@ -1017,6 +1191,196 @@ class WatchService:
             result.below_threshold,
         )
         return result
+
+    # -- UTP-040: armed vs delivery-pending vs delivered ------------------
+
+    def status(self, watch: WatchDefinition) -> dict[str, Any]:
+        """Positive watch evidence, with delivery states kept distinct.
+
+        ``armed_waiting`` means the watch is enabled, has a persisted
+        valid next-due observation, and has zero delivery receipts —
+        silence alone is never reported as armed, and junk/typed-junk
+        persisted schedule data is ``schedule_invalid`` (not armed,
+        never echoed). An outbox envelope is ``delivery_pending`` until
+        a strictly-valid delivery receipt is recorded for it; only then
+        is it ``delivered``. Secret-shaped envelope/dedupe/url/watch-id
+        values are refused (counted, never echoed). Duplicate envelopes
+        collapse to one receipt; the receipt list is capped with a
+        truncation reason. ``armed`` stays True in the pending/delivered
+        states: delivery does not disarm the watch.
+        """
+        watch_id = getattr(watch, "id", None)
+        poll_interval = getattr(watch, "poll_interval_seconds", None)
+        interval_ok = (
+            type(poll_interval) is int and 1 <= poll_interval <= 7 * 86400
+        )
+        base: dict[str, Any] = {
+            "watch_id": None,
+            "armed": False,
+            "state": "invalid_identity",
+            "poll_interval_seconds": poll_interval if interval_ok else None,
+            "last_poll_at": None,
+            "next_due_at": None,
+            "delivery_receipts": [],
+            "receipts_total": 0,
+            "receipts_truncated": False,
+            "truncation_reason": None,
+            "invalid_envelope_count": 0,
+        }
+        if not _utp040_valid_identity(watch_id, max_len=128):
+            return base
+        base["watch_id"] = watch_id
+        section_invalid = False
+        try:
+            section = self.store.section(watch_id)
+        except (AttributeError, TypeError, KeyError):
+            section, section_invalid = {}, True
+        if not isinstance(section, dict):
+            section, section_invalid = {}, True
+        recorded = section.get("delivery_receipts", {})
+        if not isinstance(recorded, dict):
+            recorded = {}
+        receipts: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        invalid_envelopes = 0
+        try:
+            envelopes = read_outbox_envelopes(self.outbox.path)["envelopes"]
+        except (OSError, AttributeError, TypeError, KeyError):
+            envelopes = []
+        for env in envelopes:
+            if not isinstance(env, dict) or env.get("watch_id") != watch_id:
+                continue
+            if not _utp040_valid_envelope(env, watch_id):
+                invalid_envelopes += 1
+                continue
+            envelope_id = env["envelope_id"]
+            if envelope_id in seen_ids:
+                continue
+            seen_ids.add(envelope_id)
+            rec = _utp040_valid_receipt(recorded.get(envelope_id), envelope_id)
+            observed = _utp040_parse_aware_iso(env.get("published_at"))
+            fired = _utp040_parse_aware_iso(env.get("fired_at"))
+            receipts.append(
+                {
+                    "envelope_id": envelope_id,
+                    "dedupe_key": env["dedupe_key"],
+                    "url": env["url"],
+                    "observed_at": observed.isoformat() if observed else None,
+                    "fired_at": fired.isoformat() if fired else None,
+                    "state": "delivered" if rec else "delivery_pending",
+                    "delivered_at": rec["delivered_at"] if rec else None,
+                    "sink": rec["sink"] if rec else None,
+                }
+            )
+        schedule_kind, last_poll_at, next_due_at = _utp040_schedule(
+            section, poll_interval
+        )
+        if section_invalid:
+            schedule_kind, last_poll_at, next_due_at = "invalid", None, None
+        enabled = getattr(watch, "enabled", None) is True
+        if not enabled:
+            state = "disabled"
+        elif any(r["state"] == "delivery_pending" for r in receipts):
+            state = "delivery_pending"
+        elif receipts:
+            state = "delivered"
+        elif schedule_kind == "valid":
+            state = "armed_waiting"
+        elif schedule_kind == "invalid":
+            state = "schedule_invalid"
+        else:
+            state = "never_polled"
+        total = len(receipts)
+        truncated = total > _UTP040_MAX_RECEIPTS
+        base.update(
+            {
+                "armed": enabled and schedule_kind != "invalid",
+                "state": state,
+                "last_poll_at": last_poll_at,
+                "next_due_at": next_due_at,
+                "delivery_receipts": receipts[:_UTP040_MAX_RECEIPTS],
+                "receipts_total": total,
+                "receipts_truncated": truncated,
+                "truncation_reason": (
+                    f"receipt_cap_{_UTP040_MAX_RECEIPTS}" if truncated else None
+                ),
+                "invalid_envelope_count": invalid_envelopes,
+            }
+        )
+        return base
+
+    def record_delivery(
+        self,
+        watch: WatchDefinition,
+        envelope_id: str,
+        *,
+        delivered_at: datetime | None = None,
+        sink: str = "mock",
+    ) -> dict[str, Any] | None:
+        """Record one delivery receipt for an outbox envelope.
+
+        Idempotent: recording the same envelope again returns the
+        existing valid receipt and never creates a second one. Typed
+        refusal (None, never an exception, nothing stored/echoed) for:
+        non-ASCII/secret-shaped envelope id or sink, naive delivered_at,
+        unknown or invalid envelope, non-dict persisted section, or a
+        full receipt store.
+        """
+        watch_id = getattr(watch, "id", None)
+        if not _utp040_valid_identity(watch_id, max_len=128):
+            return None
+        if not _utp040_valid_identity(envelope_id):
+            return None
+        if delivered_at is not None and (
+            not isinstance(delivered_at, datetime)
+            or delivered_at.tzinfo is None
+            or delivered_at.utcoffset() is None
+        ):
+            return None
+        if not _utp040_valid_sink(sink):
+            return None
+        try:
+            section = self.store.section(watch_id)
+        except (AttributeError, TypeError, KeyError):
+            return None
+        if not isinstance(section, dict):
+            return None
+        recorded = section.get("delivery_receipts", {})
+        if not isinstance(recorded, dict):
+            recorded = {}
+            section["delivery_receipts"] = recorded
+        existing = _utp040_valid_receipt(recorded.get(envelope_id), envelope_id)
+        if existing is not None:
+            return dict(existing)
+        try:
+            envelopes = read_outbox_envelopes(self.outbox.path)["envelopes"]
+        except (OSError, AttributeError, TypeError, KeyError):
+            return None
+        known = {
+            env["envelope_id"]
+            for env in envelopes
+            if _utp040_valid_envelope(env, watch_id)
+        }
+        if envelope_id not in known:
+            return None
+        if (
+            envelope_id not in recorded
+            and len(recorded) >= _UTP040_MAX_STORED_RECEIPTS
+        ):
+            return None
+        receipt = {
+            "envelope_id": envelope_id,
+            "state": "delivered",
+            "delivered_at": (delivered_at or datetime.now(UTC)).isoformat(),
+            "sink": sink,
+        }
+        recorded[envelope_id] = receipt
+        section["delivery_receipts"] = recorded
+        try:
+            self.store.save()
+        except (AttributeError, TypeError, KeyError, OSError):
+            return None
+        return dict(receipt)
 
     # -- TASK-INT-014: Universe intel feed --------------------------------
 
