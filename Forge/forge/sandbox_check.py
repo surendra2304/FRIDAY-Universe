@@ -26,9 +26,11 @@ _MAX_ENTRIES = 256
 _MAX_SEGMENT = 1024 * 1024
 _FIELDS = frozenset({"local_roots", "side_effects", "files", "expected_digest"})
 _SECRET_RE = re.compile(
-    r"(?i)(sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]|"
-    r"xox[baprs]-|bearer\s|password\s*=|passwd\s*=|token\s*=|secret\s*=|"
-    r"api[_-]?key\s*=|-----BEGIN)")
+    r"(?i)(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
+    r"|bearer[\s_./:+%-]+\S"
+    r"|(?:api[\s_./:+%-]*key|pass[\s_./:+%-]*word|passwd|secret|token)"
+    r"\s*[:=]|eyJ[A-Za-z0-9_-]{8,})")
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -51,6 +53,8 @@ def _valid_identity(value: Any, *, max_len: int = _MAX_IDENTITY) -> bool:
     except UnicodeEncodeError:
         return False
     if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+        return False
+    if not any(c.isalnum() for c in value):
         return False
     return _SECRET_RE.search(value) is None
 
