@@ -1202,6 +1202,9 @@ jobs:
           # UTP-044: catalogue-routing states run unfiltered so
           # testmon selection cannot skip them.
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_catalogue_routing.py
+          # UTP-044: verified-catalogue controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_verified_catalogue.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \

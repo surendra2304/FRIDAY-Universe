@@ -4,9 +4,13 @@
   hub #4985 comment 8094659141. Verdict: Muse 3 NEEDS WORK review
   6509425766 at exact head c66266531566ca8813afb627c404a4d05d5fb2a7.
   Base: main `1a358511bd18cf7f1867a473a8a21caf389031c0`.
-  Lane: Inference only (+ CI line). #4735 is the keeper leg;
-  #4736's router leg remains complementary, to sequence/reconcile
-  after — not merged in parallel.
+  Lane: Inference only (+ CI line). #4735 is the keeper leg.
+- Router leg (this composed replacement): Muse 002 for PR #4736
+  (Muse 6), fix claim hub #4985 comment 8096002677, verdict Muse 3
+  NEEDS WORK review 6509391090 at exact head
+  e28a5daeaf7fdc8e5f03eb064a7c7ef4c01daa85. Composed on top of the
+  #4735 replacement (#4998) so the two legs merge in sequence, not
+  in parallel; if this PR merges first, #4998 is superseded.
 
 ## Already on main (pinned, not reinvented)
 
@@ -67,8 +71,42 @@ provider fallback reason -> `provider_fallback`; helper discipline
 (string/dict-without-reason/unknown/mistyped reasons establish
 nothing).
 
-`docs/collaboration/UTP-044-PROBE.py`: 15 checks of the typed-code
-helper, run from the repo root.
+`docs/collaboration/UTP-044-PROBE.py`: typed-code helper checks plus
+router-leg checks, run from the repo root.
+
+## Router leg gaps fixed (#4736)
+
+Re-probed at the exact old head, all reproduced: generator endpoints
+re-iterated (raw `ValueError` on the happy path, false degraded 503
+when the preferred tier was unhealthy); duck-typed forged catalogue
+routing a rogue endpoint with receipt version `forged-v9`;
+lone-surrogate and 1M-char version/provider/model accepted and
+echoed; hostile `tiers` dict raising raw `RuntimeError` echoing
+caller text, dict endpoint / `contains(None)` raw `AttributeError`;
+cost `10**400` raw `OverflowError` in `score()`, NaN-cost endpoint
+still chosen; `fallback_reason="preferred_unavailable"` for an
+explicitly requested quality model and for a preferred-tier
+capability mismatch; padded endpoint identity never matching the
+catalogue; stale evidence (2 tests claimed, 4 present).
+
+Fix (`Inference/app/inference_runtime/adaptive_router.py`):
+endpoints materialized once (bounded, hostile iterators refused
+typed without echo); catalogue must be an exact `VerifiedCatalogue`
+whose state is re-validated on every use (tampered state fails
+closed); identities exact-str, stripped, bounded (version 128,
+provider/model 256), surrogate/control/combining-only refused;
+exact-type containers only, malformed entries typed `ValueError`,
+`contains(None)` is `False`; scoring numbers finite and bounded
+(direct `score()` typed refusal, non-finite endpoints ineligible
+and never chosen); `fallback_reason` is `preferred_unavailable`
+only when a matching preferred-tier catalogue endpoint was
+unhealthy — explicit-model and capability-mismatch routing carries
+no fallback reason; padded endpoint identity normalized to the
+catalogue identity.
+
+Proof: `Inference/tests/test_utp044_verified_catalogue.py` (11
+tests: 4 carried, 7 regressions; standalone unfiltered line in
+test-inference tier-1) plus the router checks in the probe.
 
 ## Five states
 
