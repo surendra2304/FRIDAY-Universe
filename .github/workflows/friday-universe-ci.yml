@@ -1558,6 +1558,9 @@ jobs:
         run: |
           python3 -m venv .venv-futuris-ci
           .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
+          # UTP-065: fit-cost cap controls run unfiltered so
+          # testmon selection cannot skip them.
+          .venv-futuris-ci/bin/python -m pytest -q tests/test_utp065_fit_cost_cap.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-INT-037: tests/integrations/test_memora_cloud_fallback_keys_futuris.py
