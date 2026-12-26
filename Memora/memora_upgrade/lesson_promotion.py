@@ -24,7 +24,9 @@ class LessonPromotionScheduler:
             return None
         if value != value.strip():
             return None
-        cleaned = unicodedata.normalize("NFKC", value).strip()
+        if unicodedata.normalize("NFKC", value) != value:
+            return None
+        cleaned = value
         if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or any(
                 unicodedata.category(ch).startswith("C") for ch in cleaned):
             return None
