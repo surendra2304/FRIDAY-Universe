@@ -87,3 +87,15 @@ def test_m16_akia_source_write_rejected():
     store = FreshnessStore()
     out = store.write(source="AKIA1234567890ABCDEF", observed_at="2026-12-26T00:00:00Z", revision="r1", attempted_at="2026-12-26T00:00:00Z")
     assert out["status"] == "write_rejected"
+
+
+def test_m16_attempted_recorded_and_credential_variants_rejected():
+    import json as _json
+    store = FreshnessStore()
+    ok = store.write(source="feed-a", observed_at="2026-12-26T08:00:00Z", revision="r1", attempted_at="2026-12-26T08:01:00Z")
+    assert ok["status"] == "persisted"
+    assert store.freshness()["last_attempted_processing_at"] == "2026-12-26T08:01:00Z"
+    for bad in ("sk.live_abc123", "eyJabc.def.ghi", "api+key=abc", "\u0301\u0302"):
+        result = FreshnessStore().write(source=bad, observed_at="2026-12-26T08:00:00Z", revision="r1", attempted_at="2026-12-26T08:01:00Z")
+        assert result["status"] == "write_rejected", bad
+        assert bad not in _json.dumps(result), bad
