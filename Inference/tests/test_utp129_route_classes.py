@@ -148,7 +148,7 @@ def test_m16_exact_bool_deadline_met():
 
 def test_m16_credential_names_never_complete_or_echoed():
     bad = "sk-" + "A" * 24
-    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart"
+    jwt = ".".join(['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'signaturepart'])  # assembled: fake fixture, not a credential
     for value in [bad, jwt, "api%2Dkey%3Dvalue", "\u0301\u0302"]:
         for field in ["request_id", "request_class"]:
             out = route_class_report([_row(**{field: value})],
