@@ -158,7 +158,7 @@ class RiskAssessmentFramework:
     ) -> Risk:
         """Identify a new risk."""
         for v in (likelihood, impact):
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if type(v) not in (int, float):
                 raise ValueError("likelihood/impact must be finite in [0,1]")
             try:
                 if not math.isfinite(float(v)) or not 0 <= v <= 1:
