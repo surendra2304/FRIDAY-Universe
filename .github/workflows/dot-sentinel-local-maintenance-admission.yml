@@ -1,0 +1,33 @@
+name: Sentinel local maintenance admission review
+on:
+  push:
+    branches: [dot/sentinel-local-maintenance-admission-20261226]
+permissions:
+  contents: read
+jobs:
+  foreground-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Verify no runtime mount or auth changes
+        run: |
+          test "$(git rev-parse HEAD^)" = "adc30a420e89f8c5f432c7b5815270dbf756e8e2"
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 3
+          git diff --exit-code HEAD^ HEAD -- Sentinel/sentinel/apps/api/main.py Sentinel/sentinel/apps/api/middleware.py Sentinel/sentinel/core Sentinel/sentinel/storage FRIDAY
+      - name: Install only inert ASGI fixture dependencies
+        working-directory: Sentinel
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check starlette httpx pytest
+      - name: Native HTTP/WebSocket admission, timeout, cancellation and rollback
+        working-directory: Sentinel
+        run: |
+          set -euo pipefail
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$PWD/.venv-proof/bin/python" -m pytest --noconftest -p no:cacheprovider -o addopts='' -q tests/unit/test_maintenance_admission.py
