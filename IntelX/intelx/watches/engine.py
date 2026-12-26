@@ -1093,6 +1093,8 @@ class WatchService:
             return None
         if delivered_at is not None and not isinstance(delivered_at, datetime):
             return None
+        if type(sink) is not str or not sink.strip() or sink != sink.strip() or len(sink) > 128:
+            return None
         section = self.store.section(watch.id)
         recorded = section.setdefault("delivery_receipts", {})
         if not isinstance(recorded, dict):
