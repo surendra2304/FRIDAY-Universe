@@ -51,13 +51,13 @@ def attribute_evidence(record: Mapping[str, Any],
             if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
-                if len(candidate) > 512:
+                if candidate != candidate.strip() or len(candidate) > 512:
                     return _unknown(evidence_id, "invalid_declared_producer")
                 try:
                     candidate.encode()
                 except UnicodeEncodeError:
                     return _unknown(evidence_id, "invalid_declared_producer")
-                declared.add(candidate.strip())
+                declared.add(candidate)
     _decls = record.get("declarations")
     if not isinstance(_decls, (list, tuple)):
         _decls = ()
@@ -67,13 +67,13 @@ def attribute_evidence(record: Mapping[str, Any],
             if type(candidate) is not str:
                 return _unknown(evidence_id, "invalid_declared_producer")
             if candidate.strip():
-                if len(candidate) > 512:
+                if candidate != candidate.strip() or len(candidate) > 512:
                     return _unknown(evidence_id, "invalid_declared_producer")
                 try:
                     candidate.encode()
                 except UnicodeEncodeError:
                     return _unknown(evidence_id, "invalid_declared_producer")
-                declared.add(candidate.strip())
+                declared.add(candidate)
     if not declared:
         return _unknown(evidence_id, "missing_declared_producer")
     if len(declared) > 1:
