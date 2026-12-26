@@ -133,6 +133,11 @@ class DecisionRecommendationSystem:
 
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
+        if not isinstance(name, str) or not name.strip():
+            raise HTTPException(422, "criterion name must be non-blank")
+        name = name.strip()
+        if any(c.name.casefold() == name.casefold() for c in self._criteria.values()):
+            raise HTTPException(409, f"duplicate criterion name: {name}")
         criterion = DecisionCriterion(
             criterion_id=hashlib.md5(
                 f"criterion:{name}:{time.time()}".encode()
@@ -146,6 +151,11 @@ class DecisionRecommendationSystem:
 
     def add_alternative(self, name: str, description: str = "", risk_score: float = 0.5, return_projection: float = 0.5) -> Alternative:
         """Add a decision alternative."""
+        if not isinstance(name, str) or not name.strip():
+            raise HTTPException(422, "alternative name must be non-blank")
+        name = name.strip()
+        if any(a.name.casefold() == name.casefold() for a in self._alternatives.values()):
+            raise HTTPException(409, f"duplicate alternative name: {name}")
         alt = Alternative(
             alternative_id=hashlib.md5(
                 f"alternative:{name}:{time.time()}".encode()
@@ -190,13 +200,20 @@ class DecisionRecommendationSystem:
             if crit.criterion_id not in alt.criteria_scores
         ]
         if missing:
-            self._record_rejection(problem_statement, decider, missing)
+            record = self._record_rejection(problem_statement, decider, missing)
             raise HTTPException(
                 422,
-                "Incomplete decision matrix: missing scores for "
-                + ", ".join(missing)
-                + ". Supply a score for every alternative-by-criterion cell "
-                "before requesting a recommendation.",
+                {
+                    "message": "Incomplete decision matrix: missing scores for "
+                    + ", ".join(missing)
+                    + ". Supply a score for every alternative-by-criterion cell "
+                    "before requesting a recommendation. "
+                    f"Receipt ID: {record.recommendation_id} "
+                    "(status rejected_incomplete).",
+                    "receipt_id": record.recommendation_id,
+                    "outcome_status": "rejected_incomplete",
+                    "missing": missing,
+                },
             )
 
         # Calculate weighted scores for each alternative. Completeness is
@@ -574,6 +591,11 @@ class DecisionRecommendationSystem:
             "high_risk_recommendations": sum(1 for r in self._recommendations if r.risk_level == "high"),
             "recent_recommendations": [
                 {
+                    # UTP-037: receipt read-back — id + outcome status so a
+                    # rejected_incomplete refusal is findable by receipt ID.
+                    "recommendation_id": r.recommendation_id,
+                    "outcome_status": r.outcome.get("status", "unknown") if isinstance(r.outcome, dict) else "unknown",
+                    "receipt_id": r.recommendation_id,
                     "problem": r.problem_statement[:50],
                     "best": r.best_alternative,
                     "confidence": r.confidence,
