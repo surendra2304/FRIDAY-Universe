@@ -56,7 +56,7 @@ def _is_secret_shaped(value: str) -> bool:
 
 def _clean_text(value, *, max_len, required=False, strip=False, allow_newlines=False):
     """Return exact, bounded, UTF-8, control/secret-free text or raise."""
-    if type(value) is not str or len(value) > max_len:
+    if type(value) is not str or len(value) > max_len or not value.isascii():
         raise ValueError("text invalid")
     try:
         value.encode("utf-8")
