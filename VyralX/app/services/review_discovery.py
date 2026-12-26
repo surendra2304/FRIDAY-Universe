@@ -123,18 +123,32 @@ def inspect_silent_asset(path: Path, expected_sha256: str) -> bool:
             identity = os.fstat(fd)
             if not stat.S_ISREG(identity.st_mode) or not 0 < identity.st_size <= _MAX_BYTES:
                 return False
+            header = data.read(128)
+            data.seek(0)
+            # Never let generic probe autodetection select a playlist or
+            # reference demuxer. Permit only actual MP4/MOV and WebM headers,
+            # and explicitly disable MOV external data references.
+            if len(header) >= 12 and header[4:8] == b"ftyp":
+                demuxer = ["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"]
+            elif header[:4] == b"\x1a\x45\xdf\xa3" and b"\x42\x82\x84webm" in header:
+                demuxer = ["-f", "matroska"]
+            else:
+                return False
             digest = hashlib.sha256()
             for chunk in iter(lambda: data.read(1024 * 1024), b""):
                 digest.update(chunk)
             if digest.hexdigest() != expected_sha256:
                 return False
             result = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", f"/proc/self/fd/{fd}"],
+                ["ffprobe", "-v", "error", "-protocol_whitelist", "file",
+                 "-max_alloc", "67108864", *demuxer, "-read_intervals", "%+1",
+                 "-count_frames", "-show_streams", "-of", "json", f"/proc/self/fd/{fd}"],
                 capture_output=True, text=True, timeout=20, check=True, pass_fds=(fd,),
             )
             streams = json.loads(result.stdout)["streams"]
             after = os.fstat(fd)
             return (len(streams) == 1 and streams[0].get("codec_type") == "video"
+                    and int(streams[0].get("nb_read_frames", 0)) > 0
                     and (identity.st_dev, identity.st_ino, identity.st_size, identity.st_mtime_ns, identity.st_ctime_ns)
                     == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):

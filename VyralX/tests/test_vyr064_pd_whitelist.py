@@ -441,3 +441,36 @@ def test_review_discovery_real_silent_asset_and_adverse(tmp_path):
     link = tmp_path / "link.mp4"
     link.symlink_to(silent)
     assert select_silent_preview(ranked, [{**grant, "local_path": str(link)}])["selection"] is None
+
+
+def test_review_discovery_rejects_container_references(tmp_path, monkeypatch):
+    import hashlib
+    from app.services import review_discovery
+
+    calls = []
+    def forbidden_probe(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError("a reference format reached ffprobe")
+
+    monkeypatch.setattr(review_discovery.subprocess, "run", forbidden_probe)
+    for payload in (
+        b"#EXTM3U\nhttps://example.org/stream.mp4\n",
+        b"ffconcat version 1.0\nfile /tmp/reference.mp4\n",
+        b"<!doctype html><video src='https://example.org/stream.mp4'>",
+        b"\x1a\x45\xdf\xa3not-a-webm-header",
+    ):
+        path = tmp_path / "not-a-video.mp4"
+        path.write_bytes(payload)
+        assert not review_discovery.inspect_silent_asset(path, hashlib.sha256(payload).hexdigest())
+    assert calls == []
+
+
+def test_review_discovery_rejects_malformed_allowed_container(tmp_path):
+    import hashlib
+    from app.services.review_discovery import inspect_silent_asset
+
+    # ftyp magic alone does not establish a real decodable video.
+    payload = b"\x00\x00\x00\x14ftypisom\x00\x00\x00\x00isom"
+    path = tmp_path / "malformed.mp4"
+    path.write_bytes(payload)
+    assert not inspect_silent_asset(path, hashlib.sha256(payload).hexdigest())
