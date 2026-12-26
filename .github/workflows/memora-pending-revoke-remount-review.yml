@@ -1,0 +1,34 @@
+name: Memora pending revoke remount review
+on:
+  push:
+    branches: [dot/memora-pending-revoke-remount-review-20261226]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm exact reviewed source unchanged
+        run: |
+          git diff --name-only HEAD^ HEAD
+          test "$(git rev-parse HEAD:Memora/core/memory/owner_lexical_search.py)" = 7e9ecbcdb3c017388ec04ae144560feb4995ba19
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 2
+      - name: Install native test dependencies
+        working-directory: Memora
+        run: |
+          python -m venv .venv-proof
+          .venv-proof/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-socket
+      - name: Synthetic route lifecycle with network disabled
+        working-directory: Memora
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_pending_revoke_remount_review.py
+      - name: Existing hard delete regression
+        working-directory: Memora
+        if: always()
+        run: |
+          sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 MEMORA_ENV=testing ENVIRONMENT=testing MEMORA_EMBEDDING_MODE=hashing DATABASE_URL=sqlite:///./data/unused_scoped_ci.db "$PWD/.venv-proof/bin/python" -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_sen003_hard_delete_session_isolation.py
