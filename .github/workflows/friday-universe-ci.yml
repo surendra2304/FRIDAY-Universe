@@ -698,6 +698,9 @@ jobs:
           # fix; without this the tier-1 job never collects them (on PR #2547
           # testmon deselected all 198 collected tests and 0 ran).
           # Proven locally in the same venv: 14 passed.
+          # UTP-063: standalone unfiltered line before the wrapper so the
+          # truthful-risk-report regressions run even if tier-1 fails.
+          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_utp063_risk_report.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-cortex" \
