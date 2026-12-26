@@ -46,7 +46,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Internal package imports ──────────────────────────────────────────────────
@@ -319,16 +319,25 @@ def _infer_severity(event_type: str) -> str:
 
 def _hypothesise_root_cause(event_data: dict, event_type: str) -> str:
     """Produces a deterministic root-cause hypothesis from event signals."""
-    error_msg = event_data.get("error_message") or event_data.get("message", "")
-    if "timeout" in error_msg.lower() or "timeout" in event_type:
+    # Historical event payloads may contain null, structured, or numeric
+    # message fields. Only actual text is diagnostic evidence; an unrelated
+    # identifier containing "401" must not imply authentication failure.
+    error_msg = next(
+        (value.casefold() for key in ("error_message", "message")
+         if isinstance((value := event_data.get(key)), str) and value.strip()),
+        "",
+    )
+    event_kind = event_type.casefold()
+    http_status = event_data.get("http_status", event_data.get("status_code"))
+    if "timeout" in error_msg or "timeout" in event_kind:
         return "Likely upstream service timeout or database connection pool exhaustion."
-    if "memory" in error_msg.lower():
+    if "memory" in error_msg:
         return "Memory pressure detected — possible leak in long-running worker process."
-    if "auth" in error_msg.lower() or "401" in str(event_data):
+    if "auth" in error_msg or http_status in (401, "401"):
         return "Authentication failure — expired credentials or misconfigured OIDC issuer."
-    if "stripe" in event_type or "payment" in event_type:
+    if "stripe" in event_kind or "payment" in event_kind:
         return "Payment pipeline issue — check Stripe webhook delivery logs and idempotency keys."
-    if "db" in error_msg.lower() or "sql" in error_msg.lower():
+    if "db" in error_msg or "sql" in error_msg:
         return "Database error — inspect Alembic migration state and connection pool metrics."
     return f"Unclassified failure in '{event_type}'. Review distributed trace and worker logs."
 
@@ -454,55 +463,59 @@ async def execute_friday_command(
     response_model=HealthSummary,
     summary="CORTEX Health Summary for FRIDAY",
     description=(
-        "Returns a compact JSON health snapshot: site uptime indicator, active "
-        "incident count, active agent roster, recent error rate, and cognitive "
-        "loop activity for the last 24 hours."
+        "Returns authorized historical event and cognitive-loop counts. Current "
+        "uptime, unresolved incidents and agent liveness are not established "
+        "by these counts and remain unknown or unverified."
     ),
 )
 async def friday_health_summary(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
     db: AsyncSession = Depends(get_db_session),
+    tenant_id: str | None = Query(None, description="Optional authorized tenant scope."),
 ):
-    since = _utcnow() - timedelta(hours=24)
+    authorized_tenants = _friday_read_tenant_scope(tenant_id, friday_auth)
+    checked_at = _utcnow()
+    since = checked_at - timedelta(hours=24)
+    today_start = checked_at.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # Count error/incident events in last 24 h
-    error_count: int | None = None
-    total_events_24h: int | None = None
-    try:
-        err_stmt = select(EventModel).where(
-            EventModel.server_received_at >= since, EventModel.type.like("error.%") | EventModel.type.like("incident.%")
-        )
-        err_res = await db.execute(err_stmt)
-        error_count = len(err_res.scalars().all())
+    # Count only, within authorized tenant scope. Historic error events are
+    # not a current liveness probe or proof an incident remains unresolved.
+    async def count(statement, label):
+        try:
+            result = await db.execute(statement)
+            value = result.scalar_one()
+            if type(value) is not int or value < 0:
+                raise ValueError("invalid aggregate count")
+            return value
+        except Exception as exc:
+            logger.warning("Health summary %s count unavailable: %s", label, type(exc).__name__)
+            return None
 
-        total_stmt = select(EventModel).where(EventModel.server_received_at >= since)
-        total_res = await db.execute(total_stmt)
-        total_events_24h = len(total_res.scalars().all())
-    except Exception as exc:
-        logger.warning(f"DB query for health summary failed: {exc}")
-
-    # Count cognitive loops run today (audit records with 'cognitive_loop:' prefix)
-    loops_today: int | None = None
-    today_start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    try:
-        audit_stmt = select(AuditRecordModel).where(
-            AuditRecordModel.timestamp >= today_start, AuditRecordModel.action.like("cognitive_loop:%")
-        )
-        audit_res = await db.execute(audit_stmt)
-        loops_today = len(audit_res.scalars().all())
-    except Exception as exc:
-        logger.warning(f"DB query for audit records failed: {exc}")
-
-    uptime_indicator = (
-        "unknown"
-        if error_count is None
-        else "healthy" if error_count == 0 else "degraded" if error_count < 10 else "critical"
-    )
+    error_count = await count(
+        select(func.count(EventModel.id)).where(
+            EventModel.tenant_id.in_(authorized_tenants),
+            EventModel.server_received_at >= since,
+            EventModel.server_received_at <= checked_at,
+            EventModel.type.like("error.%") | EventModel.type.like("incident.%"),
+        ), "errors")
+    total_events_24h = await count(
+        select(func.count(EventModel.id)).where(
+            EventModel.tenant_id.in_(authorized_tenants),
+            EventModel.server_received_at >= since,
+            EventModel.server_received_at <= checked_at,
+        ), "events")
+    loops_today = await count(
+        select(func.count(AuditRecordModel.id)).where(
+            AuditRecordModel.tenant_id.in_(authorized_tenants),
+            AuditRecordModel.timestamp >= today_start,
+            AuditRecordModel.timestamp <= checked_at,
+            AuditRecordModel.action.like("cognitive_loop:%"),
+        ), "loops")
 
     return HealthSummary(
-        status="ok",
-        uptime_indicator=uptime_indicator,
-        active_incidents=error_count,
+        status="ok" if all(v is not None for v in (error_count, total_events_24h, loops_today)) else "degraded",
+        uptime_indicator="unknown",
+        active_incidents=None,
         active_agents=[
             {"id": "agent_growth", "domain": "growth", "status": "unverified"},
             {"id": "agent_sales", "domain": "sales", "status": "unverified"},
@@ -512,7 +525,7 @@ async def friday_health_summary(
         recent_errors_24h=error_count,
         total_events_24h=total_events_24h,
         cognitive_loops_today=loops_today,
-        last_checked=_utcnow().isoformat(),
+        last_checked=checked_at.isoformat(),
     )
 
 
@@ -623,7 +636,8 @@ async def friday_incidents(
 
     incidents: list[Incident] = []
     for ev in events:
-        data = dict(ev.data or {})
+        # Keep a malformed historical record visible without inventing a payload.
+        data = dict(ev.data) if isinstance(ev.data, dict) else {}
         incidents.append(
             Incident(
                 incident_id=ev.id,

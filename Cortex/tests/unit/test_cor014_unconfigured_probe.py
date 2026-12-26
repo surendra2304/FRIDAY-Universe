@@ -25,8 +25,7 @@ The tri-state contract above is unchanged for the unparseable-URL case.
 TASK-CTX-003 (G1): ``/health`` is liveness only, so the probe moved to
 ``/ready`` — Inference's readiness verdict (``status`` ``"ready"``,
 ``evidence_class`` ``"service_readiness"``, database connected, model
-routing ready). A ``"healthy"`` status is still accepted, for a gateway
-that only speaks liveness.
+routing ready). Liveness-only responses cannot establish readiness.
 """
 
 from __future__ import annotations
@@ -43,6 +42,7 @@ from cortex_core.resilience import (
     HealthRegistry,
     ProbeResult,
     SelfHealingSupervisor,
+    SelfHealingLoop,
 )
 
 
@@ -169,7 +169,7 @@ def test_probe_prefers_inference_url_over_legacy(monkeypatch):
     monkeypatch.setenv("INFERENCE_BASE_URL", "http://inference:8001")
     monkeypatch.setenv("AI_UNIVERSE_BASE_URL", "http://legacy:8000")
     client, _ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
@@ -182,7 +182,7 @@ def test_probe_uses_legacy_url_when_inference_unset(monkeypatch):
     _clear_url_env(monkeypatch)
     monkeypatch.setenv("AI_UNIVERSE_BASE_URL", "http://ai-universe.local:8000")
     client, _ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
@@ -258,8 +258,8 @@ def test_probe_unhealthy_on_non_200(monkeypatch):
     assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
-def test_probe_healthy_on_200_without_status_field(monkeypatch):
-    """A 200 whose body carries no status is liveness, not a verdict against."""
+def test_probe_unhealthy_on_200_without_status_field(monkeypatch):
+    """A 200 whose body carries no readiness verdict is not healthy."""
     from cortex_api.self_healing import probe_ai_universe
 
     _clear_url_env(monkeypatch)
@@ -268,17 +268,33 @@ def test_probe_healthy_on_200_without_status_field(monkeypatch):
         monkeypatch, status=200, json_body={"service": "inference"}
     )
 
-    assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
-def test_probe_healthy_on_200_non_json_body(monkeypatch):
+def test_probe_unhealthy_on_200_non_json_body(monkeypatch):
     from cortex_api.self_healing import probe_ai_universe
 
     _clear_url_env(monkeypatch)
     monkeypatch.setenv("INFERENCE_BASE_URL", "http://inference:8001")
     _client, _ctor = _patch_http(monkeypatch, status=200, json_raises=True)
 
-    assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
+
+
+@pytest.mark.parametrize("payload", [
+    {"status": "healthy", "evidence_class": "process_liveness"},
+    {"status": "ready", "ready": False},
+    {"status": "ready", "ready": "true"},
+    {"status": "ready", "evidence_class": "process_liveness"},
+    {"status": "ready", "service": "other"},
+    [],
+])
+def test_probe_rejects_unverified_or_contradictory_readiness(monkeypatch, payload):
+    from cortex_api.self_healing import probe_ai_universe
+
+    _clear_url_env(monkeypatch)
+    _patch_http(monkeypatch, status=200, json_body=payload)
+    assert _run(probe_ai_universe()) is ProbeResult.UNHEALTHY
 
 
 def test_probe_uses_short_timeout_without_proxy_env(monkeypatch):
@@ -287,7 +303,7 @@ def test_probe_uses_short_timeout_without_proxy_env(monkeypatch):
 
     _clear_url_env(monkeypatch)
     _client, ctor = _patch_http(
-        monkeypatch, status=200, json_body={"status": "healthy"}
+        monkeypatch, status=200, json_body={"status": "ready"}
     )
 
     assert _run(probe_ai_universe()) is ProbeResult.HEALTHY
@@ -466,9 +482,9 @@ def test_unconfigured_recovers_to_healthy_without_a_repair():
 @pytest.mark.parametrize(
     "env,http_kwargs,expect",
     [
-        # TASK-CTX-002: with no env the probe checks the fleet default and,
-        # when Inference answers healthy, the supervisor sees a plain pass.
-        ({}, {"status": 200, "json_body": {"status": "healthy"}}, "healthy"),
+        # A legacy liveness-only response cannot establish readiness.
+        # The supervisor must observe failure and escalate after its repair budget.
+        ({}, {"status": 200, "json_body": {"status": "healthy"}}, "escalated"),
         # TASK-CTX-003 (G1): the /ready verdict — status "ready" is a pass.
         ({}, {"status": 200, "json_body": {"status": "ready", "ready": True}}, "healthy"),
         # Same setup, gateway down: the failure path still escalates once
@@ -502,3 +518,188 @@ def test_end_to_end_probe_through_supervisor(monkeypatch, env, http_kwargs, expe
     else:
         assert all(run.unconfigured == [] for run in runs)
         assert runs[-1].escalated == ["ai_universe"]
+
+class _OfflineNotifier:
+    channel = "fixture"
+
+    async def deliver(self, _escalation):
+        return {"delivered": False, "detail": "offline test fixture"}
+
+
+def test_concurrent_healing_cycles_do_not_overlap_repair():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        state = {"healthy": False, "probes": 0, "repairs": 0}
+
+        async def probe():
+            state["probes"] += 1
+            return state["healthy"]
+
+        async def repair():
+            state["repairs"] += 1
+            entered.set()
+            await release.wait()
+            state["healthy"] = True
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(
+            registry, repair_cooldown_seconds=0, notifier=_OfflineNotifier()
+        )
+        supervisor.register_repair("fixture", repair)
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+            assert state["repairs"] == 1
+            assert not second.done()
+        finally:
+            release.set()
+            first_run, second_run = await asyncio.gather(first, second)
+        assert first_run.repairs[0].repaired is True
+        assert second_run.unhealthy == []
+        assert state["repairs"] == 1
+
+    _run(scenario())
+
+
+def test_cancelled_waiting_cycle_does_not_release_active_cycle():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        state = {"probes": 0}
+
+        async def probe():
+            state["probes"] += 1
+            entered.set()
+            await release.wait()
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(registry, notifier=_OfflineNotifier())
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            second.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await second
+            third = asyncio.create_task(supervisor.run_cycle())
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+            assert not third.done()
+        finally:
+            release.set()
+            await first
+            if "third" in locals():
+                await third
+        assert state["probes"] == 2
+
+    _run(scenario())
+
+
+def test_cancelled_active_cycle_releases_for_future_cycle():
+    async def scenario():
+        registry = HealthRegistry()
+        entered = asyncio.Event()
+        state = {"probes": 0}
+
+        async def probe():
+            state["probes"] += 1
+            if state["probes"] == 1:
+                entered.set()
+                await asyncio.Event().wait()
+            return True
+
+        registry.register_probe("fixture", probe)
+        supervisor = SelfHealingSupervisor(registry, notifier=_OfflineNotifier())
+        first = asyncio.create_task(supervisor.run_cycle())
+        await entered.wait()
+        second = asyncio.create_task(supervisor.run_cycle())
+        try:
+            await asyncio.sleep(0)
+            assert state["probes"] == 1
+        finally:
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+            run = await asyncio.wait_for(second, timeout=1)
+        assert run.unhealthy == []
+        assert state["probes"] == 2
+
+    _run(scenario())
+
+def test_escalation_history_bounded_lifetime_counts_without_channel():
+    # Offline absence of a configured channel must record failed delivery,
+    # never notify, and keep lifetime counters after retention truncation.
+    async def scenario():
+        notifier = EscalationNotifier(webhook_url=None)
+        for _ in range(60):
+            receipt = await notifier.deliver({"subsystem":"fixture","reason":"offline"})
+            assert receipt["delivered"] is False
+        status = notifier.status()
+        assert status["channel_configured"] is False
+        assert status["attempts"] == 60
+        assert status["delivered"] == 0
+        assert status["retained_attempts"] == 50
+        assert status["retained_delivered"] == 0
+        assert len(notifier.deliveries) == 50
+    _run(scenario())
+
+
+@pytest.mark.parametrize("settings", [
+    ("true", 1.0), (True, float("nan")), (True, float("inf")), (True, -1.0),
+])
+def test_invalid_runtime_settings_do_not_start_repairs(monkeypatch, settings):
+    async def scenario():
+        calls = []
+        sleeps = []
+        class FixtureSupervisor:
+            async def run_cycle(self):
+                calls.append(True)
+                raise AssertionError("invalid settings initiated repair")
+        async def fake_sleep(seconds):
+            sleeps.append(seconds)
+        import cortex_core.resilience as resilience
+        monkeypatch.setattr(resilience.asyncio, "sleep", fake_sleep)
+        loop = SelfHealingLoop(FixtureSupervisor(), settings_provider=lambda: settings)
+        await loop.tick()
+        assert calls == []
+        assert loop.cycles == 0 and loop.errors == 1
+        assert sleeps == [30.0]
+        assert loop.last_error == "ValueError: invalid self-healing settings"
+    _run(scenario())
+
+
+def test_settings_provider_exception_survives_then_valid_disabled_tick(monkeypatch):
+    async def scenario():
+        calls = []
+        sleeps = []
+        sequence = iter([RuntimeError("fixture-private-text"), (False, 12.0)])
+        def settings():
+            value = next(sequence)
+            if isinstance(value, Exception):
+                raise value
+            return value
+        class FixtureSupervisor:
+            async def run_cycle(self):
+                calls.append(True)
+                raise AssertionError("disabled loop initiated repair")
+        async def fake_sleep(seconds):
+            sleeps.append(seconds)
+        import cortex_core.resilience as resilience
+        monkeypatch.setattr(resilience.asyncio, "sleep", fake_sleep)
+        loop = SelfHealingLoop(FixtureSupervisor(), settings_provider=settings)
+        await loop.tick()
+        assert "fixture-private-text" not in loop.last_error
+        await loop.tick()
+        assert calls == []
+        assert loop.errors == 1 and loop.skipped_disabled == 1
+        assert sleeps == [30.0, 12.0]
+    _run(scenario())
