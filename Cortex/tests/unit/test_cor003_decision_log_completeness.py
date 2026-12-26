@@ -170,7 +170,7 @@ def test_recommendation_rejection_is_logged():
     with pytest.raises(HTTPException) as excinfo:
         system.recommend("cor003: choose a vendor", decider="cor003-test")
     assert excinfo.value.status_code == 422
-    assert "B / quality" in excinfo.value.detail
+    assert "B / quality" in excinfo.value.detail["message"]  # UTP-037 structured detail
 
     (record,) = system._recommendations
     assert record.created_at > 0

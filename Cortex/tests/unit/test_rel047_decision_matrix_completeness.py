@@ -51,7 +51,7 @@ def test_cor002_probe_shape_is_rejected_422():
         system.recommend("which option?")
 
     assert excinfo.value.status_code == 422
-    detail = excinfo.value.detail
+    detail = excinfo.value.detail["message"]  # UTP-037 structured detail
     # Every missing cell is named; the one supplied cell is not.
     assert "option-x / quality" in detail
     assert "option-y / cost" in detail
@@ -66,7 +66,7 @@ def test_empty_matrix_cells_are_rejected_not_defaulted():
         system.recommend("which option?")
 
     assert excinfo.value.status_code == 422
-    assert "Incomplete decision matrix" in excinfo.value.detail
+    assert "Incomplete decision matrix" in excinfo.value.detail["message"]
 
 
 def test_complete_matrix_still_recommends():
@@ -121,7 +121,7 @@ def test_http_surface_returns_422_then_200_when_completed(monkeypatch):
         json={"problem_statement": "rel047 http surface"},
     )
     assert r.status_code == 422
-    assert "Incomplete decision matrix" in r.json()["detail"]
+    assert "Incomplete decision matrix" in r.json()["detail"]["message"]
 
     # Complete the matrix -> the same call succeeds.
     r = client.post(
