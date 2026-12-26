@@ -360,3 +360,84 @@ def test_discovery_wire_delegates_to_whitelist_lane(monkeypatch):
     items = discover_space_science_media("Mars", max_results=3)
     assert items == [{"source": "nasa", "licence": "Public Domain (NASA)"}]
     assert seen == {"query": "Mars", "max_results": 3}
+
+
+def test_review_discovery_observation_integrity():
+    from datetime import date
+    from app.services.review_discovery import review_leads
+
+    today = date(2026, 12, 26)
+    row = {
+        "video_id": "abcdefghijk", "title": "Example", "channel_title": "Channel",
+        "published_on": "2026-11-22", "observed_on": "2026-12-25",
+        "view_count": 1000, "like_count": 50, "comment_count": 4,
+        "metric_scope": "indexed_channel_statistics",
+        "evidence_url": "https://example.org/channel-statistics",
+        "video_format": "verified_short", "format_evidence_url": "https://example.org/shorts",
+        "rights_verified": True,
+    }
+    ranked = review_leads([row, dict(row)], today=today)
+    assert len(ranked["leads"]) == 1
+    assert ranked["leads"][0]["view_count"] == 1000
+    assert ranked["leads"][0]["rights_verified"] is False
+    assert ranked["publication_allowed"] is False
+    assert not review_leads([row, {**row, "view_count": 9000}], today=today)["leads"]
+    for change in (
+        {"observed_on": "2026-12-22"}, {"observed_on": "2026-12-27"},
+        {"published_on": "2027-01-01"}, {"like_count": None},
+        {"view_count": True}, {"comment_count": -1}, {"metric_scope": "unknown"},
+        {"format_evidence_url": None}, {"evidence_url": "file:///tmp/secret"},
+    ):
+        assert not review_leads([{**row, **change}], today=today)["leads"]
+
+
+def test_review_discovery_real_silent_asset_and_adverse(tmp_path):
+    from datetime import date
+    import hashlib
+    import subprocess
+    from app.services.review_discovery import review_leads, select_silent_preview
+
+    silent = tmp_path / "visual.mp4"
+    audible = tmp_path / "audio.mp4"
+    # Synthetic video and a brief non-musical constant tone are generated only
+    # as stream-validation test fixtures, not as media for the channel.
+    base = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f",
+            "lavfi", "-i", "color=c=navy:s=64x64:r=10:d=1"]
+    subprocess.run(base + ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(silent)], check=True)
+    subprocess.run(base + ["-f", "lavfi", "-i", "sine=frequency=400:duration=1",
+                           "-c:v", "libx264", "-c:a", "aac", "-shortest", str(audible)], check=True)
+    row = {
+        "video_id": "abcdefghijk", "title": "Example", "channel_title": "Channel",
+        "published_on": "2026-11-22", "observed_on": "2026-12-25",
+        "view_count": 1000, "like_count": 50, "comment_count": 4,
+        "metric_scope": "indexed_channel_statistics",
+        "evidence_url": "https://example.org/channel-statistics",
+        "video_format": "other_video",
+    }
+    restricted_short = {**row, "video_id": "abcdefghijz", "view_count": 1_000_000,
+                        "like_count": 100_000, "video_format": "verified_short",
+                        "format_evidence_url": "https://example.org/shorts"}
+    ranked = review_leads([row, restricted_short], today=date(2026, 12, 26))
+    grant = {
+        "video_id": row["video_id"], "rights_decision": "public_domain_visuals",
+        "scope": "silent_internal_remix_preview", "credit": "Example credit",
+        "rights_evidence_url": "https://example.org/rights",
+        "asset_provenance_url": "https://example.org/visual",
+        "local_path": str(silent), "sha256": hashlib.sha256(silent.read_bytes()).hexdigest(),
+    }
+    assert select_silent_preview(ranked, [])["selection"] is None
+    result = select_silent_preview(ranked, [grant])
+    assert result["selection"]["lead"]["video_id"] == row["video_id"]
+    assert result["selection"]["source_is_verified_short"] is False
+    assert result["selection"]["credit"] == "Example credit"
+    assert not result["publication_allowed"] and not result["music_authorized"]
+    assert result["rejected"][restricted_short["video_id"]] == "no_unique_independent_grant"
+    for change in (
+        {"sha256": "0" * 64}, {"credit": ""}, {"scope": "public_upload"},
+        {"local_path": str(audible), "sha256": hashlib.sha256(audible.read_bytes()).hexdigest()},
+    ):
+        assert select_silent_preview(ranked, [{**grant, **change}])["selection"] is None
+    assert select_silent_preview(ranked, [grant, grant])["selection"] is None
+    link = tmp_path / "link.mp4"
+    link.symlink_to(silent)
+    assert select_silent_preview(ranked, [{**grant, "local_path": str(link)}])["selection"] is None

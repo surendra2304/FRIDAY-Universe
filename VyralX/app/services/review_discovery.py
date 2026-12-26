@@ -1,0 +1,181 @@
+"""Fresh public popularity leads, joined only to review-approved local media.
+
+This is a review-only selection boundary. Observations are supplied by a public
+metadata collector, and grants by an independent trusted rights reviewer. A
+metadata observation is never a media grant. In particular an indexed Shorts
+listing, uploader licence label or high views cannot establish remix rights.
+No network, media download, rendering, database, music or publication occurs.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from pathlib import Path
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+from urllib.parse import urlsplit
+
+from app.services.trends import rank_candidates
+
+_ID = re.compile(r"[A-Za-z0-9_-]{11}\Z")
+_HASH = re.compile(r"[a-f0-9]{64}\Z")
+_SCOPES = {"youtube_api_statistics", "indexed_channel_statistics"}
+_FORMATS = {"verified_short", "other_video", "unverified"}
+_MAX_BYTES = 500_000_000
+
+
+def _https(value: object) -> bool:
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    try:
+        parsed = urlsplit(value)
+        return bool(parsed.scheme == "https" and parsed.hostname
+                    and not parsed.username and not parsed.password
+                    and parsed.port in (None, 443))
+    except ValueError:
+        return False
+
+
+def _date(value: object) -> date:
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("invalid observation date")
+    return date.fromisoformat(value)
+
+
+def _observation(raw: dict, today: date) -> dict:
+    video_id = raw.get("video_id")
+    if not isinstance(video_id, str) or not _ID.fullmatch(video_id):
+        raise ValueError("invalid video ID")
+    if raw.get("metric_scope") not in _SCOPES or not _https(raw.get("evidence_url")):
+        raise ValueError("missing statistics evidence")
+    published, observed = _date(raw.get("published_on")), _date(raw.get("observed_on"))
+    if not published <= observed <= today or (today - observed).days > 2:
+        raise ValueError("stale, future or inconsistent observation")
+    if raw.get("video_format") not in _FORMATS:
+        raise ValueError("unverified format label")
+    if raw["video_format"] == "verified_short" and not _https(raw.get("format_evidence_url")):
+        raise ValueError("missing Short format evidence")
+    for key in ("view_count", "like_count", "comment_count"):
+        count = raw.get(key)
+        if type(count) is not int or not 0 <= count <= 10**12:
+            raise ValueError("missing or invalid engagement counter")
+    for key in ("title", "channel_title"):
+        value = raw.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value) > 500:
+            raise ValueError("missing title/channel")
+    return {
+        **{k: raw.get(k) for k in (
+            "video_id", "title", "channel_title", "published_on", "observed_on",
+            "view_count", "like_count", "comment_count", "metric_scope",
+            "evidence_url", "video_format", "format_evidence_url")},
+        "url": "https://www.youtube.com/watch?v=" + video_id,
+        "published_at": raw["published_on"] + "T00:00:00Z",
+    }
+
+
+def review_leads(observations: list[dict], *, today: date) -> dict:
+    """Rank fresh, complete public observations, excluding conflicting duplicates.
+
+    Return observation dates and scopes, not a claim of live provider metrics.
+    Identical duplicate rows are collapsed; any disagreement for the same ID
+    blocks that ID rather than silently selecting more flattering counters.
+    """
+    if len(observations) > 500:
+        raise ValueError("observation batch exceeds 500")
+    valid, rejected, blocked = {}, {}, set()
+    for position, raw in enumerate(observations):
+        video_id = raw.get("video_id") if isinstance(raw, dict) else None
+        label = video_id if isinstance(video_id, str) and _ID.fullmatch(video_id) else f"row:{position}"
+        try:
+            item = _observation(raw, today)
+        except (TypeError, ValueError, AttributeError):
+            rejected[label] = "invalid_observation"
+            blocked.add(label)
+            continue
+        if label in valid and valid[label] != item:
+            rejected[label] = "conflicting_observations"
+            blocked.add(label)
+        valid[label] = item
+    ranked = rank_candidates(
+        [valid[key] for key in sorted(valid) if key not in blocked],
+        now=datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc),
+    )
+    return {"leads": ranked, "rejected": rejected, "publication_allowed": False}
+
+
+def inspect_silent_asset(path: Path, expected_sha256: str) -> bool:
+    """Verify exact existing local media and one silent video stream.
+
+    The caller supplies a private review staging file, not an arbitrary URL.
+    No audio is stripped or fetched; any audio stream rejects the asset.
+    This check is a review observation, not an immutable publish-time snapshot.
+    """
+    try:
+        if not isinstance(expected_sha256, str) or not _HASH.fullmatch(expected_sha256):
+            return False
+        # Open without following symlinks; probe that same descriptor, not a
+        # path that could have been replaced between hash and probe.
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as data:
+            identity = os.fstat(fd)
+            if not stat.S_ISREG(identity.st_mode) or not 0 < identity.st_size <= _MAX_BYTES:
+                return False
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: data.read(1024 * 1024), b""):
+                digest.update(chunk)
+            if digest.hexdigest() != expected_sha256:
+                return False
+            result = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", f"/proc/self/fd/{fd}"],
+                capture_output=True, text=True, timeout=20, check=True, pass_fds=(fd,),
+            )
+            streams = json.loads(result.stdout)["streams"]
+            after = os.fstat(fd)
+            return (len(streams) == 1 and streams[0].get("codec_type") == "video"
+                    and (identity.st_dev, identity.st_ino, identity.st_size, identity.st_mtime_ns, identity.st_ctime_ns)
+                    == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return False
+
+
+def select_silent_preview(ranked: dict, trusted_grants: list[dict]) -> dict:
+    """Select an exact existing local visual only from independently reviewed grants.
+
+    Grants are internal trusted-review input, never derived from search results.
+    Modern Shorts are preferred by rank; a non-Short is explicitly a fallback,
+    not falsely classified as a Short. No rights to publish are inferred.
+    """
+    leads = ranked.get("leads", [])
+    rejected = {}
+    eligible = []
+    for lead in leads:
+        video_id = lead["video_id"]
+        grants = [g for g in trusted_grants if g.get("video_id") == video_id]
+        if len(grants) != 1:
+            rejected[video_id] = "no_unique_independent_grant"
+            continue
+        grant = grants[0]
+        if (grant.get("rights_decision") not in {"public_domain_visuals", "owner_authorized_visuals"}
+                or grant.get("scope") != "silent_internal_remix_preview"
+                or not _https(grant.get("rights_evidence_url"))
+                or not _https(grant.get("asset_provenance_url"))
+                or not isinstance(grant.get("credit"), str) or not grant["credit"].strip()
+                or not isinstance(grant.get("local_path"), str)
+                or not inspect_silent_asset(Path(grant["local_path"]), grant.get("sha256"))):
+            rejected[video_id] = "rights_or_exact_silent_asset_unverified"
+            continue
+        eligible.append({
+            "lead": lead,
+            "source_sha256": grant["sha256"],
+            "asset_provenance_url": grant["asset_provenance_url"],
+            "rights_evidence_url": grant["rights_evidence_url"],
+            "credit": grant["credit"],
+            "mode": "silent_internal_remix_preview",
+            "source_is_verified_short": lead["video_format"] == "verified_short",
+        })
+    eligible.sort(key=lambda item: not item["source_is_verified_short"])
+    return {"selection": eligible[0] if eligible else None, "rejected": rejected,
+            "publication_allowed": False, "music_authorized": False}
