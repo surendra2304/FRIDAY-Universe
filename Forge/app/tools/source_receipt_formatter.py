@@ -77,7 +77,7 @@ def format_source_receipt(receipt: Any) -> dict:
             or "@" in parsed.netloc \
             or parsed.query or parsed.fragment or parsed.params \
             or any(k in (parsed.hostname or "").lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential")) \
-            or any(k in parsed.path.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")) \
+            or any(k in parsed.path.lower() for k in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj", "akia", "xoxp", "xoxb", "ghp_", "github_pat_")) \
             or len(parsed.path) > 512 \
             or not _valid_timestamp(timestamp):
         return {"status": "malformed_receipt", "complete": False,
