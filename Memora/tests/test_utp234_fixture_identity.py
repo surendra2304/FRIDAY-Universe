@@ -184,3 +184,24 @@ def test_shadow_memory_keys_refused():
         assert result["dispatched"] is False
         assert result["reason"] == "invalid_memory_key"
     assert dispatcher.memory == {"key": 1}
+
+
+
+def test_m16_credential_separator_variants_refused_not_echoed():
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "sk%2dlive-12345678",
+                "ghp.12345678", "github-pat-12345678",
+                "eyj12345678", "\u0301\u0300"):
+        with pytest.raises(ValueError):
+            FixtureMemoryDispatcher({**APPROVED, "identity_label": bad})
+        dispatcher = FixtureMemoryDispatcher(APPROVED)
+        result = dispatcher.dispatch(
+            presented_binding=APPROVED, memory_key=bad,
+            memory_value="value-a")
+        assert result["dispatched"] is False, bad
+        assert bad not in repr(result)
+        result = dispatcher.dispatch(
+            presented_binding=APPROVED, memory_key="key-a",
+            memory_value=bad)
+        assert result["dispatched"] is False, bad
+        assert bad not in repr(result)
