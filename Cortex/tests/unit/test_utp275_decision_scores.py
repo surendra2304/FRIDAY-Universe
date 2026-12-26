@@ -160,3 +160,16 @@ def test_oversized_collection_refused():
     with pytest.raises(ValueError):
         DecisionMatrix(choices=[f"c{i}" for i in range(1001)],
                        criteria=["k"])
+
+
+
+def test_m16_credential_separator_variants_refused_not_echoed():
+    import pytest
+    for bad in ("sk_live_12345678", "s k_live_12345678",
+                "sk.live.12345678", "ghp.12345678",
+                "pass word=12345678", "api+key=12345678",
+                "bearer.12345678", "github-pat-12345678",
+                "api key:12345678", "\u0301\u0300"):
+        with pytest.raises(ValueError) as excinfo:
+            DecisionMatrix(choices=[bad], criteria=["cost"])
+        assert bad not in str(excinfo.value)
