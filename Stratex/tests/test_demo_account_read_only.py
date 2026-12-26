@@ -164,3 +164,8 @@ class Tests(unittest.TestCase):
   selected=select_demo_capability(all_caps,"positions",authenticated_receipt=True,now=datetime.now(timezone.utc))
   self.assertEqual(selected["value"]["count"],0)
   self.assertFalse(selected["value"]["account_position_mode_verified"])
+
+  zero={**ACCOUNT,"totalWalletBalance":"0.00000000","totalUnrealizedProfit":"0.00000000","totalMarginBalance":"0.00000000",
+        "assets":[{"asset":"USDT","walletBalance":"0.00000000","unrealizedProfit":"0.00000000","marginBalance":"0.00000000"}]}
+  zero_caps,_=self.run_read(zero,reader=read_demo_account_capabilities)
+  self.assertEqual(select_demo_capability(zero_caps,"wallet",authenticated_receipt=True,now=datetime.now(timezone.utc))["value"]["amount_decimal"],"0.00000000")
