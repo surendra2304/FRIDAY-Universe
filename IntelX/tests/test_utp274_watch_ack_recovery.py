@@ -67,3 +67,13 @@ def test_m16_flag_and_surrogate_guards():
     assert box2.append(evidence_id="e\ud800", content="note")["status"] == "rejected_invalid_identity"
     assert box2.append(evidence_id="e1", content="note", acknowledge="false")["status"] == "rejected_invalid_identity"
     assert box2.audit("e1")["missing_ids"] == []
+
+
+def test_m16_credential_evidence_never_acknowledged():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "eyJabc.def.ghi"):
+        box = LocalWatchOutbox()
+        result = box.append(evidence_id=bad, content="note")
+        assert result["status"] == "rejected_invalid_identity", bad
+        assert bad not in _json.dumps(result), bad
+        assert box.effects == 0, bad
