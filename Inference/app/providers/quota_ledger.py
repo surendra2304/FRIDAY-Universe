@@ -149,7 +149,7 @@ class QuotaLedger:
         self._daily_limits: dict[str, int] = {"gemini": GEMINI_DAILY_REQUEST_LIMIT}
         if type(daily_limits) is dict:
             for provider, limit in daily_limits.items():
-                if type(provider) is str and provider.strip() and type(limit) is int and 0 < limit <= 10000000:
+                if type(provider) is str and provider.strip() and provider.isascii() and type(limit) is int and 0 < limit <= 10000000:
                     key = provider.lower().strip()
                     if key not in self._daily_limits or key == "gemini":
                         self._daily_limits[key] = limit
