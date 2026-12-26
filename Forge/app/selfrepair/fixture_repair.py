@@ -34,7 +34,7 @@ def _digest(content) -> str:
 
 
 def _valid_text(value, limit):
-    return (isinstance(value, str) and 0 < len(value) <= limit
+    return (type(value) is str and 0 < len(value) <= limit
             and all(unicodedata.category(ch)[0] != "C" or ch in "\n\t\r"
                     for ch in value))
 
