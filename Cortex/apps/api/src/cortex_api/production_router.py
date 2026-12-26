@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import time
 import uuid
@@ -186,7 +187,21 @@ _START_TIME = time.time()
 
 #: Bounded deadline for the liveness answer. Liveness does no storage I/O; the
 #: deadline guarantees a slow capability probe can never turn /health into a hang.
-HEALTH_DEADLINE_SECONDS = float(os.getenv("CORTEX_HEALTH_DEADLINE_SECONDS", "2.0"))
+def _health_deadline_seconds(raw=None) -> float:
+    if raw is None:
+        raw = os.getenv("CORTEX_HEALTH_DEADLINE_SECONDS", "2.0")
+    if type(raw) not in (str, int, float):
+        return 2.0
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return 2.0
+    if not math.isfinite(value) or value < 0.1:
+        return 2.0
+    return min(value, 30.0)
+
+
+HEALTH_DEADLINE_SECONDS = _health_deadline_seconds()
 
 
 async def _liveness_payload() -> dict[str, Any]:
