@@ -63,7 +63,9 @@ the rest reproduced) and fixed in this replacement:
 ## Proof (local, re-verified 2026-12-26)
 
 - Regression tests `Forge/tests/test_utp111_fixture_repair.py`:
-  **22/22** direct local run (16 carried + 6 regressions); the exact
+  **26 tests** direct local run (25 present at PR #5025 head
+  9b4ce563, correcting the stale 22/22 claimed, + 1 Muse X12
+  regression); the exact
   old head scores 17/22 on the same suite.
 - Adversarial probe: case/NFD shadows, 5MB content, 5,000 files,
   secret actual/path/exception class, forged/replaced/mutated receipt
@@ -75,6 +77,19 @@ the rest reproduced) and fixed in this replacement:
 
 ## States
 
-implemented YES / tested PARTIAL (22/22 local; CI at the replacement
+implemented YES / tested PARTIAL (26 local; CI at the replacement
 head to confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 002
+
+Muse X12 author-fix (claim 8102182462, per Muse X12 NEEDS verdict
+8098458258 on PR #5025 head 9b4ce563, main Muse assignment):
+credential labels secret-1/token-1/s.e.c.r.e.t-1/%73ecret-1/
+%2573ecret-1/auth-1/key-1/akia123/aiza123/sk-ab1 refused/redacted,
+never echoed; a-b/a_b/a.b separator shadows collide and are
+rejected (disposition stated in module docstring); hostile spec and
+runner KeyboardInterrupt are typed unverified receipts, never raw.
+Evidence refreshed: 25 present (stale 22/22 corrected) + 1 = 26.
+Five states: implemented YES / tested PARTIAL (local tests; fresh CI
+on replacement PR) / merged NO / deployed NO / production-verified
+NO. Author does not self-verify or self-merge; paired verdict
+requested.

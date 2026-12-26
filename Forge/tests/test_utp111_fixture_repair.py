@@ -343,3 +343,50 @@ def test_m16_combining_only_and_bare_credential_requirement_rejected():
         bad_spec = FixtureSpec(requirement=bad, files={"src/sample.py": BROKEN, "tests/test_sample.py": TESTS}, protected_paths=("tests/test_sample.py",), allowed_source_paths=("src/",))
         result = evaluate_repair(bad_spec, {"src/sample.py": FIXED, "tests/test_sample.py": TESTS}, runner)
         assert result.decision != "repaired_verified", bad
+
+
+def test_x12_credential_labels_hostile_spec_runner_baseexception():
+    bad = ("secret-1", "token-1", "s.e.c.r.e.t-1", "%73ecret-1",
+           "%2573ecret-1", "auth-1", "key-1", "akia123", "aiza123",
+           "sk-ab1")
+    for value in bad:
+        hostile_req = FixtureSpec(
+            requirement=value, files=dict(spec().files),
+            protected_paths=spec().protected_paths,
+            allowed_source_paths=spec().allowed_source_paths)
+        r = evaluate_repair(hostile_req, dict(spec().files), runner)
+        assert r.decision == "unverified", value
+        assert value not in repr(r.as_dict()), value
+
+        def bad_runner(files, value=value):
+            return {"passed": 3, "total": 3, "actual": value}
+
+        r = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                     "tests/test_sample.py": TESTS},
+                            bad_runner)
+        assert value not in repr(r.as_dict()), value
+    # Separator shadows collide and are rejected.
+    for shadow in ("src/sample_py", "src/sample-py"):
+        proposed = {"src/sample.py": FIXED, shadow: FIXED,
+                    "tests/test_sample.py": TESTS}
+        r = evaluate_repair(spec(), proposed, runner)
+        assert r.decision == "rejected", shadow
+    # Hostile spec: typed unverified, no raw AttributeError.
+    class HostileSpec:
+        @property
+        def files(self):
+            raise AttributeError("secret-1")
+
+    r = evaluate_repair(HostileSpec(), {}, runner)
+    assert r.decision == "unverified"
+    assert r.reason == "invalid_fixture_spec"
+    assert "secret-1" not in repr(r.as_dict())
+    # Runner KeyboardInterrupt: typed unverified, never raw.
+    def interrupting_runner(files):
+        raise KeyboardInterrupt
+
+    r = evaluate_repair(spec(), {"src/sample.py": FIXED,
+                                 "tests/test_sample.py": TESTS},
+                        interrupting_runner)
+    assert r.decision == "unverified"
+    assert r.reason == "negative_control_failed"

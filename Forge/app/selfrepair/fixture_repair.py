@@ -22,7 +22,12 @@ free safe value, otherwise redacted whole.  Credential-shaped paths and
 requirements are refused and never echoed; runner exception class names
 are never echoed.  ``RepairReceipt`` is gate-issued and HMAC-bound to
 every field: a directly constructed, ``dataclasses.replace``-flipped or
-mutated receipt never presents as ``repaired_verified``.
+mutated receipt never presents as ``repaired_verified``.  Separator-shadow
+disposition: ``a-b``/``a_b``/``a.b`` path variants collide on the
+separator-normalised path key and are rejected as shadows, never
+treated as distinct added files.  A hostile (non-FixtureSpec) spec
+and a runner raising BaseException (e.g. KeyboardInterrupt) are
+typed unverified receipts, never raw AttributeError/KeyboardInterrupt.
 """
 from __future__ import annotations
 
@@ -68,13 +73,32 @@ def _credential_shaped(value) -> bool:
     if _CREDENTIAL_RE.search(folded):
         return True
     import urllib.parse
-    decoded = urllib.parse.unquote(folded)
-    if decoded != folded and _CREDENTIAL_RE.search(decoded):
-        return True
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+        if _CREDENTIAL_RE.search(decoded):
+            return True
     skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
+    # Credential labels as whole values: secret-1/token-1/auth-1/
+    # key-1/credential-1/privatekey-1, s.e.c.r.e.t-1,
+    # %73ecret-1/%2573ecret-1, akia123/aiza123/sk-ab1.
+    if re.fullmatch(
+            r"(?:secret|token|auth|key|credential|credentials|"
+            r"privatekey|accesstoken|authtoken|clientsecret|"
+            r"signingkey|sessiontoken|refreshtoken|password|passwd|"
+            r"apikey|bearer|pwd)\d*", skeleton):
+        return True
+    if re.fullmatch(r"(?:akia|aiza)[0-9a-z]*", skeleton):
+        return True
+    if re.fullmatch(r"sk[a-z0-9]+", skeleton) and re.search(
+            r"(?i)(?<![a-z0-9])sk[-_][a-z0-9]", decoded):
+        return True
     if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
         return True
-    return skeleton in ("token", "secret", "key", "auth", "pwd")
+    return False
 
 
 def _digest(content) -> str:
@@ -107,8 +131,14 @@ def _valid_path(path, prefix=False) -> bool:
 
 
 def _path_key(path: str) -> str:
-    """Collision key: NFKC + casefold.  Case/NFD/fullwidth shadows collide."""
-    return unicodedata.normalize("NFKC", path).casefold()
+    """Collision key: NFKC + casefold + separator normalisation.
+
+    Case/NFD/fullwidth shadows collide, and separator shadows
+    (``a-b`` vs ``a_b`` vs ``a.b``) collide too: they are rejected
+    as shadows, never treated as distinct added files.
+    """
+    key = unicodedata.normalize("NFKC", path).casefold()
+    return re.sub(r"[-_.]+", "-", key)
 
 
 def _safe_actual(value, depth=0):
@@ -348,6 +378,15 @@ def _valid_path_list(value, prefix=False) -> bool:
 
 def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
                     runner: Runner) -> RepairReceipt:
+    if type(spec) is not FixtureSpec:
+        # Hostile spec: typed unverified, never raw AttributeError
+        # from caller-controlled attribute access, nothing echoed.
+        return RepairReceipt._issue(
+            decision="unverified", reason="invalid_fixture_spec",
+            requirement_digest=_digest(""),
+            protected_digests_before={}, protected_digests_after={},
+            protected_preserved=False, changed_paths=[],
+            negative_control=None, proposed_result=None, files={})
     original, original_bad = _canonical(spec.files)
     proposed, proposed_bad = _canonical(proposed_files)
     # Case/NFD shadow across original vs proposed: a distinct raw path
@@ -405,15 +444,16 @@ def evaluate_repair(spec: FixtureSpec, proposed_files: Mapping,
 
     try:
         negative = _run(runner, original)
-    except Exception:
-        # Runner itself broken: no evidence either way.  The exception
+    except BaseException:
+        # Runner itself broken (incl. KeyboardInterrupt): typed
+        # unverified, never raw.  The exception
         # class name is caller-controlled text and is never echoed.
         return receipt("unverified", "negative_control_failed")
     if negative["total"] <= 0:
         return receipt("unverified", "negative_control_no_tests", negative)
     try:
         result = _run(runner, proposed)
-    except Exception:
+    except BaseException:
         return receipt("unverified", "proposed_run_failed", negative)
     if result["total"] != negative["total"]:
         return receipt("unverified", "test_total_changed_incomparable",
