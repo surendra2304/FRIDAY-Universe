@@ -144,3 +144,11 @@ def test_m16_akia_host_rejected():
     r = format_source_receipt({"source_url": "https://akia.example.com/x", "timestamp": 1})
     assert r["status"] == "malformed_receipt"
     assert r["source_url"] is None
+
+
+def test_m16_credential_variants_never_formatted():
+    import json as _json
+    for bad in ("sk.live_abc123", "sk%2Dlive_abc123", "ghp.abc123", "%74oken", "\u0301\u0302"):
+        result = format_source_receipt({"source_url": f"https://example.test/{bad}", "timestamp": 1700000000})
+        assert result["status"] != "formatted", bad
+        assert bad not in _json.dumps(result), bad
