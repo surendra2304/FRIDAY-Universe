@@ -11,7 +11,7 @@ reason metadata, every run.
 
 from __future__ import annotations
 
-import re
+import re, unicodedata, urllib.parse as _up
 from typing import Any
 
 # Specific phrases weigh 3; incidental shared words weigh 1.
@@ -38,7 +38,8 @@ def classify(text: str) -> dict[str, Any]:
         return {"status": "clarification_needed", "category": None,
                 "scores": {category: 0 for category in _SIGNALS},
                 "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
-    if any(marker in text.lower() for marker in ("token", "secret", "password", "api_key", "apikey", "credential", "sk_live_", "eyj")):
+    _skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", text)).casefold())
+    if any(marker in _skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")) or _skeleton in ("key","auth","pwd") or not any(unicodedata.category(ch).startswith(("L","N")) for ch in text):
         return {"status": "clarification_needed", "category": None,
                 "scores": {category: 0 for category in _SIGNALS},
                 "dispatched": False, "reason": "ambiguous_or_no_specific_signal"}
