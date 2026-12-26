@@ -151,3 +151,12 @@ def test_m16_non_ascii_key_denied():
     feed = IdentityScopedFeed({"agent-a": {"key": "k", "events": [{"event_id": "e1"}]}})
     with pytest.raises(IdentityDenied):
         feed.access("agent-a", "kéy", "e1")
+
+
+def test_m16_oversize_configured_key_denied():
+    import pytest
+    from memora.identity_feed import IdentityDenied, IdentityScopedFeed
+
+    feed = IdentityScopedFeed({"agent-a": {"key": "k" * 513, "events": [{"event_id": "e1"}]}})
+    with pytest.raises(IdentityDenied):
+        feed.access("agent-a", "k" * 513, "e1")
