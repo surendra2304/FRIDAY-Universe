@@ -118,3 +118,16 @@ def test_m16_credential_prefix_lesson_not_promoted():
 
 def test_m16_credential_prefix_text_not_promoted():
     assert LessonPromotionScheduler().sweep([{**ELIGIBLE, "text": "sk_live_abc lesson"}])[0]["status"] == "not_promoted"
+
+
+def test_m16_sweep_invalid_later_candidate_no_partial_promotion():
+    import pytest
+    from memora_upgrade.lesson_promotion import LessonPromotionScheduler
+
+    scheduler = LessonPromotionScheduler()
+    good = {"lesson_id": "lesson-1", "source_ids": ["src-1"], "eligible": True,
+            "supported": True, "intended_scope": "team", "allowed_readers": ["reader-1"],
+            "text": "lesson text"}
+    with pytest.raises(ValueError):
+        scheduler.sweep([good, {"lesson_id": "  "}])
+    assert scheduler.snapshot()["promotion_count"] == 0
