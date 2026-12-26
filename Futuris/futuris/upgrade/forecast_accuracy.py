@@ -49,7 +49,7 @@ def _credential_shaped(value: str) -> bool:
     if decoded != folded and _SECRET_SHAPED.search(decoded):
         return True
     skeleton = re.sub(r"[^a-z0-9]+", "", decoded.casefold())
-    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj"))
+    return any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "token", "key", "auth", "pwd"))
 
 
 def _clean_identity(value: Any, max_length: int) -> str | None:
