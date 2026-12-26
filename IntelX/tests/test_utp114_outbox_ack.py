@@ -393,3 +393,12 @@ def test_m16_stored_payload_validated():
             assert False
         except Exception:
             pass
+
+
+def test_m16_payload_container_bounded():
+    import pytest
+
+    with tempfile.TemporaryDirectory() as tmp:
+        box = DurableOutbox(_path(tmp), clock=lambda: 10.0)
+        with pytest.raises(ValueError):
+            box.enqueue("evt-1", {"items": list(range(10001))}, "consumer-a")
