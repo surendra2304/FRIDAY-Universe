@@ -176,3 +176,19 @@ def test_bounds_enforced():
     long_input = [{**CASES[0], "input": "x" * 5000,
                    "expected": "X" * 5000}] + CASES[1:]
     assert run_battery(long_input)["status"] == "failed"
+
+
+def test_m16_credential_separator_variants_refused_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live.x", "sk%2Dlive-x", "ghp.x", "pass word=x", "api+key=x", "bearer.x", "github-pat-x", "api key: x", "xoxb_x", "eyJ-JWT"):
+        cases = [dict(CASES[0], id=bad, input=bad, expected=bad.upper())] + CASES[1:]
+        result = run_battery(cases)
+        assert result["status"] == "failed", bad
+        assert bad not in _json.dumps(result), bad
+
+
+def test_m16_combining_only_identity_refused():
+    cases = [dict(CASES[0], id="\u0301\u0302")] + CASES[1:]
+    result = run_battery(cases)
+    assert result["status"] == "failed"
+    assert result["results"][0]["case_id"] != "\u0301\u0302"
