@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+import urllib.parse as _up
 from typing import Any
 
 _MAX_ID = 128
@@ -47,7 +48,7 @@ _CREDENTIAL_COMPACT = re.compile(
 )
 _CREDENTIAL_WORDS = {
     "password", "passwd", "secret", "token", "api_key", "apikey",
-    "private_key", "access_token", "auth_token", "bearer",
+    "private_key", "access_token", "auth_token", "bearer", "key", "auth", "pwd",
 }
 _LONG_BLOB = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
 
@@ -57,11 +58,15 @@ def _fold(value: str) -> str:
 
 
 def _credential_shaped(value: str) -> bool:
-    folded = _fold(value)
+    if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
+        return True
+    folded = _fold(_up.unquote(value))
     words = {w for w in re.split(r"[^a-z0-9_]+", folded) if w}
     if words & _CREDENTIAL_WORDS:
         return True
     compact = re.sub(r"[^a-z0-9]", "", folded)
+    if any(marker in compact for marker in ("sklive", "sktest", "ghp", "githubpat", "apikey", "password", "accesstoken", "authtoken", "xoxb", "xoxa", "xoxp", "eyj")):
+        return True
     if _CREDENTIAL_COMPACT.search(compact):
         return True
     for blob in _LONG_BLOB.findall(value):
