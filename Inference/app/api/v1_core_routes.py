@@ -1959,8 +1959,9 @@ async def chat_completions(req: ChatCompletionRequest):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "error": {
-                    "message": res.error
-                    or (
+                    # The response DTO's error is internal/untrusted detail.
+                    # Keep the stable public category and never echo it.
+                    "message": (
                         "No provider could answer this request."
                         if res.degraded
                         else "The request could only be served by a model outside the verified catalogue, which the model-selection policy does not allow."
