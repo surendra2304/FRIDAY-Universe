@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 5
       - run: |
           python3 -m venv "$RUNNER_TEMP/stratex-backtest-venv"
           "$RUNNER_TEMP/stratex-backtest-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6
@@ -20,7 +20,9 @@ jobs:
           set -euo pipefail
           BASE="$RUNNER_TEMP/stratex-accounting-baseline"
           mkdir -p "$BASE/tests"
+          git cat-file -e 5eb075d97b962217d95aca2bb7e1e0a008e47af9^{commit}
           git show 5eb075d97b962217d95aca2bb7e1e0a008e47af9:Stratex/backtest_engine.py > "$BASE/backtest_engine.py"
+          test "$(git hash-object "$BASE/backtest_engine.py")" = "a1b0e623e7380b43a3b968e863ca0c4413d787c5"
           git show 5eb075d97b962217d95aca2bb7e1e0a008e47af9:Stratex/numeric_safety.py > "$BASE/numeric_safety.py"
           cp Stratex/tests/test_deterministic_backtest_accounting.py "$BASE/tests/"
           cd "$BASE"
