@@ -4,10 +4,17 @@ Wallet/equity evidence is not position evidence. This is an internal DTO, not
 an authorization or transport signature. Never substitute legacy aggregates.
 """
 from datetime import datetime, timezone
+from decimal import localcontext
+import re
 from demo_risk_evidence import ObservedDemoAccount, DEMO_ORIGIN, VENUE, EVIDENCE_SOURCE, _decimal
 from demo_account_scope import describe_account_scope
 
 SCHEMA="stratex.demo_account_capabilities.v1"
+
+def _money(value):
+    if type(value) is not str or not re.fullmatch(r"-?[0-9]{1,24}(?:\.[0-9]{1,18})?",value):
+        raise ValueError("unsupported decimal schema")
+    return _decimal(value)
 
 def build_demo_account_capabilities(payload, *, config, base_url, environment):
     if (not isinstance(payload,ObservedDemoAccount)
@@ -22,16 +29,20 @@ def build_demo_account_capabilities(payload, *, config, base_url, environment):
     wallet=equity=positions=None
     if structure["currency_schema"]=="USDT_SINGLE_ASSET_WALLET_SCHEMA":
         try:
-            total=_decimal(payload["totalWalletBalance"])
+            total=_money(payload["totalWalletBalance"])
+            for row in payload["assets"]:_money(row["walletBalance"])
             wallet={"amount_decimal":str(total),"currency":"USDT","evidence":"single_asset_usdt_wallet_total"}
-            pnl=_decimal(payload["totalUnrealizedProfit"])
-            margin=_decimal(payload["totalMarginBalance"])
+            pnl=_money(payload["totalUnrealizedProfit"])
+            margin=_money(payload["totalMarginBalance"])
             assets=payload["assets"]
             usdt=next(row for row in assets if row["asset"]=="USDT")
-            if (margin>=0 and margin==total+pnl
-                    and _decimal(usdt["marginBalance"])==margin
-                    and _decimal(usdt["unrealizedProfit"])==pnl
-                    and all(_decimal(row["marginBalance"])==0 and _decimal(row["unrealizedProfit"])==0
+            with localcontext() as ctx:
+                ctx.prec=100
+                reconciled=margin==total+pnl
+            if (margin>=0 and reconciled
+                    and _money(usdt["marginBalance"])==margin
+                    and _money(usdt["unrealizedProfit"])==pnl
+                    and all(_money(row["marginBalance"])==0 and _money(row["unrealizedProfit"])==0
                             for row in assets if row["asset"]!="USDT")):
                 equity={"amount_decimal":str(margin),"currency":"USDT","evidence":"single_asset_usdt_margin_balance"}
         except (KeyError,ValueError,TypeError,ArithmeticError,StopIteration):
