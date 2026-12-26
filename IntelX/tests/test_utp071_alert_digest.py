@@ -112,3 +112,17 @@ def test_m16_userinfo_link_rejected():
          "observed_at": now, "priority": "routine"}, now=now)
     assert result["action"] == "skipped"
     assert result["reason"] == "invalid_source_link"
+
+
+def test_m16_secret_title_rejected():
+    from datetime import datetime, timezone
+    from intelx.upgrade.alert_digest import AlertDigestRouter
+
+    router = AlertDigestRouter()
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    result = router.process(
+        {"event_id": "m16-secret-title", "title": "secret=abc123",
+         "link": "https://example.com/a", "observed_at": now,
+         "priority": "routine"}, now=now)
+    assert result["action"] == "skipped"
+    assert result["reason"] == "invalid_title"
