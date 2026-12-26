@@ -72,3 +72,13 @@ def test_whitespace_and_string_ids_rejected():
     result = scoped_vector_recall(
         lambda: [{"id": "a"}], authorized_ids="a")
     assert result.ok is False
+
+
+def test_m16_case_shadow_and_padded_ids_not_authorized():
+    result = scoped_vector_recall(
+        _backend([{"id": "MEM-1"}, {"id": " mem-1 "}, {"id": "mem-1"}]),
+        authorized_ids={"mem-1"},
+    )
+    # Exact authorized id only; padded backend hit is stripped by current
+    # contract, case-shadow is not authorized.
+    assert result.ok is True and result.ids == ("mem-1",)
