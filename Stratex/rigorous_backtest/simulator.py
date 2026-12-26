@@ -192,37 +192,76 @@ def simulate_factory_original(df: pd.DataFrame, long_sig: np.ndarray, short_sig:
     return trades
 
 
+def _sequential_trade_path(trades, nets):
+    """No portfolio allocation, mark-to-market path or leverage reconciliation.
+
+    A serialized full-notional hypothetical compound path is only defined
+    for strictly ordered nonoverlapping trade intervals with finite positive
+    wealth factors. Equal bar timestamps have unknown execution precedence.
+    """
+    if not len(trades):
+        return None,None,"NO_TRADES",0
+    try:
+        ordered=sorted(trades,key=lambda t:t.entry_time)
+        last_exit=None
+        overlap=0
+        for t in ordered:
+            if (not isinstance(t.entry_time,pd.Timestamp) or not isinstance(t.exit_time,pd.Timestamp)
+                    or pd.isna(t.entry_time) or pd.isna(t.exit_time)
+                    or t.entry_time.tzinfo is None or t.exit_time.tzinfo is None or t.exit_time<t.entry_time):
+                return None,None,"INVALID_TRADE_TIMESTAMPS",None
+            if last_exit is not None and t.entry_time<=last_exit:
+                overlap+=1
+            last_exit=t.exit_time if last_exit is None else max(last_exit,t.exit_time)
+    except (TypeError,ValueError,AttributeError):
+        return None,None,"INVALID_TRADE_TIMESTAMPS",None
+    if overlap:
+        return None,None,"OVERLAPPING_OR_AMBIGUOUS_TRADE_TIMES",overlap
+    if np.any(nets<=-1):
+        return None,None,"NONPOSITIVE_HYPOTHETICAL_WEALTH_FACTOR",0
+    with np.errstate(over="ignore",under="ignore",invalid="ignore",divide="ignore"):
+        curve=np.concatenate([[1.0],np.cumprod(1.0+np.array([t.net_return for t in ordered],dtype=float))])
+        if not np.isfinite(curve).all() or np.any(curve<=0):
+            return None,None,"HYPOTHETICAL_PATH_NUMERIC_RANGE",0
+        running_max=np.maximum.accumulate(curve)
+        drawdown=float((curve/running_max-1.0).min())
+    return float(curve[-1]-1.0),drawdown,"HYPOTHETICAL_SEQUENTIAL_FULL_NOTIONAL_CLOSED_TRADES",0
+
+
 def trade_metrics(trades: list[Trade]) -> dict:
-    """Aggregate metrics for a trade list. All returns net of costs."""
-    n = len(trades)
-    if n == 0:
-        return {"trades": 0, "wins": 0, "win_rate": None, "expectancy_net": None,
-                "profit_factor_net": None, "avg_win_net": None, "avg_loss_net": None,
-                "total_return_net": None, "max_drawdown_net": None}
-    nets = np.array([t.net_return for t in trades], dtype=float)
-    wins = nets[nets > 0]
-    losses = nets[nets < 0]
-    gross_profit = float(wins.sum())
-    gross_loss = float(-losses.sum())
-    if gross_loss > 0:
-        pf = gross_profit / gross_loss
-    elif gross_profit > 0:
-        pf = float("inf")
-    else:
-        pf = None
-    ordered = sorted(trades, key=lambda t: t.entry_time)
-    equity = np.cumprod(1.0 + np.array([t.net_return for t in ordered]))
-    curve = np.concatenate([[1.0], equity])
-    running_max = np.maximum.accumulate(curve)
-    max_dd = float((curve / running_max - 1.0).min()) if len(curve) > 1 else 0.0
-    return {
-        "trades": n,
-        "wins": int(len(wins)),
-        "win_rate": float(len(wins) / n),
-        "expectancy_net": float(nets.mean()),
-        "profit_factor_net": (float(pf) if pf is not None and pf != float("inf") else pf),
-        "avg_win_net": float(wins.mean()) if len(wins) else None,
-        "avg_loss_net": float(losses.mean()) if len(losses) else None,
-        "total_return_net": float(np.prod(1.0 + nets) - 1.0),
-        "max_drawdown_net": max_dd,
-    }
+    """Descriptive per-trade net metrics, not portfolio performance.
+
+    Overlapping/ambiguous trade intervals cannot be compounded without an
+    explicit allocation model. Even a nonoverlapping path is hypothetical
+    full-notional and closed-trade-only, never actual account equity/drawdown.
+    """
+    n=len(trades)
+    result={"trades":n,"wins":0,"win_rate":None,"expectancy_net":None,
+            "profit_factor_net":None,"avg_win_net":None,"avg_loss_net":None,
+            "total_return_net":None,"max_drawdown_net":None,
+            "portfolio_performance_verified":False,"path_scope":"NO_TRADES",
+            "overlap_or_ambiguous_trade_count":0,"invalid_trade_return_count":0}
+    if n==0:return result
+    try:
+        nets=np.array([t.net_return for t in trades],dtype=float)
+        invalid=int((~np.isfinite(nets)).sum())
+    except (TypeError,ValueError,OverflowError):
+        invalid=n
+    if invalid:
+        result.update(wins=None,path_scope="INVALID_TRADE_RETURNS",invalid_trade_return_count=invalid,
+                      overlap_or_ambiguous_trade_count=None)
+        return result
+    wins=nets[nets>0]
+    losses=nets[nets<0]
+    gross_profit=float(wins.sum())
+    gross_loss=float(-losses.sum())
+    if not np.isfinite(gross_profit) or not np.isfinite(gross_loss):
+        result.update(wins=None,path_scope="TRADE_METRIC_NUMERIC_RANGE",overlap_or_ambiguous_trade_count=None)
+        return result
+    pf=gross_profit/gross_loss if gross_loss>0 else float("inf") if gross_profit>0 else None
+    total,dd,scope,overlap=_sequential_trade_path(trades,nets)
+    result.update(wins=int(len(wins)),win_rate=float(len(wins)/n),expectancy_net=float(nets.mean()),
+                  profit_factor_net=pf,avg_win_net=float(wins.mean()) if len(wins) else None,
+                  avg_loss_net=float(losses.mean()) if len(losses) else None,total_return_net=total,
+                  max_drawdown_net=dd,path_scope=scope,overlap_or_ambiguous_trade_count=overlap)
+    return result

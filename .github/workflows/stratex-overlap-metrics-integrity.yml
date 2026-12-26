@@ -1,0 +1,41 @@
+name: Stratex overlapping trade metrics integrity
+on:
+  push:
+    branches: ['dot/stratex-overlap-metrics-integrity-20261226']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/metrics-venv"
+          "$RUNNER_TEMP/metrics-venv/bin/python" -m pip install --disable-pip-version-check numpy==2.5.5 pandas==3.1.2 python-dateutil==4.0.0 tzdata==2026.6
+      - name: Candidate metrics and previous gap/cutoff fixtures, no network
+        run: |
+          cd Stratex
+          for fixture in test_overlap_metrics_integrity.py test_module_gap_chronology.py test_walkforward_cutoff_integrity.py; do
+            sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/metrics-venv/bin/python" -m unittest discover -s rigorous_backtest/tests -p "$fixture" -v
+          done
+      - name: Original exact metrics must fail overlap assertions
+        run: |
+          set -eu
+          path=Stratex/rigorous_backtest/simulator.py
+          test "$(git rev-parse HEAD^)" = "dd852863c038d8559988340ea1eb32c87756ed48"
+          test "$(git rev-parse HEAD^:$path)" = "d190ef2421d773208c615f6f0583e7f91a8753cb"
+          cp "$path" "$RUNNER_TEMP/metrics-candidate.py"
+          trap 'cp "$RUNNER_TEMP/metrics-candidate.py" "$path"' EXIT
+          git show HEAD^:$path > "$path"
+          set +e
+          (cd Stratex && sudo unshare --net --setuid="$(id -u)" --setgid="$(id -g)" -- env -i PATH="$PATH" HOME="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" "$RUNNER_TEMP/metrics-venv/bin/python" -m unittest rigorous_backtest.tests.test_overlap_metrics_integrity.TestOverlapMetrics.test_overlapping_strategies_withhold_portfolio_like_path rigorous_backtest.tests.test_overlap_metrics_integrity.TestOverlapMetrics.test_equal_bar_timestamp_is_ambiguous -v) > "$RUNNER_TEMP/metrics-baseline.log" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/metrics-baseline.log"
+          test "$code" = "1"
+          grep -F 'FAIL: test_overlapping_strategies_withhold_portfolio_like_path' "$RUNNER_TEMP/metrics-baseline.log"
+          grep -F 'FAIL: test_equal_bar_timestamp_is_ambiguous' "$RUNNER_TEMP/metrics-baseline.log"
+          grep -F 'FAILED (failures=2)' "$RUNNER_TEMP/metrics-baseline.log"
