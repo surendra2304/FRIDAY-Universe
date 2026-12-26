@@ -150,3 +150,9 @@ def test_m16_non_ascii_topic_rejected():
     out = r.subscribe("c1", ["té"])
     assert out["accepted"] is False
     assert out["reason"] == "invalid_topics"
+
+
+def test_m16_nonascii_event_id_rejected():
+    r = CitedResearchRouter()
+    out = r.ingest({"event_id": "ｅ1", "topic": "t", "source": "s", "observed_at": 1, "correlation_id": "c"})
+    assert out["accepted"] is False
