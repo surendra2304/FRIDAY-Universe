@@ -1441,49 +1441,20 @@ def render_binding_violations(
 
 
 def _provenance_record_id_for(candidate: Any) -> str | None:
-    """The provenance record id for a framed candidate, from the registry.
-
-    TASK-VYR-110: the finished render must carry the
-    ``vyralx-provenance:<record_id>`` marker the watermark gate
-    reads, and the record is the candidate's own provenance record
-    (``remix_flow.ProvenanceRecord``, id =
-    ``sha1(platform|source_page_url)[:12]``). The registry is keyed
-    by platform + source page URL, so the candidate is matched on
-    its video id appearing in the record's source page or media URL.
-
-    Returns None when no record matches or the matching record fails
-    the provenance/licence gate. Neither case may create a render.
-    """
-    video_id = str(getattr(candidate, "video_id", "") or "")
-    if not video_id:
+    """Metadata lookup, never a permission decision."""
+    from app.services import remix_flow
+    from app.services.approved_existing_source import candidate_url
+    url = candidate_url(str(getattr(candidate, "video_id", "")))
+    if not url:
         return None
     try:
-        from app.services import remix_flow
-
-        records = remix_flow.load_provenance()
-    except Exception as exc:  # registry unreadable — never fail the render
-        log.warning(
-            "Provenance registry unreadable for %s (%s: %s)",
-            video_id, type(exc).__name__, str(exc)[:120],
-        )
+        matches = [r for r in remix_flow.load_provenance() if r.source_page_url == url]
+        if len(matches) != 1:
+            return None
+        matches[0].require_candidate()
+        return matches[0].record_id
+    except (OSError, ValueError):
         return None
-    for record in records:
-        if video_id in str(record.source_page_url or "") or video_id in str(record.media_url or ""):
-            try:
-                record.require_candidate()
-            except ValueError as exc:
-                log.warning(
-                    "Provenance record for %s is not eligible (%s)",
-                    video_id, str(exc)[:160],
-                )
-                return None
-            return record.record_id
-    log.warning(
-        "No provenance record for candidate %s — render ships without "
-        "a watermark marker",
-        video_id,
-    )
-    return None
 
 
 def produce_framed_short(
@@ -1497,21 +1468,31 @@ def produce_framed_short(
     candidate. Source audio is preserved with subtitles and category BGM;
     this path never synthesizes or mixes narration.
 
-    ``hold_for_review`` has the same meaning as in the commentary
-    path: the publish job is created ``pending_approval`` with no
-    approval timestamp, so nothing can upload it before the owner
-    reviews it.
+    The legacy hold_for_review argument cannot bypass review. Every
+    publish job is now pending approval before any upload.
     """
-    # Check source rights before touching remote media: an ineligible or
-    # unregistered source is not a candidate and must not be downloaded.
-    provenance_record_id = _provenance_record_id_for(candidate)
-    if not provenance_record_id:
-        return {
-            "status": "SKIPPED",
-            "reason": "provenance_missing_or_ineligible",
-            "video_id": candidate.video_id,
-        }
+    from app.services.approved_existing_source import resolve_approved_export, verified_snapshot
 
+    settings = get_settings()
+    approved = resolve_approved_export(candidate, db, settings)
+    if approved is None:
+        return {"status": "SKIPPED", "reason": "provenance_missing_or_ineligible",
+                "video_id": candidate.video_id}
+    try:
+        with verified_snapshot(approved.path, approved.sha256) as source_path, \
+             verified_snapshot(approved.bed_path, approved.bed_sha256) as bed_path:
+            return _produce_approved_framed_short(
+                candidate, db, approved, source_path, bed_path, publish=publish,
+            )
+    except ValueError as exc:
+        log.warning("Approved export rejected: %s", exc)
+        return {"status": "SKIPPED", "reason": "approved_export_invalid",
+                "video_id": candidate.video_id}
+
+
+def _produce_approved_framed_short(candidate, db, approved, source_path, bed_path, *, publish):
+    hold_for_review = True
+    provenance_record_id = approved.provenance_id
     settings = get_settings()
     category = normalise_label(str(getattr(candidate, "category", "") or "VIRAL"))
     settings.prepare_directories()
@@ -1521,8 +1502,7 @@ def produce_framed_short(
     # 1. Audition: this mode exists ONLY for voiced sources, and only
     # when the speech comes with timings we can subtitle. Anything
     # else is a mis-route or an unsubtitlable clip — fail closed.
-    audio_dir = settings.media_dir / "viral_audio_probe"
-    audio_path = vr.download_audio_only(candidate.video_id, audio_dir)
+    audio_path = vr._decode_to_wav(source_path, source_path.parent / "probe.wav")
     if audio_path is None:
         return {"status": "SKIPPED", "reason": "audio_unavailable", "video_id": candidate.video_id}
     speech = vr.detect_speech(audio_path)
@@ -1531,8 +1511,7 @@ def produce_framed_short(
     if not speech.cues:
         return {"status": "SKIPPED", "reason": "no_transcript", "video_id": candidate.video_id}
 
-    # 2. Full download, probe, excerpt window around the event peak.
-    source_path = vr.download_source_video(candidate.video_id, settings.media_dir / "viral_sources")
+    # 2. Probe the exact locally imported, digest-verified source.
     probe = vr.probe_media(source_path)
     duration = max(6.0, probe.duration or float(candidate.duration or 20.0))
     project_key = f"framed-{candidate.video_id}-{uuid.uuid4().hex[:6]}"
@@ -1650,18 +1629,12 @@ def produce_framed_short(
     )
     if not cues:
         raise RuntimeError("caption generation produced no cues")
-    voice_dir = settings.media_dir / "voiceovers"
-    bed_path: Path | None = None
-    bgm_source = ""
+    # A verified existing track is required. Never generate a replacement.
     from app.services.viral_bgm import is_real_track_label
-    if bool(getattr(settings, "viral_music_bed_enabled", True)):
-        from app.services.viral_bgm import prepare_music_bed
-
-        bed_path, bgm_source = prepare_music_bed(
-            voice_dir / f"{project_key}-bed.wav", excerpt_seconds, category=category,
-        )
-    else:
-        from app.services.viral_bgm import is_real_track_label
+    bgm_source = "growth:owner-authorized-existing-track"
+    if float(vr.probe_media(bed_path).duration or 0.0) < excerpt_seconds:
+        return {"status": "SKIPPED", "reason": "authorized_bgm_too_short",
+                "video_id": candidate.video_id}
 
     render_path = settings.render_dir / f"{project_key}.mp4"
     render_subtitle_only(
@@ -1746,57 +1719,9 @@ def produce_framed_short(
     except Exception as exc:  # monetization must never break production
         log.warning("Monetization footer skipped: %s", exc)
 
-    # 6. Persist rights record + render + publish job (mirrors the
-    # commentary path's block, including its rights bookkeeping).
-    reuse_licensed = bool(str(getattr(candidate, "license", "")).strip()) and (
-        "creative commons" in str(candidate.license).casefold()
-    )
-    if reuse_licensed:
-        platform = "youtube_creative_commons"
-        license_name = str(candidate.license)[:190]
-        permission_reference = (
-            f"https://www.youtube.com/watch?v={candidate.video_id} - licence: {candidate.license}"
-        )[:2000]
-        notes = "Reuse licence verified from the source metadata."
-    else:
-        platform = "youtube_transformative"
-        license_name = "Subtitle-only excerpt - original creator credited (operator policy)"
-        permission_reference = (
-            f"https://www.youtube.com/watch?v={candidate.video_id} - operator-attested "
-            "subtitle-only excerpt: original audio retained with subtitles and matched music, "
-            "subtitles and attribution on every upload"
-        )[:2000]
-        notes = "Operator-selected subtitle-only excerpt policy; original creator credited in the description."
-    source = Source(
-        title=f"Source: {candidate.title[:240]}",
-        source_url=f"https://www.youtube.com/watch?v={candidate.video_id}",
-        platform=platform,
-        creator=str(candidate.channel or "")[:280],
-        license_name=license_name,
-        permission_reference=permission_reference,
-        repeat_use_allowed=True,
-        repeat_use_reviewed_at=utcnow(),
-        repeat_use_review_notes=(
-            "Operator-attested subtitle-only excerpt policy; no repeat-use "
-            "review required."
-        ),
-        rights_verified=True,
-        status="approved",
-        notes=notes,
-    )
-    db.add(source)
-    db.flush()
-    asset = Asset(
-        source_id=source.id,
-        title=str(candidate.title)[:280],
-        file_path=str(source_path),
-        duration_seconds=float(duration),
-        width=probe.width,
-        height=probe.height,
-        rights_verified=True,
-    )
-    db.add(asset)
-    db.flush()
+    # Preserve the original reviewed source/asset. Never manufacture permission.
+    source = approved.source
+    asset = approved.asset
 
     project = VideoProject(
         project_key=project_key,
@@ -1829,6 +1754,9 @@ def produce_framed_short(
         options_json=json.dumps({
             "montage_asset_ids": [asset.id],
             "source_video_id": candidate.video_id,
+            "approved_source_sha256": approved.sha256,
+            "approved_music_sha256": approved.bed_sha256,
+            "source_provenance_record_id": provenance_record_id,
             "source_views": int(getattr(candidate, "view_count", 0) or 0),
             "edit_mode": "subtitle_only",
             "event_arc": arc_info,
