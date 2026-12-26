@@ -88,3 +88,14 @@ def test_m16_akia_entry_typed_error(tmp_path):
 
     with pytest.raises(ValueError):
         verify_backup(tmp_path, {}, expected_entries=["AKIA1234567890ABCDEF.txt"])
+
+
+def test_m16_extra_manifest_entry_typed_error(tmp_path):
+    import pytest
+    from sentinel.core.health.backup_manifest import build_manifest, verify_backup
+
+    (tmp_path / "a.txt").write_text("x")
+    manifest = build_manifest(tmp_path, ["a.txt"])
+    manifest["extra.txt"] = "0" * 64
+    with pytest.raises(ValueError):
+        verify_backup(tmp_path, manifest, expected_entries=["a.txt"])
