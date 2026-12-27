@@ -86,7 +86,21 @@
         "return_pct": 3.025025781486183,
         "drawdown_pct": 0.748520694037221
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.720570000000462,
+        "funding": 486.52177661063445,
+        "costs": 28.437521796,
+        "entries": 5,
+        "net": 455.3636848146343,
+        "cooldowns": 2,
+        "exits": [
+          "2023-12-04 08:00:00+00:00",
+          "2024-12-16 20:00:00+00:00"
+        ],
+        "minimum_buffer": 1992.746663529082,
+        "drawdown_pct": 0.7485206940372247
+      }
     },
     "stress": {
       "annual": {
@@ -169,7 +183,21 @@
         "return_pct": 2.5800529774695677,
         "drawdown_pct": 0.7512199551254881
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.720570000000462,
+        "funding": 456.84589946034635,
+        "costs": 40.41090680799999,
+        "entries": 5,
+        "net": 413.714422652346,
+        "cooldowns": 2,
+        "exits": [
+          "2023-12-04 08:00:00+00:00",
+          "2024-12-16 20:00:00+00:00"
+        ],
+        "minimum_buffer": 1971.7322578507517,
+        "drawdown_pct": 0.7512199551254928
+      }
     },
     "extra_3bp": {
       "annual": {
@@ -252,7 +280,21 @@
         "return_pct": 2.5065012809295695,
         "drawdown_pct": 0.7517306406523946
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.7070700000004617,
+        "funding": 452.31580869128254,
+        "costs": 48.832036689000006,
+        "entries": 5,
+        "net": 400.77670200228295,
+        "cooldowns": 2,
+        "exits": [
+          "2023-12-04 08:00:00+00:00",
+          "2024-12-16 20:00:00+00:00"
+        ],
+        "minimum_buffer": 1968.9803489156263,
+        "drawdown_pct": 0.7517306406523927
+      }
     }
   },
   "ETHUSDT": {
@@ -342,7 +384,20 @@
         "return_pct": 3.598412592282584,
         "drawdown_pct": 0.9111831561348402
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -1.4626199999998089,
+        "funding": 375.340420862776,
+        "costs": 28.477768705,
+        "entries": 6,
+        "net": 345.4000321577778,
+        "cooldowns": 1,
+        "exits": [
+          "2024-02-21 00:00:00+00:00"
+        ],
+        "minimum_buffer": 1993.6464727095315,
+        "drawdown_pct": 0.9111831561348427
+      }
     },
     "stress": {
       "annual": {
@@ -425,7 +480,20 @@
         "return_pct": 2.4911071254555464,
         "drawdown_pct": 1.46634743077639
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -1.4587399999998094,
+        "funding": 312.87875811465744,
+        "costs": 40.166111965,
+        "entries": 6,
+        "net": 271.25390614965636,
+        "cooldowns": 1,
+        "exits": [
+          "2024-02-21 00:00:00+00:00"
+        ],
+        "minimum_buffer": 1967.0650713932407,
+        "drawdown_pct": 1.4663474307763935
+      }
     },
     "extra_3bp": {
       "annual": {
@@ -508,7 +576,20 @@
         "return_pct": 2.3608705499108873,
         "drawdown_pct": 1.5387245192750645
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -1.456099999999809,
+        "funding": 312.6558896633837,
+        "costs": 49.05682554399999,
+        "entries": 6,
+        "net": 262.1429641193845,
+        "cooldowns": 1,
+        "exits": [
+          "2024-02-21 00:00:00+00:00"
+        ],
+        "minimum_buffer": 1964.539552267466,
+        "drawdown_pct": 1.5387245192750698
+      }
     }
   },
   "LTCUSDT": {
@@ -598,7 +679,18 @@
         "return_pct": 11.555612980085098,
         "drawdown_pct": 0.7517359881547302
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -0.6691600000000607,
+        "funding": 596.5830574322542,
+        "costs": 18.133248428,
+        "entries": 4,
+        "net": 577.7806490042549,
+        "cooldowns": 0,
+        "exits": [],
+        "minimum_buffer": 2297.3737174305747,
+        "drawdown_pct": 0.7517359881547336
+      }
     },
     "stress": {
       "annual": {
@@ -681,7 +773,18 @@
         "return_pct": 10.319622450651222,
         "drawdown_pct": 0.7533999034360296
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -0.6677400000000594,
+        "funding": 542.3280863565608,
+        "costs": 25.679223823999997,
+        "entries": 4,
+        "net": 515.9811225325611,
+        "cooldowns": 0,
+        "exits": [],
+        "minimum_buffer": 2273.5332962090615,
+        "drawdown_pct": 0.753399903436025
+      }
     },
     "extra_3bp": {
       "annual": {
@@ -764,7 +867,18 @@
         "return_pct": 10.199276227143091,
         "drawdown_pct": 0.7746173652180005
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -0.6671900000000596,
+        "funding": 542.0028204921549,
+        "costs": 31.371819135,
+        "entries": 4,
+        "net": 509.96381135715455,
+        "cooldowns": 0,
+        "exits": [],
+        "minimum_buffer": 2270.6208382477525,
+        "drawdown_pct": 0.774617365218
+      }
     }
   },
   "BCHUSDT": {
@@ -854,7 +968,20 @@
         "return_pct": 1.603937159929137,
         "drawdown_pct": 0.2292706530448594
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -2.925199999999469,
+        "funding": 127.98109970129143,
+        "costs": 24.874354588000003,
+        "entries": 5,
+        "net": 100.18154511329067,
+        "cooldowns": 1,
+        "exits": [
+          "2024-03-28 08:00:00+00:00"
+        ],
+        "minimum_buffer": 1848.092947227097,
+        "drawdown_pct": 0.282858249344653
+      }
     },
     "stress": {
       "annual": {
@@ -937,7 +1064,20 @@
         "return_pct": 1.0372337826176046,
         "drawdown_pct": 0.39824995246370426
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -2.92993999999947,
+        "funding": 80.26658907273611,
+        "costs": 35.175755241999994,
+        "entries": 5,
+        "net": 42.16089383073631,
+        "cooldowns": 1,
+        "exits": [
+          "2024-03-28 08:00:00+00:00"
+        ],
+        "minimum_buffer": 1830.1626031892642,
+        "drawdown_pct": 0.6385029413121468
+      }
     },
     "extra_3bp": {
       "annual": {
@@ -1020,7 +1160,20 @@
         "return_pct": 0.96330812917402,
         "drawdown_pct": 0.4262912483743342
       },
-      "annual_pass": false
+      "annual_pass": false,
+      "cooled": {
+        "basis": -2.931649999999469,
+        "funding": 80.25110832110752,
+        "costs": 42.968222612,
+        "entries": 5,
+        "net": 34.35123570910764,
+        "cooldowns": 1,
+        "exits": [
+          "2024-03-28 08:00:00+00:00"
+        ],
+        "minimum_buffer": 1827.993613861069,
+        "drawdown_pct": 0.7016829429747795
+      }
     }
   },
   "XRPUSDT": {
@@ -1110,7 +1263,20 @@
         "return_pct": 7.272852563146206,
         "drawdown_pct": 0.44668546360839767
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.288400000000322,
+        "funding": 450.3066265536756,
+        "costs": 26.368921120000003,
+        "entries": 5,
+        "net": 421.6493054336752,
+        "cooldowns": 1,
+        "exits": [
+          "2024-11-16 12:00:00+00:00"
+        ],
+        "minimum_buffer": 1975.2852429467669,
+        "drawdown_pct": 0.44668546360839834
+      }
     },
     "stress": {
       "annual": {
@@ -1193,7 +1359,20 @@
         "return_pct": 6.447849490467525,
         "drawdown_pct": 0.5200855463806972
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.2840000000003213,
+        "funding": 387.29200802764035,
+        "costs": 37.246858149999994,
+        "entries": 5,
+        "net": 347.7611498776396,
+        "cooldowns": 1,
+        "exits": [
+          "2024-11-16 12:00:00+00:00"
+        ],
+        "minimum_buffer": 1942.9553080873168,
+        "drawdown_pct": 0.5200855463806997
+      }
     },
     "extra_3bp": {
       "annual": {
@@ -1276,7 +1455,20 @@
         "return_pct": 6.36671226210201,
         "drawdown_pct": 0.5313320310414185
       },
-      "annual_pass": true
+      "annual_pass": true,
+      "cooled": {
+        "basis": -2.283000000000321,
+        "funding": 387.1155417874003,
+        "costs": 45.49869198,
+        "entries": 5,
+        "net": 339.33384980739993,
+        "cooldowns": 1,
+        "exits": [
+          "2024-11-16 12:00:00+00:00"
+        ],
+        "minimum_buffer": 1940.9305544397253,
+        "drawdown_pct": 0.5313320310414205
+      }
     }
   }
 }

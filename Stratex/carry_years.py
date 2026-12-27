@@ -61,6 +61,38 @@ def history(root, symbol):
                       december(root, symbol)], ignore_index=True)
 
 
+def cooled(frame, symbol, stress, extra):
+    """Reassess after 180 new bars of cash, carrying equity through every exit."""
+    totals = dict(basis=0., funding=0., costs=0., entries=0)
+    cash = 5000.
+    marks, events = [cash], []
+    remaining = frame
+    minimum = None
+    while len(remaining) > 180:
+        r = _monthly(remaining, symbol, stress, "filtered", extra, capital=cash, trace=marks)
+        if r["net"] is None:
+            return r
+        for key in totals:
+            totals[key] += r[key]
+        cash += r["net"]
+        if r["minimum_buffer"] is not None:
+            minimum = min(minimum, r["minimum_buffer"]) if minimum is not None else r["minimum_buffer"]
+        if r["exit"] != "DE_RISK":
+            break
+        stamp = pd.Timestamp(r["bar"])
+        if stamp < remaining.timestamp.iloc[180] or stamp > remaining.timestamp.iloc[-1]:
+            raise ValueError("non-advancing exit")
+        events.append(str(stamp))
+        # The first possible entry in _monthly is at index 180. A payment
+        # at the exit belongs to the old short, so start one bar later.
+        remaining = remaining[remaining.timestamp > stamp].reset_index(drop=True)
+    peak = np.maximum.accumulate(marks)
+    if not math.isclose(cash-5000, totals["basis"]+totals["funding"]-totals["costs"], abs_tol=1e-6):
+        raise ValueError("unreconciled cash")
+    return dict(**totals, net=cash-5000, cooldowns=len(events), exits=events,
+                minimum_buffer=minimum, drawdown_pct=float(100*np.max(1-marks/peak)))
+
+
 def study(root):
     result = {}
     for symbol in SYMBOLS:
@@ -74,7 +106,8 @@ def study(root):
                                        extra, capital=5000.)
                       for y, f in frame.groupby(frame.timestamp.dt.year)}
             whole = _monthly(frame, symbol, stressed, "filtered", extra, capital=5000.)
-            record[label] = dict(annual=annual, uninterrupted=whole, annual_pass=passes_history(annual))
+            record[label] = dict(annual=annual, uninterrupted=whole, annual_pass=passes_history(annual),
+                                 cooled=cooled(frame, symbol, stressed, extra))
         result[symbol] = record
     return result
 

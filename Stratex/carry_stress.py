@@ -112,7 +112,7 @@ def _episode(frame, symbol, stress, cash, exit_at_open, marks, extra_bps):
         unwind = bar.mark_close >= 2.5 * first.open
 
 
-def _monthly(frame, symbol, stress, policy, extra_bps, *, capital=CAPITAL):
+def _monthly(frame, symbol, stress, policy, extra_bps, *, capital=CAPITAL, trace=None):
     if not math.isfinite(capital) or capital <= 0:
         raise ValueError("Invalid capital")
     if policy not in ("continuous", "filtered") or len(frame) < 181:
@@ -158,6 +158,8 @@ def _monthly(frame, symbol, stress, policy, extra_bps, *, capital=CAPITAL):
         last_exit, last_bar = result["exit"], result["bar"]
         if last_exit == "DE_RISK":
             break
+    if trace is not None:
+        trace.extend(marks[1:])
     peak = np.maximum.accumulate(marks)
     drawdown = float(np.max((peak - marks) / peak))
     first = frame.timestamp.iloc[windows[0][0]].isoformat() if windows else None

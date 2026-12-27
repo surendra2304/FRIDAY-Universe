@@ -703,7 +703,7 @@ def test_reentry_after_margin_exit_needs_fresh_history(monkeypatch):
 
     monkeypatch.setattr(carry_years, "_monthly", period)
     r = carry_years.cooled(series, "BTCUSDT", True, 3)
-    assert seen == [(times[0], 5000.), (times[200], 5010.)]
+    assert seen == [(times[0], 5000.), (times[201], 5010.)]
     assert r["net"] == 20 and r["cooldowns"] == 1
     assert r["drawdown_pct"] == pytest.approx(.1)
 
