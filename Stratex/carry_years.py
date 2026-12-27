@@ -93,6 +93,21 @@ def cooled(frame, symbol, stress, extra):
                 minimum_buffer=minimum, drawdown_pct=float(100*np.max(1-marks/peak)))
 
 
+def rolling(frame, symbol):
+    """Overlapping windows test start sensitivity. They are not independent trials."""
+    result = {}
+    for start in pd.date_range(frame.timestamp.iloc[0], frame.timestamp.iloc[-1], freq="MS"):
+        end = start + pd.DateOffset(years=1)
+        if end > frame.timestamp.iloc[-1] + pd.Timedelta(hours=4):
+            break
+        part = frame[(frame.timestamp >= start) & (frame.timestamp < end)]
+        if len(part) != (end-start) // pd.Timedelta(hours=4):
+            raise ValueError("missing four-hour bar")
+        result[start.strftime("%Y-%m")] = cooled(
+            part.reset_index(drop=True), symbol, True, 3)["net"]
+    return result
+
+
 def study(root):
     result = {}
     for symbol in SYMBOLS:
@@ -108,6 +123,8 @@ def study(root):
             whole = _monthly(frame, symbol, stressed, "filtered", extra, capital=5000.)
             record[label] = dict(annual=annual, uninterrupted=whole, annual_pass=passes_history(annual),
                                  cooled=cooled(frame, symbol, stressed, extra))
+        if record["extra_3bp"]["annual_pass"]:
+            record["rolling"] = rolling(frame, symbol)
         result[symbol] = record
     return result
 

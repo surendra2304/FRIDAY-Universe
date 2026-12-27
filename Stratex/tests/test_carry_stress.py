@@ -713,3 +713,13 @@ def test_carry_cannot_continue_after_margin_breach(monkeypatch):
     frame = pd.DataFrame(dict(timestamp=pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')))
     monkeypatch.setattr(carry_years, "_monthly", lambda *a, **kw: dict(exit="MARGIN_BREACH", net=None))
     assert carry_years.cooled(frame, "BTCUSDT", True, 0)["net"] is None
+
+
+def test_rolling_funding_windows_need_a_full_year():
+    from carry_years import rolling
+    t = pd.date_range("2024-01-01", "2025-01-01", freq="4h", tz="UTC", inclusive="left")
+    frame = pd.DataFrame(dict(timestamp=t, open=100., close=100., mark_high=100.,
+                              spot_open=100., spot_close=100., mark_open=100.,
+                              mark_close=100., funding_per_unit=0.))
+    assert rolling(frame.iloc[:-1], "BTCUSDT") == {}
+    assert rolling(frame, "BTCUSDT") == {"2024-01": 0.}
