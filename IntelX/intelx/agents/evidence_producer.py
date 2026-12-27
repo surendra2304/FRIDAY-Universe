@@ -74,12 +74,12 @@ def _credential_shaped(value: str) -> bool:
         left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
         if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
             return True
-    if re.match(r"(credential|token|secret|password|passwd|auth|apikey)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
+    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
         return True
     benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
               "secretary", "tokenizer", "author", "task", "risk")
     if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)\d*", skeleton) and re.search(
-            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|otp)\d*$",
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps)\d*$",
             skeleton):
         return True
     if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
@@ -138,7 +138,7 @@ def _clean_name(value):
         return None
     if _credential_shaped(cleaned):
         return None
-    return re.sub(r"[-_.\s/:]+", "-", cleaned.casefold())
+    return re.sub(r"[^a-z0-9]+", "-", cleaned.casefold())
 
 
 def _clean_evidence_id(value):
@@ -202,7 +202,7 @@ def _permitted_set(permitted_writers, producer):
     if permitted is None:
         try:
             for _k in list(permitted_writers.keys()):
-                if type(_k) is str and re.sub(r"[-_.\s/:]+", "-", _k.strip().casefold()) == producer:
+                if type(_k) is str and re.sub(r"[^a-z0-9]+", "-", _k.strip().casefold()) == producer:
                     permitted = _safe_get(permitted_writers, _k); break
         except BaseException:
             return None, "invalid_permitted_writers"
