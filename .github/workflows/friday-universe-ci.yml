@@ -1076,6 +1076,7 @@ jobs:
             tests/unit/test_mysql_readonly_probe.py \
             tests/unit/test_workspace.py \
             tests/unit/test_test_generation_engine.py \
+            tests/test_provider_stamp_evidence.py \
             tests/test_utp029_tool_rollback.py \
             tests/test_utp267_disposable_test_state.py \
             tests/test_utp230_partial_evidence.py \
