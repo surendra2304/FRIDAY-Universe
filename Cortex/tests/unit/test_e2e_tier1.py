@@ -401,7 +401,7 @@ def test_f6_health_probe_contract(client):
     res = client.get("/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "healthy"
+    assert data["status"] == "ok"
     assert data["service"] == "cortex"
     assert data["version"] == "2.1.0"
     assert "process_liveness" in data["evidence_class"]
@@ -443,7 +443,7 @@ def test_f6_versioned_health_probe(client):
     res = client.get("/v1/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "healthy"
+    assert data["status"] == "ok"
     assert data["service"] == "cortex"
 
 
