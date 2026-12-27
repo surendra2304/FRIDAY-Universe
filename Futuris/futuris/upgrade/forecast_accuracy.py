@@ -105,7 +105,7 @@ def _clean_identity(value: Any, max_length: int) -> str | None:
         return None
     if _credential_shaped(cleaned):
         return None
-    return re.sub(r"[-_.\s/:]+", "-", unicodedata.normalize("NFKC", cleaned).casefold())
+    return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKC", cleaned).casefold())
 
 
 def _probability(value: Any) -> float | None:
