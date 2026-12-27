@@ -298,3 +298,120 @@ def test_public_room_private_requests_get_safe_website_handoff_without_dispatch(
             finally:
                 reader.close()
     asyncio.run(go())
+
+
+def _native_transcript_handler(reader, session, room):
+    """Run the exact installed worker callback body with no RTC/provider."""
+    import ast
+    import logging
+    import time
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "src/friday/voice/livekit_worker.py").read_text()
+    tree = ast.parse(source)
+    callback = next(n for n in ast.walk(tree)
+                    if isinstance(n, ast.FunctionDef) and n.name == "_on_user_transcribed")
+    callback.decorator_list = []
+    wrapper = ast.parse("def bind():\n    user_transcript_publish_tail = None\n    return _on_user_transcribed\n")
+    wrapper.body[0].body.insert(1, callback)
+    namespace = dict(
+        asyncio=asyncio, time=time, logger=logging.getLogger(__name__),
+        sess=session, owner_reader=reader, live={"session": session}, turn={},
+        input_watch={}, greeting_state={}, finalized_control_items={},
+        ctx=SimpleNamespace(room=room), fragment_watch={},
+        _correct_fleet_terms=lambda text: text,
+        _fragment_user_final=lambda *args: [],
+    )
+    async def publish(*args):
+        return None
+    namespace["_publish_user_transcript_in_order"] = publish
+    exec(compile(ast.fix_missing_locations(wrapper), "exact-worker-transcript-handler", "exec"), namespace)
+    return namespace["bind"](), namespace
+
+def _event(text, item, *, final):
+    return SimpleNamespace(transcript=text, item_id=item, is_final=final)
+
+def test_new_native_interim_retires_unconsumed_signed_read_and_recovers():
+    async def go():
+        calls = []
+        def handler(req):
+            body = json.loads(req.content)
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=body["message"], now=NOW)
+            calls.append(body["message"])
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            callback, namespace = _native_transcript_handler(reader, session, room)
+            callback(_event(MESSAGE, "item-1", final=True))
+            assert reader.final is not None
+            callback(_event("wait", "item-2", final=False))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert calls == [] and closed == [] and not reader.invalidated
+            newer = "Read my current stored inference catalogue"
+            callback(_event(newer, "item-2", final=True))
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls == [newer] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_new_native_interim_denies_uncooperative_inflight_old_result():
+    async def go():
+        entered, released = asyncio.Event(), asyncio.Event()
+        calls = []
+        async def handler(req):
+            body = json.loads(req.content)
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=body["message"], now=NOW)
+            calls.append(body["message"])
+            if len(calls) == 1:
+                entered.set()
+                try:
+                    await released.wait()
+                except asyncio.CancelledError:
+                    pass
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            callback, namespace = _native_transcript_handler(reader, session, room)
+            callback(_event(MESSAGE, "item-1", final=True))
+            task = asyncio.create_task(reader.execute(MESSAGE, session))
+            await entered.wait()
+            callback(_event("wait", "item-2", final=False))
+            released.set()
+            assert "not verified" in await task
+            assert closed == [] and not reader.invalidated
+            newer = "Read my current stored inference catalogue"
+            callback(_event(newer, "item-2", final=True))
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls == [MESSAGE, newer]
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_late_interim_for_finalized_item_and_empty_interim_do_not_retire():
+    async def go():
+        calls = []
+        def handler(req):
+            body = json.loads(req.content)
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=body["message"], now=NOW)
+            calls.append(body["message"])
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            callback, namespace = _native_transcript_handler(reader, session, room)
+            callback(_event(MESSAGE, "item-1", final=True))
+            callback(_event("late", "item-1", final=False))
+            callback(_event("   ", "item-2", final=False))
+            assert await reader.execute(MESSAGE, session) == ANSWER
+            assert calls == [MESSAGE] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())

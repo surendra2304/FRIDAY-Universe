@@ -4570,6 +4570,7 @@ async def entrypoint(ctx: JobContext):
             if (not getattr(ev, "is_final", None) and _utt_text.strip()
                     and (not isinstance(_item_id, str) or _item_id not in finalized_control_items)):
                 turn.pop("last_control_turn", None)
+                owner_reader.retire_final(sess)
             if _utt_text:
                 # The first nonempty partial is already conversation
                 # evidence. Do not speak an English opening over a

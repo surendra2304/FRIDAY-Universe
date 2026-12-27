@@ -1,0 +1,65 @@
+name: Signed owner voice interim authority review
+on:
+  push:
+    branches: [dot/friday-signed-owner-interim-retirement-20261228]
+permissions:
+  contents: read
+jobs:
+  offline-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Verify exact reviewed worker and narrow source changes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
+          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 4a961f8de43c4cada658721dc0acdd07ac118c42
+          test "$(git hash-object FRIDAY/src/friday/voice/owner_voice_reader.py)" = fbbccaabef020a76d1a494c61b7719ecc0fef6c4
+          test "$(git hash-object FRIDAY/tests/test_owner_voice_reader.py)" = aa8407b2b30cfe961ec968f08bdd920403e7e6e1
+          git diff --stat HEAD^ HEAD
+      - name: Install exact deployed RTC and provider SDK packages
+        working-directory: FRIDAY
+        run: python -m pip install -r requirements.txt livekit==1.2.0 livekit-api==1.2.2 livekit-protocol==1.1.31 livekit-agents==1.8.11 livekit-plugins-google==1.8.10 google-genai==2.33.0 pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Reproduce old signed reader stale-authority failure offline
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          set -euo pipefail
+          worker=FRIDAY/src/friday/voice/livekit_worker.py
+          reader=FRIDAY/src/friday/voice/owner_voice_reader.py
+          cp "$worker" "$RUNNER_TEMP/worker-candidate.py"
+          cp "$reader" "$RUNNER_TEMP/reader-candidate.py"
+          trap 'cp "$RUNNER_TEMP/worker-candidate.py" "$worker"; cp "$RUNNER_TEMP/reader-candidate.py" "$reader"' EXIT
+          git show "HEAD^:$worker" > "$worker"
+          git show "HEAD^:$reader" > "$reader"
+          set +e
+          (cd FRIDAY && python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_reader.py -k new_native_interim) > "$RUNNER_TEMP/baseline.log" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/baseline.log"
+          test "$code" = 1
+          grep -F "2 failed" "$RUNNER_TEMP/baseline.log"
+      - name: Run native signed-read and worker regression tests without sockets
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python -m compileall -q src/friday/voice
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_reader.py tests/test_voice_energy_monitor_lifecycle.py tests/test_voice_frame_counters_voi017.py tests/test_voice_dead_input_voi016.py tests/test_voice_input_forward_voi022.py tests/test_voice_real_entrypoint_startup.py tests/test_voice_acceptance_metadata.py tests/test_voice_signed_read_receipt.py tests/test_voice_native_script_transcription.py tests/test_voice_language_profiles.py tests/test_voice_casual_greeting_language.py tests/test_voice_live_transcript_p1805.py tests/test_voice_unverified_call_privacy.py tests/test_voice_current_call_end.py tests/test_voice_local_drain.py

@@ -84,6 +84,18 @@ class OwnerVoiceReader:
         if self.monitor is None:
             self.monitor = asyncio.create_task(self._watch_binding())
 
+    def retire_final(self, session):
+        """Retire prior speech authority on a genuine new current-session interim.
+
+        Do not invalidate the RTC membership or disconnect: the next verified
+        final can still be captured. A late response must not survive the turn.
+        """
+        if session is None or session is not self.get_session():
+            return
+        self.final = None
+        if self.inflight and not self.inflight.done():
+            self.inflight.cancel()
+
     def membership_changed(self):
         # Once bound, never authorize a replacement participant, even if the
         # identity string reappears. Close the entire private realtime session
