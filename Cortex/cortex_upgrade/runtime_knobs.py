@@ -38,7 +38,7 @@ class RuntimeKnobs:
     def get(self, knob: str, fallback: Any = None) -> Any:
         return self._values.get(knob, fallback)
 
-    def set(self, knob: str, value: Any, rationale: str = "") -> None:
+    def set(self, knob: str, value: Any, rationale: str = "", *, emit_log: bool = True) -> None:
         if knob not in self.defaults:
             raise KeyError(f"unknown knob '{knob}'")
         previous = self._values.get(knob)
@@ -52,7 +52,8 @@ class RuntimeKnobs:
         }
         self.changes.append(record)
         self.changes = self.changes[-100:]
-        logger.info("knob %s: %r -> %r (%s)", knob, previous, value, rationale)
+        if emit_log:
+            logger.info("knob %s: %r -> %r (%s)", knob, previous, value, rationale)
 
     def reset(self, knob: str) -> Any:
         if knob not in self.defaults:
