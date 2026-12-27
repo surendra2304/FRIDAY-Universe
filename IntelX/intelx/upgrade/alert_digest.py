@@ -36,7 +36,7 @@ def _screen_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(16):
+    for _ in range(32):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
@@ -56,7 +56,18 @@ def _screen_shaped(value: str) -> bool:
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
-    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    if any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS):
+        return True
+    benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
+              "secretary", "tokenizer", "author", "task", "risk")
+    if not skeleton.startswith(benign) and re.search(
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds)\d*$",
+            skeleton):
+        return True
+    if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
+            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth")):
+        return True
+    return False
 
 
 
@@ -93,7 +104,7 @@ _MARKERS = ("clientsecret", "accesstoken", "authtoken", "privatekey",
 
 def _fold(value: str) -> str:
     folded = unicodedata.normalize("NFKC", value)
-    for _ in range(16):
+    for _ in range(32):
         decoded = unquote(folded)
         if decoded == folded:
             break
