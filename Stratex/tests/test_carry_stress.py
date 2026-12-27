@@ -622,7 +622,7 @@ def test_slow_trend_uses_closed_history_and_control():
     assert a["consensus"] == a["channel"] == 1
     price[1099:] = .01
     assert signals(price, 1100) == a
-    assert signals(price[::-1].copy()+100, 1180)["consensus"] == -1
+    assert signals(np.arange(1200, 0, -1, dtype=float), 1180)["consensus"] == -1
 
 
 def test_slow_stop_accounts_for_gap_and_funding():
@@ -647,3 +647,17 @@ def test_slow_short_squeeze_guard_and_mark():
     assert result["end"] == 1
     assert result["net"] == pytest.approx(-15.215)
     assert result["worst"][-1] == pytest.approx(result["net"])
+
+
+def test_monthly_signals_wait_for_the_first_day():
+    import numpy as np
+    from slow_trend import stream
+    from decimal import Decimal
+    t = pd.date_range("2025-01-01", periods=1600, freq="4h", tz="UTC")
+    price = np.linspace(100., 110., len(t))
+    data = pd.DataFrame(dict(timestamp=t, open=price, close=price, low=price,
+                             high=price, funding_per_unit=0.))
+    rule = dict(step=Decimal('.001'), floor=Decimal('5'), low=Decimal('.001'), high=Decimal('10'))
+    rows, skips = stream(data, rule, 'monthly_long', True, 2025)
+    assert len(rows) == 1 and not skips
+    assert str(t[rows[0]['start']]) == "2025-07-01 00:00:00+00:00"
