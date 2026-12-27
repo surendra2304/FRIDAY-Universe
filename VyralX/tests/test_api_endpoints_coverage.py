@@ -222,6 +222,8 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
         SimpleNamespace(
             render_dir=tmp_path,
             media_dir=tmp_path,
+            data_dir=tmp_path,
+            youtube_category_id="22",
             youtube_upload_enabled=True,
             youtube_default_privacy="private",
             max_render_seconds=120,
@@ -333,7 +335,10 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
         assert any(p["id"] == pub_id for p in res_pubs.json())
 
         # Execute publish (approve upload)
-        res_exec = client.post(f"/api/publish/{pub_id}/execute", json={"confirm_review": True})
+        review = client.get(f"/api/publish/{pub_id}/review")
+        assert review.status_code == 200, review.text
+        res_exec = client.post(f"/api/publish/{pub_id}/execute", json={
+            "confirm_review": True, "review_sha256": review.json()["review_sha256"]})
         assert res_exec.status_code == 202
         assert res_exec.json()["status"] == "queued"
 

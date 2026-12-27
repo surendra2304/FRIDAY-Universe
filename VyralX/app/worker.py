@@ -10,6 +10,7 @@ import logging
 import os
 import signal
 import time
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from app.services.rights import (
     verified_render_sources,
 )
 from app.services.task_dispatch import dispatch_agent_task
+from app.services.publication_review import ReviewBindingError, review_descriptor, validate_approval, verified_media_snapshot
 from app.services.youtube import (
     UploadOutcomeUnknown,
     clear_upload_session_checkpoint,
@@ -610,7 +612,7 @@ def process_render_job(job_id: int) -> None:
             _heartbeat("idle")
 
 
-def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
+def _apply_job_thumbnail(job: PublishJob, video_id: str, expected_sha256: str = "") -> bool:
     """Attach the job's stored thumbnail after a successful upload.
 
     Non-fatal by design: the video is already on YouTube, so a missing or
@@ -621,7 +623,8 @@ def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
     if not thumbnail_path:
         return False
     try:
-        set_thumbnail(video_id, thumbnail_path)
+        with verified_media_snapshot(thumbnail_path, expected_sha256, named=True) as reviewed_thumbnail:
+            set_thumbnail(video_id, reviewed_thumbnail)
     except Exception as exc:
         log.warning(
             "Thumbnail attach failed job_id=%s video_id=%s: %s",
@@ -632,11 +635,25 @@ def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
     return True
 
 
+def _hold_publish_review(job, reason):
+    # Never treat a possibly remote prior session as safe to repeat.
+    if upload_session_checkpoint_exists(job.id):
+        job.status = "uncertain"
+        job.error = f"{reason}; a prior upload session may exist. Reconcile manually before retrying."[:3000]
+        return
+    job.status = "pending_approval"
+    job.error = str(reason)[:3000]
+    job.approved_at = None
+    job.started_at = None
+    job.completed_at = None
+    job.attempts = max(0, job.attempts - 1)
+
+
 def process_publish_job(job_id: int) -> None:
     """Process an approved publish job with quality verification and Sentinel policy audit."""
     with SessionLocal() as db:
         job = db.get(PublishJob, job_id)
-        if job is None:
+        if job is None or job.status != "uploading" or job.youtube_video_id:
             return
         asset = db.get(Asset, job.asset_id)
         render = db.get(RenderJob, job.render_job_id)
@@ -645,7 +662,10 @@ def process_publish_job(job_id: int) -> None:
             asset is None or render is None or render.asset_id != asset.id
             or render.status != "completed" or not Path(render.output_path).is_file()
         ):
-            job.status, job.error = "failed", "The selected completed render is missing"
+            if upload_session_checkpoint_exists(job.id):
+                _hold_publish_review(job, "The selected completed render is missing")
+            else:
+                job.status, job.error = "failed", "The selected completed render is missing"
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -653,7 +673,10 @@ def process_publish_job(job_id: int) -> None:
 
         # Safety Invariant 2: Media Rights Verification Gate
         if not asset.rights_verified or not source_is_publishable(source):
-            job.status, job.error = "failed", "Verified source license/permission record is required"
+            if upload_session_checkpoint_exists(job.id):
+                _hold_publish_review(job, "Verified source license/permission record is required")
+            else:
+                job.status, job.error = "failed", "Verified source license/permission record is required"
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -673,7 +696,10 @@ def process_publish_job(job_id: int) -> None:
                 )
             refreshed_description = append_stock_attribution(job.description, render_sources)
         except ValueError as exc:
-            job.status, job.error = "failed", str(exc)[:3000]
+            if upload_session_checkpoint_exists(job.id):
+                _hold_publish_review(job, str(exc))
+            else:
+                job.status, job.error = "failed", str(exc)[:3000]
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -681,31 +707,33 @@ def process_publish_job(job_id: int) -> None:
         if refreshed_description != job.description:
             # Rights/source records may have changed after operator approval.
             # Never upload metadata that the operator has not seen and approved.
-            job.description = refreshed_description
-            job.status = "pending_approval"
-            job.approved_at = None
-            job.started_at = None
-            job.completed_at = None
-            job.attempts = max(0, job.attempts - 1)
-            job.error = "Stock attribution changed after approval; review the updated description and approve again."
+            _hold_publish_review(job, "Stock attribution changed after approval; review the updated description and approve again.")
+            if job.status == "pending_approval":
+                job.description = refreshed_description
             job.updated_at = utcnow()
             db.commit()
             log.warning("Publish job returned for review because stock attribution changed job_id=%s", job.id)
             return
 
         _heartbeat("busy", f"publish:{job.id}")
+        snapshots = ExitStack()
         try:
+            approved = review_descriptor(job, render, render_sources, settings)
+            validate_approval(settings, approved, job.approved_at)
+            reviewed_path = snapshots.enter_context(
+                verified_media_snapshot(render.output_path, approved["file_sha256"], named=True)
+            )
             # Safety Invariant 3: Audio Loudness & Quality Standard
             signal_analysis = None
             actual_dur = 0.0
             audio_count = 0
             try:
-                render_meta = probe_media(render.output_path)
+                render_meta = probe_media(reviewed_path)
                 actual_dur = float(render_meta.get("duration_seconds") or 0.0)
                 audio_count = int(render_meta.get("audio_stream_count") or 0)
                 if actual_dur > 0:
                     signal_analysis = analyze_media_signals(
-                        render.output_path,
+                        reviewed_path,
                         ffmpeg_bin=settings.ffmpeg_bin,
                         actual_duration=actual_dur,
                         audio_stream_count=audio_count,
@@ -720,7 +748,7 @@ def process_publish_job(job_id: int) -> None:
             _enforce_source_excerpt_audio_policy(render_options)
             if str(job.privacy_status or "").lower() == "public":
                 qa_report = _public_framed_render_qa(
-                    render.output_path, render_options, job.privacy_status
+                    reviewed_path, render_options, job.privacy_status
                 )
                 if qa_report is not None:
                     render_options["public_publish_qa"] = qa_report
@@ -757,13 +785,8 @@ def process_publish_job(job_id: int) -> None:
 
             # Peer Service Integration: Sentinel pre-publish policy verification (Objective 4)
             if settings.sentinel_required_for_publish:
-                render_file = Path(render.output_path)
-                file_hash = ""
-                try:
-                    from app.services.sentinel import compute_provenance_hash
-                    file_hash = compute_provenance_hash(render_file)
-                except Exception:
-                    pass
+                render_file = Path(reviewed_path)
+                file_hash = approved["file_sha256"]
 
                 policy_request = {
                     "action": "youtube.publish",
@@ -802,6 +825,22 @@ def process_publish_job(job_id: int) -> None:
                     reason = policy.get("reason") or "Sentinel policy did not explicitly allow this publish request"
                     raise RuntimeError(f"Sentinel policy audit denied publishing: {reason}")
 
+            # Re-read approval/rights after expensive QA and peer policy checks.
+            # The transport independently snapshots the original bytes against
+            # this same digest, preserving the resumable checkpoint path.
+            db.expire_all()
+            if job.status != "uploading" or job.youtube_video_id:
+                raise ReviewBindingError("Publish job no longer authorizes this attempt")
+            try:
+                current_sources = verified_render_sources(render, db)
+                if find_repeat_use_blockers(current_sources, db, exclude_publish_job_id=job.id):
+                    raise ReviewBindingError("Repeat-use source permission changed")
+            except ValueError as exc:
+                raise ReviewBindingError(str(exc)) from exc
+            current = review_descriptor(job, render, current_sources, settings)
+            validate_approval(settings, current, job.approved_at)
+            if current["review_sha256"] != approved["review_sha256"]:
+                raise ReviewBindingError("Owner review changed during publish verification")
             # Resumable YouTube Upload Flow (Objective 3 & Safety Invariant 1)
             video_id = upload_video(
                 render.output_path,
@@ -813,10 +852,13 @@ def process_publish_job(job_id: int) -> None:
                 scheduled_at=job.scheduled_at,
                 publish_job_id=job.id,
                 upload_attempt=job.attempts,
+                expected_review_sha256=approved["file_sha256"],
+                approval_descriptor=current,
+                approval_timestamp=job.approved_at,
             )
             job.youtube_video_id = video_id
             job.status = "uploaded"
-            _apply_job_thumbnail(job, video_id)
+            _apply_job_thumbnail(job, video_id, approved["metadata"]["thumbnail_sha256"] or "")
             job.error = ""
             log.info("YouTube upload completed job_id=%s video_id=%s", job.id, video_id)
             record_media_file(
@@ -845,6 +887,11 @@ def process_publish_job(job_id: int) -> None:
                 )
             except Exception as mesh_err:
                 log.debug("Mesh peer dispatch skipped on upload success: %s", mesh_err)
+        except ReviewBindingError as exc:
+            if job.status == "uploading" and not job.youtube_video_id:
+                _hold_publish_review(job, str(exc))
+            else:
+                log.warning("Publish authorization changed concurrently, no further provider calls job_id=%s", job.id)
         except UploadOutcomeUnknown as exc:
             session_state = load_upload_session_checkpoint(job.id, job.attempts)
             render_path = Path(render.output_path).resolve()
@@ -897,7 +944,8 @@ def process_publish_job(job_id: int) -> None:
             except Exception:
                 pass
         finally:
-            job.completed_at = utcnow()
+            snapshots.close()
+            job.completed_at = None if job.status == "pending_approval" else utcnow()
             job.updated_at = utcnow()
             db.commit()
             if job.status == "uploaded":
