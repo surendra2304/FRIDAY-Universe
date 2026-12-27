@@ -48,7 +48,7 @@ def _credential_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(3):
+    for _ in range(16):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
@@ -57,7 +57,7 @@ def _credential_shaped(value: str) -> bool:
     if _SECRET_RE.search(decoded):
         return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
-    if any(seg in _WORDS or seg in ("secrets", "tokens", "keys", "auths", "credentials") or seg == "sk" or seg in
+    if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
         return True
     skeleton = "".join(segments)
