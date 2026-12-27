@@ -185,7 +185,7 @@ _CREDENTIAL_PATTERNS = (
 
 def _folded(value: str) -> str:
     text = value
-    for _ in range(3):
+    for _ in range(16):
         decoded = urllib.parse.unquote(text)
         if decoded == text:
             break
@@ -211,7 +211,7 @@ def _canonical_identity(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", _folded(value))
 
 
-_SCREEN_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 
 _SECRET_RE = re.compile(
     r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
@@ -221,7 +221,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -230,7 +230,7 @@ def _screen_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(3):
+    for _ in range(16):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
