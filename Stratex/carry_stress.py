@@ -112,7 +112,9 @@ def _episode(frame, symbol, stress, cash, exit_at_open, marks, extra_bps):
         unwind = bar.mark_close >= 2.5 * first.open
 
 
-def _monthly(frame, symbol, stress, policy, extra_bps):
+def _monthly(frame, symbol, stress, policy, extra_bps, *, capital=CAPITAL, trace=None):
+    if not math.isfinite(capital) or capital <= 0:
+        raise ValueError("Invalid capital")
     if policy not in ("continuous", "filtered") or len(frame) < 181:
         raise ValueError("Unknown rule or insufficient history")
     if (not frame.timestamp.diff().iloc[1:].eq(pd.Timedelta(hours=4)).all()
@@ -138,7 +140,7 @@ def _monthly(frame, symbol, stress, policy, extra_bps):
             pending = None
     if pending is not None:
         windows.append((pending, None))
-    marks = [CAPITAL]
+    marks = [capital]
     totals = dict(basis=0., costs=0., funding=0.)
     last_exit = "CASH"
     last_bar = None
@@ -156,12 +158,14 @@ def _monthly(frame, symbol, stress, policy, extra_bps):
         last_exit, last_bar = result["exit"], result["bar"]
         if last_exit == "DE_RISK":
             break
+    if trace is not None:
+        trace.extend(marks[1:])
     peak = np.maximum.accumulate(marks)
     drawdown = float(np.max((peak - marks) / peak))
     first = frame.timestamp.iloc[windows[0][0]].isoformat() if windows else None
-    net = marks[-1] - CAPITAL
+    net = marks[-1] - capital
     return dict(**totals, exit=last_exit, bar=last_bar, first_entry=first, entries=entries,
-                minimum_buffer=minimum, net=net, return_pct=net / CAPITAL * 100,
+                minimum_buffer=minimum, net=net, return_pct=net / capital * 100,
                 drawdown_pct=drawdown * 100)
 
 

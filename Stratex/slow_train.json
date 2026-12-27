@@ -1,0 +1,884 @@
+{
+  "consensus": {
+    "development-2024": {
+      "base": {
+        "net": 80.061,
+        "trades": 62,
+        "skipped": 0,
+        "pf": 1.3223,
+        "cost": 11.412,
+        "funding": -17.458,
+        "stopped": 3,
+        "worst_day": 3.5823,
+        "drawdown_bound": 4.596
+      },
+      "stress": {
+        "net": 49.1057,
+        "trades": 62,
+        "skipped": 0,
+        "pf": 1.1885,
+        "cost": 22.824,
+        "funding": -37.0013,
+        "stopped": 3,
+        "worst_day": 3.6047,
+        "drawdown_bound": 4.7535
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -201.1086,
+        "trades": 118,
+        "skipped": 0,
+        "pf": 0.4753,
+        "cost": 20.8989,
+        "funding": -5.8963,
+        "stopped": 11,
+        "worst_day": 1.3737,
+        "drawdown_bound": 6.0504
+      },
+      "stress": {
+        "net": -233.2129,
+        "trades": 118,
+        "skipped": 0,
+        "pf": 0.4231,
+        "cost": 41.7977,
+        "funding": -17.1018,
+        "stopped": 11,
+        "worst_day": 1.3809,
+        "drawdown_bound": 6.5822
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 67.2864,
+        "trades": 73,
+        "skipped": 0,
+        "pf": 1.203,
+        "cost": 12.9432,
+        "funding": -14.657,
+        "stopped": 11,
+        "worst_day": 4.9539,
+        "drawdown_bound": 5.242
+      },
+      "stress": {
+        "net": 31.4586,
+        "trades": 73,
+        "skipped": 0,
+        "pf": 1.0906,
+        "cost": 25.8864,
+        "funding": -37.5416,
+        "stopped": 11,
+        "worst_day": 4.991,
+        "drawdown_bound": 5.3539
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -261.0466,
+        "trades": 166,
+        "skipped": 0,
+        "pf": 0.5426,
+        "cost": 28.3105,
+        "funding": -9.1972,
+        "stopped": 12,
+        "worst_day": 1.6424,
+        "drawdown_bound": 8.1385
+      },
+      "stress": {
+        "net": -307.6071,
+        "trades": 166,
+        "skipped": 0,
+        "pf": 0.4876,
+        "cost": 56.621,
+        "funding": -27.4473,
+        "stopped": 12,
+        "worst_day": 1.6615,
+        "drawdown_bound": 8.9427
+      }
+    }
+  },
+  "majority": {
+    "development-2024": {
+      "base": {
+        "net": 63.4687,
+        "trades": 82,
+        "skipped": 0,
+        "pf": 1.1877,
+        "cost": 15.0371,
+        "funding": -22.6005,
+        "stopped": 10,
+        "worst_day": 4.1466,
+        "drawdown_bound": 7.1765
+      },
+      "stress": {
+        "net": 18.4005,
+        "trades": 82,
+        "skipped": 0,
+        "pf": 1.0517,
+        "cost": 30.0743,
+        "funding": -52.6315,
+        "stopped": 10,
+        "worst_day": 4.1824,
+        "drawdown_bound": 7.5794
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -145.738,
+        "trades": 159,
+        "skipped": 0,
+        "pf": 0.6899,
+        "cost": 28.2656,
+        "funding": -11.969,
+        "stopped": 14,
+        "worst_day": 2.5475,
+        "drawdown_bound": 6.8118
+      },
+      "stress": {
+        "net": -200.6324,
+        "trades": 159,
+        "skipped": 0,
+        "pf": 0.598,
+        "cost": 56.5312,
+        "funding": -38.5978,
+        "stopped": 14,
+        "worst_day": 2.5734,
+        "drawdown_bound": 7.7381
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 103.7268,
+        "trades": 83,
+        "skipped": 0,
+        "pf": 1.3328,
+        "cost": 14.8584,
+        "funding": -19.9674,
+        "stopped": 8,
+        "worst_day": 6.0931,
+        "drawdown_bound": 9.6397
+      },
+      "stress": {
+        "net": 54.8493,
+        "trades": 83,
+        "skipped": 0,
+        "pf": 1.1674,
+        "cost": 29.7169,
+        "funding": -53.9865,
+        "stopped": 8,
+        "worst_day": 6.146,
+        "drawdown_bound": 9.8771
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -322.1157,
+        "trades": 185,
+        "skipped": 0,
+        "pf": 0.5968,
+        "cost": 31.8769,
+        "funding": -17.4836,
+        "stopped": 30,
+        "worst_day": 1.8174,
+        "drawdown_bound": 11.5466
+      },
+      "stress": {
+        "net": -389.6279,
+        "trades": 185,
+        "skipped": 0,
+        "pf": 0.5365,
+        "cost": 63.7537,
+        "funding": -53.119,
+        "stopped": 30,
+        "worst_day": 1.8347,
+        "drawdown_bound": 12.7576
+      }
+    }
+  },
+  "long_only": {
+    "development-2024": {
+      "base": {
+        "net": 202.8018,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 2.9606,
+        "cost": 5.7457,
+        "funding": -17.8828,
+        "stopped": 0,
+        "worst_day": 3.5008,
+        "drawdown_bound": 4.4919
+      },
+      "stress": {
+        "net": 178.8902,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 2.6262,
+        "cost": 11.4914,
+        "funding": -36.0487,
+        "stopped": 0,
+        "worst_day": 3.5176,
+        "drawdown_bound": 4.6393
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -148.9115,
+        "trades": 74,
+        "skipped": 0,
+        "pf": 0.4111,
+        "cost": 13.0118,
+        "funding": -7.537,
+        "stopped": 7,
+        "worst_day": 1.3516,
+        "drawdown_bound": 4.0485
+      },
+      "stress": {
+        "net": -171.4745,
+        "trades": 74,
+        "skipped": 0,
+        "pf": 0.3572,
+        "cost": 26.0237,
+        "funding": -17.0882,
+        "stopped": 7,
+        "worst_day": 1.3569,
+        "drawdown_bound": 4.4527
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 127.5595,
+        "trades": 32,
+        "skipped": 0,
+        "pf": 1.7723,
+        "cost": 5.6487,
+        "funding": -16.034,
+        "stopped": 8,
+        "worst_day": 4.9055,
+        "drawdown_bound": 5.1909
+      },
+      "stress": {
+        "net": 101.7144,
+        "trades": 32,
+        "skipped": 0,
+        "pf": 1.5818,
+        "cost": 11.2973,
+        "funding": -36.2305,
+        "stopped": 8,
+        "worst_day": 4.9331,
+        "drawdown_bound": 5.292
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -171.1715,
+        "trades": 73,
+        "skipped": 0,
+        "pf": 0.2928,
+        "cost": 11.9868,
+        "funding": -5.3712,
+        "stopped": 5,
+        "worst_day": 1.1514,
+        "drawdown_bound": 4.1152
+      },
+      "stress": {
+        "net": -190.175,
+        "trades": 73,
+        "skipped": 0,
+        "pf": 0.2562,
+        "cost": 23.9735,
+        "funding": -12.388,
+        "stopped": 5,
+        "worst_day": 1.1587,
+        "drawdown_bound": 4.3127
+      }
+    }
+  },
+  "short_only": {
+    "development-2024": {
+      "base": {
+        "net": -122.7408,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 0.1534,
+        "cost": 5.6663,
+        "funding": 0.4247,
+        "stopped": 3,
+        "worst_day": 0.4657,
+        "drawdown_bound": 2.8092
+      },
+      "stress": {
+        "net": -129.7845,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 0.1379,
+        "cost": 11.3326,
+        "funding": -0.9527,
+        "stopped": 3,
+        "worst_day": 0.4701,
+        "drawdown_bound": 2.9464
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -52.1971,
+        "trades": 44,
+        "skipped": 0,
+        "pf": 0.5998,
+        "cost": 7.887,
+        "funding": 1.6407,
+        "stopped": 4,
+        "worst_day": 0.5728,
+        "drawdown_bound": 2.95
+      },
+      "stress": {
+        "net": -61.7384,
+        "trades": 44,
+        "skipped": 0,
+        "pf": 0.5509,
+        "cost": 15.7741,
+        "funding": -0.0136,
+        "stopped": 4,
+        "worst_day": 0.5777,
+        "drawdown_bound": 3.0772
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": -60.2732,
+        "trades": 41,
+        "skipped": 0,
+        "pf": 0.6374,
+        "cost": 7.2945,
+        "funding": 1.377,
+        "stopped": 3,
+        "worst_day": 0.6038,
+        "drawdown_bound": 3.3396
+      },
+      "stress": {
+        "net": -70.2558,
+        "trades": 41,
+        "skipped": 0,
+        "pf": 0.5926,
+        "cost": 14.589,
+        "funding": -1.3111,
+        "stopped": 3,
+        "worst_day": 0.6054,
+        "drawdown_bound": 3.4902
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -89.8751,
+        "trades": 93,
+        "skipped": 0,
+        "pf": 0.7266,
+        "cost": 16.3237,
+        "funding": -3.826,
+        "stopped": 7,
+        "worst_day": 1.5847,
+        "drawdown_bound": 5.3026
+      },
+      "stress": {
+        "net": -117.4321,
+        "trades": 93,
+        "skipped": 0,
+        "pf": 0.6593,
+        "cost": 32.6475,
+        "funding": -15.0593,
+        "stopped": 7,
+        "worst_day": 1.5962,
+        "drawdown_bound": 5.6785
+      }
+    }
+  },
+  "monthly_long": {
+    "development-2024": {
+      "base": {
+        "net": -42.483,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 0.4904,
+        "cost": 1.5608,
+        "funding": -9.2915,
+        "stopped": 6,
+        "worst_day": 2.1089,
+        "drawdown_bound": 3.1086
+      },
+      "stress": {
+        "net": -53.5036,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 0.3839,
+        "cost": 3.1216,
+        "funding": -18.7512,
+        "stopped": 6,
+        "worst_day": 2.1161,
+        "drawdown_bound": 3.1782
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -41.5263,
+        "trades": 13,
+        "skipped": 0,
+        "pf": 0.5211,
+        "cost": 2.2452,
+        "funding": -5.2466,
+        "stopped": 6,
+        "worst_day": 1.3904,
+        "drawdown_bound": 2.4675
+      },
+      "stress": {
+        "net": -51.8249,
+        "trades": 13,
+        "skipped": 0,
+        "pf": 0.4248,
+        "cost": 4.4903,
+        "funding": -13.3,
+        "stopped": 6,
+        "worst_day": 1.3926,
+        "drawdown_bound": 2.5607
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 34.6784,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 1.4878,
+        "cost": 1.643,
+        "funding": -7.5199,
+        "stopped": 5,
+        "worst_day": 3.9849,
+        "drawdown_bound": 4.6353
+      },
+      "stress": {
+        "net": 21.5564,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 1.2836,
+        "cost": 3.286,
+        "funding": -18.9989,
+        "stopped": 5,
+        "worst_day": 3.9985,
+        "drawdown_bound": 4.7534
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -104.5778,
+        "trades": 14,
+        "skipped": 0,
+        "pf": 0.2224,
+        "cost": 2.2096,
+        "funding": -4.5131,
+        "stopped": 10,
+        "worst_day": 1.5215,
+        "drawdown_bound": 3.414
+      },
+      "stress": {
+        "net": -113.6914,
+        "trades": 14,
+        "skipped": 0,
+        "pf": 0.1925,
+        "cost": 4.4191,
+        "funding": -11.4171,
+        "stopped": 10,
+        "worst_day": 1.5245,
+        "drawdown_bound": 3.4541
+      }
+    }
+  },
+  "monthly_both": {
+    "development-2024": {
+      "base": {
+        "net": -86.4535,
+        "trades": 15,
+        "skipped": 0,
+        "pf": 0.3211,
+        "cost": 2.6764,
+        "funding": -8.7591,
+        "stopped": 8,
+        "worst_day": 2.1273,
+        "drawdown_bound": 3.1356
+      },
+      "stress": {
+        "net": -99.6151,
+        "trades": 15,
+        "skipped": 0,
+        "pf": 0.2508,
+        "cost": 5.3529,
+        "funding": -19.2443,
+        "stopped": 8,
+        "worst_day": 2.1354,
+        "drawdown_bound": 3.2073
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -54.7127,
+        "trades": 22,
+        "skipped": 0,
+        "pf": 0.5785,
+        "cost": 3.8572,
+        "funding": -3.4862,
+        "stopped": 9,
+        "worst_day": 1.4021,
+        "drawdown_bound": 2.4881
+      },
+      "stress": {
+        "net": -67.6638,
+        "trades": 22,
+        "skipped": 0,
+        "pf": 0.4968,
+        "cost": 7.7145,
+        "funding": -12.58,
+        "stopped": 9,
+        "worst_day": 1.4048,
+        "drawdown_bound": 2.5829
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": -4.3607,
+        "trades": 18,
+        "skipped": 0,
+        "pf": 0.9711,
+        "cost": 3.2865,
+        "funding": -6.0627,
+        "stopped": 11,
+        "worst_day": 4.015,
+        "drawdown_bound": 4.6702
+      },
+      "stress": {
+        "net": -21.8471,
+        "trades": 18,
+        "skipped": 0,
+        "pf": 0.8612,
+        "cost": 6.573,
+        "funding": -20.2626,
+        "stopped": 11,
+        "worst_day": 4.0322,
+        "drawdown_bound": 4.7932
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -162.7586,
+        "trades": 29,
+        "skipped": 0,
+        "pf": 0.424,
+        "cost": 4.9011,
+        "funding": -8.296,
+        "stopped": 21,
+        "worst_day": 1.4984,
+        "drawdown_bound": 4.9214
+      },
+      "stress": {
+        "net": -182.1705,
+        "trades": 29,
+        "skipped": 0,
+        "pf": 0.378,
+        "cost": 9.8022,
+        "funding": -22.8068,
+        "stopped": 21,
+        "worst_day": 1.5027,
+        "drawdown_bound": 5.2479
+      }
+    }
+  },
+  "monthly_average": {
+    "development-2024": {
+      "base": {
+        "net": -33.8098,
+        "trades": 10,
+        "skipped": 0,
+        "pf": 0.6562,
+        "cost": 1.767,
+        "funding": -12.2002,
+        "stopped": 7,
+        "worst_day": 2.417,
+        "drawdown_bound": 3.6063
+      },
+      "stress": {
+        "net": -47.9915,
+        "trades": 10,
+        "skipped": 0,
+        "pf": 0.5337,
+        "cost": 3.5339,
+        "funding": -24.6149,
+        "stopped": 7,
+        "worst_day": 2.4268,
+        "drawdown_bound": 3.6921
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -62.11,
+        "trades": 12,
+        "skipped": 0,
+        "pf": 0.5173,
+        "cost": 2.0774,
+        "funding": -11.9517,
+        "stopped": 9,
+        "worst_day": 3.0507,
+        "drawdown_bound": 4.7293
+      },
+      "stress": {
+        "net": -82.0785,
+        "trades": 12,
+        "skipped": 0,
+        "pf": 0.4081,
+        "cost": 4.1549,
+        "funding": -29.8428,
+        "stopped": 9,
+        "worst_day": 3.0607,
+        "drawdown_bound": 5.0425
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 91.8601,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 2.1118,
+        "cost": 1.6911,
+        "funding": -12.139,
+        "stopped": 6,
+        "worst_day": 4.7266,
+        "drawdown_bound": 7.137
+      },
+      "stress": {
+        "net": 72.7941,
+        "trades": 9,
+        "skipped": 0,
+        "pf": 1.8331,
+        "cost": 3.3823,
+        "funding": -29.5139,
+        "stopped": 6,
+        "worst_day": 4.7467,
+        "drawdown_bound": 7.2852
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -178.9007,
+        "trades": 14,
+        "skipped": 0,
+        "pf": 0.0,
+        "cost": 2.1918,
+        "funding": -10.2552,
+        "stopped": 12,
+        "worst_day": 2.198,
+        "drawdown_bound": 5.5362
+      },
+      "stress": {
+        "net": -193.0717,
+        "trades": 14,
+        "skipped": 0,
+        "pf": 0.0,
+        "cost": 4.3836,
+        "funding": -22.2344,
+        "stopped": 12,
+        "worst_day": 2.2044,
+        "drawdown_bound": 5.7727
+      }
+    }
+  },
+  "channel": {
+    "development-2024": {
+      "base": {
+        "net": 156.6398,
+        "trades": 11,
+        "skipped": 0,
+        "pf": 3.7227,
+        "cost": 2.2193,
+        "funding": -16.8884,
+        "stopped": 4,
+        "worst_day": 3.305,
+        "drawdown_bound": 4.4587
+      },
+      "stress": {
+        "net": 136.3988,
+        "trades": 11,
+        "skipped": 0,
+        "pf": 3.1557,
+        "cost": 4.4385,
+        "funding": -34.9102,
+        "stopped": 4,
+        "worst_day": 3.3193,
+        "drawdown_bound": 4.5978
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": -22.7386,
+        "trades": 20,
+        "skipped": 0,
+        "pf": 0.8166,
+        "cost": 3.4492,
+        "funding": -3.7055,
+        "stopped": 7,
+        "worst_day": 0.9097,
+        "drawdown_bound": 4.3086
+      },
+      "stress": {
+        "net": -35.0753,
+        "trades": 20,
+        "skipped": 0,
+        "pf": 0.7338,
+        "cost": 6.8983,
+        "funding": -12.593,
+        "stopped": 7,
+        "worst_day": 0.9115,
+        "drawdown_bound": 4.5013
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 105.7738,
+        "trades": 13,
+        "skipped": 0,
+        "pf": 2.3301,
+        "cost": 2.4265,
+        "funding": -13.106,
+        "stopped": 6,
+        "worst_day": 4.3784,
+        "drawdown_bound": 7.0883
+      },
+      "stress": {
+        "net": 81.6486,
+        "trades": 13,
+        "skipped": 0,
+        "pf": 1.9698,
+        "cost": 4.8529,
+        "funding": -34.8048,
+        "stopped": 6,
+        "worst_day": 4.4008,
+        "drawdown_bound": 7.2421
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": -271.7932,
+        "trades": 27,
+        "skipped": 0,
+        "pf": 0.1116,
+        "cost": 4.8235,
+        "funding": -3.6645,
+        "stopped": 21,
+        "worst_day": 0.8769,
+        "drawdown_bound": 6.2767
+      },
+      "stress": {
+        "net": -283.7878,
+        "trades": 27,
+        "skipped": 0,
+        "pf": 0.0966,
+        "cost": 9.647,
+        "funding": -10.8356,
+        "stopped": 21,
+        "worst_day": 0.8982,
+        "drawdown_bound": 6.4857
+      }
+    }
+  },
+  "cash": {
+    "development-2024": {
+      "base": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      },
+      "stress": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      }
+    },
+    "development-2025": {
+      "base": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      },
+      "stress": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      },
+      "stress": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      },
+      "stress": {
+        "net": 0,
+        "trades": 0,
+        "skipped": 0,
+        "pf": null,
+        "cost": 0,
+        "funding": 0,
+        "stopped": 0,
+        "worst_day": 0.0,
+        "drawdown_bound": 0.0
+      }
+    }
+  }
+}

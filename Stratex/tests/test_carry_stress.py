@@ -522,3 +522,204 @@ def test_subminimum_addition_keeps_actual_quantity_and_reprices_paths():
     for bad in [0., 3., float("nan")]:
         with pytest.raises(ValueError):
             shrink(b, bad)
+
+
+def test_neutral_basket_cannot_use_current_or_last_bar():
+    import numpy as np
+    from neutral_lab import ranks
+    rng = np.random.default_rng(11)
+    price = rng.lognormal(size=(260, 6)).cumsum(axis=0)
+    fee = rng.normal(size=price.shape)
+    signals = ranks(price, fee, 230)
+    for x in (price, fee):
+        x[229:] *= 100
+    for k, v in ranks(price, fee, 230).items():
+        np.testing.assert_allclose(v, signals[k])
+
+
+def test_neutral_has_two_distinct_legs_each_way_or_abstains():
+    import numpy as np
+    from neutral_lab import directions
+    assert list(directions(np.array([1, 4, 5, 2, 3, 6]))) == [-1, 0, 1, -1, 0, 1]
+    assert directions(np.ones(6)) is None
+    assert directions(np.array([1, 2, 3, 4, np.nan])) is None
+
+
+def test_neutral_payments_and_exit_boundary():
+    import numpy as np
+    from neutral_lab import settle
+    p = np.full((4, 4), 100.)
+    fee = np.zeros_like(p)
+    fee[:, 0] = [1000, .1, .2, .3]
+    side = np.array([1., 1., -1., -1.])
+    for stress in (False, True):
+        r = settle(p, p, p, fee, side, stress)
+        assert r['funding'] == pytest.approx(-.6 * (2 if stress else 1))
+        assert r['cost'] == pytest.approx(.8 * (2 if stress else 1))
+        assert r['net'] == pytest.approx(r['funding'] - r['cost'])
+
+
+def test_neutral_loss_exit_pays_gap_without_future_funding():
+    import numpy as np
+    from neutral_lab import settle
+    p = np.full((5, 4), 100.)
+    low = p.copy()
+    low[0, 0] = 40.
+    p[1, 0] = 20.
+    fee = np.zeros_like(p)
+    fee[2:, 0] = 999
+    r = settle(p, low, p, fee, np.array([1., 1., -1., -1.]), True)
+    assert r['bars'] == 1
+    assert r['funding'] == 0
+    assert r['net'] < -80
+    assert r['low'] <= r['net']
+
+
+def test_anchor_all_or_nothing():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    p = np.array([90000., 3100., .8, 1., 50., 211.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) <= 10
+    assert all(qty[:2] > 0) and all(qty[2:] < 0)
+    assert abs(qty) @ p <= 600
+    limits[2]['floor'] = Decimal('100')
+    assert anchor_size(p, limits) is None
+
+
+def test_anchor_regimes_exclude_recent_prices():
+    from neutral_lab import anchor_modes
+    import numpy as np
+    x = np.ones((210, 7))
+    x[188:, 2:] = .94
+    before = anchor_modes(x, 190)
+    assert before == {"always": True, "weak_alts": True, "majors_lead": True}
+    x[189:, 2:] = 200.
+    assert anchor_modes(x, 190) == before
+
+
+def test_hedge_resizes_to_rounded_short_notional():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    limits[-1]['step'] = Decimal(1)
+    p = np.array([90000., 3100., .8, 1., 50., 51.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) < 3.11
+    assert qty[5] == -1.
+
+
+def test_slow_trend_uses_closed_history_and_control():
+    import numpy as np
+    from slow_trend import signals
+    price = np.arange(1200, dtype=float)+1
+    a = signals(price, 1100)
+    assert a["consensus"] == a["channel"] == 1
+    price[1099:] = .01
+    assert signals(price, 1100) == a
+    assert signals(np.arange(1200, 0, -1, dtype=float), 1180)["consensus"] == -1
+
+
+def test_slow_stop_accounts_for_gap_and_funding():
+    from slow_trend import trade
+    import numpy as np
+    p = np.array([100., 101., 70., 110., 120.])
+    pay = np.array([999., .1, .2, .3, .4])
+    result = trade(p, p, p, pay, 0, 4, 1., True)
+    assert result["end"] == 2
+    assert result["funding"] == pytest.approx(-.6)
+    assert result["net"] == pytest.approx(-30.94)
+    assert result["worst"][-1] <= result["net"]
+
+
+def test_slow_short_squeeze_guard_and_mark():
+    from slow_trend import trade
+    import numpy as np
+    p = np.full(5, 100.)
+    high = p.copy()
+    high[1] = 180.
+    result = trade(p, p, high, p*0, 0, 4, -1., False)
+    assert result["end"] == 1
+    assert result["net"] == pytest.approx(-15.215)
+    assert result["worst"][-1] == pytest.approx(result["net"])
+
+
+def test_monthly_signals_wait_for_the_first_day():
+    import numpy as np
+    from slow_trend import stream
+    from decimal import Decimal
+    t = pd.date_range("2025-01-01", periods=1600, freq="4h", tz="UTC")
+    price = np.linspace(100., 110., len(t))
+    data = pd.DataFrame(dict(timestamp=t, open=price, close=price, low=price,
+                             high=price, funding_per_unit=0.))
+    rule = dict(step=Decimal('.001'), floor=Decimal('5'), low=Decimal('.001'), high=Decimal('10'))
+    rows, skips = stream(data, rule, 'monthly_long', True, 2025)
+    assert len(rows) == 1 and not skips
+    assert str(t[rows[0]['start']]) == "2025-07-01 00:00:00+00:00"
+
+
+def test_carry_history_requires_complete_profitable_years():
+    from carry_years import passes_history
+    rows = {str(y): dict(net=1., minimum_buffer=500., drawdown_pct=.2, entries=1)
+            for y in range(2022, 2027)}
+    assert passes_history(rows)
+    for bad in (dict(net=0), dict(minimum_buffer=-1), dict(net=float('nan')),
+                dict(drawdown_pct=5.01), dict(entries=0), dict(net=None)):
+        assert not passes_history({**rows, "2023": {**rows['2023'], **bad}})
+    assert not passes_history(dict(list(rows.items())[:-1]))
+
+
+def test_carry_forecast_ignores_decision_settlement():
+    from carry_years import decision
+    import numpy as np
+    d = pd.Timestamp("2026-12-01", tz="UTC")
+    ts = pd.date_range(end=d, periods=91, freq="8h")
+    fees = np.full(91, .00003)
+    fees[-1] = -.1
+    assert decision(ts, fees, d)["enter"]
+    assert not decision(ts, np.zeros(91), d)["enter"]
+    with pytest.raises(ValueError):
+        decision(ts[1:], fees[1:], d)
+
+
+def test_reentry_after_margin_exit_needs_fresh_history(monkeypatch):
+    import carry_years
+    times = pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')
+    series = pd.DataFrame(dict(timestamp=times))
+    seen = []
+
+    def period(frame, symbol, stress, policy, extra, *, capital, trace):
+        seen.append((frame.timestamp.iloc[0], capital))
+        first = len(seen) == 1
+        trace.extend([capital-5, capital+10])
+        return dict(exit="DE_RISK" if first else "WINDOW_END", net=10.,
+                    entries=1, bar=str(times[200] if first else times[-1]),
+                    minimum_buffer=100., costs=1., funding=12., basis=-1.)
+
+    monkeypatch.setattr(carry_years, "_monthly", period)
+    r = carry_years.cooled(series, "BTCUSDT", True, 3)
+    assert seen == [(times[0], 5000.), (times[201], 5010.)]
+    assert r["net"] == 20 and r["cooldowns"] == 1
+    assert r["drawdown_pct"] == pytest.approx(.1)
+
+
+def test_carry_cannot_continue_after_margin_breach(monkeypatch):
+    import carry_years
+    frame = pd.DataFrame(dict(timestamp=pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')))
+    monkeypatch.setattr(carry_years, "_monthly", lambda *a, **kw: dict(exit="MARGIN_BREACH", net=None))
+    assert carry_years.cooled(frame, "BTCUSDT", True, 0)["net"] is None
+
+
+def test_rolling_funding_windows_need_a_full_year():
+    from carry_years import rolling
+    t = pd.date_range("2024-01-01", "2025-01-01", freq="4h", tz="UTC", inclusive="left")
+    frame = pd.DataFrame(dict(timestamp=t, open=100., close=100., mark_high=100.,
+                              spot_open=100., spot_close=100., mark_open=100.,
+                              mark_close=100., funding_per_unit=0.))
+    assert rolling(frame.iloc[:-1], "BTCUSDT") == {}
+    assert rolling(frame, "BTCUSDT") == {"2024-01": 0.}

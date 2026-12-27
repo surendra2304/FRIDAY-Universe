@@ -1,0 +1,52 @@
+{
+  "short_only": {
+    "development-2022": {
+      "base": {
+        "net": -177.0809,
+        "trades": 51,
+        "skipped": 0,
+        "pf": 0.1759,
+        "cost": 9.3056,
+        "funding": -4.2271,
+        "stopped": 8,
+        "worst_day": 1.137,
+        "drawdown_bound": 4.0781
+      },
+      "stress": {
+        "net": -193.2997,
+        "trades": 51,
+        "skipped": 0,
+        "pf": 0.1492,
+        "cost": 18.6112,
+        "funding": -11.1403,
+        "stopped": 8,
+        "worst_day": 1.1529,
+        "drawdown_bound": 4.37
+      }
+    },
+    "development-2023": {
+      "base": {
+        "net": -25.5642,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 0.5019,
+        "cost": 5.5773,
+        "funding": 0.4762,
+        "stopped": 0,
+        "worst_day": 0.3273,
+        "drawdown_bound": 0.8795
+      },
+      "stress": {
+        "net": -31.9883,
+        "trades": 31,
+        "skipped": 0,
+        "pf": 0.4304,
+        "cost": 11.1547,
+        "funding": -0.3706,
+        "stopped": 0,
+        "worst_day": 0.3281,
+        "drawdown_bound": 0.9469
+      }
+    }
+  }
+}
