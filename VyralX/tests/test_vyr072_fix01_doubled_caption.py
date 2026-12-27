@@ -256,3 +256,42 @@ def test_framed_cues_plus_write_ass_produces_single_track(tmp_path):
     assert hrq.ass_caption_track_count(hrq.speech_events(events)) == 1
     framing = [e for e in events if e not in hrq.speech_events(events)]
     assert len(framing) == 2
+
+
+def test_highlight_scale_resets_after_each_keyword_or_number(tmp_path):
+    cue = {"start": 0.0, "end": 1.0, "text": "BEST HELLO 10 WORLD"}
+    doc = vr._write_ass([cue], tmp_path / "scale.ass").read_text(encoding="utf-8")
+    dialogue = next(line for line in doc.splitlines() if line.startswith("Dialogue:"))
+    reset = r"{\fscx100\fscy100}"
+    assert dialogue.count(vr._ASS_POP) == dialogue.count(reset) == 2
+    assert f"BEST{reset}{vr._ASS_PALETTE[0]} HELLO" in dialogue
+    assert f"10{reset}{vr._ASS_PALETTE[0]} WORLD" in dialogue
+    assert dialogue.count(vr._ASS_WHITE) == 2
+
+
+def test_keyword_pop_keeps_following_plain_word_at_normal_rendered_scale(tmp_path):
+    import io
+    import subprocess
+    import numpy as np
+    from PIL import Image
+
+    def yellow_glyph_size(text, filename):
+        cues = [{"start": 0.0, "end": 1.0, "text": text}]
+        ass = vr._write_ass(cues, tmp_path / filename)
+        vf = vr._base_video_filter(cues, "SPORTS", ass, width=720, height=1280, max_fps=30)
+        result = subprocess.run([
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "color=c=black:s=720x1280:r=30:d=1", "-vf", vf,
+            "-frames:v", "1", "-threads", "1", "-f", "image2pipe",
+            "-vcodec", "png", "pipe:1",
+        ], capture_output=True, check=True, timeout=30)
+        rgb = np.asarray(Image.open(io.BytesIO(result.stdout)).convert("RGB"))
+        mask = (rgb[:, :, 0] > 160) & (rgb[:, :, 1] > 120) & (rgb[:, :, 2] < 100)
+        ys, xs = np.where(mask)
+        assert len(ys) > 0
+        return ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+
+    normal = yellow_glyph_size("HELLO", "normal.ass")
+    after_pop = yellow_glyph_size("BEST HELLO", "after_pop.ass")
+    assert after_pop[0] == pytest.approx(normal[0], rel=0.05, abs=2)
+    assert after_pop[1] == pytest.approx(normal[1], rel=0.05, abs=2)

@@ -800,6 +800,13 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_pat
             "upload_video",
             lambda *args, **kwargs: pytest.fail("Revoked repeat-use permission must prevent upload"),
         )
+        with SessionLocal() as db:
+            # Simulate the worker's claimed state for this exact approved row.
+            claimed = db.get(PublishJob, job_id)
+            assert claimed.approved_at is not None
+            claimed.status = "uploading"
+            claimed.attempts += 1
+            db.commit()
         process_publish_job(job_id)
         with SessionLocal() as db:
             saved = db.get(PublishJob, job_id)

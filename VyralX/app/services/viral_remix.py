@@ -1354,6 +1354,7 @@ _ASS_PALETTE = (
 _ASS_WHITE = r"{\c&H00FFFFFF&}"
 # Emphasis: the accent colour plus a short pop so the key word lands.
 _ASS_POP = r"{\fscx115\fscy115}"
+_ASS_POP_RESET = r"{\fscx100\fscy100}"
 
 _HIGHLIGHT_WORDS = {
     "WAIT", "NEVER", "NOBODY", "EVERYTHING", "WORST", "BEST", "INSANE",
@@ -1469,7 +1470,7 @@ def _write_ass(cues: list[dict[str, Any]], ass_path: Path) -> Path:
             clean = re.sub(r"[^A-Z0-9]", "", word)
             emphasis = clean in _HIGHLIGHT_WORDS or any(char.isdigit() for char in clean)
             if emphasis:
-                styled.append(f"{_ASS_WHITE}{_ASS_POP}{word}{accent}")
+                styled.append(f"{_ASS_WHITE}{_ASS_POP}{word}{_ASS_POP_RESET}{accent}")
             else:
                 styled.append(word)
         events.append(
