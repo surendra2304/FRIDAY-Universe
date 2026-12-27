@@ -233,6 +233,22 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     files_dir = _store_dir(store_root, checkpoint_id) / "files"
     _verify_stored_files(files_dir, then, checkpoint_id)
     undone = diff_since_checkpoint(project, store_root, checkpoint_id)
+    # Snapshot evidence is file-only. A path formerly occupied by a file may
+    # now be a directory, or an ancestor of a missing file may now be a file.
+    # Refuse these structural collisions before removing any added files.
+    for rel in undone.modified + undone.deleted:
+        target = project / rel
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise CheckpointError(
+                f"checkpoint {checkpoint_id} restore target is not a regular file: {rel}"
+            )
+        for parent in target.parents:
+            if parent == project:
+                break
+            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                raise CheckpointError(
+                    f"checkpoint {checkpoint_id} restore parent is not a directory: {rel}"
+                )
     # Remove files added since the checkpoint.
     for rel in undone.added:
         target = project / rel

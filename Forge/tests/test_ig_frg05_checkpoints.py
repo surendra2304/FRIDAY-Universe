@@ -176,3 +176,23 @@ def test_nonobject_checkpoint_manifest_is_skipped_and_explicitly_rejected(projec
     with pytest.raises(CheckpointError, match="manifest is malformed"):
         rollback(proj, store, cp.id)
     assert project_snapshot(proj) == before
+
+
+@pytest.mark.parametrize("collision", ["file_to_directory", "directory_to_file"])
+def test_rollback_refuses_target_structure_collision_before_mutation(project, collision):
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    _write(proj, "new_file.py", "Y = 2")
+    if collision == "file_to_directory":
+        (proj / "main.py").unlink()
+        _write(proj, "main.py/child.txt", "new contents")
+    else:
+        (proj / "lib/util.py").unlink()
+        (proj / "lib").rmdir()
+        _write(proj, "lib", "new file in place of directory")
+    before = project_snapshot(proj)
+    with pytest.raises(CheckpointError, match="restore (target|parent)"):
+        rollback(proj, store, cp.id)
+    assert project_snapshot(proj) == before
+    assert (proj / "new_file.py").is_file()
+
