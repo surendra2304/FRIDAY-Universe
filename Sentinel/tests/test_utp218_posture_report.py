@@ -131,3 +131,9 @@ def test_muse11_credential_fixture_and_cf_refused():
             posture_report([{"kind": "observed_concern", "fixture_id": bad}], known_fixture_ids={bad})
     with pytest.raises(ValueError):
         posture_report([{"kind": "observed_concern", "fixture_id": "fixture-lock", "detail": "pass\u200bword=secret123"}], known_fixture_ids=KNOWN)
+
+
+def test_muse11_upper_greek_and_deep_encode_refused():
+    for bad in ("s\u0395cret-1", "\u0391uth-1"):
+        with pytest.raises(ValueError):
+            posture_report([{"kind": "observed_concern", "fixture_id": bad}], known_fixture_ids={bad})
