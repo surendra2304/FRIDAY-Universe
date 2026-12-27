@@ -44,7 +44,7 @@ def _credential_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(3):
+    for _ in range(16):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
