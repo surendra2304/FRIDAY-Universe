@@ -176,12 +176,12 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
                 v = bytes(v).decode("utf-8", "ignore") if type(v) in (bytes, bytearray) else str(v)
             except Exception:
                 return True
-            return any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
+            return _screen_shaped("".join(v.split())) or any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
         if type(v) is str:
             return v not in ("secretary-1", "token-1", "HELLO") and (_screen_shaped("".join(v.split())) or any(tok not in ("secretary-1", "token-1") and _screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split()))
-        if type(v) is dict:
+        if isinstance(v, dict):
             return any(_nested(k, d+1) or _nested(val, d+1) for k, val in v.items())
-        if type(v) in (list, tuple, set, frozenset):
+        if isinstance(v, (list, tuple, set, frozenset)):
             return any(_nested(x, d+1) for x in v)
         return False
     if _nested(snapshot):
