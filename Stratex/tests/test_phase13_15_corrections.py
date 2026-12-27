@@ -517,10 +517,25 @@ class TestPaperModeIsolation:
     def test_paper_mode_no_binance_client_created(self, monkeypatch):
         """In PAPER mode, get_exchange_client() must return None."""
         import execution
+        import sys
+        from types import SimpleNamespace
+
+        # Execution now resolves optional flags from its config module rather
+        # than importing them as flat globals. Use the actual current contract.
         monkeypatch.setattr(execution, "TRADING_MODE", "PAPER")
-        monkeypatch.setattr(execution, "PAPER_SAFE_MODE", True)
-        monkeypatch.setattr(execution, "TESTNET_ENABLED", False)
-        monkeypatch.setattr(execution, "LIVE_TRADING_ENABLED", False)
+        monkeypatch.setattr(execution.config, "TRADING_MODE", "PAPER")
+        monkeypatch.setattr(execution.config, "PAPER_SAFE_MODE", True)
+        monkeypatch.setattr(execution.config, "TESTNET_ENABLED", False)
+        monkeypatch.setattr(execution.config, "LIVE_TRADING_ENABLED", False)
+
+        def unexpected_client(*args, **kwargs):
+            raise AssertionError("PAPER mode must never construct a venue client")
+
+        monkeypatch.setattr(execution, "Client", unexpected_client)
+        monkeypatch.setitem(
+            sys.modules, "stratex_agents.venue.binance_futures_agent",
+            SimpleNamespace(BinanceFuturesAgent=unexpected_client),
+        )
         client = execution.get_exchange_client()
         assert client is None
 
