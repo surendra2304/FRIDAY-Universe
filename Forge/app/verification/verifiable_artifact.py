@@ -39,7 +39,7 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
-           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey", "refreshtoken", "mysecret", "topsecret", "secretvalue")
 _WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
 
 
@@ -168,7 +168,17 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
         snapshot = copy.deepcopy(output)
     except Exception:
         return _receipt("run_failed", actual)
-    if type(snapshot) is str and snapshot not in ("secretary-1", "token-1", "HELLO") and any(tok not in ("secretary-1", "token-1") and _screen_shaped(tok.strip(".,;:()[]")) for tok in snapshot.split()):
+    def _nested(v, d=0):
+        if d > 12:
+            return True
+        if type(v) is str:
+            return v not in ("secretary-1", "token-1", "HELLO") and any(tok not in ("secretary-1", "token-1") and _screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
+        if type(v) is dict:
+            return any(_nested(k, d+1) or _nested(val, d+1) for k, val in v.items())
+        if type(v) in (list, tuple, set, frozenset):
+            return any(_nested(x, d+1) for x in v)
+        return False
+    if _nested(snapshot):
         return _receipt("output_mismatch", actual)
     if not _strict_equal(snapshot, expected_output):
         return _receipt("output_mismatch", actual)
