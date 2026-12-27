@@ -661,3 +661,27 @@ def test_monthly_signals_wait_for_the_first_day():
     rows, skips = stream(data, rule, 'monthly_long', True, 2025)
     assert len(rows) == 1 and not skips
     assert str(t[rows[0]['start']]) == "2025-07-01 00:00:00+00:00"
+
+
+def test_carry_history_requires_complete_profitable_years():
+    from carry_years import passes_history
+    rows = {str(y): dict(net=1., minimum_buffer=500., drawdown_pct=.2, entries=1)
+            for y in range(2022, 2027)}
+    assert passes_history(rows)
+    for bad in (dict(net=0), dict(minimum_buffer=-1), dict(net=float('nan')),
+                dict(drawdown_pct=5.01), dict(entries=0), dict(net=None)):
+        assert not passes_history({**rows, "2023": {**rows['2023'], **bad}})
+    assert not passes_history(dict(list(rows.items())[:-1]))
+
+
+def test_carry_forecast_ignores_decision_settlement():
+    from carry_years import decision
+    import numpy as np
+    d = pd.Timestamp("2026-12-01", tz="UTC")
+    ts = pd.date_range(end=d, periods=91, freq="8h")
+    fees = np.full(91, .00003)
+    fees[-1] = -.1
+    assert decision(ts, fees, d)["enter"]
+    assert not decision(ts, np.zeros(91), d)["enter"]
+    with pytest.raises(ValueError):
+        decision(ts[1:], fees[1:], d)
