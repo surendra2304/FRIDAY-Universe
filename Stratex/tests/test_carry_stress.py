@@ -612,3 +612,38 @@ def test_hedge_resizes_to_rounded_short_notional():
     qty = anchor_size(p, limits)
     assert abs(qty @ p) < 3.11
     assert qty[5] == -1.
+
+
+def test_slow_trend_uses_closed_history_and_control():
+    import numpy as np
+    from slow_trend import signals
+    price = np.arange(1200, dtype=float)+1
+    a = signals(price, 1100)
+    assert a["consensus"] == a["channel"] == 1
+    price[1099:] = .01
+    assert signals(price, 1100) == a
+    assert signals(price[::-1].copy()+100, 1180)["consensus"] == -1
+
+
+def test_slow_stop_accounts_for_gap_and_funding():
+    from slow_trend import trade
+    import numpy as np
+    p = np.array([100., 101., 70., 110., 120.])
+    pay = np.array([999., .1, .2, .3, .4])
+    result = trade(p, p, p, pay, 0, 4, 1., True)
+    assert result["end"] == 2
+    assert result["funding"] == pytest.approx(-.6)
+    assert result["net"] == pytest.approx(-30.94)
+    assert result["worst"][-1] <= result["net"]
+
+
+def test_slow_short_squeeze_guard_and_mark():
+    from slow_trend import trade
+    import numpy as np
+    p = np.full(5, 100.)
+    high = p.copy()
+    high[1] = 180.
+    result = trade(p, p, high, p*0, 0, 4, -1., False)
+    assert result["end"] == 1
+    assert result["net"] == pytest.approx(-15.215)
+    assert result["worst"][-1] == pytest.approx(result["net"])
