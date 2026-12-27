@@ -141,3 +141,9 @@ def test_muse11_credential_model_refused():
     for bad in ("akia123", "aiza123", "sk-ab1"):
         with pytest.raises(ValueError):
             run_request(**{**BASE, "selected_model": bad}, outcome="completed", latency_ms=5, intent_valid=True)
+
+
+def test_muse11_plural_credential_model_refused():
+    for bad in ("secrets-1", "secretkey-1", "k-e-y-s-1"):
+        with pytest.raises(ValueError):
+            run_request(**{**BASE, "selected_model": bad}, outcome="completed", latency_ms=5, intent_valid=True)
