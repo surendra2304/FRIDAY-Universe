@@ -29,7 +29,7 @@ _MAX_PERMITTED = 1000
 _MAX_BATCH = 10000
 _MAX_INT_ID = 2**63 - 1
 
-_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Ѕ": "s", "І": "i", "Ј": "j", "Ѐ": "e", "Ѝ": "i", "ѕ": "s", "ꜱ": "s", "ᴇ": "e", "ᴄ": "c", "ʀ": "r", "ᴛ": "t", "ᴀ": "a", "ᴏ": "o", "ᴋ": "k", "ᴘ": "p", "ʏ": "y", "ᴜ": "u", "ʜ": "h", "ᴠ": "v", "ᴡ": "w", "Ꮪ": "s", "Ꭼ": "e", "Ꮯ": "c", "Ꭱ": "r", "Ꭲ": "t", "Ꭺ": "a", "Ꭴ": "u", "Ꮒ": "h", "υ": "u", "ω": "o", "ս": "u", "օ": "o", "ա": "a", "ե": "e", "ո": "n", "հ": "h", "տ": "t"})
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Ѕ": "s", "І": "i", "Ј": "j", "Ѐ": "e", "Ѝ": "i", "ѕ": "s", "ꜱ": "s", "ᴇ": "e", "ᴄ": "c", "ʀ": "r", "ᴛ": "t", "ᴀ": "a", "ᴏ": "o", "ᴋ": "k", "ᴘ": "p", "ʏ": "y", "ᴜ": "u", "ʜ": "h", "ᴠ": "v", "ᴡ": "w", "Ꮪ": "s", "Ꭼ": "e", "Ꮯ": "c", "Ꭱ": "r", "Ꭲ": "t", "Ꭺ": "a", "Ꭴ": "u", "Ꮒ": "h", "υ": "u", "ω": "o", "ս": "u", "օ": "o", "ա": "a", "ե": "e", "ո": "n", "հ": "h", "տ": "t", "Ꮧ": "a", "ꭰ": "a", "Υ": "u", "υ": "u", "Ω": "o", "ω": "o"})
 
 _SECRET_RE = re.compile(
     r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
@@ -39,7 +39,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza")
-_WORDS = ("secret", "token", "auth", "key", "passphrase", "passcode")
+_WORDS = ("secret", "token", "auth", "key", "passphrase", "passcode", "seedphrase", "otp")
 
 
 def _credential_shaped(value: str) -> bool:
@@ -79,7 +79,7 @@ def _credential_shaped(value: str) -> bool:
     benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
               "secretary", "tokenizer", "author", "task", "risk")
     if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)\d*", skeleton) and re.search(
-            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes)\d*$",
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|otp)\d*$",
             skeleton):
         return True
     if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
@@ -138,7 +138,7 @@ def _clean_name(value):
         return None
     if _credential_shaped(cleaned):
         return None
-    return re.sub(r"[-_.]+", "-", cleaned.casefold())
+    return re.sub(r"[-_.\s/:]+", "-", cleaned.casefold())
 
 
 def _clean_evidence_id(value):
@@ -202,7 +202,7 @@ def _permitted_set(permitted_writers, producer):
     if permitted is None:
         try:
             for _k in list(permitted_writers.keys()):
-                if type(_k) is str and re.sub(r"[-_.]+", "-", _k.strip().casefold()) == producer:
+                if type(_k) is str and re.sub(r"[-_.\s/:]+", "-", _k.strip().casefold()) == producer:
                     permitted = _safe_get(permitted_writers, _k); break
         except BaseException:
             return None, "invalid_permitted_writers"
