@@ -685,3 +685,31 @@ def test_carry_forecast_ignores_decision_settlement():
     assert not decision(ts, np.zeros(91), d)["enter"]
     with pytest.raises(ValueError):
         decision(ts[1:], fees[1:], d)
+
+
+def test_reentry_after_margin_exit_needs_fresh_history(monkeypatch):
+    import carry_years
+    times = pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')
+    series = pd.DataFrame(dict(timestamp=times))
+    seen = []
+
+    def period(frame, symbol, stress, policy, extra, *, capital, trace):
+        seen.append((frame.timestamp.iloc[0], capital))
+        first = len(seen) == 1
+        trace.extend([capital-5, capital+10])
+        return dict(exit="DE_RISK" if first else "WINDOW_END", net=10.,
+                    entries=1, bar=str(times[200] if first else times[-1]),
+                    minimum_buffer=100., costs=1., funding=12., basis=-1.)
+
+    monkeypatch.setattr(carry_years, "_monthly", period)
+    r = carry_years.cooled(series, "BTCUSDT", True, 3)
+    assert seen == [(times[0], 5000.), (times[200], 5010.)]
+    assert r["net"] == 20 and r["cooldowns"] == 1
+    assert r["drawdown_pct"] == pytest.approx(.1)
+
+
+def test_carry_cannot_continue_after_margin_breach(monkeypatch):
+    import carry_years
+    frame = pd.DataFrame(dict(timestamp=pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')))
+    monkeypatch.setattr(carry_years, "_monthly", lambda *a, **kw: dict(exit="MARGIN_BREACH", net=None))
+    assert carry_years.cooled(frame, "BTCUSDT", True, 0)["net"] is None
