@@ -17,8 +17,10 @@ does not exist.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
+from dataclasses import replace
 
 import pytest
 from PIL import Image
@@ -69,6 +71,49 @@ def test_verify_against_registry(tmp_path):
     assert verdict["verified"] is True
     assert verdict["record_id"] == RECORD.record_id
     assert verdict["license_class"] == "public_domain"
+
+
+def test_verify_later_snapshot_of_same_source(tmp_path):
+    registry = tmp_path / "prov.jsonl"
+    updated = replace(RECORD, retrieved_at="2026-11-16", title="Updated Sun")
+    assert updated.record_id == RECORD.record_id
+    rf.record_provenance([RECORD, updated], registry)
+    marked = wm.embed_payload(_image(), wm.build_payload(updated))
+    verdict = wm.verify_image(marked, registry)
+    assert verdict["verified"] is True
+    assert verdict["title"] == "Updated Sun"
+
+
+@pytest.mark.parametrize("invalid_payload", [[], None, 42, "string"])
+def test_valid_crc_non_object_payload_is_rejected(invalid_payload):
+    marked = wm.embed_payload(_image(), json.dumps(invalid_payload).encode())
+    verdict = wm.verify_image(marked)
+    assert verdict["verified"] is False
+    assert verdict["header_present"] is True
+
+
+@pytest.mark.parametrize("field,value", [
+    ("v", True), ("v", 2), ("wm", "unknown"),
+    ("record_id", ""), ("registry_sha256", "not-a-digest"),
+])
+def test_watermark_schema_rejection(tmp_path, field, value):
+    registry = tmp_path / "prov.jsonl"
+    rf.record_provenance([RECORD], registry)
+    payload = json.loads(wm.build_payload(RECORD))
+    payload[field] = value
+    marked = wm.embed_payload(_image(), json.dumps(payload).encode())
+    verdict = wm.verify_image(marked, registry)
+    assert verdict["verified"] is False
+    assert verdict["header_present"] is True
+
+
+def test_registry_read_error_is_not_a_verification(tmp_path):
+    registry = tmp_path / "prov.jsonl"
+    registry.write_text("not-json\n", encoding="utf-8")
+    marked = wm.embed_payload(_image(), wm.build_payload(RECORD))
+    verdict = wm.verify_image(marked, registry)
+    assert verdict["verified"] is False
+    assert "registry unavailable" in verdict["reason"]
 
 
 def test_tamper_detected_via_crc():

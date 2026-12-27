@@ -225,3 +225,29 @@ def test_render_audio_policy_allows_music_only_metadata():
             "bgm_category": "SPORTS",
             "series": "SPORTS",
     })
+
+@pytest.mark.parametrize("start, value, expected, reason", [
+    (None, None, True, "bgm_present"),
+    (2.0, None, False, "bgm_unmeasured"),
+    (4.0, None, False, "bgm_unmeasured"),
+    (2.0, float("nan"), False, "bgm_unmeasured"),
+    (4.0, float("inf"), False, "bgm_unmeasured"),
+    (2.0, True, False, "bgm_unmeasured"),
+    (4.0, "bad", False, "bgm_unmeasured"),
+    (4.0, -65.0, False, "bgm_absent_voiceless"),
+    (4.0, -91.0, False, "bgm_absent_voiceless"),
+])
+def test_public_excerpt_bgm_gate_requires_every_rms_window(start, value, expected, reason):
+    from app.services import held_render_qa as hrq
+
+    events = [{"start": 2.0, "end": 4.0}, {"start": 6.0, "end": 8.0}]
+
+    def measure(path, window_start, window_end, **kwargs):
+        return value if window_start == start else -24.0
+
+    passed, actual_reason, detail = hrq.bgm_gate(
+        "synthetic.mp4", events, 10.0, measure=measure,
+    )
+    assert (passed, actual_reason) == (expected, reason)
+    if reason == "bgm_unmeasured":
+        assert detail["silent_voiceless_gaps"] == []

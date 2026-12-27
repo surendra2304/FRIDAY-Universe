@@ -152,6 +152,7 @@ def select_track(
     category: str = "",
     rotation_key: str = "",
     style: str = "",
+    excluded_files: frozenset[str] = frozenset(),
 ) -> dict[str, Any] | None:
     """Pick the most relevant track for a category (None when empty).
 
@@ -163,7 +164,7 @@ def select_track(
     do not all land on the same track, while any single render stays
     reproducible.
     """
-    tracks = load_catalog(settings)
+    tracks = [track for track in load_catalog(settings) if track["file"] not in excluded_files]
     if not tracks:
         return None
     wanted = str(category or "").strip().upper()
@@ -224,13 +225,18 @@ def prepare_music_bed(
     from app.services.viral_remix import _run, build_music_bed
 
     total = max(1.0, float(seconds or 0.0))
-    track = select_track(
-        settings,
-        category=category,
-        rotation_key=str(destination),
-        style=style or preferred_style(category),
-    )
-    if track is not None:
+    failed_files: set[str] = set()
+    # Bound retries, preserving category, policy, and preferred style priority.
+    for _ in range(3):
+        track = select_track(
+            settings,
+            category=category,
+            rotation_key=str(destination),
+            style=style or preferred_style(category),
+            excluded_files=frozenset(failed_files),
+        )
+        if track is None:
+            break
         destination.parent.mkdir(parents=True, exist_ok=True)
         fade_start = max(0.0, total - 0.6)
         try:
@@ -240,7 +246,7 @@ def prepare_music_bed(
                 "-t", f"{total:.3f}",
                 "-af", f"afade=t=in:st=0:d=0.2,afade=t=out:st={fade_start:.3f}:d=0.6",
                 "-c:a", "pcm_s16le", str(destination),
-            ])
+            ], timeout=60)
             label = f"{policy(settings)}:{track['title']}"
             if PHONK_STYLE in track["styles"]:
                 label = f"{label}:phonk"
@@ -248,9 +254,10 @@ def prepare_music_bed(
             return destination, label
         except Exception as exc:
             log.warning(
-                "BGM track %s could not be prepared (%s); falling back to the synth bed",
+                "BGM track %s could not be prepared (%s); trying another category match",
                 track["file"], exc,
             )
+            failed_files.add(track["file"])
     bed = build_music_bed(destination, total)
     return bed, "synth_fallback"
 
