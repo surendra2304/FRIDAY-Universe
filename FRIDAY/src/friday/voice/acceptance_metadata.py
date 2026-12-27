@@ -36,7 +36,7 @@ def transcript_script(value):
 
 
 def signed_read_receipt_kind(metadata):
-    """Only two bounded receipt shapes are acceptance evidence.
+    """Only bounded typed receipt shapes are acceptance evidence.
 
     The actual typed reader already verifies peer provenance; recheck the exact
     final output envelope. Never derive a positive marker from prose/HTTP200
@@ -64,6 +64,24 @@ def signed_read_receipt_kind(metadata):
                 and r.get("read_endpoints") == ["stratex.sealed_receipt_slot"]
                 and r.get("automatic_retry") is False):
             return "stratex_stored_aggregate_confirmed"
+    if set(results) == {"memora.owner_search"}:
+        r = results["memora.owner_search"]
+        endpoint = "/v1/memories/owner-search"
+        receipts = r.get("http_receipts") if type(r) is dict else None
+        if (type(r) is dict and r.get("confirmed") is True
+                and r.get("partial_evidence") is False
+                and r.get("request_attempted") is True
+                and r.get("read_endpoints") == [endpoint]
+                and r.get("method", "GET") == "GET"
+                and r.get("read_endpoint", endpoint) == endpoint
+                and r.get("automatic_retry") is False
+                and type(receipts) is list and len(receipts) == 1
+                and type(receipts[0]) is dict
+                and receipts[0].get("method") == "GET"
+                and receipts[0].get("endpoint") == endpoint
+                and type(receipts[0].get("http_status")) is int
+                and receipts[0]["http_status"] == 200):
+            return "memora_owner_search_confirmed"
     if set(results) == {"inference.catalogue"}:
         r = results["inference.catalogue"]
         receipts = r.get("http_receipts") if type(r) is dict else None

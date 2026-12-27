@@ -415,3 +415,465 @@ def test_late_interim_for_finalized_item_and_empty_interim_do_not_retire():
             reader.close()
             await client.aclose()
     asyncio.run(go())
+
+
+def test_replayed_old_final_after_new_interim_never_signs_unconsumed_or_consumed():
+    async def go(consume_old):
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            cb(_event(MESSAGE, "old", final=True))
+            if consume_old:
+                assert await reader.execute(MESSAGE, session) == ANSWER
+            cb(_event("wait", "new", final=False))
+            cb(_event(" ", "new", final=False))
+            cb(_event(MESSAGE, "old", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert len(calls) == int(consume_old)
+            newer = "Read the stored inference catalogue"
+            cb(_event(newer, "new", final=True))
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls[-1] == newer and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    for consume_old in (False, True):
+        asyncio.run(go(consume_old))
+
+
+def test_conflicting_stale_final_does_not_retire_newer_valid_turn():
+    async def go():
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            cb(_event(MESSAGE, "old", final=True))
+            cb(_event("wait", "new", final=False))
+            newer = "Read the stored inference catalogue"
+            cb(_event(newer, "new", final=True))
+            current_control = ns["turn"]["last_control_turn"]
+            cb(_event("Read different stored data", "old", final=True))
+            assert ns["turn"]["last_control_turn"] == current_control
+            assert "not verified" in await reader.execute("Read different stored data", session)
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls == [newer] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_conflicting_current_final_retires_matching_authority_only():
+    async def go():
+        calls = []
+        def handler(req):
+            calls.append(req.method)
+            raise AssertionError("conflicting finalized item dispatched")
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            cb(_event(MESSAGE, "same", final=True))
+            cb(_event("conflicting final", "same", final=True))
+            assert "last_control_turn" not in ns["turn"]
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert "not verified" in await reader.execute("conflicting final", session)
+            assert calls == [] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_missing_sdk_item_id_cannot_authorize_signed_read():
+    async def go():
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            for item in (None, "", " ", "x" * 257):
+                cb(_event(MESSAGE, item, final=True))
+                assert "not verified" in await reader.execute(MESSAGE, session)
+            assert calls == [] and ns["turn"]["user_final_seq"] == 4
+            cb(_event(MESSAGE, "valid", final=True))
+            assert await reader.execute(MESSAGE, session) == ANSWER
+            assert calls == [MESSAGE] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_bounded_sdk_item_ledger_fails_closed_instead_of_evicting_old_ids():
+    async def go():
+        calls = []
+        def handler(req):
+            calls.append(req.method)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            for i in range(128):
+                cb(_event(MESSAGE, f"item-{i}", final=True))
+            cb(_event("wait", "overflow", final=False))
+            cb(_event(MESSAGE, "overflow", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            cb(_event(MESSAGE, "item-0", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert len(reader._sdk_finals) == 128 and reader._sdk_finals_exhausted
+            assert ns["turn"]["user_final_seq"] == 130
+            assert ns["turn"]["pending_text"] == MESSAGE
+            assert ns["greeting_state"]["user_spoke"] is True
+            assert calls == [] and closed == [] and not reader.invalidated
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_sdk_item_reuse_on_rebuilt_session_never_grants_old_authority():
+    async def go():
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            first, ns = _native_transcript_handler(reader, session, room)
+            first(_event(MESSAGE, "reused-item", final=True))
+            replacement = object()
+            reader.get_session = lambda: replacement
+            ns["live"]["session"] = replacement
+            second, ns2 = _native_transcript_handler(reader, replacement, room)
+            ns2["turn"]["user_final_seq"] = ns["turn"]["user_final_seq"]
+            second(_event(MESSAGE, "reused-item", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, replacement)
+            newer = "Read the stored inference catalogue"
+            second(_event(newer, "fresh-item", final=True))
+            assert await reader.execute(newer, replacement) == ANSWER
+            assert calls == [newer] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_first_invalid_stable_item_is_tombstoned_before_late_valid_replay():
+    async def go(invalid):
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            cb(_event(invalid, "invalid-first", final=True))
+            cb(_event("wait", "new-item", final=False))
+            cb(_event(MESSAGE, "invalid-first", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert calls == [] and ns["turn"]["user_final_seq"] == 2
+            assert ns["turn"]["pending_text"] == MESSAGE
+            newer = "Read the stored inference catalogue"
+            cb(_event(newer, "new-item", final=True))
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls == [newer] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    for invalid in ("", "  ", "x" * 6001):
+        asyncio.run(go(invalid))
+
+
+def test_late_invalid_known_item_conflict_preserves_newer_read_and_control():
+    async def go(invalid):
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            cb(_event(MESSAGE, "old", final=True))
+            cb(_event("wait", "new", final=False))
+            newer = "Read the stored inference catalogue"
+            cb(_event(newer, "new", final=True))
+            current_control = ns["turn"]["last_control_turn"]
+            cb(_event(invalid, "old", final=True))
+            assert ns["turn"]["last_control_turn"] == current_control
+            assert await reader.execute(newer, session) == ANSWER
+            assert calls == [newer] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    for invalid in ("", "  ", "x" * 6001):
+        asyncio.run(go(invalid))
+
+
+def test_invalid_first_item_tombstone_survives_rebuilt_session():
+    async def go(invalid):
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            first, ns = _native_transcript_handler(reader, session, room)
+            first(_event(invalid, "invalid-reused", final=True))
+            replacement = object()
+            reader.get_session = lambda: replacement
+            ns["live"]["session"] = replacement
+            second, ns2 = _native_transcript_handler(reader, replacement, room)
+            ns2["turn"]["user_final_seq"] = ns["turn"]["user_final_seq"]
+            second(_event(MESSAGE, "invalid-reused", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, replacement)
+            assert calls == []
+            second(_event(MESSAGE, "fresh", final=True))
+            assert await reader.execute(MESSAGE, replacement) == ANSWER
+            assert calls == [MESSAGE] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    for invalid in ("", "x" * 6001):
+        asyncio.run(go(invalid))
+
+
+def test_invalid_first_tombstones_count_toward_cap_and_native_turns_continue():
+    async def go():
+        calls = []
+        def handler(req):
+            msg = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=msg, now=NOW)
+            calls.append(msg)
+            return httpx.Response(200, json={"reply": ANSWER, "metadata": {
+                "semantic_disposition": "read", "read_only": True, "action_authorized": False}})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            for i in range(127):
+                cb(_event("", f"invalid-{i}", final=True))
+            cb(_event(MESSAGE, "valid-128", final=True))
+            assert await reader.execute(MESSAGE, session) == ANSWER
+            cb(_event(" ", "invalid-129", final=True))
+            cb(_event(MESSAGE, "invalid-0", final=True))
+            cb(_event(MESSAGE, "fresh-130", final=True))
+            assert "not verified" in await reader.execute(MESSAGE, session)
+            assert len(reader._sdk_finals) == 128 and reader._sdk_finals_exhausted
+            assert calls == [MESSAGE] and ns["turn"]["user_final_seq"] == 131
+            assert ns["turn"]["pending_text"] == MESSAGE and ns["greeting_state"]["user_spoke"]
+            assert closed == [] and not reader.invalidated
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def _memora_owner_search_receipt():
+    return {
+        "semantic_disposition": "read", "read_only": True, "action_authorized": False,
+        "plan_validated": True, "success": True, "confirmed_read_count": 1,
+        "agent_results": {"memora.owner_search": {
+            "confirmed": True, "partial_evidence": False, "request_attempted": True,
+            "read_endpoints": ["/v1/memories/owner-search"], "automatic_retry": False,
+            "http_receipts": [{"method": "GET", "endpoint": "/v1/memories/owner-search",
+                               "http_status": 200}],
+        }},
+    }
+
+
+def _capture_worker_marker():
+    import contextlib
+    import logging
+
+    @contextlib.contextmanager
+    def capture():
+        markers = []
+        class Handler(logging.Handler):
+            def emit(self, record):
+                message = record.getMessage()
+                if message.startswith("VOICE_ACCEPTANCE_WORKER"):
+                    markers.append(message)
+        logger = logging.getLogger("friday.voice.owner_voice_reader")
+        old_level = logger.level
+        handler = Handler()
+        logger.setLevel(logging.INFO)
+        logger.addHandler(handler)
+        try:
+            yield markers
+        finally:
+            logger.removeHandler(handler)
+            logger.setLevel(old_level)
+    return capture()
+
+
+def test_memora_typed_receipt_matrix_and_reader_allowlist():
+    import copy
+    from friday.voice.acceptance_metadata import signed_read_receipt_kind
+    result = lambda m: m["agent_results"]["memora.owner_search"]
+    receipt = lambda m: result(m)["http_receipts"][0]
+    cases = [
+        (lambda m: None, True),
+        (lambda m: receipt(m).update(http_status=401), False),
+        (lambda m: receipt(m).update(http_status=True), False),
+        (lambda m: receipt(m).update(http_status="200"), False),
+        (lambda m: result(m).update(partial_evidence=True), False),
+        (lambda m: receipt(m).update(endpoint="/v1/models"), False),
+        (lambda m: receipt(m).update(method="POST"), False),
+        (lambda m: result(m).update(read_endpoints=["/v1/models"]), False),
+        (lambda m: result(m).update(method="POST"), False),
+        (lambda m: result(m).update(read_endpoint="/v1/models"), False),
+        (lambda m: result(m)["http_receipts"].append(copy.deepcopy(receipt(m))), False),
+        (lambda m: m["agent_results"].update({"inference.catalogue": copy.deepcopy(result(m))}), False),
+        (lambda m: m["agent_results"].update({"foreign.owner_search": m["agent_results"].pop("memora.owner_search")}), False),
+        (lambda m: m.update(plan_validated=False), False),
+        (lambda m: m.update(confirmed_read_count=True), False),
+        (lambda m: m.update(action_authorized=True), False),
+        (lambda m: result(m).update(request_attempted=False), False),
+        (lambda m: result(m).update(automatic_retry=True), False),
+        (lambda m: result(m).update(confirmed=False), False),
+        (lambda m: m.pop("success"), False),
+    ]
+    async def go():
+        for edit, positive in cases:
+            metadata = _memora_owner_search_receipt()
+            edit(metadata)
+            expected = "memora_owner_search_confirmed" if positive else "read_not_confirmed"
+            assert signed_read_receipt_kind(metadata) == expected
+            def handler(req):
+                message = json.loads(req.content)["message"]
+                registry.consume(KEY, req.headers["x-friday-voice-proof"], message=message, now=NOW)
+                return httpx.Response(200, json={"reply": "PRIVATE_FIXTURE_987654321",
+                                                "metadata": metadata})
+            reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+            try:
+                with _capture_worker_marker() as markers:
+                    reader.capture_final(MESSAGE, 1, session)
+                    await reader.execute(MESSAGE, session)
+                    positives = [m for m in markers if m.endswith("=memora_owner_search_confirmed")]
+                    assert bool(positives) is positive
+                    assert all("PRIVATE_FIXTURE_987654321" not in m and "owner-search" not in m
+                               for m in markers)
+            finally:
+                reader.close()
+                await client.aclose()
+    asyncio.run(go())
+
+
+def test_memora_current_native_final_marker_once_replay_never_dispatches():
+    async def go():
+        calls = []
+        def handler(req):
+            message = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=message, now=NOW)
+            calls.append(message)
+            return httpx.Response(200, json={"reply": "PRIVATE_FIXTURE_987654321",
+                                            "metadata": _memora_owner_search_receipt()})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            with _capture_worker_marker() as markers:
+                cb(_event("Recall my synthetic stored note", "item-one", final=True))
+                assert await reader.execute("Recall my synthetic stored note", session) == "PRIVATE_FIXTURE_987654321"
+                cb(_event("Recall my synthetic stored note", "item-one", final=True))
+                assert "not verified" in await reader.execute("Recall my synthetic stored note", session)
+                assert markers == ["VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=memora_owner_search_confirmed"]
+                assert calls == ["Recall my synthetic stored note"] and closed == []
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_memora_stale_inflight_native_final_never_logs_positive_and_new_recovers():
+    async def go():
+        entered, released = asyncio.Event(), asyncio.Event()
+        calls = []
+        async def handler(req):
+            message = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=message, now=NOW)
+            calls.append(message)
+            if len(calls) == 1:
+                entered.set()
+                try:
+                    await released.wait()
+                except asyncio.CancelledError:
+                    pass
+            return httpx.Response(200, json={"reply": "PRIVATE_FIXTURE_987654321",
+                                            "metadata": _memora_owner_search_receipt()})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            with _capture_worker_marker() as markers:
+                old = "Recall my synthetic stored note"
+                cb(_event(old, "old", final=True))
+                task = asyncio.create_task(reader.execute(old, session))
+                await entered.wait()
+                cb(_event("wait", "next", final=False))
+                released.set()
+                assert "not verified" in await task
+                assert markers == []
+                cb(_event(old, "old", final=True))
+                assert "not verified" in await reader.execute(old, session)
+                newer = "Recall my different synthetic note"
+                cb(_event(newer, "next", final=True))
+                assert await reader.execute(newer, session) == "PRIVATE_FIXTURE_987654321"
+                assert calls == [old, newer] and closed == []
+                assert markers == ["VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=memora_owner_search_confirmed"]
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go())
+
+
+def test_memora_foreign_http_evidence_or_401_never_logs_positive():
+    async def go(status, foreign):
+        def handler(req):
+            message = json.loads(req.content)["message"]
+            registry.consume(KEY, req.headers["x-friday-voice-proof"], message=message, now=NOW)
+            meta = _memora_owner_search_receipt()
+            if foreign:
+                meta["agent_results"]["memora.owner_search"]["http_receipts"][0]["endpoint"] = "/v1/models"
+            return httpx.Response(status, json={"reply": "PRIVATE_FIXTURE_987654321", "metadata": meta})
+        reader, registry, peer, room, session, _, _, closed, client = fixture(handler)
+        try:
+            cb, ns = _native_transcript_handler(reader, session, room)
+            with _capture_worker_marker() as markers:
+                cb(_event(MESSAGE, "one", final=True))
+                await reader.execute(MESSAGE, session)
+                assert not any(m.endswith("=memora_owner_search_confirmed") for m in markers)
+                assert all("PRIVATE_FIXTURE_987654321" not in m for m in markers)
+        finally:
+            reader.close()
+            await client.aclose()
+    asyncio.run(go(401, False))
+    asyncio.run(go(200, True))

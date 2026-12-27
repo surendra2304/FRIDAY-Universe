@@ -1,4 +1,4 @@
-name: Signed owner voice interim authority review
+name: Signed owner voice replay and typed Memora review
 on:
   push:
     branches: [dot/friday-signed-owner-interim-retirement-20261228]
@@ -12,22 +12,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.10.22'
-      - name: Verify exact reviewed worker and narrow source changes
+      - name: Verify exact reviewed release ancestry and combined source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
-          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 4a961f8de43c4cada658721dc0acdd07ac118c42
-          test "$(git hash-object FRIDAY/src/friday/voice/owner_voice_reader.py)" = fbbccaabef020a76d1a494c61b7719ecc0fef6c4
-          test "$(git hash-object FRIDAY/tests/test_owner_voice_reader.py)" = aa8407b2b30cfe961ec968f08bdd920403e7e6e1
+          test "$(git rev-parse HEAD^)" = e24fba595551565ce2c68df3db0ee0185a281345
+          test "$(git rev-parse HEAD^^)" = 4537ded3b6aa55c50fef6c452e171a7de23119ee
+          test "$(git hash-object FRIDAY/src/friday/voice/livekit_worker.py)" = 41a434ad564fcfbb52ed14f1110e4194dea97414
+          test "$(git hash-object FRIDAY/src/friday/voice/owner_voice_reader.py)" = 7d62b1f3e7180321895c1c364d371e8e6efc9881
+          test "$(git hash-object FRIDAY/src/friday/voice/acceptance_metadata.py)" = f37d1bad96d8c046684903b07540c16898d6afc8
+          test "$(git hash-object FRIDAY/tests/test_owner_voice_reader.py)" = 7b1c05fa1c23aabfe843d37d9c0c58196825d16b
           git diff --stat HEAD^ HEAD
       - name: Install exact deployed RTC and provider SDK packages
         working-directory: FRIDAY
         run: python -m pip install -r requirements.txt livekit==1.2.0 livekit-api==1.2.2 livekit-protocol==1.1.31 livekit-agents==1.8.11 livekit-plugins-google==1.8.10 google-genai==2.33.0 pytest pytest-asyncio respx aiosqlite pytest-socket
-      - name: Reproduce old signed reader stale-authority failure offline
+      - name: Reproduce exact previous draft replay and receipt failures offline
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
           FRIDAY_MEMORY_BACKEND: sqlite
@@ -39,18 +41,21 @@ jobs:
           set -euo pipefail
           worker=FRIDAY/src/friday/voice/livekit_worker.py
           reader=FRIDAY/src/friday/voice/owner_voice_reader.py
+          acceptance=FRIDAY/src/friday/voice/acceptance_metadata.py
           cp "$worker" "$RUNNER_TEMP/worker-candidate.py"
           cp "$reader" "$RUNNER_TEMP/reader-candidate.py"
-          trap 'cp "$RUNNER_TEMP/worker-candidate.py" "$worker"; cp "$RUNNER_TEMP/reader-candidate.py" "$reader"' EXIT
+          cp "$acceptance" "$RUNNER_TEMP/acceptance-candidate.py"
+          trap 'cp "$RUNNER_TEMP/worker-candidate.py" "$worker"; cp "$RUNNER_TEMP/reader-candidate.py" "$reader"; cp "$RUNNER_TEMP/acceptance-candidate.py" "$acceptance"' EXIT
           git show "HEAD^:$worker" > "$worker"
           git show "HEAD^:$reader" > "$reader"
+          git show "HEAD^:$acceptance" > "$acceptance"
           set +e
-          (cd FRIDAY && python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_reader.py -k new_native_interim) > "$RUNNER_TEMP/baseline.log" 2>&1
+          (cd FRIDAY && python -m pytest -q --disable-socket --allow-unix-socket tests/test_owner_voice_reader.py -k 'replayed_old_final or conflicting_stale_final or conflicting_current_final or missing_sdk_item_id or bounded_sdk_item_ledger or sdk_item_reuse or first_invalid_stable_item or late_invalid_known_item or invalid_first_item_tombstone or invalid_first_tombstones_count or test_memora_') > "$RUNNER_TEMP/baseline.log" 2>&1
           code=$?
           set -e
           cat "$RUNNER_TEMP/baseline.log"
           test "$code" = 1
-          grep -F "2 failed" "$RUNNER_TEMP/baseline.log"
+          grep -F "13 failed, 1 passed" "$RUNNER_TEMP/baseline.log"
       - name: Run native signed-read and worker regression tests without sockets
         working-directory: FRIDAY
         env:
