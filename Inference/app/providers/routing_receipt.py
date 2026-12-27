@@ -29,7 +29,7 @@ _MAX_IDENTITY = 256
 _MAX_ANSWER = 100_000
 _MAX_PROMPT = 100_000
 
-_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "С": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 
 _SECRET_RE = re.compile(
     r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
@@ -38,22 +38,22 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
-           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
 
 
 def _credential_shaped(value: str) -> bool:
     import urllib.parse
-    folded = unicodedata.normalize("NFKC", value.casefold()).translate(_CONFUSABLES)
+    folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(10):
+    for _ in range(16):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
         decoded = nxt
-    decoded = unicodedata.normalize("NFKC", decoded.casefold()).translate(_CONFUSABLES)
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
@@ -61,11 +61,6 @@ def _credential_shaped(value: str) -> bool:
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
         return True
     skeleton = "".join(segments)
-    if any(seg in ("secrets", "tokens", "keys", "auths", "credentials") for seg in segments):
-        return True
-    _skel = skeleton.replace("secretary", "x").replace("tokenizer", "x")
-    if any(m in _skel for m in ("secret", "secrets", "token", "tokens", "credential", "credentials", "authkey", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey")):
-        return True
     if any(marker in skeleton for marker in _STRONG):
         return True
     if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
