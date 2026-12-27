@@ -419,9 +419,11 @@ def test_friday_command_missing_required_fields_returns_422():
 # ===========================================================================
 
 
-def test_friday_health_summary_empty_db():
-    """Health summary returns valid shape and 'healthy' indicator with empty DB."""
+def test_friday_health_summary_empty_db(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    # Empty event history is not proof of current uptime or incident resolution.
     mock_db = _mock_db_empty()
+    mock_db.execute.return_value.scalar_one.return_value = 0
     try:
         client = _client_with_auth_and_db(mock_db)
         res = client.get("/v1/friday/health_summary")
@@ -429,8 +431,8 @@ def test_friday_health_summary_empty_db():
         assert res.status_code == 200, res.text
         body = res.json()
         assert body["status"] == "ok"
-        assert body["uptime_indicator"] == "healthy"
-        assert body["active_incidents"] == 0
+        assert body["uptime_indicator"] == "unknown"
+        assert body["active_incidents"] is None
         assert len(body["active_agents"]) == 4
         assert all(a["status"] == "unverified" for a in body["active_agents"])
         assert body["recent_errors_24h"] == 0
@@ -441,7 +443,8 @@ def test_friday_health_summary_empty_db():
         app.dependency_overrides.clear()
 
 
-def test_friday_health_summary_database_failure_is_unknown_not_healthy():
+def test_friday_health_summary_database_failure_is_unknown_not_healthy(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
     mock_db = AsyncMock()
     mock_db.execute.side_effect = RuntimeError("database unavailable")
     mock_db.add = MagicMock()
@@ -454,6 +457,7 @@ def test_friday_health_summary_database_failure_is_unknown_not_healthy():
 
         assert response.status_code == 200
         body = response.json()
+        assert body["status"] == "degraded"
         assert body["uptime_indicator"] == "unknown"
         assert body["active_incidents"] is None
         assert body["recent_errors_24h"] is None
@@ -464,21 +468,15 @@ def test_friday_health_summary_database_failure_is_unknown_not_healthy():
         app.dependency_overrides.clear()
 
 
-def test_friday_health_summary_degraded_with_errors():
-    """Health summary shows 'degraded' uptime_indicator when error events exist."""
+def test_friday_health_summary_degraded_with_errors(monkeypatch):
+    monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+    # Recent errors are historical evidence, not current uptime or active incidents.
     mock_db = AsyncMock()
 
-    scalars_with_errors = MagicMock()
-    scalars_with_errors.all.return_value = ["e1", "e2", "e3"]  # 3 error events
-
-    scalars_empty = MagicMock()
-    scalars_empty.all.return_value = []
-
-    # Queries: (1) error count, (2) total events, (3) audit loops
     mock_db.execute.side_effect = [
-        MagicMock(scalars=MagicMock(return_value=scalars_with_errors)),
-        MagicMock(scalars=MagicMock(return_value=scalars_with_errors)),
-        MagicMock(scalars=MagicMock(return_value=scalars_empty)),
+        MagicMock(scalar_one=MagicMock(return_value=3)),
+        MagicMock(scalar_one=MagicMock(return_value=4)),
+        MagicMock(scalar_one=MagicMock(return_value=1)),
     ]
     mock_db.add = MagicMock()
     mock_db.commit = AsyncMock()
@@ -490,8 +488,20 @@ def test_friday_health_summary_degraded_with_errors():
 
         assert res.status_code == 200
         body = res.json()
-        assert body["uptime_indicator"] == "degraded"
-        assert body["active_incidents"] == 3
+        assert body["status"] == "ok"
+        assert body["uptime_indicator"] == "unknown"
+        assert body["active_incidents"] is None
+        assert body["recent_errors_24h"] == 3
+        assert body["total_events_24h"] == 4
+        assert body["cognitive_loops_today"] == 1
+        for call in mock_db.execute.call_args_list:
+            stmt = call.args[0]
+            compiled = stmt.compile(compile_kwargs={"literal_binds": True})
+            assert "count(" in str(compiled).lower()
+            assert "tenant_id IN (\'tenant_test\')" in str(compiled)
+            assert "<=" in str(compiled)
+        mock_db.add.assert_not_called()
+        mock_db.commit.assert_not_called()
     finally:
         app.dependency_overrides.clear()
 
@@ -777,5 +787,19 @@ def test_tenant_bound_friday_identity_cannot_read_another_tenant(path, monkeypat
         response = client.get(path, params={"tenant_id": "tenant-victim"})
         assert response.status_code == 403
         mock_db.execute.assert_not_awaited()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_friday_health_summary_rejects_unconfigured_or_unapproved_scope(monkeypatch):
+    monkeypatch.delenv("FRIDAY_ALLOWED_TENANTS", raising=False)
+    mock_db = _mock_db_empty()
+    try:
+        client = _client_with_auth_and_db(mock_db)
+        assert client.get("/v1/friday/health_summary").status_code == 503
+        mock_db.execute.assert_not_called()
+        monkeypatch.setenv("FRIDAY_ALLOWED_TENANTS", "tenant_test")
+        assert client.get("/v1/friday/health_summary?tenant_id=other").status_code == 403
+        mock_db.execute.assert_not_called()
     finally:
         app.dependency_overrides.clear()
