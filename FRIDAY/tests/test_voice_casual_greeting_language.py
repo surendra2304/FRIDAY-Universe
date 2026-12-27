@@ -109,6 +109,7 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
     played = []
     published = []
     captured = []
+    retired = []
     session = SyntheticSession(reject=case == "sync_failure")
     old = SyntheticSession()
     state = {"attempted": False, "user_spoke": False}
@@ -138,7 +139,8 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
         _publish_user_transcript_in_order=publish, _play_fixed_line=play,
         _append_transcript=lambda history, role, text: history.append((role, text)),
         _correct_fleet_terms=lambda text: text, _fragment_user_final=lambda *args: [],
-        owner_reader=SimpleNamespace(capture_final=lambda *args: captured.append(args)),
+        owner_reader=SimpleNamespace(capture_sdk_final=lambda *args: captured.append(args),
+                                     retire_final=lambda *args: retired.append(args)),
         session_listening=asyncio.Event(),
     )
     ctx["_wire_session"](old)
@@ -150,7 +152,7 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
         assert not state["user_spoke"]
         assert not turn.get("last_control_turn")
         assert not turn["spoke"]
-        assert not captured
+        assert not captured and not retired
 
     if case == "concurrent":
         await asyncio.gather(ctx["_greet_when_ready"](session), ctx["_greet_when_ready"](session))
@@ -161,6 +163,7 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
     if case == "telugu_partial":
         assert not session.prompts and not played
         assert published == [(0, "నమస్కారం", False)]
+        assert retired == [(session,)] and not captured
         return
     assert len(session.prompts) == 1
     assert "English (India) ONLY" in session.prompts[0]
@@ -171,11 +174,12 @@ async def test_single_greeting_owner_actual_worker_callbacks(monkeypatch, case):
         assert turn["assistant_items"]
         assert len(session.prompts) == 1 and not played
     if case == "stale":
-        assert not published and not captured
+        assert not published and not captured and not retired
         session.emit("user_input_transcribed", transcript="end the call", is_final=True)
         evidence = turn["last_control_turn"]
         assert evidence[:2] == ("end the call", 1)
         assert evidence[3] is session
+        assert captured == [("end the call", 1, session, None)] and not retired
         await asyncio.sleep(0)
 
 
@@ -199,6 +203,7 @@ async def test_actual_worker_final_hook_deduplicates_and_new_interim_invalidates
     ctx=_context()
     session=SyntheticSession()
     observed=[]
+    captured=[]; retired=[]
     turn={"transcript":[],"assistant_items":[]}
     async def publish(*args): pass
     ctx.update(
@@ -206,31 +211,40 @@ async def test_actual_worker_final_hook_deduplicates_and_new_interim_invalidates
         greeting_state={"user_spoke":False},turn=turn,input_watch={},fragment_watch={},
         _publish_user_transcript_in_order=publish,
         _correct_fleet_terms=lambda text:text,_fragment_user_final=lambda *args:[],
-        owner_reader=SimpleNamespace(capture_final=lambda *args:None),
+        owner_reader=SimpleNamespace(capture_sdk_final=lambda *args:captured.append(args),
+                                     retire_final=lambda *args:retired.append(args)),
         session_listening=asyncio.Event(),
     )
     ctx["_wire_session"](session)
     session.emit("user_input_transcribed",transcript="bye",is_final=False,item_id="one")
     assert not observed and not turn.get("last_control_turn")
+    assert retired==[(session,)] and not captured
     session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="one")
     original=turn["last_control_turn"]
     assert observed==[(session,"bye")]
+    assert captured==[("bye",1,session,"one")]
     session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="one")
     assert turn["last_control_turn"]==original and len(observed)==1
+    assert captured[-1]==("bye",2,session,"one")
     session.emit("user_input_transcribed",transcript="b",is_final=False,item_id="one")
     assert turn["last_control_turn"]==original
+    assert retired==[(session,)]
     session.emit("user_input_transcribed",transcript="wait",is_final=False,item_id="two")
     assert not turn.get("last_control_turn")
+    assert retired==[(session,),(session,)]
     session.emit("user_input_transcribed",transcript="bye",is_final=True,item_id="three")
     assert len(observed)==2
     session.emit("user_input_transcribed",transcript="don't end",is_final=True,item_id="three")
     assert not turn.get("last_control_turn") and len(observed)==2
+    assert captured==[("bye",1,session,"one"),("bye",2,session,"one"),
+                      ("bye",3,session,"three"),("don't end",4,session,"three")]
     await asyncio.sleep(0)
 
 
 @pytest.mark.asyncio
 async def test_actual_worker_script_marker_uses_only_enum_and_final():
     ctx=_context();session=SyntheticSession();markers=[]
+    captured=[];retired=[]
     turn={"transcript":[],"assistant_items":[]}
     def info(fmt,*args):
         if fmt.startswith("VOICE_ACCEPTANCE_WORKER"):
@@ -242,7 +256,8 @@ async def test_actual_worker_script_marker_uses_only_enum_and_final():
         turn=turn,input_watch={},fragment_watch={},
         _publish_user_transcript_in_order=publish,
         _correct_fleet_terms=lambda text:text,_fragment_user_final=lambda *args:[],
-        owner_reader=SimpleNamespace(capture_final=lambda *args:None),
+        owner_reader=SimpleNamespace(capture_sdk_final=lambda *args:captured.append(args),
+                                     retire_final=lambda *args:retired.append(args)),
         session_listening=asyncio.Event(),
         _append_transcript=lambda *args:None,
     )
@@ -255,4 +270,6 @@ async def test_actual_worker_script_marker_uses_only_enum_and_final():
     assert markers==["VOICE_ACCEPTANCE_WORKER user_final_script=telugu_script",
                      "VOICE_ACCEPTANCE_WORKER assistant_item_script=telugu_and_latin"]
     assert all("తెలుగు" not in m and "fixture" not in m for m in markers)
+    assert retired==[(session,)]
+    assert captured==[("తెలుగు",1,session,"fixture"),("తెలుగు",2,session,"fixture")]
     await asyncio.sleep(0)

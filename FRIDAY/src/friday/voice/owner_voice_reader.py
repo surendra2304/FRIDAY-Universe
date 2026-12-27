@@ -1,5 +1,6 @@
 """Per-job signed voice reader; no legacy chat, private preload or result cache."""
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -39,6 +40,9 @@ class OwnerVoiceReader:
         self.bound = None
         self.final = None
         self.used_seq = 0
+        # Per-job, not per AgentSession: a reconnect cannot replay old item IDs.
+        self._sdk_finals = {}
+        self._sdk_finals_exhausted = False
         self.invalidated = False
         self.inflight = None
         self.monitor = None
@@ -83,6 +87,56 @@ class OwnerVoiceReader:
         self.final = (text, seq, self.mono(), session, observed)
         if self.monitor is None:
             self.monitor = asyncio.create_task(self._watch_binding())
+
+    def capture_sdk_final(self, text, seq, session, item_id):
+        """Authorize only the first bounded, identifiable SDK final per job.
+
+        Retain only a digest and sequence, never extra transcript copies. Do
+        not evict IDs and later accidentally trust a replay; once the bounded
+        ledger fills, signed reads fail closed for this job. Conversation and
+        native transcript display are independent of this authority.
+        """
+        if session is None or session is not self.get_session():
+            return
+        if not isinstance(item_id, str) or not item_id.strip() or len(item_id) > 256:
+            self.retire_final(session)
+            return
+        # A known stable item must be checked before rejecting malformed text.
+        # Otherwise a stale empty/oversized replay can clear a newer final.
+        prior = self._sdk_finals.get(item_id)
+        valid_text = isinstance(text, str) and bool(text.strip()) and len(text) <= 6000
+        digest = (hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).digest()
+                  if valid_text else None)
+        if prior is not None:
+            if prior[0] != digest:
+                self.retire_final(session, expected_seq=prior[1])
+            return
+        if self._sdk_finals_exhausted or len(self._sdk_finals) >= 128:
+            self._sdk_finals_exhausted = True
+            self.retire_final(session)
+            return
+        # Even a first malformed final is a seen item. Tombstone it before
+        # returning, so a later replay with valid text cannot grant authority.
+        valid_seq = type(seq) is int and seq > self.used_seq
+        self._sdk_finals[item_id] = (digest if valid_seq else None, seq if valid_seq else -1)
+        if not valid_text or not valid_seq:
+            self.retire_final(session)
+            return
+        self.capture_final(text, seq, session)
+
+    def retire_final(self, session, *, expected_seq=None):
+        """Retire prior speech authority on a genuine new current-session interim.
+
+        Do not invalidate the RTC membership or disconnect: the next verified
+        final can still be captured. A late response must not survive the turn.
+        """
+        if session is None or session is not self.get_session():
+            return
+        if expected_seq is not None and (self.final is None or self.final[1] != expected_seq):
+            return
+        self.final = None
+        if self.inflight and not self.inflight.done():
+            self.inflight.cancel()
 
     def membership_changed(self):
         # Once bound, never authorize a replacement participant, even if the
@@ -163,7 +217,7 @@ class OwnerVoiceReader:
             if isinstance(result, tuple) and len(result) == 2:
                 reply, receipt_kind = result
                 # Only log after exact current participant/final still valid.
-                if receipt_kind in {"stratex_stored_aggregate_confirmed", "inference_catalogue_confirmed", "read_not_confirmed"}:
+                if receipt_kind in {"stratex_stored_aggregate_confirmed", "inference_catalogue_confirmed", "memora_owner_search_confirmed", "read_not_confirmed"}:
                     _log.info("VOICE_ACCEPTANCE_WORKER signed_result_delivered_to_current_session=%s", receipt_kind)
                 return reply
             return result

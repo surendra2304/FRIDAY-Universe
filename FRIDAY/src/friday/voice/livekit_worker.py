@@ -4570,6 +4570,7 @@ async def entrypoint(ctx: JobContext):
             if (not getattr(ev, "is_final", None) and _utt_text.strip()
                     and (not isinstance(_item_id, str) or _item_id not in finalized_control_items)):
                 turn.pop("last_control_turn", None)
+                owner_reader.retire_final(sess)
             if _utt_text:
                 # The first nonempty partial is already conversation
                 # evidence. Do not speak an English opening over a
@@ -4598,7 +4599,7 @@ async def entrypoint(ctx: JobContext):
                 prior_control = finalized_control_items.get(_item_id) if isinstance(_item_id, str) and _item_id else None
                 if prior_control is None:
                     if isinstance(_item_id, str) and _item_id:
-                        finalized_control_items[_item_id] = raw_text
+                        finalized_control_items[_item_id] = (raw_text, turn["user_final_seq"])
                         while len(finalized_control_items) > 128:
                             finalized_control_items.pop(next(iter(finalized_control_items)))
                     turn["last_control_turn"] = (
@@ -4609,11 +4610,14 @@ async def entrypoint(ctx: JobContext):
                     controller = live.get("call_end")
                     if controller is not None:
                         controller.observe_final(sess, raw_text)
-                elif prior_control != raw_text:
-                    # Conflicting finals for one SDK utterance cannot authorize
-                    # an end; exact repeated finals leave the initial authority.
-                    turn.pop("last_control_turn", None)
-                owner_reader.capture_final(raw_text, turn["user_final_seq"], sess)
+                elif prior_control[0] != raw_text:
+                    # Conflicting finals retire only the matching old authority.
+                    # A late conflict must not invalidate a newer final.
+                    current_control = turn.get("last_control_turn")
+                    if (current_control is not None and current_control[1] == prior_control[1]
+                            and current_control[3] is sess):
+                        turn.pop("last_control_turn", None)
+                owner_reader.capture_sdk_final(raw_text, turn["user_final_seq"], sess, _item_id)
                 corrected = _correct_fleet_terms(raw_text)
                 if corrected != raw_text:
                     logger.info(
