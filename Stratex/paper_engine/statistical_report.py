@@ -21,6 +21,7 @@ Every significance claim must include:
 """
 import math
 import time
+from numbers import Integral, Real
 
 import numpy as np
 
@@ -162,6 +163,49 @@ def compute_max_drawdown(equity_curve: list[float]) -> float:
     return max_dd
 
 
+def _finite_observation(value) -> float | None:
+    """Accept finite real numbers, not Boolean flags or coercible text."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+        return None
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return numeric if math.isfinite(numeric) else None
+
+
+def _observed_values(values) -> list[float] | None:
+    """Require a numeric sequence; never drop invalid observations."""
+    if not isinstance(values, (list, tuple, np.ndarray)):
+        return None
+    result = []
+    try:
+        for value in values:
+            numeric = _finite_observation(value)
+            if numeric is None:
+                return None
+            result.append(numeric)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return result
+
+
+def _observed_max_drawdown(equity_curve: list[float]) -> float | None:
+    """Return unknown unless we have at least two finite numeric equity observations.
+
+    The first observation must provide a positive drawdown denominator. Later
+    zero or negative equity is retained as real adverse evidence, not discarded.
+    """
+    values = _observed_values(equity_curve)
+    if values is None or len(values) < 2 or values[0] <= 0:
+        return None
+    try:
+        result = compute_max_drawdown(values)
+        return result if math.isfinite(result) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def can_classify(
     config,
     elapsed_days: float = 30.0,
@@ -177,8 +221,29 @@ def can_classify(
     planned_days = getattr(config, "planned_duration_days", 30)
     min_trades = getattr(config, "min_required_trades", 30)
 
-    duration_gate = float(elapsed_days) >= planned_days
-    trade_gate = int(n_closed_trades) >= min_trades
+    observed_days = _finite_observation(elapsed_days)
+    observed_count = (
+        int(n_closed_trades)
+        if isinstance(n_closed_trades, Integral)
+        and not isinstance(n_closed_trades, (bool, np.bool_))
+        and n_closed_trades >= 0
+        else None
+    )
+    if observed_days is None or observed_days < 0 or observed_count is None:
+        return {
+            "allowed": False,
+            "verdict": "BLOCKED_INVALID_EVIDENCE",
+            "message": "Classification blocked: invalid elapsed duration or trade count.",
+            "duration_gate": False,
+            "trade_gate": False,
+            "elapsed_days": observed_days if observed_days is not None and observed_days >= 0 else None,
+            "n_closed_trades": observed_count,
+            "planned_duration_days": planned_days,
+            "min_required_trades": min_trades,
+        }
+
+    duration_gate = observed_days >= planned_days
+    trade_gate = observed_count >= min_trades
 
     if duration_gate and trade_gate:
         allowed = True
@@ -232,14 +297,21 @@ def evaluate_against_acceptance_criteria(
     """
     Evaluate forward experiment results against pre-registered acceptance criteria.
     """
-    n = len(trade_returns)
+    returns = _observed_values(trade_returns)
+    if returns is None:
+        return {
+            "overall_verdict": "INCONCLUSIVE",
+            "inconclusive_reason": "INVALID_TRADE_RETURN_EVIDENCE",
+            "reason": "Trade returns must be a sequence of finite numeric observations.",
+        }
+    n = len(returns)
     planned_days = getattr(config, "planned_duration_days", 30)
     min_trades = getattr(config, "min_required_trades", 30)
 
     # Gate check
     gate = can_classify(config, elapsed_days=elapsed_days, n_closed_trades=n)
     if not gate["allowed"]:
-        if gate["verdict"] == "BLOCKED_DURATION":
+        if gate["verdict"] in ("BLOCKED_DURATION", "BLOCKED_INVALID_EVIDENCE"):
             return {
                 "overall_verdict": "CLASSIFICATION_BLOCKED",
                 "gate": gate,
@@ -260,9 +332,9 @@ def evaluate_against_acceptance_criteria(
             }
 
     # ── Full evaluation ───────────────────────────────────────────────────
-    stats_result = compute_trade_stats(trade_returns)
-    significance = t_test_positive_expectancy(trade_returns)
-    max_dd = compute_max_drawdown(equity_curve)
+    stats_result = compute_trade_stats(returns)
+    significance = t_test_positive_expectancy(returns)
+    max_dd = _observed_max_drawdown(equity_curve)
 
     criteria = {}
 
@@ -299,11 +371,19 @@ def evaluate_against_acceptance_criteria(
         }
 
     # 4. Max drawdown
-    criteria["max_drawdown"] = {
-        "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
-        "actual": f"{max_dd * 100:.2f}%",
-        "verdict": "PASS" if max_dd <= config.max_acceptable_drawdown_pct else "FAIL",
-    }
+    if max_dd is None:
+        criteria["max_drawdown"] = {
+            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
+            "actual": None,
+            "verdict": "INCONCLUSIVE",
+            "reason": "INSUFFICIENT_OR_INVALID_EQUITY_EVIDENCE",
+        }
+    else:
+        criteria["max_drawdown"] = {
+            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
+            "actual": f"{max_dd * 100:.2f}%",
+            "verdict": "PASS" if max_dd <= config.max_acceptable_drawdown_pct else "FAIL",
+        }
 
     # 5. Statistical significance
     criteria["statistical_significance"] = {
@@ -318,8 +398,13 @@ def evaluate_against_acceptance_criteria(
     }
 
     # 6. Beats random benchmark
-    frac = benchmark_result.get("fraction_beating_strategy")
-    if frac is not None:
+    supplied_fraction = (
+        benchmark_result.get("fraction_beating_strategy")
+        if isinstance(benchmark_result, dict)
+        else None
+    )
+    frac = _finite_observation(supplied_fraction)
+    if frac is not None and 0 <= frac <= 1:
         criteria["beats_random"] = {
             "fraction_of_sims_beating_strategy": frac,
             "verdict": (
@@ -329,7 +414,14 @@ def evaluate_against_acceptance_criteria(
             "note": "< 50% means strategy outperforms the median random entry.",
         }
     else:
-        criteria["beats_random"] = {"verdict": "INCONCLUSIVE", "reason": "Benchmark not computed"}
+        criteria["beats_random"] = {
+            "verdict": "INCONCLUSIVE",
+            "reason": (
+                "Benchmark not computed"
+                if isinstance(benchmark_result, dict) and supplied_fraction is None
+                else "INVALID_BENCHMARK_EVIDENCE"
+            ),
+        }
 
     # Overall verdict
     verdicts = [v["verdict"] for v in criteria.values()]
@@ -347,7 +439,7 @@ def evaluate_against_acceptance_criteria(
         "criteria": criteria,
         "statistics": stats_result,
         "significance_test": significance,
-        "max_drawdown": round(max_dd, 6),
+        "max_drawdown": round(max_dd, 6) if max_dd is not None else None,
         "classification_rule": (
             "Final classification requires >= "
             f"{config.min_required_trades} closed trades."
