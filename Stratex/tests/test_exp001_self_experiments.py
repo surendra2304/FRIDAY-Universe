@@ -966,3 +966,34 @@ class TestPaperReportDerivedEvidence(TestCase):
         self.assertEqual(losses["overall_verdict"], "FAIL")
         self.assertEqual(losses["statistics"]["profit_factor"], 0.0)
         self.assertEqual(losses["criteria"]["expectancy"]["verdict"], "FAIL")
+
+    def test_profit_factor_decision_uses_unrounded_observation(self):
+        import math
+        for win, expected in ((10.9996, "FAIL"), (11.0, "PASS"), (11.0004, "PASS")):
+            with self.subTest(win=win):
+                returns = [win, -10.0] * 10000
+                status = self._report(returns)
+                criterion = status["criteria"]["profit_factor"]
+                self.assertEqual(status["statistics"]["profit_factor"], 1.1)
+                self.assertEqual(criterion["actual"], "1.1000")
+                self.assertAlmostEqual(criterion["observed"], math.fsum(returns[::2]) / 100000, places=12)
+                self.assertEqual(criterion["verdict"], expected)
+                if expected == "FAIL":
+                    self.assertEqual(status["overall_verdict"], "FAIL")
+        # Reproduce the exact independent-review input separately.
+        status = self._report([0.02, -0.02 / 1.09996] * 10000)
+        self.assertEqual(status["statistics"]["profit_factor"], 1.1)
+        self.assertEqual(status["criteria"]["profit_factor"]["verdict"], "FAIL")
+        self.assertEqual(status["overall_verdict"], "FAIL")
+
+    def test_expectancy_decision_uses_unrounded_sign(self):
+        for delta, expected in ((-1e-10, "FAIL"), (0.0, "FAIL"), (1e-10, "PASS")):
+            with self.subTest(delta=delta):
+                status = self._report([1e-5 + delta, -1e-5] * 50)
+                self.assertEqual(status["statistics"]["expectancy_pct"], 0.0)
+                criterion = status["criteria"]["expectancy"]
+                self.assertEqual(criterion["verdict"], expected)
+                if expected == "PASS":
+                    self.assertGreater(criterion["observed_pct"], 0.0)
+                else:
+                    self.assertLessEqual(criterion["observed_pct"], 0.0)

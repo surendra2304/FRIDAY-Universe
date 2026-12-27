@@ -39,6 +39,11 @@ def _finite_rounded(value, ndigits: int) -> float | None:
 
 def compute_trade_stats(trade_returns: list[float]) -> dict:
     """Describe finite observations; mark undefined or overflowed metrics explicitly."""
+    return _compute_trade_stats(trade_returns)
+
+
+def _compute_trade_stats(trade_returns: list[float], *, unrounded_decisions: bool = False) -> dict:
+    """Keep decision metrics at measured precision until the presentation boundary."""
     values = _observed_values(trade_returns)
     if values is None:
         return {"error": "INVALID_TRADE_RETURN_EVIDENCE", "sample_size": 0}
@@ -98,9 +103,9 @@ def compute_trade_stats(trade_returns: list[float]) -> dict:
         "win_rate": round(win_rate, 4),
         "gross_profit_pct": _finite_rounded(gross_profit * 100, 4),
         "gross_loss_pct": _finite_rounded(gross_loss * 100, 4),
-        "profit_factor": _finite_rounded(profit_factor, 4),
+        "profit_factor": profit_factor if unrounded_decisions else _finite_rounded(profit_factor, 4),
         "profit_factor_note": profit_factor_note,
-        "expectancy_pct": _finite_rounded(mean * 100, 6),
+        "expectancy_pct": _finite_observation(mean * 100) if unrounded_decisions else _finite_rounded(mean * 100, 6),
         "mean_return_pct": _finite_rounded(mean * 100, 6),
         "std_return_pct": _finite_rounded(std * 100, 6),
         "min_return_pct": _finite_rounded(float(arr.min()) * 100, 4),
@@ -378,7 +383,10 @@ def evaluate_against_acceptance_criteria(
             }
 
     # ── Full evaluation ───────────────────────────────────────────────────
-    stats_result = compute_trade_stats(returns)
+    decision_stats = _compute_trade_stats(returns, unrounded_decisions=True)
+    stats_result = dict(decision_stats)
+    stats_result["profit_factor"] = _finite_rounded(decision_stats.get("profit_factor"), 4)
+    stats_result["expectancy_pct"] = _finite_rounded(decision_stats.get("expectancy_pct"), 6)
     significance = t_test_positive_expectancy(returns)
     max_dd = _observed_max_drawdown(equity_curve)
 
@@ -392,18 +400,19 @@ def evaluate_against_acceptance_criteria(
     }
 
     # 2. Expectancy > 0
-    exp = stats_result.get("expectancy_pct", None)
+    exp = decision_stats.get("expectancy_pct", None)
     if n < MIN_TRADES_FOR_INFERENCE:
         criteria["expectancy"] = {"verdict": "INCONCLUSIVE", "required": "> 0%", "actual": exp}
     else:
         criteria["expectancy"] = {
             "required": "> 0%",
             "actual": f"{exp:.4f}%" if exp is not None else None,
+            "observed_pct": exp,
             "verdict": "INCONCLUSIVE" if exp is None else ("PASS" if exp > 0 else "FAIL"),
         }
 
     # 3. Profit factor
-    pf = stats_result.get("profit_factor")
+    pf = decision_stats.get("profit_factor")
     if n < MIN_TRADES_FOR_INFERENCE:
         criteria["profit_factor"] = {
             "verdict": "INCONCLUSIVE",
@@ -413,6 +422,7 @@ def evaluate_against_acceptance_criteria(
         criteria["profit_factor"] = {
             "required": f">= {config.required_profit_factor}",
             "actual": f"{pf:.4f}" if pf is not None else None,
+            "observed": pf,
             "verdict": "INCONCLUSIVE" if pf is None else ("PASS" if pf >= config.required_profit_factor else "FAIL"),
             "reason": stats_result.get("profit_factor_note"),
         }
