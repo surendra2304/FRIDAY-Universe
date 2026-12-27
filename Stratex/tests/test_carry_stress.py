@@ -522,3 +522,93 @@ def test_subminimum_addition_keeps_actual_quantity_and_reprices_paths():
     for bad in [0., 3., float("nan")]:
         with pytest.raises(ValueError):
             shrink(b, bad)
+
+
+def test_neutral_basket_cannot_use_current_or_last_bar():
+    import numpy as np
+    from neutral_lab import ranks
+    rng = np.random.default_rng(11)
+    price = rng.lognormal(size=(260, 6)).cumsum(axis=0)
+    fee = rng.normal(size=price.shape)
+    signals = ranks(price, fee, 230)
+    for x in (price, fee):
+        x[229:] *= 100
+    for k, v in ranks(price, fee, 230).items():
+        np.testing.assert_allclose(v, signals[k])
+
+
+def test_neutral_has_two_distinct_legs_each_way_or_abstains():
+    import numpy as np
+    from neutral_lab import directions
+    assert list(directions(np.array([1, 4, 5, 2, 3, 6]))) == [-1, 0, 1, -1, 0, 1]
+    assert directions(np.ones(6)) is None
+    assert directions(np.array([1, 2, 3, 4, np.nan])) is None
+
+
+def test_neutral_payments_and_exit_boundary():
+    import numpy as np
+    from neutral_lab import settle
+    p = np.full((4, 4), 100.)
+    fee = np.zeros_like(p)
+    fee[:, 0] = [1000, .1, .2, .3]
+    side = np.array([1., 1., -1., -1.])
+    for stress in (False, True):
+        r = settle(p, p, p, fee, side, stress)
+        assert r['funding'] == pytest.approx(-.6 * (2 if stress else 1))
+        assert r['cost'] == pytest.approx(.8 * (2 if stress else 1))
+        assert r['net'] == pytest.approx(r['funding'] - r['cost'])
+
+
+def test_neutral_loss_exit_pays_gap_without_future_funding():
+    import numpy as np
+    from neutral_lab import settle
+    p = np.full((5, 4), 100.)
+    low = p.copy()
+    low[0, 0] = 40.
+    p[1, 0] = 20.
+    fee = np.zeros_like(p)
+    fee[2:, 0] = 999
+    r = settle(p, low, p, fee, np.array([1., 1., -1., -1.]), True)
+    assert r['bars'] == 1
+    assert r['funding'] == 0
+    assert r['net'] < -80
+    assert r['low'] <= r['net']
+
+
+def test_anchor_all_or_nothing():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    p = np.array([90000., 3100., .8, 1., 50., 211.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) <= 10
+    assert all(qty[:2] > 0) and all(qty[2:] < 0)
+    assert abs(qty) @ p <= 600
+    limits[2]['floor'] = Decimal('100')
+    assert anchor_size(p, limits) is None
+
+
+def test_anchor_regimes_exclude_recent_prices():
+    from neutral_lab import anchor_modes
+    import numpy as np
+    x = np.ones((210, 7))
+    x[188:, 2:] = .94
+    before = anchor_modes(x, 190)
+    assert before == {"always": True, "weak_alts": True, "majors_lead": True}
+    x[189:, 2:] = 200.
+    assert anchor_modes(x, 190) == before
+
+
+def test_hedge_resizes_to_rounded_short_notional():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    limits[-1]['step'] = Decimal(1)
+    p = np.array([90000., 3100., .8, 1., 50., 51.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) < 3.11
+    assert qty[5] == -1.

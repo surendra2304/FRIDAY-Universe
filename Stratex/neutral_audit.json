@@ -1,0 +1,180 @@
+{
+  "low_idiosyncratic_vol": {
+    "development-2026": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 211.213,
+        "cost": 74.245,
+        "funding": -10.338,
+        "pf": 1.8446,
+        "drawdown_bound_pct": 2.061,
+        "triggers": 14
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 89.834,
+        "cost": 148.699,
+        "funding": -31.186,
+        "pf": 1.2967,
+        "drawdown_bound_pct": 2.139,
+        "triggers": 17
+      }
+    },
+    "replication-2026": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -137.394,
+        "cost": 74.606,
+        "funding": 9.031,
+        "pf": 0.742,
+        "drawdown_bound_pct": 6.49,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -271.075,
+        "cost": 149.531,
+        "funding": -2.551,
+        "pf": 0.5564,
+        "drawdown_bound_pct": 8.394,
+        "triggers": 33
+      }
+    },
+    "transfer-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 66.423,
+        "cost": 74.777,
+        "funding": 2.874,
+        "pf": 1.2115,
+        "drawdown_bound_pct": 4.628,
+        "triggers": 32
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -27.781,
+        "cost": 149.675,
+        "funding": -18.342,
+        "pf": 0.9173,
+        "drawdown_bound_pct": 5.516,
+        "triggers": 35
+      }
+    },
+    "transfer-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -81.589,
+        "cost": 81.066,
+        "funding": -3.999,
+        "pf": 0.712,
+        "drawdown_bound_pct": 4.53,
+        "triggers": 37
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -190.194,
+        "cost": 162.572,
+        "funding": -19.061,
+        "pf": 0.4674,
+        "drawdown_bound_pct": 6.142,
+        "triggers": 39
+      }
+    },
+    "transfer-2026": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -53.799,
+        "cost": 75.082,
+        "funding": -14.426,
+        "pf": 0.8716,
+        "drawdown_bound_pct": 4.288,
+        "triggers": 35
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -180.3,
+        "cost": 150.159,
+        "funding": -37.705,
+        "pf": 0.5949,
+        "drawdown_bound_pct": 4.745,
+        "triggers": 36
+      }
+    },
+    "unseen-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 19.178,
+        "cost": 74.413,
+        "funding": 1.848,
+        "pf": 1.0562,
+        "drawdown_bound_pct": 4.24,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -15.379,
+        "cost": 148.659,
+        "funding": -15.187,
+        "pf": 0.9554,
+        "drawdown_bound_pct": 4.902,
+        "triggers": 36
+      }
+    },
+    "unseen-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -265.384,
+        "cost": 81.506,
+        "funding": -18.97,
+        "pf": 0.5128,
+        "drawdown_bound_pct": 6.643,
+        "triggers": 39
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -292.84,
+        "cost": 163.16,
+        "funding": -43.337,
+        "pf": 0.4437,
+        "drawdown_bound_pct": 7.43,
+        "triggers": 40
+      }
+    },
+    "unseen-2026": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -254.351,
+        "cost": 75.14,
+        "funding": -6.45,
+        "pf": 0.4943,
+        "drawdown_bound_pct": 7.276,
+        "triggers": 37
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -348.936,
+        "cost": 150.465,
+        "funding": -20.125,
+        "pf": 0.3708,
+        "drawdown_bound_pct": 9.039,
+        "triggers": 38
+      }
+    }
+  }
+}

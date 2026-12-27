@@ -1,0 +1,722 @@
+{
+  "funding_spread": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": 59.101,
+        "cost": 73.349,
+        "funding": 16.263,
+        "pf": 1.1827,
+        "drawdown_bound_pct": 3.35,
+        "triggers": 25
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -15.654,
+        "cost": 146.752,
+        "funding": -1.756,
+        "pf": 0.9562,
+        "drawdown_bound_pct": 4.138,
+        "triggers": 25
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 50,
+        "net": 82.741,
+        "cost": 79.385,
+        "funding": 12.674,
+        "pf": 1.2399,
+        "drawdown_bound_pct": 3.231,
+        "triggers": 24
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 50,
+        "net": 10.203,
+        "cost": 158.664,
+        "funding": -0.212,
+        "pf": 1.0285,
+        "drawdown_bound_pct": 3.175,
+        "triggers": 28
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 45,
+        "net": 34.73,
+        "cost": 70.596,
+        "funding": 11.045,
+        "pf": 1.0909,
+        "drawdown_bound_pct": 5.318,
+        "triggers": 30
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 45,
+        "net": -86.693,
+        "cost": 141.295,
+        "funding": -4.839,
+        "pf": 0.7945,
+        "drawdown_bound_pct": 5.421,
+        "triggers": 32
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -406.445,
+        "cost": 80.179,
+        "funding": 16.86,
+        "pf": 0.2302,
+        "drawdown_bound_pct": 10.163,
+        "triggers": 41
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -460.839,
+        "cost": 160.515,
+        "funding": 8.627,
+        "pf": 0.1834,
+        "drawdown_bound_pct": 11.053,
+        "triggers": 41
+      }
+    }
+  },
+  "low_beta": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -10.691,
+        "cost": 74.866,
+        "funding": -10.966,
+        "pf": 0.9764,
+        "drawdown_bound_pct": 5.273,
+        "triggers": 35
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -97.915,
+        "cost": 149.804,
+        "funding": -34.22,
+        "pf": 0.7997,
+        "drawdown_bound_pct": 5.921,
+        "triggers": 36
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -94.756,
+        "cost": 80.511,
+        "funding": -4.853,
+        "pf": 0.7571,
+        "drawdown_bound_pct": 3.739,
+        "triggers": 30
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -168.755,
+        "cost": 161.138,
+        "funding": -19.376,
+        "pf": 0.5977,
+        "drawdown_bound_pct": 4.989,
+        "triggers": 33
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -56.963,
+        "cost": 72.604,
+        "funding": 7.968,
+        "pf": 0.8776,
+        "drawdown_bound_pct": 4.142,
+        "triggers": 33
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -107.703,
+        "cost": 145.131,
+        "funding": -5.57,
+        "pf": 0.7777,
+        "drawdown_bound_pct": 4.715,
+        "triggers": 34
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -258.685,
+        "cost": 80.46,
+        "funding": 3.444,
+        "pf": 0.5409,
+        "drawdown_bound_pct": 7.089,
+        "triggers": 35
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -308.22,
+        "cost": 160.567,
+        "funding": -10.589,
+        "pf": 0.4484,
+        "drawdown_bound_pct": 8.069,
+        "triggers": 38
+      }
+    }
+  },
+  "low_idiosyncratic_vol": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 120.528,
+        "cost": 74.795,
+        "funding": -5.417,
+        "pf": 1.3858,
+        "drawdown_bound_pct": 5.157,
+        "triggers": 27
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 48.362,
+        "cost": 149.651,
+        "funding": -29.939,
+        "pf": 1.1404,
+        "drawdown_bound_pct": 5.489,
+        "triggers": 29
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -129.739,
+        "cost": 80.727,
+        "funding": -10.182,
+        "pf": 0.6429,
+        "drawdown_bound_pct": 4.342,
+        "triggers": 29
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -217.653,
+        "cost": 161.267,
+        "funding": -30.688,
+        "pf": 0.445,
+        "drawdown_bound_pct": 5.664,
+        "triggers": 32
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -84.717,
+        "cost": 72.832,
+        "funding": 7.097,
+        "pf": 0.8103,
+        "drawdown_bound_pct": 5.103,
+        "triggers": 34
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -170.073,
+        "cost": 145.625,
+        "funding": -9.814,
+        "pf": 0.6564,
+        "drawdown_bound_pct": 6.219,
+        "triggers": 35
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -105.784,
+        "cost": 80.097,
+        "funding": 0.965,
+        "pf": 0.7201,
+        "drawdown_bound_pct": 5.33,
+        "triggers": 32
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -205.01,
+        "cost": 159.425,
+        "funding": -14.123,
+        "pf": 0.5118,
+        "drawdown_bound_pct": 6.181,
+        "triggers": 35
+      }
+    }
+  },
+  "residual_reversal": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 70.89,
+        "cost": 74.652,
+        "funding": -1.942,
+        "pf": 1.2091,
+        "drawdown_bound_pct": 3.488,
+        "triggers": 27
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -270.491,
+        "cost": 149.288,
+        "funding": -20.544,
+        "pf": 0.3571,
+        "drawdown_bound_pct": 7.627,
+        "triggers": 36
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": 10.438,
+        "cost": 80.732,
+        "funding": 1.226,
+        "pf": 1.0373,
+        "drawdown_bound_pct": 3.684,
+        "triggers": 27
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -124.494,
+        "cost": 161.451,
+        "funding": -15.453,
+        "pf": 0.6373,
+        "drawdown_bound_pct": 5.515,
+        "triggers": 29
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -133.063,
+        "cost": 72.371,
+        "funding": -1.036,
+        "pf": 0.6843,
+        "drawdown_bound_pct": 3.946,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -234.173,
+        "cost": 144.745,
+        "funding": -17.047,
+        "pf": 0.4989,
+        "drawdown_bound_pct": 5.772,
+        "triggers": 34
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -263.029,
+        "cost": 79.879,
+        "funding": 5.701,
+        "pf": 0.4126,
+        "drawdown_bound_pct": 6.665,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -298.812,
+        "cost": 159.933,
+        "funding": -4.777,
+        "pf": 0.3511,
+        "drawdown_bound_pct": 7.118,
+        "triggers": 41
+      }
+    }
+  },
+  "residual_trend": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -114.846,
+        "cost": 75.204,
+        "funding": -2.617,
+        "pf": 0.7038,
+        "drawdown_bound_pct": 5.955,
+        "triggers": 26
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -207.121,
+        "cost": 149.893,
+        "funding": -29.937,
+        "pf": 0.5068,
+        "drawdown_bound_pct": 7.426,
+        "triggers": 33
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": 30.255,
+        "cost": 81.156,
+        "funding": 5.052,
+        "pf": 1.0921,
+        "drawdown_bound_pct": 5.144,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -135.484,
+        "cost": 162.169,
+        "funding": -7.185,
+        "pf": 0.6569,
+        "drawdown_bound_pct": 7.154,
+        "triggers": 38
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -185.537,
+        "cost": 74.194,
+        "funding": 2.316,
+        "pf": 0.6426,
+        "drawdown_bound_pct": 6.784,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -274.296,
+        "cost": 148.766,
+        "funding": -16.642,
+        "pf": 0.5128,
+        "drawdown_bound_pct": 8.401,
+        "triggers": 38
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -154.557,
+        "cost": 79.785,
+        "funding": -1.425,
+        "pf": 0.6597,
+        "drawdown_bound_pct": 4.794,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -201.748,
+        "cost": 159.709,
+        "funding": -18.338,
+        "pf": 0.5387,
+        "drawdown_bound_pct": 5.552,
+        "triggers": 38
+      }
+    }
+  },
+  "reversal_3d": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": 223.21,
+        "cost": 74.858,
+        "funding": -0.819,
+        "pf": 1.688,
+        "drawdown_bound_pct": 3.404,
+        "triggers": 24
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -21.244,
+        "cost": 149.918,
+        "funding": -20.498,
+        "pf": 0.9398,
+        "drawdown_bound_pct": 3.697,
+        "triggers": 30
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -171.378,
+        "cost": 80.831,
+        "funding": 0.737,
+        "pf": 0.5807,
+        "drawdown_bound_pct": 5.913,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -254.269,
+        "cost": 161.71,
+        "funding": -14.193,
+        "pf": 0.4541,
+        "drawdown_bound_pct": 7.356,
+        "triggers": 33
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -83.137,
+        "cost": 74.11,
+        "funding": -0.154,
+        "pf": 0.8198,
+        "drawdown_bound_pct": 3.408,
+        "triggers": 34
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -142.34,
+        "cost": 148.36,
+        "funding": -16.424,
+        "pf": 0.7054,
+        "drawdown_bound_pct": 4.074,
+        "triggers": 35
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 50,
+        "net": -187.279,
+        "cost": 78.261,
+        "funding": 2.508,
+        "pf": 0.6054,
+        "drawdown_bound_pct": 4.916,
+        "triggers": 38
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 50,
+        "net": -250.493,
+        "cost": 157.026,
+        "funding": -9.92,
+        "pf": 0.4982,
+        "drawdown_bound_pct": 6.05,
+        "triggers": 40
+      }
+    }
+  },
+  "reversal_7d": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -120.558,
+        "cost": 74.579,
+        "funding": 0.851,
+        "pf": 0.7051,
+        "drawdown_bound_pct": 5.493,
+        "triggers": 34
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -174.009,
+        "cost": 149.231,
+        "funding": -18.753,
+        "pf": 0.5887,
+        "drawdown_bound_pct": 5.628,
+        "triggers": 34
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -181.132,
+        "cost": 80.727,
+        "funding": 0.622,
+        "pf": 0.5512,
+        "drawdown_bound_pct": 5.359,
+        "triggers": 32
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -246.765,
+        "cost": 161.618,
+        "funding": -14.539,
+        "pf": 0.4413,
+        "drawdown_bound_pct": 6.165,
+        "triggers": 32
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -184.896,
+        "cost": 71.863,
+        "funding": -0.799,
+        "pf": 0.6181,
+        "drawdown_bound_pct": 4.777,
+        "triggers": 35
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 46,
+        "net": -252.003,
+        "cost": 143.427,
+        "funding": -14.559,
+        "pf": 0.5028,
+        "drawdown_bound_pct": 5.44,
+        "triggers": 36
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -274.354,
+        "cost": 79.864,
+        "funding": 0.159,
+        "pf": 0.3937,
+        "drawdown_bound_pct": 6.83,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -317.654,
+        "cost": 159.98,
+        "funding": -12.806,
+        "pf": 0.3283,
+        "drawdown_bound_pct": 7.567,
+        "triggers": 38
+      }
+    }
+  },
+  "trend_30d": {
+    "development-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -138.008,
+        "cost": 75.294,
+        "funding": -4.656,
+        "pf": 0.69,
+        "drawdown_bound_pct": 4.32,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -206.35,
+        "cost": 150.298,
+        "funding": -30.627,
+        "pf": 0.5733,
+        "drawdown_bound_pct": 5.617,
+        "triggers": 35
+      }
+    },
+    "development-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": 3.573,
+        "cost": 81.15,
+        "funding": 5.97,
+        "pf": 1.0098,
+        "drawdown_bound_pct": 4.79,
+        "triggers": 31
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -108.528,
+        "cost": 162.254,
+        "funding": -7.609,
+        "pf": 0.7242,
+        "drawdown_bound_pct": 5.263,
+        "triggers": 35
+      }
+    },
+    "replication-2024": {
+      "base": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -194.49,
+        "cost": 73.614,
+        "funding": 1.854,
+        "pf": 0.5588,
+        "drawdown_bound_pct": 6.142,
+        "triggers": 37
+      },
+      "stress": {
+        "weeks": 47,
+        "baskets": 47,
+        "net": -284.525,
+        "cost": 147.531,
+        "funding": -15.41,
+        "pf": 0.4252,
+        "drawdown_bound_pct": 7.589,
+        "triggers": 38
+      }
+    },
+    "replication-2025": {
+      "base": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -222.946,
+        "cost": 80.149,
+        "funding": -3.173,
+        "pf": 0.4919,
+        "drawdown_bound_pct": 6.05,
+        "triggers": 36
+      },
+      "stress": {
+        "weeks": 51,
+        "baskets": 51,
+        "net": -264.077,
+        "cost": 160.176,
+        "funding": -22.078,
+        "pf": 0.4119,
+        "drawdown_bound_pct": 6.814,
+        "triggers": 36
+      }
+    }
+  }
+}
