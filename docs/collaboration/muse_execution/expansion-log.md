@@ -100,3 +100,8 @@
 - **[FU-X116](redesign/expansion.md#FU-X116)** · Replicate selected families and freeze prospective signal observations.
 - **[FU-X117](redesign/expansion.md#FU-X117)** · Test delayed confirmation and reduce unnecessary turnover.
 - **[FU-X118](redesign/expansion.md#FU-X118)** · Check cost savings against observed demo order constraints.
+- **[FU-X119](redesign/expansion.md#FU-X119)** · Prevent demo allowlists and stale signals from reopening quarantined strategies.
+- **[FU-X120](redesign/expansion.md#FU-X120)** · Stress weekly balanced baskets and monthly cryptocurrency hedges.
+- **[FU-X121](redesign/expansion.md#FU-X121)** · Challenge daily and monthly trend signals against cash.
+- **[FU-X122](redesign/expansion.md#FU-X122)** · Validate hedged funding with constrained collateral and rotating start dates.
+- **[FU-X123](redesign/expansion.md#FU-X123)** · Reconcile hedged trades independently and weaken funding receipts.

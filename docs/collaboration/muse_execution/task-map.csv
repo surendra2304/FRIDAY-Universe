@@ -3133,3 +3133,8 @@ expansion,redesign/expansion.md#FU-X115,FU-X115,Compare five families with regim
 expansion,redesign/expansion.md#FU-X116,FU-X116,Replicate selected families and freeze prospective signal observations,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X117,FU-X117,Test delayed confirmation and reduce unnecessary turnover,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X118,FU-X118,Check cost savings against observed demo order constraints,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X119,FU-X119,Prevent demo allowlists and stale signals from reopening quarantined strategies,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X120,FU-X120,Stress weekly balanced baskets and monthly cryptocurrency hedges,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X121,FU-X121,Challenge daily and monthly trend signals against cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X122,FU-X122,Validate hedged funding with constrained collateral and rotating start dates,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X123,FU-X123,Reconcile hedged trades independently and weaken funding receipts,new scoped integration task,claimed,,,verify independently

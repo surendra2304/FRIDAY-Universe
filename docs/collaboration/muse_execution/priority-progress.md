@@ -411,3 +411,24 @@ PR #4552. The public demo snapshot omitted ICP. The seven-market subset improved
 Separate public benchmark FU-X110 now has two eight-hour receipts per market. The new observation replayed exactly. This is insufficient to infer forward returns. FU-X116 remains too early to score. No server configuration, positions, pause status or ledger entries were changed.
 
 [Run 51111889231](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231) on `00497a756` reproduced all [941 Stratex checks](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231/job/157834488792). The added experiments are offline and fail promotion. Independent review remains pending.
+
+### FU-X119 — Prevent demo allowlists and stale signals from reopening quarantined strategies
+PR #4553. Six failures reproduced before repair. All 39 focused and 950 combined local tests passed. A separate reversible demo configuration change was verified in the running daemon after a completed scan with zero errors. The global entry pause is still on. No causal claim about profitability or execution under an unpaused gate. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X120 — Stress weekly balanced baskets and monthly cryptocurrency hedges
+PR #5193. Eleven candidates rejected. Replayed the frozen leaders on later dates and different markets. Six unseen markets met the eight-hour funding requirement. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X121 — Challenge daily and monthly trend signals against cash
+PR #5195. Cash won the weakest-year comparison. The short diagnostic failed in earlier data and on transfer. SOL excluded from the earlier replay because funding was not always eight-hourly. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X122 — Validate hedged funding with constrained collateral and rotating start dates
+PR #5196. BTC passed 48 of 48 overlapping windows, XRP 41. Full history had only five entries per asset. No live execution or promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X123 — Reconcile hedged trades independently and weaken funding receipts
+PR #5197. Both historical ledgers reconciled. Combined shock reduced BTC net to 155.36 and XRP to 82.21 USDT per 5000 simulated capital. Only simultaneous paired fills modeled. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Stratex evidence through FU-X123
+
+- FU-X119 passed [950 combined checks](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51114455486/job/157843525732). Subsequent readback confirmed active exclusions and entry pause. The historical ledger still has reconciliation alerts.
+- FU-X120 through FU-X123 passed 968 local checks on combined head `55b467a17`. [Hosted run](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52163011906) was queued at handoff. All nine offline JSON reports reproduced from packaged data. Weekly and monthly baskets failed transfer. Cash outranked all eight directional trend rules on the weakest stressed development year.
+- The strongest research candidate was filtered BTC spot/perpetual carry. Its 48 overlapping 12-month windows were positive at extra cost stress. Five entries from January 2022 through December 20, 2026 give limited evidence. The public forward benchmark initiated December 22 was still negative on BTC after 17 funding settlements. That benchmark is a separate observation at a different size. No promotion. Verify paired demo execution, margin, failure handling and prospective returns before any deployment.
