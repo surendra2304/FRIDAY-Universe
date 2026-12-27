@@ -599,3 +599,16 @@ def test_anchor_regimes_exclude_recent_prices():
     assert before == {"always": True, "weak_alts": True, "majors_lead": True}
     x[189:, 2:] = 200.
     assert anchor_modes(x, 190) == before
+
+
+def test_hedge_resizes_to_rounded_short_notional():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    limits[-1]['step'] = Decimal(1)
+    p = np.array([90000., 3100., .8, 1., 50., 51.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) < 3.11
+    assert qty[5] == -1.

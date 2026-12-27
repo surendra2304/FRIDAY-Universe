@@ -11,7 +11,7 @@ from entry_quality import FRESH, HERE
 from family_screen import DEV, REPLICA, load_data
 from lot_replay import rules, eligible
 
-BLIND = "CRV SUSHI KAVA ZEC XTZ DASH COMP RUNE".split()
+BLIND = "CRV SUSHI ZEC DASH COMP RUNE".split()
 PANELS = dict(development=sorted(DEV), replication=sorted(REPLICA),
               transfer=sorted(set(FRESH) - {"ICPUSDT"}),
               unseen=[s + "USDT" for s in BLIND])
@@ -181,15 +181,103 @@ def load(root, symbol):
     return load_data(root, symbol, manifest=manifest)
 
 
+
+ANCHORS = ["BTCUSDT", "ETHUSDT"]
+
+
+def anchor_size(p, limits):
+    """Spend at most 300 each way. ETH absorbs BTC lot rounding."""
+    qty = np.zeros(len(p))
+    for j in [*range(2, len(p)), 0, 1]:
+        price = p[j]
+        target = 300 / (len(p)-2)
+        if j < 2:
+            hedged = -(qty[2:] @ p[2:])
+            target = hedged / 2 if j == 0 else hedged - qty[0] * p[0]
+        step = limits[j]['step']
+        units = Decimal(str(target)) / Decimal(str(price)) // step * step
+        if not eligible(limits[j], units, price):
+            return None
+        qty[j] = float(units) * (1 if j < 2 else -1)
+    return qty if abs(qty @ p) <= 10 else None
+
+
+def anchor_modes(close, i):
+    if i < 182:
+        raise ValueError("insufficient history")
+    change = close[i-2] / close[i-182] - 1
+    alts = change[2:].mean()
+    return dict(always=True, weak_alts=bool(alts < 0),
+                majors_lead=bool(change[:2].mean() > alts))
+
+
+def monthly(frames, filters, years):
+    names = [f.attrs["symbol"] for f in frames]
+    if names[:2] != ANCHORS or len(set(names)) != len(names) or len(names) < 6:
+        raise ValueError("invalid hedge universe")
+    times = frames[0].timestamp
+    if any(not times.equals(f.timestamp) for f in frames):
+        raise ValueError("unaligned markets")
+    limits = [rules(filters[s]) for s in names]
+    p, low, high, fees, close = [np.column_stack([f[k] for f in frames])
+                                 for k in ("open", "low", "high", "funding_per_unit", "close")]
+    rows = []
+    for i in range(182, len(times)-162):
+        date = times.iloc[i]
+        if date.year not in years or date.day != 1 or date.hour:
+            continue
+        qty = anchor_size(p[i], limits)
+        for name, act in anchor_modes(close, i).items():
+            for stress in (False, True):
+                row = dict(start=str(date.date()), year=date.year, name=name, stress=stress,
+                           signal=act, filled=act and qty is not None)
+                if row["filled"]:
+                    w = slice(i, i+163)
+                    row.update(settle(p[w], low[w], high[w], fees[w], qty, stress))
+                    row["legs"] = dict(zip(names, map(float, qty)))
+                rows.append(row)
+    return rows
+
+
+def anchor_run(root, filters, stage, frozen=None):
+    output, ledger = {}, []
+    for panel, symbols in PANELS.items():
+        original = panel in ("development", "replication")
+        if stage == "train" and not original:
+            continue
+        frames = []
+        for s in ANCHORS + sorted(set(symbols)-set(ANCHORS)):
+            f = load(root, s)
+            f.attrs['symbol'] = s
+            frames.append(f)
+        years = [2024, 2025] if stage == "train" else [2026] if original else [2024, 2025, 2026]
+        rows = monthly(frames, filters, years)
+        for r in rows:
+            r.update(panel=panel)
+            if frozen is None or r['name'] == frozen:
+                ledger.append(r)
+        for year in years:
+            for name in sorted({r['name'] for r in rows}):
+                if frozen and name != frozen:
+                    continue
+                cell = [r for r in rows if r['year'] == year and r['name'] == name]
+                output.setdefault(name, {})[f"{panel}-{year}"] = {
+                    k: stats([r for r in cell if r['stress'] == v])
+                    for k, v in (("base", False), ("stress", True))}
+    return output, ledger
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--frozen", type=Path)
+    parser.add_argument("--anchor", action="store_true")
     args = parser.parse_args()
     frozen = winner(json.loads(args.frozen.read_text())) if args.frozen else None
     meta = json.loads((HERE / "neutral_filters.json").read_text())["symbols"]
-    report, trades = evaluate(lambda s: load(args.root, s), meta,
+    run = anchor_run if args.anchor else evaluate
+    report, trades = run(args.root if args.anchor else lambda s: load(args.root, s), meta,
                               "audit" if frozen else "train", frozen)
     args.out.write_text(json.dumps(report, allow_nan=False, indent=2)+"\n")
     args.out.with_suffix(".jsonl").write_text("".join(json.dumps(r, allow_nan=False)+"\n" for r in trades))
