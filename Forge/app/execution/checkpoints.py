@@ -130,9 +130,19 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
     except (OSError, ValueError) as exc:
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest unreadable: {exc}")
     files = manifest.get("files") if isinstance(manifest, dict) else None
-    if manifest.get("version") != 1 or not isinstance(files, dict) or not files:
+    if not isinstance(manifest, dict) or manifest.get("version") != 1 or not isinstance(files, dict) or not files:
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest is malformed")
     return manifest
+
+
+def _verify_stored_files(files_dir: Path, expected: Dict[str, str], checkpoint_id: str) -> None:
+    """Verify every stored byte before publishing or applying a checkpoint."""
+    try:
+        stored = project_snapshot(files_dir)["files"]
+    except (OSError, ValueError) as exc:
+        raise CheckpointError(f"checkpoint {checkpoint_id} stored files unavailable: {exc}") from exc
+    if stored != expected:
+        raise CheckpointError(f"checkpoint {checkpoint_id} stored files do not match manifest")
 
 
 def list_checkpoints(store_root: Path) -> List[Checkpoint]:
@@ -178,6 +188,7 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
         target = files_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(project / rel, target)
+    _verify_stored_files(files_dir, snapshot["files"], checkpoint_id)
     manifest = {
         "version": 1,
         "id": checkpoint_id,
@@ -219,8 +230,9 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     project = Path(project)
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
-    undone = diff_since_checkpoint(project, store_root, checkpoint_id)
     files_dir = _store_dir(store_root, checkpoint_id) / "files"
+    _verify_stored_files(files_dir, then, checkpoint_id)
+    undone = diff_since_checkpoint(project, store_root, checkpoint_id)
     # Remove files added since the checkpoint.
     for rel in undone.added:
         target = project / rel

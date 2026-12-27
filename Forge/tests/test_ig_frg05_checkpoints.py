@@ -126,3 +126,53 @@ def test_digest_states_truncation(project):
     digest = project_context_digest(proj, max_files=1)
     assert "not shown" in digest
     assert "showing 1" in digest
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt", "symlink", "extra"])
+def test_rollback_refuses_unverified_store_before_touching_project(project, damage):
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    _write(proj, "main.py", "print('v2')\n")
+    _write(proj, "new_file.py", "Y = 2\n")
+    (proj / "lib" / "util.py").unlink()
+    before = project_snapshot(proj)
+    stored = store / cp.id / "files" / "lib" / "util.py"
+    if damage == "missing":
+        stored.unlink()
+    elif damage == "corrupt":
+        stored.write_text("not the verified original", encoding="utf-8")
+    elif damage == "symlink":
+        stored.unlink()
+        stored.symlink_to(proj / "main.py")
+    else:
+        _write(store / cp.id / "files", "extra.py", "unmanifested")
+    with pytest.raises(CheckpointError):
+        rollback(proj, store, cp.id)
+    assert project_snapshot(proj) == before
+    assert (proj / "new_file.py").is_file()
+
+
+def test_checkpoint_not_published_if_copy_drifted(project, monkeypatch):
+    from app.execution import checkpoints as module
+
+    proj, store = project
+    original = module.shutil.copyfile
+    def changed_copy(source, destination):
+        result = original(source, destination)
+        Path(destination).write_text("changed during copy", encoding="utf-8")
+        return result
+    monkeypatch.setattr(module.shutil, "copyfile", changed_copy)
+    with pytest.raises(CheckpointError, match="stored files do not match manifest"):
+        create_checkpoint(proj, store)
+    assert list_checkpoints(store) == []
+
+
+def test_nonobject_checkpoint_manifest_is_skipped_and_explicitly_rejected(project):
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    (store / cp.id / "manifest.json").write_text("[]", encoding="utf-8")
+    assert list_checkpoints(store) == []
+    before = project_snapshot(proj)
+    with pytest.raises(CheckpointError, match="manifest is malformed"):
+        rollback(proj, store, cp.id)
+    assert project_snapshot(proj) == before
