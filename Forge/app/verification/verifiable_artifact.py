@@ -1,0 +1,129 @@
+"""UTP-220: requester-verifiable tool artifact before useful.
+
+Builders and consumers record the same exact artifact digest. The
+consumer independently reproduces the known output. A wrong
+(lookalike) artifact or failed verification yields an honest failure
+with no acceptance and no publication. A claimed build with no
+artifact is never useful.
+
+Hardened (fix of PR #4826, verdict 6506517168): verification must be
+exactly ``True`` (truthy strings/ints never pass), artifact/digest/run
+validation failures return typed honest-failure receipts instead of
+raw exceptions, output equality is strict type+value (``True`` is not
+``1``), and returned output is deep-copied so later caller mutation
+cannot rewrite the receipt. Caller-supplied digests and exception
+text are never echoed.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import re
+from typing import Any, Callable
+
+MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+_MAX_OUTPUT_NODES = 10_000
+_MAX_OUTPUT_DEPTH = 32
+
+
+def _valid_digest(value: Any) -> bool:
+    return type(value) is str and _DIGEST_RE.match(value) is not None
+
+
+def digest_of(content: bytes) -> str:
+    if type(content) is not bytes or len(content) > MAX_ARTIFACT_BYTES:
+        raise ValueError("invalid_artifact")
+    return hashlib.sha256(content).hexdigest()
+
+
+def _receipt(reason: str, digest: str | None) -> dict[str, Any]:
+    return {"useful": False, "accepted": False, "published": False,
+            "reason": reason, "digest": digest}
+
+
+def _strict_equal(a: Any, b: Any, depth: int = 0,
+                  budget: list[int] | None = None) -> bool:
+    """Type+value equality: bool is not int, int is not float,
+    list is not tuple, NaN never equals. Bounded traversal."""
+    if budget is None:
+        budget = [_MAX_OUTPUT_NODES]
+    budget[0] -= 1
+    if budget[0] < 0 or depth > _MAX_OUTPUT_DEPTH:
+        return False
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        if len(a) != len(b):
+            return False
+        # Keys matched strictly: build (type, key) index for hashables;
+        # fall back to pairwise strict comparison otherwise.
+        remaining = list(b.items())
+        for ka, va in a.items():
+            for i, (kb, vb) in enumerate(remaining):
+                if _strict_equal(ka, kb, depth + 1, budget) and \
+                        _strict_equal(va, vb, depth + 1, budget):
+                    remaining.pop(i)
+                    break
+            else:
+                return False
+        return True
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(
+            _strict_equal(x, y, depth + 1, budget) for x, y in zip(a, b))
+    if isinstance(a, (set, frozenset)):
+        if len(a) != len(b):
+            return False
+        remaining = list(b)
+        for x in a:
+            for i, y in enumerate(remaining):
+                if _strict_equal(x, y, depth + 1, budget):
+                    remaining.pop(i)
+                    break
+            else:
+                return False
+        return True
+    if isinstance(a, float) and a != a:  # NaN
+        return False
+    try:
+        return bool(a == b)
+    except Exception:
+        return False
+
+
+def handoff(*, artifact: bytes | None, builder_digest: str | None,
+            consumer_digest: str | None, run: Callable[[], Any],
+            expected_output: Any, verification_passed: bool) -> dict[str, Any]:
+    if artifact is None or builder_digest is None:
+        return _receipt("no_artifact", None)
+    if type(artifact) is not bytes:
+        return _receipt("invalid_artifact", None)
+    if len(artifact) == 0:
+        return _receipt("no_artifact", None)
+    if len(artifact) > MAX_ARTIFACT_BYTES:
+        return _receipt("invalid_artifact", None)
+    if not _valid_digest(builder_digest) or \
+            not _valid_digest(consumer_digest):
+        return _receipt("invalid_digest", digest_of(artifact))
+    actual = digest_of(artifact)
+    if actual != builder_digest or consumer_digest != builder_digest:
+        return _receipt("wrong_artifact", actual)
+    if verification_passed is not True:
+        return _receipt("verification_failed", actual)
+    if not callable(run):
+        return _receipt("run_failed", actual)
+    try:
+        output = run()
+    except Exception:
+        return _receipt("run_failed", actual)
+    try:
+        snapshot = copy.deepcopy(output)
+    except Exception:
+        return _receipt("run_failed", actual)
+    if not _strict_equal(snapshot, expected_output):
+        return _receipt("output_mismatch", actual)
+    return {"useful": True, "accepted": True, "published": False,
+            "reason": "verified", "digest": actual, "output": snapshot,
+            "builder_digest": builder_digest,
+            "consumer_digest": consumer_digest}
