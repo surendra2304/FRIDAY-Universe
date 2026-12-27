@@ -1,8 +1,8 @@
 """
 Memora/apps/api/routers/memory_retrieval_engine.py — Memora Memory Retrieval Engine.
 
-Semantic memory retrieval, context-aware search, relevance ranking,
-and multi-hop memory traversal.
+Legacy process-local lexical retrieval. Authenticated agent identities are
+isolated; this is neither durable storage nor semantic retrieval.
 """
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from apps.api.dependencies import get_actor_header
 
 router = APIRouter()
 
@@ -48,7 +49,7 @@ class RetrievalStats:
     total_queries: int = 0
     avg_latency_ms: float = 0.0
     total_records: int = 0
-    cache_hit_rate: float = 0.0
+    result_return_rate: float = 0.0
 
 
 class MemoryRetrievalEngine:
@@ -57,8 +58,7 @@ class MemoryRetrievalEngine:
     def __init__(self) -> None:
         self._memories: dict[str, MemoryRecord] = {}
         self._queries: list[RetrievalQuery] = []
-        self._cache_hits: int = 0
-        self._cache_misses: int = 0
+        self._queries_with_results: int = 0
 
     def store_memory(self, content: str, category: str = "general",
                      tags: list[str] | None = None, importance: float = 0.5) -> str:
@@ -112,9 +112,7 @@ class MemoryRetrievalEngine:
         query.latency_ms = (time.time() - start) * 1000
 
         if query.results:
-            self._cache_hits += 1
-        else:
-            self._cache_misses += 1
+            self._queries_with_results += 1
 
         self._queries.append(query)
         return query
@@ -127,8 +125,7 @@ class MemoryRetrievalEngine:
         )
         if self._queries:
             stats.avg_latency_ms = sum(q.latency_ms for q in self._queries) / len(self._queries)
-        total_cache = self._cache_hits + self._cache_misses
-        stats.cache_hit_rate = self._cache_hits / max(1, total_cache)
+        stats.result_return_rate = self._queries_with_results / max(1, stats.total_queries)
         return stats
 
     def get_report(self) -> dict[str, Any]:
@@ -138,30 +135,49 @@ class MemoryRetrievalEngine:
             "total_memories": len(self._memories),
             "total_queries": stats.total_queries,
             "avg_latency_ms": round(stats.avg_latency_ms, 2),
-            "cache_hit_rate": round(stats.cache_hit_rate, 2),
-            "engine_status": "operational",
+            "cache_hit_rate": None,
+            "result_return_rate": round(stats.result_return_rate, 2),
+            "engine_status": "process_local_only",
+            "storage_durability": "process_local_non_durable",
+            "retrieval_method": "lexical_fixture",
         }
 
 
-engine = MemoryRetrievalEngine()
+# Keep this legacy, non-durable engine private to the authenticated effective
+# agent identity. Do not treat an arbitrary caller-supplied label as authority;
+# API dependency verifies the principal and rejects unapproved delegation.
+_engines: dict[str, MemoryRetrievalEngine] = {}
+
+
+def _actor_engine(actor_name: str) -> MemoryRetrievalEngine:
+    engine = _engines.get(actor_name)
+    if engine is None:
+        engine = MemoryRetrievalEngine()
+        _engines[actor_name] = engine
+    return engine
 
 
 @router.post("/memora/retrieval/store")
-async def store_memory(content: str, category: str = "general", tags: list[str] | None = None, importance: float = 0.5):
+async def store_memory(content: str, category: str = "general", tags: list[str] | None = None,
+                       importance: float = 0.5, actor_name: str = Depends(get_actor_header)):
     """Store a memory."""
-    memory_id = engine.store_memory(content, category, tags, importance)
-    return {"memory_id": memory_id, "status": "stored"}
+    memory_id = _actor_engine(actor_name).store_memory(content, category, tags, importance)
+    return {"memory_id": memory_id, "status": "stored",
+            "storage_durability": "process_local_non_durable"}
 
 
 @router.post("/memora/retrieval/query")
 async def retrieve(query_text: str, category: str = "all", top_k: int = 10,
-                   filters: list[str] | None = None):
+                   filters: list[str] | None = None,
+                   actor_name: str = Depends(get_actor_header)):
     """Retrieve memories."""
-    query = engine.retrieve(query_text, category, top_k, filters)
+    query = _actor_engine(actor_name).retrieve(query_text, category, top_k, filters)
     return {
         "query_id": query.query_id,
         "result_count": len(query.results),
         "latency_ms": query.latency_ms,
+        "storage_durability": "process_local_non_durable",
+        "retrieval_method": "lexical_fixture",
         "results": [
             {"memory_id": r.memory_id, "content": r.content[:100], "score": r.similarity_score}
             for r in query.results[:5]
@@ -170,17 +186,19 @@ async def retrieve(query_text: str, category: str = "all", top_k: int = 10,
 
 
 @router.get("/memora/retrieval/stats")
-async def get_stats():
-    """Get retrieval statistics."""
-    stats = engine.get_stats()
+async def get_stats(actor_name: str = Depends(get_actor_header)):
+    """Get scoped process-local retrieval statistics."""
+    stats = _actor_engine(actor_name).get_stats()
     return {
         "total_queries": stats.total_queries,
         "avg_latency_ms": stats.avg_latency_ms,
-        "cache_hit_rate": stats.cache_hit_rate,
+        "cache_hit_rate": None,
+        "result_return_rate": stats.result_return_rate,
+        "storage_durability": "process_local_non_durable",
     }
 
 
 @router.get("/memora/retrieval/report")
-async def retrieval_report():
-    """Get retrieval engine report."""
-    return engine.get_report()
+async def retrieval_report(actor_name: str = Depends(get_actor_header)):
+    """Get scoped process-local retrieval engine report."""
+    return _actor_engine(actor_name).get_report()
