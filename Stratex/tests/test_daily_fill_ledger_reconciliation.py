@@ -884,3 +884,212 @@ def test_run_offline_order_id_gap_listed(tmp_path):
         date_str="2026-11-23", venue_offline=True,
     )
     assert any("G-trace" in gap for gap in report["gaps"])
+
+
+# Historical paper closed-ledger/classification readiness contract, scoped to synthetic fixtures.
+@pytest.mark.parametrize(
+    "bad_row,reason",
+    [
+        (b'{"secret-fixture":', "INVALID_LEDGER_RECORD"),
+        (b'["not-object"]', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","pnl":NaN}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t1","trade_id":"t2"}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","signal_id":"s1","signal_id":"s2"}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","metadata":{"pnl":1,"pnl":2}}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","pnl":1e999}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","pnl":-1e999}', "INVALID_LEDGER_RECORD"),
+        (b'{"trade_id":"t2","note":"\xff"}', "INVALID_LEDGER_RECORD"),
+        (b'{"signal_id":"s2"}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":27}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":" "}', "INVALID_TRADE_ID"),
+        (b'{"trade_id":"t2","signal_id":false}', "INVALID_SIGNAL_ID"),
+        (b'{"trade_id":"t2","signal_id":[]}', "INVALID_SIGNAL_ID"),
+    ],
+)
+def test_paper_closed_ledger_malformed_row_never_reports_ok(
+    tmp_path, monkeypatch, caplog, bad_row, reason
+):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from paper_forward_runner import run_reconciliation
+
+    ledger = tmp_path / "closed.jsonl"
+    receipt = tmp_path / "reconciliation.jsonl"
+    # Mixed good record, torn/invalid record, good record. Preserve every byte.
+    raw = b'{"trade_id":"t1","signal_id":"s1"}\n' + bad_row + b'\n{"trade_id":"t3"}\n'
+    ledger.write_bytes(raw)
+    monkeypatch.setenv("FORWARD_RECONCILIATION_FILE", str(receipt))
+    health = Mock()
+    assert run_reconciliation(SimpleNamespace(ledger_file=str(ledger)), health) is False
+    health.set.assert_called_once_with("reconciliation", "RECONCILIATION_ERROR")
+    report = json.loads(receipt.read_text())
+    assert report["status"] == "RECONCILIATION_ERROR"
+    assert report["detail"] == f"{reason}: line=2"
+    assert ledger.read_bytes() == raw
+    assert "secret-fixture" not in caplog.text
+    assert "secret-fixture" not in receipt.read_text()
+
+
+@pytest.mark.parametrize(
+    "rows,expected_ok,detail",
+    [
+        (None, True, "OK"),
+        ([], True, "OK"),
+        ([{"trade_id":"t1","signal_id":"s1"},{"trade_id":"t2","signal_id":"s2"}], True, "OK"),
+        ([{"trade_id":"t1","signal_id":None},{"trade_id":"t2","signal_id":None}], True, "OK"),
+        ([{"trade_id":"t1"},{"trade_id":"t1"}], False, "DUPLICATE_TRADE_IDS: count=1"),
+        ([{"trade_id":"t1","signal_id":"s1"},{"trade_id":"t2","signal_id":"s1"}], False, "DUPLICATE_SIGNAL_IDS: count=1"),
+    ],
+)
+def test_paper_closed_ledger_startup_and_identity_checks(tmp_path, rows, expected_ok, detail):
+    from paper_engine.reconciliation import PaperReconciliation
+
+    ledger = tmp_path / "closed.jsonl"
+    receipt = tmp_path / "reconciliation.jsonl"
+    if rows is not None:
+        ledger.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = PaperReconciliation(str(ledger), reconciliation_file=str(receipt)).run()
+    assert result is expected_ok
+    report = json.loads(receipt.read_text())
+    assert report["status"] == ("OK" if expected_ok else "RECONCILIATION_ERROR")
+    assert report["detail"] == detail
+
+
+@pytest.mark.parametrize("mode,elapsed,wanted", [
+    ("valid", 30.0, "ALLOWED"),
+    ("valid", 29.9, "BLOCKED_DURATION"),
+    ("small_sample", 30.0, "BLOCKED_TRADES"),
+    ("small_sample", 29.0, "BLOCKED_BOTH"),
+    ("empty_start", 1.0, "BLOCKED_BOTH"),
+    ("missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("wrong_identity", 30.0, "BLOCKED_EVIDENCE"),
+    ("missing_row", 30.0, "BLOCKED_EVIDENCE"),
+    ("duplicate", 30.0, "BLOCKED_EVIDENCE"),
+    ("duplicate_signal", 30.0, "BLOCKED_EVIDENCE"),
+    ("ledger_signal_missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("ledger_signal_null", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_null", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_mismatch", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_duplicate", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_signal_blank", 30.0, "BLOCKED_EVIDENCE"),
+    ("malformed", 30.0, "BLOCKED_EVIDENCE"),
+    ("nonclosed_ledger", 30.0, "BLOCKED_EVIDENCE"),
+    ("status_absent", 30.0, "BLOCKED_EVIDENCE"),
+    ("receipt_write_failure", 30.0, "BLOCKED_EVIDENCE"),
+    ("exact_time_boundaries", 30.0, "ALLOWED"),
+    ("missing_entry_time", 30.0, "BLOCKED_EVIDENCE"),
+    ("missing_exit_time", 30.0, "BLOCKED_EVIDENCE"),
+    ("boolean_timestamp", 30.0, "BLOCKED_EVIDENCE"),
+    ("reverse_chronology", 30.0, "BLOCKED_EVIDENCE"),
+    ("future_close", 30.0, "BLOCKED_EVIDENCE"),
+    ("prior_experiment", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_time_mismatch", 30.0, "BLOCKED_EVIDENCE"),
+    ("snapshot_time_missing", 30.0, "BLOCKED_EVIDENCE"),
+    ("invalid_start", 30.0, "BLOCKED_EVIDENCE"),
+    ("future_observation", 30.0, "BLOCKED_EVIDENCE"),
+    ("duration_infinite", float("inf"), "BLOCKED_EVIDENCE"),
+    ("duration_nan", float("nan"), "BLOCKED_EVIDENCE"),
+    ("duration_boolean", True, "BLOCKED_EVIDENCE"),
+    ("duration_mismatch", 31.0, "BLOCKED_EVIDENCE"),
+])
+def test_paper_forward_classification_requires_matching_recorded_closed_evidence(
+    tmp_path, monkeypatch, mode, elapsed, wanted
+):
+    import math
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from paper_forward_runner import evaluate_paper_classification_gate
+
+    ledger = tmp_path / "closed.jsonl"
+    receipt = tmp_path / "reconciliation.jsonl"
+    if mode == "receipt_write_failure":
+        receipt.mkdir()  # deterministic failed append; no permissions or real path touched
+    monkeypatch.setenv("FORWARD_RECONCILIATION_FILE", str(receipt))
+    count = 0 if mode == "empty_start" else 29 if mode == "small_sample" else 30
+    started = 1_700_000_000.0
+    observed = started + (float(elapsed) if type(elapsed) in (int,float) and math.isfinite(elapsed) else 30.0) * 86400.0
+    if mode in {"duration_mismatch","duration_boolean"}:
+        observed = started + 30 * 86400.0
+    rows = [{"trade_id":f"t{i}", "signal_id":f"s{i}", "status":"CLOSED",
+             "entry_time":started+100+i, "exit_time":started+200+i} for i in range(count)]
+    positions = {row["trade_id"]:{"status":"CLOSED","open_time":row["entry_time"],"close_time":row["exit_time"],
+                                    "signal_id":row["signal_id"]}
+                 for row in rows}
+    positions["open-fixture"] = {"status":"OPEN"}
+    if mode == "wrong_identity":
+        rows[-1]["trade_id"] = "different"
+    elif mode == "missing_row":
+        rows.pop()
+    elif mode == "duplicate":
+        rows[-1]["trade_id"] = rows[0]["trade_id"]
+    elif mode == "duplicate_signal":
+        rows[-1]["signal_id"] = rows[0]["signal_id"]
+    elif mode == "ledger_signal_missing":
+        rows[-1].pop("signal_id")
+    elif mode == "ledger_signal_null":
+        rows[-1]["signal_id"] = None
+    elif mode == "snapshot_signal_missing":
+        positions["t29"].pop("signal_id")
+    elif mode == "snapshot_signal_null":
+        positions["t29"]["signal_id"] = None
+    elif mode == "snapshot_signal_mismatch":
+        positions["t29"]["signal_id"] = "other-signal"
+    elif mode == "snapshot_signal_duplicate":
+        positions["t29"]["signal_id"] = positions["t0"]["signal_id"]
+    elif mode == "snapshot_signal_blank":
+        positions["t29"]["signal_id"] = " "
+    elif mode == "nonclosed_ledger":
+        rows[-1]["status"] = "OPEN"
+    elif mode == "status_absent":
+        rows[-1].pop("status")
+    elif mode == "exact_time_boundaries":
+        rows[0]["entry_time"] = positions["t0"]["open_time"] = started
+        rows[-1]["exit_time"] = positions["t29"]["close_time"] = observed
+    elif mode == "missing_entry_time":
+        rows[-1].pop("entry_time")
+    elif mode == "missing_exit_time":
+        rows[-1].pop("exit_time")
+    elif mode == "boolean_timestamp":
+        rows[-1]["entry_time"] = positions["t29"]["open_time"] = True
+    elif mode == "reverse_chronology":
+        rows[-1]["exit_time"] = positions["t29"]["close_time"] = rows[-1]["entry_time"] - 1
+    elif mode == "future_close":
+        rows[-1]["exit_time"] = positions["t29"]["close_time"] = observed + 1
+    elif mode == "prior_experiment":
+        rows[0]["entry_time"] = positions["t0"]["open_time"] = started - 1
+    elif mode == "snapshot_time_mismatch":
+        positions["t29"]["close_time"] += 1
+    elif mode == "snapshot_time_missing":
+        positions["t29"].pop("open_time")
+    elif mode == "future_observation":
+        observed = time.time() + 60
+    if mode not in {"missing", "empty_start"}:
+        raw = "".join(json.dumps(row) + "\n" for row in rows)
+        if mode == "malformed":
+            raw += '{"fixture-private-content":'
+        ledger.write_text(raw)
+    original = ledger.read_bytes() if ledger.exists() else None
+
+    portfolio = SimpleNamespace(ledger_file=str(ledger), positions=positions)
+    health = Mock()
+    cfg = SimpleNamespace(planned_duration_days=30, min_required_trades=30,
+                          started_at=None if mode=="invalid_start" else started)
+    gate = evaluate_paper_classification_gate(portfolio, health, cfg, elapsed, observed_at=observed)
+    assert gate["verdict"] == wanted
+    assert gate["allowed"] is (wanted == "ALLOWED")
+    if wanted == "BLOCKED_EVIDENCE":
+        assert gate["n_closed_trades"] is None
+        assert "fixture-private-content" not in repr(gate)
+    else:
+        assert gate["n_closed_trades"] == count
+    if mode in {"duplicate","duplicate_signal","malformed"}:
+        health.set.assert_called_once_with("reconciliation", "RECONCILIATION_ERROR")
+    else:
+        # The prior risk/health semantics are unchanged: classification needs
+        # stronger evidence than the historical consistency health check.
+        health.set.assert_called_once_with("reconciliation", "OK")
+    if mode != "receipt_write_failure":
+        assert receipt.is_file()
+    assert (ledger.read_bytes() if ledger.exists() else None) == original
