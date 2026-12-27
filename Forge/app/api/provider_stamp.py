@@ -121,8 +121,24 @@ async def get_provider_stamp(store: Any, task_id: str) -> dict[str, Any] | None:
                 provider = result.get("provider")
                 labels.append(provider if isinstance(provider, str) and provider.strip()
                               else _UNKNOWN_PROVIDER_LABEL)
-            elif degraded is not None and degraded is not False:
-                graph_verified = False
+            else:
+                # An explicit null/non-boolean marker is unknown, never clean.
+                # Missing markers are compatible with older successful nodes,
+                # but an empty or incomplete result proves no generation status.
+                if "generation_degraded" in result and degraded is not False:
+                    graph_verified = False
+                    continue
+                node_status = getattr(node, "status", None)
+                node_status = getattr(node_status, "value", node_status)
+                if not result or (node_status is not None and node_status != "COMPLETED"):
+                    graph_verified = False
+                    continue
+                result_status = result.get("status")
+                if result_status in ("failed", "error", "running", "pending", "blocked", "cancelled"):
+                    graph_verified = False
+                    continue
+                if node_status != "COMPLETED" and result_status != "success":
+                    graph_verified = False
         stamp = _stamp_from_labels(labels)
         if stamp is not None:
             return stamp
@@ -132,3 +148,4 @@ async def get_provider_stamp(store: Any, task_id: str) -> dict[str, Any] | None:
     except Exception as exc:  # noqa: BLE001 - status polling remains available
         logger.debug("Provider-stamp graph read failed (%s)", type(exc).__name__)
         return _unavailable_stamp()
+

@@ -93,3 +93,29 @@ async def test_completed_task_list_preserves_unknown_stamp():
     )
     assert len(summaries) == 1
     assert summaries[0].provider_stamp == UNKNOWN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result", [
+    {}, {"generation_degraded": None},
+    {"generation_degraded": None, "status": "success"},
+    {"provider": "real/unknown"}, {"generation_degraded": False},
+    {"status": "running"},
+])
+async def test_incomplete_graph_results_never_prove_clean(result):
+    assert await get_provider_stamp(_store(events=[], graph=_graph(result)), "fixture") == UNKNOWN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,result,expected", [
+    ("COMPLETED", {"artifact": "verified"}, None),
+    ("COMPLETED", {"generation_degraded": False}, None),
+    ("RUNNING", {"status": "success"}, UNKNOWN),
+    ("COMPLETED", {"status": "failed"}, UNKNOWN),
+    ("COMPLETED", {}, UNKNOWN),
+    ("COMPLETED", {"generation_degraded": None}, UNKNOWN),
+])
+async def test_native_node_status_distinguishes_terminal_evidence(status, result, expected):
+    node = SimpleNamespace(status=status, result=result)
+    graph = SimpleNamespace(nodes={"node": node})
+    assert await get_provider_stamp(_store(events=[], graph=graph), "fixture") == expected
