@@ -661,3 +661,65 @@ def test_monthly_signals_wait_for_the_first_day():
     rows, skips = stream(data, rule, 'monthly_long', True, 2025)
     assert len(rows) == 1 and not skips
     assert str(t[rows[0]['start']]) == "2025-07-01 00:00:00+00:00"
+
+
+def test_carry_history_requires_complete_profitable_years():
+    from carry_years import passes_history
+    rows = {str(y): dict(net=1., minimum_buffer=500., drawdown_pct=.2, entries=1)
+            for y in range(2022, 2027)}
+    assert passes_history(rows)
+    for bad in (dict(net=0), dict(minimum_buffer=-1), dict(net=float('nan')),
+                dict(drawdown_pct=5.01), dict(entries=0), dict(net=None)):
+        assert not passes_history({**rows, "2023": {**rows['2023'], **bad}})
+    assert not passes_history(dict(list(rows.items())[:-1]))
+
+
+def test_carry_forecast_ignores_decision_settlement():
+    from carry_years import decision
+    import numpy as np
+    d = pd.Timestamp("2026-12-01", tz="UTC")
+    ts = pd.date_range(end=d, periods=91, freq="8h")
+    fees = np.full(91, .00003)
+    fees[-1] = -.1
+    assert decision(ts, fees, d)["enter"]
+    assert not decision(ts, np.zeros(91), d)["enter"]
+    with pytest.raises(ValueError):
+        decision(ts[1:], fees[1:], d)
+
+
+def test_reentry_after_margin_exit_needs_fresh_history(monkeypatch):
+    import carry_years
+    times = pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')
+    series = pd.DataFrame(dict(timestamp=times))
+    seen = []
+
+    def period(frame, symbol, stress, policy, extra, *, capital, trace):
+        seen.append((frame.timestamp.iloc[0], capital))
+        first = len(seen) == 1
+        trace.extend([capital-5, capital+10])
+        return dict(exit="DE_RISK" if first else "WINDOW_END", net=10.,
+                    entries=1, bar=str(times[200] if first else times[-1]),
+                    minimum_buffer=100., costs=1., funding=12., basis=-1.)
+
+    monkeypatch.setattr(carry_years, "_monthly", period)
+    r = carry_years.cooled(series, "BTCUSDT", True, 3)
+    assert seen == [(times[0], 5000.), (times[201], 5010.)]
+    assert r["net"] == 20 and r["cooldowns"] == 1
+    assert r["drawdown_pct"] == pytest.approx(.1)
+
+
+def test_carry_cannot_continue_after_margin_breach(monkeypatch):
+    import carry_years
+    frame = pd.DataFrame(dict(timestamp=pd.date_range('2023-01-01', periods=700, freq='4h', tz='UTC')))
+    monkeypatch.setattr(carry_years, "_monthly", lambda *a, **kw: dict(exit="MARGIN_BREACH", net=None))
+    assert carry_years.cooled(frame, "BTCUSDT", True, 0)["net"] is None
+
+
+def test_rolling_funding_windows_need_a_full_year():
+    from carry_years import rolling
+    t = pd.date_range("2024-01-01", "2025-01-01", freq="4h", tz="UTC", inclusive="left")
+    frame = pd.DataFrame(dict(timestamp=t, open=100., close=100., mark_high=100.,
+                              spot_open=100., spot_close=100., mark_open=100.,
+                              mark_close=100., funding_per_unit=0.))
+    assert rolling(frame.iloc[:-1], "BTCUSDT") == {}
+    assert rolling(frame, "BTCUSDT") == {"2024-01": 0.}
