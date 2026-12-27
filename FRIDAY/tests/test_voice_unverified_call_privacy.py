@@ -78,7 +78,8 @@ def test_no_private_imports_in_boot_warmup():
 def test_guard_actual_worker_lifecycle_and_default_off():
     job = _top_function("entrypoint")
     calls = set(_calls(job))
-    assert "capture_final" in calls and "membership_changed" in calls
+    assert {"capture_sdk_final", "retire_final", "membership_changed"} <= calls
+    assert "capture_final" not in calls  # never bypass the SDK item authority guard
     assert "OwnerVoiceReader" in calls and "close" in calls
     assert "FRIDAY_VOICE_SIGNED_READER_ENABLED" in [node.value for node in ast.walk(job)
         if isinstance(node, ast.Constant)]
