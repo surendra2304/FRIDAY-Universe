@@ -52,13 +52,33 @@ def _verify_disk_space(destination: Path) -> None:
         pass
 
 
-def _subtitle_filter(path: str | Path, data_root: Path) -> str:
-    subtitle = Path(path).resolve()
-    if data_root.resolve() not in subtitle.parents or not subtitle.is_file():
-        raise ValueError("Subtitle file must be generated inside the VyralX data directory")
-    # Prefer companion styled ASS file if available
+def _subtitle_filter(path: str | Path, data_root: Path, render_root: Path | None = None) -> str:
+    """Accept generated subtitles in data_dir or the private review staging directory.
+
+    Factory review staging must stay on the render filesystem for no-clobber
+    installations. Do not broaden access to arbitrary render paths.
+    """
+    def permitted(candidate: Path) -> bool:
+        resolved = candidate.resolve()
+        if candidate.absolute() != resolved or not resolved.is_file():
+            return False
+        if data_root.resolve() in resolved.parents:
+            return True
+        parent = resolved.parent
+        return bool(
+            render_root is not None
+            and parent.parent == render_root.resolve()
+            and parent.name.startswith(".vyralx-review-")
+            and parent.is_dir()
+            and (parent.stat().st_mode & 0o777) == 0o700
+        )
+
+    subtitle = Path(path).absolute()
+    if not permitted(subtitle):
+        raise ValueError("Subtitle file must be generated inside the VyralX data directory or private review staging")
+    # The styled companion must satisfy the same canonical path/scope check.
     ass_counterpart = subtitle.with_suffix(".ass")
-    if subtitle.suffix.lower() == ".srt" and ass_counterpart.is_file() and data_root.resolve() in ass_counterpart.parents:
+    if subtitle.suffix.lower() == ".srt" and permitted(ass_counterpart):
         escaped_ass = ass_counterpart.as_posix().replace(":", r"\:").replace("'", r"\'")
         return f"ass='{escaped_ass}'"
     escaped = subtitle.as_posix().replace(":", r"\:").replace("'", r"\'")
@@ -122,7 +142,7 @@ def render_video(
         )
     filters.append("setsar=1")
     if subtitle_file is not None:
-        filters.append(_subtitle_filter(subtitle_file, settings.data_dir))
+        filters.append(_subtitle_filter(subtitle_file, settings.data_dir, settings.render_dir))
     filter_graph = ",".join(filters)
 
     voice_path: Path | None = None

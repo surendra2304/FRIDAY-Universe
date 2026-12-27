@@ -527,6 +527,9 @@ def test_worker_process_render_job_montage_failure(tmp_path: Path, monkeypatch: 
 
 def test_worker_process_publish_job_sentinel_denial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Verify Sentinel policy rejection causes publish job to fail with policy reason."""
+    monkeypatch.setattr("app.worker.upload_video", lambda *a, **kw: pytest.fail("Upload must not run"))
+    monkeypatch.setattr("app.services.echo.dispatch_echo_notification", lambda *a, **kw: None)
+    monkeypatch.setattr("app.services.datax.stream_datax_telemetry", lambda *a, **kw: None)
     render_file = tmp_path / "sentinel_test_render.mp4"
     render_file.write_bytes(b"render bytes")
 
@@ -584,7 +587,9 @@ def test_worker_process_publish_job_sentinel_denial(tmp_path: Path, monkeypatch:
             render_job_id=render.id,
             title="Sentinel Publish Test",
             description=append_stock_attribution("Testing Sentinel rejection", [(asset, source)]),
-            status="approved",
+            status="uploading",
+            attempts=1,
+            approved_at=datetime.now(timezone.utc),
         )
         db.add(pub)
         db.commit()

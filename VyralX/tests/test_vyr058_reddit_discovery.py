@@ -22,6 +22,9 @@ injected fakes. No network, no Reddit account, no YouTube key.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
+from app.services import approved_existing_source
+
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -351,8 +354,8 @@ def _wire_loop(monkeypatch, settings, *, reddit_pool, calls):
         viral_loop, "discover_reddit_candidates", lambda *a, **kw: list(reddit_pool)
     )
     monkeypatch.setattr(
-        viral_loop.vr, "download_audio_only",
-        lambda video_id, folder: Path(f"/tmp/{video_id}.m4a"),
+        approved_existing_source, "authorized_audio_probe",
+        lambda candidate, db, settings, folder: nullcontext(Path(f"/tmp/{candidate.video_id}.m4a")),
     )
     monkeypatch.setattr(
         viral_loop.vr, "detect_speech",

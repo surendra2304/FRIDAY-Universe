@@ -16,7 +16,7 @@ test_vyr045_caption_dedup.py. This file pins the wiring around it:
 from __future__ import annotations
 
 import json
-import subprocess
+import hashlib
 
 import pytest
 from pathlib import Path
@@ -32,17 +32,6 @@ from app.services import viral_remix as vr
 # --------------------------------------------------------------------------- #
 # helpers
 # --------------------------------------------------------------------------- #
-def _make_bed(tmp_path, name="bed.wav", frequency=440, seconds=1.0):
-    bed = tmp_path / name
-    subprocess.run(
-        ["ffmpeg", "-hide_banner", "-nostdin", "-y",
-         "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={seconds}",
-         "-c:a", "pcm_s16le", str(bed)],
-        capture_output=True, check=True,
-    )
-    return bed
-
-
 def _beat(index, start, end, audio, factor=1.0):
     return {
         "index": index,
@@ -476,25 +465,41 @@ def test_legacy_narrated_commentary_producer_is_disabled():
 # framed path: same gate, same placement
 # --------------------------------------------------------------------------- #
 def _drive_framed(monkeypatch, tmp_path, *, gate):
-    monkeypatch.setattr(
-        viral_framing, "_provenance_record_id_for",
-        lambda _candidate: "valid-test-record",
+    # This test isolates the caption gate after source authorization. The
+    # exact rights resolver has its own independent fail-closed fixtures.
+    # Preserve actual local digest-copy behavior with non-media bytes only.
+    from app.services import approved_existing_source as approved_source
+
+    src = tmp_path / "approved.mp4"
+    bed = tmp_path / "approved.wav"
+    src.write_bytes(b"opaque locally authorized source fixture")
+    bed.write_bytes(b"opaque locally authorized audio fixture")
+    digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    approved = approved_source.ApprovedExport(
+        asset=SimpleNamespace(id=101), source=SimpleNamespace(id=201),
+        path=src, sha256=digest(src), provenance_id="valid-test-record",
+        bed_path=bed, bed_sha256=digest(bed),
     )
+    monkeypatch.setattr(approved_source, "resolve_approved_export",
+                        lambda *_args: approved)
     monkeypatch.setattr(
         viral_framing, "get_settings", lambda: _fake_settings(tmp_path))
-    monkeypatch.setattr(vr, "download_audio_only",
-                        lambda video_id, dest: tmp_path / "probe.webm")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Caption fixture must not fetch media or generate music")
+
+    monkeypatch.setattr(vr, "download_audio_only", forbidden)
+    monkeypatch.setattr(vr, "download_source_video", forbidden)
+    monkeypatch.setattr(vr, "_decode_to_wav",
+                        lambda source, dest: dest)
     monkeypatch.setattr(vr, "detect_speech", lambda path: SimpleNamespace(
         has_speech=True,
         cues=[{"start": 0.0, "end": 1.0, "text": "go"}],
         text="go go go",
     ))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
-
     def _probe(path):
         name = str(path)
-        duration = 2.0 if name.endswith((".mp3", ".wav")) else 30.0
+        duration = 30.0
         return SimpleNamespace(
             duration=duration, width=1080, height=1920, has_audio=True)
 
@@ -511,8 +516,7 @@ def _drive_framed(monkeypatch, tmp_path, *, gate):
         {"start": 0.0, "end": 2.0, "text": "GO"},
     ])
     monkeypatch.setattr(
-        "app.services.viral_bgm.prepare_music_bed",
-        lambda *a, **k: (_make_bed(tmp_path), "synth-bed"),
+        "app.services.viral_bgm.prepare_music_bed", forbidden,
     )
 
     def _fake_render(*args, **kwargs):
@@ -522,6 +526,8 @@ def _drive_framed(monkeypatch, tmp_path, *, gate):
         return out
 
     monkeypatch.setattr(viral_framing, "render_subtitle_only", _fake_render)
+    monkeypatch.setattr("app.services.thumbnail_designer.generate_genre_thumbnail",
+                        lambda **kwargs: None)
     monkeypatch.setattr(vr, "check_render_caption_tracks", gate)
     monkeypatch.setattr(vr, "build_metadata", lambda *a, **k: {
         "title": "T", "description": "D", "tags": [], "category_id": "",
@@ -560,4 +566,6 @@ def test_framed_passes_single_track_render(monkeypatch, tmp_path):
     )
     assert result["status"] == "QUEUED_FOR_PUBLISH"
     assert result["publish_job_id"] is not None
-    assert any(isinstance(o, PublishJob) for o in session.added)
+    queued = [o for o in session.added if isinstance(o, PublishJob)]
+    assert len(queued) == 1 and queued[0].status == "pending_approval"
+    assert queued[0].approved_at is None
