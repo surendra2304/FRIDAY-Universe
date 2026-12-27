@@ -723,3 +723,30 @@ def test_rolling_funding_windows_need_a_full_year():
                               mark_close=100., funding_per_unit=0.))
     assert rolling(frame.iloc[:-1], "BTCUSDT") == {}
     assert rolling(frame, "BTCUSDT") == {"2024-01": 0.}
+
+
+def test_independent_carry_skips_entry_and_pays_exit_funding():
+    from carry_crosscheck import replay
+    t = pd.date_range("2026-01-01", "2026-03-01", freq="4h", tz="UTC")
+    d = pd.DataFrame(dict(timestamp=t, open=100., close=100., mark_high=100.,
+                          spot_open=100., spot_close=100., mark_open=100.,
+                          mark_close=100., funding_per_unit=0.))
+    d.loc[t.month == 1, "funding_per_unit"] = .01
+    d.loc[t == pd.Timestamp("2026-02-01", tz="UTC"), "funding_per_unit"] = 1.
+    d.loc[t[-1] == t, "funding_per_unit"] = -.1
+    result = replay(d, "BTCUSDT")
+    assert result["entries"] == 1
+    assert result["funding"] == pytest.approx(-2.5)
+    assert result["costs"] == pytest.approx(8.25)
+    assert result["net"] == pytest.approx(-10.75)
+
+
+def test_independent_carry_requires_recoverable_short():
+    from carry_crosscheck import replay
+    t = pd.date_range("2026-01-01", "2026-03-01", freq="4h", tz="UTC")
+    d = pd.DataFrame(dict(timestamp=t, open=100., close=100., mark_high=100.,
+                          spot_open=100., spot_close=100., mark_open=100.,
+                          mark_close=100., funding_per_unit=.01))
+    d.loc[t.month == 2, "mark_high"] = 450.
+    with pytest.raises(ValueError, match="collateral"):
+        replay(d, "BTCUSDT")
