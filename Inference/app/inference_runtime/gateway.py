@@ -26,7 +26,7 @@ from .structured import validate_json
 from .telemetry import TraceRecorder
 
 
-_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Ѕ": "s", "І": "i", "Ј": "j", "Ѐ": "e", "Ѝ": "i", "ѕ": "s", "ꜱ": "s", "ᴇ": "e", "ᴄ": "c", "ʀ": "r", "ᴛ": "t", "ᴀ": "a", "ᴏ": "o", "ᴋ": "k", "ᴘ": "p", "ʏ": "y", "ᴜ": "u", "ʜ": "h", "ᴠ": "v", "ᴡ": "w", "Ꮪ": "s", "Ꭼ": "e", "Ꮯ": "c", "Ꭱ": "r", "Ꭲ": "t", "Ꭺ": "a", "Ꭴ": "u", "Ꮒ": "h", "υ": "u", "ω": "w", "ս": "u", "օ": "o", "ա": "a", "ե": "e", "ո": "n", "հ": "h", "տ": "t"})
 
 _SECRET_RE = re.compile(
     r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
@@ -36,7 +36,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode")
 
 
 def _credential_shaped(value: str) -> bool:
@@ -45,7 +45,7 @@ def _credential_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(16):
+    for _ in range(32):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
@@ -65,7 +65,22 @@ def _credential_shaped(value: str) -> bool:
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
-    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    if any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS):
+        return True
+    if "=" in decoded:
+        left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
+        if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
+            return True
+    benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
+              "secretary", "tokenizer", "author", "task", "risk")
+    if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)\d*", skeleton) and re.search(
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds)\d*$",
+            skeleton):
+        return True
+    if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
+            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth")):
+        return True
+    return False
 
 
 
