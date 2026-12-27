@@ -573,3 +573,29 @@ def test_neutral_loss_exit_pays_gap_without_future_funding():
     assert r['funding'] == 0
     assert r['net'] < -80
     assert r['low'] <= r['net']
+
+
+def test_anchor_all_or_nothing():
+    from decimal import Decimal
+    from neutral_lab import anchor_size
+    import numpy as np
+    limits = [dict(step=Decimal('.001'), floor=Decimal('5'),
+                   low=Decimal('.001'), high=Decimal('10000')) for _ in range(6)]
+    p = np.array([90000., 3100., .8, 1., 50., 211.])
+    qty = anchor_size(p, limits)
+    assert abs(qty @ p) <= 10
+    assert all(qty[:2] > 0) and all(qty[2:] < 0)
+    assert abs(qty) @ p <= 600
+    limits[2]['floor'] = Decimal('100')
+    assert anchor_size(p, limits) is None
+
+
+def test_anchor_regimes_exclude_recent_prices():
+    from neutral_lab import anchor_modes
+    import numpy as np
+    x = np.ones((210, 7))
+    x[188:, 2:] = .94
+    before = anchor_modes(x, 190)
+    assert before == {"always": True, "weak_alts": True, "majors_lead": True}
+    x[189:, 2:] = 200.
+    assert anchor_modes(x, 190) == before
