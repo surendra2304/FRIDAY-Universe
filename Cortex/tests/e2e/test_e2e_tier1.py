@@ -482,7 +482,7 @@ def test_f6_versioned_health_probe(client):
     res = client.get("/v1/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "ok"
+    assert data["status"] == "healthy"
     assert data["service"] == "cortex"
 
 
