@@ -401,10 +401,12 @@ def test_f6_health_probe_contract(client):
     res = client.get("/health")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "healthy"
+    assert data["status"] == "ok"
     assert data["service"] == "cortex"
     assert data["version"] == "2.1.0"
-    assert "process_liveness" in data["evidence_class"]
+    assert data["evidence_class"] == "capability_report"
+    assert data["capabilities"]["process_liveness"]["state"] == "ok"
+    assert data["capabilities"]["process_liveness"]["checked_at"]
 
 
 def test_f6_readiness_probe_contract(client):

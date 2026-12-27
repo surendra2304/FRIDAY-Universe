@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import re
 import time
@@ -392,6 +393,8 @@ class SelfHealingSupervisor:
         delivery_gap_threshold: int = 3,
     ) -> None:
         self.registry = registry
+        # Serialize shared background/manual cycles through observation, repair and verification.
+        self._cycle_lock = asyncio.Lock()
         self.repair_cooldown_seconds = repair_cooldown_seconds
         self.max_repairs_per_subsystem = max_repairs_per_subsystem
         self.unconfigured_streak_threshold = unconfigured_streak_threshold
@@ -610,6 +613,10 @@ class SelfHealingSupervisor:
         run.ratio_check = self.ratio_check_status()
 
     async def run_cycle(self) -> HealingRun:
+        async with self._cycle_lock:
+            return await self._run_cycle()
+
+    async def _run_cycle(self) -> HealingRun:
         run = HealingRun(started_at=_utcnow())
         started = time.perf_counter()
 
@@ -748,7 +755,9 @@ class SelfHealingLoop:
     ) -> None:
         self.supervisor = supervisor
         self._settings_provider = settings_provider or (lambda: (True, 30.0))
-        self.min_interval_seconds = min_interval_seconds
+        self.min_interval_seconds = float(min_interval_seconds)
+        if not math.isfinite(self.min_interval_seconds) or self.min_interval_seconds < 0:
+            raise ValueError("min_interval_seconds must be finite and nonnegative")
         self.cycles = 0
         self.errors = 0
         self.skipped_disabled = 0
@@ -761,7 +770,22 @@ class SelfHealingLoop:
         return self._task is not None and not self._task.done()
 
     async def tick(self) -> None:
-        enabled, interval = self._settings_provider()
+        # Runtime settings can temporarily fail or be malformed. Do not
+        # start repairs until the toggle and cadence are valid, and retry
+        # on a safe cadence instead of terminating or busy-looping.
+        try:
+            enabled, interval = self._settings_provider()
+            if type(enabled) is not bool:
+                raise ValueError("self-healing enabled must be boolean")
+            interval = float(interval)
+            if not math.isfinite(interval) or interval < 0:
+                raise ValueError("self-healing interval must be finite and nonnegative")
+        except Exception as exc:
+            self.errors += 1
+            self.last_error = f"{type(exc).__name__}: invalid self-healing settings"
+            logger.warning("self-healing settings failed (%s); retrying", type(exc).__name__)
+            await asyncio.sleep(max(30.0, self.min_interval_seconds))
+            return
         if enabled:
             try:
                 self.last_run = await self.supervisor.run_cycle()
@@ -773,7 +797,7 @@ class SelfHealingLoop:
                 logger.warning("self-healing cycle failed: %s", exc)
         else:
             self.skipped_disabled += 1
-        await asyncio.sleep(max(float(interval), self.min_interval_seconds))
+        await asyncio.sleep(max(interval, self.min_interval_seconds))
 
     async def run_forever(self) -> None:
         while True:
@@ -1025,6 +1049,8 @@ class EscalationNotifier:
         self.timeout_seconds = timeout_seconds
         self.dedupe_window_seconds = dedupe_window_seconds
         self.deliveries: list[dict[str, Any]] = []
+        self._attempt_count = 0
+        self._delivered_count = 0
         self.suppressed = 0
         self._last_sent: dict[tuple[str, str], float] = {}
 
@@ -1038,6 +1064,15 @@ class EscalationNotifier:
         last = self._last_sent.get(key)
         return last is not None and (time.monotonic() - last) < self.dedupe_window_seconds
 
+    def _record_delivery(self, record: dict[str, Any]) -> None:
+        # Every outcome (including suppressed or unconfigured attempts) is
+        # bounded in the same history, while counters cover this process's
+        # entire lifetime and never fall when the oldest record rolls off.
+        self._attempt_count += 1
+        self._delivered_count += int(record.get("delivered") is True)
+        self.deliveries.append(record)
+        self.deliveries = self.deliveries[-50:]
+
     async def deliver(self, escalation: dict[str, Any]) -> dict[str, Any]:
         key = (str(escalation.get("subsystem", "")), str(escalation.get("reason", "")))
         record = {
@@ -1048,12 +1083,12 @@ class EscalationNotifier:
         }
         if self.webhook_url is None:
             record.update({"delivered": False, "detail": "no escalation channel configured"})
-            self.deliveries.append(record)
+            self._record_delivery(record)
             return record
         if self._recently_sent(key):
             self.suppressed += 1
             record.update({"delivered": False, "detail": "duplicate suppressed within dedupe window"})
-            self.deliveries.append(record)
+            self._record_delivery(record)
             return record
 
         payload: dict[str, Any] = escalation
@@ -1061,7 +1096,7 @@ class EscalationNotifier:
             payload, error = telegram_delivery_payload(escalation)
             if payload is None:
                 record.update({"delivered": False, "detail": error})
-                self.deliveries.append(record)
+                self._record_delivery(record)
                 return record
 
         import httpx
@@ -1089,8 +1124,7 @@ class EscalationNotifier:
                 # Transport errors can embed the URL; the record must not.
                 detail = detail.replace(self.webhook_url, self.channel)
             record.update({"delivered": False, "detail": detail})
-        self.deliveries.append(record)
-        self.deliveries = self.deliveries[-50:]
+        self._record_delivery(record)
         return record
 
     def status(self) -> dict[str, Any]:
@@ -1098,8 +1132,10 @@ class EscalationNotifier:
         return {
             "channel": self.channel,
             "channel_configured": self.webhook_url is not None,
-            "attempts": len(self.deliveries),
-            "delivered": len(delivered),
+            "attempts": self._attempt_count,
+            "delivered": self._delivered_count,
+            "retained_attempts": len(self.deliveries),
+            "retained_delivered": len(delivered),
             "suppressed_duplicates": self.suppressed,
             "last_attempt": self.deliveries[-1] if self.deliveries else None,
         }
