@@ -4,6 +4,7 @@ import hashlib
 import json
 import time
 import uuid
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,7 +19,7 @@ from app.providers.errors import TimeoutError as ProviderTimeoutError
 from app.providers.gateway import model_gateway
 from app.providers.unified_manager import UnifiedExecutionRequest, unified_provider_manager
 from app.security.prompt_isolation import scrub_credentials
-from app.utils.confidence import CURATED_ENTRY_CONFIDENCE, UNVERIFIED_MODEL_CONFIDENCE
+from app.utils.confidence import CURATED_ENTRY_CONFIDENCE
 from app.utils.errors import correlation_id, internal_error
 from app.utils.ids import generate_task_id
 from app.utils.logger import logger
@@ -453,71 +454,90 @@ async def friday_debate(request: FridayRequest) -> FridayResponse:
 
 @friday_router.post("/stream")
 async def friday_stream(request: FridayRequest) -> StreamingResponse:
-    """
-    FRIDAY Real-Time SSE Token Streaming Gateway.
-    Delivers sub-300ms Time-To-First-Token (TTFT) directly into FRIDAY's conversational UI.
-    Emits server-sent events: data: {"token": "...", "done": false}
-    """
+    """Text-only SSE transport, never a verified operational evidence source."""
     if not request.question.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
     task_id = generate_task_id()
 
-    # Determine domain specialist and best ultra-fast model
-    specialist_id = orchestrator.router.detect_domain_specialist(request.question)
-    agent = orchestrator.registry.get_agent(specialist_id) or orchestrator.registry.get_agent("coder") or orchestrator.registry.get_agent("researcher")
-
-    provider = agent.model_provider if agent else "groq"
-    model = agent.model_name if agent else "openai/gpt-oss-120b"
-    system_instruction = agent.system_instructions if agent else "You are an AI cognitive specialist."
+    def event(payload: dict) -> str:
+        return f"data: {json.dumps(payload)}\n\n"
 
     async def token_event_generator():
-        yield f"data: {json.dumps({'event': 'start', 'task_id': task_id, 'agent': specialist_id, 'provider': provider, 'model': model})}\n\n"
+        # This transport has neither a grounding/retrieval path nor a safe
+        # binding for contextual data. A request requiring either must not
+        # secretly be downgraded to prompt-only generation.
+        if request.require_evidence or request.context_data:
+            yield event({
+                "error": "Verified evidence is unavailable on this stream" if request.require_evidence
+                         else "Contextual inputs are unsupported on this stream",
+                "code": "evidence_unavailable" if request.require_evidence else "context_unsupported",
+                "done": True, "partial": False, "task_id": task_id,
+                "evidence_class": "unavailable", "answer_status": "unavailable",
+            })
+            return
 
-        prov_req = ProviderRequest(
-            messages=[ProviderMessage(role="user", content=request.question)],
-            system_instruction=system_instruction,
-            model=model,
-            temperature=0.3,
-        )
-
-        accumulated_chunks = []
+        emitted = False
+        total_chars = 0
         try:
-            async for chunk in model_gateway.stream(provider=provider, request=prov_req, stage_name="friday_stream"):
-                accumulated_chunks.append(chunk)
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
-
-            # Cache the completed stream answer
-            full_text = "".join(accumulated_chunks)
-            if not request.no_cache and full_text:
-                cached_resp = FridayResponse(
-                    task_id=task_id,
-                    run_id=f"stream_{task_id}",
-                    answer=full_text,
-                    mode_used="stream",
-                    confidence=UNVERIFIED_MODEL_CONFIDENCE,
-                    unresolved_disagreements=[],
-                    key_evidence=[],
-                    agents_used=[specialist_id],
-                    models_used=[model],
-                    latency_seconds=0.001,
-                    total_tokens=len(full_text.split()),
-                    provenance={"stream": True, "cached": False}
-                )
-                perf_cache.set_query(
-                    question=request.question,
-                    mode="auto",
-                    value=cached_resp.model_dump(),
-                    caller_id=request.caller_id,
-                    ttl=180.0,
-                    extra=_context_scope(request.context_data),
-                    namespace=FRIDAY_ASK_NS
-                )
-
-            yield f"data: {json.dumps({'done': True, 'task_id': task_id, 'total_chars': len(full_text)})}\n\n"
+            specialist_id = orchestrator.router.detect_domain_specialist(request.question)
+            agent = (orchestrator.registry.get_agent(specialist_id)
+                     or orchestrator.registry.get_agent("coder")
+                     or orchestrator.registry.get_agent("researcher"))
+            provider = agent.model_provider if agent else "groq"
+            model = agent.model_name if agent else "openai/gpt-oss-120b"
+            system_instruction = (agent.system_instructions if agent else None) or "You are an AI cognitive specialist."
+            # This metadata is configuration/selection, not a serving receipt.
+            yield event({
+                "event": "start", "task_id": task_id, "requested_agent": getattr(agent, "id", specialist_id),
+                "requested_provider": provider, "requested_model": model,
+                "evidence_class": "generated_answer_unverified",
+            })
+            prov_req = ProviderRequest(
+                messages=[ProviderMessage(role="user", content=request.question)],
+                system_instruction=(
+                    system_instruction + "\nNo independent operational evidence is attached. "
+                    "Do not invent current status, balances, records or verified facts."
+                ),
+                model=model,
+                temperature=0.3,
+            )
+            # The gateway yields strings, not attributable finish/usage receipts.
+            # Never write generated stream text to the ask response cache.
+            async with aclosing(model_gateway.stream(
+                provider=provider, request=prov_req, stage_name="friday_stream"
+            )) as stream:
+                async for chunk in stream:
+                    if not isinstance(chunk, str):
+                        raise RuntimeError("Invalid streamed content")
+                    if not chunk or (not emitted and not chunk.strip()):
+                        continue
+                    emitted = True
+                    total_chars += len(chunk)
+                    yield event({
+                        "token": chunk, "done": False,
+                        "evidence_class": "generated_answer_unverified",
+                    })
+            if not emitted:
+                yield event({
+                    "error": "No inference stream available", "code": "empty_stream",
+                    "done": True, "partial": False, "task_id": task_id,
+                    "evidence_class": "unavailable", "answer_status": "unavailable",
+                })
+                return
+            yield event({
+                "done": True, "task_id": task_id, "total_chars": total_chars,
+                "evidence_class": "generated_answer_unverified",
+                "answer_status": "transport_ended",
+            })
         except Exception as err:
             error_code = "provider_timeout" if isinstance(err, ProviderTimeoutError) else "provider_error"
-            yield f"data: {json.dumps({'error': 'The provider could not complete the stream.', 'code': error_code, 'done': True, 'task_id': task_id})}\n\n"
+            yield event({
+                "error": "The provider could not complete the stream.", "code": error_code,
+                "done": True, "task_id": task_id, "partial": emitted,
+                "evidence_class": "generated_answer_unverified" if emitted else "unavailable",
+                "answer_status": "partial" if emitted else "unavailable",
+            })
 
     return StreamingResponse(
         token_event_generator(),
