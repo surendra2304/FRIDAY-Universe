@@ -9,7 +9,7 @@
         "cost": 11.412,
         "funding": -17.458,
         "stopped": 3,
-        "worst_day": 3.4481,
+        "worst_day": 3.5823,
         "drawdown_bound": 4.596
       },
       "stress": {
@@ -20,7 +20,7 @@
         "cost": 22.824,
         "funding": -37.0013,
         "stopped": 3,
-        "worst_day": 3.4699,
+        "worst_day": 3.6047,
         "drawdown_bound": 4.7535
       }
     },
@@ -33,7 +33,7 @@
         "cost": 20.8989,
         "funding": -5.8963,
         "stopped": 11,
-        "worst_day": 1.2186,
+        "worst_day": 1.3737,
         "drawdown_bound": 6.0504
       },
       "stress": {
@@ -44,7 +44,7 @@
         "cost": 41.7977,
         "funding": -17.1018,
         "stopped": 11,
-        "worst_day": 1.2251,
+        "worst_day": 1.3809,
         "drawdown_bound": 6.5822
       }
     },
@@ -57,7 +57,7 @@
         "cost": 12.9432,
         "funding": -14.657,
         "stopped": 11,
-        "worst_day": 4.7502,
+        "worst_day": 4.9539,
         "drawdown_bound": 5.242
       },
       "stress": {
@@ -68,7 +68,7 @@
         "cost": 25.8864,
         "funding": -37.5416,
         "stopped": 11,
-        "worst_day": 4.7864,
+        "worst_day": 4.991,
         "drawdown_bound": 5.3539
       }
     },
@@ -81,7 +81,7 @@
         "cost": 28.3105,
         "funding": -9.1972,
         "stopped": 12,
-        "worst_day": 1.6489,
+        "worst_day": 1.6424,
         "drawdown_bound": 8.1385
       },
       "stress": {
@@ -92,7 +92,7 @@
         "cost": 56.621,
         "funding": -27.4473,
         "stopped": 12,
-        "worst_day": 1.668,
+        "worst_day": 1.6615,
         "drawdown_bound": 8.9427
       }
     }
@@ -107,7 +107,7 @@
         "cost": 15.0371,
         "funding": -22.6005,
         "stopped": 10,
-        "worst_day": 3.9955,
+        "worst_day": 4.1466,
         "drawdown_bound": 7.1765
       },
       "stress": {
@@ -118,7 +118,7 @@
         "cost": 30.0743,
         "funding": -52.6315,
         "stopped": 10,
-        "worst_day": 4.0304,
+        "worst_day": 4.1824,
         "drawdown_bound": 7.5794
       }
     },
@@ -131,7 +131,7 @@
         "cost": 28.2656,
         "funding": -11.969,
         "stopped": 14,
-        "worst_day": 2.357,
+        "worst_day": 2.5475,
         "drawdown_bound": 6.8118
       },
       "stress": {
@@ -142,7 +142,7 @@
         "cost": 56.5312,
         "funding": -38.5978,
         "stopped": 14,
-        "worst_day": 2.3814,
+        "worst_day": 2.5734,
         "drawdown_bound": 7.7381
       }
     },
@@ -155,7 +155,7 @@
         "cost": 14.8584,
         "funding": -19.9674,
         "stopped": 8,
-        "worst_day": 5.8792,
+        "worst_day": 6.0931,
         "drawdown_bound": 9.6397
       },
       "stress": {
@@ -166,7 +166,7 @@
         "cost": 29.7169,
         "funding": -53.9865,
         "stopped": 8,
-        "worst_day": 5.9308,
+        "worst_day": 6.146,
         "drawdown_bound": 9.8771
       }
     },
@@ -179,7 +179,7 @@
         "cost": 31.8769,
         "funding": -17.4836,
         "stopped": 30,
-        "worst_day": 1.801,
+        "worst_day": 1.8174,
         "drawdown_bound": 11.5466
       },
       "stress": {
@@ -190,7 +190,7 @@
         "cost": 63.7537,
         "funding": -53.119,
         "stopped": 30,
-        "worst_day": 1.8204,
+        "worst_day": 1.8347,
         "drawdown_bound": 12.7576
       }
     }
@@ -205,7 +205,7 @@
         "cost": 5.7457,
         "funding": -17.8828,
         "stopped": 0,
-        "worst_day": 3.3694,
+        "worst_day": 3.5008,
         "drawdown_bound": 4.4919
       },
       "stress": {
@@ -216,7 +216,7 @@
         "cost": 11.4914,
         "funding": -36.0487,
         "stopped": 0,
-        "worst_day": 3.386,
+        "worst_day": 3.5176,
         "drawdown_bound": 4.6393
       }
     },
@@ -229,7 +229,7 @@
         "cost": 13.0118,
         "funding": -7.537,
         "stopped": 7,
-        "worst_day": 1.1989,
+        "worst_day": 1.3516,
         "drawdown_bound": 4.0485
       },
       "stress": {
@@ -240,7 +240,7 @@
         "cost": 26.0237,
         "funding": -17.0882,
         "stopped": 7,
-        "worst_day": 1.2037,
+        "worst_day": 1.3569,
         "drawdown_bound": 4.4527
       }
     },
@@ -253,7 +253,7 @@
         "cost": 5.6487,
         "funding": -16.034,
         "stopped": 8,
-        "worst_day": 4.7037,
+        "worst_day": 4.9055,
         "drawdown_bound": 5.1909
       },
       "stress": {
@@ -264,7 +264,7 @@
         "cost": 11.2973,
         "funding": -36.2305,
         "stopped": 8,
-        "worst_day": 4.7307,
+        "worst_day": 4.9331,
         "drawdown_bound": 5.292
       }
     },
@@ -277,7 +277,7 @@
         "cost": 11.9868,
         "funding": -5.3712,
         "stopped": 5,
-        "worst_day": 1.256,
+        "worst_day": 1.1514,
         "drawdown_bound": 4.1152
       },
       "stress": {
@@ -288,7 +288,7 @@
         "cost": 23.9735,
         "funding": -12.388,
         "stopped": 5,
-        "worst_day": 1.2635,
+        "worst_day": 1.1587,
         "drawdown_bound": 4.3127
       }
     }
@@ -303,7 +303,7 @@
         "cost": 5.6663,
         "funding": 0.4247,
         "stopped": 3,
-        "worst_day": 0.6033,
+        "worst_day": 0.4657,
         "drawdown_bound": 2.8092
       },
       "stress": {
@@ -314,7 +314,7 @@
         "cost": 11.3326,
         "funding": -0.9527,
         "stopped": 3,
-        "worst_day": 0.6045,
+        "worst_day": 0.4701,
         "drawdown_bound": 2.9464
       }
     },
@@ -327,7 +327,7 @@
         "cost": 7.887,
         "funding": 1.6407,
         "stopped": 4,
-        "worst_day": 0.6188,
+        "worst_day": 0.5728,
         "drawdown_bound": 2.95
       },
       "stress": {
@@ -338,7 +338,7 @@
         "cost": 15.7741,
         "funding": -0.0136,
         "stopped": 4,
-        "worst_day": 0.6211,
+        "worst_day": 0.5777,
         "drawdown_bound": 3.0772
       }
     },
@@ -351,7 +351,7 @@
         "cost": 7.2945,
         "funding": 1.377,
         "stopped": 3,
-        "worst_day": 0.6304,
+        "worst_day": 0.6038,
         "drawdown_bound": 3.3396
       },
       "stress": {
@@ -362,7 +362,7 @@
         "cost": 14.589,
         "funding": -1.3111,
         "stopped": 3,
-        "worst_day": 0.6321,
+        "worst_day": 0.6054,
         "drawdown_bound": 3.4902
       }
     },
@@ -375,7 +375,7 @@
         "cost": 16.3237,
         "funding": -3.826,
         "stopped": 7,
-        "worst_day": 1.5909,
+        "worst_day": 1.5847,
         "drawdown_bound": 5.3026
       },
       "stress": {
@@ -386,7 +386,7 @@
         "cost": 32.6475,
         "funding": -15.0593,
         "stopped": 7,
-        "worst_day": 1.6025,
+        "worst_day": 1.5962,
         "drawdown_bound": 5.6785
       }
     }
@@ -401,7 +401,7 @@
         "cost": 1.5608,
         "funding": -9.2915,
         "stopped": 6,
-        "worst_day": 2.0242,
+        "worst_day": 2.1089,
         "drawdown_bound": 3.1086
       },
       "stress": {
@@ -412,7 +412,7 @@
         "cost": 3.1216,
         "funding": -18.7512,
         "stopped": 6,
-        "worst_day": 2.0313,
+        "worst_day": 2.1161,
         "drawdown_bound": 3.1782
       }
     },
@@ -425,7 +425,7 @@
         "cost": 2.2452,
         "funding": -5.2466,
         "stopped": 6,
-        "worst_day": 1.3354,
+        "worst_day": 1.3904,
         "drawdown_bound": 2.4675
       },
       "stress": {
@@ -436,7 +436,7 @@
         "cost": 4.4903,
         "funding": -13.3,
         "stopped": 6,
-        "worst_day": 1.3376,
+        "worst_day": 1.3926,
         "drawdown_bound": 2.5607
       }
     },
@@ -449,7 +449,7 @@
         "cost": 1.643,
         "funding": -7.5199,
         "stopped": 5,
-        "worst_day": 3.8265,
+        "worst_day": 3.9849,
         "drawdown_bound": 4.6353
       },
       "stress": {
@@ -460,7 +460,7 @@
         "cost": 3.286,
         "funding": -18.9989,
         "stopped": 5,
-        "worst_day": 3.84,
+        "worst_day": 3.9985,
         "drawdown_bound": 4.7534
       }
     },
@@ -473,7 +473,7 @@
         "cost": 2.2096,
         "funding": -4.5131,
         "stopped": 10,
-        "worst_day": 1.475,
+        "worst_day": 1.5215,
         "drawdown_bound": 3.414
       },
       "stress": {
@@ -484,7 +484,7 @@
         "cost": 4.4191,
         "funding": -11.4171,
         "stopped": 10,
-        "worst_day": 1.478,
+        "worst_day": 1.5245,
         "drawdown_bound": 3.4541
       }
     }
@@ -499,7 +499,7 @@
         "cost": 2.6764,
         "funding": -8.7591,
         "stopped": 8,
-        "worst_day": 2.0418,
+        "worst_day": 2.1273,
         "drawdown_bound": 3.1356
       },
       "stress": {
@@ -510,7 +510,7 @@
         "cost": 5.3529,
         "funding": -19.2443,
         "stopped": 8,
-        "worst_day": 2.0499,
+        "worst_day": 2.1354,
         "drawdown_bound": 3.2073
       }
     },
@@ -523,7 +523,7 @@
         "cost": 3.8572,
         "funding": -3.4862,
         "stopped": 9,
-        "worst_day": 1.3467,
+        "worst_day": 1.4021,
         "drawdown_bound": 2.4881
       },
       "stress": {
@@ -534,7 +534,7 @@
         "cost": 7.7145,
         "funding": -12.58,
         "stopped": 9,
-        "worst_day": 1.3493,
+        "worst_day": 1.4048,
         "drawdown_bound": 2.5829
       }
     },
@@ -547,7 +547,7 @@
         "cost": 3.2865,
         "funding": -6.0627,
         "stopped": 11,
-        "worst_day": 3.8554,
+        "worst_day": 4.015,
         "drawdown_bound": 4.6702
       },
       "stress": {
@@ -558,7 +558,7 @@
         "cost": 6.573,
         "funding": -20.2626,
         "stopped": 11,
-        "worst_day": 3.8724,
+        "worst_day": 4.0322,
         "drawdown_bound": 4.7932
       }
     },
@@ -571,7 +571,7 @@
         "cost": 4.9011,
         "funding": -8.296,
         "stopped": 21,
-        "worst_day": 1.4962,
+        "worst_day": 1.4984,
         "drawdown_bound": 4.9214
       },
       "stress": {
@@ -582,7 +582,7 @@
         "cost": 9.8022,
         "funding": -22.8068,
         "stopped": 21,
-        "worst_day": 1.4987,
+        "worst_day": 1.5027,
         "drawdown_bound": 5.2479
       }
     }
@@ -597,7 +597,7 @@
         "cost": 1.767,
         "funding": -12.2002,
         "stopped": 7,
-        "worst_day": 2.3219,
+        "worst_day": 2.417,
         "drawdown_bound": 3.6063
       },
       "stress": {
@@ -608,7 +608,7 @@
         "cost": 3.5339,
         "funding": -24.6149,
         "stopped": 7,
-        "worst_day": 2.3315,
+        "worst_day": 2.4268,
         "drawdown_bound": 3.6921
       }
     },
@@ -621,7 +621,7 @@
         "cost": 2.0774,
         "funding": -11.9517,
         "stopped": 9,
-        "worst_day": 2.856,
+        "worst_day": 3.0507,
         "drawdown_bound": 4.7293
       },
       "stress": {
@@ -632,7 +632,7 @@
         "cost": 4.1549,
         "funding": -29.8428,
         "stopped": 9,
-        "worst_day": 2.8656,
+        "worst_day": 3.0607,
         "drawdown_bound": 5.0425
       }
     },
@@ -645,7 +645,7 @@
         "cost": 1.6911,
         "funding": -12.139,
         "stopped": 6,
-        "worst_day": 4.5678,
+        "worst_day": 4.7266,
         "drawdown_bound": 7.137
       },
       "stress": {
@@ -656,7 +656,7 @@
         "cost": 3.3823,
         "funding": -29.5139,
         "stopped": 6,
-        "worst_day": 4.5876,
+        "worst_day": 4.7467,
         "drawdown_bound": 7.2852
       }
     },
@@ -669,7 +669,7 @@
         "cost": 2.1918,
         "funding": -10.2552,
         "stopped": 12,
-        "worst_day": 2.1351,
+        "worst_day": 2.198,
         "drawdown_bound": 5.5362
       },
       "stress": {
@@ -680,7 +680,7 @@
         "cost": 4.3836,
         "funding": -22.2344,
         "stopped": 12,
-        "worst_day": 2.1414,
+        "worst_day": 2.2044,
         "drawdown_bound": 5.7727
       }
     }
@@ -695,7 +695,7 @@
         "cost": 2.2193,
         "funding": -16.8884,
         "stopped": 4,
-        "worst_day": 3.1822,
+        "worst_day": 3.305,
         "drawdown_bound": 4.4587
       },
       "stress": {
@@ -706,7 +706,7 @@
         "cost": 4.4385,
         "funding": -34.9102,
         "stopped": 4,
-        "worst_day": 3.1963,
+        "worst_day": 3.3193,
         "drawdown_bound": 4.5978
       }
     },
@@ -719,7 +719,7 @@
         "cost": 3.4492,
         "funding": -3.7055,
         "stopped": 7,
-        "worst_day": 0.9195,
+        "worst_day": 0.9097,
         "drawdown_bound": 4.3086
       },
       "stress": {
@@ -730,7 +730,7 @@
         "cost": 6.8983,
         "funding": -12.593,
         "stopped": 7,
-        "worst_day": 0.9204,
+        "worst_day": 0.9115,
         "drawdown_bound": 4.5013
       }
     },
@@ -743,7 +743,7 @@
         "cost": 2.4265,
         "funding": -13.106,
         "stopped": 6,
-        "worst_day": 4.2314,
+        "worst_day": 4.3784,
         "drawdown_bound": 7.0883
       },
       "stress": {
@@ -754,7 +754,7 @@
         "cost": 4.8529,
         "funding": -34.8048,
         "stopped": 6,
-        "worst_day": 4.2534,
+        "worst_day": 4.4008,
         "drawdown_bound": 7.2421
       }
     },
@@ -767,7 +767,7 @@
         "cost": 4.8235,
         "funding": -3.6645,
         "stopped": 21,
-        "worst_day": 0.8816,
+        "worst_day": 0.8769,
         "drawdown_bound": 6.2767
       },
       "stress": {
@@ -778,7 +778,7 @@
         "cost": 9.647,
         "funding": -10.8356,
         "stopped": 21,
-        "worst_day": 0.903,
+        "worst_day": 0.8982,
         "drawdown_bound": 6.4857
       }
     }

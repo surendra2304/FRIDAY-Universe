@@ -31,13 +31,14 @@ def trade(p, low, high, pay, start, finish, qty, stress):
     """First touch at stop or worse gap. Exit boundary pays funding before sale."""
     entry = p[start]
     stop = entry * (1 - np.sign(qty)*.15)
-    prices, funding, worst, best = [], 0., [], []
+    prices, funding, worst, best, opens = [], 0., [], [], []
     fee = .002 if stress else .001
 
     def value(x):
         return (x-entry)*qty + funding - abs(qty)*(entry+x)*fee
 
     for j in range(start, finish+1):
+        opens.append(value(p[j]) if j > start else 0.)
         if j > start:
             transfer = -qty * pay[j]
             funding += transfer + (min(transfer, 0.) if stress else 0.)
@@ -53,7 +54,7 @@ def trade(p, low, high, pay, start, finish, qty, stress):
             break
     return dict(start=start, end=j, qty=qty, net=prices[-1], funding=funding,
                 cost=abs(qty)*(entry+exit_price)*fee, worst=worst, best=best,
-                path=prices, stopped=bool(hit))
+                path=prices, opens=opens, stopped=bool(hit))
 
 
 def stream(frame, limit, name, stress, year):
@@ -100,6 +101,7 @@ def portfolio(frames, limits, name, stress, year):
     times = next(iter(frames.values())).timestamp
     equity = np.full(len(times), CAPITAL)
     downside, upside = np.zeros(len(times)), np.zeros(len(times))
+    opening_adjustment = np.zeros(len(times))
     ledger, skipped = [], 0
     for s, frame in frames.items():
         if not times.equals(frame.timestamp):
@@ -109,6 +111,7 @@ def portfolio(frames, limits, name, stress, year):
         for r in rows:
             w = slice(r['start'], r['end']+1)
             path = np.array(r.pop("path"))
+            opening_adjustment[w] += r.pop("opens") - path
             downside[w] += r.pop("worst") - path
             upside[w] += r.pop("best") - path
             equity[w] += path
@@ -122,7 +125,7 @@ def portfolio(frames, limits, name, stress, year):
         raise ValueError("bad ledger")
     days = np.arange(0, len(times), 6)
     trough = np.minimum.reduceat(equity + downside, days)
-    opening = np.r_[CAPITAL, equity[days[1:]-1]]
+    opening = (equity + opening_adjustment)[days]
     return dict(net=round(gain-loss, 4), trades=len(ledger), skipped=skipped,
                 pf=round(gain/loss, 4) if loss else None,
                 cost=round(sum(r['cost'] for r in ledger), 4),
@@ -141,6 +144,8 @@ def run(root, phase, choice=None):
         if phase == "earlier" and group != "development":
             continue
         if phase == "earlier":
+            # SOL settled more frequently than the supported 8h grid.
+            symbols = [s for s in symbols if s != "SOLUSDT"]
             frames = {s: load_archive(root, s, HERE/"slow_history.json").reset_index(drop=True)
                       for s in symbols}
         else:
