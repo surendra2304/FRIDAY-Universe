@@ -1,5 +1,6 @@
 """Synthetic PortAudio callbacks must never cross capture or mute ownership."""
 import asyncio
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -175,3 +176,106 @@ def test_device_start_cleanup_is_capture_owned(fake_audio):
     fake_audio.on_start[0] = broken_start
     mic.start(DelayedLoop())
     assert not mic.is_active and fake_audio.streams[-1].closed
+
+
+def test_stop_releases_all_readers_in_retired_capture(fake_audio):
+    async def scenario():
+        mic = audio_io.MicrophoneStream(max_queue_size=1)
+        loop = asyncio.get_running_loop()
+        mic.start(loop)
+        pending = [asyncio.create_task(mic.read_chunk()) for _ in range(3)]
+        try:
+            await asyncio.sleep(0)
+            assert all(not reader.done() for reader in pending)
+            mic.stop()
+            mic.start(loop)
+            assert await asyncio.wait_for(asyncio.gather(*pending), 0.5) == [b""] * 3
+
+            # Terminal wakeups belong to the retired queue, not its successor.
+            fake_audio.streams[-1].emit(b"new capture")
+            assert await asyncio.wait_for(mic.read_chunk(), 0.5) == b"new capture"
+            assert mic.queue_size == 0
+        finally:
+            mic.stop()
+            for reader in pending:
+                reader.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_background_start_failure_releases_all_readers(fake_audio):
+    async def scenario():
+        mic = audio_io.MicrophoneStream()
+        loop = asyncio.get_running_loop()
+        started = threading.Event()
+        fail = threading.Event()
+
+        def broken_start():
+            started.set()
+            if not fail.wait(2):
+                raise RuntimeError("fixture did not release startup")
+            raise RuntimeError("synthetic background device start failed")
+
+        fake_audio.on_start[0] = broken_start
+        startup = asyncio.create_task(asyncio.to_thread(mic.start, loop))
+        pending = []
+        try:
+            assert await asyncio.wait_for(asyncio.to_thread(started.wait, 1), 1.5)
+            assert mic.is_active
+            pending = [asyncio.create_task(mic.read_chunk()) for _ in range(2)]
+            await asyncio.sleep(0)
+            assert all(not reader.done() for reader in pending)
+            fail.set()
+            await asyncio.wait_for(startup, 1)
+            assert not mic.is_active and fake_audio.streams[-1].closed
+            assert await asyncio.wait_for(asyncio.gather(*pending), 0.5) == [b"", b""]
+        finally:
+            fail.set()
+            await startup
+            mic.stop()
+            for reader in pending:
+                reader.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_threaded_and_async_stop_release_old_waiters(fake_audio):
+    async def scenario():
+        mic = audio_io.MicrophoneStream(max_queue_size=1)
+        loop = asyncio.get_running_loop()
+        for stop in (lambda: asyncio.to_thread(mic.stop), mic.stop_async):
+            mic.start(loop)
+            pending = [asyncio.create_task(mic.read_chunk()) for _ in range(2)]
+            try:
+                await asyncio.sleep(0)
+                assert all(not reader.done() for reader in pending)
+                await stop()
+                assert await asyncio.wait_for(asyncio.gather(*pending), 0.5) == [b"", b""]
+            finally:
+                mic.stop()
+                for reader in pending:
+                    reader.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_full_retired_queue_still_releases_every_waiter(fake_audio):
+    async def scenario():
+        mic = audio_io.MicrophoneStream(max_queue_size=1)
+        mic.start(asyncio.get_running_loop())
+        pending = [asyncio.create_task(mic.read_chunk()) for _ in range(3)]
+        try:
+            await asyncio.sleep(0)
+            assert all(not reader.done() for reader in pending)
+            # Wake one getter but retire the generation before it resumes.
+            # A terminal put_nowait cannot fit while this queue is full.
+            mic._safe_enqueue(b"old full queue")
+            assert mic.queue_size == 1
+            mic.stop()
+            assert await asyncio.wait_for(asyncio.gather(*pending), 0.5) == [b""] * 3
+        finally:
+            mic.stop()
+            for reader in pending:
+                reader.cancel()
+
+    asyncio.run(scenario())

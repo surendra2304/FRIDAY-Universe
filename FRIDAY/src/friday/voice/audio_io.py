@@ -179,6 +179,9 @@ class MicrophoneStream:
         self._muted = False
         self._capture_state_lock = threading.Lock()
         self._capture_token: object | None = None
+        # The reader's actual loop may differ from a callback-only loop shim.
+        # A generation's asyncio.Queue has just one owner loop.
+        self._reader_loop: asyncio.AbstractEventLoop | None = None
         self._mute_epoch = 0
         self.muted_dropped_frames = 0
 
@@ -207,6 +210,7 @@ class MicrophoneStream:
             self._loop = capture_loop
             self._capture_token = capture_token
             self._queue = asyncio.Queue(maxsize=self.max_queue_size)
+            self._reader_loop = None
             self._active = True
             self._error = None
 
@@ -257,6 +261,8 @@ class MicrophoneStream:
                 return
             logger.info(f"MicrophoneStream started ({self.sample_rate}Hz, chunk: {self.chunk_duration_ms}ms, block size: {self.block_size})")
         except Exception as e:
+            failed_queue = None
+            reader_loop = None
             with self._capture_state_lock:
                 if self._capture_token is capture_token:
                     self._error = f"Failed to start microphone stream: {e}"
@@ -264,6 +270,9 @@ class MicrophoneStream:
                     self._active = False
                     self._capture_token = None
                     self._stream = None
+                    failed_queue = self._queue
+                    reader_loop = self._reader_loop
+            self._signal_capture_end(failed_queue, reader_loop)
             if stream is not None:
                 _close_stream_safely(stream)
 
@@ -309,19 +318,50 @@ class MicrophoneStream:
                 except Exception:
                     pass
 
+    @staticmethod
+    def _signal_capture_end(
+        capture_queue: asyncio.Queue[bytes] | None,
+        reader_loop: asyncio.AbstractEventLoop | None,
+    ) -> None:
+        """Wake retired readers on their own event loop, without touching a new queue.
+
+        A retired reader hands the terminal marker to the next waiter. If a
+        bounded queue is full, its next reader already has data to wake it;
+        that reader will hand off the marker after recognizing retirement.
+        """
+        if capture_queue is None:
+            return
+
+        def wake() -> None:
+            try:
+                capture_queue.put_nowait(b"")
+            except asyncio.QueueFull:
+                pass
+
+        try:
+            current_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            current_loop = None
+        if reader_loop is None or reader_loop is current_loop:
+            # Without a registered reader the retired queue has no awaiters.
+            wake()
+        else:
+            try:
+                reader_loop.call_soon_threadsafe(wake)
+            except RuntimeError:
+                # A closed reader loop cannot service an asyncio waiter.
+                pass
+
     def stop(self) -> None:
         """Stop microphone capture and safely close the input stream off-loop."""
         with self._capture_state_lock:
             self._active = False
             self._capture_token = None
             capture_queue = self._queue
+            reader_loop = self._reader_loop
             stream = self._stream
             self._stream = None
-        if capture_queue is not None:
-            try:
-                capture_queue.put_nowait(b"")
-            except Exception:
-                pass
+        self._signal_capture_end(capture_queue, reader_loop)
         if stream is not None:
             _close_stream_safely(stream)
         logger.debug("MicrophoneStream stopped")
@@ -332,31 +372,38 @@ class MicrophoneStream:
             self._active = False
             self._capture_token = None
             capture_queue = self._queue
+            reader_loop = self._reader_loop
             stream = self._stream
             self._stream = None
-        if capture_queue is not None:
-            try:
-                capture_queue.put_nowait(b"")
-            except Exception:
-                pass
+        self._signal_capture_end(capture_queue, reader_loop)
         if stream is not None:
             await asyncio.to_thread(_close_stream_safely, stream)
         logger.debug("MicrophoneStream stopped asynchronously")
 
     async def read_chunk(self) -> bytes:
         """Read the next captured chunk from this capture, never a replacement."""
+        reader_loop = asyncio.get_running_loop()
         with self._capture_state_lock:
             capture_queue = self._queue if self._active else None
             capture_token = self._capture_token
+            if capture_queue is not None:
+                if self._reader_loop is None:
+                    self._reader_loop = reader_loop
+                elif self._reader_loop is not reader_loop:
+                    # asyncio.Queue is bound to one loop; a foreign reader
+                    # cannot steal or strand another generation's wakeup.
+                    capture_queue = None
         if capture_queue is None:
             await asyncio.sleep(0.02)
             return b""
         try:
             chunk = await capture_queue.get()
             with self._capture_state_lock:
-                if (not self._active or self._capture_token is not capture_token
-                        or self._queue is not capture_queue or not chunk):
-                    return b""
+                retired = (not self._active or self._capture_token is not capture_token
+                           or self._queue is not capture_queue)
+            if retired:
+                self._signal_capture_end(capture_queue, reader_loop)
+                return b""
             return chunk
         except Exception:
             return b""
