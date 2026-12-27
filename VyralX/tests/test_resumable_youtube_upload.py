@@ -477,6 +477,11 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
         # Case B: The render file changed -> enters 'uncertain' state
         video.write_bytes(b"B" * 5000)
+        # Resume processing only after the scheduler has reclaimed the same approved attempt.
+        with SessionLocal() as db:
+            reclaimed = db.get(PublishJob, job_id)
+            reclaimed.status = "uploading"
+            db.commit()
 
         process_publish_job(job_id)
 
@@ -700,3 +705,84 @@ def test_resumable_upload_stall_limit_exceeded(
     yt.clear_upload_session_checkpoint(90)
 
 
+
+
+@pytest.mark.parametrize("mode", [
+    "unchanged", "same_size_before", "grow_before", "short_before", "missing_before",
+    "mutate_after_snapshot", "unlink_after_snapshot", "mutate_during", "renew_after_first",
+])
+def test_upload_uses_verified_snapshot_not_reopened_render(tmp_path, monkeypatch, mode):
+    """The checkpoint hash must describe the actual bytes sent, including retries."""
+    import hashlib
+
+    video = tmp_path / "render.mp4"
+    original = b"AAAABBBBCCCC"
+    changed = b"XXXXYYYYZZZZ"
+    video.write_bytes(original)
+    effects, sent = [], []
+
+    def checkpoint(*args):
+        if mode == "same_size_before":
+            video.write_bytes(changed)
+        elif mode == "grow_before":
+            video.write_bytes(changed + b"x")
+        elif mode == "short_before":
+            video.write_bytes(b"x")
+        elif mode == "missing_before":
+            video.unlink()
+        return None
+
+    def credentials():
+        effects.append("credentials")
+        if mode == "mutate_after_snapshot":
+            video.write_bytes(changed)
+        elif mode == "unlink_after_snapshot":
+            video.unlink()
+        return object()
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def put(self, uri, data, headers, **kwargs):
+            sent.append(data)
+            effects.append("put")
+            if mode == "renew_after_first" and len(sent) == 1:
+                video.write_bytes(changed)
+                return SimpleNamespace(status_code=404, headers={})
+            end = int(headers["Content-Range"].split("-")[1].split("/")[0])
+            if end + 1 < len(original):
+                if mode == "mutate_during" and len(sent) == 1:
+                    video.write_bytes(changed)
+                return SimpleNamespace(status_code=308, headers={"Range": f"bytes=0-{end}"})
+            return SimpleNamespace(status_code=200, json=lambda: {"id": "video12345"}, headers={})
+
+    def start(*args, **kwargs):
+        effects.append("start")
+        assert kwargs["file_sha256"] == hashlib.sha256(original).hexdigest()
+        return "synthetic-session"
+
+    monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(youtube_upload_enabled=True))
+    monkeypatch.setattr(yt, "youtube_credentials", credentials)
+    monkeypatch.setattr(yt, "AuthorizedSession", lambda _: Session())
+    monkeypatch.setattr(yt, "load_upload_session_checkpoint", checkpoint)
+    monkeypatch.setattr(yt, "upload_session_checkpoint_exists", lambda *_: False)
+    monkeypatch.setattr(yt, "_start_upload_session", start)
+    monkeypatch.setattr(yt, "_write_session_progress", lambda *a, **kw: None)
+    monkeypatch.setattr(yt, "clear_upload_session_checkpoint", lambda *_: None)
+    monkeypatch.setattr(yt, "_record_confirmed_upload", lambda *a: None)
+    monkeypatch.setattr(yt, "UPLOAD_CHUNK_BYTES", 4)
+
+    kwargs = dict(title="Test", description="", tags=[], privacy_status="private",
+                  category_id="22", publish_job_id=1, upload_attempt=1)
+    before_snapshot = mode in ("same_size_before", "grow_before", "short_before", "missing_before")
+    if before_snapshot:
+        with pytest.raises((PermissionError, FileNotFoundError)):
+            yt.upload_video(str(video), **kwargs)
+        assert effects == []
+    else:
+        assert yt.upload_video(str(video), **kwargs) == "video12345"
+        assert b"".join(sent[1:] if mode == "renew_after_first" else sent) == original

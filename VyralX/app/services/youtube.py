@@ -7,11 +7,13 @@ against YouTube before retrying, to avoid duplicate public videos.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import os
 import re
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -514,6 +516,23 @@ def _start_upload_session(
     return session_uri
 
 
+@contextmanager
+def _verified_media_snapshot(path: Path, digest: str, size: int):
+    """Stream a private snapshot and reject source changes before external calls."""
+    with tempfile.TemporaryFile(mode="w+b") as snapshot:
+        check = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                if snapshot.tell() + len(chunk) > size:
+                    raise PermissionError("Render grew after hashing")
+                check.update(chunk)
+                snapshot.write(chunk)
+        if snapshot.tell() != size or not hmac.compare_digest(check.hexdigest(), digest):
+            raise PermissionError("Render changed after hashing")
+        snapshot.seek(0)
+        yield snapshot
+
+
 def upload_video(
     file_path: str,
     *,
@@ -598,8 +617,10 @@ def upload_video(
                     "reconcile before retrying"
                 )
 
-    credentials = youtube_credentials()
-    with AuthorizedSession(credentials) as session:
+    with (
+        _verified_media_snapshot(path, file_sha256, file_size) as media_file,
+        AuthorizedSession(youtube_credentials()) as session,
+    ):
         if session_state is None:
             session_uri = _start_upload_session(
                 session,
@@ -651,113 +672,140 @@ def upload_video(
 
         stalls = 0
         session_renewals = 0
-        with path.open("rb") as media_file:
-            while offset < file_size:
-                media_file.seek(offset)
-                chunk = media_file.read(min(UPLOAD_CHUNK_BYTES, file_size - offset))
-                if not chunk:
-                    raise UploadOutcomeUnknown(
-                        "Local render ended before the saved YouTube upload completed; reconcile before retrying"
-                    )
-                first = offset
-                last = offset + len(chunk) - 1
+        while offset < file_size:
+            media_file.seek(offset)
+            chunk = media_file.read(min(UPLOAD_CHUNK_BYTES, file_size - offset))
+            if not chunk:
+                raise UploadOutcomeUnknown(
+                    "Local render ended before the saved YouTube upload completed; reconcile before retrying"
+                )
+            first = offset
+            last = offset + len(chunk) - 1
+            try:
+                response = session.put(
+                    session_uri,
+                    data=chunk,
+                    headers={
+                        "Content-Length": str(len(chunk)),
+                        "Content-Type": "video/*",
+                        "Content-Range": f"bytes {first}-{last}/{file_size}",
+                    },
+                    timeout=_UPLOAD_HTTP_TIMEOUT,
+                    allow_redirects=False,
+                )
+            except (RequestException, OSError, TimeoutError):
+                # The server may have received all, some or none of this chunk.
                 try:
-                    response = session.put(
-                        session_uri,
-                        data=chunk,
-                        headers={
-                            "Content-Length": str(len(chunk)),
-                            "Content-Type": "video/*",
-                            "Content-Range": f"bytes {first}-{last}/{file_size}",
-                        },
-                        timeout=_UPLOAD_HTTP_TIMEOUT,
-                        allow_redirects=False,
+                    remote_offset, completed_id = _probe_upload_session(
+                        session, session_uri, file_size
                     )
-                except (RequestException, OSError, TimeoutError):
-                    # The server may have received all, some or none of this chunk.
-                    try:
-                        remote_offset, completed_id = _probe_upload_session(
-                            session, session_uri, file_size
-                        )
-                    except _UploadSessionExpired:
-                        remote_offset, completed_id = -1, None
-                    if remote_offset == -1:
-                        if session_renewals >= 1:
-                            raise UploadOutcomeUnknown(
-                                "YouTube upload session expired repeatedly; reconcile before retrying"
-                            ) from None
-                        session_renewals += 1
-                        if publish_job_id is not None:
-                            clear_upload_session_checkpoint(publish_job_id)
-                        session_uri = _start_upload_session(
-                            session,
-                            body,
-                            file_size=file_size,
-                            file_path=path,
-                            file_sha256=file_sha256,
-                            metadata_sha256=metadata_sha256,
-                            publish_job_id=publish_job_id,
-                            upload_attempt=upload_attempt,
-                        )
-                        offset = 0
-                        stalls = 0
-                        continue
-                    if completed_id:
-                        _record_confirmed_upload(publish_job_id, upload_attempt, completed_id)
-                        return completed_id
-                    _write_session_progress(
-                        publish_job_id,
-                        upload_attempt,
-                        session_uri=session_uri,
-                        file_path=path,
-                        file_size=file_size,
-                        file_sha256=file_sha256,
-                        metadata_sha256=metadata_sha256,
-                        confirmed_offset=remote_offset,
-                    )
-                    if remote_offset == offset:
-                        stalls += 1
-                        if stalls > _UPLOAD_STALL_LIMIT:
-                            raise UploadOutcomeUnknown(
-                                "YouTube did not advance the resumable upload after repeated connection "
-                                "failures; reconcile before retrying"
-                            ) from None
-                    else:
-                        offset, stalls = remote_offset, 0
-                    continue
-
-                status = int(getattr(response, "status_code", 0) or 0)
-                if status in (200, 201):
-                    video_id = _video_id_from_response(response)
-                    if not video_id:
+                except _UploadSessionExpired:
+                    remote_offset, completed_id = -1, None
+                if remote_offset == -1:
+                    if session_renewals >= 1:
                         raise UploadOutcomeUnknown(
-                            "YouTube completed an upload response without a usable video ID; "
-                            "reconcile before retrying"
-                        )
-                    _record_confirmed_upload(publish_job_id, upload_attempt, video_id)
-                    return video_id
-                if status == 308:
-                    remote_offset = _resume_offset_from_response(response, file_size)
-                    _write_session_progress(
-                        publish_job_id,
-                        upload_attempt,
-                        session_uri=session_uri,
-                        file_path=path,
+                            "YouTube upload session expired repeatedly; reconcile before retrying"
+                        ) from None
+                    session_renewals += 1
+                    if publish_job_id is not None:
+                        clear_upload_session_checkpoint(publish_job_id)
+                    session_uri = _start_upload_session(
+                        session,
+                        body,
                         file_size=file_size,
+                        file_path=path,
                         file_sha256=file_sha256,
                         metadata_sha256=metadata_sha256,
-                        confirmed_offset=remote_offset,
+                        publish_job_id=publish_job_id,
+                        upload_attempt=upload_attempt,
                     )
-                    if remote_offset == offset:
-                        stalls += 1
-                        if stalls > _UPLOAD_STALL_LIMIT:
-                            raise UploadOutcomeUnknown(
-                                "YouTube repeatedly reported no upload progress; reconcile before retrying"
-                            )
-                    else:
-                        offset, stalls = remote_offset, 0
+                    offset = 0
+                    stalls = 0
                     continue
-                if status == 404:
+                if completed_id:
+                    _record_confirmed_upload(publish_job_id, upload_attempt, completed_id)
+                    return completed_id
+                _write_session_progress(
+                    publish_job_id,
+                    upload_attempt,
+                    session_uri=session_uri,
+                    file_path=path,
+                    file_size=file_size,
+                    file_sha256=file_sha256,
+                    metadata_sha256=metadata_sha256,
+                    confirmed_offset=remote_offset,
+                )
+                if remote_offset == offset:
+                    stalls += 1
+                    if stalls > _UPLOAD_STALL_LIMIT:
+                        raise UploadOutcomeUnknown(
+                            "YouTube did not advance the resumable upload after repeated connection "
+                            "failures; reconcile before retrying"
+                        ) from None
+                else:
+                    offset, stalls = remote_offset, 0
+                continue
+
+            status = int(getattr(response, "status_code", 0) or 0)
+            if status in (200, 201):
+                video_id = _video_id_from_response(response)
+                if not video_id:
+                    raise UploadOutcomeUnknown(
+                        "YouTube completed an upload response without a usable video ID; "
+                        "reconcile before retrying"
+                    )
+                _record_confirmed_upload(publish_job_id, upload_attempt, video_id)
+                return video_id
+            if status == 308:
+                remote_offset = _resume_offset_from_response(response, file_size)
+                _write_session_progress(
+                    publish_job_id,
+                    upload_attempt,
+                    session_uri=session_uri,
+                    file_path=path,
+                    file_size=file_size,
+                    file_sha256=file_sha256,
+                    metadata_sha256=metadata_sha256,
+                    confirmed_offset=remote_offset,
+                )
+                if remote_offset == offset:
+                    stalls += 1
+                    if stalls > _UPLOAD_STALL_LIMIT:
+                        raise UploadOutcomeUnknown(
+                            "YouTube repeatedly reported no upload progress; reconcile before retrying"
+                        )
+                else:
+                    offset, stalls = remote_offset, 0
+                continue
+            if status == 404:
+                if session_renewals >= 1:
+                    raise UploadOutcomeUnknown(
+                        "YouTube upload session expired repeatedly; reconcile before retrying"
+                    )
+                session_renewals += 1
+                if publish_job_id is not None:
+                    clear_upload_session_checkpoint(publish_job_id)
+                session_uri = _start_upload_session(
+                    session,
+                    body,
+                    file_size=file_size,
+                    file_path=path,
+                    file_sha256=file_sha256,
+                    metadata_sha256=metadata_sha256,
+                    publish_job_id=publish_job_id,
+                    upload_attempt=upload_attempt,
+                )
+                offset = 0
+                stalls = 0
+                continue
+            if 300 <= status < 400 or 500 <= status <= 599:
+                try:
+                    remote_offset, completed_id = _probe_upload_session(
+                        session, session_uri, file_size
+                    )
+                except _UploadSessionExpired:
+                    remote_offset, completed_id = -1, None
+                if remote_offset == -1:
                     if session_renewals >= 1:
                         raise UploadOutcomeUnknown(
                             "YouTube upload session expired repeatedly; reconcile before retrying"
@@ -776,61 +824,33 @@ def upload_video(
                         upload_attempt=upload_attempt,
                     )
                     offset = 0
-                    stalls = 0
                     continue
-                if 300 <= status < 400 or 500 <= status <= 599:
-                    try:
-                        remote_offset, completed_id = _probe_upload_session(
-                            session, session_uri, file_size
+                if completed_id:
+                    _record_confirmed_upload(publish_job_id, upload_attempt, completed_id)
+                    return completed_id
+                _write_session_progress(
+                    publish_job_id,
+                    upload_attempt,
+                    session_uri=session_uri,
+                    file_path=path,
+                    file_size=file_size,
+                    file_sha256=file_sha256,
+                    metadata_sha256=metadata_sha256,
+                    confirmed_offset=remote_offset,
+                )
+                if remote_offset == offset:
+                    stalls += 1
+                    if stalls > _UPLOAD_STALL_LIMIT:
+                        raise UploadOutcomeUnknown(
+                            "YouTube returned unexpected redirects/server errors without upload progress; reconcile before retrying"
                         )
-                    except _UploadSessionExpired:
-                        remote_offset, completed_id = -1, None
-                    if remote_offset == -1:
-                        if session_renewals >= 1:
-                            raise UploadOutcomeUnknown(
-                                "YouTube upload session expired repeatedly; reconcile before retrying"
-                            )
-                        session_renewals += 1
-                        if publish_job_id is not None:
-                            clear_upload_session_checkpoint(publish_job_id)
-                        session_uri = _start_upload_session(
-                            session,
-                            body,
-                            file_size=file_size,
-                            file_path=path,
-                            file_sha256=file_sha256,
-                            metadata_sha256=metadata_sha256,
-                            publish_job_id=publish_job_id,
-                            upload_attempt=upload_attempt,
-                        )
-                        offset = 0
-                        continue
-                    if completed_id:
-                        _record_confirmed_upload(publish_job_id, upload_attempt, completed_id)
-                        return completed_id
-                    _write_session_progress(
-                        publish_job_id,
-                        upload_attempt,
-                        session_uri=session_uri,
-                        file_path=path,
-                        file_size=file_size,
-                        file_sha256=file_sha256,
-                        metadata_sha256=metadata_sha256,
-                        confirmed_offset=remote_offset,
-                    )
-                    if remote_offset == offset:
-                        stalls += 1
-                        if stalls > _UPLOAD_STALL_LIMIT:
-                            raise UploadOutcomeUnknown(
-                                "YouTube returned unexpected redirects/server errors without upload progress; reconcile before retrying"
-                            )
-                    else:
-                        offset, stalls = remote_offset, 0
-                    continue
+                else:
+                    offset, stalls = remote_offset, 0
+                continue
 
-                if publish_job_id is not None:
-                    clear_upload_session_checkpoint(publish_job_id)
-                raise RuntimeError(f"YouTube rejected the resumable upload (HTTP {status})")
+            if publish_job_id is not None:
+                clear_upload_session_checkpoint(publish_job_id)
+            raise RuntimeError(f"YouTube rejected the resumable upload (HTTP {status})")
 
         # A 308 after every byte was sent is unusual; ask the server for the final result.
         try:

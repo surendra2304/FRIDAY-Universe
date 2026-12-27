@@ -27,6 +27,7 @@ Failure cases handled here, not silently:
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -83,30 +84,38 @@ def clip_subtitles(
     start: float,
     end: float,
 ) -> list[dict[str, Any]]:
-    """Slice timed words into SRT cues for one clip window.
+    """Slice timed words into clip-relative SRT cues, clipped to the window.
 
-    Words are grouped into short cues (at most 4 words each) inside
-    [start, end]. An empty window returns no cues, honestly.
+    FFmpeg seeks the source before filtering subtitles, so its output starts
+    at zero rather than the original transcript's absolute timestamp.
     """
-    words = [w for w in timed_words if start <= float(w["start"]) < end]
-    if not words:
-        return []
+    if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+        raise LivePathError("invalid clip subtitle window")
+    words: list[dict[str, Any]] = []
+    for word in timed_words:
+        try:
+            first, last = float(word["start"]), float(word["end"])
+            text = word["word"]
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise LivePathError("invalid transcript word timing") from exc
+        if not (math.isfinite(first) and math.isfinite(last) and 0 <= first < last):
+            raise LivePathError("invalid transcript word timing")
+        if not isinstance(text, str) or not text.strip():
+            raise LivePathError("invalid transcript word text")
+        if last <= start or first >= end:
+            continue
+        words.append({
+            "start": max(first, start) - start,
+            "end": min(last, end) - start,
+            "word": text,
+        })
     cues: list[dict[str, Any]] = []
-    chunk: list[dict[str, Any]] = []
-    for word in words:
-        chunk.append(word)
-        if len(chunk) >= 4:
-            cues.append({
-                "start_seconds": float(chunk[0]["start"]),
-                "end_seconds": float(chunk[-1]["end"]),
-                "text": " ".join(str(w["word"]) for w in chunk),
-            })
-            chunk = []
-    if chunk:
+    for index in range(0, len(words), 4):
+        chunk = words[index:index + 4]
         cues.append({
-            "start_seconds": float(chunk[0]["start"]),
-            "end_seconds": float(chunk[-1]["end"]),
-            "text": " ".join(str(w["word"]) for w in chunk),
+            "start_seconds": chunk[0]["start"],
+            "end_seconds": chunk[-1]["end"],
+            "text": " ".join(w["word"] for w in chunk),
         })
     return cues
 
