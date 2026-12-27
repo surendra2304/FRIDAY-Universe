@@ -113,6 +113,26 @@ def classify_license(
     name = str(license_name or "").casefold()
     url = str(license_url or "").casefold()
     text = f"{name} {url}"
+    # Restrictive metadata takes precedence over platform and permissive labels.
+    # Evaluate both fields: a permissive URL must not hide a restrictive name,
+    # and vice versa.
+    variants = re.findall(r"licenses/(by(?:-[a-z]+)*)/", url) + re.findall(
+        r"\bcc[\s-]+(by(?:-[a-z]+)*)\b", name
+    )
+    if any("nc" in variant.split("-") for variant in variants) or re.search(
+        r"\bnon[\s-]*commercial\b", name
+    ):
+        return (
+            "cc_noncommercial", False,
+            "NonCommercial licence forbids use on a monetised channel",
+        )
+    if any("nd" in variant.split("-") for variant in variants) or re.search(
+        r"\bno[\s-]*derivatives?\b", name
+    ):
+        return (
+            "cc_noderivatives", False,
+            "NoDerivatives licence forbids remixes (derivative works)",
+        )
     if platform == "owner_upload":
         return "owner", True, "the channel owner's own upload"
     if (
@@ -226,6 +246,11 @@ class ProvenanceRecord:
             raise ValueError(
                 f"provenance incomplete for {self.source_page_url!r}: missing {missing}"
             )
+        _, metadata_allowed, metadata_reason = classify_license(
+            self.license_name, self.license_url, self.platform
+        )
+        if not metadata_allowed:
+            raise ValueError(f"source licence metadata is not reusable: {metadata_reason}")
         if not self.allowed or self.license_class not in ALLOWED_LICENSE_CLASSES:
             raise ValueError(
                 f"source is not a reuse candidate: {self.decision_reason}"
@@ -401,11 +426,13 @@ def _archive_search(query: str, limit: int) -> list[ProvenanceRecord]:
         if not file_name:
             continue
         license_class, _, _ = classify_license("", hit["license_url"], "internet_archive")
-        license_name = (
-            "Creative Commons / public domain (see licence URL)"
-            if license_class != "unknown"
-            else ""
-        )
+        license_name = {
+            "public_domain": "Public Domain / CC0",
+            "cc_by": "CC BY",
+            "cc_by_sa": "CC BY-SA",
+            "cc_noncommercial": "CC BY-NC",
+            "cc_noderivatives": "CC BY-ND",
+        }.get(license_class, "")
         records.append(
             _make_record(
                 platform="internet_archive",
