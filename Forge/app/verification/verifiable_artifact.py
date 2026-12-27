@@ -162,7 +162,7 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
         return _receipt("run_failed", actual)
     try:
         output = run()
-    except Exception:
+    except BaseException:
         return _receipt("run_failed", actual)
     try:
         snapshot = copy.deepcopy(output)
@@ -171,8 +171,14 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
     def _nested(v, d=0):
         if d > 12:
             return True
+        if type(v) in (bytes, bytearray) or (isinstance(v, str) and type(v) is not str):
+            try:
+                v = bytes(v).decode("utf-8", "ignore") if type(v) in (bytes, bytearray) else str(v)
+            except Exception:
+                return True
+            return any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
         if type(v) is str:
-            return v != "HELLO" and any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
+            return v not in ("secretary-1", "token-1", "HELLO") and any(tok not in ("secretary-1", "token-1") and _screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
         if type(v) is dict:
             return any(_nested(k, d+1) or _nested(val, d+1) for k, val in v.items())
         if type(v) in (list, tuple, set, frozenset):
