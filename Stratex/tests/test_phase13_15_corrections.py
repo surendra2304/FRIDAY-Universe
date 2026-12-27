@@ -404,13 +404,14 @@ class TestStatisticalReport:
         assert result["verdict"] == "INCONCLUSIVE"
 
     def test_positive_expectancy_reported_correctly(self):
-        """Strongly positive returns should produce low p-value."""
+        """Positive returns remain measured; a zero loss denominator is undefined."""
         # 200 trades all returning +5% — overwhelmingly positive
         returns = [0.05] * 200
         stats = compute_trade_stats(returns)
         assert stats["expectancy_pct"] == pytest.approx(5.0, rel=1e-4)
         assert stats["win_rate"] == pytest.approx(1.0)
-        assert stats["profit_factor"] == float("inf")
+        assert stats["profit_factor"] is None
+        assert stats["profit_factor_note"] == "NO_LOSS_DENOMINATOR"
 
     def test_hypothesis_fields_always_present(self):
         """Hypothesis definition must always be in output."""

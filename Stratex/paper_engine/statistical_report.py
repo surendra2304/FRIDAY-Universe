@@ -31,69 +31,95 @@ MIN_TRADES_FOR_INFERENCE = 30
 MIN_TRADES_FOR_SHARPE = 50
 
 
+def _finite_rounded(value, ndigits: int) -> float | None:
+    """Represent unmeasurable/overflowed metrics as JSON null, never NaN/Infinity."""
+    observed = _finite_observation(value)
+    return round(observed, ndigits) if observed is not None else None
+
+
 def compute_trade_stats(trade_returns: list[float]) -> dict:
-    """
-    Compute descriptive statistics for a list of per-trade returns (as fractions).
-    Returns all metrics; marks unreliable ones with INSUFFICIENT_SAMPLE.
-    """
-    n = len(trade_returns)
+    """Describe finite observations; mark undefined or overflowed metrics explicitly."""
+    values = _observed_values(trade_returns)
+    if values is None:
+        return {"error": "INVALID_TRADE_RETURN_EVIDENCE", "sample_size": 0}
+    n = len(values)
     if n == 0:
         return {"error": "NO_TRADES", "sample_size": 0}
 
-    arr = np.array(trade_returns)
+    arr = np.array(values, dtype=float)
     wins = arr[arr > 0]
     losses = arr[arr < 0]
+    win_rate = len(wins) / n
 
-    win_rate = len(wins) / n if n > 0 else 0.0
-    gross_profit = float(wins.sum()) if len(wins) > 0 else 0.0
-    gross_loss = float(abs(losses.sum())) if len(losses) > 0 else 0.0
-    profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else float("inf")
-    expectancy = float(arr.mean())
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore", under="ignore"):
+        gross_profit = float(wins.sum()) if len(wins) else 0.0
+        gross_loss = float(abs(losses.sum())) if len(losses) else 0.0
+        mean = float(arr.mean())
+        std = float(arr.std(ddof=1)) if n > 1 else 0.0
 
-    sharpe = None
-    sharpe_note = "INSUFFICIENT_SAMPLE"
-    sortino = None
-    sortino_note = "INSUFFICIENT_SAMPLE"
+        # With no observed loss denominator, PF is undefined, not measured infinity.
+        profit_factor = None
+        if not len(losses) or gross_loss == 0:
+            profit_factor_note = "NO_LOSS_DENOMINATOR"
+        elif not math.isfinite(gross_profit) or not math.isfinite(gross_loss):
+            profit_factor_note = "NONFINITE_DERIVATION"
+        else:
+            profit_factor = _finite_observation(gross_profit / gross_loss)
+            profit_factor_note = "OK" if profit_factor is not None else "NONFINITE_DERIVATION"
 
-    if n >= MIN_TRADES_FOR_SHARPE:
-        std = float(arr.std(ddof=1))
-        sharpe = float(arr.mean() / std) if std > 0 else 0.0
-        sharpe_note = "OK"
-        downside = arr[arr < 0]
-        down_std = float(downside.std(ddof=1)) if len(downside) > 1 else 0.0
-        sortino = float(arr.mean() / down_std) if down_std > 0 else 0.0
-        sortino_note = "OK"
+        sharpe = None
+        sharpe_note = "INSUFFICIENT_SAMPLE"
+        sortino = None
+        sortino_note = "INSUFFICIENT_SAMPLE"
+
+        if n >= MIN_TRADES_FOR_SHARPE:
+            if not math.isfinite(mean) or not math.isfinite(std):
+                sharpe_note = "NONFINITE_DERIVATION"
+            elif std <= 0 or bool(np.all(arr == arr[0])):
+                sharpe_note = "DEGENERATE_VARIANCE"
+            else:
+                sharpe = _finite_observation(mean / std)
+                sharpe_note = "OK" if sharpe is not None else "NONFINITE_DERIVATION"
+
+            if len(losses) <= 1 or bool(np.all(losses == losses[0])):
+                sortino_note = "NO_DOWNSIDE_DISPERSION"
+            else:
+                down_std = float(losses.std(ddof=1))
+                if not math.isfinite(mean) or not math.isfinite(down_std):
+                    sortino_note = "NONFINITE_DERIVATION"
+                elif down_std <= 0:
+                    sortino_note = "NO_DOWNSIDE_DISPERSION"
+                else:
+                    sortino = _finite_observation(mean / down_std)
+                    sortino_note = "OK" if sortino is not None else "NONFINITE_DERIVATION"
 
     return {
         "sample_size": n,
         "win_rate": round(win_rate, 4),
-        "gross_profit_pct": round(gross_profit * 100, 4),
-        "gross_loss_pct": round(gross_loss * 100, 4),
-        "profit_factor": round(profit_factor, 4),
-        "expectancy_pct": round(expectancy * 100, 6),
-        "mean_return_pct": round(float(arr.mean()) * 100, 6),
-        "std_return_pct": round(float(arr.std(ddof=1)) * 100, 6) if n > 1 else 0.0,
-        "min_return_pct": round(float(arr.min()) * 100, 4),
-        "max_return_pct": round(float(arr.max()) * 100, 4),
-        "sharpe": round(sharpe, 4) if sharpe is not None else None,
+        "gross_profit_pct": _finite_rounded(gross_profit * 100, 4),
+        "gross_loss_pct": _finite_rounded(gross_loss * 100, 4),
+        "profit_factor": _finite_rounded(profit_factor, 4),
+        "profit_factor_note": profit_factor_note,
+        "expectancy_pct": _finite_rounded(mean * 100, 6),
+        "mean_return_pct": _finite_rounded(mean * 100, 6),
+        "std_return_pct": _finite_rounded(std * 100, 6),
+        "min_return_pct": _finite_rounded(float(arr.min()) * 100, 4),
+        "max_return_pct": _finite_rounded(float(arr.max()) * 100, 4),
+        "sharpe": _finite_rounded(sharpe, 4),
         "sharpe_note": sharpe_note,
-        "sortino": round(sortino, 4) if sortino is not None else None,
+        "sortino": _finite_rounded(sortino, 4),
         "sortino_note": sortino_note,
     }
 
 
 def t_test_positive_expectancy(trade_returns: list[float]) -> dict:
-    """
-    One-sample t-test: H0 = mean return <= 0, H1 = mean return > 0.
+    """Test H0: mean return <= 0 against H1: mean return > 0.
 
-    Hypothesis
-    ----------
-    H0: E[r] <= 0  (strategy has non-positive expectancy after all costs)
-    H1: E[r] > 0   (strategy has strictly positive expectancy after all costs)
-    Test: one-sample, one-tailed t-test (scipy.stats.ttest_1samp)
-    Observation unit: per-trade net return (after all fees, slippage, spread)
+    A zero/degenerate variance or nonfinite derived statistic cannot certify
+    significance. The observation unit is per-trade net return after costs.
     """
-    n = len(trade_returns)
+    values = _observed_values(trade_returns)
+    n = len(values) if values is not None else 0
     result = {
         "hypothesis_h0": "mean_return <= 0",
         "hypothesis_h1": "mean_return > 0",
@@ -103,50 +129,70 @@ def t_test_positive_expectancy(trade_returns: list[float]) -> dict:
         "min_sample_required": MIN_TRADES_FOR_INFERENCE,
     }
 
-    if n < MIN_TRADES_FOR_INFERENCE:
-        result.update({
+    def inconclusive(reason: str) -> dict:
+        return {
+            **result,
             "verdict": "INCONCLUSIVE",
-            "reason": f"Insufficient sample size: {n} < {MIN_TRADES_FOR_INFERENCE}",
+            "reason": reason,
             "p_value": None,
+            "p_value_one_tailed": None,
+            "mean_return": None,
             "t_stat": None,
             "ci_95": None,
-        })
-        return result
+            "ci_95_low": None,
+            "ci_95_high": None,
+        }
 
-    try:
-        from scipy import stats
-        arr = np.array(trade_returns)
-        t_stat, p_two_tailed = stats.ttest_1samp(arr, 0.0)
-        # One-tailed p-value for H1: mean > 0
-        p_one_tailed = p_two_tailed / 2.0 if t_stat > 0 else 1.0
+    if values is None:
+        return inconclusive("INVALID_TRADE_RETURN_EVIDENCE")
+    if n < MIN_TRADES_FOR_INFERENCE:
+        return inconclusive(f"Insufficient sample size: {n} < {MIN_TRADES_FOR_INFERENCE}")
 
-        # 95% CI via t-distribution
-        se = float(arr.std(ddof=1)) / math.sqrt(n)
-        t_crit = stats.t.ppf(0.975, df=n - 1)
+    arr = np.array(values, dtype=float)
+    if bool(np.all(arr == arr[0])):
+        return inconclusive("DEGENERATE_VARIANCE")
+
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore", under="ignore"):
         mean = float(arr.mean())
-        ci_low = mean - t_crit * se
-        ci_high = mean + t_crit * se
+        std = float(arr.std(ddof=1))
+        if not math.isfinite(mean) or not math.isfinite(std):
+            return inconclusive("NONFINITE_DERIVATION")
+        if std <= 0:
+            return inconclusive("DEGENERATE_VARIANCE")
+        se = std / math.sqrt(n)
+        if se <= 0 or not math.isfinite(se):
+            return inconclusive("DEGENERATE_VARIANCE")
 
-        result.update({
-            "mean_return": round(mean, 8),
-            "t_stat": round(float(t_stat), 6),
-            "p_value_one_tailed": round(float(p_one_tailed), 6),
-            "ci_95_low": round(ci_low, 8),
-            "ci_95_high": round(ci_high, 8),
-            "verdict": "PASS" if p_one_tailed < 0.05 else "INCONCLUSIVE",
-            "note": (
-                "PASS means p < 0.05 for H1: mean > 0. "
-                "This does NOT guarantee future profitability."
-            ),
-        })
-    except ImportError:
-        result.update({
-            "verdict": "INCONCLUSIVE",
-            "reason": "scipy not available — install scipy for statistical testing",
-            "p_value": None,
-        })
+        try:
+            from scipy import stats
+        except ImportError:
+            return inconclusive("scipy not available — install scipy for statistical testing")
 
-    return result
+        t_stat, p_two_tailed = stats.ttest_1samp(arr, 0.0)
+        t_stat = _finite_observation(t_stat)
+        p_two_tailed = _finite_observation(p_two_tailed)
+        t_crit = _finite_observation(stats.t.ppf(0.975, df=n - 1))
+        if t_stat is None or p_two_tailed is None or not 0 <= p_two_tailed <= 1 or t_crit is None:
+            return inconclusive("NONFINITE_DERIVATION")
+        p_one_tailed = p_two_tailed / 2.0 if t_stat > 0 else 1.0
+        ci_low = _finite_observation(mean - t_crit * se)
+        ci_high = _finite_observation(mean + t_crit * se)
+        if ci_low is None or ci_high is None:
+            return inconclusive("NONFINITE_DERIVATION")
+
+    return {
+        **result,
+        "mean_return": round(mean, 8),
+        "t_stat": round(t_stat, 6),
+        "p_value_one_tailed": round(p_one_tailed, 6),
+        "ci_95_low": round(ci_low, 8),
+        "ci_95_high": round(ci_high, 8),
+        "verdict": "PASS" if p_one_tailed < 0.05 else "INCONCLUSIVE",
+        "note": (
+            "PASS means p < 0.05 for H1: mean > 0. "
+            "This does NOT guarantee future profitability."
+        ),
+    }
 
 
 def compute_max_drawdown(equity_curve: list[float]) -> float:
@@ -352,12 +398,12 @@ def evaluate_against_acceptance_criteria(
     else:
         criteria["expectancy"] = {
             "required": "> 0%",
-            "actual": f"{exp:.4f}%" if exp is not None else "N/A",
-            "verdict": "PASS" if exp is not None and exp > 0 else "FAIL",
+            "actual": f"{exp:.4f}%" if exp is not None else None,
+            "verdict": "INCONCLUSIVE" if exp is None else ("PASS" if exp > 0 else "FAIL"),
         }
 
     # 3. Profit factor
-    pf = stats_result.get("profit_factor", 0.0)
+    pf = stats_result.get("profit_factor")
     if n < MIN_TRADES_FOR_INFERENCE:
         criteria["profit_factor"] = {
             "verdict": "INCONCLUSIVE",
@@ -366,8 +412,9 @@ def evaluate_against_acceptance_criteria(
     else:
         criteria["profit_factor"] = {
             "required": f">= {config.required_profit_factor}",
-            "actual": f"{pf:.4f}",
-            "verdict": "PASS" if pf >= config.required_profit_factor else "FAIL",
+            "actual": f"{pf:.4f}" if pf is not None else None,
+            "verdict": "INCONCLUSIVE" if pf is None else ("PASS" if pf >= config.required_profit_factor else "FAIL"),
+            "reason": stats_result.get("profit_factor_note"),
         }
 
     # 4. Max drawdown
@@ -391,6 +438,7 @@ def evaluate_against_acceptance_criteria(
         "p_value": significance.get("p_value_one_tailed"),
         "sample_size": n,
         "verdict": significance.get("verdict", "INCONCLUSIVE"),
+        "reason": significance.get("reason"),
         "note": (
             "p < 0.05 means we reject H0 (non-positive expectancy) at the 5% level. "
             "This is a necessary but NOT sufficient condition for deployment."

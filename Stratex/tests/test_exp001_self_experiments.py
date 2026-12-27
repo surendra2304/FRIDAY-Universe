@@ -903,3 +903,66 @@ class TestPaperReportInputEvidence(TestCase):
         self.assertEqual(adverse["overall_verdict"], "FAIL")
         self.assertEqual(adverse["criteria"]["max_drawdown"]["verdict"], "FAIL")
         self.assertEqual(adverse["criteria"]["beats_random"]["verdict"], "INCONCLUSIVE")
+
+
+class TestPaperReportDerivedEvidence(TestCase):
+    """Independent reviewer residuals: undefined/overflowed derived metrics."""
+
+    def _report(self, returns, equity=None):
+        config = SimpleNamespace(
+            planned_duration_days=30, min_required_trades=30,
+            required_profit_factor=1.1, max_acceptable_drawdown_pct=0.20,
+        )
+        result = evaluate_against_acceptance_criteria(
+            config, returns, [100.0, 110.0] if equity is None else equity,
+            {"fraction_beating_strategy": 0.1}, elapsed_days=31,
+        )
+        import json
+        # The actual report contract, including nested statistics, must be JSON-safe.
+        json.dumps(result, allow_nan=False)
+        return result
+
+    def test_constant_returns_and_no_loss_denominator_are_inconclusive(self):
+        from paper_engine.statistical_report import compute_trade_stats, t_test_positive_expectancy
+        import json
+        status = self._report([0.02] * 50)
+        self.assertEqual(status["overall_verdict"], "INCONCLUSIVE")
+        self.assertIsNone(status["statistics"]["profit_factor"])
+        self.assertEqual(status["statistics"]["profit_factor_note"], "NO_LOSS_DENOMINATOR")
+        self.assertEqual(status["criteria"]["profit_factor"]["verdict"], "INCONCLUSIVE")
+        self.assertEqual(status["significance_test"]["reason"], "DEGENERATE_VARIANCE")
+        self.assertIsNone(status["significance_test"]["t_stat"])
+        self.assertIsNone(status["significance_test"]["p_value_one_tailed"])
+        self.assertEqual(status["criteria"]["statistical_significance"]["verdict"], "INCONCLUSIVE")
+        # Nonconstant gains still have no measured loss denominator.
+        variable = self._report([0.02, 0.03] * 25)
+        self.assertEqual(variable["criteria"]["profit_factor"]["verdict"], "INCONCLUSIVE")
+        self.assertEqual(variable["overall_verdict"], "INCONCLUSIVE")
+        json.dumps(compute_trade_stats([0.02] * 50), allow_nan=False)
+        json.dumps(t_test_positive_expectancy([0.02] * 50), allow_nan=False)
+
+    def test_extreme_finite_vectors_do_not_emit_nonfinite_statistics(self):
+        for returns in ([1e308, -1e308] * 25, [1e308] * 49 + [-1e308]):
+            with self.subTest(first=returns[0], last=returns[-1]):
+                status = self._report(returns)
+                self.assertNotEqual(status["overall_verdict"], "PASS")
+                self.assertIsNone(status["statistics"]["profit_factor"])
+                self.assertEqual(status["statistics"]["profit_factor_note"], "NONFINITE_DERIVATION")
+                self.assertIsNone(status["statistics"]["std_return_pct"])
+                self.assertEqual(status["significance_test"]["verdict"], "INCONCLUSIVE")
+                self.assertIsNone(status["significance_test"]["t_stat"])
+
+    def test_finite_controls_and_adverse_failures_remain_visible(self):
+        returns = [0.02 if i % 5 else -0.005 for i in range(50)]
+        healthy = self._report(returns)
+        self.assertEqual(healthy["statistics"]["profit_factor_note"], "OK")
+        self.assertAlmostEqual(healthy["statistics"]["profit_factor"], 16.0)
+        self.assertAlmostEqual(healthy["statistics"]["expectancy_pct"], 1.5)
+        self.assertIn(healthy["overall_verdict"], ("PASS", "INCONCLUSIVE"))
+        adverse = self._report([0.02] * 50, equity=[100.0, 60.0])
+        self.assertEqual(adverse["overall_verdict"], "FAIL")
+        self.assertEqual(adverse["criteria"]["max_drawdown"]["verdict"], "FAIL")
+        losses = self._report([-0.02] * 50)
+        self.assertEqual(losses["overall_verdict"], "FAIL")
+        self.assertEqual(losses["statistics"]["profit_factor"], 0.0)
+        self.assertEqual(losses["criteria"]["expectancy"]["verdict"], "FAIL")
