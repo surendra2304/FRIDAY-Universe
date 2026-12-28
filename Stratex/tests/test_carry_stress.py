@@ -867,3 +867,33 @@ def test_funding_panel_only_collapses_identical_avax_row():
     frame.loc[1, "close"] = 8.
     with pytest.raises(ValueError):
         clean_spot(frame, "AVAXUSDT")
+
+
+def test_union_replication_matches_frozen_module():
+    import strategy_bollinger_donchian_union as frozen
+    from union_lab import masks
+    import numpy as np
+    c = np.full(265, 100.)
+    c[-1] = 110.
+    df = pd.DataFrame(dict(open=c, high=c+1, low=c-1, close=c),
+                      index=pd.date_range("2024-01-01", periods=len(c), tz="UTC"))
+    a = frozen.get_signal(df)
+    r = masks(df, "union").iloc[-1]
+    assert a.side == "BUY" and a.bracket_member == "donchian"
+    assert r.side == 1 and r.sl == pytest.approx(a.sl) and r.tp == pytest.approx(a.tp)
+    assert not masks(df.iloc[:260], "union").side.any()
+
+
+def test_union_closes_ambiguity_at_stop_and_gaps_worse():
+    from union_lab import bracket
+    assert bracket(1, 100, 80, 140, 95, 120) == (95, "stop")
+    assert bracket(-1, 120, 90, 130, 105, 80) == (120, "stop")
+    assert bracket(-1, 81, 79, 85, 105, 80) == (80, "target")
+
+
+def test_union_never_retroactively_opens_after_crossing_stop():
+    from union_lab import in_range
+    assert not in_range(1, 95., 98., 110.)
+    assert not in_range(-1, 101., 100., 95.)
+    assert not in_range(-1, 100., 110., -1.)
+    assert in_range(1, 100., 99., 103.)
