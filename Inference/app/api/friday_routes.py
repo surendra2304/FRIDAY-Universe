@@ -3,6 +3,7 @@
 import hashlib
 import json
 import time
+import unicodedata
 import uuid
 from contextlib import aclosing
 from typing import Any
@@ -68,6 +69,22 @@ def _as_friday_response(cached: Any) -> "FridayResponse | None":
     except (ValidationError, TypeError, ValueError):
         logger.warning("friday cache held a value of an unexpected shape; treating it as a miss")
         return None
+
+
+_STREAM_MAX_CHARS = 200_000
+_STREAM_DEADLINE_S = 120.0
+
+def _screen_requested(value):
+    """Screen requested metadata before echoing it in stream start event."""
+    if not isinstance(value, str):
+        return "unknown"
+    cleaned = scrub_credentials(value)
+    cleaned = "".join(ch for ch in cleaned if unicodedata.category(ch) not in ("Cc","Cf"))
+    return cleaned[:200] or "unknown"
+
+def _is_blank_chunk(chunk):
+    """Blank if only whitespace/combining marks."""
+    return all(ch.isspace() or unicodedata.combining(ch) or unicodedata.category(ch) in ("Mn","Me","Cf") for ch in chunk)
 
 friday_router = APIRouter(
     prefix="/v1/friday",
@@ -489,8 +506,8 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
             system_instruction = (agent.system_instructions if agent else None) or "You are an AI cognitive specialist."
             # This metadata is configuration/selection, not a serving receipt.
             yield event({
-                "event": "start", "task_id": task_id, "requested_agent": getattr(agent, "id", specialist_id),
-                "requested_provider": provider, "requested_model": model,
+                "event": "start", "task_id": task_id, "requested_agent": _screen_requested(getattr(agent, "id", specialist_id)),
+                "requested_provider": _screen_requested(provider), "requested_model": _screen_requested(model),
                 "evidence_class": "generated_answer_unverified",
             })
             prov_req = ProviderRequest(
@@ -510,8 +527,10 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
                 async for chunk in stream:
                     if not isinstance(chunk, str):
                         raise RuntimeError("Invalid streamed content")
-                    if not chunk or (not emitted and not chunk.strip()):
+                    if not chunk or (not emitted and _is_blank_chunk(chunk)):
                         continue
+                    if total_chars + len(chunk) > _STREAM_MAX_CHARS:
+                        raise RuntimeError('Stream size cap exceeded')
                     emitted = True
                     total_chars += len(chunk)
                     yield event({
