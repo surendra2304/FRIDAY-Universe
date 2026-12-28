@@ -105,3 +105,13 @@ python leg_capture.py new-series.jsonl
 Original series SHA-256 is `b0880a933d3690f112f10db6ea0a5f7da58ae3de72015c169b60f1e28a6cf80e`. All 34 overlapping windows per symbol were available. BTC lag was 2.451–3.473 seconds, with up to 0.4262 USDT additional cost when futures came first. XRP lag was 2.328–3.720 seconds, with up to 0.9806 additional cost when spot came first. The greatest adverse second-leg change was 7.8493 basis points. No observation triggered abandonment. Both unwind paths are covered by synthetic shocks only. The best immediate unwind in every group was negative. No funding boundary crossed.
 
 These are short execution-cost observations on public demo venues. The two possible leg orders and overlapping triples describe the same quotes. No fill probability, stop reliability during outages, long-run profitability or forward trade credit can be inferred. Missing windows are listed separately. A missing exit quote leaves exposure unresolved.
+
+## FU-X136
+
+Run `python stop_budget_audit.py /private/path/snapshot.json` for a private, historical demo snapshot. This tool cannot read keys, contact an exchange, change positions or authorize entry. Do not put private data in this repository. A snapshot is a JSON object with these fields.
+
+- t and end give capture start and finish in UTC epoch seconds. heartbeat gives daemon observation time in the same units. All must fall on one UTC day. The capture may span up to 10 seconds and heartbeat may lag by up to 300 seconds.
+- opening is daemon daily_start_equity. wallet and floating are USDT walletBalance and unrealizedProfit. count is daemon open_positions. paused and breaker are booleans. alerts is the measurement_alerts list.
+- positions and stops are arrays of rows in the order specified by POSITION and STOP in the source. Include every nonzero position and every STOP_MARKET order. Use only the one-way linear USDT demo venue. Missing or ambiguous protection makes the snapshot unusable.
+
+The daily breaker flag describes the reported daemon state. Separately the audit estimates outstanding risk if every stop triggers. Take the lower of marked equity minus distance to each stop and wallet plus P&L at those triggers from entries. Reserve 16 basis points on the larger of current and stop notional per position. Gaps can cost more. If the projected stress equity reaches the 3% daily floor or exhausts a 2% combined exposure allowance, report zero headroom. Also report zero for a pause, breaker, any measurement alert or more than 0.01 USDT disagreement between the two floating values. The output is historical evidence only. The daemon and existing orders are unchanged.
