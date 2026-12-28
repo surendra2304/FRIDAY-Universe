@@ -365,7 +365,11 @@ async def readiness_probe(
     # probe configured by default, and treating "UNKNOWN" as fatal made a healthy
     # deployment permanently NOT_READY — a readiness gate that can never pass is worse than
     # none, because platforms stop routing traffic to a service that is actually fine.
-    checks.update(await probe_peers())
+    try:
+        checks.update(await asyncio.wait_for(probe_peers(), timeout=READY_OVERALL_TIMEOUT_SECONDS))
+    except asyncio.TimeoutError:
+        checks.update({name: f"DOWN: {name} health probe timed out" for name in ("sentinel", "intelx", "futuris")})
+        checks.setdefault("ai_universe", "UNKNOWN: no live readiness probe configured")
     required = ("database", "schema", "redis")
     required_ok = all(checks[name] == "UP" for name in required)
     if not required_ok:
