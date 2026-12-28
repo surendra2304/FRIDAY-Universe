@@ -250,3 +250,20 @@ def test_demo_budget_cross_checks_mark_and_entry_and_never_authorizes_orders():
         changed["stops"][0][i] = bad
         with pytest.raises(ValueError):
             audit(changed)
+
+
+def test_budget_exposes_drift_and_distinguishes_loss_from_outstanding_risk():
+    from stop_budget_audit import audit
+    row = dict(t=10000., end=10002., heartbeat=9990., count=1, opening=5000,
+               wallet=4900, floating=0, paused=False, breaker=False, alerts=[],
+               positions=[["BTCUSDT","BOTH","1","100","100"]],
+               stops=[["BTCUSDT","BOTH","SELL","60","MARK_PRICE",True,"NEW","STOP_MARKET"]])
+    result = audit(row)
+    assert result["flags"] == []
+    assert result["headroom"] == pytest.approx(9.84)
+    assert audit(dict(row, wallet=4890))["flags"] == ["daily_limit"]
+    assert audit(dict(row, wallet=4890))["headroom"] == 0
+    assert audit(dict(row, floating=1))["flags"] == ["mark_mismatch"]
+    assert audit(dict(row, breaker=True))["headroom"] == 0
+    with pytest.raises(ValueError):
+        audit(dict(row, t=86399., end=86401., heartbeat=86398.))
