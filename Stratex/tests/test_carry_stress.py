@@ -1164,3 +1164,43 @@ def test_pair_ledger_rejects_unbalanced_or_altered_trade():
             verify(data,[bad])
     with pytest.raises(ValueError):
         verify(data,[row,row])
+
+
+def test_dated_cash_decision_only_uses_finished_session():
+    import numpy as np
+    from dated_cash import decisions
+    spot = np.full(360,100.)
+    future = np.full(360,100.)
+    future[6:12] = 101.5
+    future[11] = 102.1
+    one = decisions(spot, future)
+    assert one["persistent"] == 12
+    assert one["premium"] == 12
+    assert one["spike"] == 12
+    future[12:] = 150.
+    assert decisions(spot,future) == one
+    future[:] = 100.
+    future[-6:] = 110.
+    assert decisions(spot,future)["premium"] is None
+    future[0] = np.nan
+    with pytest.raises(ValueError):
+        decisions(spot,future)
+
+
+def test_dated_cash_no_funding_four_charges_and_no_final_bar_lookahead():
+    import pandas as pd
+    from dated_cash import episode
+    def bars(x):
+        return pd.DataFrame(dict(open=x, high=x, low=x, volume=1.))
+    a,b = bars([100.,101.,110.]),bars([103.,104.,110.])
+    r = episode(a,b,b,0,2,5000.,True)
+    assert r["gross"] == pytest.approx(6.)
+    assert r["cost"] == pytest.approx(2*(.0025*210+.002*213))
+    assert r["net"] == pytest.approx(6-r["cost"])
+    b.loc[2,"high"] = 10000.
+    assert episode(a,b,b,0,2,5000.,True) == r
+    b.loc[1,"high"] = 10000.
+    assert episode(a,b,b,0,2,5000.,True)["min_buffer"] < 0
+    b.loc[0,"volume"] = 0
+    with pytest.raises(ValueError):
+        episode(a,b,b,0,2,5000.,True)
