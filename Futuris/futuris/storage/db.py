@@ -62,6 +62,8 @@ _TRANSIENT_CONNECT_MARKERS = (
     "dpy-6005",
     "dpy-6000",
     "dpy-6001",
+    "dpy-4011",
+    "closed the connection",
     "ora-12523",
     "ora-12541",
     "ora-12514",
@@ -178,10 +180,10 @@ engine_kwargs: dict[str, object] = {
     # holds a session across its pipeline run), recycle stale connections and
     # fail fast with a ping when a connection sat idle too long. Pool checkout
     # timeouts are mapped to 503 by the API error layer.
-    "pool_size": 10,
-    "max_overflow": 20,
+    "pool_size": int(os.getenv("FUTURIS_DB_POOL_SIZE", "5")),
+    "max_overflow": int(os.getenv("FUTURIS_DB_MAX_OVERFLOW", "5")),
     "pool_timeout": 15,
-    "pool_recycle": 1800,
+    "pool_recycle": int(os.getenv("FUTURIS_DB_POOL_RECYCLE", "300")),
     "pool_pre_ping": True,
 }
 
