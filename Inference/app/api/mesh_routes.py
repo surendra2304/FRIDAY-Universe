@@ -219,7 +219,9 @@ class MeshStatusResponse(BaseModel):
 
     agent_number: str = "2"
 
-    status: str = "OPTIMAL"
+    status: str = "UNVERIFIED"
+
+    evidence_class: str = "local_configuration"
 
     ha_status: dict[str, Any]
 
@@ -227,9 +229,13 @@ class MeshStatusResponse(BaseModel):
 
     total_keys_managed: int
 
-    active_reasoning_model: str
+    active_reasoning_model: str | None = None
 
-    active_coding_model: str
+    active_coding_model: str | None = None
+
+    declared_reasoning_affinity: str
+
+    declared_coding_affinity: str
 
     persistence_authority: dict[str, Any]
 
@@ -323,7 +329,16 @@ async def get_mesh_status() -> MeshStatusResponse:
 
     total_keys = sum(pools.values())
 
-    ha_telemetry = _ha_mgr.get_ha_status()
+    # This module owns a separate HA manager initialized optimistically.
+    # Its default health flags are not observed provider outcomes.
+    ha_telemetry = {
+        "evidence_class": "configured_chain_only",
+        "ha_mode": "UNVERIFIED",
+        "healthy_providers_count": None,
+        "total_providers_count": len(_ha_mgr.provider_chain),
+        "failover_order": list(_ha_mgr.provider_chain),
+        "node_status": "UNVERIFIED",
+    }
 
 
 
@@ -335,9 +350,11 @@ async def get_mesh_status() -> MeshStatusResponse:
 
         total_keys_managed=total_keys,
 
-        active_reasoning_model="deepseek/deepseek-r1",
+        status="UNVERIFIED",
 
-        active_coding_model="qwen/qwen-2.5-coder-32b-instruct",
+        declared_reasoning_affinity="deepseek/deepseek-r1",
+
+        declared_coding_affinity="qwen/qwen-2.5-coder-32b-instruct",
 
         persistence_authority={
 
@@ -345,7 +362,9 @@ async def get_mesh_status() -> MeshStatusResponse:
 
             "active_backend": settings.database_backend,
 
-            "schema_synced": True,
+            "schema_synced": None,
+            "evidence_class": "local_configuration",
+            "schema_verification": "not_checked",
 
         },
 
