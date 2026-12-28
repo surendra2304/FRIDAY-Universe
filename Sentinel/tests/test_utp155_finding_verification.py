@@ -101,9 +101,26 @@ def test_hostile_subclasses_typed_unverified_without_echo():
 
 
 def test_benign_token_words_still_verify():
-    out = assess_finding({**COMPLETE, "id": "token-1",
+    out = assess_finding({**COMPLETE, "id": "secretary-1",
                            "evidence": "tokenizer-record-1"})
-    assert out["status"] == "fixture_verified" and out["id"] == "token-1"
+    assert out["status"] == "fixture_verified" and out["id"] == "secretary-1"
+
+
+def test_credential_synonyms_compounds_leet_refused():
+    for bad in ("token-1", "password-1", "api-key-1", "credential-1",
+                "secrets-1", "tokens-1", "credentials-1", "mnemonic-1",
+                "pin-1", "seed-1", "otp-1", "opt-1", "passphrase-1",
+                "passcode-1", "seedphrase-1", "recoveryphrase-1",
+                "refreshtoken-1", "masterkey-1", "encryptionkey-1",
+                "sshkey-1", "sessionkey-1", "appsecret-1",
+                "sharedsecret-1", "credentialx-1", "tokenvalue-1",
+                "mysecret-1", "passw0rd-1", "s3cret-1", "t0ken-1",
+                "credentia1-1"):
+        out = assess_finding({**COMPLETE, "id": bad})
+        assert out["verified"] is False and out["id"] is None, bad
+    for bad_ev in ("mnemonic-record-1", "opt-record-1",
+                   "seedphrase-evidence-1"):
+        assert assess_finding({**COMPLETE, "evidence": bad_ev})["verified"] is False
 
 
 def test_muse11_credential_id_not_echoed():
