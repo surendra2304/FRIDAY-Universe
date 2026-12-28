@@ -43,6 +43,7 @@ from cortex_api.db_models import (
     VisitorModel,
     WorkflowRunModel,
 )
+from cortex_api.peer_health import probe_peers
 from cortex_api.ws_auth import authenticate_websocket
 from cortex_upgrade.audit import redact
 
@@ -284,10 +285,6 @@ async def readiness_probe(
         "redis": "UNKNOWN",
         # These integrations do not have live readiness probes wired here.
         # Keep their state explicit instead of claiming availability.
-        "ai_universe": "UNKNOWN: no live readiness probe configured",
-        "sentinel": "UNKNOWN: no live readiness probe configured",
-        "intelx": "UNKNOWN: no live readiness probe configured",
-        "futuris": "UNKNOWN: no live readiness probe configured",
     }
 
     async def _check_database() -> str:
@@ -368,6 +365,7 @@ async def readiness_probe(
     # probe configured by default, and treating "UNKNOWN" as fatal made a healthy
     # deployment permanently NOT_READY — a readiness gate that can never pass is worse than
     # none, because platforms stop routing traffic to a service that is actually fine.
+    checks.update(await probe_peers())
     required = ("database", "schema", "redis")
     required_ok = all(checks[name] == "UP" for name in required)
     if not required_ok:
@@ -377,7 +375,7 @@ async def readiness_probe(
             ",".join(failed),
             {name: durations.get(name) for name in required},
         )
-    degraded = [name for name, value in checks.items() if name not in required and value.startswith("UNKNOWN")]
+    degraded = [name for name, value in checks.items() if name not in required and value != "UP"]
 
     return Response(
         content=json.dumps(
