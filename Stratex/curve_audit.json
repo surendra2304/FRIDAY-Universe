@@ -1,0 +1,462 @@
+{
+  "BTCUSDT-basis_capture": {
+    "base": {
+      "trades": 3,
+      "wins": 2,
+      "net": 18.0818,
+      "dd_pct": 0.1488,
+      "fees": 9.8603
+    },
+    "stress": {
+      "trades": 3,
+      "wins": 1,
+      "net": -15.352,
+      "dd_pct": 0.3892,
+      "fees": 19.7207
+    },
+    "late": {
+      "trades": 3,
+      "wins": 1,
+      "net": -15.973,
+      "dd_pct": 0.3981,
+      "fees": 19.7194
+    }
+  },
+  "BTCUSDT-benchmark_long": {
+    "base": {
+      "trades": 8,
+      "wins": 3,
+      "net": -15.4879,
+      "dd_pct": 0.6608,
+      "fees": 29.8166
+    },
+    "stress": {
+      "trades": 8,
+      "wins": 1,
+      "net": -112.3898,
+      "dd_pct": 2.33,
+      "fees": 59.6331
+    },
+    "late": {
+      "trades": 8,
+      "wins": 1,
+      "net": -110.4143,
+      "dd_pct": 2.287,
+      "fees": 59.0306
+    }
+  },
+  "BTCUSDT-benchmark_short": {
+    "base": {
+      "trades": 8,
+      "wins": 2,
+      "net": -44.1452,
+      "dd_pct": 0.9398,
+      "fees": 29.8166
+    },
+    "stress": {
+      "trades": 8,
+      "wins": 1,
+      "net": -81.5451,
+      "dd_pct": 1.6624,
+      "fees": 59.6331
+    },
+    "late": {
+      "trades": 8,
+      "wins": 1,
+      "net": -81.7171,
+      "dd_pct": 1.6658,
+      "fees": 59.0306
+    }
+  },
+  "BTCUSDT-calendar_capture": {
+    "base": {
+      "trades": 6,
+      "wins": 4,
+      "net": 5.0266,
+      "dd_pct": 0.4897,
+      "fees": 20.4734
+    },
+    "stress": {
+      "trades": 6,
+      "wins": 2,
+      "net": -15.4469,
+      "dd_pct": 0.6498,
+      "fees": 40.9469
+    },
+    "late": {
+      "trades": 6,
+      "wins": 2,
+      "net": -13.5834,
+      "dd_pct": 0.6667,
+      "fees": 41.8665
+    }
+  },
+  "BTCUSDT-calendar_long": {
+    "base": {
+      "trades": 8,
+      "wins": 4,
+      "net": -5.8221,
+      "dd_pct": 0.4897,
+      "fees": 28.6903
+    },
+    "stress": {
+      "trades": 8,
+      "wins": 2,
+      "net": -34.5123,
+      "dd_pct": 0.9815,
+      "fees": 57.3805
+    },
+    "late": {
+      "trades": 8,
+      "wins": 2,
+      "net": -32.8743,
+      "dd_pct": 0.9721,
+      "fees": 58.2757
+    }
+  },
+  "BTCUSDT-calendar_repair": {
+    "base": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "stress": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "late": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    }
+  },
+  "BTCUSDT-calendar_short": {
+    "base": {
+      "trades": 8,
+      "wins": 2,
+      "net": -51.5585,
+      "dd_pct": 1.0933,
+      "fees": 28.6903
+    },
+    "stress": {
+      "trades": 8,
+      "wins": 0,
+      "net": -80.2487,
+      "dd_pct": 1.624,
+      "fees": 57.3805
+    },
+    "late": {
+      "trades": 8,
+      "wins": 0,
+      "net": -83.6771,
+      "dd_pct": 1.6926,
+      "fees": 58.2757
+    }
+  },
+  "BTCUSDT-discount_repair": {
+    "base": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "stress": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "late": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    }
+  },
+  "BTCUSDT-funding_capture": {
+    "base": {
+      "trades": 4,
+      "wins": 0,
+      "net": -45.8831,
+      "dd_pct": 0.9488,
+      "fees": 13.3092
+    },
+    "stress": {
+      "trades": 4,
+      "wins": 0,
+      "net": -61.8899,
+      "dd_pct": 1.2693,
+      "fees": 26.6184
+    },
+    "late": {
+      "trades": 4,
+      "wins": 0,
+      "net": -60.4908,
+      "dd_pct": 1.2413,
+      "fees": 26.0041
+    }
+  },
+  "BTCUSDT-projected_spread": {
+    "base": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "stress": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "late": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    }
+  },
+  "ETHUSDT-basis_capture": {
+    "base": {
+      "trades": 9,
+      "wins": 6,
+      "net": 17.4113,
+      "dd_pct": 0.9493,
+      "fees": 34.669
+    },
+    "stress": {
+      "trades": 9,
+      "wins": 3,
+      "net": -131.9708,
+      "dd_pct": 2.8985,
+      "fees": 69.3379
+    },
+    "late": {
+      "trades": 9,
+      "wins": 3,
+      "net": -132.3354,
+      "dd_pct": 2.9019,
+      "fees": 69.1867
+    }
+  },
+  "ETHUSDT-benchmark_long": {
+    "base": {
+      "trades": 19,
+      "wins": 9,
+      "net": -78.8206,
+      "dd_pct": 2.001,
+      "fees": 78.1819
+    },
+    "stress": {
+      "trades": 19,
+      "wins": 3,
+      "net": -383.0096,
+      "dd_pct": 7.7717,
+      "fees": 156.3638
+    },
+    "late": {
+      "trades": 19,
+      "wins": 3,
+      "net": -380.4239,
+      "dd_pct": 7.734,
+      "fees": 156.0437
+    }
+  },
+  "ETHUSDT-benchmark_short": {
+    "base": {
+      "trades": 19,
+      "wins": 5,
+      "net": -77.5432,
+      "dd_pct": 1.6436,
+      "fees": 78.1819
+    },
+    "stress": {
+      "trades": 19,
+      "wins": 5,
+      "net": -183.8329,
+      "dd_pct": 3.7002,
+      "fees": 156.3638
+    },
+    "late": {
+      "trades": 19,
+      "wins": 5,
+      "net": -184.7435,
+      "dd_pct": 3.7183,
+      "fees": 156.0437
+    }
+  },
+  "ETHUSDT-calendar_capture": {
+    "base": {
+      "trades": 9,
+      "wins": 5,
+      "net": -69.696,
+      "dd_pct": 1.9527,
+      "fees": 37.1328
+    },
+    "stress": {
+      "trades": 9,
+      "wins": 3,
+      "net": -106.8288,
+      "dd_pct": 2.4952,
+      "fees": 74.2656
+    },
+    "late": {
+      "trades": 9,
+      "wins": 3,
+      "net": -107.8147,
+      "dd_pct": 2.4701,
+      "fees": 74.1069
+    }
+  },
+  "ETHUSDT-calendar_long": {
+    "base": {
+      "trades": 12,
+      "wins": 6,
+      "net": -73.2051,
+      "dd_pct": 1.9527,
+      "fees": 49.1532
+    },
+    "stress": {
+      "trades": 12,
+      "wins": 3,
+      "net": -122.3584,
+      "dd_pct": 2.6881,
+      "fees": 98.3065
+    },
+    "late": {
+      "trades": 12,
+      "wins": 3,
+      "net": -123.1336,
+      "dd_pct": 2.6649,
+      "fees": 98.1233
+    }
+  },
+  "ETHUSDT-calendar_repair": {
+    "base": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "stress": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "late": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    }
+  },
+  "ETHUSDT-calendar_short": {
+    "base": {
+      "trades": 12,
+      "wins": 4,
+      "net": -25.1013,
+      "dd_pct": 1.096,
+      "fees": 49.1532
+    },
+    "stress": {
+      "trades": 12,
+      "wins": 4,
+      "net": -74.2546,
+      "dd_pct": 1.7438,
+      "fees": 98.3065
+    },
+    "late": {
+      "trades": 12,
+      "wins": 4,
+      "net": -73.1129,
+      "dd_pct": 1.7577,
+      "fees": 98.1233
+    }
+  },
+  "ETHUSDT-discount_repair": {
+    "base": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "stress": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    },
+    "late": {
+      "trades": 0,
+      "wins": 0,
+      "net": 0.0,
+      "dd_pct": 0.0,
+      "fees": 0
+    }
+  },
+  "ETHUSDT-funding_capture": {
+    "base": {
+      "trades": 10,
+      "wins": 2,
+      "net": -59.6996,
+      "dd_pct": 1.4973,
+      "fees": 39.2291
+    },
+    "stress": {
+      "trades": 10,
+      "wins": 2,
+      "net": -107.5039,
+      "dd_pct": 2.1736,
+      "fees": 78.4583
+    },
+    "late": {
+      "trades": 10,
+      "wins": 2,
+      "net": -106.7114,
+      "dd_pct": 2.1576,
+      "fees": 78.2921
+    }
+  },
+  "ETHUSDT-projected_spread": {
+    "base": {
+      "trades": 2,
+      "wins": 0,
+      "net": -35.6785,
+      "dd_pct": 0.8942,
+      "fees": 8.156
+    },
+    "stress": {
+      "trades": 2,
+      "wins": 0,
+      "net": -50.5111,
+      "dd_pct": 1.1499,
+      "fees": 16.312
+    },
+    "late": {
+      "trades": 2,
+      "wins": 0,
+      "net": -48.5533,
+      "dd_pct": 1.1093,
+      "fees": 16.2217
+    }
+  }
+}
