@@ -225,3 +225,28 @@ def test_hedge_stream_never_bridges_missing_or_reordered_pairs():
     for bad in (rows[:-1], list(reversed(rows)), rows[1:]+[rows[-1]]):
         with pytest.raises(ValueError):
             report(data(bad))
+
+
+def test_demo_budget_cross_checks_mark_and_entry_and_never_authorizes_orders():
+    from stop_budget_audit import audit
+    row = dict(t=10000., end=10002., heartbeat=9990., count=2, opening=5000,
+               wallet=4950, floating=10, paused=True, breaker=False, alerts=["ledger"],
+               positions=[["BTCUSDT","BOTH","2","100","90"],["ETHUSDT","BOTH","-1","80","70"]],
+               stops=[["BTCUSDT","BOTH","SELL","60","MARK_PRICE",True,"NEW","STOP_MARKET"],
+                      ["ETHUSDT","BOTH","BUY","120","MARK_PRICE","true","NEW","STOP_MARKET"]])
+    result = audit(row)
+    assert result["equity"] == 4960 and result["downside"] == 120
+    assert result["trigger_equity"] == 4840 and result["trigger_daily_loss_pct"] == 3.2
+    assert result["stress_equity"] < 4840 and result["headroom"] == 0
+    assert result["orders"] == 0
+    assert set(result["flags"]) >= {"paused","measurement_alert","aggregate_limit","daily_limit"}
+    for bad in (dict(row, count=3), dict(row, stops=row["stops"][:1]),
+                dict(row, stops=row["stops"]*2), dict(row, heartbeat=0),
+                dict(row, floating=float("nan")),dict(row, opening=0),dict(row,t=99999)):
+        with pytest.raises(ValueError):
+            audit(bad)
+    for i,bad in [(2,"BUY"),(3,"101"),(4,"CONTRACT_PRICE"),(5,False),(6,"CANCELED")]:
+        changed = copy.deepcopy(row)
+        changed["stops"][0][i] = bad
+        with pytest.raises(ValueError):
+            audit(changed)
