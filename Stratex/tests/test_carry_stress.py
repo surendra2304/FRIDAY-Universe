@@ -1036,10 +1036,10 @@ def test_premium_short_gap_with_funding_and_no_exit_lookahead():
 def test_premium_daily_breaker_counts_consecutive_losses_and_resets():
     from premium_lab import DailyRisk
     guard = DailyRisk()
-    assert not guard.record(100, 5000., 5000., 4910.)
-    assert guard.record(101, 4910., 4910., 4849.)
+    assert not guard.record(100, 5000., 4910.)
+    assert guard.record(101, 4910., 4849.)
     assert guard.worst > 3
-    assert not guard.record(120, 4850., 4850., 4800.)
+    assert not guard.record(120, 4850., 4800.)
 
 
 def test_premium_overnight_still_charges_boundary_settlement():

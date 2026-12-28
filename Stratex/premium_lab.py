@@ -35,7 +35,26 @@ def signals(d):
                 persistent=keep(jump, jump*prior>0))
 
 
-def episode(p, low, high, payment, q, distance, stress):
+class DailyRisk:
+    """UTC accounting, including the overnight mark before boundary funding."""
+
+    def __init__(self):
+        self.day = None
+        self.worst = 0.
+        self.breached = False
+
+    def record(self, hour, opening, trough):
+        if self.day != hour//24:
+            self.day = hour//24
+            self.start = opening
+            self.breached = False
+        loss = 100*(1-trough/self.start)
+        self.worst = max(self.worst, loss)
+        self.breached |= bool(loss >= 3.)
+        return self.breached
+
+
+def episode(p, low, high, payment, q, distance, stress, *, guard=None, offset=0, cash=5000.):
     if distance<=0 or q==0 or len(p)<2 or not np.isfinite(p+low+high+payment).all():
         raise ValueError("invalid position")
     entry, side = p[0], np.sign(q)
@@ -43,6 +62,7 @@ def episode(p, low, high, payment, q, distance, stress):
     fee = .002 if stress else .001
     funding = peak = trough = 0.
     for j, opening in enumerate(p):
+        before = cash if not j else cash + q*(opening-entry) + funding - abs(q)*fee*(entry+opening)
         if j:
             paid = -q*payment[j]
             funding += paid + int(stress)*min(paid,0.)
@@ -61,6 +81,8 @@ def episode(p, low, high, payment, q, distance, stress):
                 best = tp
                 if reason is None:
                     px, reason = tp, "target"
+        if guard is not None:
+            guard.record(offset+j, before, cash+value(worst))
         peak = max(peak,value(best))
         trough = min(trough,value(worst))
         if reason is not None:
@@ -116,6 +138,7 @@ def replay(frames, lag, stress):
         balance = high = 5000.
         drawdown = swing = 0.
         halted = False
+        guard = DailyRisk()
         for t in np.flatnonzero(np.abs(score).max(axis=1)>0):
             # t is the open timestamp of the signal candle. Wait until it
             # closes and then another lag hours. Never fill on the signal bar.
@@ -134,7 +157,8 @@ def replay(frames, lag, stress):
             if not eligible(lot[s], q, level):
                 continue
             signed = float(q)*np.sign(score[t,j])
-            obs = episode(*(x[start:start+49] for x in books[s][:4]),signed,distance,stress)
+            obs = episode(*(x[start:start+49] for x in books[s][:4]),signed,distance,stress,
+                          guard=guard, offset=start, cash=balance)
             finish = start+obs["hours"]
             free = finish+1
             rows.append(dict(symbol=s, detected=str(times[t+1]), entry=str(times[start]),
@@ -143,14 +167,15 @@ def replay(frames, lag, stress):
             drawdown = max(drawdown,100*(1-(balance+obs["trough"])/high))
             swing = max(swing,100*(obs["peak"]-obs["trough"])/balance)
             balance += obs["net"]
-            if drawdown >= 5 or swing >= 3:
+            if drawdown >= 5 or swing >= 3 or guard.worst >= 3:
                 halted = True
                 break
         gross = sum(max(x["net"],0) for x in rows)
         loss = -sum(min(x["net"],0) for x in rows)
         results[name] = dict(trades=len(rows), net=round(balance-5000,4), halted=halted,
                              pf=round(gross/loss,4) if loss else None,
-                             drawdown=round(drawdown,4), max_episode_range_pct=round(swing,4),
+                             drawdown=round(drawdown,4), worst_day=round(guard.worst,4),
+                             max_episode_range_pct=round(swing,4),
                              fees=round(sum(r["cost"] for r in rows),4), rows=rows)
     return results
 
