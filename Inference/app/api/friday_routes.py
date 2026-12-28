@@ -1,8 +1,5 @@
-"""Dedicated API routes and typed contracts for FRIDAY integration."""
-
-import hashlib
-import json
-import time
+[... 106 earlier characters omitted ...]
+time
 import unicodedata
 import uuid
 from contextlib import aclosing
@@ -496,6 +493,7 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
 
         emitted = False
         total_chars = 0
+        stream_started = time.monotonic()
         try:
             specialist_id = orchestrator.router.detect_domain_specialist(request.question)
             agent = (orchestrator.registry.get_agent(specialist_id)
@@ -529,6 +527,8 @@ async def friday_stream(request: FridayRequest) -> StreamingResponse:
                         raise RuntimeError("Invalid streamed content")
                     if not chunk or (not emitted and _is_blank_chunk(chunk)):
                         continue
+                    if time.monotonic() - stream_started > _STREAM_DEADLINE_S:
+                        raise RuntimeError('Stream deadline exceeded')
                     if total_chars + len(chunk) > _STREAM_MAX_CHARS:
                         raise RuntimeError('Stream size cap exceeded')
                     emitted = True
