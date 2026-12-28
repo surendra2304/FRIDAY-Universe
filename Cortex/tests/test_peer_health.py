@@ -56,3 +56,17 @@ def test_empty_url_unknown():
 
 def test_probe_peers_empty():
     assert run(probe_peers({})) == {}
+
+
+def test_probe_peers_cancel_gathered():
+    async def fetch(url):
+        await asyncio.sleep(10)
+        return 200
+    import cortex_api.peer_health as ph
+    old = ph.OVERALL_TIMEOUT_SECONDS
+    ph.OVERALL_TIMEOUT_SECONDS = 0.05
+    try:
+        result = run(probe_peers({"sentinel": "http://x/health"}, fetch))
+    finally:
+        ph.OVERALL_TIMEOUT_SECONDS = old
+    assert result["sentinel"].startswith("DOWN")
