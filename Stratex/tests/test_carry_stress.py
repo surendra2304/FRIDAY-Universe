@@ -1164,3 +1164,142 @@ def test_pair_ledger_rejects_unbalanced_or_altered_trade():
             verify(data,[bad])
     with pytest.raises(ValueError):
         verify(data,[row,row])
+
+
+def test_dated_cash_decision_only_uses_finished_session():
+    import numpy as np
+    from dated_cash import decisions
+    spot = np.full(360,100.)
+    future = np.full(360,100.)
+    future[6:12] = 101.5
+    future[11] = 102.1
+    one = decisions(spot, future)
+    assert one["persistent"] == 12
+    assert one["premium"] == 12
+    assert one["spike"] == 12
+    future[12:] = 150.
+    assert decisions(spot,future) == one
+    future[:] = 100.
+    future[-6:] = 110.
+    assert decisions(spot,future)["premium"] is None
+    future[0] = np.nan
+    with pytest.raises(ValueError):
+        decisions(spot,future)
+
+
+def test_dated_cash_no_funding_four_charges_and_no_final_bar_lookahead():
+    import pandas as pd
+    from dated_cash import episode
+    def bars(x):
+        return pd.DataFrame(dict(open=x, high=x, low=x, volume=1.))
+    a,b = bars([100.,101.,110.]),bars([103.,104.,110.])
+    r = episode(a,b,b,0,2,5000.,True)
+    assert r["gross"] == pytest.approx(6.)
+    assert r["cost"] == pytest.approx(2*(.0025*210+.002*213))
+    assert r["net"] == pytest.approx(6-r["cost"])
+    b.loc[2,"high"] = 10000.
+    assert episode(a,b,b,0,2,5000.,True) == r
+    b.loc[1,"high"] = 10000.
+    assert episode(a,b,b,0,2,5000.,True)["min_buffer"] < 0
+    b.loc[0,"volume"] = 0
+    with pytest.raises(ValueError):
+        episode(a,b,b,0,2,5000.,True)
+
+
+def test_minute_envelope_keeps_real_divergence_without_combining_separate_moves():
+    import pandas as pd
+    import numpy as np
+    from dated_minute import envelope
+    base = np.linspace(100.,150.,240)
+    def bar(x):
+        return pd.DataFrame(dict(open=x,low=x,high=x,close=x))
+    def roll(x):
+        return pd.DataFrame([dict(open=x[0],low=min(x),high=max(x),close=x[-1])])
+    minute = [bar(base) for _ in range(3)]
+    original = [roll(base) for _ in range(3)]
+    assert envelope(minute, original, lambda a,b:a-b) == pytest.approx((0.,0.))
+    minute[2].loc[3,"high"] += 10
+    assert envelope(minute,original,lambda a,b:a-b) == pytest.approx((-10.,0.))
+    minute[1].loc[4,"high"] = 190.
+    with pytest.raises(ValueError):
+        envelope(minute,original,lambda a,b:a-b)
+    with pytest.raises(ValueError):
+        envelope([x.iloc[:-1] for x in minute],original,lambda a,b:a-b)
+
+
+def test_minute_open_follows_first_print_but_preserves_silent_risk_range():
+    import pandas as pd
+    from dated_minute import envelope
+    d = pd.DataFrame(dict(open=100., high=100., low=100., close=100., volume=1.), index=range(240))
+    future = d.copy()
+    future.iloc[0] = [101.,101.,101.,101.,0.]
+    old = d.iloc[:1].copy()
+    old_future = old.assign(high=101.)
+    def calc():
+        return envelope([d,future,d], [old,old_future,old], lambda a,b:a-b)
+    assert calc() == (-1.,0.)
+    future.iloc[0,4] = 1.
+    with pytest.raises(ValueError):
+        calc()
+
+
+def test_dated_reconciliation_rejects_duplicated_or_altered_flows():
+    from dated_minute import reconcile
+    row = dict(qty=1.,spot=[100.,100.],dated=[105.,100.],net=4.09,
+               contract="ETHUSDT_220325",signal="2022-01-03 00:00:00+00:00",
+               entry="2022-01-03 04:00:00+00:00",exit="2022-03-20 00:00:00+00:00")
+    def check(rows):
+        reconcile(dict(persistent=dict(stress=dict(rows=rows,net=4.09))))
+    check([row])
+    for bad in [[row,row],[dict(row,net=5.)],[dict(row,qty=2.)],[dict(row,entry=row['signal'])]]:
+        with pytest.raises(ValueError):
+            check(bad)
+
+
+def test_dated_volume_checks_both_legs_without_borrowing_future_minutes():
+    import pandas as pd
+    from dated_execution import window
+    spot = pd.DataFrame(dict(open=100.,low=99.,high=101.,close=100.,volume=10.),index=range(5))
+    fut = spot.copy()
+    fut["volume"] = [0.,0.,0.,0.,10.]
+    entry = window(spot,fut,.1,.01,True)
+    assert entry["first_complete_minute"] == 5
+    assert entry["spot"] == 101. and entry["future"] == 99.
+    exit_row = window(spot,fut,.1,.01,False)
+    assert exit_row["spot"] == 99. and exit_row["future"] == 101.
+    assert window(spot,fut,.11,.01,True)["first_complete_minute"] is None
+    spot.loc[4,"volume"] = 0.
+    assert window(spot,fut,.1,.01,True)["capacity"] == 0.
+    with pytest.raises(ValueError):
+        window(spot.iloc[:4],fut,.1,.01,True)
+    with pytest.raises(ValueError):
+        window(spot,fut.assign(volume=-1.),.1,.01,True)
+
+
+def test_paced_orders_do_not_use_the_execution_minute_to_plan():
+    import pandas as pd
+    from dated_pacing import paced
+    a = pd.DataFrame(dict(open=100.,close=100.,high=101.,low=99.,volume=30.),index=range(240))
+    b = a.assign(volume=0.)
+    b.loc[0:2,"volume"] = [10.,20.,20.]
+    x = paced(a,b,.2,True)
+    assert x["complete"] and [r["minute"] for r in x["fills"]] == [1,2]
+    assert x["fills"][0]["units"] == pytest.approx(.1)
+    assert x["cash"] == pytest.approx(-.2*(2+101*.0025+99*.002))
+    b.loc[1,"volume"] = 0
+    y = paced(a,b,.2,True)
+    assert not y["complete"] and y["cash"] is None
+    b.loc[1,"volume"] = 20.
+    a.loc[1,"volume"] = 0.
+    assert paced(a,b,.2,False)["reason"] == "unmatched_spot"
+
+
+def test_paced_hedge_refuses_dust_or_incomplete_history():
+    import pandas as pd
+    from dated_pacing import paced
+    x = pd.DataFrame(dict(open=99.,close=99.,high=99.,low=99.,volume=10.),index=range(240))
+    assert not paced(x,x,.04,True)["complete"]
+    with pytest.raises(ValueError):
+        paced(x,x.iloc[1:],.2,True)
+    with pytest.raises(ValueError):
+        paced(x,x,.2001,True)
