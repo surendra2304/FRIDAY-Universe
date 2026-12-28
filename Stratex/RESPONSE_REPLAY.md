@@ -58,3 +58,21 @@ For Dec 28 2026 at 04:32 to 11:47 UTC, each pair crossed one settlement. Sweep d
 ```
 
 Both immediate unwinds would lose money. A single settlement cannot establish long-term carry profitability. There were zero orders.
+
+## FU-X133
+
+Use count, quote volume and taker buy quote volume from hourly USD-M candles. Compare each hour with the prior 14 observations at the same UTC hour. Average trade size cannot identify individual traders. The first six signals require an absolute signed imbalance of at least 15%. Training yielded at most three trades per rule. Before opening the later panels, four additional rules used the top percentile of count versus size divergence weighted by imbalance over the previous 28 days. All ten rules were frozen at ea9035d8b.
+
+All 18 markets reported a flat hour with zero volume at 2024-10-28 20:00 UTC. The first replication attempt stopped there. The correction in e0bee5986 leaves the missing activity unavailable, prohibits entries or fills during the halt, and defers an overdue time exit until reopening. No threshold changed. Training results reproduced exactly.
+
+Use the FU-X131 paths and put the additional six markets from fragmentation_files.json in EXTRA/klines. Run inside Stratex or an empty directory with the absolute path to the script.
+
+```sh
+for split in train transfer later
+do
+  python fragmentation_lab.py "$ARCHIVE" "$HOURLY" "$split"
+done
+python fragmentation_lab.py "$ARCHIVE" "$EXTRA" extra
+```
+
+Training covers 2022–23. From January 2024 through November 2026, later uses the same six symbols, transfer uses the other FU-X131 group, and extra uses ETC, ATOM, XLM, DOT, UNI and FIL. The three groups overlap in calendar time. All rules use the same fees, gap treatment, 48-hour scheduled exit, and risk limits as the premium study. All four active rules lost under training stress. On the additional six, count_tail_follow earned 239.26 USDT at baseline costs, 26.32 under stress with PF 1.0131 and lost 136.95 with three hours of delay. The same stressed rule lost 201.55 on later and 177.24 on transfer. No candidate qualified. Halted runs stop at the first risk breach. Do not interpret them as full-period returns.
