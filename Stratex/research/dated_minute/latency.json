@@ -1,0 +1,1142 @@
+{
+  "formation": {
+    "0": {
+      "complete": 8,
+      "episodes": 8,
+      "net": 49.510899450000004,
+      "thin": 30.252114199999998,
+      "rows": [
+        {
+          "contract": "BTCUSDT_220325",
+          "net": 5.4442276750000005,
+          "thin": 3.1933729250000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 7.824411175,
+            "thin": 6.629658925
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -2.3801835,
+            "thin": -3.436286
+          }
+        },
+        {
+          "contract": "BTCUSDT_220624",
+          "net": 2.44174065,
+          "thin": 0.8046536499999999,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 3.5428656,
+            "thin": 2.3797821
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -1.10112495,
+            "thin": -1.57512845
+          }
+        },
+        {
+          "contract": "BTCUSDT_230929",
+          "net": 3.9787096500000003,
+          "thin": 1.80952065,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 5.78257605,
+            "thin": 4.60988255
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -1.8038664,
+            "thin": -2.8003619
+          }
+        },
+        {
+          "contract": "BTCUSDT_231229",
+          "net": -1.101471525,
+          "thin": -3.846511775,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 4.196963775,
+            "thin": 2.989300775
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -5.2984353,
+            "thin": -6.83581255
+          }
+        },
+        {
+          "contract": "BTCUSDT_240329",
+          "net": 15.10184035,
+          "thin": 12.305318349999999,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 20.487265375,
+            "thin": 19.299706625
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -5.385425025,
+            "thin": -6.994388275
+          }
+        },
+        {
+          "contract": "BTCUSDT_240628",
+          "net": 17.752254475,
+          "thin": 15.407843225,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 20.540612875,
+            "thin": 19.324045375
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -2.7883584,
+            "thin": -3.91620215
+          }
+        },
+        {
+          "contract": "BTCUSDT_240927",
+          "net": 5.895590049999999,
+          "thin": 3.3803292999999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 9.1754398,
+            "thin": 7.9282398
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -3.27984975,
+            "thin": -4.5479105
+          }
+        },
+        {
+          "contract": "BTCUSDT_241227",
+          "net": -0.0019918749999998653,
+          "thin": -2.802412125,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 5.2773872,
+            "thin": 4.18450995
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -5.279379075,
+            "thin": -6.986922075
+          }
+        }
+      ]
+    },
+    "1": {
+      "complete": 8,
+      "episodes": 8,
+      "net": 49.621665824999994,
+      "thin": 30.362880575,
+      "rows": [
+        {
+          "contract": "BTCUSDT_220325",
+          "net": 5.550272424999999,
+          "thin": 3.2994176750000004,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": 7.746516925,
+            "thin": 6.551764675
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.01,
+            "budget_violation": false,
+            "cash": -2.1962445,
+            "thin": -3.252347
+          }
+        },
+        {
+          "contract": "BTCUSDT_220624",
+          "net": 2.1517082750000003,
+          "thin": 0.5146212749999997,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": 3.813009275,
+            "thin": 2.649925775
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.007,
+            "budget_violation": false,
+            "cash": -1.661301,
+            "thin": -2.1353045
+          }
+        },
+        {
+          "contract": "BTCUSDT_230929",
+          "net": 3.9434581749999995,
+          "thin": 1.7742691750000001,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.012,
+            "budget_violation": false,
+            "cash": 5.760611275,
+            "thin": 4.587917775
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -1.8171531,
+            "thin": -2.8136486
+          }
+        },
+        {
+          "contract": "BTCUSDT_231229",
+          "net": -0.9515671000000001,
+          "thin": -3.6966073500000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.007,
+            "budget_violation": false,
+            "cash": 4.174988975,
+            "thin": 2.967325975
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": -5.126556075,
+            "thin": -6.663933325
+          }
+        },
+        {
+          "contract": "BTCUSDT_240329",
+          "net": 15.2338773,
+          "thin": 12.437355299999998,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": 20.580838725,
+            "thin": 19.393279975
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": -5.346961425,
+            "thin": -6.955924675
+          }
+        },
+        {
+          "contract": "BTCUSDT_240628",
+          "net": 17.906316275,
+          "thin": 15.561905025,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": 20.514197,
+            "thin": 19.2976295
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -2.607880725,
+            "thin": -3.735724475
+          }
+        },
+        {
+          "contract": "BTCUSDT_240927",
+          "net": 6.17405125,
+          "thin": 3.6587905000000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.008,
+            "budget_violation": false,
+            "cash": 9.3592582,
+            "thin": 8.1120582
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -3.18520695,
+            "thin": -4.4532677
+          }
+        },
+        {
+          "contract": "BTCUSDT_241227",
+          "net": -0.38645077500000014,
+          "thin": -3.1868710250000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": 5.124896925,
+            "thin": 4.032019675
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -5.5113477,
+            "thin": -7.2188907
+          }
+        }
+      ]
+    },
+    "3": {
+      "complete": 8,
+      "episodes": 8,
+      "net": 50.240554875,
+      "thin": 30.981769625000002,
+      "rows": [
+        {
+          "contract": "BTCUSDT_220325",
+          "net": 5.451854750000001,
+          "thin": 3.2009999999999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.01,
+            "budget_violation": false,
+            "cash": 7.547651,
+            "thin": 6.35289875
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.01,
+            "budget_violation": false,
+            "cash": -2.09579625,
+            "thin": -3.15189875
+          }
+        },
+        {
+          "contract": "BTCUSDT_220624",
+          "net": 2.79133885,
+          "thin": 1.15425185,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.009,
+            "budget_violation": false,
+            "cash": 4.017739825,
+            "thin": 2.854656325
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.01,
+            "budget_violation": false,
+            "cash": -1.226400975,
+            "thin": -1.700404475
+          }
+        },
+        {
+          "contract": "BTCUSDT_230929",
+          "net": 3.8901094250000003,
+          "thin": 1.7209204249999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.012,
+            "budget_violation": false,
+            "cash": 5.732120225,
+            "thin": 4.559426725
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": -1.8420108,
+            "thin": -2.8385063
+          }
+        },
+        {
+          "contract": "BTCUSDT_231229",
+          "net": -1.0703915999999998,
+          "thin": -3.81543185,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.013,
+            "budget_violation": false,
+            "cash": 4.0505286,
+            "thin": 2.8428656
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.006,
+            "budget_violation": false,
+            "cash": -5.1209202,
+            "thin": -6.65829745
+          }
+        },
+        {
+          "contract": "BTCUSDT_240329",
+          "net": 15.569805249999998,
+          "thin": 12.773283250000002,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": 20.6388133,
+            "thin": 19.45125455
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.007,
+            "budget_violation": false,
+            "cash": -5.06900805,
+            "thin": -6.6779713
+          }
+        },
+        {
+          "contract": "BTCUSDT_240628",
+          "net": 17.972005600000003,
+          "thin": 15.62759435,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": 20.514988975,
+            "thin": 19.298421475
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": -2.542983375,
+            "thin": -3.670827125
+          }
+        },
+        {
+          "contract": "BTCUSDT_240927",
+          "net": 5.948452574999999,
+          "thin": 3.4331918250000006,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.008,
+            "budget_violation": false,
+            "cash": 9.54444,
+            "thin": 8.29724
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -3.595987425,
+            "thin": -4.864048175
+          }
+        },
+        {
+          "contract": "BTCUSDT_241227",
+          "net": -0.3126199750000005,
+          "thin": -3.1130402249999998,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.006,
+            "budget_violation": false,
+            "cash": 5.352063425,
+            "thin": 4.259186175
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": -5.6646834,
+            "thin": -7.3722264
+          }
+        }
+      ]
+    }
+  },
+  "later": {
+    "0": {
+      "complete": 3,
+      "episodes": 3,
+      "net": 15.83517795,
+      "thin": 9.506988699999999,
+      "rows": [
+        {
+          "contract": "BTCUSDT_250328",
+          "net": 9.593009050000001,
+          "thin": 7.7512517999999995,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 11.442213925,
+            "thin": 10.440888925
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -1.849204875,
+            "thin": -2.689637125
+          }
+        },
+        {
+          "contract": "BTCUSDT_250926",
+          "net": 2.2351329,
+          "thin": -0.14814460000000018,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 4.6959786,
+            "thin": 3.4708946
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -2.4608457,
+            "thin": -3.6190392
+          }
+        },
+        {
+          "contract": "BTCUSDT_251226",
+          "net": 4.007035999999999,
+          "thin": 1.9038815000000002,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 6.1071674,
+            "thin": 4.88621015
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -2.1001314,
+            "thin": -2.98232865
+          }
+        }
+      ]
+    },
+    "1": {
+      "complete": 3,
+      "episodes": 3,
+      "net": 16.082263375,
+      "thin": 9.754074124999999,
+      "rows": [
+        {
+          "contract": "BTCUSDT_250328",
+          "net": 9.64781425,
+          "thin": 7.806057,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.001,
+            "budget_violation": false,
+            "cash": 11.5227247,
+            "thin": 10.5213997
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -1.87491045,
+            "thin": -2.7153427
+          }
+        },
+        {
+          "contract": "BTCUSDT_250926",
+          "net": 2.3408966499999995,
+          "thin": -0.0423808499999998,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": 4.80174235,
+            "thin": 3.57665835
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.003,
+            "budget_violation": false,
+            "cash": -2.4608457,
+            "thin": -3.6190392
+          }
+        },
+        {
+          "contract": "BTCUSDT_251226",
+          "net": 4.093552475000001,
+          "thin": 1.9903979749999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": 6.199828475,
+            "thin": 4.978871225
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -2.106276,
+            "thin": -2.98847325
+          }
+        }
+      ]
+    },
+    "3": {
+      "complete": 3,
+      "episodes": 3,
+      "net": 16.319829225,
+      "thin": 9.991639975,
+      "rows": [
+        {
+          "contract": "BTCUSDT_250328",
+          "net": 9.70903805,
+          "thin": 7.8672808,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": 11.610172775,
+            "thin": 10.608847775
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -1.901134725,
+            "thin": -2.741566975
+          }
+        },
+        {
+          "contract": "BTCUSDT_250926",
+          "net": 2.44672055,
+          "thin": 0.06344305000000006,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": 4.90756625,
+            "thin": 3.68248225
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.004,
+            "budget_violation": false,
+            "cash": -2.4608457,
+            "thin": -3.6190392
+          }
+        },
+        {
+          "contract": "BTCUSDT_251226",
+          "net": 4.164070625,
+          "thin": 2.0609161250000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": 6.254805575,
+            "thin": 5.033848325
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.002,
+            "budget_violation": false,
+            "cash": -2.09073495,
+            "thin": -2.9729322
+          }
+        }
+      ]
+    }
+  },
+  "transfer": {
+    "0": {
+      "complete": 7,
+      "episodes": 9,
+      "net": null,
+      "thin": null,
+      "rows": [
+        {
+          "contract": "ETHUSDT_220325",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_220624",
+          "net": 3.5159160500000004,
+          "thin": 1.91876655,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 4.56634685,
+            "thin": 3.32299035
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -1.0504308,
+            "thin": -1.4042238
+          }
+        },
+        {
+          "contract": "ETHUSDT_240329",
+          "net": 16.376500565,
+          "thin": 13.45349299,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 23.046808565,
+            "thin": 21.79906099
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -6.670308,
+            "thin": -8.345568
+          }
+        },
+        {
+          "contract": "ETHUSDT_240628",
+          "net": 19.06625292,
+          "thin": 16.567538820000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 22.08123858,
+            "thin": 20.835812305
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -3.01498566,
+            "thin": -4.268273485
+          }
+        },
+        {
+          "contract": "ETHUSDT_240927",
+          "net": 7.835131994999999,
+          "thin": 5.65118227,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 10.39517748,
+            "thin": 9.15578358
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -2.560045485,
+            "thin": -3.50460131
+          }
+        },
+        {
+          "contract": "ETHUSDT_241227",
+          "net": -1.32579213,
+          "thin": -4.2873917299999995,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 4.56239745,
+            "thin": 3.31653495
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -5.88818958,
+            "thin": -7.60392668
+          }
+        },
+        {
+          "contract": "ETHUSDT_250328",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_250926",
+          "net": -1.150037635,
+          "thin": -4.208549585,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 3.74877074,
+            "thin": 2.50373379
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -4.898808375,
+            "thin": -6.712283375
+          }
+        },
+        {
+          "contract": "ETHUSDT_251226",
+          "net": 4.063145830000001,
+          "thin": 2.0043469299999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": 5.92045267,
+            "thin": 4.67240057
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.0,
+            "budget_violation": false,
+            "cash": -1.85730684,
+            "thin": -2.66805364
+          }
+        }
+      ]
+    },
+    "1": {
+      "complete": 7,
+      "episodes": 9,
+      "net": null,
+      "thin": null,
+      "rows": [
+        {
+          "contract": "ETHUSDT_220325",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_220624",
+          "net": 2.5024301999999996,
+          "thin": 0.9052807,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.082,
+            "budget_violation": false,
+            "cash": 4.28516565,
+            "thin": 3.04180915
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.142,
+            "budget_violation": false,
+            "cash": -1.78273545,
+            "thin": -2.13652845
+          }
+        },
+        {
+          "contract": "ETHUSDT_240329",
+          "net": 15.794993165000001,
+          "thin": 12.871985589999998,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.043,
+            "budget_violation": false,
+            "cash": 23.045846165,
+            "thin": 21.79809859
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.2,
+            "budget_violation": false,
+            "cash": -7.250853,
+            "thin": -8.926113
+          }
+        },
+        {
+          "contract": "ETHUSDT_240628",
+          "net": 19.243214445,
+          "thin": 16.744500345,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.072,
+            "budget_violation": false,
+            "cash": 22.16424558,
+            "thin": 20.918819305
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.017,
+            "budget_violation": false,
+            "cash": -2.921031135,
+            "thin": -4.17431896
+          }
+        },
+        {
+          "contract": "ETHUSDT_240927",
+          "net": 8.145170895000001,
+          "thin": 5.96122117,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.075,
+            "budget_violation": false,
+            "cash": 10.530364605,
+            "thin": 9.290970705
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.032,
+            "budget_violation": false,
+            "cash": -2.38519371,
+            "thin": -3.329749535
+          }
+        },
+        {
+          "contract": "ETHUSDT_241227",
+          "net": -1.4774792300000001,
+          "thin": -4.43907883,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.03,
+            "budget_violation": false,
+            "cash": 4.66894315,
+            "thin": 3.42308065
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.041,
+            "budget_violation": false,
+            "cash": -6.14642238,
+            "thin": -7.86215948
+          }
+        },
+        {
+          "contract": "ETHUSDT_250328",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_250926",
+          "net": -0.16736258500000023,
+          "thin": -3.225874535,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.082,
+            "budget_violation": false,
+            "cash": 4.10834744,
+            "thin": 2.86331049
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.082,
+            "budget_violation": false,
+            "cash": -4.275710025,
+            "thin": -6.089185025
+          }
+        },
+        {
+          "contract": "ETHUSDT_251226",
+          "net": 4.27116508,
+          "thin": 2.2123661799999996,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.028,
+            "budget_violation": false,
+            "cash": 6.084571945,
+            "thin": 4.836519845
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.026,
+            "budget_violation": false,
+            "cash": -1.813406865,
+            "thin": -2.624153665
+          }
+        }
+      ]
+    },
+    "3": {
+      "complete": 7,
+      "episodes": 9,
+      "net": null,
+      "thin": null,
+      "rows": [
+        {
+          "contract": "ETHUSDT_220325",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_220624",
+          "net": 1.9442961000000003,
+          "thin": 0.3471466000000003,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.142,
+            "budget_violation": false,
+            "cash": 3.37858485,
+            "thin": 2.13522835
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.142,
+            "budget_violation": false,
+            "cash": -1.43428875,
+            "thin": -1.78808175
+          }
+        },
+        {
+          "contract": "ETHUSDT_240329",
+          "net": 16.829306040000002,
+          "thin": 13.906298464999999,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.084,
+            "budget_violation": false,
+            "cash": 22.99687404,
+            "thin": 21.749126465
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.2,
+            "budget_violation": false,
+            "cash": -6.167568,
+            "thin": -7.842828
+          }
+        },
+        {
+          "contract": "ETHUSDT_240628",
+          "net": 18.67084402,
+          "thin": 16.17212992,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.143,
+            "budget_violation": false,
+            "cash": 21.50526223,
+            "thin": 20.259835955
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.046,
+            "budget_violation": false,
+            "cash": -2.83441821,
+            "thin": -4.087706035
+          }
+        },
+        {
+          "contract": "ETHUSDT_240927",
+          "net": 8.241288970000001,
+          "thin": 6.057339245,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.132,
+            "budget_violation": false,
+            "cash": 10.42815973,
+            "thin": 9.18876583
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.078,
+            "budget_violation": false,
+            "cash": -2.18687076,
+            "thin": -3.131426585
+          }
+        },
+        {
+          "contract": "ETHUSDT_241227",
+          "net": -1.3705603049999997,
+          "thin": -4.332159905,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.063,
+            "budget_violation": false,
+            "cash": 4.640321775,
+            "thin": 3.394459275
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.067,
+            "budget_violation": false,
+            "cash": -6.01088208,
+            "thin": -7.72661918
+          }
+        },
+        {
+          "contract": "ETHUSDT_250328",
+          "reason": "original_incomplete",
+          "net": null,
+          "thin": null
+        },
+        {
+          "contract": "ETHUSDT_250926",
+          "net": -0.6023794849999997,
+          "thin": -3.6608914350000004,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.162,
+            "budget_violation": false,
+            "cash": 3.91091509,
+            "thin": 2.66587814
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.098,
+            "budget_violation": false,
+            "cash": -4.513294575,
+            "thin": -6.326769575
+          }
+        },
+        {
+          "contract": "ETHUSDT_251226",
+          "net": 4.264425605,
+          "thin": 2.2056267050000002,
+          "entry": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.038,
+            "budget_violation": false,
+            "cash": 6.199298045,
+            "thin": 4.951245945
+          },
+          "exit": {
+            "missing": 0.0,
+            "peak_unmatched_qty": 0.043,
+            "budget_violation": false,
+            "cash": -1.93487244,
+            "thin": -2.74561924
+          }
+        }
+      ]
+    }
+  }
+}

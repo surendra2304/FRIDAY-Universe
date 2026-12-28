@@ -1303,3 +1303,23 @@ def test_paced_hedge_refuses_dust_or_incomplete_history():
         paced(x,x.iloc[1:],.2,True)
     with pytest.raises(ValueError):
         paced(x,x,.2001,True)
+
+
+def test_dated_latency_keeps_quantities_and_charges_delayed_spot():
+    import pandas as pd
+    from dated_latency import reprice
+    a = pd.DataFrame(dict(low=100.,high=100.,volume=20.),index=range(240))
+    b = a.copy()
+    a.loc[4,"high"] = 110.
+    orders = [dict(minute=1,units=.1,requested=.1)]
+    r = reprice(a,b,orders,.1,True,3)
+    assert r["cash"] == pytest.approx(10*.998-11*1.0025)
+    assert r["missing"] == 0.
+    assert r["peak_unmatched_qty"] == .1
+    a.loc[4,"volume"] = 1.
+    invalid = reprice(a,b,orders,.1,True,3)
+    assert invalid["missing"] == .1 and invalid["cash"] is None
+    assert reprice(a,b,[dict(orders[0],minute=239)],.1,False,1)["cash"] is None
+    for bad in (orders*2,[dict(orders[0],units=.101)],[dict(orders[0],units=.09)]):
+        with pytest.raises(ValueError):
+            reprice(a,b,bad,.1,False,0)
