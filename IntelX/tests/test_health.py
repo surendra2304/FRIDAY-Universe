@@ -34,7 +34,7 @@ def test_oracle_engine_uses_gated_async_creator(monkeypatch):
     assert engine_module.get_async_engine() is sentinel_engine
     assert callable(captured["async_creator"])
     assert captured["pool_pre_ping"] is True
-    assert captured["pool_recycle"] == 1800
+    assert captured["pool_recycle"] == 300
 
 
 @pytest.mark.asyncio
