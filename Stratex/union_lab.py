@@ -69,15 +69,19 @@ def data(root, s, early):
     return load_data(root, s, manifest=path)
 
 
-def prepare(root, early):
+def prepare(root, early, additional=None):
     table = {}
     for file in ("demo_filters", "neutral_filters", "union_filters"):
         table.update(json.loads((HERE/(file+".json")).read_text())["symbols"])
     symbols = [s for s in PANEL if s in DEV and s != "SOLUSDT"] if early else PANEL
+    if additional:
+        if not early or set(symbols).intersection(additional):
+            raise ValueError("expected new earlier markets")
+        symbols = symbols + sorted(additional)
     bars, signals, limits = {}, {}, {}
     grid = None
     for symbol in symbols:
-        d = data(root, symbol, early)
+        d = additional[symbol] if additional and symbol in additional else data(root, symbol, early)
         times = pd.DatetimeIndex(d.timestamp)
         if grid is None:
             grid = times
@@ -91,7 +95,7 @@ def prepare(root, early):
     return grid, bars, signals, limits
 
 
-def simulate(prepared, variant, stress, lag):
+def simulate(prepared, variant, stress, lag, *, start_day=261):
     times, bars, signals, limits = prepared
     cash = peak = 5000.
     opening_day = cash
@@ -100,7 +104,9 @@ def simulate(prepared, variant, stress, lag):
     ledger = []
     fee = .002 if stress else .001
     halt = None
-    for i in range(261*6, len(times)):
+    if start_day < 261 or start_day*6 >= len(times):
+        raise ValueError("start outside the warmed sample")
+    for i in range(start_day*6, len(times)):
         final = i == len(times)-1
         if i%6 == 0:
             opening_day = cash + sum(pos["q"]*(bars[s][i,0]-pos["price"])+pos["funding"]-
