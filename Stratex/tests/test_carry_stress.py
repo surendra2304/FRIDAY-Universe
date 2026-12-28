@@ -1110,3 +1110,57 @@ def test_fragmentation_flat_suspension_does_not_create_pressure_or_a_fill():
     assert row["hours"] == 2 and row["net"] == pytest.approx(-20.36)
     with pytest.raises(ValueError):
         episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[False,True,True])
+
+
+def test_ratio_stability_separates_shock_from_formation_and_future():
+    import numpy as np
+    from ratio_stability import candidates
+    rng = np.random.default_rng(177)
+    market = rng.normal(0, .04, 102).cumsum()
+    spread = .02*np.sin(np.arange(102)*np.pi/6)
+    spread[90] = .08
+    px = np.exp(np.column_stack((market+spread, market)))
+    found = candidates(px, 90)
+    assert found["revert"] == (1,0)
+    assert found["breakout"] == (0,1)
+    assert found["stable"] == (1,0)
+    px[91:] *= 100
+    assert candidates(px, 90) == found
+    px[90] = px[89]
+    assert not candidates(px, 90)
+    with pytest.raises(ValueError):
+        candidates(px, 89)
+    assert not candidates(np.ones_like(px),90)
+
+
+def test_ratio_stability_paired_size_guards_both_legs():
+    from decimal import Decimal
+    from ratio_stability import size_pair
+    lot = dict(low=Decimal("1"),high=Decimal("1000"),step=Decimal("1"),floor=Decimal("10"))
+    assert size_pair([5,10],[lot,lot]) == [25., -12.]
+    assert size_pair([5,75],[lot,lot]) is None
+    assert size_pair([5,150],[lot,lot]) is None
+
+
+def test_pair_ledger_rejects_unbalanced_or_altered_trade():
+    import numpy as np
+    import pandas as pd
+    from ratio_audit import verify
+    grid = pd.date_range("2022-01-01",periods=32,freq="4h",tz="UTC")
+    p = np.full((32,2), 100.)
+    p[-1,0] = 101.
+    payment = np.zeros_like(p)
+    payment[1,0] = 999.
+    payment[2,0] = 1.
+    payment[4,1] = .5
+    data = (grid, ["A","B"], None, (p,p,p,payment), None,None)
+    row = dict(rule="stable",scenario="stress",detected=str(grid[0]),start=str(grid[1]),
+               end=str(grid[-1]),markets=["A","B"],qty=[1.,-1.],bars=30,
+               cost=.802,funding=-1.5,net=-1.302,guard=False)
+    verify(data, [row])
+    for bad in [dict(row,net=0.),dict(row,qty=[1.,1.]),dict(row,start=str(grid[0])),
+                dict(row,funding=0.),dict(row,cost=.401),dict(row,guard=True)]:
+        with pytest.raises(ValueError):
+            verify(data,[bad])
+    with pytest.raises(ValueError):
+        verify(data,[row,row])
