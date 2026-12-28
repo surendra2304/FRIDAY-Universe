@@ -997,3 +997,107 @@ class TestPaperReportDerivedEvidence(TestCase):
                     self.assertGreater(criterion["observed_pct"], 0.0)
                 else:
                     self.assertLessEqual(criterion["observed_pct"], 0.0)
+
+class TestPaperReportConfigEvidence(TestCase):
+    """Pre-registered policy must be typed, finite and cannot waive minima."""
+
+    @staticmethod
+    def _config(**changes):
+        values = dict(planned_duration_days=30, min_required_trades=30,
+                      required_profit_factor=1.1, max_acceptable_drawdown_pct=0.20)
+        values.update(changes)
+        return SimpleNamespace(**values)
+
+    @staticmethod
+    def _returns():
+        return [0.02 if i % 5 else -0.005 for i in range(50)]
+
+    def _report(self, config, equity=None):
+        import json
+        result = evaluate_against_acceptance_criteria(
+            config, self._returns(), [100.0, 110.0] if equity is None else equity,
+            {"fraction_beating_strategy": 0.1}, elapsed_days=31)
+        json.dumps(result, allow_nan=False)
+        return result
+
+    def test_invalid_pre_registered_duration_and_count_cannot_open_gate(self):
+        import json
+        import numpy as np
+        for field, values in (
+            ("planned_duration_days", (-1, 0, True, np.bool_(False), "30", None, float("nan"), float("inf"), 10**500)),
+            ("min_required_trades", (-5, 0, True, np.bool_(True), "30", 30.5, None, float("nan"), float("inf"), 10**500)),
+        ):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    cfg = self._config(**{field: value})
+                    gate = can_classify(cfg, elapsed_days=31, n_closed_trades=50)
+                    json.dumps(gate, allow_nan=False)
+                    self.assertFalse(gate["allowed"])
+                    self.assertEqual(gate["verdict"], "BLOCKED_INVALID_EVIDENCE")
+                    self.assertIn(field, gate["invalid_config_fields"])
+                    self.assertIsNone(gate[field])
+                    report = self._report(cfg)
+                    self.assertEqual(report["overall_verdict"], "CLASSIFICATION_BLOCKED")
+                    self.assertEqual(report["inconclusive_reason"], "INVALID_ACCEPTANCE_CONFIG")
+                    self.assertNotIn("statistics", report)
+        # The independent reviewer exact negative minima case must fail closed.
+        gate = can_classify(self._config(planned_duration_days=-1, min_required_trades=-5),
+                            elapsed_days=0, n_closed_trades=0)
+        self.assertFalse(gate["allowed"])
+        self.assertEqual(gate["invalid_config_fields"], ["planned_duration_days", "min_required_trades"])
+
+    def test_missing_config_and_unrepresentable_observation_count_are_invalid(self):
+        import json
+        for cfg in (None, SimpleNamespace()):
+            gate = can_classify(cfg, elapsed_days=31, n_closed_trades=50)
+            self.assertEqual(gate["verdict"], "BLOCKED_INVALID_EVIDENCE")
+            self.assertEqual(gate["invalid_config_fields"], ["planned_duration_days", "min_required_trades"])
+            json.dumps(gate, allow_nan=False)
+            self.assertEqual(self._report(cfg)["overall_verdict"], "CLASSIFICATION_BLOCKED")
+        gate = can_classify(self._config(), elapsed_days=31, n_closed_trades=10**500)
+        self.assertFalse(gate["allowed"])
+        self.assertIsNone(gate["n_closed_trades"])
+        json.dumps(gate, allow_nan=False)
+
+    def test_invalid_profit_factor_or_drawdown_policy_is_inconclusive_not_failure(self):
+        import numpy as np
+        for field, values in (
+            ("required_profit_factor", (-1, 0, True, np.bool_(True), "1.1", None, float("nan"), float("inf"), 10**500)),
+            ("max_acceptable_drawdown_pct", (-0.1, 1.01, True, np.bool_(False), "0.2", None, float("nan"), float("inf"), 10**500)),
+        ):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    result = self._report(self._config(**{field: value}), equity=[100.0, 60.0])
+                    self.assertEqual(result["overall_verdict"], "INCONCLUSIVE")
+                    self.assertEqual(result["inconclusive_reason"], "INVALID_ACCEPTANCE_CONFIG")
+                    self.assertIn(field, result["invalid_config_fields"])
+                    self.assertNotIn("criteria", result)
+        cfg = self._config()
+        del cfg.required_profit_factor
+        self.assertEqual(self._report(cfg)["inconclusive_reason"], "INVALID_ACCEPTANCE_CONFIG")
+
+    def test_valid_typed_config_and_zero_drawdown_limit_preserve_controls(self):
+        import numpy as np
+        cfg = self._config(planned_duration_days=np.float64(30.0),
+                           min_required_trades=np.int64(30),
+                           required_profit_factor=np.float64(1.1),
+                           max_acceptable_drawdown_pct=np.float64(0.0))
+        gate = can_classify(cfg, elapsed_days=30, n_closed_trades=30)
+        self.assertTrue(gate["allowed"])
+        healthy = self._report(cfg)
+        self.assertEqual(healthy["criteria"]["max_drawdown"]["verdict"], "PASS")
+        self.assertIn(healthy["overall_verdict"], ("PASS", "INCONCLUSIVE"))
+        adverse = self._report(cfg, equity=[100.0, 99.0])
+        self.assertEqual(adverse["criteria"]["max_drawdown"]["verdict"], "FAIL")
+        self.assertEqual(adverse["overall_verdict"], "FAIL")
+
+    def test_public_drawdown_never_drops_invalid_observation(self):
+        from paper_engine.statistical_report import compute_max_drawdown
+        for equity in (None, [], [100.0], [100.0, float("nan"), 110.0],
+                       [100.0, float("inf")], [100.0, "80"], [100.0, True],
+                       [0.0, 100.0], [-1.0, 100.0], [1e308, -1e308]):
+            with self.subTest(equity=equity):
+                self.assertIsNone(compute_max_drawdown(equity))
+        self.assertAlmostEqual(compute_max_drawdown([100.0, 80.0]), 0.2)
+        self.assertAlmostEqual(compute_max_drawdown([100.0, 0.0]), 1.0)
+        self.assertAlmostEqual(compute_max_drawdown([100.0, -10.0]), 1.1)

@@ -200,17 +200,23 @@ def t_test_positive_expectancy(trade_returns: list[float]) -> dict:
     }
 
 
-def compute_max_drawdown(equity_curve: list[float]) -> float:
-    """Compute maximum drawdown from a list of equity values."""
-    if len(equity_curve) < 2:
-        return 0.0
-    peak = equity_curve[0]
+def compute_max_drawdown(equity_curve: list[float]) -> float | None:
+    """Return unknown for incomplete/invalid equity, never a fabricated zero.
+
+    Later zero/negative equity is measured adverse evidence. The initial
+    observation must establish a positive denominator.
+    """
+    values = _observed_values(equity_curve)
+    if values is None or len(values) < 2 or values[0] <= 0:
+        return None
+    peak = values[0]
     max_dd = 0.0
-    for eq in equity_curve:
+    for eq in values:
         peak = max(peak, eq)
-        if peak > 0:
-            dd = (peak - eq) / peak
-            max_dd = max(max_dd, dd)
+        dd = (peak - eq) / peak
+        if not math.isfinite(dd):
+            return None
+        max_dd = max(max_dd, dd)
     return max_dd
 
 
@@ -242,19 +248,51 @@ def _observed_values(values) -> list[float] | None:
 
 
 def _observed_max_drawdown(equity_curve: list[float]) -> float | None:
-    """Return unknown unless we have at least two finite numeric equity observations.
+    """Use the same fail-closed public drawdown contract."""
+    return compute_max_drawdown(equity_curve)
 
-    The first observation must provide a positive drawdown denominator. Later
-    zero or negative equity is retained as real adverse evidence, not discarded.
-    """
-    values = _observed_values(equity_curve)
-    if values is None or len(values) < 2 or values[0] <= 0:
-        return None
+
+def _config_value(config, name):
+    """Missing or unreadable pre-registration is not a default threshold."""
     try:
-        result = compute_max_drawdown(values)
-        return result if math.isfinite(result) else None
-    except (TypeError, ValueError, OverflowError):
+        return getattr(config, name, None)
+    except Exception:
         return None
+
+
+def _positive_count(value) -> int | None:
+    if (not isinstance(value, Integral) or isinstance(value, (bool, np.bool_))
+            or value <= 0 or _finite_observation(value) is None):
+        return None
+    return int(value)
+
+
+def _gate_thresholds(config):
+    planned = _finite_observation(_config_value(config, "planned_duration_days"))
+    if planned is not None and planned <= 0:
+        planned = None
+    minimum = _positive_count(_config_value(config, "min_required_trades"))
+    invalid = []
+    if planned is None:
+        invalid.append("planned_duration_days")
+    if minimum is None:
+        invalid.append("min_required_trades")
+    return planned, minimum, invalid
+
+
+def _report_thresholds(config):
+    profit_factor = _finite_observation(_config_value(config, "required_profit_factor"))
+    drawdown = _finite_observation(_config_value(config, "max_acceptable_drawdown_pct"))
+    if profit_factor is not None and profit_factor <= 0:
+        profit_factor = None
+    if drawdown is not None and not 0 <= drawdown <= 1:
+        drawdown = None
+    invalid = []
+    if profit_factor is None:
+        invalid.append("required_profit_factor")
+    if drawdown is None:
+        invalid.append("max_acceptable_drawdown_pct")
+    return profit_factor, drawdown, invalid
 
 
 def can_classify(
@@ -269,8 +307,7 @@ def can_classify(
       1. wall-clock duration >= planned_duration_days (default 30)
       2. closed trades >= min_required_trades (default 30)
     """
-    planned_days = getattr(config, "planned_duration_days", 30)
-    min_trades = getattr(config, "min_required_trades", 30)
+    planned_days, min_trades, invalid_config = _gate_thresholds(config)
 
     observed_days = _finite_observation(elapsed_days)
     observed_count = (
@@ -278,13 +315,16 @@ def can_classify(
         if isinstance(n_closed_trades, Integral)
         and not isinstance(n_closed_trades, (bool, np.bool_))
         and n_closed_trades >= 0
+        and _finite_observation(n_closed_trades) is not None
         else None
     )
-    if observed_days is None or observed_days < 0 or observed_count is None:
+    if invalid_config or observed_days is None or observed_days < 0 or observed_count is None:
         return {
             "allowed": False,
             "verdict": "BLOCKED_INVALID_EVIDENCE",
-            "message": "Classification blocked: invalid elapsed duration or trade count.",
+            "message": ("Classification blocked: invalid pre-registered duration or trade minimum."
+                        if invalid_config else "Classification blocked: invalid elapsed duration or trade count."),
+            "invalid_config_fields": invalid_config,
             "duration_gate": False,
             "trade_gate": False,
             "elapsed_days": observed_days if observed_days is not None and observed_days >= 0 else None,
@@ -356,11 +396,26 @@ def evaluate_against_acceptance_criteria(
             "reason": "Trade returns must be a sequence of finite numeric observations.",
         }
     n = len(returns)
-    planned_days = getattr(config, "planned_duration_days", 30)
-    min_trades = getattr(config, "min_required_trades", 30)
+    planned_days, min_trades, invalid_gate_config = _gate_thresholds(config)
+    required_pf, max_acceptable_dd, invalid_report_config = _report_thresholds(config)
 
     # Gate check
     gate = can_classify(config, elapsed_days=elapsed_days, n_closed_trades=n)
+    if invalid_gate_config:
+        return {
+            "overall_verdict": "CLASSIFICATION_BLOCKED",
+            "inconclusive_reason": "INVALID_ACCEPTANCE_CONFIG",
+            "invalid_config_fields": invalid_gate_config + invalid_report_config,
+            "gate": gate,
+            "reason": gate["message"],
+        }
+    if invalid_report_config:
+        return {
+            "overall_verdict": "INCONCLUSIVE",
+            "inconclusive_reason": "INVALID_ACCEPTANCE_CONFIG",
+            "invalid_config_fields": invalid_report_config,
+            "reason": "Pre-registered acceptance thresholds are invalid or unavailable.",
+        }
     if not gate["allowed"]:
         if gate["verdict"] in ("BLOCKED_DURATION", "BLOCKED_INVALID_EVIDENCE"):
             return {
@@ -394,9 +449,9 @@ def evaluate_against_acceptance_criteria(
 
     # 1. Minimum sample size (re-checked)
     criteria["min_trades"] = {
-        "required": config.min_required_trades,
+        "required": min_trades,
         "actual": n,
-        "verdict": "PASS" if n >= config.min_required_trades else "INCONCLUSIVE",
+        "verdict": "PASS" if n >= min_trades else "INCONCLUSIVE",
     }
 
     # 2. Expectancy > 0
@@ -416,30 +471,31 @@ def evaluate_against_acceptance_criteria(
     if n < MIN_TRADES_FOR_INFERENCE:
         criteria["profit_factor"] = {
             "verdict": "INCONCLUSIVE",
-            "required": f">= {config.required_profit_factor}",
+            "required": f">= {required_pf}",
         }
     else:
         criteria["profit_factor"] = {
-            "required": f">= {config.required_profit_factor}",
+            "required": f">= {required_pf}",
             "actual": f"{pf:.4f}" if pf is not None else None,
             "observed": pf,
-            "verdict": "INCONCLUSIVE" if pf is None else ("PASS" if pf >= config.required_profit_factor else "FAIL"),
+            "verdict": "INCONCLUSIVE" if pf is None else ("PASS" if pf >= required_pf else "FAIL"),
             "reason": stats_result.get("profit_factor_note"),
         }
 
     # 4. Max drawdown
     if max_dd is None:
         criteria["max_drawdown"] = {
-            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
+            "required": f"<= {max_acceptable_dd * 100:.1f}%",
             "actual": None,
             "verdict": "INCONCLUSIVE",
             "reason": "INSUFFICIENT_OR_INVALID_EQUITY_EVIDENCE",
         }
     else:
         criteria["max_drawdown"] = {
-            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
-            "actual": f"{max_dd * 100:.2f}%",
-            "verdict": "PASS" if max_dd <= config.max_acceptable_drawdown_pct else "FAIL",
+            "required": f"<= {max_acceptable_dd * 100:.1f}%",
+            "actual": (f"{max_dd * 100:.2f}%" if math.isfinite(max_dd * 100)
+                       else f"{max_dd:.6g} (fraction; percentage unavailable)"),
+            "verdict": "PASS" if max_dd <= max_acceptable_dd else "FAIL",
         }
 
     # 5. Statistical significance
@@ -500,7 +556,7 @@ def evaluate_against_acceptance_criteria(
         "max_drawdown": round(max_dd, 6) if max_dd is not None else None,
         "classification_rule": (
             "Final classification requires >= "
-            f"{config.min_required_trades} closed trades."
+            f"{min_trades} closed trades."
         ),
         "disclaimer": (
             "PASS does not mean the system will be profitable in future. "
