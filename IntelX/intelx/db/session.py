@@ -1,4 +1,6 @@
 import asyncio
+import os
+import time
 import logging
 from collections.abc import AsyncGenerator
 
@@ -56,6 +58,8 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 _HEALTH_DB_ATTEMPTS = 3
+_HEALTH_CACHE_SECONDS = float(os.getenv("INTELX_HEALTH_CACHE_SECONDS", "15"))
+_health_ok_until = 0.0
 _HEALTH_DB_RETRY_BACKOFF_SECONDS = 0.25
 _TRANSIENT_DB_MARKERS = (
     "dpy-6005", "dpy-6000", "dpy-6001", "dpy-4011", "ora-12523",
@@ -76,6 +80,9 @@ async def check_database_health() -> bool:
     drops) up to three times with a short bounded backoff. Non-transient
     errors fail immediately; a real outage still returns False and /health 503.
     """
+    global _health_ok_until
+    if time.monotonic() < _health_ok_until:
+        return True
     last_error: Exception | None = None
     for attempt in range(_HEALTH_DB_ATTEMPTS):
         try:
@@ -87,7 +94,10 @@ async def check_database_health() -> bool:
                     "SELECT 1 FROM DUAL" if dialect is not None and dialect.name == "oracle" else "SELECT 1"
                 )
                 result = await session.execute(text(statement))
-                return result.scalar() == 1
+                ok = result.scalar() == 1
+                if ok:
+                    _health_ok_until = time.monotonic() + _HEALTH_CACHE_SECONDS
+                return ok
         except Exception as e:
             last_error = e
             if _is_transient_db_error(e) and attempt + 1 < _HEALTH_DB_ATTEMPTS:
