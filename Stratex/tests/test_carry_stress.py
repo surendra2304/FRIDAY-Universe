@@ -917,3 +917,29 @@ def test_stability_rejects_a_losing_rotation_and_breaches():
     assert result["halted"] == 1
     assert result["worst_net"] == -2
     assert not result["consistent"]
+
+
+def test_breadth_guards_use_no_future_closes():
+    from breadth_lab import regimes
+    import numpy as np
+    values = np.linspace(100., 200., 320)
+    grid = pd.DataFrame({"BTCUSDT":values, "ETHUSDT":values, "XRPUSDT":values})
+    before = regimes(grid)
+    assert before["aligned"][270] == 1
+    grid.loc[271:] *= .1
+    after = regimes(grid)
+    for key in before:
+        np.testing.assert_equal(before[key][:271], after[key][:271])
+    assert after["aligned"][271] == -1
+
+
+def test_extension_rejects_missing_settlement_or_wrong_market():
+    from breadth_lab import extension
+    import pytest
+    k = [[0,1.,2.,.5,1.,1.,14399999]]
+    receipt = dict(symbol="BTCUSDT", fundingTime=0, markPrice="1.1", fundingRate=".001")
+    for receipts in ([], [dict(receipt,symbol="ETHUSDT")], [receipt,receipt]):
+        with pytest.raises(ValueError):
+            extension("BTCUSDT",dict(klines=k,fundingRate=receipts),0,14400000)
+    d = extension("BTCUSDT",dict(klines=k,fundingRate=[receipt]),0,14400000)
+    assert d.funding_per_unit.iloc[0] == pytest.approx(.0011)
