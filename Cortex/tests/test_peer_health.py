@@ -41,3 +41,14 @@ def test_probe_peers_parallel_all_reported():
     results = run(probe_peers({"sentinel": "http://sentinel/health", "intelx": "http://intelx/health"}, fetch))
     assert results["sentinel"] == "UP"
     assert results["intelx"].startswith("DOWN")
+
+
+def test_defaults_and_ai_universe():
+    from cortex_api.peer_health import PEER_HEALTH_URLS, _bounded_env
+    assert ":8008/" in PEER_HEALTH_URLS["sentinel"]
+    assert "ai_universe" in PEER_HEALTH_URLS
+    assert _bounded_env("NOPE_X", 1.0, 0.1, 5.0) == 1.0
+
+
+def test_empty_url_unknown():
+    assert run(probe_peer("ai_universe", "")) .startswith("UNKNOWN")
