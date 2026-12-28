@@ -1140,3 +1140,27 @@ def test_ratio_stability_paired_size_guards_both_legs():
     assert size_pair([5,10],[lot,lot]) == [25., -12.]
     assert size_pair([5,75],[lot,lot]) is None
     assert size_pair([5,150],[lot,lot]) is None
+
+
+def test_pair_ledger_rejects_unbalanced_or_altered_trade():
+    import numpy as np
+    import pandas as pd
+    from ratio_audit import verify
+    grid = pd.date_range("2022-01-01",periods=32,freq="4h",tz="UTC")
+    p = np.full((32,2), 100.)
+    p[-1,0] = 101.
+    payment = np.zeros_like(p)
+    payment[1,0] = 999.
+    payment[2,0] = 1.
+    payment[4,1] = .5
+    data = (grid, ["A","B"], None, (p,p,p,payment), None,None)
+    row = dict(rule="stable",scenario="stress",detected=str(grid[0]),start=str(grid[1]),
+               end=str(grid[-1]),markets=["A","B"],qty=[1.,-1.],bars=30,
+               cost=.802,funding=-1.5,net=-1.302,guard=False)
+    verify(data, [row])
+    for bad in [dict(row,net=0.),dict(row,qty=[1.,1.]),dict(row,start=str(grid[0])),
+                dict(row,funding=0.),dict(row,cost=.401),dict(row,guard=True)]:
+        with pytest.raises(ValueError):
+            verify(data,[bad])
+    with pytest.raises(ValueError):
+        verify(data,[row,row])
