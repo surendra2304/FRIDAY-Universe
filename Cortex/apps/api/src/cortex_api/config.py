@@ -216,10 +216,14 @@ if "sqlite" in settings.postgres_dsn:
     if ":memory:" in settings.postgres_dsn:
         engine_kwargs["poolclass"] = StaticPool
 else:
-    engine_kwargs["pool_size"] = 20
-    engine_kwargs["max_overflow"] = 10
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 5
+    # Bounded checkout wait (pinpoint 8139174117): the SQLAlchemy
+    # default pool_timeout is 30s, which lets /ready and probes queue
+    # behind a saturated pool far past their own deadlines.
+    engine_kwargs["pool_timeout"] = 2
     engine_kwargs["pool_pre_ping"] = True
-    engine_kwargs["pool_recycle"] = 1800
+    engine_kwargs["pool_recycle"] = 300
     if "oracle" in settings.postgres_dsn.lower():
         engine_kwargs["async_creator"] = create_oracle_async_creator(
             settings.postgres_dsn, agent="cortex"
@@ -265,6 +269,10 @@ redis_pool: aioredis.Redis = aioredis.from_url(
     encoding="utf-8",
     decode_responses=True,
     protocol=2,
+    # Bounded socket waits (pinpoint 8139174117): an unbounded ping
+    # could stall /ready and the self-healing cycle indefinitely.
+    socket_timeout=1.0,
+    socket_connect_timeout=1.0,
 )
 
 
