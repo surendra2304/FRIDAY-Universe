@@ -1225,3 +1225,32 @@ def test_minute_envelope_keeps_real_divergence_without_combining_separate_moves(
         envelope(minute,original,lambda a,b:a-b)
     with pytest.raises(ValueError):
         envelope([x.iloc[:-1] for x in minute],original,lambda a,b:a-b)
+
+
+def test_minute_open_follows_first_print_but_preserves_silent_risk_range():
+    import pandas as pd
+    from dated_minute import envelope
+    d = pd.DataFrame(dict(open=100., high=100., low=100., close=100., volume=1.), index=range(240))
+    future = d.copy()
+    future.iloc[0] = [101.,101.,101.,101.,0.]
+    old = d.iloc[:1].copy()
+    old_future = old.assign(high=101.)
+    def calc():
+        return envelope([d,future,d], [old,old_future,old], lambda a,b:a-b)
+    assert calc() == (-1.,0.)
+    future.iloc[0,4] = 1.
+    with pytest.raises(ValueError):
+        calc()
+
+
+def test_dated_reconciliation_rejects_duplicated_or_altered_flows():
+    from dated_minute import reconcile
+    row = dict(qty=1.,spot=[100.,100.],dated=[105.,100.],net=4.09,
+               contract="ETHUSDT_220325",signal="2022-01-03 00:00:00+00:00",
+               entry="2022-01-03 04:00:00+00:00",exit="2022-03-20 00:00:00+00:00")
+    def check(rows):
+        reconcile(dict(persistent=dict(stress=dict(rows=rows,net=4.09))))
+    check([row])
+    for bad in [[row,row],[dict(row,net=5.)],[dict(row,qty=2.)],[dict(row,entry=row['signal'])]]:
+        with pytest.raises(ValueError):
+            check(bad)
