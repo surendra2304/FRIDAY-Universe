@@ -1204,3 +1204,24 @@ def test_dated_cash_no_funding_four_charges_and_no_final_bar_lookahead():
     b.loc[0,"volume"] = 0
     with pytest.raises(ValueError):
         episode(a,b,b,0,2,5000.,True)
+
+
+def test_minute_envelope_keeps_real_divergence_without_combining_separate_moves():
+    import pandas as pd
+    import numpy as np
+    from dated_minute import envelope
+    base = np.linspace(100.,150.,240)
+    def bar(x):
+        return pd.DataFrame(dict(open=x,low=x,high=x,close=x))
+    def roll(x):
+        return pd.DataFrame([dict(open=x[0],low=min(x),high=max(x),close=x[-1])])
+    minute = [bar(base) for _ in range(3)]
+    original = [roll(base) for _ in range(3)]
+    assert envelope(minute, original, lambda a,b:a-b) == pytest.approx((0.,0.))
+    minute[2].loc[3,"high"] += 10
+    assert envelope(minute,original,lambda a,b:a-b) == pytest.approx((-10.,0.))
+    minute[1].loc[4,"high"] = 190.
+    with pytest.raises(ValueError):
+        envelope(minute,original,lambda a,b:a-b)
+    with pytest.raises(ValueError):
+        envelope([x.iloc[:-1] for x in minute],original,lambda a,b:a-b)
