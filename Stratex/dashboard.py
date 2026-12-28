@@ -1650,11 +1650,9 @@ def _stratex_capability_report(engine_data, now_iso):
             "DATABASE_PROBE_STALE",
         )
     elif db_status == "connected":
-        db_entry = _entry(
-            "ok",
-            "Oracle SELECT 1 FROM DUAL succeeded"
-            + (f" (cached, age {_db_age_txt}, stale)" if _db_meta["stale"] else f" (cached, age {_db_age_txt})"),
-        )
+        db_entry = _entry("ok", "Oracle SELECT 1 FROM DUAL succeeded")
+        db_entry["probe_age_seconds"] = _db_age
+        db_entry["probe_stale"] = _db_meta["stale"]
     elif db_backend == "unconfigured":
         db_entry = _entry(
             "unavailable",
