@@ -894,6 +894,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
             -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
+            tests/test_demo_reconciliation.py \
             tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
             tests/test_real_deep_layer1.py \
@@ -1710,6 +1711,7 @@ jobs:
             tests/test_vyr075_operator_cycle.py tests/test_vyr075_studio_reference.py \
             tests/test_vyr058_reddit_discovery.py tests/test_ig2_vyr10_creative_audit.py \
             tests/test_ig3_vyr01_named_lists.py \
+            tests/test_thumbnail_review.py \
             tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
             tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
             tests/test_qa_gate_runner.py tests/test_vyr059_format_fit.py \
