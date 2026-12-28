@@ -1274,3 +1274,32 @@ def test_dated_volume_checks_both_legs_without_borrowing_future_minutes():
         window(spot.iloc[:4],fut,.1,.01,True)
     with pytest.raises(ValueError):
         window(spot,fut.assign(volume=-1.),.1,.01,True)
+
+
+def test_paced_orders_do_not_use_the_execution_minute_to_plan():
+    import pandas as pd
+    from dated_pacing import paced
+    a = pd.DataFrame(dict(open=100.,close=100.,high=101.,low=99.,volume=30.),index=range(240))
+    b = a.assign(volume=0.)
+    b.loc[0:2,"volume"] = [10.,20.,20.]
+    x = paced(a,b,.2,True)
+    assert x["complete"] and [r["minute"] for r in x["fills"]] == [1,2]
+    assert x["fills"][0]["units"] == pytest.approx(.1)
+    assert x["cash"] == pytest.approx(-.2*(2+101*.0025+99*.002))
+    b.loc[1,"volume"] = 0
+    y = paced(a,b,.2,True)
+    assert not y["complete"] and y["cash"] is None
+    b.loc[1,"volume"] = 20.
+    a.loc[1,"volume"] = 0.
+    assert paced(a,b,.2,False)["reason"] == "unmatched_spot"
+
+
+def test_paced_hedge_refuses_dust_or_incomplete_history():
+    import pandas as pd
+    from dated_pacing import paced
+    x = pd.DataFrame(dict(open=99.,close=99.,high=99.,low=99.,volume=10.),index=range(240))
+    assert not paced(x,x,.04,True)["complete"]
+    with pytest.raises(ValueError):
+        paced(x,x.iloc[1:],.2,True)
+    with pytest.raises(ValueError):
+        paced(x,x,.2001,True)
