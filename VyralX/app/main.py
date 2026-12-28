@@ -198,8 +198,9 @@ def health():
     capabilities = {
         "database": {
             "state": "ok" if database_ok else "unavailable",
-            "evidence": ("SELECT 1 succeeded" if database_ok else "SELECT 1 failed")
-            + f" (cached, age {_probe_meta['age_seconds']}, stale={_probe_meta['stale']})",
+            "evidence": "SELECT 1 succeeded" if database_ok else "SELECT 1 failed",
+            "probe_age_seconds": _probe_meta["age_seconds"],
+            "probe_stale": _probe_meta["stale"],
             "checked_at": datetime.now(timezone.utc).isoformat(),
         },
         "ffmpeg": {
