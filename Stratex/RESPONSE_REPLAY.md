@@ -91,3 +91,17 @@ done
 ```
 
 Frozen at f1ac286ce with all three formation stress results negative. Across the four samples all 12 stressed results lost. Stability-filtered reversal lost 143.66 USDT on formation, 223.89 later, 225.07 on the other markets and 85.39 on the earlier period. Each simulation now reruns a separate decimal check for timing, exposure, funding, cost, exit trigger and net cash against the archived windows. All 4,460 ledger rows across rule, cost, delay and market scenarios reconciled with unchanged reports. These rows overlap and do not count as independent forward trades. All candidates rejected.
+
+## FU-X135
+
+At 12:00 UTC on Dec 28, record 36 public demo spot and futures books for each symbol three seconds apart. For each consecutive triple compare entering both legs at once with entering spot first or futures first. Use the original entry quantity for the entire triple. On the second quote, abandon the second leg if the adverse change exceeds 10 basis points. On the third quote flatten whatever was opened. Charge the FU-X132 fees and stress increments.
+
+```sh
+python leg_delay.py research/demo_pair_135/delay01.jsonl
+# A new bounded observation requires a fresh output path
+python leg_capture.py new-series.jsonl
+```
+
+Original series SHA-256 is `b0880a933d3690f112f10db6ea0a5f7da58ae3de72015c169b60f1e28a6cf80e`. All 34 overlapping windows per symbol were available. BTC lag was 2.451–3.473 seconds, with up to 0.4262 USDT additional cost when futures came first. XRP lag was 2.328–3.720 seconds, with up to 0.9806 additional cost when spot came first. The greatest adverse second-leg change was 7.8493 basis points. No observation triggered abandonment. Both unwind paths are covered by synthetic shocks only. The best immediate unwind in every group was negative. No funding boundary crossed.
+
+These are short execution-cost observations on public demo venues. The two possible leg orders and overlapping triples describe the same quotes. No fill probability, stop reliability during outages, long-run profitability or forward trade credit can be inferred. Missing windows are listed separately. A missing exit quote leaves exposure unresolved.
