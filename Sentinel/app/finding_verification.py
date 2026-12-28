@@ -57,12 +57,15 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "password", "passwords", "passwd", "credential", "credentials", "mnemonic", "mnemonics", "pin", "pins", "otp", "otps", "opt", "seed", "seeds", "seedphrase", "seedphrases", "recoveryphrase", "passphrase", "passphrases", "passcode", "passcodes", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_MARKERS = _WORDS + ("apikey", "secretkey", "authkey", "credentialkey", "refreshtoken", "masterkey", "encryptionkey", "sshkey", "sessionkey", "appsecret", "sharedsecret", "privatekey", "signingkey", "sessiontoken", "clientsecret", "accesstoken", "authtoken")
+_BENIGN = ("secretary", "tokenizer", "monkey", "keyboard", "author", "task", "risk", "fixture", "mock")
 
 
 def _screen_shaped(value: str) -> bool:
     import urllib.parse
-    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = unicodedata.normalize("NFKC", value).casefold().translate(_SCREEN_CONFUSABLES)
+    folded = folded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
@@ -71,7 +74,8 @@ def _screen_shaped(value: str) -> bool:
         if nxt == decoded:
             break
         decoded = nxt
-    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    decoded = unicodedata.normalize("NFKC", decoded).casefold().translate(_SCREEN_CONFUSABLES)
+    decoded = decoded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
     if _SECRET_RE.search(decoded):
         return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
@@ -86,7 +90,9 @@ def _screen_shaped(value: str) -> bool:
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
-    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    if any(skeleton.startswith(b) for b in _BENIGN):
+        return False
+    return any(marker in skeleton for marker in _MARKERS)
 
 
 
@@ -107,7 +113,7 @@ def _canonical(value, limit):
             return None
     if "redacted" in text.casefold():
         return None
-    if text not in ("secretary-1", "token-1", "password-1", "api-key-1", "fixture", "mock-record") and any(tok not in ("secretary-1",) and _screen_shaped(tok) for tok in text.split()):
+    if text not in ("fixture", "mock-record") and any(_screen_shaped(tok) for tok in text.split()):
         return None
     if _CREDENTIAL.search(text):
         return None
