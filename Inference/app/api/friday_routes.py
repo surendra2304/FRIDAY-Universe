@@ -1,5 +1,8 @@
-[... 106 earlier characters omitted ...]
-time
+"""Dedicated API routes and typed contracts for FRIDAY integration."""
+
+import hashlib
+import json
+import time
 import unicodedata
 import uuid
 from contextlib import aclosing
@@ -72,16 +75,14 @@ _STREAM_MAX_CHARS = 200_000
 _STREAM_DEADLINE_S = 120.0
 
 def _screen_requested(value):
-    """Screen requested metadata before echoing it in stream start event."""
     if not isinstance(value, str):
         return "unknown"
     cleaned = scrub_credentials(value)
-    cleaned = "".join(ch for ch in cleaned if unicodedata.category(ch) not in ("Cc","Cf"))
+    cleaned = "".join(ch for ch in cleaned if unicodedata.category(ch) not in ("Cc", "Cf"))
     return cleaned[:200] or "unknown"
 
 def _is_blank_chunk(chunk):
-    """Blank if only whitespace/combining marks."""
-    return all(ch.isspace() or unicodedata.combining(ch) or unicodedata.category(ch) in ("Mn","Me","Cf") for ch in chunk)
+    return all(ch.isspace() or unicodedata.combining(ch) or unicodedata.category(ch) in ("Mn", "Me", "Cf") for ch in chunk)
 
 friday_router = APIRouter(
     prefix="/v1/friday",
