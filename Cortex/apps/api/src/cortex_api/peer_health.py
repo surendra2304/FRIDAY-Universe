@@ -56,6 +56,8 @@ async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_
     if not isinstance(targets, dict):
         return {}
     names = list(targets)
+    if not names:
+        return {}
     tasks = {name: asyncio.ensure_future(probe_peer(name, targets[name], fetch)) for name in names}
     done, pending = await asyncio.wait(set(tasks.values()), timeout=OVERALL_TIMEOUT_SECONDS)
     out: dict[str, str] = {}
