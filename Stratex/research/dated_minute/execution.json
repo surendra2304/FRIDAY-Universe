@@ -1,0 +1,449 @@
+{
+  "formation": {
+    "episodes": 8,
+    "complete": 3,
+    "volume_supported_net": null,
+    "hypothetical_stress": 42.3315965750001,
+    "hypothetical_thin": 23.074087825000095,
+    "checks": [
+      {
+        "contract": "BTCUSDT_220325",
+        "quantity": 0.01,
+        "entry": {
+          "capacity": 0.042,
+          "first_complete_minute": 1,
+          "spot": 46811.68,
+          "future": 47783.4
+        },
+        "exit": {
+          "capacity": 0.084,
+          "first_complete_minute": 1,
+          "spot": 42172.15,
+          "future": 42251.7
+        },
+        "original_net": 6.023216000000005,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": 4.896402250000056,
+        "adverse_thin": 2.6455247500000563
+      },
+      {
+        "contract": "BTCUSDT_220624",
+        "quantity": 0.01,
+        "entry": {
+          "capacity": 0.087,
+          "first_complete_minute": 4,
+          "spot": 46038.0,
+          "future": 46456.0
+        },
+        "exit": {
+          "capacity": 0.34,
+          "first_complete_minute": 1,
+          "spot": 18859.29,
+          "future": 18988.0
+        },
+        "original_net": 3.646604499999984,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": -0.038412249999991044,
+        "adverse_thin": -1.6745122499999912
+      },
+      {
+        "contract": "BTCUSDT_230929",
+        "quantity": 0.015,
+        "entry": {
+          "capacity": 0.003,
+          "first_complete_minute": null,
+          "spot": 30782.14,
+          "future": 31343.1
+        },
+        "exit": {
+          "capacity": 0.006,
+          "first_complete_minute": null,
+          "spot": 26571.41,
+          "future": 26577.6
+        },
+        "original_net": 4.889214749999984,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 4.433170875000005,
+        "adverse_thin": 2.261144625000006
+      },
+      {
+        "contract": "BTCUSDT_231229",
+        "quantity": 0.014,
+        "entry": {
+          "capacity": 0.001,
+          "first_complete_minute": null,
+          "spot": 34062.0,
+          "future": 34515.6
+        },
+        "exit": {
+          "capacity": 0.009,
+          "first_complete_minute": null,
+          "spot": 43677.46,
+          "future": 43860.4
+        },
+        "original_net": -0.5770261000000119,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": -1.1261691000000527,
+        "adverse_thin": -3.869329100000053
+      },
+      {
+        "contract": "BTCUSDT_240329",
+        "quantity": 0.01,
+        "entry": {
+          "capacity": 0.002,
+          "first_complete_minute": null,
+          "spot": 45268.91,
+          "future": 47513.9
+        },
+        "exit": {
+          "capacity": 0.012,
+          "first_complete_minute": 3,
+          "spot": 63954.85,
+          "future": 64316.1
+        },
+        "original_net": 16.52243400000001,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 13.87020599999998,
+        "adverse_thin": 11.07445599999998
+      },
+      {
+        "contract": "BTCUSDT_240628",
+        "quantity": 0.007,
+        "entry": {
+          "capacity": 0.018,
+          "first_complete_minute": 2,
+          "spot": 66264.01,
+          "future": 69485.6
+        },
+        "exit": {
+          "capacity": 0.006,
+          "first_complete_minute": null,
+          "spot": 64262.0,
+          "future": 64389.7
+        },
+        "original_net": 18.26432370000007,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 17.4987706250001,
+        "adverse_thin": 15.155952875000098
+      },
+      {
+        "contract": "BTCUSDT_240927",
+        "quantity": 0.008,
+        "entry": {
+          "capacity": 0.039,
+          "first_complete_minute": 1,
+          "spot": 60988.0,
+          "future": 62312.8
+        },
+        "exit": {
+          "capacity": 0.004,
+          "first_complete_minute": null,
+          "spot": 63348.96,
+          "future": 63537.7
+        },
+        "original_net": 6.3397646000000565,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 4.588132800000039,
+        "adverse_thin": 2.071122800000039
+      },
+      {
+        "contract": "BTCUSDT_241227",
+        "quantity": 0.007,
+        "entry": {
+          "capacity": 0.01,
+          "first_complete_minute": 4,
+          "spot": 61477.19,
+          "future": 62436.2
+        },
+        "exit": {
+          "capacity": 0.019,
+          "first_complete_minute": 1,
+          "spot": 97052.0,
+          "future": 97550.5
+        },
+        "original_net": 0.8372195999999894,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": -1.7905046250000378,
+        "adverse_thin": -4.590271875000038
+      }
+    ]
+  },
+  "later": {
+    "episodes": 3,
+    "complete": 0,
+    "volume_supported_net": null,
+    "hypothetical_stress": 14.761950200000008,
+    "hypothetical_thin": 8.429106200000007,
+    "checks": [
+      {
+        "contract": "BTCUSDT_250328",
+        "quantity": 0.004,
+        "entry": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 97066.18,
+          "future": 100281.7
+        },
+        "exit": {
+          "capacity": 0.011,
+          "first_complete_minute": 3,
+          "spot": 83809.75,
+          "future": 83925.2
+        },
+        "original_net": 9.750685499999987,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 9.117865500000029,
+        "adverse_thin": 7.275796500000029
+      },
+      {
+        "contract": "BTCUSDT_250926",
+        "quantity": 0.004,
+        "entry": {
+          "capacity": 0.017,
+          "first_complete_minute": 1,
+          "spot": 120858.92,
+          "future": 122487.7
+        },
+        "exit": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 115685.62,
+          "future": 115796.4
+        },
+        "original_net": 2.6636316000000537,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 1.8002817999999996,
+        "adverse_thin": -0.5825592000000004
+      },
+      {
+        "contract": "BTCUSDT_251226",
+        "quantity": 0.004,
+        "entry": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 120248.99,
+          "future": 122303.2
+        },
+        "exit": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 88340.0,
+          "future": 88490.2
+        },
+        "original_net": 4.201840099999995,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 3.843802899999979,
+        "adverse_thin": 1.735868899999979
+      }
+    ]
+  },
+  "transfer": {
+    "episodes": 9,
+    "complete": 4,
+    "volume_supported_net": null,
+    "hypothetical_stress": 55.312405639999824,
+    "hypothetical_thin": 33.89641043999982,
+    "checks": [
+      {
+        "contract": "ETHUSDT_220325",
+        "quantity": 0.129,
+        "entry": {
+          "capacity": 0.271,
+          "first_complete_minute": 1,
+          "spot": 3788.18,
+          "future": 3869.0
+        },
+        "exit": {
+          "capacity": 0.337,
+          "first_complete_minute": 2,
+          "spot": 2949.1,
+          "future": 2960.0
+        },
+        "original_net": 7.255302495000062,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": 5.08502520000001,
+        "adverse_thin": 2.88267270000001
+      },
+      {
+        "contract": "ETHUSDT_220624",
+        "quantity": 0.142,
+        "entry": {
+          "capacity": 0.61,
+          "first_complete_minute": 1,
+          "spot": 3461.99,
+          "future": 3502.1
+        },
+        "exit": {
+          "capacity": 11.127,
+          "first_complete_minute": 1,
+          "spot": 987.89,
+          "future": 996.94
+        },
+        "original_net": 4.455915269999965,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": 1.5530852399999926,
+        "adverse_thin": -0.044073960000007295
+      },
+      {
+        "contract": "ETHUSDT_240329",
+        "quantity": 0.2,
+        "entry": {
+          "capacity": 0.093,
+          "first_complete_minute": null,
+          "spot": 2369.0,
+          "future": 2493.81
+        },
+        "exit": {
+          "capacity": 0.601,
+          "first_complete_minute": 1,
+          "spot": 3327.44,
+          "future": 3351.78
+        },
+        "original_net": 17.939731999999978,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 14.907543999999962,
+        "adverse_thin": 11.984748999999962
+      },
+      {
+        "contract": "ETHUSDT_240628",
+        "quantity": 0.143,
+        "entry": {
+          "capacity": 0.307,
+          "first_complete_minute": 3,
+          "spot": 3316.44,
+          "future": 3482.29
+        },
+        "exit": {
+          "capacity": 0.054,
+          "first_complete_minute": null,
+          "spot": 3494.67,
+          "future": 3501.63
+        },
+        "original_net": 19.703712599999996,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 18.28889705499998,
+        "adverse_thin": 15.792145654999977
+      },
+      {
+        "contract": "ETHUSDT_240927",
+        "quantity": 0.144,
+        "entry": {
+          "capacity": 0.325,
+          "first_complete_minute": 2,
+          "spot": 3360.34,
+          "future": 3442.22
+        },
+        "exit": {
+          "capacity": 0.269,
+          "first_complete_minute": 3,
+          "spot": 2612.4,
+          "future": 2622.36
+        },
+        "original_net": 8.69841359999997,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": 6.459694559999945,
+        "adverse_thin": 4.276445759999945
+      },
+      {
+        "contract": "ETHUSDT_241227",
+        "quantity": 0.205,
+        "entry": {
+          "capacity": 0.225,
+          "first_complete_minute": 5,
+          "spot": 2399.33,
+          "future": 2431.02
+        },
+        "exit": {
+          "capacity": 0.305,
+          "first_complete_minute": 3,
+          "spot": 3323.64,
+          "future": 3346.77
+        },
+        "original_net": 0.3099763999999219,
+        "within_budget": true,
+        "complete": true,
+        "adverse_stress": -3.547116025000011,
+        "adverse_thin": -6.508233400000011
+      },
+      {
+        "contract": "ETHUSDT_250328",
+        "quantity": 0.139,
+        "entry": {
+          "capacity": 0.058,
+          "first_complete_minute": null,
+          "spot": 3470.94,
+          "future": 3576.03
+        },
+        "exit": {
+          "capacity": 0.209,
+          "first_complete_minute": 4,
+          "spot": 1976.81,
+          "future": 1984.03
+        },
+        "original_net": 11.542995764999993,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 10.165140195000017,
+        "adverse_thin": 8.233019345000017
+      },
+      {
+        "contract": "ETHUSDT_250926",
+        "quantity": 0.162,
+        "entry": {
+          "capacity": 0.295,
+          "first_complete_minute": 2,
+          "spot": 3039.78,
+          "future": 3073.79
+        },
+        "exit": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 4479.39,
+          "future": 4486.27
+        },
+        "original_net": 1.1217560400000588,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": -1.0996632900001302,
+        "adverse_thin": -4.161487590000131
+      },
+      {
+        "contract": "ETHUSDT_251226",
+        "quantity": 0.109,
+        "entry": {
+          "capacity": 0.119,
+          "first_complete_minute": 5,
+          "spot": 4504.32,
+          "future": 4574.06
+        },
+        "exit": {
+          "capacity": 0.0,
+          "first_complete_minute": null,
+          "spot": 2976.71,
+          "future": 2980.53
+        },
+        "original_net": 4.3187718399999335,
+        "within_budget": true,
+        "complete": false,
+        "adverse_stress": 3.4997987050000576,
+        "adverse_thin": 1.4411729300000573
+      }
+    ]
+  }
+}
