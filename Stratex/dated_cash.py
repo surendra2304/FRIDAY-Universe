@@ -90,7 +90,7 @@ def size(filters, spot, future):
     return float(units)
 
 
-def episode(spot, future, mark, start, qty, cash, stress, thin=False):
+def episode(spot, future, mark, start, qty, cash, stress, thin=False, *, refine=None):
     if (
         start < 0
         or start >= len(spot) - 1
@@ -120,6 +120,8 @@ def episode(spot, future, mark, start, qty, cash, stress, thin=False):
     best = np.minimum(path(future, "low"), path(mark, "low"))
     worst = np.r_[mark_to_exit(path(spot, "low"), adverse), net]
     upper = np.r_[mark_to_exit(path(spot, "high"), best), net]
+    if refine is not None:
+        refine(start, worst, upper, mark_to_exit)
     peak = np.maximum.accumulate(np.maximum(upper, 0))
     margin = 2500 + qty * (b - np.r_[adverse, d] - ff * (b + np.r_[adverse, d]) - 0.01 * np.r_[adverse, d])
     day = np.arange(start, len(spot)) // 6
@@ -146,14 +148,16 @@ def episode(spot, future, mark, start, qty, cash, stress, thin=False):
     )
 
 
-def study(root, split):
+def study(root, split, *, refinement=None):
     s, first, last = SPLITS[split]
     filters = json.loads((HERE / "dated_limits.json").read_text())[s]
     files = json.loads((HERE / "dated_files.json").read_text())
     samples = []
     for stamp in pd.date_range(f"{first}-01-01", f"{last}-10-01", freq="QS", tz="UTC"):
         sym, grid, a, b, m = load(root, s, stamp, files)
-        samples.append((sym, grid, a, b, m, decisions(a.close.to_numpy(), b.close.to_numpy())))
+        signals = decisions(a.close.to_numpy(), b.close.to_numpy())
+        check = refinement(root, sym, grid, (a, b, m), signals, filters) if refinement else None
+        samples.append((sym, grid, a, b, m, check, signals))
     results = {}
     for rule in samples[0][-1]:
         results[rule] = {}
@@ -162,12 +166,12 @@ def study(root, split):
             dd = daily = 0.0
             rows = []
             halted = False
-            for sym, grid, a, b, m, signals in samples:
+            for sym, grid, a, b, m, check, signals in samples:
                 if signals[rule] is None:
                     continue
                 start = signals[rule] + lag
                 qty = size(filters, a.open.iloc[start], b.open.iloc[start])
-                t = episode(a, b, m, start, qty, cash, mode != "base", mode == "thin")
+                t = episode(a, b, m, start, qty, cash, mode != "base", mode == "thin", refine=check)
                 dd = max(dd, t["drawdown"], 100 * (1 - (cash + t["trough"]) / high))
                 high = max(high, cash + t["peak"])
                 daily = max(daily, t["daily_bound"])

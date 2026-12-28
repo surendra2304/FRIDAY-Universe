@@ -1204,3 +1204,53 @@ def test_dated_cash_no_funding_four_charges_and_no_final_bar_lookahead():
     b.loc[0,"volume"] = 0
     with pytest.raises(ValueError):
         episode(a,b,b,0,2,5000.,True)
+
+
+def test_minute_envelope_keeps_real_divergence_without_combining_separate_moves():
+    import pandas as pd
+    import numpy as np
+    from dated_minute import envelope
+    base = np.linspace(100.,150.,240)
+    def bar(x):
+        return pd.DataFrame(dict(open=x,low=x,high=x,close=x))
+    def roll(x):
+        return pd.DataFrame([dict(open=x[0],low=min(x),high=max(x),close=x[-1])])
+    minute = [bar(base) for _ in range(3)]
+    original = [roll(base) for _ in range(3)]
+    assert envelope(minute, original, lambda a,b:a-b) == pytest.approx((0.,0.))
+    minute[2].loc[3,"high"] += 10
+    assert envelope(minute,original,lambda a,b:a-b) == pytest.approx((-10.,0.))
+    minute[1].loc[4,"high"] = 190.
+    with pytest.raises(ValueError):
+        envelope(minute,original,lambda a,b:a-b)
+    with pytest.raises(ValueError):
+        envelope([x.iloc[:-1] for x in minute],original,lambda a,b:a-b)
+
+
+def test_minute_open_follows_first_print_but_preserves_silent_risk_range():
+    import pandas as pd
+    from dated_minute import envelope
+    d = pd.DataFrame(dict(open=100., high=100., low=100., close=100., volume=1.), index=range(240))
+    future = d.copy()
+    future.iloc[0] = [101.,101.,101.,101.,0.]
+    old = d.iloc[:1].copy()
+    old_future = old.assign(high=101.)
+    def calc():
+        return envelope([d,future,d], [old,old_future,old], lambda a,b:a-b)
+    assert calc() == (-1.,0.)
+    future.iloc[0,4] = 1.
+    with pytest.raises(ValueError):
+        calc()
+
+
+def test_dated_reconciliation_rejects_duplicated_or_altered_flows():
+    from dated_minute import reconcile
+    row = dict(qty=1.,spot=[100.,100.],dated=[105.,100.],net=4.09,
+               contract="ETHUSDT_220325",signal="2022-01-03 00:00:00+00:00",
+               entry="2022-01-03 04:00:00+00:00",exit="2022-03-20 00:00:00+00:00")
+    def check(rows):
+        reconcile(dict(persistent=dict(stress=dict(rows=rows,net=4.09))))
+    check([row])
+    for bad in [[row,row],[dict(row,net=5.)],[dict(row,qty=2.)],[dict(row,entry=row['signal'])]]:
+        with pytest.raises(ValueError):
+            check(bad)

@@ -267,3 +267,15 @@ def test_budget_exposes_drift_and_distinguishes_loss_from_outstanding_risk():
     assert audit(dict(row, breaker=True))["headroom"] == 0
     with pytest.raises(ValueError):
         audit(dict(row, t=86399., end=86401., heartbeat=86398.))
+
+
+def test_quarterly_quote_charges_depth_and_cannot_authorize():
+    from dated_depth import examine
+    book = dict(spot=snapshot(),futures=snapshot())
+    row = examine(book,6.)
+    assert row["bid_vwap"] == pytest.approx(593/6)
+    assert row["ask_vwap"] == pytest.approx(607/6)
+    assert row["gross_capture"] == pytest.approx(-14.)
+    assert row["orders"] == 0
+    with pytest.raises(ValueError):
+        examine(book,50.)

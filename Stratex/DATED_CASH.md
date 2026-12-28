@@ -21,3 +21,17 @@ done
 Training was frozen at 4221527c3. BTC 2025–26 returned 16.62 USDT after stress across three primary episodes, 19.15 with delay and 10.28 on thin books. The ungated control returned 12.44, 15.02 and -4.92 respectively. But the primary training and ETH samples both failed the conservative daily range test. **Rejected on the four-hour screen.** The test uses the high and low of opposite legs within a bar, including futures marks, and sums no funding. It can produce unattainable combinations. The halted reports retain the scheduled outcome of the flagged episode for diagnosis and omit later quarters. Those totals are not realized stop exits. No assertion of an actual daily breach follows from a range bound.
 
 The Dec 28 public observation in research/demo_pair_132/mark02.json is a second mark of the original perpetual hedge, separate from the quarterly study. Use the FU-X132 replay command with mark02.json. Both net values remained negative after two funding settlements.
+
+## FU-X138 · Refined loss bounds
+
+Replay each split with `python dated_minute.py "$ARCHIVE" formation` or substitute later or transfer. Compare with research/dated_minute. The script changes only the risk calculation. It selects every contract day whose four-hour high/low spread envelope times the greatest eligible size across the original rules and lags reaches 100 USDT. All 58 such contract days use 174 additional checksum-pinned one-minute archives. The minute data is never used to select an entry. Each 240-minute block must reproduce its source candle. Four ETH futures blocks started with one to three silent minutes. Their first trades matched the original opens. Silent minutes remain in the risk bound. A decimal recalculation checks the paired cash flows, lags and expiry buffer.
+
+| Same persistent premium rule | Episodes | Stress net USDT | Later entry | Thin book | Stress drawdown | Daily range bound |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC 2022–24 | 8 | 55.95 | 56.33 | 36.69 | 1.64% | 1.64% |
+| BTC 2025–26 | 3 | 16.62 | 19.15 | 10.28 | 1.32% | 1.32% |
+| ETH 2022–26 | 9 | 75.35 | 74.85 | 53.93 | 2.01% | 1.92% |
+
+The original four-hour risk screen remains in the repository. Using synchronized minute extremes resolves the high range estimates, allowing later quarters to be tested. The later BTC and separate ETH histories are positive across the three cost or timing challenges. The 20 total episodes span overlapping dates. No forward demo trades were made. This is a low-turnover research candidate. Historical opens alone cannot prove tradability.
+
+The fixed March 2027 demo contracts can be sampled with `python dated_depth.py fresh.json`. The saved Dec 28 observation in research/dated_minute/quotes.json showed executable entry premiums of 0.8834% for BTC and 0.6507% for ETH using displayed quantities. Neither approached the 1.3% requirement. These books were outside the scheduled signal window and do not indicate an opportunity to transact.
