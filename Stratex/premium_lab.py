@@ -54,7 +54,14 @@ class DailyRisk:
         return self.breached
 
 
-def episode(p, low, high, payment, q, distance, stress, *, guard=None, offset=0, cash=5000.):
+def episode(p, low, high, payment, q, distance, stress, *, guard=None, offset=0, cash=5000.,
+            active=None, horizon=None):
+    if active is None:
+        active = np.ones(len(p), dtype=bool)
+    if horizon is None:
+        horizon = len(p)-1
+    if len(active) != len(p) or not active[0] or not 0 < horizon < len(p):
+        raise ValueError("unavailable entry or invalid horizon")
     if distance<=0 or q==0 or len(p)<2 or not np.isfinite(p+low+high+payment).all():
         raise ValueError("invalid position")
     entry, side = p[0], np.sign(q)
@@ -68,7 +75,13 @@ def episode(p, low, high, payment, q, distance, stress, *, guard=None, offset=0,
             funding += paid + int(stress)*min(paid,0.)
         def value(level):
             return q*(level-entry) + funding - abs(q)*fee*(entry+level)
-        if j == len(p)-1:
+        if not active[j]:
+            if guard is not None:
+                guard.record(offset+j, before, cash+value(opening))
+            peak = max(peak,value(opening))
+            trough = min(trough,value(opening))
+            continue
+        if j >= horizon:
             reason, px = "time", opening
             worst = best = opening
         else:
@@ -88,6 +101,7 @@ def episode(p, low, high, payment, q, distance, stress, *, guard=None, offset=0,
         if reason is not None:
             return dict(hours=j, reason=reason, net=float(value(px)), funding=float(funding),
                         cost=float(abs(q)*fee*(entry+px)), peak=float(peak), trough=float(trough))
+    raise ValueError("unavailable exit")
 
 
 def series(root, hourly, symbol, panel):
@@ -123,13 +137,14 @@ def series(root, hourly, symbol, panel):
     return quote
 
 
-def replay(frames, lag, stress):
+def replay(frames, lag, stress, *, signal_fn=signals):
     limits = json.loads((HERE/"demo_filters.json").read_text())["symbols"]
     limits.update(json.loads((HERE/"neutral_filters.json").read_text())["symbols"])
     ordered = sorted(frames)
     lot = {s:rules(limits[s]) for s in ordered}
-    series_by_symbol = {s:signals(d) for s,d in frames.items()}
+    series_by_symbol = {s:signal_fn(d) for s,d in frames.items()}
     books = {s:[d[k].to_numpy() for k in ("open","low","high","funding","atr")] for s,d in frames.items()}
+    active = {s:d["count"].to_numpy()>0 for s,d in frames.items()}
     times = frames[ordered[0]].index
     results = {}
     for name in series_by_symbol[ordered[0]]:
@@ -148,6 +163,8 @@ def replay(frames, lag, stress):
                 continue
             j = np.abs(score[t]).argmax()
             s = ordered[j]
+            if not active[s][start]:
+                continue
             level = books[s][0][start]
             distance = max(.015*level, 3*books[s][4][t])
             if not 0 < distance < .45*level:
@@ -158,8 +175,11 @@ def replay(frames, lag, stress):
             if not eligible(lot[s], q, level):
                 continue
             signed = float(q)*np.sign(score[t,j])
-            obs = episode(*(x[start:start+49] for x in books[s][:4]),signed,distance,stress,
-                          guard=guard, offset=start, cash=balance)
+            end = start+48
+            while end < len(times) and not active[s][end]:
+                end += 1
+            obs = episode(*(x[start:end+1] for x in books[s][:4]),signed,distance,stress,
+                          guard=guard, offset=start, cash=balance, active=active[s][start:end+1], horizon=48)
             finish = start+obs["hours"]
             free = finish+1
             rows.append(dict(symbol=s, detected=str(times[t+1]), entry=str(times[start]),

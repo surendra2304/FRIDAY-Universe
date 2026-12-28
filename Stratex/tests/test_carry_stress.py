@@ -1049,3 +1049,64 @@ def test_premium_overnight_still_charges_boundary_settlement():
     guard = DailyRisk()
     episode(p,p,p,np.array([0., 2., 0.]),1.,10.,True,guard=guard,offset=23)
     assert guard.worst == pytest.approx(400/4999.6)
+
+
+def test_trade_size_baseline_is_lagged_and_hour_specific():
+    import pandas as pd
+    from fragmentation_lab import signals
+    grid = pd.date_range("2023-01-01", periods=24*16, freq="h", tz="UTC")
+    frame = pd.DataFrame(dict(count=800, quote_volume=80000., taker_buy_quote_volume=40000.,
+                              open=100., close=100.), index=grid)
+    frame.loc[grid.hour == 0] = [100, 10000., 5000., 100., 100.]
+    i = 14*24
+    frame.iloc[i] = [400, 16000., 12000., 100., 101.]
+    frame.iloc[i+1] = [800, 200000., 30000., 100., 99.]
+    scores = signals(frame)
+    assert scores["split_follow"][i] > 0
+    assert scores["split_fade"][i] < 0
+    assert scores["large_follow"][i+1] < 0
+    assert scores["large_fade"][i+1] > 0
+    for key, values in signals(frame.iloc[:i+1]).items():
+        assert (values == scores[key][:i+1]).all()
+        assert not values[:i].any()
+    for bad in (frame.drop(grid[3]), frame.assign(count=0), frame.assign(taker_buy_quote_volume=-1),
+                frame.assign(taker_buy_quote_volume=999999.), frame.assign(quote_volume=float("inf"))):
+        with pytest.raises(ValueError):
+            signals(bad)
+
+
+def test_activity_tails_require_a_full_past_month_and_never_use_future_counts():
+    import pandas as pd
+    from fragmentation_lab import signals
+    grid = pd.date_range("2023-01-01", periods=24*44, freq="h", tz="UTC")
+    x = pd.DataFrame(dict(count=100, quote_volume=10000., taker_buy_quote_volume=5000.,
+                          open=100., close=100.), index=grid)
+    i = 24*42
+    x.iloc[i] = [150, 10000., 5500., 100., 101.]
+    x.iloc[i+1] = [75, 10000., 4500., 100., 99.]
+    baseline = signals(x)
+    assert baseline["count_tail_follow"][i] > 0
+    assert baseline["size_tail_follow"][i+1] < 0
+    x.iloc[i+2:] = [3, 10000., 0., 100., 97.]
+    for k,v in signals(x).items():
+        assert (baseline[k][:i+2] == v[:i+2]).all()
+
+
+def test_fragmentation_flat_suspension_does_not_create_pressure_or_a_fill():
+    import pandas as pd
+    import numpy as np
+    from fragmentation_lab import signals
+    from premium_lab import episode
+    grid = pd.date_range("2023-01-01", periods=24*44, freq="h", tz="UTC")
+    x = pd.DataFrame(dict(count=100, quote_volume=10000., taker_buy_quote_volume=5000.,
+                          open=100., close=100., low=100., high=100.), index=grid)
+    x.iloc[-1, :3] = 0
+    assert all(v[-1] == 0 for v in signals(x).values())
+    x.iloc[-1, -1] += 1
+    with pytest.raises(ValueError):
+        signals(x)
+    prices = np.array([100., 100., 80.])
+    row = episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[True,False,True],horizon=1)
+    assert row["hours"] == 2 and row["net"] == pytest.approx(-20.36)
+    with pytest.raises(ValueError):
+        episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[False,True,True])
