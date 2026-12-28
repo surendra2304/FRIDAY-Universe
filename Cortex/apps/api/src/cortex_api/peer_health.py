@@ -60,6 +60,10 @@ async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_
         return {}
     tasks = {name: asyncio.ensure_future(probe_peer(name, targets[name], fetch)) for name in names}
     done, pending = await asyncio.wait(set(tasks.values()), timeout=OVERALL_TIMEOUT_SECONDS)
+    for task in pending:
+        task.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
     out: dict[str, str] = {}
     for name, task in tasks.items():
         if task in done:
@@ -68,6 +72,5 @@ async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_
             except Exception as exc:
                 out[name] = f"DOWN: {name} health probe failed ({type(exc).__name__})"
         else:
-            task.cancel()
             out[name] = f"DOWN: {name} health probe timed out"
     return out
