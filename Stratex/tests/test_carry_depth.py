@@ -210,3 +210,18 @@ def test_leg_delay_uses_trigger_then_next_unwind_and_pays_every_fee():
             broken["spot"]["book"]["lastUpdateId"] = 1
         with pytest.raises(ValueError):
             compare("BTCUSDT",a,broken,c,2.)
+
+
+def test_hedge_stream_never_bridges_missing_or_reordered_pairs():
+    import json
+    from leg_delay import report, SYMBOLS, VENUES
+    head = dict(mode="OBSERVATION_ONLY",venues=VENUES,period_ms=3000,samples=36)
+    rows = [dict(index=i,pairs={s:dict(unavailable="timeout") for s in SYMBOLS}) for i in range(36)]
+    def data(items):
+        return "\n".join(json.dumps(r) for r in [head]+items).encode()
+    for item in report(data(rows))["markets"].values():
+        assert item["valid"] == 0 and len(item["errors"]) == 34
+        assert "spot_first" not in item
+    for bad in (rows[:-1], list(reversed(rows)), rows[1:]+[rows[-1]]):
+        with pytest.raises(ValueError):
+            report(data(bad))
