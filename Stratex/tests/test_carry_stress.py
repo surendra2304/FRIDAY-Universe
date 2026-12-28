@@ -798,3 +798,40 @@ def test_shock_selector_ignores_transfer_panel():
     data['b']['unseen-2026'] = dict(r, net=1e8)
     assert choose(data) == 'a'
     assert choose({'b': data['b']}) == 'cash'
+
+
+def test_curve_signal_ignores_decision_payment():
+    import numpy as np
+    from curve_lab import signals
+    p = np.full(200, 100.)
+    c = np.full(200, 103.)
+    rate = np.full(200, .00001)
+    a = signals(p, c, rate, 180, 360)
+    assert a["basis_capture"] == 1
+    p[179:] *= 10
+    c[179:] *= 50
+    rate[180:] *= 5000
+    assert a == signals(p, c, rate, 180, 360)
+
+
+def test_curve_cashflow_direction_and_fees():
+    from curve_lab import settle
+    import numpy as np
+    p = np.full(5, 100.)
+    c = np.array([104.,103.,102.,101.,100.])
+    fee = np.array([99.,.1,.2,-.1,.1])
+    r = settle((p,p,p), (c,c,c), fee, 1., True)
+    assert r["funding"] == pytest.approx(-.7)
+    assert r["cost"] == pytest.approx(.808)
+    assert r["net"] == pytest.approx(4-.7-.808)
+    r = settle((p,p,p), (c,c,c), fee, -1., True)
+    assert r["funding"] == pytest.approx(.2)
+    assert r["net"] == pytest.approx(-4+.2-.808)
+
+
+def test_curve_does_not_count_gains_on_other_leg_as_margin():
+    import numpy as np
+    from curve_lab import settle
+    p = np.array([100., 400., 400.])
+    with pytest.raises(ValueError, match="margin"):
+        settle((p,p,p), (p,p,p), p*0, 10., True)
