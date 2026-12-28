@@ -102,3 +102,36 @@ def test_no_aggregate_for_missing_market_or_delayed_quotes():
     assert result["status"] == "INCOMPLETE"
     assert "skew" in result["results"]["LTCUSDT"]["unavailable"]
     assert result["mean_usdt_per_10000"] is None
+
+
+def test_demo_carry_roundtrip_prices_all_four_legs():
+    from demo_pair_watch import roundtrip
+    a = dict(spot=snapshot(), futures=snapshot())
+    b = copy.deepcopy(a)
+    for v in b.values():
+        v.update(received_ms=20000, started_ms=19500, server_ms=19000)
+        v['book']['T'] = 19950
+    row = roundtrip("BTCUSDT", a, b, [], 2.)
+    assert row["gross"] == pytest.approx(-8.)
+    assert row["funding"] == 0.
+    assert row["fees"] == pytest.approx(.6)
+    assert row["stress_net"] == pytest.approx(-9.32)
+    assert row["orders"] == 0
+
+
+def test_demo_carry_rejects_skipped_and_mismatched_receipts():
+    from carry_forward import INTERVAL
+    from demo_pair_watch import roundtrip
+    a = dict(spot=snapshot(), futures=snapshot())
+    b = copy.deepcopy(a)
+    for v in b.values():
+        for key in ('received_ms', 'started_ms', 'server_ms'):
+            v[key] += INTERVAL
+        v['book']['T'] += INTERVAL
+    payment = dict(fundingTime=INTERVAL, symbol='BTCUSDT', fundingRate=.0001, markPrice=100.)
+    valid = roundtrip("BTCUSDT", a, b, [payment], 2.)
+    assert valid["funding"] == pytest.approx(.02)
+    for bad in [[], [payment, payment], [dict(payment,symbol='XRPUSDT')],
+                [dict(payment,markPrice='nan')], [dict(payment,fundingTime=INTERVAL+1000)]]:
+        with pytest.raises(ValueError):
+            roundtrip("BTCUSDT", a, b, bad, 2.)
