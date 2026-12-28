@@ -7,7 +7,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from carry_stress import prices
+from carry_stress import prices, price_grid
+from funding_replay import _price_chunk
+import hashlib
 from carry_years import history
 from family_screen import HOLD, REPLICA, load_data
 from lot_replay import eligible, rules, number
@@ -49,6 +51,28 @@ def scores(rates, i):
                 persistence=float(3*np.median(monthly)))
 
 
+def clean_spot(d, symbol):
+    duplicates = d[d.open_time.duplicated(keep=False)]
+    if duplicates.empty:
+        return d
+    if (symbol != "AVAXUSDT" or len(duplicates) != 2 or
+            duplicates.open_time.iloc[0] != 1778025600000000 or len(duplicates.drop_duplicates()) != 1):
+        raise ValueError("unexpected duplicated spot bar")
+    return d.drop_duplicates()
+
+
+def spot_year(root, files, grid, symbol):
+    chunks = []
+    for name, digest in files.items():
+        path = root / name
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"bad checksum on {name}")
+        chunks.append(_price_chunk(path))
+    data = clean_spot(pd.concat(chunks, ignore_index=True).sort_values("open_time"), symbol)
+    price_grid(data.open_time, grid)
+    return data
+
+
 def panel(root, symbol):
     if symbol in ("BTCUSDT", "XRPUSDT"):
         d = history(root, symbol)
@@ -57,8 +81,8 @@ def panel(root, symbol):
     grid = pd.DatetimeIndex(d.timestamp)
     files = json.loads((HERE/"carry_panel_spot.json").read_text())[symbol]["spot"]
     # The spot archive switched from milliseconds to microseconds in 2025.
-    spot = pd.concat([prices(root/"spot", {k: v for k, v in files.items() if f"-{year}-" in k},
-                             grid[grid.year == year]) for year in (2024, 2025, 2026)], ignore_index=True)
+    spot = pd.concat([spot_year(root/"spot", {k: v for k, v in files.items() if f"-{year}-" in k},
+                             grid[grid.year == year], symbol) for year in (2024, 2025, 2026)], ignore_index=True)
     manifest = "family_holdout.json" if symbol in HOLD else "family_replica.json"
     marks = prices(root/"markPriceKlines", json.loads((HERE/manifest).read_text())[symbol]["markPriceKlines"], grid)
     return d.assign(spot_open=spot.open, spot_close=spot.close, mark_high=marks.high,

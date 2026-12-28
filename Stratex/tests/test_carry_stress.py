@@ -856,3 +856,14 @@ def test_funding_pool_common_lot_and_notional():
     assert pair_size("BTCUSDT", 4, 90000., 90100.) == 0
     with pytest.raises(ValueError):
         pair_size("BTCUSDT", 5000, float('nan'), 1)
+
+
+def test_funding_panel_only_collapses_identical_avax_row():
+    from funding_pool import clean_spot
+    frame = pd.DataFrame(dict(open_time=[1778025600000000]*2, close=[9.56,9.56]))
+    assert len(clean_spot(frame, "AVAXUSDT")) == 1
+    with pytest.raises(ValueError):
+        clean_spot(frame, "BTCUSDT")
+    frame.loc[1, "close"] = 8.
+    with pytest.raises(ValueError):
+        clean_spot(frame, "AVAXUSDT")
