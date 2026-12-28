@@ -37,6 +37,16 @@ except Exception:
 
 logger = logging.getLogger(__name__)
 
+def intelx_pool_kwargs() -> dict[str, Any]:
+    """Bounded Oracle pool defaults (env-tunable)."""
+    return {
+        "pool_pre_ping": True,
+        "pool_size": int(os.getenv("INTELX_DB_POOL_SIZE", "5")),
+        "max_overflow": int(os.getenv("INTELX_DB_MAX_OVERFLOW", "5")),
+        "pool_recycle": int(os.getenv("INTELX_DB_POOL_RECYCLE", "300")),
+    }
+
+
 _engine: AsyncEngine | None = None
 
 
@@ -90,13 +100,7 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
     engine_kwargs: dict[str, Any] = {
         "echo": False,
         "future": True,
-        "pool_pre_ping": True,
-        "pool_size": 10,
-        "max_overflow": 20,
-        # ADB closes idle sessions on its own schedule and the listener can
-        # refuse bursty fresh logons. 30 minutes keeps the pool warm while
-        # still replacing stale sessions (matches the other agents).
-        "pool_recycle": 1800,
+        **intelx_pool_kwargs(),
         # All new logons on this host go through the shared flock slot gate
         # with jittered backoff on DPY-6005/6000 and ORA-12523/12170/12537.
         # Existing pooled sessions never take this path.
