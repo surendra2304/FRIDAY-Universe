@@ -127,3 +127,12 @@ def test_muse11_credential_output_not_accepted():
     for bad in ("akia123", "aiza123", "sk-ab1", "secrets-1"):
         result = _handoff(run=lambda bad=bad: bad, expected_output=bad)
         assert result["accepted"] is False and bad not in str(result)
+
+
+def test_credential_synonym_output_not_accepted():
+    for bad in ("mnemonic-1", "mnemonics-1", "pin-1", "seedphrase-1",
+                "otp-1", "recoveryphrase-1", "seed-1", "passphrase-1",
+                "passcode-1", "keyvalue", "keydata", "pwdvalue",
+                "seedvalue"):
+        result = _handoff(run=lambda bad=bad: bad, expected_output=bad)
+        assert result["accepted"] is False and bad not in str(result)

@@ -39,8 +39,8 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
-           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey", "refreshtoken", "mysecret", "topsecret", "secretvalue", "refreshtokenvalue")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey", "refreshtoken", "mysecret", "topsecret", "secretvalue", "refreshtokenvalue", "keyvalue", "keydata", "pwdvalue", "seedvalue", "mnemonicvalue", "passphrasevalue", "passcodevalue", "otpvalue", "pinvalue")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "mnemonic", "mnemonics", "pin", "seedphrase", "otp", "recoveryphrase", "seed", "passphrase", "passcode")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -184,7 +184,11 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
         if isinstance(v, (list, tuple, set, frozenset)):
             return any(_nested(x, d+1) for x in v)
         return False
-    if _nested(snapshot):
+    try:
+        shaped = _nested(snapshot)
+    except BaseException:
+        return _receipt("output_mismatch", actual)
+    if shaped:
         return _receipt("output_mismatch", actual)
     if not _strict_equal(snapshot, expected_output):
         return _receipt("output_mismatch", actual)
