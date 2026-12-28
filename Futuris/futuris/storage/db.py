@@ -173,6 +173,18 @@ def create_db_engine(database_url: str, **kwargs: Any) -> AsyncEngine:
     return create_async_engine(normalized, **kwargs)
 
 
+
+def _bounded_env_int(name: str, default: int, low: int, high: int) -> int:
+    """Parse env int, falling back to default and clamping to [low, high]."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        return default
+    return max(low, min(high, value))
+
 engine_kwargs: dict[str, object] = {
     "echo": (settings.LOG_LEVEL.upper() == "DEBUG"),
     "future": True,
@@ -180,10 +192,10 @@ engine_kwargs: dict[str, object] = {
     # holds a session across its pipeline run), recycle stale connections and
     # fail fast with a ping when a connection sat idle too long. Pool checkout
     # timeouts are mapped to 503 by the API error layer.
-    "pool_size": int(os.getenv("FUTURIS_DB_POOL_SIZE", "5")),
-    "max_overflow": int(os.getenv("FUTURIS_DB_MAX_OVERFLOW", "5")),
+    "pool_size": _bounded_env_int("FUTURIS_DB_POOL_SIZE", 5, 1, 20),
+    "max_overflow": _bounded_env_int("FUTURIS_DB_MAX_OVERFLOW", 5, 0, 20),
     "pool_timeout": 15,
-    "pool_recycle": int(os.getenv("FUTURIS_DB_POOL_RECYCLE", "300")),
+    "pool_recycle": _bounded_env_int("FUTURIS_DB_POOL_RECYCLE", 300, 30, 3600),
     "pool_pre_ping": True,
 }
 
