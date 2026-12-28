@@ -1,0 +1,86 @@
+{
+  "BTCUSDT": {
+    "spot": {
+      "LOT_SIZE": {
+        "filterType": "LOT_SIZE",
+        "minQty": "0.00001000",
+        "maxQty": "9000.00000000",
+        "stepSize": "0.00001000"
+      },
+      "MARKET_LOT_SIZE": {
+        "filterType": "MARKET_LOT_SIZE",
+        "minQty": "0.00000000",
+        "maxQty": "148.72527686",
+        "stepSize": "0.00000000"
+      },
+      "NOTIONAL": {
+        "filterType": "NOTIONAL",
+        "minNotional": "5.00000000",
+        "applyMinToMarket": true,
+        "maxNotional": "9000000.00000000",
+        "applyMaxToMarket": false,
+        "avgPriceMins": 5
+      }
+    },
+    "futures": {
+      "LOT_SIZE": {
+        "filterType": "LOT_SIZE",
+        "maxQty": "500",
+        "minQty": "0.001",
+        "stepSize": "0.001"
+      },
+      "MARKET_LOT_SIZE": {
+        "maxQty": "500",
+        "stepSize": "0.001",
+        "minQty": "0.001",
+        "filterType": "MARKET_LOT_SIZE"
+      },
+      "MIN_NOTIONAL": {
+        "filterType": "MIN_NOTIONAL",
+        "notional": "5"
+      }
+    }
+  },
+  "ETHUSDT": {
+    "spot": {
+      "LOT_SIZE": {
+        "filterType": "LOT_SIZE",
+        "minQty": "0.00010000",
+        "maxQty": "9000.00000000",
+        "stepSize": "0.00010000"
+      },
+      "MARKET_LOT_SIZE": {
+        "filterType": "MARKET_LOT_SIZE",
+        "minQty": "0.00000000",
+        "maxQty": "5163.90783221",
+        "stepSize": "0.00000000"
+      },
+      "NOTIONAL": {
+        "filterType": "NOTIONAL",
+        "minNotional": "5.00000000",
+        "applyMinToMarket": true,
+        "maxNotional": "9000000.00000000",
+        "applyMaxToMarket": false,
+        "avgPriceMins": 5
+      }
+    },
+    "futures": {
+      "LOT_SIZE": {
+        "filterType": "LOT_SIZE",
+        "minQty": "0.001",
+        "maxQty": "10000",
+        "stepSize": "0.001"
+      },
+      "MARKET_LOT_SIZE": {
+        "stepSize": "0.001",
+        "filterType": "MARKET_LOT_SIZE",
+        "minQty": "0.001",
+        "maxQty": "10000"
+      },
+      "MIN_NOTIONAL": {
+        "notional": "5",
+        "filterType": "MIN_NOTIONAL"
+      }
+    }
+  }
+}
