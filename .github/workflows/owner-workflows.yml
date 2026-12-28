@@ -461,7 +461,7 @@ jobs:
             Stratex/tests/test_str_daemon_002_daily_summary_throttle.py \
             Stratex/tests/test_str_daemon_003_startup_pair_throttle.py \
             Stratex/tests/test_str_daemon_004_send_log.py \
-            Stratex/tests/test_engine_capability_truthfulness.py \
+            Stratex/tests/test_engine_capability_truthfulness.py Stratex/tests/test_cached_db_probe.py \
             Stratex/tests/test_fwd002_forward_strategies.py \
             Stratex/tests/test_fwd002_sleeve.py \
             Stratex/tests/test_str_fwd_032_classic_testnet_excision.py \
