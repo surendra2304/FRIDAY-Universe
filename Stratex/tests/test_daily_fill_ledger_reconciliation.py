@@ -992,12 +992,30 @@ def test_paper_closed_ledger_startup_and_identity_checks(tmp_path, rows, expecte
     ("duration_nan", float("nan"), "BLOCKED_EVIDENCE"),
     ("duration_boolean", True, "BLOCKED_EVIDENCE"),
     ("duration_mismatch", 31.0, "BLOCKED_EVIDENCE"),
+    ("credential_trade_id", 30.0, "BLOCKED_EVIDENCE"),
+    ("credential_signal_id", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_case_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_compact_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_separator_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_case_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_compact_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_separator_shadow", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_wrong_version", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_wrong_version", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_wrong_variant", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_wrong_variant", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_padded", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_braced", 30.0, "BLOCKED_EVIDENCE"),
+    ("signal_oversize", 30.0, "BLOCKED_EVIDENCE"),
+    ("trade_nonascii", 30.0, "BLOCKED_EVIDENCE"),
+    ("legacy_matched_ids", 30.0, "BLOCKED_EVIDENCE"),
 ])
 def test_paper_forward_classification_requires_matching_recorded_closed_evidence(
     tmp_path, monkeypatch, mode, elapsed, wanted
 ):
     import math
     import time
+    import uuid
     from types import SimpleNamespace
     from unittest.mock import Mock
     from paper_forward_runner import evaluate_paper_classification_gate
@@ -1012,14 +1030,16 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
     observed = started + (float(elapsed) if type(elapsed) in (int,float) and math.isfinite(elapsed) else 30.0) * 86400.0
     if mode in {"duration_mismatch","duration_boolean"}:
         observed = started + 30 * 86400.0
-    rows = [{"trade_id":f"t{i}", "signal_id":f"s{i}", "status":"CLOSED",
+    trade_ids = [str(uuid.UUID(f"abcdefab-cdef-4abc-8abc-{i:012x}")) for i in range(31)]
+    signal_ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, f"fixture:bar:{i}")) for i in range(31)]
+    rows = [{"trade_id":trade_ids[i], "signal_id":signal_ids[i], "status":"CLOSED",
              "entry_time":started+100+i, "exit_time":started+200+i} for i in range(count)]
     positions = {row["trade_id"]:{"status":"CLOSED","open_time":row["entry_time"],"close_time":row["exit_time"],
                                     "signal_id":row["signal_id"]}
                  for row in rows}
     positions["open-fixture"] = {"status":"OPEN"}
     if mode == "wrong_identity":
-        rows[-1]["trade_id"] = "different"
+        rows[-1]["trade_id"] = trade_ids[30]
     elif mode == "missing_row":
         rows.pop()
     elif mode == "duplicate":
@@ -1031,40 +1051,72 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
     elif mode == "ledger_signal_null":
         rows[-1]["signal_id"] = None
     elif mode == "snapshot_signal_missing":
-        positions["t29"].pop("signal_id")
+        positions[trade_ids[29]].pop("signal_id")
     elif mode == "snapshot_signal_null":
-        positions["t29"]["signal_id"] = None
+        positions[trade_ids[29]]["signal_id"] = None
     elif mode == "snapshot_signal_mismatch":
-        positions["t29"]["signal_id"] = "other-signal"
+        positions[trade_ids[29]]["signal_id"] = signal_ids[30]
     elif mode == "snapshot_signal_duplicate":
-        positions["t29"]["signal_id"] = positions["t0"]["signal_id"]
+        positions[trade_ids[29]]["signal_id"] = positions[trade_ids[0]]["signal_id"]
     elif mode == "snapshot_signal_blank":
-        positions["t29"]["signal_id"] = " "
+        positions[trade_ids[29]]["signal_id"] = " "
     elif mode == "nonclosed_ledger":
         rows[-1]["status"] = "OPEN"
     elif mode == "status_absent":
         rows[-1].pop("status")
     elif mode == "exact_time_boundaries":
-        rows[0]["entry_time"] = positions["t0"]["open_time"] = started
-        rows[-1]["exit_time"] = positions["t29"]["close_time"] = observed
+        rows[0]["entry_time"] = positions[trade_ids[0]]["open_time"] = started
+        rows[-1]["exit_time"] = positions[trade_ids[29]]["close_time"] = observed
     elif mode == "missing_entry_time":
         rows[-1].pop("entry_time")
     elif mode == "missing_exit_time":
         rows[-1].pop("exit_time")
     elif mode == "boolean_timestamp":
-        rows[-1]["entry_time"] = positions["t29"]["open_time"] = True
+        rows[-1]["entry_time"] = positions[trade_ids[29]]["open_time"] = True
     elif mode == "reverse_chronology":
-        rows[-1]["exit_time"] = positions["t29"]["close_time"] = rows[-1]["entry_time"] - 1
+        rows[-1]["exit_time"] = positions[trade_ids[29]]["close_time"] = rows[-1]["entry_time"] - 1
     elif mode == "future_close":
-        rows[-1]["exit_time"] = positions["t29"]["close_time"] = observed + 1
+        rows[-1]["exit_time"] = positions[trade_ids[29]]["close_time"] = observed + 1
     elif mode == "prior_experiment":
-        rows[0]["entry_time"] = positions["t0"]["open_time"] = started - 1
+        rows[0]["entry_time"] = positions[trade_ids[0]]["open_time"] = started - 1
     elif mode == "snapshot_time_mismatch":
-        positions["t29"]["close_time"] += 1
+        positions[trade_ids[29]]["close_time"] += 1
     elif mode == "snapshot_time_missing":
-        positions["t29"].pop("open_time")
+        positions[trade_ids[29]].pop("open_time")
     elif mode == "future_observation":
         observed = time.time() + 60
+
+    # All these adverse IDs match the portfolio exactly, so mere cross-source
+    # equality would still report false readiness. No actual credential values.
+    forged_trade_id = {
+        "credential_trade_id": "sk-fixture-not-a-real-key",
+        "trade_case_shadow": trade_ids[0].upper(),
+        "trade_compact_shadow": trade_ids[0].replace("-", ""),
+        "trade_separator_shadow": trade_ids[0].replace("-", "_"),
+        "trade_wrong_version": signal_ids[30],
+        "trade_wrong_variant": trade_ids[30][:19] + "0" + trade_ids[30][20:],
+        "trade_padded": trade_ids[30] + " ",
+        "trade_nonascii": "а" + trade_ids[30][1:],  # Cyrillic homoglyph
+        "legacy_matched_ids": "legacy-position-fixture",
+    }.get(mode)
+    forged_signal_id = {
+        "credential_signal_id": "github_pat_fixture_not_a_real_token",
+        "signal_case_shadow": signal_ids[0].upper(),
+        "signal_compact_shadow": signal_ids[0].replace("-", ""),
+        "signal_separator_shadow": signal_ids[0].replace("-", "_"),
+        "signal_wrong_version": trade_ids[30],
+        "signal_wrong_variant": signal_ids[30][:19] + "0" + signal_ids[30][20:],
+        "signal_braced": "{" + signal_ids[30] + "}",
+        "signal_oversize": "f" * 1024,
+        "legacy_matched_ids": "legacy-signal-fixture",
+    }.get(mode)
+    if forged_signal_id is not None:
+        rows[-1]["signal_id"] = forged_signal_id
+        positions[trade_ids[29]]["signal_id"] = forged_signal_id
+    if forged_trade_id is not None:
+        rows[-1]["trade_id"] = forged_trade_id
+        positions[forged_trade_id] = positions.pop(trade_ids[29])
+
     if mode not in {"missing", "empty_start"}:
         raw = "".join(json.dumps(row) + "\n" for row in rows)
         if mode == "malformed":
@@ -1092,4 +1144,20 @@ def test_paper_forward_classification_requires_matching_recorded_closed_evidence
         health.set.assert_called_once_with("reconciliation", "OK")
     if mode != "receipt_write_failure":
         assert receipt.is_file()
+        if forged_trade_id is not None or forged_signal_id is not None:
+            from paper_engine.reconciliation import PaperReconciliation
+            # Preserve historical health/receipt separately; no subset of
+            # invalid forward evidence is published or counted.
+            legacy = json.loads(receipt.read_text())
+            assert legacy["status"] == "OK"
+            rec = PaperReconciliation(str(ledger), reconciliation_file=str(receipt))
+            assert rec.run() is True
+            assert rec.classification_trade_ids is None
+            assert rec.classification_trade_times is None
+            assert rec.classification_trade_signals is None
+            for raw_id in (forged_trade_id, forged_signal_id):
+                if raw_id is not None:
+                    assert raw_id not in repr(gate)
+                    assert raw_id not in receipt.read_text()
+
     assert (ledger.read_bytes() if ledger.exists() else None) == original

@@ -12,6 +12,7 @@ import json
 import math
 import os
 import time
+import uuid
 
 from logger import get_logger
 from paper_engine.portfolio import PaperPortfolio
@@ -84,6 +85,25 @@ def classification_timestamp_is_valid(value):
         return type(value) in (int,float) and math.isfinite(value) and value > 0
     except OverflowError:
         return False
+
+
+def _is_forward_uuid(value, version):
+    """Canonical identities emitted by this forward runner, not arbitrary text.
+
+    Position/trade IDs are str(uuid4()); completed-bar signal IDs are
+    str(uuid5(NAMESPACE_URL, bar_identity)). The parser alone accepts alternate
+    casing, braces and missing separators, so require exact canonical spelling.
+    Legacy IDs remain observable in historical duplicate reconciliation but are
+    never counted as current forward-classification evidence. No raw ID logging.
+    """
+    if type(value) is not str or len(value) != 36:
+        return False
+    try:
+        parsed = uuid.UUID(value)
+    except (ValueError, AttributeError):
+        return False
+    return (parsed.variant == uuid.RFC_4122 and parsed.version == version
+            and str(parsed) == value)
 
 
 class PaperReconciliation:
@@ -189,14 +209,19 @@ class PaperReconciliation:
         receipt_written = _write_reconciliation_record(True, "OK", filename=self.reconciliation_file)
         # Legacy rows without an explicit CLOSED status can pass the historical
         # duplicate-ID check, but cannot substantiate classification readiness.
-        if receipt_written and all(record.get("status") == "CLOSED" for record in records):
-            self.classification_trade_ids = frozenset(trade_ids)
-            # Historical reconciliation permits missing legacy signal IDs;
-            # classification cannot count them as verified forward samples.
+        if (receipt_written
+                and all(record.get("status") == "CLOSED" for record in records)
+                and all(_is_forward_uuid(tid, 4) for tid in trade_ids)
+                and len(sig_ids) == len(records)
+                and all(_is_forward_uuid(sid, 5) for sid in sig_ids)):
+            # Historical reconciliation permits legacy/missing signal identifiers;
+            # classification cannot count any noncanonical signal or a shadow
+            # variant as a verified forward sample. Do not normalize, drop rows,
+            # echo identifiers, or change historical health semantics.
             # Use the same read and recorded receipt, never a second ledger read.
-            if len(sig_ids) == len(records):
-                self.classification_trade_signals = {record["trade_id"]: record["signal_id"]
-                                                     for record in records}
+            self.classification_trade_ids = frozenset(trade_ids)
+            self.classification_trade_signals = {record["trade_id"]: record["signal_id"]
+                                                 for record in records}
             if all(classification_timestamp_is_valid(record.get("entry_time"))
                    and classification_timestamp_is_valid(record.get("exit_time"))
                    and record["entry_time"] <= record["exit_time"] for record in records):
