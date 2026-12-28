@@ -835,3 +835,24 @@ def test_curve_does_not_count_gains_on_other_leg_as_margin():
     p = np.array([100., 400., 400.])
     with pytest.raises(ValueError, match="margin"):
         settle((p,p,p), (p,p,p), p*0, 10., True)
+
+
+def test_funding_pool_never_uses_next_receipt():
+    import numpy as np
+    from funding_pool import scores
+    rates = np.full(700, .00002)
+    before = scores(rates, 540)
+    rates[540:] = -1
+    assert scores(rates, 540) == before
+    assert all(x > 0 for x in before.values())
+    rates[:180] = -.01
+    assert scores(rates, 540)["floor"] < 0
+
+
+def test_funding_pool_common_lot_and_notional():
+    from funding_pool import pair_size
+    q = pair_size("BTCUSDT", 5000, 90000., 90100.)
+    assert q > 0 and q*90000 <= 1250
+    assert pair_size("BTCUSDT", 4, 90000., 90100.) == 0
+    with pytest.raises(ValueError):
+        pair_size("BTCUSDT", 5000, float('nan'), 1)
