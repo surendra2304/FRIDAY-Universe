@@ -991,3 +991,43 @@ def test_response_guard_pays_gap_without_future_receipts():
     fees[2:,0] = 20.
     r = book(p, low, p, fees, np.array([1., -1.]), True)
     assert r["bars"] == 1 and r["funding"] == 0 and r["net"] < -30
+
+
+def test_premium_features_ignore_future_quotes():
+    from premium_lab import signals
+    import numpy as np
+    rng = np.random.default_rng(83)
+    quotes = pd.DataFrame(dict(premium=rng.normal(0, .0004, 500),
+                               close=rng.uniform(100, 110, 500)))
+    quotes.loc[399, "premium"] = -.01
+    orig = signals(quotes)
+    quotes.loc[400:] = 50.
+    changed = signals(quotes)
+    assert orig["dislocation"][399] > 0
+    for key, values in changed.items():
+        np.testing.assert_allclose(orig[key][:400], values[:400])
+
+
+def test_premium_stop_wins_same_bar_and_charges_both_sides():
+    import numpy as np
+    from premium_lab import episode
+    px = np.array([100.,90.,110.])
+    low = np.array([90.,89.,109.])
+    high = np.array([110.,91.,111.])
+    pay = np.array([999., 20., 20.])
+    r = episode(px, low, high, pay, 1., 4., True)
+    assert r["reason"] == "stop" and r["hours"] == 0
+    assert r["net"] == pytest.approx(-4-.002*196)
+    assert not r["funding"]
+
+
+def test_premium_short_gap_with_funding_and_no_exit_lookahead():
+    import numpy as np
+    from premium_lab import episode
+    px = np.array([100.,120.,100.])
+    pay = np.array([999.,-.1,.1])
+    r = episode(px, px, px, pay, -1., 4., True)
+    assert r["funding"] == pytest.approx(-.2)
+    assert r["net"] == pytest.approx(-20-.2-.44)
+    r = episode(px[:2],px[:2],px[:2],pay[:2],-1.,4.,True)
+    assert r["reason"] == "time" and r["hours"] == 1
