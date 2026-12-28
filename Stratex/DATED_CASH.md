@@ -53,3 +53,16 @@ Both the entry and exit have one four-hour window. Observe the first minute and 
 - Seven of nine ETH episodes fit. The March 2022 contract exceeded the notional budget. The March 2025 contract had 0.001 ETH remaining at the exit deadline. No ETH total is credited.
 
 This is a feasibility replay. The range estimates for simultaneous opens in FU-X138 cannot be carried over to this schedule as proof of intraday risk. Eleven BTC episodes over five years cannot meet the forward gate. Neither the demo daemon nor its orders were changed.
+
+## FU-X141 · Asynchronous spot execution
+
+Run `python dated_latency.py "$ARCHIVE"` and compare with research/dated_minute/latency.json. First reprice completed scheduled fills using decimal arithmetic and verify the synchronized net under both fee schedules. Then delay each spot trade by one and three minutes. Hold dated quantities, direction, prices and scheduled times fixed. Require the same minimum notional, 1% volume cap, 500 USDT entry budget and four-hour deadline. Any missing or late spot leg invalidates the whole result. Preserve the original incomplete ETH episodes. Temporary unmatched inventory is recorded at minute resolution. A zero at zero delay cannot rule out sub-minute exposure.
+
+| BTC sample | Synchronized | One minute | Three minutes |
+|---|---:|---:|---:|
+| 2022–24 stressed | 49.51 | 49.62 | 50.24 |
+| 2025–26 stressed | 15.84 | 16.08 | 16.32 |
+| 2022–24 thin book | 30.25 | 30.36 | 30.98 |
+| 2025–26 thin book | 9.51 | 9.75 | 9.99 |
+
+All BTC windows fit the tested delays. The direction of price moves happened to help the simulated net. Do not infer that delaying the hedge improves future returns. No ETH total passed. This exercise provides no guarantee of attainable prices and no evidence of eight weeks or 100 forward demo trades.
