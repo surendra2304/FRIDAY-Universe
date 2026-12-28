@@ -62,7 +62,7 @@ def _screen_shaped(value: str) -> bool:
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
         return True
     skeleton = "".join(segments)
-    if any(marker in skeleton for marker in _STRONG):
+    if any(marker in skeleton for marker in _STRONG) or (not skeleton.startswith(("secretary","tokenizer","author","monkey","keyboard")) and any(w in skeleton for w in ("secret","token","credential","password","mnemonic","seedphrase","passphrase","passcode","privatekey"))):
         return True
     if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
             not skeleton.startswith(("sketch", "skill", "skin")):
