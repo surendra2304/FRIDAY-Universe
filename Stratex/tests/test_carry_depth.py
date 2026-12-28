@@ -177,3 +177,51 @@ def test_demo_replay_validates_saved_data_without_network(tmp_path, monkeypatch)
         target.write_text(json.dumps(bad))
         with pytest.raises(ValueError):
             watch.replay(source, target)
+
+
+def test_leg_delay_uses_trigger_then_next_unwind_and_pays_every_fee():
+    from leg_delay import compare
+
+    def pair(t, spot, perp):
+        out = {}
+        for k, p in (("spot", spot), ("futures", perp)):
+            out[k] = dict(started_ms=t-100, received_ms=t, server_ms=t,
+                          book=dict(T=t, lastUpdateId=t, bids=[[str(p), "10"]],
+                                    asks=[[str(p+.01), "10"]]))
+        return out
+
+    a = pair(10000,100,100)
+    b = pair(13000,100.05,99.8)
+    c = pair(16000,99,99)
+    row = compare("BTCUSDT",a,b,c,2.)
+    assert row["spot_first"]["aborted"]
+    assert row["spot_first"]["net"] == pytest.approx(2*(99-100.01)-2*.001*(99+100.01))
+    assert not row["futures_first"]["aborted"]
+    assert row["futures_first"]["second_leg_bps"] == pytest.approx(10000*.05/100.01)
+    assert row["futures_first"]["net"] == pytest.approx(
+        2*(99-100.06+100-99.01)-2*(.001*(100.06+99)+.0005*(100+99.01)))
+    assert row["futures_first"]["stress_net"] < row["futures_first"]["net"]
+    b = pair(13000,101,100)
+    assert compare("BTCUSDT",a,b,c,2.)["futures_first"]["aborted"]
+    assert compare("BTCUSDT",a,b,c,2.)["futures_first"]["net"] == pytest.approx(
+        2*(100-99.01)-2*.0005*(100+99.01))
+    for broken in (a,pair(20000,100,100),pair(13000,100,100)):
+        if broken["spot"]["received_ms"] == 13000:
+            broken["spot"]["book"]["lastUpdateId"] = 1
+        with pytest.raises(ValueError):
+            compare("BTCUSDT",a,broken,c,2.)
+
+
+def test_hedge_stream_never_bridges_missing_or_reordered_pairs():
+    import json
+    from leg_delay import report, SYMBOLS, VENUES
+    head = dict(mode="OBSERVATION_ONLY",venues=VENUES,period_ms=3000,samples=36)
+    rows = [dict(index=i,pairs={s:dict(unavailable="timeout") for s in SYMBOLS}) for i in range(36)]
+    def data(items):
+        return "\n".join(json.dumps(r) for r in [head]+items).encode()
+    for item in report(data(rows))["markets"].values():
+        assert item["valid"] == 0 and len(item["errors"]) == 34
+        assert "spot_first" not in item
+    for bad in (rows[:-1], list(reversed(rows)), rows[1:]+[rows[-1]]):
+        with pytest.raises(ValueError):
+            report(data(bad))
