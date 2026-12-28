@@ -21,6 +21,7 @@ Oracle differences handled here:
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import re
 from collections.abc import AsyncGenerator, Mapping, Sequence
@@ -37,6 +38,17 @@ from app.core.logging import get_logger
 from app.memory.oracle_logon_gate import create_oracle_async_creator
 
 logger = get_logger("memory.db")
+
+def forge_pool_kwargs() -> dict[str, Any]:
+    """Bounded Oracle pool: small enough to avoid logon-gate contention,
+    recycled below ADB idle-connection kills. Env-tunable for ops."""
+    return {
+        "pool_pre_ping": True,
+        "pool_size": int(os.getenv("FORGE_DB_POOL_SIZE", "5")),
+        "max_overflow": int(os.getenv("FORGE_DB_MAX_OVERFLOW", "5")),
+        "pool_recycle": int(os.getenv("FORGE_DB_POOL_RECYCLE", "300")),
+    }
+
 
 
 @compiles(JSON, "oracle")
@@ -509,12 +521,7 @@ class DatabaseManager:
         """Create (once) the async Oracle engine."""
         if self._async_engine is None:
             url = self.get_effective_url()
-            engine_kwargs: dict[str, Any] = {
-                "pool_pre_ping": True,
-                "pool_size": 10,
-                "max_overflow": 20,
-                "pool_recycle": 1800,
-            }
+            engine_kwargs: dict[str, Any] = forge_pool_kwargs()
             if url.lower().startswith("oracle"):
                 engine_kwargs["async_creator"] = create_oracle_async_creator(url, agent="forge")
             self._async_engine = create_async_engine(url, **engine_kwargs)
