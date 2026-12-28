@@ -1,0 +1,1015 @@
+{
+  "base": {
+    "panic_rebound": {
+      "development-2024": {
+        "trades": 69,
+        "net": 78.441,
+        "pf": 1.3854,
+        "drawdown": 1.0045,
+        "worst": 0.3781,
+        "fees": 24.5141,
+        "funding": -6.5998,
+        "stops": 17
+      },
+      "development-2025": {
+        "trades": 81,
+        "net": -20.8459,
+        "pf": 0.9286,
+        "drawdown": 1.6001,
+        "worst": 0.2305,
+        "fees": 30.1561,
+        "funding": -2.2367,
+        "stops": 28
+      },
+      "replication-2024": {
+        "trades": 77,
+        "net": 21.8503,
+        "pf": 1.0783,
+        "drawdown": 2.1137,
+        "worst": 0.8084,
+        "fees": 23.4685,
+        "funding": -4.4157,
+        "stops": 25
+      },
+      "replication-2025": {
+        "trades": 74,
+        "net": -65.7526,
+        "pf": 0.7914,
+        "drawdown": 2.029,
+        "worst": 0.2821,
+        "fees": 22.2586,
+        "funding": 0.3991,
+        "stops": 29
+      }
+    },
+    "pump_fade": {
+      "development-2024": {
+        "trades": 96,
+        "net": -161.7199,
+        "pf": 0.6172,
+        "drawdown": 4.0611,
+        "worst": 0.361,
+        "fees": 36.4701,
+        "funding": 7.4154,
+        "stops": 40
+      },
+      "development-2025": {
+        "trades": 85,
+        "net": -1.4141,
+        "pf": 0.9959,
+        "drawdown": 2.7754,
+        "worst": 0.3171,
+        "fees": 30.9516,
+        "funding": 3.0255,
+        "stops": 36
+      },
+      "replication-2024": {
+        "trades": 95,
+        "net": -45.8079,
+        "pf": 0.8462,
+        "drawdown": 1.9291,
+        "worst": 0.3707,
+        "fees": 29.761,
+        "funding": 6.8943,
+        "stops": 32
+      },
+      "replication-2025": {
+        "trades": 86,
+        "net": 8.6241,
+        "pf": 1.0261,
+        "drawdown": 1.6683,
+        "worst": 0.3363,
+        "fees": 27.8668,
+        "funding": 0.5656,
+        "stops": 33
+      }
+    },
+    "panic_absorption": {
+      "development-2024": {
+        "trades": 7,
+        "net": -30.4156,
+        "pf": 0.1955,
+        "drawdown": 0.9348,
+        "worst": 0.1549,
+        "fees": 2.6624,
+        "funding": -0.5337,
+        "stops": 4
+      },
+      "development-2025": {
+        "trades": 4,
+        "net": 13.6016,
+        "pf": 3.0437,
+        "drawdown": 0.3885,
+        "worst": 0.149,
+        "fees": 1.4254,
+        "funding": -0.0578,
+        "stops": 1
+      },
+      "replication-2024": {
+        "trades": 5,
+        "net": 13.5354,
+        "pf": 2.2303,
+        "drawdown": 0.4872,
+        "worst": 0.2025,
+        "fees": 1.3732,
+        "funding": -0.5783,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 5,
+        "net": 20.4417,
+        "pf": 3.1422,
+        "drawdown": 0.3771,
+        "worst": 0.1539,
+        "fees": 1.665,
+        "funding": 0.5944,
+        "stops": 1
+      }
+    },
+    "pump_exhaustion": {
+      "development-2024": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      },
+      "development-2025": {
+        "trades": 1,
+        "net": 3.405,
+        "pf": null,
+        "drawdown": 0.1277,
+        "worst": 0.0651,
+        "fees": 0.4953,
+        "funding": 0.1255,
+        "stops": 0
+      },
+      "replication-2024": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      },
+      "replication-2025": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      }
+    },
+    "isolated_rejection": {
+      "development-2024": {
+        "trades": 13,
+        "net": -55.6519,
+        "pf": 0.2934,
+        "drawdown": 1.2218,
+        "worst": 0.2315,
+        "fees": 4.6086,
+        "funding": 0.91,
+        "stops": 8
+      },
+      "development-2025": {
+        "trades": 10,
+        "net": -31.7069,
+        "pf": 0.2584,
+        "drawdown": 0.9198,
+        "worst": 0.2563,
+        "fees": 3.718,
+        "funding": 0.1459,
+        "stops": 4
+      },
+      "replication-2024": {
+        "trades": 20,
+        "net": -86.7896,
+        "pf": 0.3206,
+        "drawdown": 2.011,
+        "worst": 0.3308,
+        "fees": 6.8521,
+        "funding": 0.6265,
+        "stops": 14
+      },
+      "replication-2025": {
+        "trades": 9,
+        "net": 13.7658,
+        "pf": 1.6008,
+        "drawdown": 0.46,
+        "worst": 0.1449,
+        "fees": 3.2791,
+        "funding": 0.9409,
+        "stops": 2
+      }
+    },
+    "market_flush": {
+      "development-2024": {
+        "trades": 61,
+        "net": 68.8955,
+        "pf": 1.4107,
+        "drawdown": 1.011,
+        "worst": 0.3781,
+        "fees": 22.0618,
+        "funding": -5.6837,
+        "stops": 14
+      },
+      "development-2025": {
+        "trades": 67,
+        "net": 26.4638,
+        "pf": 1.1163,
+        "drawdown": 1.1958,
+        "worst": 0.2305,
+        "fees": 24.4659,
+        "funding": -1.5475,
+        "stops": 21
+      },
+      "replication-2024": {
+        "trades": 57,
+        "net": 11.0278,
+        "pf": 1.0612,
+        "drawdown": 1.3709,
+        "worst": 0.2755,
+        "fees": 15.9293,
+        "funding": -3.006,
+        "stops": 14
+      },
+      "replication-2025": {
+        "trades": 62,
+        "net": 14.9652,
+        "pf": 1.0632,
+        "drawdown": 1.0439,
+        "worst": 0.2821,
+        "fees": 18.2313,
+        "funding": -0.2252,
+        "stops": 22
+      }
+    },
+    "market_follow": {
+      "development-2024": {
+        "trades": 7,
+        "net": -39.1766,
+        "pf": 0.0,
+        "drawdown": 1.0875,
+        "worst": 0.285,
+        "fees": 2.3618,
+        "funding": 0.0476,
+        "stops": 3
+      },
+      "development-2025": {
+        "trades": 25,
+        "net": 7.766,
+        "pf": 1.0676,
+        "drawdown": 1.4423,
+        "worst": 0.2963,
+        "fees": 10.0184,
+        "funding": -0.5064,
+        "stops": 11
+      },
+      "replication-2024": {
+        "trades": 6,
+        "net": -15.124,
+        "pf": 0.3839,
+        "drawdown": 0.4393,
+        "worst": 0.1423,
+        "fees": 1.9051,
+        "funding": 0.0384,
+        "stops": 2
+      },
+      "replication-2025": {
+        "trades": 31,
+        "net": -66.9111,
+        "pf": 0.4823,
+        "drawdown": 1.4786,
+        "worst": 0.2524,
+        "fees": 11.7611,
+        "funding": -0.1493,
+        "stops": 12
+      }
+    },
+    "trend_impulse": {
+      "development-2024": {
+        "trades": 4,
+        "net": -23.0753,
+        "pf": 0.0,
+        "drawdown": 0.7666,
+        "worst": 0.1882,
+        "fees": 1.3884,
+        "funding": -0.0763,
+        "stops": 2
+      },
+      "development-2025": {
+        "trades": 21,
+        "net": 50.5271,
+        "pf": 1.6669,
+        "drawdown": 1.4423,
+        "worst": 0.2963,
+        "fees": 8.8757,
+        "funding": -0.9672,
+        "stops": 7
+      },
+      "replication-2024": {
+        "trades": 3,
+        "net": -10.5843,
+        "pf": 0.0,
+        "drawdown": 0.266,
+        "worst": 0.1014,
+        "fees": 1.0387,
+        "funding": 0.3267,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 22,
+        "net": -10.3861,
+        "pf": 0.8865,
+        "drawdown": 0.9525,
+        "worst": 0.2524,
+        "fees": 8.4704,
+        "funding": -0.9699,
+        "stops": 10
+      }
+    },
+    "uptrend_dip": {
+      "development-2024": {
+        "trades": 50,
+        "net": 84.8708,
+        "pf": 1.5408,
+        "drawdown": 0.9757,
+        "worst": 0.3781,
+        "fees": 16.4913,
+        "funding": -5.8854,
+        "stops": 12
+      },
+      "development-2025": {
+        "trades": 51,
+        "net": -28.3166,
+        "pf": 0.844,
+        "drawdown": 1.0304,
+        "worst": 0.2108,
+        "fees": 18.7594,
+        "funding": -1.1593,
+        "stops": 16
+      },
+      "replication-2024": {
+        "trades": 53,
+        "net": 33.6794,
+        "pf": 1.172,
+        "drawdown": 1.8157,
+        "worst": 0.8084,
+        "fees": 15.8456,
+        "funding": -4.1319,
+        "stops": 18
+      },
+      "replication-2025": {
+        "trades": 46,
+        "net": -78.6418,
+        "pf": 0.5956,
+        "drawdown": 2.1297,
+        "worst": 0.2821,
+        "fees": 13.3462,
+        "funding": -0.9319,
+        "stops": 16
+      }
+    },
+    "downtrend_rally": {
+      "development-2024": {
+        "trades": 40,
+        "net": -24.7156,
+        "pf": 0.8366,
+        "drawdown": 1.4677,
+        "worst": 0.361,
+        "fees": 15.708,
+        "funding": 1.4815,
+        "stops": 14
+      },
+      "development-2025": {
+        "trades": 41,
+        "net": 30.1003,
+        "pf": 1.2245,
+        "drawdown": 1.1322,
+        "worst": 0.2444,
+        "fees": 14.2616,
+        "funding": 1.2829,
+        "stops": 13
+      },
+      "replication-2024": {
+        "trades": 44,
+        "net": -26.2296,
+        "pf": 0.8342,
+        "drawdown": 1.4306,
+        "worst": 0.2568,
+        "fees": 14.4612,
+        "funding": 1.4321,
+        "stops": 16
+      },
+      "replication-2025": {
+        "trades": 56,
+        "net": 48.8682,
+        "pf": 1.2346,
+        "drawdown": 2.4755,
+        "worst": 0.3363,
+        "fees": 17.9762,
+        "funding": -0.1864,
+        "stops": 20
+      }
+    },
+    "sell_imbalance": {
+      "development-2024": {
+        "trades": 6,
+        "net": -32.9767,
+        "pf": 0.0,
+        "drawdown": 0.9638,
+        "worst": 0.285,
+        "fees": 1.826,
+        "funding": 0.2853,
+        "stops": 2
+      },
+      "development-2025": {
+        "trades": 20,
+        "net": -58.4649,
+        "pf": 0.4134,
+        "drawdown": 1.2562,
+        "worst": 0.2963,
+        "fees": 7.2552,
+        "funding": 0.5131,
+        "stops": 9
+      },
+      "replication-2024": {
+        "trades": 5,
+        "net": -14.6346,
+        "pf": 0.2713,
+        "drawdown": 0.3248,
+        "worst": 0.1396,
+        "fees": 1.7025,
+        "funding": 0.4667,
+        "stops": 2
+      },
+      "replication-2025": {
+        "trades": 28,
+        "net": -74.7191,
+        "pf": 0.3916,
+        "drawdown": 1.8391,
+        "worst": 0.2524,
+        "fees": 10.3513,
+        "funding": 0.0269,
+        "stops": 12
+      }
+    },
+    "buy_imbalance": {
+      "development-2024": {
+        "trades": 2,
+        "net": -11.5447,
+        "pf": 0.0,
+        "drawdown": 0.3629,
+        "worst": 0.1545,
+        "fees": 0.8889,
+        "funding": -0.1479,
+        "stops": 1
+      },
+      "development-2025": {
+        "trades": 11,
+        "net": 58.6136,
+        "pf": 2.563,
+        "drawdown": 1.4386,
+        "worst": 0.2415,
+        "fees": 5.2627,
+        "funding": -1.0621,
+        "stops": 4
+      },
+      "replication-2024": {
+        "trades": 2,
+        "net": -5.7501,
+        "pf": 0.4088,
+        "drawdown": 0.2449,
+        "worst": 0.1423,
+        "fees": 0.7074,
+        "funding": -0.2117,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 12,
+        "net": 15.7719,
+        "pf": 1.4245,
+        "drawdown": 0.7483,
+        "worst": 0.208,
+        "fees": 5.4177,
+        "funding": -0.7549,
+        "stops": 4
+      }
+    }
+  },
+  "stress": {
+    "panic_rebound": {
+      "development-2024": {
+        "trades": 69,
+        "net": 46.3756,
+        "pf": 1.2125,
+        "drawdown": 1.0542,
+        "worst": 0.3777,
+        "fees": 49.0283,
+        "funding": -14.1512,
+        "stops": 17
+      },
+      "development-2025": {
+        "trades": 81,
+        "net": -54.1863,
+        "pf": 0.8246,
+        "drawdown": 2.054,
+        "worst": 0.2307,
+        "fees": 60.3122,
+        "funding": -5.421,
+        "stops": 28
+      },
+      "replication-2024": {
+        "trades": 77,
+        "net": -7.7838,
+        "pf": 0.9735,
+        "drawdown": 2.507,
+        "worst": 0.8075,
+        "fees": 46.937,
+        "funding": -10.5813,
+        "stops": 25
+      },
+      "replication-2025": {
+        "trades": 74,
+        "net": -90.3469,
+        "pf": 0.726,
+        "drawdown": 2.3509,
+        "worst": 0.2821,
+        "fees": 44.5172,
+        "funding": -1.9366,
+        "stops": 29
+      }
+    },
+    "pump_fade": {
+      "development-2024": {
+        "trades": 96,
+        "net": -198.956,
+        "pf": 0.5516,
+        "drawdown": 4.7662,
+        "worst": 0.3613,
+        "fees": 72.9402,
+        "funding": 6.6494,
+        "stops": 40
+      },
+      "development-2025": {
+        "trades": 85,
+        "net": -33.5572,
+        "pf": 0.907,
+        "drawdown": 2.7931,
+        "worst": 0.3176,
+        "fees": 61.9032,
+        "funding": 1.8339,
+        "stops": 36
+      },
+      "replication-2024": {
+        "trades": 95,
+        "net": -76.5399,
+        "pf": 0.7561,
+        "drawdown": 2.3202,
+        "worst": 0.371,
+        "fees": 59.522,
+        "funding": 5.9232,
+        "stops": 32
+      },
+      "replication-2025": {
+        "trades": 86,
+        "net": -21.7742,
+        "pf": 0.9373,
+        "drawdown": 2.119,
+        "worst": 0.3366,
+        "fees": 55.7335,
+        "funding": -1.966,
+        "stops": 33
+      }
+    },
+    "panic_absorption": {
+      "development-2024": {
+        "trades": 7,
+        "net": -33.6116,
+        "pf": 0.1761,
+        "drawdown": 0.9918,
+        "worst": 0.1552,
+        "fees": 5.3247,
+        "funding": -1.0674,
+        "stops": 4
+      },
+      "development-2025": {
+        "trades": 4,
+        "net": 12.046,
+        "pf": 2.6794,
+        "drawdown": 0.3877,
+        "worst": 0.1489,
+        "fees": 2.8509,
+        "funding": -0.1879,
+        "stops": 1
+      },
+      "replication-2024": {
+        "trades": 5,
+        "net": 11.5304,
+        "pf": 1.952,
+        "drawdown": 0.5154,
+        "worst": 0.2024,
+        "fees": 2.7465,
+        "funding": -1.21,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 5,
+        "net": 18.7169,
+        "pf": 2.8856,
+        "drawdown": 0.3765,
+        "worst": 0.1538,
+        "fees": 3.33,
+        "funding": 0.5345,
+        "stops": 1
+      }
+    },
+    "pump_exhaustion": {
+      "development-2024": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      },
+      "development-2025": {
+        "trades": 1,
+        "net": 2.9097,
+        "pf": null,
+        "drawdown": 0.1279,
+        "worst": 0.0651,
+        "fees": 0.9906,
+        "funding": 0.1255,
+        "stops": 0
+      },
+      "replication-2024": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      },
+      "replication-2025": {
+        "trades": 0,
+        "net": 0.0,
+        "pf": null,
+        "drawdown": 0.0,
+        "worst": 0.0,
+        "fees": 0,
+        "funding": 0,
+        "stops": 0
+      }
+    },
+    "isolated_rejection": {
+      "development-2024": {
+        "trades": 13,
+        "net": -60.3433,
+        "pf": 0.2629,
+        "drawdown": 1.3109,
+        "worst": 0.2317,
+        "fees": 9.2173,
+        "funding": 0.8272,
+        "stops": 8
+      },
+      "development-2025": {
+        "trades": 10,
+        "net": -35.7038,
+        "pf": 0.2115,
+        "drawdown": 0.9953,
+        "worst": 0.2566,
+        "fees": 7.4359,
+        "funding": -0.133,
+        "stops": 4
+      },
+      "replication-2024": {
+        "trades": 20,
+        "net": -93.9944,
+        "pf": 0.2944,
+        "drawdown": 2.1327,
+        "worst": 0.3311,
+        "fees": 13.7042,
+        "funding": 0.2738,
+        "stops": 14
+      },
+      "replication-2025": {
+        "trades": 9,
+        "net": 10.4136,
+        "pf": 1.4296,
+        "drawdown": 0.4607,
+        "worst": 0.145,
+        "fees": 6.5583,
+        "funding": 0.8678,
+        "stops": 2
+      }
+    },
+    "market_flush": {
+      "development-2024": {
+        "trades": 61,
+        "net": 40.3198,
+        "pf": 1.2231,
+        "drawdown": 1.0607,
+        "worst": 0.3777,
+        "fees": 44.1235,
+        "funding": -12.1976,
+        "stops": 14
+      },
+      "development-2025": {
+        "trades": 67,
+        "net": -0.4828,
+        "pf": 0.998,
+        "drawdown": 1.3985,
+        "worst": 0.2307,
+        "fees": 48.9319,
+        "funding": -4.0282,
+        "stops": 21
+      },
+      "replication-2024": {
+        "trades": 57,
+        "net": -9.358,
+        "pf": 0.9508,
+        "drawdown": 1.5692,
+        "worst": 0.2752,
+        "fees": 31.8586,
+        "funding": -7.4626,
+        "stops": 14
+      },
+      "replication-2025": {
+        "trades": 62,
+        "net": -5.2762,
+        "pf": 0.9787,
+        "drawdown": 1.1735,
+        "worst": 0.2821,
+        "fees": 36.4626,
+        "funding": -2.2354,
+        "stops": 22
+      }
+    },
+    "market_follow": {
+      "development-2024": {
+        "trades": 7,
+        "net": -41.7357,
+        "pf": 0.0,
+        "drawdown": 1.1314,
+        "worst": 0.2858,
+        "fees": 4.7237,
+        "funding": -0.1496,
+        "stops": 3
+      },
+      "development-2025": {
+        "trades": 25,
+        "net": -3.4022,
+        "pf": 0.9719,
+        "drawdown": 1.4399,
+        "worst": 0.2966,
+        "fees": 20.0367,
+        "funding": -1.6564,
+        "stops": 11
+      },
+      "replication-2024": {
+        "trades": 6,
+        "net": -17.2671,
+        "pf": 0.3338,
+        "drawdown": 0.477,
+        "worst": 0.1425,
+        "fees": 3.8103,
+        "funding": -0.1995,
+        "stops": 2
+      },
+      "replication-2025": {
+        "trades": 31,
+        "net": -79.8644,
+        "pf": 0.4235,
+        "drawdown": 1.7098,
+        "worst": 0.2526,
+        "fees": 23.5221,
+        "funding": -1.3415,
+        "stops": 12
+      }
+    },
+    "trend_impulse": {
+      "development-2024": {
+        "trades": 4,
+        "net": -24.6557,
+        "pf": 0.0,
+        "drawdown": 0.7902,
+        "worst": 0.1884,
+        "fees": 2.7769,
+        "funding": -0.2682,
+        "stops": 2
+      },
+      "development-2025": {
+        "trades": 21,
+        "net": 40.3712,
+        "pf": 1.5046,
+        "drawdown": 1.4399,
+        "worst": 0.2966,
+        "fees": 17.7514,
+        "funding": -2.2475,
+        "stops": 7
+      },
+      "replication-2024": {
+        "trades": 3,
+        "net": -11.6377,
+        "pf": 0.0,
+        "drawdown": 0.2718,
+        "worst": 0.1015,
+        "fees": 2.0773,
+        "funding": 0.312,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 22,
+        "net": -20.3568,
+        "pf": 0.791,
+        "drawdown": 1.0101,
+        "worst": 0.2526,
+        "fees": 16.9409,
+        "funding": -2.4702,
+        "stops": 10
+      }
+    },
+    "uptrend_dip": {
+      "development-2024": {
+        "trades": 50,
+        "net": 61.8469,
+        "pf": 1.3709,
+        "drawdown": 1.0162,
+        "worst": 0.3777,
+        "fees": 32.9827,
+        "funding": -12.418,
+        "stops": 12
+      },
+      "development-2025": {
+        "trades": 51,
+        "net": -49.1851,
+        "pf": 0.7447,
+        "drawdown": 1.1955,
+        "worst": 0.2106,
+        "fees": 37.5188,
+        "funding": -3.2684,
+        "stops": 16
+      },
+      "replication-2024": {
+        "trades": 53,
+        "net": 12.5711,
+        "pf": 1.061,
+        "drawdown": 2.0044,
+        "worst": 0.8075,
+        "fees": 31.6913,
+        "funding": -9.3945,
+        "stops": 18
+      },
+      "replication-2025": {
+        "trades": 46,
+        "net": -93.6813,
+        "pf": 0.5406,
+        "drawdown": 2.3782,
+        "worst": 0.2821,
+        "fees": 26.6924,
+        "funding": -2.6252,
+        "stops": 16
+      }
+    },
+    "downtrend_rally": {
+      "development-2024": {
+        "trades": 40,
+        "net": -41.2734,
+        "pf": 0.7415,
+        "drawdown": 1.72,
+        "worst": 0.3613,
+        "fees": 31.416,
+        "funding": 0.6317,
+        "stops": 14
+      },
+      "development-2025": {
+        "trades": 41,
+        "net": 15.2642,
+        "pf": 1.1088,
+        "drawdown": 1.1358,
+        "worst": 0.2446,
+        "fees": 28.5233,
+        "funding": 0.7083,
+        "stops": 13
+      },
+      "replication-2024": {
+        "trades": 44,
+        "net": -41.4516,
+        "pf": 0.7505,
+        "drawdown": 1.6248,
+        "worst": 0.2575,
+        "fees": 28.9224,
+        "funding": 0.6713,
+        "stops": 16
+      },
+      "replication-2025": {
+        "trades": 56,
+        "net": 28.9025,
+        "pf": 1.1324,
+        "drawdown": 2.4844,
+        "worst": 0.3366,
+        "fees": 35.9523,
+        "funding": -2.1759,
+        "stops": 20
+      }
+    },
+    "sell_imbalance": {
+      "development-2024": {
+        "trades": 6,
+        "net": -34.9507,
+        "pf": 0.0,
+        "drawdown": 0.996,
+        "worst": 0.2858,
+        "fees": 3.652,
+        "funding": 0.1373,
+        "stops": 2
+      },
+      "development-2025": {
+        "trades": 20,
+        "net": -65.986,
+        "pf": 0.3689,
+        "drawdown": 1.395,
+        "worst": 0.2966,
+        "fees": 14.5104,
+        "funding": 0.2472,
+        "stops": 9
+      },
+      "replication-2024": {
+        "trades": 5,
+        "net": -16.3632,
+        "pf": 0.2395,
+        "drawdown": 0.3442,
+        "worst": 0.1398,
+        "fees": 3.4051,
+        "funding": 0.4406,
+        "stops": 2
+      },
+      "replication-2025": {
+        "trades": 28,
+        "net": -86.1495,
+        "pf": 0.3398,
+        "drawdown": 2.0544,
+        "worst": 0.2526,
+        "fees": 20.7025,
+        "funding": -1.0522,
+        "stops": 12
+      }
+    },
+    "buy_imbalance": {
+      "development-2024": {
+        "trades": 2,
+        "net": -12.5915,
+        "pf": 0.0,
+        "drawdown": 0.3733,
+        "worst": 0.1543,
+        "fees": 1.7779,
+        "funding": -0.3058,
+        "stops": 1
+      },
+      "development-2025": {
+        "trades": 11,
+        "net": 52.2821,
+        "pf": 2.308,
+        "drawdown": 1.4358,
+        "worst": 0.2413,
+        "fees": 10.5253,
+        "funding": -2.1309,
+        "stops": 4
+      },
+      "replication-2024": {
+        "trades": 2,
+        "net": -6.6693,
+        "pf": 0.3442,
+        "drawdown": 0.2467,
+        "worst": 0.1425,
+        "fees": 1.4149,
+        "funding": -0.4235,
+        "stops": 1
+      },
+      "replication-2025": {
+        "trades": 12,
+        "net": 9.4064,
+        "pf": 1.2287,
+        "drawdown": 0.746,
+        "worst": 0.2078,
+        "fees": 10.8355,
+        "funding": -1.7027,
+        "stops": 4
+      }
+    }
+  },
+  "selection": "cash"
+}
