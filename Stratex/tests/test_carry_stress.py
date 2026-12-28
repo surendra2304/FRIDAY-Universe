@@ -897,3 +897,23 @@ def test_union_never_retroactively_opens_after_crossing_stop():
     assert not in_range(-1, 101., 100., 95.)
     assert not in_range(-1, 100., 110., -1.)
     assert in_range(1, 100., 99., 103.)
+
+
+def test_priority_rotations_preserve_markets_without_mutation():
+    from union_stability import rotate
+    original = dict(BTC=1, ETH=2, ADA=3)
+    book = (object(), original, object(), object())
+    assert [list(rotate(book,k)[1]) for k in range(3)] == [
+        ["BTC","ETH","ADA"], ["ETH","ADA","BTC"], ["ADA","BTC","ETH"]]
+    assert list(original) == ["BTC","ETH","ADA"]
+    assert rotate(book,2)[2] is book[2]
+
+
+def test_stability_rejects_a_losing_rotation_and_breaches():
+    from union_stability import summarize
+    base = dict(net=5., trades=101, pf=1.3, halt=None, drawdown=1.)
+    result = summarize([base, dict(base,net=-2.), dict(base,halt="risk")])
+    assert result["profitable"] == 2
+    assert result["halted"] == 1
+    assert result["worst_net"] == -2
+    assert not result["consistent"]
