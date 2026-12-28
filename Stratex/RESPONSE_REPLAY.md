@@ -32,3 +32,29 @@ done
 Eight alternatives use deviations from the prior 336-hour premium distribution. Entry follows the signal candle by one hour, with three hours as a stress check. All pay execution costs, with negative funding doubled under stress. Stop orders are priced adversely at gaps and win ambiguous bars. The daily UTC breaker uses opening equity before boundary funding. An additional 3% maximum episode range guard is conservative.
 
 The primary diagnostic frozen at 6654efda8 sells when premium is unusually high and the underlying perpetual price fell over six hours. The training panel had 39 stressed trades. The other markets had a positive result with one hour of delay but lost with three. The later sample in the original markets lost in both cases. Neither the frozen candidate nor any other rule qualified. No trades were transmitted.
+
+## FU-X132
+
+Use public Binance spot testnet and futures demo books. These are separate simulated venues. Each example starts with a 5,000 USDT reference balance. Hold a spot asset and short the identical quantity of its perpetual, capped at 1,250 USDT per leg. There is no assumption that accounts can transfer collateral. Check entry size against published lot and notional limits using depth prices. The exchange can apply different average-price filters. No live fill, exit permission, actual margin availability or synchronized execution is established.
+
+```sh
+python demo_pair_watch.py initial.json
+# After the next eight-hour settlement, save a new file
+python demo_pair_watch.py mark01.json --from-file initial.json
+# Offline, with the original files
+python demo_pair_watch.py initial.json --replay mark01.json
+```
+
+For Dec 28 2026 at 04:32 to 11:47 UTC, each pair crossed one settlement. Sweep displayed depth for four fills. Charge 10 basis points for spot and five for futures per fill. Stress adds nine basis points on each fill and doubles negative payments. Offline replay checks the source digest, symbols, timestamps, size, payment boundaries and saved metrics, then independently sums decimal cash flows. Check both digests below before replay. Repeated marks share one entry and do not count as new trades.
+
+| Symbol | Size | Gross | Fees | Funding | Net USDT | Stress net USDT |
+|---|---:|---:|---:|---:|---:|---:|
+| BTCUSDT | 0.0258 | -1.1161 | 3.7387 | 0.1239 | -4.7309 | -9.2176 |
+| XRPUSDT | 1603.3 | -0.4810 | 3.7156 | 0.1231 | -4.0734 | -8.5318 |
+
+```text
+08382775efb471b5000d4462eaf8cca339ee0ed3c41f30595e8f51325acaf3e2  initial.json
+4d5162390b7ab68595511619d4da5b5ab696dfaffa3ce2850c4d6ce499e10318  mark01.json
+```
+
+Both immediate unwinds would lose money. A single settlement cannot establish long-term carry profitability. There were zero orders.
