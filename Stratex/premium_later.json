@@ -1,0 +1,258 @@
+{
+  "dislocation": {
+    "base": {
+      "trades": 112,
+      "net": -228.5113,
+      "halted": true,
+      "pf": 0.567,
+      "drawdown": 5.0369,
+      "worst_day": 0.6569,
+      "max_episode_range_pct": 0.5096,
+      "fees": 49.6249
+    },
+    "stress": {
+      "trades": 98,
+      "net": -234.026,
+      "halted": true,
+      "pf": 0.5197,
+      "drawdown": 5.0087,
+      "worst_day": 0.678,
+      "max_episode_range_pct": 0.5118,
+      "fees": 89.0397
+    },
+    "late": {
+      "trades": 63,
+      "net": -244.0439,
+      "halted": true,
+      "pf": 0.3071,
+      "drawdown": 5.0858,
+      "worst_day": 0.5221,
+      "max_episode_range_pct": 0.4807,
+      "fees": 57.6996
+    }
+  },
+  "continuation": {
+    "base": {
+      "trades": 293,
+      "net": 73.821,
+      "halted": false,
+      "pf": 1.0674,
+      "drawdown": 2.2716,
+      "worst_day": 0.3923,
+      "max_episode_range_pct": 0.5517,
+      "fees": 132.4117
+    },
+    "stress": {
+      "trades": 293,
+      "net": -85.4329,
+      "halted": false,
+      "pf": 0.9281,
+      "drawdown": 2.975,
+      "worst_day": 0.4166,
+      "max_episode_range_pct": 0.5608,
+      "fees": 264.8234
+    },
+    "late": {
+      "trades": 292,
+      "net": -46.1326,
+      "halted": false,
+      "pf": 0.9608,
+      "drawdown": 2.9835,
+      "worst_day": 0.435,
+      "max_episode_range_pct": 0.5356,
+      "fees": 263.7245
+    }
+  },
+  "trapped_shorts": {
+    "base": {
+      "trades": 114,
+      "net": -85.6722,
+      "halted": false,
+      "pf": 0.825,
+      "drawdown": 2.3833,
+      "worst_day": 0.2841,
+      "max_episode_range_pct": 0.5305,
+      "fees": 50.3138
+    },
+    "stress": {
+      "trades": 114,
+      "net": -138.3767,
+      "halted": false,
+      "pf": 0.7361,
+      "drawdown": 3.2768,
+      "worst_day": 0.2851,
+      "max_episode_range_pct": 0.5315,
+      "fees": 100.6276
+    },
+    "late": {
+      "trades": 114,
+      "net": -212.821,
+      "halted": false,
+      "pf": 0.6035,
+      "drawdown": 4.6037,
+      "worst_day": 0.3096,
+      "max_episode_range_pct": 0.5583,
+      "fees": 99.5309
+    }
+  },
+  "trapped_longs": {
+    "base": {
+      "trades": 29,
+      "net": -18.0567,
+      "halted": false,
+      "pf": 0.8448,
+      "drawdown": 0.931,
+      "worst_day": 0.2326,
+      "max_episode_range_pct": 0.4893,
+      "fees": 12.3022
+    },
+    "stress": {
+      "trades": 29,
+      "net": -30.4482,
+      "halted": false,
+      "pf": 0.7547,
+      "drawdown": 1.031,
+      "worst_day": 0.2429,
+      "max_episode_range_pct": 0.4901,
+      "fees": 24.6044
+    },
+    "late": {
+      "trades": 29,
+      "net": -52.732,
+      "halted": false,
+      "pf": 0.5943,
+      "drawdown": 1.4661,
+      "worst_day": 0.2348,
+      "max_episode_range_pct": 0.4664,
+      "fees": 24.957
+    }
+  },
+  "washout": {
+    "base": {
+      "trades": 79,
+      "net": -178.3549,
+      "halted": false,
+      "pf": 0.5586,
+      "drawdown": 4.6663,
+      "worst_day": 0.6351,
+      "max_episode_range_pct": 0.4996,
+      "fees": 33.383
+    },
+    "stress": {
+      "trades": 78,
+      "net": -219.2473,
+      "halted": true,
+      "pf": 0.4854,
+      "drawdown": 5.0904,
+      "worst_day": 0.6473,
+      "max_episode_range_pct": 0.5005,
+      "fees": 65.8585
+    },
+    "late": {
+      "trades": 77,
+      "net": -214.536,
+      "halted": false,
+      "pf": 0.4738,
+      "drawdown": 4.8594,
+      "worst_day": 0.4913,
+      "max_episode_range_pct": 0.5443,
+      "fees": 65.0493
+    }
+  },
+  "chase": {
+    "base": {
+      "trades": 33,
+      "net": -59.5819,
+      "halted": false,
+      "pf": 0.6309,
+      "drawdown": 1.6894,
+      "worst_day": 0.3417,
+      "max_episode_range_pct": 0.5384,
+      "fees": 14.0786
+    },
+    "stress": {
+      "trades": 33,
+      "net": -79.8638,
+      "halted": false,
+      "pf": 0.5444,
+      "drawdown": 2.0659,
+      "worst_day": 0.3502,
+      "max_episode_range_pct": 0.5384,
+      "fees": 28.1571
+    },
+    "late": {
+      "trades": 32,
+      "net": -96.1746,
+      "halted": false,
+      "pf": 0.4587,
+      "drawdown": 2.5803,
+      "worst_day": 0.4188,
+      "max_episode_range_pct": 0.4875,
+      "fees": 27.2362
+    }
+  },
+  "cooling": {
+    "base": {
+      "trades": 108,
+      "net": -229.0074,
+      "halted": true,
+      "pf": 0.5646,
+      "drawdown": 5.0815,
+      "worst_day": 0.5838,
+      "max_episode_range_pct": 0.5168,
+      "fees": 45.5551
+    },
+    "stress": {
+      "trades": 82,
+      "net": -244.5354,
+      "halted": true,
+      "pf": 0.4098,
+      "drawdown": 5.0299,
+      "worst_day": 0.556,
+      "max_episode_range_pct": 0.5172,
+      "fees": 70.3099
+    },
+    "late": {
+      "trades": 169,
+      "net": -237.3097,
+      "halted": true,
+      "pf": 0.7039,
+      "drawdown": 5.1079,
+      "worst_day": 0.5173,
+      "max_episode_range_pct": 0.5283,
+      "fees": 147.3346
+    }
+  },
+  "persistent": {
+    "base": {
+      "trades": 49,
+      "net": 27.889,
+      "halted": false,
+      "pf": 1.1704,
+      "drawdown": 1.3356,
+      "worst_day": 0.3393,
+      "max_episode_range_pct": 0.5043,
+      "fees": 22.3603
+    },
+    "stress": {
+      "trades": 49,
+      "net": -5.6547,
+      "halted": false,
+      "pf": 0.9694,
+      "drawdown": 1.5329,
+      "worst_day": 0.3478,
+      "max_episode_range_pct": 0.5067,
+      "fees": 44.7206
+    },
+    "late": {
+      "trades": 48,
+      "net": -45.5987,
+      "halted": false,
+      "pf": 0.7877,
+      "drawdown": 1.7741,
+      "worst_day": 0.4004,
+      "max_episode_range_pct": 0.4224,
+      "fees": 44.1896
+    }
+  }
+}
