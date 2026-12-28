@@ -43,6 +43,15 @@ def signals(d):
         out[label + "_follow"] = vector.to_numpy()
         out[label + "_fade"] = -vector.to_numpy()
         out[label + "_absorbed"] = -vector.where((d.close - d.open) * vector < 0, 0.0).to_numpy()
+    # Separately study the top percentile of signed count/size divergence.
+    # Use a prior four-week distribution and never include the signal itself.
+    skew = np.log(activity / size)
+    for label, weight in (("count_tail", skew), ("size_tail", -skew)):
+        strength = imbalance * weight.clip(lower=0)
+        cutoff = strength.abs().shift(1).rolling(24 * 28).quantile(0.99)
+        event = strength.where(strength.abs() > cutoff, 0.0)
+        out[label + "_follow"] = event.to_numpy()
+        out[label + "_fade"] = -event.to_numpy()
     return out
 
 

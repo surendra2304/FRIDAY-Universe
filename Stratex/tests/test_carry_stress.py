@@ -1073,3 +1073,20 @@ def test_trade_size_baseline_is_lagged_and_hour_specific():
                 frame.assign(taker_buy_quote_volume=999999.), frame.assign(quote_volume=float("inf"))):
         with pytest.raises(ValueError):
             signals(bad)
+
+
+def test_activity_tails_require_a_full_past_month_and_never_use_future_counts():
+    import pandas as pd
+    from fragmentation_lab import signals
+    grid = pd.date_range("2023-01-01", periods=24*44, freq="h", tz="UTC")
+    x = pd.DataFrame(dict(count=100, quote_volume=10000., taker_buy_quote_volume=5000.,
+                          open=100., close=100.), index=grid)
+    i = 24*42
+    x.iloc[i] = [150, 10000., 5500., 100., 101.]
+    x.iloc[i+1] = [75, 10000., 4500., 100., 99.]
+    baseline = signals(x)
+    assert baseline["count_tail_follow"][i] > 0
+    assert baseline["size_tail_follow"][i+1] < 0
+    x.iloc[i+2:] = [3, 10000., 0., 100., 97.]
+    for k,v in signals(x).items():
+        assert (baseline[k][:i+2] == v[:i+2]).all()
