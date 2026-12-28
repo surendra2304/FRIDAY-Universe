@@ -1110,3 +1110,33 @@ def test_fragmentation_flat_suspension_does_not_create_pressure_or_a_fill():
     assert row["hours"] == 2 and row["net"] == pytest.approx(-20.36)
     with pytest.raises(ValueError):
         episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[False,True,True])
+
+
+def test_ratio_stability_separates_shock_from_formation_and_future():
+    import numpy as np
+    from ratio_stability import candidates
+    rng = np.random.default_rng(177)
+    market = rng.normal(0, .04, 102).cumsum()
+    spread = .02*np.sin(np.arange(102)*np.pi/6)
+    spread[90] = .08
+    px = np.exp(np.column_stack((market+spread, market)))
+    found = candidates(px, 90)
+    assert found["revert"] == (1,0)
+    assert found["breakout"] == (0,1)
+    assert found["stable"] == (1,0)
+    px[91:] *= 100
+    assert candidates(px, 90) == found
+    px[90] = px[89]
+    assert not candidates(px, 90)
+    with pytest.raises(ValueError):
+        candidates(px, 89)
+    assert not candidates(np.ones_like(px),90)
+
+
+def test_ratio_stability_paired_size_guards_both_legs():
+    from decimal import Decimal
+    from ratio_stability import size_pair
+    lot = dict(low=Decimal("1"),high=Decimal("1000"),step=Decimal("1"),floor=Decimal("10"))
+    assert size_pair([5,10],[lot,lot]) == [25., -12.]
+    assert size_pair([5,75],[lot,lot]) is None
+    assert size_pair([5,150],[lot,lot]) is None
