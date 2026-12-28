@@ -1,0 +1,171 @@
+{
+  "base": {
+    "market_flush": {
+      "development-2026": {
+        "trades": 71,
+        "net": -87.1874,
+        "pf": 0.6525,
+        "drawdown": 2.2689,
+        "worst": 0.3159,
+        "fees": 28.6107,
+        "funding": -0.1348,
+        "stops": 24
+      },
+      "replication-2026": {
+        "trades": 64,
+        "net": 55.0459,
+        "pf": 1.2575,
+        "drawdown": 1.2345,
+        "worst": 0.3392,
+        "fees": 21.8826,
+        "funding": 1.449,
+        "stops": 17
+      },
+      "transfer-2024": {
+        "trades": 58,
+        "net": 37.0471,
+        "pf": 1.1733,
+        "drawdown": 1.3059,
+        "worst": 0.3977,
+        "fees": 16.1899,
+        "funding": -4.7131,
+        "stops": 20
+      },
+      "transfer-2025": {
+        "trades": 61,
+        "net": 47.7721,
+        "pf": 1.227,
+        "drawdown": 1.0767,
+        "worst": 0.3206,
+        "fees": 15.7413,
+        "funding": 0.4832,
+        "stops": 17
+      },
+      "transfer-2026": {
+        "trades": 56,
+        "net": 66.0842,
+        "pf": 1.4607,
+        "drawdown": 1.7658,
+        "worst": 0.4428,
+        "fees": 18.0583,
+        "funding": 0.9682,
+        "stops": 11
+      },
+      "unseen-2024": {
+        "trades": 50,
+        "net": -51.8232,
+        "pf": 0.7777,
+        "drawdown": 1.9624,
+        "worst": 0.3097,
+        "fees": 13.2143,
+        "funding": -4.2443,
+        "stops": 22
+      },
+      "unseen-2025": {
+        "trades": 53,
+        "net": 81.4557,
+        "pf": 1.5862,
+        "drawdown": 0.8275,
+        "worst": 0.2554,
+        "fees": 13.1081,
+        "funding": 3.0008,
+        "stops": 11
+      },
+      "unseen-2026": {
+        "trades": 53,
+        "net": 10.3513,
+        "pf": 1.06,
+        "drawdown": 1.2825,
+        "worst": 0.3996,
+        "fees": 14.6814,
+        "funding": -0.3586,
+        "stops": 15
+      }
+    }
+  },
+  "stress": {
+    "market_flush": {
+      "development-2026": {
+        "trades": 71,
+        "net": -118.1327,
+        "pf": 0.5624,
+        "drawdown": 2.8662,
+        "worst": 0.3156,
+        "fees": 57.2214,
+        "funding": -2.4694,
+        "stops": 24
+      },
+      "replication-2026": {
+        "trades": 64,
+        "net": 30.7955,
+        "pf": 1.1363,
+        "drawdown": 1.4051,
+        "worst": 0.3389,
+        "fees": 43.7651,
+        "funding": -0.9188,
+        "stops": 17
+      },
+      "transfer-2024": {
+        "trades": 58,
+        "net": 15.7937,
+        "pf": 1.0708,
+        "drawdown": 1.5656,
+        "worst": 0.3973,
+        "fees": 32.3798,
+        "funding": -9.7766,
+        "stops": 20
+      },
+      "transfer-2025": {
+        "trades": 61,
+        "net": 29.9547,
+        "pf": 1.1363,
+        "drawdown": 1.155,
+        "worst": 0.3206,
+        "fees": 31.4825,
+        "funding": -1.5929,
+        "stops": 17
+      },
+      "transfer-2026": {
+        "trades": 56,
+        "net": 46.0637,
+        "pf": 1.303,
+        "drawdown": 1.8277,
+        "worst": 0.4423,
+        "fees": 36.1167,
+        "funding": -0.994,
+        "stops": 11
+      },
+      "unseen-2024": {
+        "trades": 50,
+        "net": -69.4444,
+        "pf": 0.7133,
+        "drawdown": 2.1761,
+        "worst": 0.3103,
+        "fees": 26.4285,
+        "funding": -8.6512,
+        "stops": 22
+      },
+      "unseen-2025": {
+        "trades": 53,
+        "net": 66.2442,
+        "pf": 1.4561,
+        "drawdown": 0.8814,
+        "worst": 0.2553,
+        "fees": 26.2161,
+        "funding": 0.8973,
+        "stops": 11
+      },
+      "unseen-2026": {
+        "trades": 53,
+        "net": -6.1737,
+        "pf": 0.9657,
+        "drawdown": 1.4369,
+        "worst": 0.3992,
+        "fees": 29.3628,
+        "funding": -2.2023,
+        "stops": 15
+      }
+    }
+  },
+  "selection": "diagnostic"
+}
