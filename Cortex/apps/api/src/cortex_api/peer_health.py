@@ -51,15 +51,33 @@ async def probe_peer(name: str, url: str, fetch: Fetch = _fetch_status) -> str:
     return "UP" if ok else f"DOWN: {name} health HTTP {status}"
 
 
-async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_status) -> dict[str, str]:
+async def probe_peers(
+    urls: dict[str, str] | None = None,
+    fetch: Fetch = _fetch_status,
+    *,
+    overall_timeout: float | None = None,
+) -> dict[str, str]:
     targets = PEER_HEALTH_URLS if urls is None else urls
     if not isinstance(targets, dict):
         return {}
     names = list(targets)
     if not names:
         return {}
+    timeout = OVERALL_TIMEOUT_SECONDS if overall_timeout is None else max(0.0, overall_timeout)
     tasks = {name: asyncio.ensure_future(probe_peer(name, targets[name], fetch)) for name in names}
-    done, pending = await asyncio.wait(set(tasks.values()), timeout=OVERALL_TIMEOUT_SECONDS)
+    try:
+        done, pending = await asyncio.wait(set(tasks.values()), timeout=timeout)
+    except asyncio.CancelledError:
+        # Caller deadline fired first: cancel + gather inner peer tasks so
+        # none leak past the readiness response, then propagate.
+        for task in tasks.values():
+            task.cancel()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
+        raise
+    for task in pending:
+        task.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
     out: dict[str, str] = {}
     for name, task in tasks.items():
         if task in done:
@@ -68,6 +86,5 @@ async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_
             except Exception as exc:
                 out[name] = f"DOWN: {name} health probe failed ({type(exc).__name__})"
         else:
-            task.cancel()
             out[name] = f"DOWN: {name} health probe timed out"
     return out
