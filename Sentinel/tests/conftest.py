@@ -40,6 +40,9 @@ os.environ.setdefault(
 _TEST_AUDIT_DIR = tempfile.mkdtemp(prefix="sentinel-pytest-audit-")
 _TEST_AUDIT_LOG_PATH = os.path.join(_TEST_AUDIT_DIR, "audit.jsonl")
 os.environ["SENTINEL_AUDIT_LOG_FILE_PATH"] = _TEST_AUDIT_LOG_PATH
+# Present-but-empty tmp ledger: a *missing* ledger now fails health
+# verification, so tests start from an existing empty chain instead.
+open(_TEST_AUDIT_LOG_PATH, "a", encoding="utf-8").close()
 
 if sys.platform == "win32":
     with contextlib.suppress(Exception):
@@ -64,10 +67,9 @@ def clean_test_audit_log():
     db_session_module._engine = None
     db_session_module._session_factory = None
 
-    # Clean only the tmp-isolated test ledger, never a cwd-relative path.
-    if os.path.exists(_TEST_AUDIT_LOG_PATH):
-        with contextlib.suppress(Exception):
-            os.remove(_TEST_AUDIT_LOG_PATH)
+    # Reset only the tmp-isolated test ledger, never a cwd-relative path.
+    with contextlib.suppress(Exception):
+        open(_TEST_AUDIT_LOG_PATH, "w", encoding="utf-8").close()
     yield
     get_settings.cache_clear()
     repo_factory._task_repo = None
