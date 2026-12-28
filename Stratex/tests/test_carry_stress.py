@@ -750,3 +750,196 @@ def test_independent_carry_requires_recoverable_short():
     d.loc[t.month == 2, "mark_high"] = 450.
     with pytest.raises(ValueError, match="collateral"):
         replay(d, "BTCUSDT")
+
+
+def test_shock_decisions_exclude_last_and_current_candles():
+    from shock_lab import factors
+    import numpy as np
+    price = np.linspace(100., 110., 210)
+    f = pd.DataFrame(dict(open=price, close=price, high=price+1, low=price-1,
+                          volume=100., taker_buy_volume=50.))
+    expected = factors(f).iloc[200]
+    f.loc[199:, :] *= 10
+    pd.testing.assert_series_equal(factors(f).iloc[200], expected)
+
+
+def test_shock_adverse_gap_and_fee_receipts():
+    import numpy as np
+    from shock_lab import fill
+    p = np.array([100., 100., 80., 100.])
+    payments = np.array([10., .1, .2, .3])
+    r = fill(p, p, p, payments, 1., 5., True)
+    assert r['bars'] == 2 and r['stop']
+    assert r['net'] == pytest.approx(-20.96)
+    assert r['funding'] == pytest.approx(-.6)
+    assert r['costs'] == pytest.approx(.36)
+
+
+def test_shock_short_stop_and_end_open_only():
+    import numpy as np
+    from shock_lab import fill
+    p = np.full(4, 100.)
+    high = p.copy()
+    high[-1] = 130.
+    r = fill(p, p, high, p*0, -1., 5., False)
+    assert not r['stop'] and r['net'] == pytest.approx(-.2)
+    high[0] = 110.
+    r = fill(p, p, high, p*0, -1., 5., False)
+    assert r['stop'] and r['net'] == pytest.approx(-5.205)
+
+
+def test_shock_selector_ignores_transfer_panel():
+    from shock_lab import choose
+    r = dict(trades=110, net=10., pf=1.4, drawdown=1., worst=1.)
+    train = {k: r for k in ('development-2024', 'development-2025',
+                            'replication-2024', 'replication-2025')}
+    data = {'a': train, 'b': dict(train, **{'development-2024': dict(r, net=-1.)})}
+    assert choose(data) == 'a'
+    data['b']['unseen-2026'] = dict(r, net=1e8)
+    assert choose(data) == 'a'
+    assert choose({'b': data['b']}) == 'cash'
+
+
+def test_curve_signal_ignores_decision_payment():
+    import numpy as np
+    from curve_lab import signals
+    p = np.full(200, 100.)
+    c = np.full(200, 103.)
+    rate = np.full(200, .00001)
+    a = signals(p, c, rate, 180, 360)
+    assert a["basis_capture"] == 1
+    p[179:] *= 10
+    c[179:] *= 50
+    rate[180:] *= 5000
+    assert a == signals(p, c, rate, 180, 360)
+
+
+def test_curve_cashflow_direction_and_fees():
+    from curve_lab import settle
+    import numpy as np
+    p = np.full(5, 100.)
+    c = np.array([104.,103.,102.,101.,100.])
+    fee = np.array([99.,.1,.2,-.1,.1])
+    r = settle((p,p,p), (c,c,c), fee, 1., True)
+    assert r["funding"] == pytest.approx(-.7)
+    assert r["cost"] == pytest.approx(.808)
+    assert r["net"] == pytest.approx(4-.7-.808)
+    r = settle((p,p,p), (c,c,c), fee, -1., True)
+    assert r["funding"] == pytest.approx(.2)
+    assert r["net"] == pytest.approx(-4+.2-.808)
+
+
+def test_curve_does_not_count_gains_on_other_leg_as_margin():
+    import numpy as np
+    from curve_lab import settle
+    p = np.array([100., 400., 400.])
+    with pytest.raises(ValueError, match="margin"):
+        settle((p,p,p), (p,p,p), p*0, 10., True)
+
+
+def test_funding_pool_never_uses_next_receipt():
+    import numpy as np
+    from funding_pool import scores
+    rates = np.full(700, .00002)
+    before = scores(rates, 540)
+    rates[540:] = -1
+    assert scores(rates, 540) == before
+    assert all(x > 0 for x in before.values())
+    rates[:180] = -.01
+    assert scores(rates, 540)["floor"] < 0
+
+
+def test_funding_pool_common_lot_and_notional():
+    from funding_pool import pair_size
+    q = pair_size("BTCUSDT", 5000, 90000., 90100.)
+    assert q > 0 and q*90000 <= 1250
+    assert pair_size("BTCUSDT", 4, 90000., 90100.) == 0
+    with pytest.raises(ValueError):
+        pair_size("BTCUSDT", 5000, float('nan'), 1)
+
+
+def test_funding_panel_only_collapses_identical_avax_row():
+    from funding_pool import clean_spot
+    frame = pd.DataFrame(dict(open_time=[1778025600000000]*2, close=[9.56,9.56]))
+    assert len(clean_spot(frame, "AVAXUSDT")) == 1
+    with pytest.raises(ValueError):
+        clean_spot(frame, "BTCUSDT")
+    frame.loc[1, "close"] = 8.
+    with pytest.raises(ValueError):
+        clean_spot(frame, "AVAXUSDT")
+
+
+def test_union_replication_matches_frozen_module():
+    import strategy_bollinger_donchian_union as frozen
+    from union_lab import masks
+    import numpy as np
+    c = np.full(265, 100.)
+    c[-1] = 110.
+    df = pd.DataFrame(dict(open=c, high=c+1, low=c-1, close=c),
+                      index=pd.date_range("2024-01-01", periods=len(c), tz="UTC"))
+    a = frozen.get_signal(df)
+    r = masks(df, "union").iloc[-1]
+    assert a.side == "BUY" and a.bracket_member == "donchian"
+    assert r.side == 1 and r.sl == pytest.approx(a.sl) and r.tp == pytest.approx(a.tp)
+    assert not masks(df.iloc[:260], "union").side.any()
+
+
+def test_union_closes_ambiguity_at_stop_and_gaps_worse():
+    from union_lab import bracket
+    assert bracket(1, 100, 80, 140, 95, 120) == (95, "stop")
+    assert bracket(-1, 120, 90, 130, 105, 80) == (120, "stop")
+    assert bracket(-1, 81, 79, 85, 105, 80) == (80, "target")
+
+
+def test_union_never_retroactively_opens_after_crossing_stop():
+    from union_lab import in_range
+    assert not in_range(1, 95., 98., 110.)
+    assert not in_range(-1, 101., 100., 95.)
+    assert not in_range(-1, 100., 110., -1.)
+    assert in_range(1, 100., 99., 103.)
+
+
+def test_priority_rotations_preserve_markets_without_mutation():
+    from union_stability import rotate
+    original = dict(BTC=1, ETH=2, ADA=3)
+    book = (object(), original, object(), object())
+    assert [list(rotate(book,k)[1]) for k in range(3)] == [
+        ["BTC","ETH","ADA"], ["ETH","ADA","BTC"], ["ADA","BTC","ETH"]]
+    assert list(original) == ["BTC","ETH","ADA"]
+    assert rotate(book,2)[2] is book[2]
+
+
+def test_stability_rejects_a_losing_rotation_and_breaches():
+    from union_stability import summarize
+    base = dict(net=5., trades=101, pf=1.3, halt=None, drawdown=1.)
+    result = summarize([base, dict(base,net=-2.), dict(base,halt="risk")])
+    assert result["profitable"] == 2
+    assert result["halted"] == 1
+    assert result["worst_net"] == -2
+    assert not result["consistent"]
+
+
+def test_breadth_guards_use_no_future_closes():
+    from breadth_lab import regimes
+    import numpy as np
+    values = np.linspace(100., 200., 320)
+    grid = pd.DataFrame({"BTCUSDT":values, "ETHUSDT":values, "XRPUSDT":values})
+    before = regimes(grid)
+    assert before["aligned"][270] == 1
+    grid.loc[271:] *= .1
+    after = regimes(grid)
+    for key in before:
+        np.testing.assert_equal(before[key][:271], after[key][:271])
+    assert after["aligned"][271] == -1
+
+
+def test_extension_rejects_missing_settlement_or_wrong_market():
+    from breadth_lab import extension
+    import pytest
+    k = [[0,1.,2.,.5,1.,1.,14399999]]
+    receipt = dict(symbol="BTCUSDT", fundingTime=0, markPrice="1.1", fundingRate=".001")
+    for receipts in ([], [dict(receipt,symbol="ETHUSDT")], [receipt,receipt]):
+        with pytest.raises(ValueError):
+            extension("BTCUSDT",dict(klines=k,fundingRate=receipts),0,14400000)
+    d = extension("BTCUSDT",dict(klines=k,fundingRate=[receipt]),0,14400000)
+    assert d.funding_per_unit.iloc[0] == pytest.approx(.0011)

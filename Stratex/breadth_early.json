@@ -1,0 +1,1138 @@
+{
+  "union": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 0,
+        "worst_net": -188.7664,
+        "median_net": -66.0005,
+        "best_net": -19.0892,
+        "max_drawdown": 4.8068,
+        "min_trades": 45,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 60,
+          "net": -62.7606,
+          "drawdown": 3.6132,
+          "worst_day": 0.7396,
+          "halt": null,
+          "pf": 0.8419,
+          "fees": 25.4184,
+          "funding": -24.7784
+        },
+        {
+          "priority": 3,
+          "trades": 45,
+          "net": -92.2775,
+          "drawdown": 4.1955,
+          "worst_day": 0.5566,
+          "halt": null,
+          "pf": 0.7162,
+          "fees": 16.146,
+          "funding": -17.3343
+        },
+        {
+          "priority": 6,
+          "trades": 55,
+          "net": -66.0005,
+          "drawdown": 3.9551,
+          "worst_day": 0.6072,
+          "halt": null,
+          "pf": 0.826,
+          "fees": 19.6538,
+          "funding": -33.4294
+        },
+        {
+          "priority": 9,
+          "trades": 56,
+          "net": -19.0892,
+          "drawdown": 3.3713,
+          "worst_day": 0.697,
+          "halt": null,
+          "pf": 0.9496,
+          "fees": 21.1592,
+          "funding": -30.7266
+        },
+        {
+          "priority": 12,
+          "trades": 56,
+          "net": -188.7664,
+          "drawdown": 4.8068,
+          "worst_day": 0.7396,
+          "halt": null,
+          "pf": 0.5477,
+          "fees": 25.6795,
+          "funding": -33.0442
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 1,
+        "worst_net": -223.1971,
+        "median_net": -158.0972,
+        "best_net": -55.0151,
+        "max_drawdown": 5.0713,
+        "min_trades": 50,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 50,
+          "net": -223.1971,
+          "drawdown": 5.0713,
+          "worst_day": 0.7347,
+          "halt": "2023-11-21 20:00:00+00:00",
+          "pf": 0.4268,
+          "fees": 19.8823,
+          "funding": -20.1405
+        },
+        {
+          "priority": 3,
+          "trades": 50,
+          "net": -141.8416,
+          "drawdown": 3.9778,
+          "worst_day": 0.5252,
+          "halt": null,
+          "pf": 0.6173,
+          "fees": 18.0915,
+          "funding": -24.1492
+        },
+        {
+          "priority": 6,
+          "trades": 54,
+          "net": -158.0972,
+          "drawdown": 4.4659,
+          "worst_day": 0.5605,
+          "halt": null,
+          "pf": 0.6068,
+          "fees": 20.1306,
+          "funding": -34.8606
+        },
+        {
+          "priority": 9,
+          "trades": 53,
+          "net": -55.0151,
+          "drawdown": 4.7479,
+          "worst_day": 0.5941,
+          "halt": null,
+          "pf": 0.8446,
+          "fees": 22.0525,
+          "funding": -34.3324
+        },
+        {
+          "priority": 12,
+          "trades": 60,
+          "net": -199.0799,
+          "drawdown": 4.6495,
+          "worst_day": 0.7347,
+          "halt": null,
+          "pf": 0.5418,
+          "fees": 26.7556,
+          "funding": -28.8577
+        }
+      ]
+    }
+  },
+  "agreement": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 1,
+        "worst_net": -239.7288,
+        "median_net": -177.9942,
+        "best_net": -154.4352,
+        "max_drawdown": 5.2224,
+        "min_trades": 38,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 45,
+          "net": -178.0064,
+          "drawdown": 4.9199,
+          "worst_day": 0.7358,
+          "halt": null,
+          "pf": 0.498,
+          "fees": 15.9695,
+          "funding": -36.6438
+        },
+        {
+          "priority": 3,
+          "trades": 45,
+          "net": -177.9942,
+          "drawdown": 4.9197,
+          "worst_day": 0.7358,
+          "halt": null,
+          "pf": 0.498,
+          "fees": 16.0528,
+          "funding": -36.563
+        },
+        {
+          "priority": 6,
+          "trades": 43,
+          "net": -158.8965,
+          "drawdown": 4.5417,
+          "worst_day": 0.743,
+          "halt": null,
+          "pf": 0.5269,
+          "fees": 14.9738,
+          "funding": -38.0591
+        },
+        {
+          "priority": 9,
+          "trades": 42,
+          "net": -154.4352,
+          "drawdown": 4.4633,
+          "worst_day": 0.6638,
+          "halt": null,
+          "pf": 0.5279,
+          "fees": 14.6913,
+          "funding": -35.682
+        },
+        {
+          "priority": 12,
+          "trades": 38,
+          "net": -239.7288,
+          "drawdown": 5.2224,
+          "worst_day": 0.5831,
+          "halt": "2023-11-14 16:00:00+00:00",
+          "pf": 0.2863,
+          "fees": 13.654,
+          "funding": -31.9807
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 1,
+        "worst_net": -241.7409,
+        "median_net": -185.0687,
+        "best_net": -160.1572,
+        "max_drawdown": 5.2355,
+        "min_trades": 38,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 45,
+          "net": -185.0687,
+          "drawdown": 4.7497,
+          "worst_day": 0.6778,
+          "halt": null,
+          "pf": 0.4755,
+          "fees": 16.3898,
+          "funding": -35.6435
+        },
+        {
+          "priority": 3,
+          "trades": 45,
+          "net": -185.0711,
+          "drawdown": 4.7498,
+          "worst_day": 0.6778,
+          "halt": null,
+          "pf": 0.4755,
+          "fees": 16.5336,
+          "funding": -35.6435
+        },
+        {
+          "priority": 6,
+          "trades": 43,
+          "net": -166.155,
+          "drawdown": 4.3729,
+          "worst_day": 0.6754,
+          "halt": null,
+          "pf": 0.5027,
+          "fees": 15.3985,
+          "funding": -37.1987
+        },
+        {
+          "priority": 9,
+          "trades": 42,
+          "net": -160.1572,
+          "drawdown": 4.4661,
+          "worst_day": 0.6977,
+          "halt": null,
+          "pf": 0.5087,
+          "fees": 15.183,
+          "funding": -36.1188
+        },
+        {
+          "priority": 12,
+          "trades": 38,
+          "net": -241.7409,
+          "drawdown": 5.2355,
+          "worst_day": 0.5618,
+          "halt": "2023-11-14 16:00:00+00:00",
+          "pf": 0.2767,
+          "fees": 14.2432,
+          "funding": -31.0369
+        }
+      ]
+    }
+  },
+  "btc_sma": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 2,
+        "halted": 0,
+        "worst_net": -131.321,
+        "median_net": -24.7545,
+        "best_net": 98.0695,
+        "max_drawdown": 3.8326,
+        "min_trades": 43,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 47,
+          "net": -50.6141,
+          "drawdown": 3.1758,
+          "worst_day": 0.6712,
+          "halt": null,
+          "pf": 0.8378,
+          "fees": 20.3593,
+          "funding": -24.5444
+        },
+        {
+          "priority": 3,
+          "trades": 51,
+          "net": 16.3434,
+          "drawdown": 3.8326,
+          "worst_day": 0.6187,
+          "halt": null,
+          "pf": 1.0525,
+          "fees": 19.9259,
+          "funding": -20.0194
+        },
+        {
+          "priority": 6,
+          "trades": 54,
+          "net": -24.7545,
+          "drawdown": 3.6887,
+          "worst_day": 0.678,
+          "halt": null,
+          "pf": 0.9315,
+          "fees": 22.4747,
+          "funding": -33.1743
+        },
+        {
+          "priority": 9,
+          "trades": 43,
+          "net": 98.0695,
+          "drawdown": 2.427,
+          "worst_day": 0.9857,
+          "halt": null,
+          "pf": 1.3638,
+          "fees": 18.2963,
+          "funding": -31.0166
+        },
+        {
+          "priority": 12,
+          "trades": 47,
+          "net": -131.321,
+          "drawdown": 3.5235,
+          "worst_day": 0.6757,
+          "halt": null,
+          "pf": 0.5957,
+          "fees": 20.9262,
+          "funding": -31.6552
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 3,
+        "halted": 0,
+        "worst_net": -107.7191,
+        "median_net": 16.4391,
+        "best_net": 102.9469,
+        "max_drawdown": 3.4448,
+        "min_trades": 43,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 47,
+          "net": -29.7347,
+          "drawdown": 2.9117,
+          "worst_day": 0.5836,
+          "halt": null,
+          "pf": 0.9052,
+          "fees": 20.5436,
+          "funding": -23.6106
+        },
+        {
+          "priority": 3,
+          "trades": 52,
+          "net": 32.5923,
+          "drawdown": 3.4448,
+          "worst_day": 0.5555,
+          "halt": null,
+          "pf": 1.1052,
+          "fees": 20.9427,
+          "funding": -18.8374
+        },
+        {
+          "priority": 6,
+          "trades": 55,
+          "net": 16.4391,
+          "drawdown": 3.2539,
+          "worst_day": 0.5652,
+          "halt": null,
+          "pf": 1.0459,
+          "fees": 23.8748,
+          "funding": -31.8863
+        },
+        {
+          "priority": 9,
+          "trades": 43,
+          "net": 102.9469,
+          "drawdown": 2.5873,
+          "worst_day": 1.0273,
+          "halt": null,
+          "pf": 1.3898,
+          "fees": 18.8287,
+          "funding": -34.4055
+        },
+        {
+          "priority": 12,
+          "trades": 47,
+          "net": -107.7191,
+          "drawdown": 3.0808,
+          "worst_day": 0.5869,
+          "halt": null,
+          "pf": 0.6576,
+          "fees": 21.7016,
+          "funding": -29.2873
+        }
+      ]
+    }
+  },
+  "breadth": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 0,
+        "worst_net": -182.9483,
+        "median_net": -71.0787,
+        "best_net": -14.095,
+        "max_drawdown": 4.9878,
+        "min_trades": 39,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 41,
+          "net": -127.462,
+          "drawdown": 3.1607,
+          "worst_day": 0.6778,
+          "halt": null,
+          "pf": 0.5715,
+          "fees": 17.1616,
+          "funding": -30.7791
+        },
+        {
+          "priority": 3,
+          "trades": 42,
+          "net": -51.9508,
+          "drawdown": 4.9878,
+          "worst_day": 0.5547,
+          "halt": null,
+          "pf": 0.8208,
+          "fees": 14.5489,
+          "funding": -21.6612
+        },
+        {
+          "priority": 6,
+          "trades": 49,
+          "net": -71.0787,
+          "drawdown": 4.7685,
+          "worst_day": 0.783,
+          "halt": null,
+          "pf": 0.8047,
+          "fees": 18.6297,
+          "funding": -36.1199
+        },
+        {
+          "priority": 9,
+          "trades": 39,
+          "net": -14.095,
+          "drawdown": 3.6309,
+          "worst_day": 0.7514,
+          "halt": null,
+          "pf": 0.9517,
+          "fees": 14.8447,
+          "funding": -40.1378
+        },
+        {
+          "priority": 12,
+          "trades": 47,
+          "net": -182.9483,
+          "drawdown": 4.5517,
+          "worst_day": 0.6738,
+          "halt": null,
+          "pf": 0.4893,
+          "fees": 20.6318,
+          "funding": -38.4123
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 0,
+        "halted": 0,
+        "worst_net": -176.8579,
+        "median_net": -66.4591,
+        "best_net": -2.2891,
+        "max_drawdown": 4.8114,
+        "min_trades": 39,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 41,
+          "net": -135.2878,
+          "drawdown": 3.3464,
+          "worst_day": 0.6216,
+          "halt": null,
+          "pf": 0.5482,
+          "fees": 16.9969,
+          "funding": -29.8351
+        },
+        {
+          "priority": 3,
+          "trades": 42,
+          "net": -66.4591,
+          "drawdown": 4.8114,
+          "worst_day": 0.5319,
+          "halt": null,
+          "pf": 0.7675,
+          "fees": 14.5749,
+          "funding": -22.0977
+        },
+        {
+          "priority": 6,
+          "trades": 49,
+          "net": -55.1394,
+          "drawdown": 4.4446,
+          "worst_day": 0.7841,
+          "halt": null,
+          "pf": 0.8442,
+          "fees": 19.8644,
+          "funding": -35.8661
+        },
+        {
+          "priority": 9,
+          "trades": 39,
+          "net": -2.2891,
+          "drawdown": 3.4786,
+          "worst_day": 0.8001,
+          "halt": null,
+          "pf": 0.992,
+          "fees": 15.7696,
+          "funding": -41.8194
+        },
+        {
+          "priority": 12,
+          "trades": 47,
+          "net": -176.8579,
+          "drawdown": 4.4453,
+          "worst_day": 0.5882,
+          "halt": null,
+          "pf": 0.4919,
+          "fees": 21.6543,
+          "funding": -37.2827
+        }
+      ]
+    }
+  },
+  "aligned": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 0,
+        "worst_net": -156.247,
+        "median_net": -65.5261,
+        "best_net": 33.6266,
+        "max_drawdown": 4.8834,
+        "min_trades": 35,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 37,
+          "net": -87.564,
+          "drawdown": 3.3577,
+          "worst_day": 0.675,
+          "halt": null,
+          "pf": 0.6716,
+          "fees": 15.8369,
+          "funding": -31.4656
+        },
+        {
+          "priority": 3,
+          "trades": 40,
+          "net": -37.9089,
+          "drawdown": 4.8834,
+          "worst_day": 0.6219,
+          "halt": null,
+          "pf": 0.8573,
+          "fees": 14.9278,
+          "funding": -24.7453
+        },
+        {
+          "priority": 6,
+          "trades": 45,
+          "net": -65.5261,
+          "drawdown": 4.4872,
+          "worst_day": 0.7854,
+          "halt": null,
+          "pf": 0.8025,
+          "fees": 18.2482,
+          "funding": -36.2517
+        },
+        {
+          "priority": 9,
+          "trades": 35,
+          "net": 33.6266,
+          "drawdown": 3.5069,
+          "worst_day": 0.9789,
+          "halt": null,
+          "pf": 1.1363,
+          "fees": 14.4603,
+          "funding": -39.1063
+        },
+        {
+          "priority": 12,
+          "trades": 38,
+          "net": -156.247,
+          "drawdown": 4.0213,
+          "worst_day": 0.6783,
+          "halt": null,
+          "pf": 0.4659,
+          "fees": 17.1704,
+          "funding": -40.8247
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 0,
+        "worst_net": -149.2143,
+        "median_net": -33.1754,
+        "best_net": 59.308,
+        "max_drawdown": 4.7059,
+        "min_trades": 35,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 37,
+          "net": -91.6547,
+          "drawdown": 3.4974,
+          "worst_day": 0.5846,
+          "halt": null,
+          "pf": 0.6562,
+          "fees": 16.1731,
+          "funding": -29.9808
+        },
+        {
+          "priority": 3,
+          "trades": 41,
+          "net": -33.1754,
+          "drawdown": 4.7059,
+          "worst_day": 0.5585,
+          "halt": null,
+          "pf": 0.8733,
+          "fees": 16.1646,
+          "funding": -23.4122
+        },
+        {
+          "priority": 6,
+          "trades": 46,
+          "net": -30.8006,
+          "drawdown": 4.2962,
+          "worst_day": 0.7852,
+          "halt": null,
+          "pf": 0.9055,
+          "fees": 19.8242,
+          "funding": -34.8112
+        },
+        {
+          "priority": 9,
+          "trades": 35,
+          "net": 59.308,
+          "drawdown": 3.4093,
+          "worst_day": 1.0193,
+          "halt": null,
+          "pf": 1.2472,
+          "fees": 15.5729,
+          "funding": -40.4287
+        },
+        {
+          "priority": 12,
+          "trades": 38,
+          "net": -149.2143,
+          "drawdown": 3.8934,
+          "worst_day": 0.5869,
+          "halt": null,
+          "pf": 0.4695,
+          "fees": 18.0999,
+          "funding": -38.3186
+        }
+      ]
+    }
+  },
+  "momentum": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 1,
+        "worst_net": -199.7274,
+        "median_net": -97.6658,
+        "best_net": 22.6945,
+        "max_drawdown": 5.078,
+        "min_trades": 28,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 38,
+          "net": -97.6658,
+          "drawdown": 3.5595,
+          "worst_day": 0.6761,
+          "halt": null,
+          "pf": 0.6471,
+          "fees": 16.5403,
+          "funding": -31.0377
+        },
+        {
+          "priority": 3,
+          "trades": 28,
+          "net": -199.7274,
+          "drawdown": 5.078,
+          "worst_day": 0.5531,
+          "halt": "2023-10-24 12:00:00+00:00",
+          "pf": 0.2188,
+          "fees": 11.4822,
+          "funding": -18.9165
+        },
+        {
+          "priority": 6,
+          "trades": 46,
+          "net": -77.9334,
+          "drawdown": 4.7305,
+          "worst_day": 0.7854,
+          "halt": null,
+          "pf": 0.7733,
+          "fees": 19.4466,
+          "funding": -38.158
+        },
+        {
+          "priority": 9,
+          "trades": 36,
+          "net": 22.6945,
+          "drawdown": 3.7222,
+          "worst_day": 0.9811,
+          "halt": null,
+          "pf": 1.0881,
+          "fees": 15.7264,
+          "funding": -39.5119
+        },
+        {
+          "priority": 12,
+          "trades": 39,
+          "net": -166.6859,
+          "drawdown": 4.233,
+          "worst_day": 0.6794,
+          "halt": null,
+          "pf": 0.4498,
+          "fees": 17.9183,
+          "funding": -40.9553
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 0,
+        "worst_net": -159.907,
+        "median_net": -43.3953,
+        "best_net": 48.8589,
+        "max_drawdown": 4.9045,
+        "min_trades": 36,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 38,
+          "net": -102.3975,
+          "drawdown": 3.6993,
+          "worst_day": 0.5855,
+          "halt": null,
+          "pf": 0.63,
+          "fees": 16.7209,
+          "funding": -29.5983
+        },
+        {
+          "priority": 3,
+          "trades": 42,
+          "net": -43.3953,
+          "drawdown": 4.9045,
+          "worst_day": 0.5587,
+          "halt": null,
+          "pf": 0.8404,
+          "fees": 17.3235,
+          "funding": -23.1088
+        },
+        {
+          "priority": 6,
+          "trades": 47,
+          "net": -43.134,
+          "drawdown": 4.5393,
+          "worst_day": 0.7852,
+          "halt": null,
+          "pf": 0.8724,
+          "fees": 20.9292,
+          "funding": -36.6099
+        },
+        {
+          "priority": 9,
+          "trades": 36,
+          "net": 48.8589,
+          "drawdown": 3.6127,
+          "worst_day": 1.0214,
+          "halt": null,
+          "pf": 1.1954,
+          "fees": 16.8515,
+          "funding": -40.914
+        },
+        {
+          "priority": 12,
+          "trades": 39,
+          "net": -159.907,
+          "drawdown": 4.1068,
+          "worst_day": 0.5869,
+          "halt": null,
+          "pf": 0.4522,
+          "fees": 18.7108,
+          "funding": -38.5203
+        }
+      ]
+    }
+  },
+  "bull_only": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 3,
+        "halted": 0,
+        "worst_net": -46.1494,
+        "median_net": 44.7425,
+        "best_net": 95.214,
+        "max_drawdown": 3.6733,
+        "min_trades": 23,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 25,
+          "net": -46.1494,
+          "drawdown": 3.6733,
+          "worst_day": 0.6905,
+          "halt": null,
+          "pf": 0.7401,
+          "fees": 10.942,
+          "funding": -38.7619
+        },
+        {
+          "priority": 3,
+          "trades": 27,
+          "net": 95.214,
+          "drawdown": 3.3478,
+          "worst_day": 0.843,
+          "halt": null,
+          "pf": 1.6272,
+          "fees": 9.9588,
+          "funding": -26.6628
+        },
+        {
+          "priority": 6,
+          "trades": 30,
+          "net": 44.7425,
+          "drawdown": 3.1948,
+          "worst_day": 0.78,
+          "halt": null,
+          "pf": 1.2235,
+          "fees": 12.3297,
+          "funding": -27.0554
+        },
+        {
+          "priority": 9,
+          "trades": 26,
+          "net": 93.4132,
+          "drawdown": 3.2982,
+          "worst_day": 0.9866,
+          "halt": null,
+          "pf": 1.5587,
+          "fees": 11.3712,
+          "funding": -36.281
+        },
+        {
+          "priority": 12,
+          "trades": 23,
+          "net": -44.1166,
+          "drawdown": 2.8509,
+          "worst_day": 0.6705,
+          "halt": null,
+          "pf": 0.7197,
+          "fees": 11.1305,
+          "funding": -39.1796
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 3,
+        "halted": 0,
+        "worst_net": -47.746,
+        "median_net": 75.8384,
+        "best_net": 118.235,
+        "max_drawdown": 3.6588,
+        "min_trades": 23,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 25,
+          "net": -43.7898,
+          "drawdown": 3.6588,
+          "worst_day": 0.6814,
+          "halt": null,
+          "pf": 0.7533,
+          "fees": 11.0252,
+          "funding": -37.2827
+        },
+        {
+          "priority": 3,
+          "trades": 28,
+          "net": 105.1266,
+          "drawdown": 3.4432,
+          "worst_day": 0.9142,
+          "halt": null,
+          "pf": 1.6899,
+          "fees": 10.6952,
+          "funding": -27.1974
+        },
+        {
+          "priority": 6,
+          "trades": 31,
+          "net": 75.8384,
+          "drawdown": 3.2485,
+          "worst_day": 0.8359,
+          "halt": null,
+          "pf": 1.3832,
+          "fees": 13.2541,
+          "funding": -26.6579
+        },
+        {
+          "priority": 9,
+          "trades": 26,
+          "net": 118.235,
+          "drawdown": 3.2455,
+          "worst_day": 1.0242,
+          "halt": null,
+          "pf": 1.7076,
+          "fees": 11.7862,
+          "funding": -37.335
+        },
+        {
+          "priority": 12,
+          "trades": 23,
+          "net": -47.746,
+          "drawdown": 2.9078,
+          "worst_day": 0.6438,
+          "halt": null,
+          "pf": 0.6963,
+          "fees": 10.9697,
+          "funding": -37.4341
+        }
+      ]
+    }
+  },
+  "quiet": {
+    "1": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 0,
+        "worst_net": -72.1182,
+        "median_net": -30.3249,
+        "best_net": 31.6016,
+        "max_drawdown": 3.8414,
+        "min_trades": 41,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 46,
+          "net": -72.1182,
+          "drawdown": 3.8414,
+          "worst_day": 0.7759,
+          "halt": null,
+          "pf": 0.7664,
+          "fees": 19.8334,
+          "funding": -30.2756
+        },
+        {
+          "priority": 3,
+          "trades": 44,
+          "net": 31.6016,
+          "drawdown": 2.5851,
+          "worst_day": 0.6573,
+          "halt": null,
+          "pf": 1.1201,
+          "fees": 17.202,
+          "funding": -29.7171
+        },
+        {
+          "priority": 6,
+          "trades": 42,
+          "net": -17.2007,
+          "drawdown": 3.0315,
+          "worst_day": 0.6784,
+          "halt": null,
+          "pf": 0.937,
+          "fees": 16.8,
+          "funding": -23.1432
+        },
+        {
+          "priority": 9,
+          "trades": 41,
+          "net": -35.6207,
+          "drawdown": 3.1642,
+          "worst_day": 0.8458,
+          "halt": null,
+          "pf": 0.8633,
+          "fees": 16.3815,
+          "funding": -28.2141
+        },
+        {
+          "priority": 12,
+          "trades": 45,
+          "net": -30.3249,
+          "drawdown": 3.0082,
+          "worst_day": 0.7781,
+          "halt": null,
+          "pf": 0.8947,
+          "fees": 20.3609,
+          "funding": -29.597
+        }
+      ]
+    },
+    "2": {
+      "summary": {
+        "trials": 5,
+        "profitable": 1,
+        "halted": 0,
+        "worst_net": -60.7355,
+        "median_net": -50.4921,
+        "best_net": 11.5488,
+        "max_drawdown": 3.8005,
+        "min_trades": 41,
+        "consistent": false
+      },
+      "runs": [
+        {
+          "priority": 0,
+          "trades": 46,
+          "net": -60.7355,
+          "drawdown": 3.8005,
+          "worst_day": 0.7223,
+          "halt": null,
+          "pf": 0.8038,
+          "fees": 20.2724,
+          "funding": -30.4674
+        },
+        {
+          "priority": 3,
+          "trades": 41,
+          "net": 11.5488,
+          "drawdown": 2.7906,
+          "worst_day": 0.5027,
+          "halt": null,
+          "pf": 1.0467,
+          "fees": 15.2781,
+          "funding": -30.8435
+        },
+        {
+          "priority": 6,
+          "trades": 41,
+          "net": -55.9876,
+          "drawdown": 3.2461,
+          "worst_day": 0.5647,
+          "halt": null,
+          "pf": 0.7979,
+          "fees": 15.8835,
+          "funding": -23.7824
+        },
+        {
+          "priority": 9,
+          "trades": 41,
+          "net": -50.4921,
+          "drawdown": 3.2967,
+          "worst_day": 0.7798,
+          "halt": null,
+          "pf": 0.8064,
+          "fees": 16.3625,
+          "funding": -28.2335
+        },
+        {
+          "priority": 12,
+          "trades": 45,
+          "net": -23.026,
+          "drawdown": 3.0591,
+          "worst_day": 0.7253,
+          "halt": null,
+          "pf": 0.9204,
+          "fees": 20.8165,
+          "funding": -29.7417
+        }
+      ]
+    }
+  }
+}
