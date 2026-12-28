@@ -123,12 +123,12 @@ def series(root, hourly, symbol, panel):
     return quote
 
 
-def replay(frames, lag, stress):
+def replay(frames, lag, stress, *, signal_fn=signals):
     limits = json.loads((HERE/"demo_filters.json").read_text())["symbols"]
     limits.update(json.loads((HERE/"neutral_filters.json").read_text())["symbols"])
     ordered = sorted(frames)
     lot = {s:rules(limits[s]) for s in ordered}
-    series_by_symbol = {s:signals(d) for s,d in frames.items()}
+    series_by_symbol = {s:signal_fn(d) for s,d in frames.items()}
     books = {s:[d[k].to_numpy() for k in ("open","low","high","funding","atr")] for s,d in frames.items()}
     times = frames[ordered[0]].index
     results = {}
