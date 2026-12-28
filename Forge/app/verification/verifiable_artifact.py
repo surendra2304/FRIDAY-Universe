@@ -40,7 +40,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey", "refreshtoken", "mysecret", "topsecret", "secretvalue", "refreshtokenvalue")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "mnemonic", "mnemonics", "pin", "seedphrase", "otp", "recoveryphrase", "seed", "passphrase", "passcode", "keyvalue", "keydata", "pwdvalue", "seedvalue")
 
 
 def _screen_shaped(value: str) -> bool:
