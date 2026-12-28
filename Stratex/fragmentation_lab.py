@@ -21,18 +21,27 @@ def signals(d):
         or str(d.index.tz) != "UTC"
         or not d.index.equals(pd.date_range(d.index[0].floor("h"), periods=len(d), freq="h"))
         or not np.isfinite(d[cols]).all().all()
-        or (d[cols[:4]] <= 0).any().any()
+        or (d[cols[:2]] <= 0).any().any()
+        or (d["count"] < 0).any()
+        or (d.quote_volume < 0).any()
+        or ((d["count"] == 0) != (d.quote_volume == 0)).any()
         or (d["count"] % 1 != 0).any()
         or not d.taker_buy_quote_volume.between(0, d.quote_volume).all()
     ):
         raise ValueError("invalid hourly activity panel")
+
+    idle = d["count"] == 0
+    if idle.any():
+        fields = ["open", "close", "high", "low"]
+        if not set(fields).issubset(d) or (d.loc[idle, fields].nunique(axis=1, dropna=False) != 1).any():
+            raise ValueError("zero volume with price movement")
 
     def surprise(x):
         past = x.groupby(d.index.hour).transform(lambda h: h.shift().rolling(14).median())
         return x / past
 
     size = surprise(d.quote_volume / d["count"])
-    activity = surprise(d["count"])
+    activity = surprise(d["count"].mask(idle))
     imbalance = 2 * d.taker_buy_quote_volume / d.quote_volume - 1
     # An average size shock is a proxy. Public bars cannot identify traders.
     pressure = imbalance.where(imbalance.abs() >= 0.15, 0.0)
