@@ -1049,3 +1049,27 @@ def test_premium_overnight_still_charges_boundary_settlement():
     guard = DailyRisk()
     episode(p,p,p,np.array([0., 2., 0.]),1.,10.,True,guard=guard,offset=23)
     assert guard.worst == pytest.approx(400/4999.6)
+
+
+def test_trade_size_baseline_is_lagged_and_hour_specific():
+    import pandas as pd
+    from fragmentation_lab import signals
+    grid = pd.date_range("2023-01-01", periods=24*16, freq="h", tz="UTC")
+    frame = pd.DataFrame(dict(count=800, quote_volume=80000., taker_buy_quote_volume=40000.,
+                              open=100., close=100.), index=grid)
+    frame.loc[grid.hour == 0] = [100, 10000., 5000., 100., 100.]
+    i = 14*24
+    frame.iloc[i] = [400, 16000., 12000., 100., 101.]
+    frame.iloc[i+1] = [800, 200000., 30000., 100., 99.]
+    scores = signals(frame)
+    assert scores["split_follow"][i] > 0
+    assert scores["split_fade"][i] < 0
+    assert scores["large_follow"][i+1] < 0
+    assert scores["large_fade"][i+1] > 0
+    for key, values in signals(frame.iloc[:i+1]).items():
+        assert (values == scores[key][:i+1]).all()
+        assert not values[:i].any()
+    for bad in (frame.drop(grid[3]), frame.assign(count=0), frame.assign(taker_buy_quote_volume=-1),
+                frame.assign(taker_buy_quote_volume=999999.), frame.assign(quote_volume=float("inf"))):
+        with pytest.raises(ValueError):
+            signals(bad)
