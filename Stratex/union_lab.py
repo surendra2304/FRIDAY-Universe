@@ -69,7 +69,7 @@ def data(root, s, early):
     return load_data(root, s, manifest=path)
 
 
-def prepare(root, early, additional=None):
+def prepare(root, early, additional=None, *, override=None):
     table = {}
     for file in ("demo_filters", "neutral_filters", "union_filters"):
         table.update(json.loads((HERE/(file+".json")).read_text())["symbols"])
@@ -81,11 +81,11 @@ def prepare(root, early, additional=None):
     bars, signals, limits = {}, {}, {}
     grid = None
     for symbol in symbols:
-        d = additional[symbol] if additional and symbol in additional else data(root, symbol, early)
+        d = override[symbol] if override is not None else additional[symbol] if additional and symbol in additional else data(root, symbol, early)
         times = pd.DatetimeIndex(d.timestamp)
         if grid is None:
             grid = times
-        if not grid.equals(times) or len(d)%6 or times[0].hour:
+        if not grid.equals(times) or times[0].hour or not times.equals(pd.date_range(times[0], times[-1], freq="4h")):
             raise ValueError("missing or misaligned market")
         daily = d.set_index('timestamp').resample("1D").agg(
             dict(open="first", high="max", low="min", close="last"))
