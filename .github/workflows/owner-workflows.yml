@@ -34,6 +34,7 @@ on:
       - '.github/workflows/deploy-monorepo.yml'
       - '.github/workflows/owner-workflows.yml'
       - 'Stratex/**'
+      - 'bridge/**'
   push:
     branches: [main, 'arena/TASK-WF-004-*']
     paths:
@@ -67,6 +68,7 @@ on:
       - '.github/workflows/deploy-monorepo.yml'
       - '.github/workflows/owner-workflows.yml'
       - 'Stratex/**'
+      - 'bridge/**'
 
 permissions:
   contents: read
@@ -94,6 +96,7 @@ jobs:
       intelx: ${{ steps.filter.outputs.intelx || steps.force-full.outputs.intelx }}
       stratex: ${{ steps.filter.outputs.stratex || steps.force-full.outputs.stratex }}
       vyralx: ${{ steps.filter.outputs.vyralx || steps.force-full.outputs.vyralx }}
+      bridge: ${{ steps.filter.outputs.bridge || steps.force-full.outputs.bridge }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -140,6 +143,7 @@ jobs:
               - 'IntelX/**'
               - 'Stratex/**'
               - 'VyralX/**'
+              - 'bridge/**'
             friday:
               - 'FRIDAY/**'
             forge:
@@ -156,6 +160,8 @@ jobs:
               - 'Stratex/**'
             vyralx:
               - 'VyralX/**'
+            bridge:
+              - 'bridge/**'
       # TASK-REL-120: full suite on merge to main. The dorny filter
       # only runs on pull_request; every other event forces all
       # outputs true so no contracts step is skipped. The `||`
@@ -167,7 +173,7 @@ jobs:
         id: force-full
         if: github.event_name != 'pull_request'
         run: |
-          for output in shared any_code friday forge memora inference futuris intelx stratex vyralx; do
+          for output in shared any_code friday forge memora inference futuris intelx stratex vyralx bridge; do
             echo "$output=true" >> "$GITHUB_OUTPUT"
           done
       - name: Report job duration
@@ -211,6 +217,14 @@ jobs:
           pydantic-settings 'sqlalchemy[asyncio]' rich python-dotenv psutil beautifulsoup4
           google-genai 'livekit-agents>=1,<2' mcp icalendar recurring-ical-events
           pillow pyperclip openai numpy PyYAML google-api-python-client anthropic aiosqlite
+      - name: Exercise persistent Bridge transport contracts (synthetic only)
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.bridge == 'true'
+        env:
+          PYTHONPATH: bridge
+        run: |
+          python -m pytest -q \
+            bridge/test_native_bridge.py \
+            bridge/test_persistent_gate.py
       - name: Exercise four workflow and authority contracts (no external calls)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.friday == 'true'
         run: |

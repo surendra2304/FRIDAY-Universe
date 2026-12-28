@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 import anyio
 import httpx
+from github_adapter import BridgeGitHubAdapter, complete_response, result_metadata
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse, Response
@@ -30,6 +31,8 @@ from starlette.routing import Route, Mount
 WORKSPACE_DIR = Path("/opt/friday_universe").resolve()
 GITHUB_TOKEN = os.getenv("FRIDAY_GITHUB_TOKEN", "")  # Fail closed; inject via OCI Vault-backed service environment.
 GITHUB_REPO = "surendra2304/FRIDAY-Universe"
+# One credential-scope gate for both native and extra GitHub wrappers.
+GITHUB_ADAPTER = BridgeGitHubAdapter.from_environment(GITHUB_TOKEN)
 SERVER_1_IP = "10.0.0.121"
 SSH_KEY = "/home/ubuntu/.ssh/id_rsa"
 PUBLIC_INGRESS = "https://friday-universe.duckdns.org"
@@ -134,20 +137,15 @@ def _run_ssh(server_num: int, command: str, timeout: int = 20) -> str:
         return _run_cmd(ssh_cmd, timeout=timeout)
 
 def _github_api(method: str, endpoint: str, data: Optional[Dict[str, Any]] = None) -> Any:
-    url = f"https://api.github.com{endpoint}"
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "FRIDAY-Cloud-Bridge"
-    }
-    with httpx.Client(timeout=25.0) as client:
-        resp = client.request(method, url, headers=headers, json=data)
-        if resp.status_code >= 400:
-            return {"error": f"GitHub API {resp.status_code}: {resp.text}"}
-        try:
-            return resp.json()
-        except Exception:
-            return resp.text
+    outcome = GITHUB_ADAPTER.request(method, endpoint, data)
+    response = complete_response(outcome)
+    if response is None:
+        return {"error": outcome.reason, **result_metadata(outcome)}
+    try:
+        return GITHUB_ADAPTER.sanitize_value(response.raw_json())
+    except (ValueError, TypeError):
+        clean=GITHUB_ADAPTER.sanitize_text(response.text)
+        return ("[redacted; not exact source]\n" + clean) if clean!=response.text else clean
 
 # ==============================================================================
 # 1. WORKSPACE OPERATIONS
@@ -306,13 +304,8 @@ def _git_commit_impl(message: str) -> str:
     return f"Add: {add_out}\nCommit:\n{commit_out}"
 
 def _git_push_impl(branch_name: str = "") -> str:
-    """Push local branch to GitHub origin using authenticated token."""
-    if not branch_name:
-        branch_name = _run_cmd(["git", "branch", "--show-current"])
-    
-    # Authenticated push URL
-    auth_url = f"https://surendra2304:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git"
-    return _run_cmd(["git", "push", auth_url, branch_name])
+    """The legacy token-bearing subprocess bypass is retired."""
+    return "HTTP 503\n" + json.dumps({"source": "bridge", "reason": "legacy_git_push_not_fenced", "detail": "Use the approved Git Data API workflow; direct CLI push needs separately reviewed shared egress."})
 
 def _github_create_pr_impl(title: str, body: str, head_branch: str, base_branch: str = "main") -> Dict[str, Any]:
     """Create a new Pull Request on surendra2304/FRIDAY-Universe for QA review."""
@@ -331,16 +324,13 @@ def _github_list_prs_impl(state: str = "open") -> Any:
     return _github_api("GET", endpoint)
 
 def _github_get_pr_diff_impl(pr_number: int) -> str:
-    """Get raw diff of a pull request for review."""
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/pulls/{pr_number}"
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github.v3.diff",
-        "User-Agent": "FRIDAY-Cloud-Bridge"
-    }
-    with httpx.Client(timeout=25.0) as client:
-        resp = client.get(url, headers=headers)
-        return resp.text if resp.status_code == 200 else f"Error: {resp.status_code} - {resp.text}"
+    """Get a bounded raw diff through the same persistent credential gate."""
+    outcome = GITHUB_ADAPTER.request("GET", f"/repos/{GITHUB_REPO}/pulls/{pr_number}", accept="application/vnd.github.v3.diff")
+    response = complete_response(outcome)
+    if response is None:
+        return "HTTP " + str(outcome.status) + "\n" + json.dumps(result_metadata(outcome))
+    clean=GITHUB_ADAPTER.sanitize_text(response.text)
+    return ("[redacted; not exact diff]\n" + clean) if clean!=response.text else clean
 
 def _github_comment_pr_impl(pr_number: int, comment: str) -> Any:
     """Add a review comment or approval note to a pull request."""
@@ -602,7 +592,7 @@ def _bridge_info_impl() -> Dict[str, Any]:
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from extra_tools import register_extra_tools
-    register_extra_tools(mcp, GITHUB_TOKEN)
+    register_extra_tools(mcp, GITHUB_ADAPTER)
 except Exception as _extra_err:
     print(f"[bridge] extra tools not loaded: {_extra_err}", file=sys.stderr)
 
