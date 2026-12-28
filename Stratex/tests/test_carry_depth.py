@@ -102,3 +102,78 @@ def test_no_aggregate_for_missing_market_or_delayed_quotes():
     assert result["status"] == "INCOMPLETE"
     assert "skew" in result["results"]["LTCUSDT"]["unavailable"]
     assert result["mean_usdt_per_10000"] is None
+
+
+def test_demo_carry_roundtrip_prices_all_four_legs():
+    from demo_pair_watch import roundtrip
+    a = dict(spot=snapshot(), futures=snapshot())
+    b = copy.deepcopy(a)
+    for v in b.values():
+        v.update(received_ms=20000, started_ms=19500, server_ms=19000)
+        v['book']['T'] = 19950
+    row = roundtrip("BTCUSDT", a, b, [], 2.)
+    assert row["gross"] == pytest.approx(-8.)
+    assert row["funding"] == 0.
+    assert row["fees"] == pytest.approx(.6)
+    assert row["stress_net"] == pytest.approx(-9.32)
+    assert row["orders"] == 0
+
+
+def test_demo_carry_rejects_skipped_and_mismatched_receipts():
+    from carry_forward import INTERVAL
+    from demo_pair_watch import roundtrip
+    a = dict(spot=snapshot(), futures=snapshot())
+    b = copy.deepcopy(a)
+    for v in b.values():
+        for key in ('received_ms', 'started_ms', 'server_ms'):
+            v[key] += INTERVAL
+        v['book']['T'] += INTERVAL
+    payment = dict(fundingTime=INTERVAL, symbol='BTCUSDT', fundingRate=.0001, markPrice=100.)
+    valid = roundtrip("BTCUSDT", a, b, [payment], 2.)
+    assert valid["funding"] == pytest.approx(.02)
+    for bad in [[], [payment, payment], [dict(payment,symbol='XRPUSDT')],
+                [dict(payment,markPrice='nan')], [dict(payment,fundingTime=INTERVAL+1000)]]:
+        with pytest.raises(ValueError):
+            roundtrip("BTCUSDT", a, b, bad, 2.)
+
+
+def test_demo_replay_validates_saved_data_without_network(tmp_path, monkeypatch):
+    import json
+    import demo_pair_watch as watch
+
+    def offline(*args, **kwargs):
+        pytest.fail("unexpected network request")
+
+    monkeypatch.setattr(watch, "public", offline)
+    lot = dict(filterType="LOT_SIZE", minQty="1", maxQty="100", stepSize="1")
+    sizes = dict(LOT_SIZE=lot, MARKET_LOT_SIZE=dict(lot, filterType="MARKET_LOT_SIZE"))
+    limits = dict(spot=dict(sizes, NOTIONAL=dict(minNotional="1", maxNotional="2000")),
+                  futures=dict(sizes, MIN_NOTIONAL=dict(filterType="MIN_NOTIONAL", notional="5")))
+    monkeypatch.setattr(watch, "limits", lambda: dict.fromkeys(watch.SYMBOLS, limits))
+    pair = dict(spot=snapshot(), futures=snapshot())
+    for book in pair.values():
+        book["book"]["bids"] = [["100.9", "5"], ["100.8", "30"]]
+        book["book"]["asks"] = [["101", "5"], ["101.1", "30"]]
+    monkeypatch.setattr(watch, "capture", lambda symbol: pair)
+    source = tmp_path / "source"
+    source.write_text(json.dumps(watch.begin()))
+    for quote in pair.values():
+        quote.update(received_ms=20000, started_ms=19500, server_ms=19000)
+        quote["book"]["T"] = 19950
+    mark = watch.observe(source)
+    target = tmp_path / "result"
+    target.write_text(json.dumps(mark))
+    verified = watch.replay(source, target)
+    assert verified["BTCUSDT"]["quantity"] == 12
+    assert verified["BTCUSDT"]["gross"] == pytest.approx(-5.2)
+    for key in ("net", "fees", "stress_net", "quantity", "orders"):
+        bad = copy.deepcopy(mark)
+        bad["marks"]["BTCUSDT"]["result"][key] += 1
+        target.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            watch.replay(source, target)
+    for bad in (dict(mark, source_sha256="wrong"), dict(mark, mode="other"),
+                dict(mark, marks={"BTCUSDT": mark["marks"]["BTCUSDT"]})):
+        target.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            watch.replay(source, target)
