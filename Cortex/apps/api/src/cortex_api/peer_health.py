@@ -1,25 +1,33 @@
-"""Bounded peer health probes for Cortex readiness.
-
-Peers are optional dependencies: a failed or slow peer is reported DOWN
-with evidence, never as a fabricated UNKNOWN, and probes run in parallel
-under a hard overall deadline so /ready cannot hang on a peer.
-"""
+"""Bounded peer health probes for Cortex readiness."""
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 from typing import Awaitable, Callable
 
 import httpx
 
+
+def _bounded_env(name: str, default: float, low: float, high: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(value):
+        return default
+    return min(high, max(low, value))
+
+
 PEER_HEALTH_URLS: dict[str, str] = {
-    "sentinel": os.getenv("CORTEX_SENTINEL_HEALTH_URL", "http://127.0.0.1:8010/health"),
-    "intelx": os.getenv("CORTEX_INTELX_HEALTH_URL", "http://127.0.0.1:8005/health"),
-    "futuris": os.getenv("CORTEX_FUTURIS_HEALTH_URL", "http://127.0.0.1:8004/health"),
+    "sentinel": os.getenv("CORTEX_SENTINEL_HEALTH_URL", "http://127.0.0.1:8008/health"),
+    "intelx": os.getenv("CORTEX_INTELX_HEALTH_URL", "https://friday-universe.duckdns.org/intelx/health"),
+    "futuris": os.getenv("CORTEX_FUTURIS_HEALTH_URL", "https://friday-universe.duckdns.org/futuris/health"),
+    "ai_universe": os.getenv("CORTEX_AI_UNIVERSE_HEALTH_URL", ""),
 }
 
-PER_PEER_TIMEOUT_SECONDS = float(os.getenv("CORTEX_PEER_PROBE_TIMEOUT_SECONDS", "1.0"))
-OVERALL_TIMEOUT_SECONDS = float(os.getenv("CORTEX_PEER_PROBE_OVERALL_SECONDS", "2.0"))
+PER_PEER_TIMEOUT_SECONDS = _bounded_env("CORTEX_PEER_PROBE_TIMEOUT_SECONDS", 1.0, 0.1, 5.0)
+OVERALL_TIMEOUT_SECONDS = _bounded_env("CORTEX_PEER_PROBE_OVERALL_SECONDS", 2.0, 0.2, 10.0)
 
 Fetch = Callable[[str], Awaitable[int]]
 
@@ -31,25 +39,33 @@ async def _fetch_status(url: str) -> int:
 
 
 async def probe_peer(name: str, url: str, fetch: Fetch = _fetch_status) -> str:
+    if not url:
+        return "UNKNOWN: no live readiness probe configured"
     try:
         status = await asyncio.wait_for(fetch(url), timeout=PER_PEER_TIMEOUT_SECONDS)
+        ok = status == 200
     except asyncio.TimeoutError:
         return f"DOWN: {name} health probe timed out"
-    except Exception as exc:  # peer errors are evidence, not readiness failures
+    except Exception as exc:
         return f"DOWN: {name} health probe failed ({type(exc).__name__})"
-    return "UP" if status == 200 else f"DOWN: {name} health HTTP {status}"
+    return "UP" if ok else f"DOWN: {name} health HTTP {status}"
 
 
-async def probe_peers(
-    urls: dict[str, str] | None = None, fetch: Fetch = _fetch_status
-) -> dict[str, str]:
+async def probe_peers(urls: dict[str, str] | None = None, fetch: Fetch = _fetch_status) -> dict[str, str]:
     targets = PEER_HEALTH_URLS if urls is None else urls
+    if not isinstance(targets, dict):
+        return {}
     names = list(targets)
-    try:
-        results = await asyncio.wait_for(
-            asyncio.gather(*(probe_peer(name, targets[name], fetch) for name in names)),
-            timeout=OVERALL_TIMEOUT_SECONDS,
-        )
-    except asyncio.TimeoutError:
-        return {name: f"DOWN: {name} health probe timed out" for name in names}
-    return dict(zip(names, results))
+    tasks = {name: asyncio.ensure_future(probe_peer(name, targets[name], fetch)) for name in names}
+    done, pending = await asyncio.wait(set(tasks.values()), timeout=OVERALL_TIMEOUT_SECONDS)
+    out: dict[str, str] = {}
+    for name, task in tasks.items():
+        if task in done:
+            try:
+                out[name] = task.result()
+            except Exception as exc:
+                out[name] = f"DOWN: {name} health probe failed ({type(exc).__name__})"
+        else:
+            task.cancel()
+            out[name] = f"DOWN: {name} health probe timed out"
+    return out
