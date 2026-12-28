@@ -6,6 +6,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
+from intelx.core.confidence import get_confidence_label
 from intelx.core.owner_briefing import (
     assess_stored_briefing,
     render_change_conditions,
@@ -245,8 +246,47 @@ def render_report_markdown(
             ))
     grounded_findings = render_grounded
     unverified_findings = render_unverified
-    if not grounded_findings:
+    # A report-level label supplied before rendering may reflect findings we
+    # just demoted. Cap it to the strongest *retained* canonical label, never
+    # increase the caller's label, and never invent a confidence for unknowns.
+    confidence_order = {"Very low": 0, "Low": 1, "Moderate": 2, "High": 3}
+
+    def known_confidence_label(value):
+        return value if isinstance(value, str) and value in confidence_order else None
+
+    def retained_finding_confidence(finding):
+        supplied = known_confidence_label(finding.get("confidence_label"))
+        if supplied is None:
+            return None
+        claim_labels = []
+        ids = finding.get("claim_ids") or finding.get("claim_ids_json") or []
+        for cid in ids:
+            claim = claims_map.get(str(cid))
+            status = _get_val(claim, "status")
+            origin = _get_val(claim, "origin")
+            status = getattr(status, "value", status)
+            origin = getattr(origin, "value", origin)
+            score = _get_val(claim, "confidence")
+            if (status in ("ACTIVE", "VERIFIED") and origin == "EXTRACTED"
+                    and type(score) in (int, float) and 0 <= score <= 1):
+                claim_labels.append(get_confidence_label(score))
+        if not claim_labels:
+            return None
+        strongest_claim = max(claim_labels, key=confidence_order.__getitem__)
+        return min(supplied, strongest_claim, key=confidence_order.__getitem__)
+
+    retained_labels = [
+        label for finding in grounded_findings
+        if (label := retained_finding_confidence(finding)) is not None
+    ]
+    supplied_label = known_confidence_label(overall_confidence_label)
+    if not retained_labels or supplied_label is None:
         overall_confidence_label = "Unverified"
+    else:
+        strongest_retained = max(retained_labels, key=confidence_order.__getitem__)
+        overall_confidence_label = min(
+            supplied_label, strongest_retained, key=confidence_order.__getitem__
+        )
 
     # Detect repeated assertions that are not independent corroboration.
     repeated_nonindependent = 0
@@ -357,7 +397,7 @@ def render_report_markdown(
     if grounded_findings:
         for f in grounded_findings:
             stmt = _clean_prose(f.get("statement") or f.get("conclusion") or "")
-            conf_label = f.get("confidence_label") or "Unverified"
+            conf_label = retained_finding_confidence(f) or "Unverified"
             claim_ids = f.get("claim_ids") or f.get("claim_ids_json") or []
             citation_tokens = []
             historical_dates = []
