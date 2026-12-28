@@ -1,0 +1,194 @@
+{
+  "resilient": {
+    "base": {
+      "trades": 25,
+      "net": 89.1564,
+      "pf": 2.7791,
+      "drawdown": 2.4737,
+      "max_trade_range_pct": 2.535,
+      "halted": false,
+      "cost": 12.4925,
+      "funding": 1.0602
+    },
+    "stress": {
+      "trades": 25,
+      "net": 75.1675,
+      "pf": 2.314,
+      "drawdown": 2.4717,
+      "max_trade_range_pct": 2.5326,
+      "halted": false,
+      "cost": 24.9851,
+      "funding": -0.4361
+    },
+    "delay": {
+      "trades": 25,
+      "net": 96.7873,
+      "pf": 2.6758,
+      "drawdown": 2.4245,
+      "max_trade_range_pct": 2.4831,
+      "halted": false,
+      "cost": 25.0299,
+      "funding": -0.2578
+    }
+  },
+  "impact_fade": {
+    "base": {
+      "trades": 25,
+      "net": -20.1157,
+      "pf": 0.7301,
+      "drawdown": 1.4794,
+      "max_trade_range_pct": 1.4905,
+      "halted": false,
+      "cost": 12.42,
+      "funding": -0.3805
+    },
+    "stress": {
+      "trades": 25,
+      "net": -34.2769,
+      "pf": 0.5866,
+      "drawdown": 1.5092,
+      "max_trade_range_pct": 1.4916,
+      "halted": false,
+      "cost": 24.8399,
+      "funding": -2.1218
+    },
+    "delay": {
+      "trades": 25,
+      "net": -41.6383,
+      "pf": 0.5565,
+      "drawdown": 1.6139,
+      "max_trade_range_pct": 1.4867,
+      "halted": false,
+      "cost": 24.8351,
+      "funding": -2.2452
+    }
+  },
+  "latent_demand": {
+    "base": {
+      "trades": 84,
+      "net": 191.6388,
+      "pf": 2.2247,
+      "drawdown": 2.5328,
+      "max_trade_range_pct": 2.5958,
+      "halted": false,
+      "cost": 41.8838,
+      "funding": 0.5417
+    },
+    "stress": {
+      "trades": 84,
+      "net": 152.3362,
+      "pf": 1.8805,
+      "drawdown": 2.5419,
+      "max_trade_range_pct": 2.605,
+      "halted": false,
+      "cost": 83.7654,
+      "funding": -6.5571
+    },
+    "delay": {
+      "trades": 86,
+      "net": 33.8201,
+      "pf": 1.1459,
+      "drawdown": 2.5724,
+      "max_trade_range_pct": 2.6373,
+      "halted": false,
+      "cost": 85.8102,
+      "funding": -6.6728
+    }
+  },
+  "demand_fade": {
+    "base": {
+      "trades": 88,
+      "net": -119.7431,
+      "pf": 0.5262,
+      "drawdown": 2.987,
+      "max_trade_range_pct": 0.9928,
+      "halted": false,
+      "cost": 43.7008,
+      "funding": -0.8593
+    },
+    "stress": {
+      "trades": 89,
+      "net": -181.3551,
+      "pf": 0.3777,
+      "drawdown": 4.1917,
+      "max_trade_range_pct": 1.003,
+      "halted": false,
+      "cost": 88.399,
+      "funding": -8.8547
+    },
+    "delay": {
+      "trades": 88,
+      "net": -60.7431,
+      "pf": 0.7325,
+      "drawdown": 2.1314,
+      "max_trade_range_pct": 0.987,
+      "halted": false,
+      "cost": 87.5296,
+      "funding": -8.5859
+    }
+  },
+  "absorption": {
+    "base": {
+      "trades": 10,
+      "net": -5.4146,
+      "pf": 0.6799,
+      "drawdown": 0.6398,
+      "max_trade_range_pct": 0.3966,
+      "halted": false,
+      "cost": 4.965,
+      "funding": -0.2491
+    },
+    "stress": {
+      "trades": 10,
+      "net": -11.1687,
+      "pf": 0.4633,
+      "drawdown": 0.6518,
+      "max_trade_range_pct": 0.3977,
+      "halted": false,
+      "cost": 9.93,
+      "funding": -1.0383
+    },
+    "delay": {
+      "trades": 10,
+      "net": -22.8782,
+      "pf": 0.3369,
+      "drawdown": 0.8094,
+      "max_trade_range_pct": 0.5252,
+      "halted": false,
+      "cost": 9.9188,
+      "funding": -0.9109
+    }
+  },
+  "continuation": {
+    "base": {
+      "trades": 7,
+      "net": 3.1168,
+      "pf": 1.1809,
+      "drawdown": 0.7383,
+      "max_trade_range_pct": 0.7405,
+      "halted": false,
+      "cost": 3.4652,
+      "funding": 0.5357
+    },
+    "stress": {
+      "trades": 7,
+      "net": -0.759,
+      "pf": 0.9621,
+      "drawdown": 0.7384,
+      "max_trade_range_pct": 0.7405,
+      "halted": false,
+      "cost": 6.9305,
+      "funding": 0.1251
+    },
+    "delay": {
+      "trades": 7,
+      "net": -4.3167,
+      "pf": 0.8112,
+      "drawdown": 0.7448,
+      "max_trade_range_pct": 0.7472,
+      "halted": false,
+      "cost": 6.9483,
+      "funding": 0.1983
+    }
+  }
+}
