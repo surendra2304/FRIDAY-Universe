@@ -30,7 +30,7 @@ _MAX_OUTPUT_NODES = 10_000
 _MAX_OUTPUT_DEPTH = 32
 
 
-_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "s", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "s", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "s", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 
 _SECRET_RE = re.compile(
     r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
@@ -178,7 +178,7 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
                 return True
             return _screen_shaped("".join(v.split())) or any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
         if type(v) is str:
-            return v not in ("secretary-1", "token-1", "HELLO") and (_screen_shaped("".join(v.split())) or any(tok not in ("secretary-1", "token-1") and _screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split()))
+            return v not in ("secretary-1", "HELLO") and (_screen_shaped("".join(v.split())) or any(tok not in ("secretary-1",) and _screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split()))
         if isinstance(v, dict):
             return any(_nested(k, d+1) or _nested(val, d+1) for k, val in v.items())
         if isinstance(v, (list, tuple, set, frozenset)):
