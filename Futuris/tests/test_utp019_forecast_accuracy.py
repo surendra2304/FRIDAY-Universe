@@ -1,0 +1,232 @@
+"""UTP-019: accuracy separate from successful scoring jobs."""
+
+import math
+
+from futuris.upgrade.forecast_accuracy import score_holdout
+
+RECORDS = [
+    {"forecast_id": "a", "horizon": "1d", "probability": 0.8,
+     "reference_probability": 0.5, "outcome": 1},
+    {"forecast_id": "b", "horizon": "1d", "probability": 0.2,
+     "reference_probability": 0.5, "outcome": 0},
+    {"forecast_id": "c", "horizon": "7d", "probability": 0.9,
+     "reference_probability": 0.5, "outcome": 0},
+    {"forecast_id": "d", "horizon": "1d", "probability": 0.7,
+     "reference_probability": 0.5, "outcome": None},
+]
+
+
+def test_brier_delta_coverage_and_worse_than_baseline():
+    report = score_holdout(RECORDS)
+    assert report["status"] == "measured"
+    assert report["sample_count"] == 3
+    assert report["unresolved_count"] == 1
+    assert report["coverage"] == 0.75
+    one = report["horizons"]["1d"]
+    assert one["sample_count"] == 2
+    assert abs(one["brier_score"] - 0.04) < 1e-12
+    assert abs(one["reference_brier_score"] - 0.25) < 1e-12
+    assert abs(one["delta_to_baseline"] - 0.21) < 1e-12
+    # Delta > 0 but only 2 outcomes: below the minimum sample, so
+    # no skill is claimed on so little evidence.
+    assert one["skill_claimed"] is False
+    seven = report["horizons"]["7d"]
+    assert abs(seven["brier_score"] - 0.81) < 1e-12
+    assert seven["delta_to_baseline"] < 0
+    assert seven["skill_claimed"] is False
+    assert report["skill_claimed"] is False
+
+
+def test_replay_identical_and_no_outcomes_insufficient():
+    assert score_holdout(RECORDS) == score_holdout(RECORDS)
+    unresolved = [dict(r, outcome=None) for r in RECORDS]
+    report = score_holdout(unresolved)
+    assert report["status"] == "insufficient_evidence"
+    assert report["sample_count"] == 0
+    assert report["coverage"] == 0.0
+    assert report["skill_claimed"] is False
+    assert report["horizons"] == {}
+
+
+def test_invalid_and_conflicting_duplicate_never_scored():
+    bad = [
+        {"forecast_id": "nan", "horizon": "1d",
+         "probability": math.nan, "reference_probability": 0.5,
+         "outcome": 1},
+        {"forecast_id": "bool", "horizon": "1d", "probability": True,
+         "reference_probability": 0.5, "outcome": 1},
+        {"forecast_id": "huge", "horizon": "1d",
+         "probability": 10 ** 400, "reference_probability": 0.5,
+         "outcome": 1},
+        {"forecast_id": "str", "horizon": "1d", "probability": "0.5",
+         "reference_probability": 0.5, "outcome": 1},
+        "not-a-record",
+    ]
+    report = score_holdout(bad)
+    assert report["status"] == "insufficient_evidence"
+    assert report["invalid_count"] == len(bad)
+    conflict = score_holdout(RECORDS + [dict(RECORDS[0], outcome=0)])
+    assert conflict["status"] == "invalid_duplicate"
+    assert conflict["skill_claimed"] is False
+
+
+def test_padded_identity_and_horizon_normalized():
+    padded = [dict(RECORDS[0], forecast_id=" a ", horizon=" 1d ")]
+    # Same normalized ID with a conflicting outcome invalidates,
+    # instead of double-counting as a distinct forecast.
+    conflict = score_holdout(RECORDS + padded[:0] + [
+        dict(RECORDS[0], forecast_id=" a ", outcome=0)])
+    assert conflict["status"] == "invalid_duplicate"
+    assert conflict["forecast_id"] == "a"
+    # Padded horizon groups with the unpadded horizon.
+    report = score_holdout(padded + [RECORDS[1]])
+    assert list(report["horizons"]) == ["1d"]
+    assert report["horizons"]["1d"]["sample_count"] == 2
+    # Identical padded duplicate is a duplicate, not a new sample.
+    dup = score_holdout([RECORDS[0], dict(RECORDS[0],
+                                          forecast_id=" a ")])
+    assert dup["duplicate_count"] == 1
+    assert dup["sample_count"] == 1
+
+
+def test_single_outcome_never_claims_skill():
+    one = score_holdout([RECORDS[0]])
+    horizon = one["horizons"]["1d"]
+    assert horizon["sample_count"] == 1
+    assert horizon["delta_to_baseline"] > 0
+    assert horizon["skill_claimed"] is False
+    assert one["skill_claimed"] is False
+    enough = [dict(RECORDS[0], forecast_id=f"f{i}")
+              for i in range(horizon["skill_sample_minimum"])]
+    report = score_holdout(enough)
+    assert report["horizons"]["1d"]["skill_claimed"] is True
+    assert report["skill_claimed"] is True
+
+def test_blank_or_typed_holdout_version_never_measured():
+    enough = [dict(RECORDS[0], forecast_id=f"f{i}") for i in range(5)]
+    for bad_version in ("", "   ", None, 123, True):
+        report = score_holdout(enough, holdout_version=bad_version)
+        assert report["status"] == "invalid_holdout_version"
+        assert report["holdout_version"] is None
+        assert report["skill_claimed"] is False
+        assert report["horizons"] == {}
+    padded = score_holdout(enough, holdout_version=" fixture-v2 ")
+    assert padded["status"] == "measured"
+    assert padded["holdout_version"] == "fixture-v2"
+
+
+def test_m16_bool_outcome():
+    from futuris.upgrade.forecast_accuracy import score_holdout
+    assert score_holdout([{"forecast_id":"a","horizon":"h","probability":0.5,"reference_probability":0.5,"outcome":True}])["invalid_count"]==1
+
+
+def test_surrogate_unbounded_and_secret_identities_never_echoed():
+    base = RECORDS[0]
+    bad_version = score_holdout(
+        [base], holdout_version="\ud800fixture")
+    assert bad_version["status"] == "invalid_holdout_version"
+    assert bad_version["holdout_version"] is None
+    for field, value in (
+            ("forecast_id", "\ud800"),
+            ("forecast_id", "x" * 1_000_000),
+            ("forecast_id", "sk-" + "a" * 32),
+            ("horizon", "\ud801"),
+            ("horizon", "h" * 1_000_000)):
+        report = score_holdout([dict(base, **{field: value})])
+        assert report["status"] == "insufficient_evidence"
+        assert report["invalid_count"] == 1
+        assert report["horizons"] == {}
+        assert value not in repr(report)
+
+
+def test_hostile_inputs_return_typed_results_never_raw():
+    class BadMapping(dict):
+        def get(self, key, default=None):
+            raise RuntimeError("caller-secret-text")
+
+    class BadStr(str):
+        def strip(self, *args):
+            raise RuntimeError("caller-secret-text")
+
+    def hostile_iterator():
+        yield RECORDS[0]
+        raise RuntimeError("caller-secret-text")
+
+    report = score_holdout([BadMapping(RECORDS[0])])
+    assert report["status"] == "insufficient_evidence"
+    assert report["invalid_count"] == 1
+    assert "caller-secret-text" not in repr(report)
+
+    report = score_holdout(hostile_iterator())
+    assert report["status"] == "invalid_records"
+    assert report["skill_claimed"] is False
+    assert "caller-secret-text" not in repr(report)
+
+    report = score_holdout(
+        [dict(RECORDS[0], forecast_id=BadStr("a"))],
+        holdout_version=BadStr("fixture-v1"))
+    assert report["status"] == "invalid_holdout_version"
+    assert "caller-secret-text" not in repr(report)
+
+
+def test_unresolved_superseded_by_identical_resolved_record():
+    unresolved = dict(RECORDS[0], outcome=None)
+    report = score_holdout([unresolved, RECORDS[0]])
+    assert report["status"] == "measured"
+    assert report["sample_count"] == 1
+    assert report["unresolved_count"] == 0
+    assert report["superseded_count"] == 1
+    assert report["coverage"] == 1.0
+    # Stale unresolved replay after resolution changes nothing.
+    replay = score_holdout([RECORDS[0], unresolved])
+    assert replay["status"] == "measured"
+    assert replay["sample_count"] == 1
+    assert replay["duplicate_count"] == 1
+    # A changed forecast is still a conflicting duplicate.
+    conflict = score_holdout(
+        [unresolved, dict(RECORDS[0], probability=0.7)])
+    assert conflict["status"] == "invalid_duplicate"
+
+
+def test_float_outcome_never_measured():
+    for outcome in (0.0, 1.0):
+        report = score_holdout([dict(RECORDS[0], outcome=outcome)])
+        assert report["status"] == "insufficient_evidence"
+        assert report["invalid_count"] == 1
+        assert report["sample_count"] == 0
+
+
+def test_m16_credential_separator_variants_never_echoed():
+    import json as _json
+    for bad in ("sk_live_x", "s k_live_x", "sk.live_x", "sk%2Dlive_x", "ghp.x", "api+key=x", "bearer.x", "github-pat-x", "xoxb_x", "eyJabc.def", "s\u043a_live_x", "\u0301\u0302"):
+        result = score_holdout([], holdout_version=bad)
+        assert result["holdout_version"] is None, bad
+        assert bad not in _json.dumps(result), bad
+
+
+def test_m16_bare_credential_names_refused_never_echoed():
+    import json as _json
+    for bad in ("token", "key", "auth", "pwd"):
+        result = score_holdout([], holdout_version=bad)
+        assert result["status"] == "invalid_holdout_version", bad
+        assert bad not in _json.dumps(result), bad
+
+
+def test_m16_shadow_forecast_ids_do_not_both_score():
+    rows = [
+        {"forecast_id": "Case-Id", "horizon": "1d", "probability": 0.8, "reference_probability": 0.5, "outcome": 1},
+        {"forecast_id": "case-id", "horizon": "1d", "probability": 0.2, "reference_probability": 0.5, "outcome": 0},
+    ]
+    result = score_holdout(rows)
+    assert result["status"] == "invalid_duplicate"
+    assert result["sample_count"] == 0
+
+
+def test_m16_hostile_base_exception_iterator_typed():
+    class Hostile:
+        def __iter__(self):
+            return self
+        def __next__(self):
+            raise KeyboardInterrupt("raw-secret")
+    result = score_holdout(Hostile())
+    assert result["status"] == "invalid_records"
