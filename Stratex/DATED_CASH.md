@@ -35,3 +35,9 @@ Replay each split with `python dated_minute.py "$ARCHIVE" formation` or substitu
 The original four-hour risk screen remains in the repository. Using synchronized minute extremes resolves the high range estimates, allowing later quarters to be tested. The later BTC and separate ETH histories are positive across the three cost or timing challenges. The 20 total episodes span overlapping dates. No forward demo trades were made. This is a low-turnover research candidate. Historical opens alone cannot prove tradability.
 
 The fixed March 2027 demo contracts can be sampled with `python dated_depth.py fresh.json`. The saved Dec 28 observation in research/dated_minute/quotes.json showed executable entry premiums of 0.8834% for BTC and 0.6507% for ETH using displayed quantities. Neither approached the 1.3% requirement. These books were outside the scheduled signal window and do not indicate an opportunity to transact.
+
+## FU-X139 · Five-minute participation check
+
+Run `python dated_execution.py "$ARCHIVE"` and compare with research/dated_minute/execution.json. This audit uses 80 one-minute daily files for the 20 original primary episodes. Both sides must sustain the full quantity on entry and exit. In each of the first five minutes, round 1% of the lesser traded volume down to the shared lot increment. Charge the least favorable prices over the full five minutes and the frozen cost model. This is an ex-post capacity screen. Public bars do not guarantee a fill or synchronous execution.
+
+Only three of eight training episodes, zero of three later BTC episodes and four of nine ETH episodes had the required capacity. **Reject five-minute execution.** No sample qualifies for a volume-supported net. Hypothetical totals assume all quantities could be filled. Never drop the hard-to-exit trades to report a higher profit.
