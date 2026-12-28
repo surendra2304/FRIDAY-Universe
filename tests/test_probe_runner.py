@@ -133,6 +133,43 @@ def test_timeout_blocked_timeout_exceeded(tmp_path):
     assert receipt["reason"] == "timeout_exceeded"
 
 
+@pytest.mark.parametrize("bad_timeout",
+                         ["inf", "-inf", "nan", "1e400", "0", "-1", "3601"])
+def test_invalid_timeout_blocked_with_receipt(tmp_path, bad_timeout):
+    probe = write_probe(tmp_path, "exit 0\n")
+    code, receipt = run_runner(tmp_path, probe,
+                               extra=("--timeout", bad_timeout))
+    assert code == 2
+    assert receipt["verdict"] == "BLOCKED"
+    assert receipt["reason"] == "invalid_timeout"
+
+
+def test_timeout_partial_json_is_timeout_not_invalid_json(tmp_path):
+    probe = write_probe(tmp_path, "echo '{\"name\": \"hea'\nsleep 5\n")
+    code, receipt = run_runner(tmp_path, probe,
+                               extra=("--timeout", "0.2"))
+    assert code == 2
+    assert receipt["verdict"] == "BLOCKED"
+    assert receipt["reason"] == "timeout_exceeded"
+
+
+def test_empty_subdir_creation_is_mutation(tmp_path):
+    state = tmp_path / "state"
+    probe = write_probe(tmp_path, f'mkdir "{state}/newdir"\nexit 0\n')
+    code, receipt = run_runner(tmp_path, probe)
+    assert code == 3
+    assert receipt["reason"] == "state_mutation_detected"
+
+
+def test_chmod_under_fingerprint_path_is_mutation(tmp_path):
+    state = tmp_path / "state"
+    probe = write_probe(
+        tmp_path, f'chmod 600 "{state}/marker.txt"\nexit 0\n')
+    code, receipt = run_runner(tmp_path, probe)
+    assert code == 3
+    assert receipt["reason"] == "state_mutation_detected"
+
+
 def test_missing_probe_blocked(tmp_path):
     code, receipt = run_runner(tmp_path, str(tmp_path / "absent.sh"))
     assert code == 2

@@ -40,8 +40,10 @@ set -u
 exec python3 - "$@" <<'PYEOF'
 import hashlib
 import json
+import math
 import os
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -73,22 +75,32 @@ def fingerprint(paths):
             entries = []
             for dirpath, dirnames, filenames in os.walk(root):
                 dirnames.sort()
+                # Directory entries themselves are fingerprinted (with
+                # mode), so empty-subdir creation and chmod are state
+                # mutations, not invisible to the digest.
+                entries.append(dirpath)
                 for name in sorted(filenames):
                     entries.append(os.path.join(dirpath, name))
-            if not entries:
-                h.update(b"empty-dir\0" + root.encode() + b"\0")
+                for name in dirnames:
+                    full = os.path.join(dirpath, name)
+                    if os.path.islink(full):
+                        entries.append(full)
         else:
             complete = False
             h.update(b"missing\0" + root.encode() + b"\0")
             continue
         for entry in entries:
             try:
+                mode = oct(stat.S_IMODE(os.lstat(entry).st_mode)).encode()
                 if os.path.islink(entry):
-                    h.update(b"link\0" + entry.encode() + b"\0"
-                             + os.readlink(entry).encode() + b"\0")
+                    h.update(b"link\0" + entry.encode() + b"\0" + mode
+                             + b"\0" + os.readlink(entry).encode() + b"\0")
+                elif os.path.isdir(entry):
+                    h.update(b"dir\0" + entry.encode() + b"\0" + mode
+                             + b"\0")
                 else:
-                    h.update(b"file\0" + entry.encode() + b"\0"
-                             + sha256_file(entry).encode() + b"\0")
+                    h.update(b"file\0" + entry.encode() + b"\0" + mode
+                             + b"\0" + sha256_file(entry).encode() + b"\0")
             except OSError:
                 complete = False
                 h.update(b"unreadable\0" + entry.encode() + b"\0")
@@ -182,7 +194,10 @@ def main(argv):
     timeout = opts["timeout"]
     if timeout is None:
         timeout = 360.0 if opts["build"] else 120.0
-    if timeout <= 0:
+    # Non-finite (inf/nan, incl. overflow spellings like 1e400) or
+    # out-of-range timeouts are BLOCKED with a receipt, never a crash
+    # with empty stdout.
+    if not math.isfinite(timeout) or timeout <= 0 or timeout > 3600.0:
         return emit(2, "BLOCKED", "invalid_timeout")
 
     before, complete_before = fingerprint(opts["fingerprint_paths"])
@@ -245,10 +260,11 @@ def main(argv):
         return emit(3, "CONTRACT_FAIL", "state_mutation_detected")
     if not complete_after:
         return emit(2, "BLOCKED", "fingerprint_coverage_incomplete")
+    if timed_out:
+        # Partial output on timeout is still a timeout, not invalid JSON.
+        return emit(2, "BLOCKED", "timeout_exceeded")
     if invalid_json:
         return emit(3, "CONTRACT_FAIL", "invalid_probe_json")
-    if timed_out:
-        return emit(2, "BLOCKED", "timeout_exceeded")
     if probe_exit not in VERDICTS:
         return emit(3, "CONTRACT_FAIL", "unexpected_probe_exit")
     if probe_exit == 0 and any(not a["pass"] for a in assertions):
