@@ -41,3 +41,15 @@ The fixed March 2027 demo contracts can be sampled with `python dated_depth.py f
 Run `python dated_execution.py "$ARCHIVE"` and compare with research/dated_minute/execution.json. This audit uses 80 one-minute daily files for the 20 original primary episodes. Both sides must sustain the full quantity on entry and exit. In each of the first five minutes, round 1% of the lesser traded volume down to the shared lot increment. Charge the least favorable prices over the full five minutes and the frozen cost model. This is an ex-post capacity screen. Public bars do not guarantee a fill or synchronous execution.
 
 Only three of eight training episodes, zero of three later BTC episodes and four of nine ETH episodes had the required capacity. **Reject five-minute execution.** No sample qualifies for a volume-supported net. Hypothetical totals assume all quantities could be filled. Never drop the hard-to-exit trades to report a higher profit.
+
+## FU-X140 · Paced execution sensitivity
+
+Run `python dated_pacing.py "$ARCHIVE"` and compare with research/dated_minute/pacing.json. This is an exploratory follow-up to the failed five-minute screen. It reuses the same prices. No new independent sample is implied.
+
+Both the entry and exit have one four-hour window. Observe the first minute and plan each following quantity from the prior minute. Cap at 1% of the smaller traded volume, respecting the 0.001 lot and 5 USDT minimum on each leg. The dated leg fills at most 1% of current volume. Insufficient spot capacity after a dated fill invalidates that window. Report incomplete positions and failed budgets without assigning them a net profit. Complete portions use adverse extrema of their respective execution minute. Volume is a proxy. Queue position, actual simultaneous fills, venue rejects and a guaranteed recovery from a missing leg remain unproven.
+
+- All eight formation BTC episodes fit the windows. They yielded 49.51 USDT after stress and 30.25 in the thin-book case.
+- All three later BTC episodes fit. They yielded 15.84 USDT after stress and 9.51 with thin books. These three came from 2025. No qualifying BTC entry occurred in 2026. The slowest BTC exit across the five years took until minute 236 of the 240-minute window.
+- Seven of nine ETH episodes fit. The March 2022 contract exceeded the notional budget. The March 2025 contract had 0.001 ETH remaining at the exit deadline. No ETH total is credited.
+
+This is a feasibility replay. The range estimates for simultaneous opens in FU-X138 cannot be carried over to this schedule as proof of intraday risk. Eleven BTC episodes over five years cannot meet the forward gate. Neither the demo daemon nor its orders were changed.
