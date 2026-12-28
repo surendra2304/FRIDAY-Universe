@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from lot_replay import eligible
+from ratio_audit import verify
 from response_lab import book, panel, CAPITAL
 
 
@@ -127,6 +128,7 @@ def run(dataset):
                 halted=bool(reason),
                 reason=reason,
             )
+    verify(dataset, ledger)
     return results, ledger
 
 
