@@ -1254,3 +1254,23 @@ def test_dated_reconciliation_rejects_duplicated_or_altered_flows():
     for bad in [[row,row],[dict(row,net=5.)],[dict(row,qty=2.)],[dict(row,entry=row['signal'])]]:
         with pytest.raises(ValueError):
             check(bad)
+
+
+def test_dated_volume_checks_both_legs_without_borrowing_future_minutes():
+    import pandas as pd
+    from dated_execution import window
+    spot = pd.DataFrame(dict(open=100.,low=99.,high=101.,close=100.,volume=10.),index=range(5))
+    fut = spot.copy()
+    fut["volume"] = [0.,0.,0.,0.,10.]
+    entry = window(spot,fut,.1,.01,True)
+    assert entry["first_complete_minute"] == 5
+    assert entry["spot"] == 101. and entry["future"] == 99.
+    exit_row = window(spot,fut,.1,.01,False)
+    assert exit_row["spot"] == 99. and exit_row["future"] == 101.
+    assert window(spot,fut,.11,.01,True)["first_complete_minute"] is None
+    spot.loc[4,"volume"] = 0.
+    assert window(spot,fut,.1,.01,True)["capacity"] == 0.
+    with pytest.raises(ValueError):
+        window(spot.iloc[:4],fut,.1,.01,True)
+    with pytest.raises(ValueError):
+        window(spot,fut.assign(volume=-1.),.1,.01,True)
