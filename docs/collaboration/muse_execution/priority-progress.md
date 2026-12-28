@@ -432,3 +432,29 @@ PR #5197. Both historical ledgers reconciled. Combined shock reduced BTC net to 
 - FU-X119 passed [950 combined checks](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51114455486/job/157843525732). Subsequent readback confirmed active exclusions and entry pause. The historical ledger still has reconciliation alerts.
 - FU-X120 through FU-X123 passed 968 local checks on combined head `55b467a17`. [Hosted run](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52163011906) was queued at handoff. All nine offline JSON reports reproduced from packaged data. Weekly and monthly baskets failed transfer. Cash outranked all eight directional trend rules on the weakest stressed development year.
 - The strongest research candidate was filtered BTC spot/perpetual carry. Its 48 overlapping 12-month windows were positive at extra cost stress. Five entries from January 2022 through December 20, 2026 give limited evidence. The public forward benchmark initiated December 22 was still negative on BTC after 17 funding settlements. That benchmark is a separate observation at a different size. No promotion. Verify paired demo execution, margin, failure handling and prospective returns before any deployment.
+
+### FU-X124 — Test futures shock exhaustion and continuation
+PR #5203. No shock rule passed. Broad market flush lost on later BTC group data and had mixed transfer results. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X125 — Test dated futures hedges without a spot assumption
+PR #5204. No paired curve rule replicated after stress. Earliest complete calendar panel begins in 2024. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X126 — Expand matched funding comparisons across disjoint alternative groups
+PR #5205. Both alternative groups gained in the historical 90-day ranking simulation. Neither surpassed BTC and neither produced enough episodes to support promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X127 — Audit the daily paper union and members on earlier and later markets
+PR #5206. Long-only early leader breached drawdown on the 30-market panel. Simulated risk and execution differ from the running paper experiment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X128 — Test breakout performance under priority and start-date changes
+PR #5207. Across 645 overlapping simulations no candidate passed both earlier and recent samples. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X129 — Test market breadth gates against a December replay
+PR #5208. Six gates failed to stabilize returns across both histories. December was a retrospective holdout ending Dec 28 04:00 UTC. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Stratex research through FU-X129
+
+[Earlier combined run](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52163011906) passed. For #5203 through #5208 the integration head `53593ac26` passed 985 local tests. Thirteen JSON reports reproduced independently from packaged inputs. The first four alternative funding assets and eight additional ones were compared separately. The 90-day funding allocation passed a historical profitability check in both groups but lagged the BTC control. The three-position futures-only studies failed stability across dates or markets. The current experiment remains observational. No promotion or order routing changes.
+
+A new 12-market public family sample at 2026-12-28 04:20 UTC (SHA-256 `396ff8072139587e2a6734dcff9af3fccd39fe1d65479b7a106c1ad83afc2c61`) has 18 nonzero diagnostics. The earliest complete score is 2026-12-29 04:22 UTC. Check the original bytes and use family_watch.py with --score. These are correlated market observations with zero orders. No completed trade credit.
+
+[Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52223069509/job/161493469559) passed on the same combined head. Independent review is pending. Research results have no deployment effect.

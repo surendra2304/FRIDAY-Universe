@@ -105,3 +105,9 @@
 - **[FU-X121](redesign/expansion.md#FU-X121)** · Challenge daily and monthly trend signals against cash.
 - **[FU-X122](redesign/expansion.md#FU-X122)** · Validate hedged funding with constrained collateral and rotating start dates.
 - **[FU-X123](redesign/expansion.md#FU-X123)** · Reconcile hedged trades independently and weaken funding receipts.
+- **[FU-X124](redesign/expansion.md#FU-X124)** · Test futures shock exhaustion and continuation.
+- **[FU-X125](redesign/expansion.md#FU-X125)** · Test dated futures hedges without a spot assumption.
+- **[FU-X126](redesign/expansion.md#FU-X126)** · Expand matched funding comparisons across disjoint alternative groups.
+- **[FU-X127](redesign/expansion.md#FU-X127)** · Audit the daily paper union and members on earlier and later markets.
+- **[FU-X128](redesign/expansion.md#FU-X128)** · Test breakout performance under priority and start-date changes.
+- **[FU-X129](redesign/expansion.md#FU-X129)** · Test market breadth gates against a December replay.

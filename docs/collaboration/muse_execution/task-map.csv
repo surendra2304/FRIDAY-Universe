@@ -3138,3 +3138,9 @@ expansion,redesign/expansion.md#FU-X120,FU-X120,Stress weekly balanced baskets a
 expansion,redesign/expansion.md#FU-X121,FU-X121,Challenge daily and monthly trend signals against cash,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X122,FU-X122,Validate hedged funding with constrained collateral and rotating start dates,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X123,FU-X123,Reconcile hedged trades independently and weaken funding receipts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X124,FU-X124,Test futures shock exhaustion and continuation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X125,FU-X125,Test dated futures hedges without a spot assumption,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X126,FU-X126,Expand matched funding comparisons across disjoint alternative groups,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X127,FU-X127,Audit the daily paper union and members on earlier and later markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X128,FU-X128,Test breakout performance under priority and start-date changes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X129,FU-X129,Test market breadth gates against a December replay,new scoped integration task,claimed,,,verify independently
