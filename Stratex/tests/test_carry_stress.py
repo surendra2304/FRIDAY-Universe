@@ -750,3 +750,51 @@ def test_independent_carry_requires_recoverable_short():
     d.loc[t.month == 2, "mark_high"] = 450.
     with pytest.raises(ValueError, match="collateral"):
         replay(d, "BTCUSDT")
+
+
+def test_shock_decisions_exclude_last_and_current_candles():
+    from shock_lab import factors
+    import numpy as np
+    price = np.linspace(100., 110., 210)
+    f = pd.DataFrame(dict(open=price, close=price, high=price+1, low=price-1,
+                          volume=100., taker_buy_volume=50.))
+    expected = factors(f).iloc[200]
+    f.loc[199:, :] *= 10
+    pd.testing.assert_series_equal(factors(f).iloc[200], expected)
+
+
+def test_shock_adverse_gap_and_fee_receipts():
+    import numpy as np
+    from shock_lab import fill
+    p = np.array([100., 100., 80., 100.])
+    payments = np.array([10., .1, .2, .3])
+    r = fill(p, p, p, payments, 1., 5., True)
+    assert r['bars'] == 2 and r['stop']
+    assert r['net'] == pytest.approx(-20.96)
+    assert r['funding'] == pytest.approx(-.6)
+    assert r['costs'] == pytest.approx(.36)
+
+
+def test_shock_short_stop_and_end_open_only():
+    import numpy as np
+    from shock_lab import fill
+    p = np.full(4, 100.)
+    high = p.copy()
+    high[-1] = 130.
+    r = fill(p, p, high, p*0, -1., 5., False)
+    assert not r['stop'] and r['net'] == pytest.approx(-.2)
+    high[0] = 110.
+    r = fill(p, p, high, p*0, -1., 5., False)
+    assert r['stop'] and r['net'] == pytest.approx(-5.205)
+
+
+def test_shock_selector_ignores_transfer_panel():
+    from shock_lab import choose
+    r = dict(trades=110, net=10., pf=1.4, drawdown=1., worst=1.)
+    train = {k: r for k in ('development-2024', 'development-2025',
+                            'replication-2024', 'replication-2025')}
+    data = {'a': train, 'b': dict(train, **{'development-2024': dict(r, net=-1.)})}
+    assert choose(data) == 'a'
+    data['b']['unseen-2026'] = dict(r, net=1e8)
+    assert choose(data) == 'a'
+    assert choose({'b': data['b']}) == 'cash'
