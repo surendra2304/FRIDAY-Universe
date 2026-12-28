@@ -495,3 +495,26 @@ PR #5231. Twenty-one focused checks passed. Private snapshot reviewed outside th
 Re-querying the valid Dec 22 paper sample reproduced all 22 active diagnostics exactly. The 12 momentum observations averaged -1.623% after stress and six reversion observations averaged +1.212%. The positive funding average had two observations. These signals share an observation window and cannot establish a deployable edge. For the historical batch, 11 of 85 stress outcomes were positive. Zero met all of positive stressed and delayed net, at least 100 closed simulated trades under stress, stressed PF at least 1.2 and no halt. No candidates promoted.
 
 [Final combined Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52291386939/job/161715738816) reproduced the 1,007 passing tests on 6f416d8fe. The workflow succeeded with Docker skipped. Verified the seven review heads against GitHub and checked that each was in the tested integration commit. The integration branch is separate from main. No deployment, trading or production verification is claimed.
+
+### FU-X137 — Test fully funded spot against equal quarterly shorts
+PR #5239. Primary later BTC gained 16.62 USDT over three episodes. Earlier BTC and ETH failed the four-hour range guard. The follow-up observation of the separate perpetual pair remained negative. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X138 — Refine wide paired price bounds without changing entry decisions
+PR #5240. All 58 affected days reconciled using 174 pinned files. The refined bounds passed the original limits for the persistent rule. Current demo premiums were below 1.3%. The 20 historical episodes do not meet forward requirements. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X139 — Evaluate five-minute liquidity for paired positions
+PR #5241. Only seven of 20 episodes had matching capacity in five minutes. No sample-level profit credited. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X140 — Evaluate a paced one-bar schedule for matching both legs
+PR #5242. Eight earlier and three later BTC episodes fit the windows. Later stress net was 15.84 USDT and thin-book net was 9.51. Two ETH episodes failed and no ETH total was reported. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X141 — Reconcile scheduled paired fills and measure unhedged delay
+PR #5243. All eleven completed BTC episodes retained sufficient historical volume in both delay tests. No 2026 BTC episode met the signal. Neither delayed run repaired the original ETH failures. No demo orders or promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Quarterly spot hedge · FU-X137 through FU-X141 · 2026-12-28
+
+Review #5239 → #5240 → #5241 → #5242 → #5243. All five GitHub heads were checked against the tested integration branch. The protocol and commands are in Stratex/DATED_CASH.md. The reproduction package contains 733 pinned public archives. A clean extraction reproduced all nine reports, both demo depth observations and two marks of the separate perpetual hedge. The ZIP digest is `315c97f12b7728614773bc0e1b9362b2b87b338c2f46eb71f6dc3787912b7dbb`.
+
+The paced BTC simulation earned 65.35 USDT across eleven historical episodes on 5,000 reference capital in two consecutive samples. Extra costs reduced it to 39.76. Of the stress result, 38.75 came from 2024. Three subsequent opportunities occurred in 2025 and none in 2026. The separate ETH sample had two execution failures. No portfolio total is credited for ETH. Delayed spot pricing is a sensitivity check on those same episodes. The earlier four-hour risk bound cannot certify staggered fills. No proof of forward profitability, no deployment and no orders.
+
+The [combined run through FU-X140](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52380690573/job/162020399245) passed 1,016 Stratex tests. The local integration run through FU-X141 at `66c169a51` passed 1,017 tests. Independent review remains pending.

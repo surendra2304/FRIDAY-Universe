@@ -3151,3 +3151,8 @@ expansion,redesign/expansion.md#FU-X133,FU-X133,Measure changes in hourly partic
 expansion,redesign/expansion.md#FU-X134,FU-X134,Check stability of daily futures price ratios,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X135,FU-X135,Measure execution costs for sequential demo hedge legs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X136,FU-X136,Reconcile outstanding demo stop exposure against daily budget,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X137,FU-X137,Test fully funded spot against equal quarterly shorts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X138,FU-X138,Refine wide paired price bounds without changing entry decisions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X139,FU-X139,Evaluate five-minute liquidity for paired positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X140,FU-X140,Evaluate a paced one-bar schedule for matching both legs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X141,FU-X141,Reconcile scheduled paired fills and measure unhedged delay,new scoped integration task,claimed,,,verify independently

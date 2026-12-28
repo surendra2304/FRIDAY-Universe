@@ -118,3 +118,8 @@
 - **[FU-X134](redesign/expansion.md#FU-X134)** · Check stability of daily futures price ratios.
 - **[FU-X135](redesign/expansion.md#FU-X135)** · Measure execution costs for sequential demo hedge legs.
 - **[FU-X136](redesign/expansion.md#FU-X136)** · Reconcile outstanding demo stop exposure against daily budget.
+- **[FU-X137](redesign/expansion.md#FU-X137)** · Test fully funded spot against equal quarterly shorts.
+- **[FU-X138](redesign/expansion.md#FU-X138)** · Refine wide paired price bounds without changing entry decisions.
+- **[FU-X139](redesign/expansion.md#FU-X139)** · Evaluate five-minute liquidity for paired positions.
+- **[FU-X140](redesign/expansion.md#FU-X140)** · Evaluate a paced one-bar schedule for matching both legs.
+- **[FU-X141](redesign/expansion.md#FU-X141)** · Reconcile scheduled paired fills and measure unhedged delay.
