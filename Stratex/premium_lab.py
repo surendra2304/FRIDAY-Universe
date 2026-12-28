@@ -124,7 +124,8 @@ def series(root, hourly, symbol, panel):
 
 
 def replay(frames, lag, stress):
-    limits = json.loads((HERE/"neutral_filters.json").read_text())["symbols"]
+    limits = json.loads((HERE/"demo_filters.json").read_text())["symbols"]
+    limits.update(json.loads((HERE/"neutral_filters.json").read_text())["symbols"])
     ordered = sorted(frames)
     lot = {s:rules(limits[s]) for s in ordered}
     series_by_symbol = {s:signals(d) for s,d in frames.items()}
