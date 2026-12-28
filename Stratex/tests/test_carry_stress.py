@@ -1031,3 +1031,21 @@ def test_premium_short_gap_with_funding_and_no_exit_lookahead():
     assert r["net"] == pytest.approx(-20-.2-.44)
     r = episode(px[:2],px[:2],px[:2],pay[:2],-1.,4.,True)
     assert r["reason"] == "time" and r["hours"] == 1
+
+
+def test_premium_daily_breaker_counts_consecutive_losses_and_resets():
+    from premium_lab import DailyRisk
+    guard = DailyRisk()
+    assert not guard.record(100, 5000., 5000., 4910.)
+    assert guard.record(101, 4910., 4910., 4849.)
+    assert guard.worst > 3
+    assert not guard.record(120, 4850., 4850., 4800.)
+
+
+def test_premium_overnight_still_charges_boundary_settlement():
+    import numpy as np
+    from premium_lab import DailyRisk, episode
+    p = np.full(3, 100.)
+    guard = DailyRisk()
+    episode(p,p,p,np.array([0., 2., 0.]),1.,10.,True,guard=guard,offset=23)
+    assert guard.worst == pytest.approx(400/4999.6)
