@@ -76,3 +76,18 @@ python fragmentation_lab.py "$ARCHIVE" "$EXTRA" extra
 ```
 
 Training covers 2022–23. From January 2024 through November 2026, later uses the same six symbols, transfer uses the other FU-X131 group, and extra uses ETC, ATOM, XLM, DOT, UNI and FIL. The three groups overlap in calendar time. All rules use the same fees, gap treatment, 48-hour scheduled exit, and risk limits as the premium study. All four active rules lost under training stress. On the additional six, count_tail_follow earned 239.26 USDT at baseline costs, 26.32 under stress with PF 1.0131 and lost 136.95 with three hours of delay. The same stressed rule lost 201.55 on later and 177.24 on transfer. No candidate qualified. Halted runs stop at the first risk breach. Do not interpret them as full-period returns.
+
+## FU-X134
+
+At each UTC midnight compare the observed futures open ratio with 90 prior daily opens. Require return correlation of at least 0.6 in both halves of that history, log spread deviation of at least 0.03 and a two-standard-deviation shock. Pick the unique strongest eligible pair. The stability screen also requires half-window means within one standard deviation and a positive autoregression coefficient no higher than 0.95. That screen is a diagnostic and does not prove cointegration. Compare plain reversal, stability-filtered reversal and the opposite direction of plain reversal.
+
+Use the same FU-X130 groups, sizing, funding and cost model. One open pair at a time. Entry is delayed four hours or eight in the lag test. Exit after five days or at the open following a 10 USDT adverse excursion. A conservative risk screen charges each UTC day the sum of the full ranges of all overlapping positions against the lowest equity bound that day. Stop the simulation at 3% on that bound or 5% peak-to-trough drawdown. An early stop on the range bound can overstate actual daily loss.
+
+```sh
+for split in formation later transfer history
+do
+  python ratio_stability.py "$ARCHIVE" "$split"
+done
+```
+
+Frozen at f1ac286ce with all three formation stress results negative. Across the four samples all 12 stressed results lost. Stability-filtered reversal lost 143.66 USDT on formation, 223.89 later, 225.07 on the other markets and 85.39 on the earlier period. Each simulation now reruns a separate decimal check for timing, exposure, funding, cost, exit trigger and net cash against the archived windows. All 4,460 ledger rows across rule, cost, delay and market scenarios reconciled with unchanged reports. These rows overlap and do not count as independent forward trades. All candidates rejected.

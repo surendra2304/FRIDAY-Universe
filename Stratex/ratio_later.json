@@ -1,0 +1,89 @@
+{
+  "stable": {
+    "base": {
+      "trades": 178,
+      "net": -98.4951,
+      "pf": 0.8219,
+      "drawdown": 3.6742,
+      "daily_bound": 1.0837,
+      "halted": false,
+      "reason": null
+    },
+    "stress": {
+      "trades": 158,
+      "net": -223.8932,
+      "pf": 0.5936,
+      "drawdown": 5.0142,
+      "daily_bound": 1.0982,
+      "halted": true,
+      "reason": "drawdown"
+    },
+    "delay": {
+      "trades": 184,
+      "net": -180.1083,
+      "pf": 0.7083,
+      "drawdown": 4.8143,
+      "daily_bound": 1.1991,
+      "halted": false,
+      "reason": null
+    }
+  },
+  "revert": {
+    "base": {
+      "trades": 204,
+      "net": -67.4494,
+      "pf": 0.8959,
+      "drawdown": 4.982,
+      "daily_bound": 2.779,
+      "halted": false,
+      "reason": null
+    },
+    "stress": {
+      "trades": 125,
+      "net": -191.6744,
+      "pf": 0.6084,
+      "drawdown": 5.3751,
+      "daily_bound": 2.4118,
+      "halted": true,
+      "reason": "drawdown"
+    },
+    "delay": {
+      "trades": 219,
+      "net": -179.539,
+      "pf": 0.7659,
+      "drawdown": 4.6858,
+      "daily_bound": 2.7083,
+      "halted": false,
+      "reason": null
+    }
+  },
+  "breakout": {
+    "base": {
+      "trades": 198,
+      "net": -65.0504,
+      "pf": 0.8911,
+      "drawdown": 4.1877,
+      "daily_bound": 1.8976,
+      "halted": false,
+      "reason": null
+    },
+    "stress": {
+      "trades": 198,
+      "net": -218.1192,
+      "pf": 0.6683,
+      "drawdown": 5.0113,
+      "daily_bound": 1.9434,
+      "halted": true,
+      "reason": "drawdown"
+    },
+    "delay": {
+      "trades": 196,
+      "net": -179.5435,
+      "pf": 0.7332,
+      "drawdown": 5.0776,
+      "daily_bound": 2.0474,
+      "halted": true,
+      "reason": "drawdown"
+    }
+  }
+}
