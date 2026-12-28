@@ -1,0 +1,34 @@
+{
+  "latent_demand": {
+    "base": {
+      "trades": 186,
+      "net": -142.6819,
+      "pf": 0.6602,
+      "drawdown": 4.203,
+      "max_trade_range_pct": 1.092,
+      "halted": false,
+      "cost": 92.2138,
+      "funding": -6.4525
+    },
+    "stress": {
+      "trades": 159,
+      "net": -217.3488,
+      "pf": 0.4723,
+      "drawdown": 5.0218,
+      "max_trade_range_pct": 0.8352,
+      "halted": true,
+      "cost": 157.4721,
+      "funding": -17.6027
+    },
+    "delay": {
+      "trades": 159,
+      "net": -212.5144,
+      "pf": 0.4704,
+      "drawdown": 5.0563,
+      "max_trade_range_pct": 0.8294,
+      "halted": true,
+      "cost": 157.542,
+      "funding": -13.9177
+    }
+  }
+}
