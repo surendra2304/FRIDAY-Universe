@@ -1,0 +1,226 @@
+{
+  "union": {
+    "base": {
+      "trades": 66,
+      "net": 176.1468,
+      "drawdown": 2.1425,
+      "worst_day": 0.7303,
+      "halt": null,
+      "pf": 1.4443,
+      "fees": 13.3562,
+      "funding": -18.4661
+    },
+    "stress": {
+      "trades": 66,
+      "net": 131.7175,
+      "drawdown": 2.3059,
+      "worst_day": 0.7349,
+      "halt": null,
+      "pf": 1.3116,
+      "fees": 26.7057,
+      "funding": -49.2838
+    },
+    "late": {
+      "trades": 72,
+      "net": 18.205,
+      "drawdown": 3.1483,
+      "worst_day": 0.6912,
+      "halt": null,
+      "pf": 1.0383,
+      "fees": 29.0249,
+      "funding": -46.8897
+    }
+  },
+  "bollinger": {
+    "base": {
+      "trades": 127,
+      "net": 249.7043,
+      "drawdown": 2.1518,
+      "worst_day": 1.0016,
+      "halt": null,
+      "pf": 1.3705,
+      "fees": 24.42,
+      "funding": -14.6809
+    },
+    "stress": {
+      "trades": 127,
+      "net": 196.11,
+      "drawdown": 2.3529,
+      "worst_day": 1.0065,
+      "halt": null,
+      "pf": 1.2778,
+      "fees": 48.8383,
+      "funding": -43.7876
+    },
+    "late": {
+      "trades": 128,
+      "net": 112.8758,
+      "drawdown": 3.289,
+      "worst_day": 0.5974,
+      "halt": null,
+      "pf": 1.1581,
+      "fees": 48.2977,
+      "funding": -29.7532
+    }
+  },
+  "donchian": {
+    "base": {
+      "trades": 56,
+      "net": 125.0656,
+      "drawdown": 1.7658,
+      "worst_day": 0.7663,
+      "halt": null,
+      "pf": 1.3495,
+      "fees": 9.4598,
+      "funding": -14.1653
+    },
+    "stress": {
+      "trades": 56,
+      "net": 91.6563,
+      "drawdown": 1.8273,
+      "worst_day": 0.771,
+      "halt": null,
+      "pf": 1.2444,
+      "fees": 18.9036,
+      "funding": -37.5954
+    },
+    "late": {
+      "trades": 50,
+      "net": 56.7387,
+      "drawdown": 2.0524,
+      "worst_day": 0.7865,
+      "halt": null,
+      "pf": 1.1652,
+      "fees": 16.821,
+      "funding": -30.1303
+    }
+  },
+  "agreement": {
+    "base": {
+      "trades": 49,
+      "net": 277.5342,
+      "drawdown": 2.2765,
+      "worst_day": 0.782,
+      "halt": null,
+      "pf": 2.041,
+      "fees": 7.9285,
+      "funding": -8.8426
+    },
+    "stress": {
+      "trades": 49,
+      "net": 252.8375,
+      "drawdown": 2.3341,
+      "worst_day": 0.7848,
+      "halt": null,
+      "pf": 1.912,
+      "fees": 15.8568,
+      "funding": -25.6163
+    },
+    "late": {
+      "trades": 49,
+      "net": 240.593,
+      "drawdown": 2.3171,
+      "worst_day": 0.734,
+      "halt": null,
+      "pf": 1.8712,
+      "fees": 15.475,
+      "funding": -22.9868
+    }
+  },
+  "single": {
+    "base": {
+      "trades": 69,
+      "net": 124.8082,
+      "drawdown": 2.1725,
+      "worst_day": 0.7567,
+      "halt": null,
+      "pf": 1.2982,
+      "fees": 12.9075,
+      "funding": -11.9766
+    },
+    "stress": {
+      "trades": 69,
+      "net": 86.4085,
+      "drawdown": 2.2851,
+      "worst_day": 0.7614,
+      "halt": null,
+      "pf": 1.1976,
+      "fees": 25.8039,
+      "funding": -37.2184
+    },
+    "late": {
+      "trades": 79,
+      "net": -3.9215,
+      "drawdown": 3.6868,
+      "worst_day": 0.8678,
+      "halt": null,
+      "pf": 0.9924,
+      "fees": 29.8171,
+      "funding": -41.9159
+    }
+  },
+  "union_long": {
+    "base": {
+      "trades": 66,
+      "net": 16.6754,
+      "drawdown": 5.0968,
+      "worst_day": 0.7596,
+      "halt": "2026-02-24 00:00:00+00:00",
+      "pf": 1.0367,
+      "fees": 12.8841,
+      "funding": -13.0736
+    },
+    "stress": {
+      "trades": 64,
+      "net": 2.5533,
+      "drawdown": 5.1602,
+      "worst_day": 0.7634,
+      "halt": "2026-01-31 08:00:00+00:00",
+      "pf": 1.0056,
+      "fees": 25.2035,
+      "funding": -34.2715
+    },
+    "late": {
+      "trades": 67,
+      "net": -4.1861,
+      "drawdown": 5.1692,
+      "worst_day": 0.7599,
+      "halt": "2026-02-23 16:00:00+00:00",
+      "pf": 0.991,
+      "fees": 25.922,
+      "funding": -31.3977
+    }
+  },
+  "union_short": {
+    "base": {
+      "trades": 48,
+      "net": 105.603,
+      "drawdown": 2.7625,
+      "worst_day": 0.5434,
+      "halt": null,
+      "pf": 1.3941,
+      "fees": 7.5988,
+      "funding": 4.8601
+    },
+    "stress": {
+      "trades": 48,
+      "net": 88.7875,
+      "drawdown": 2.8294,
+      "worst_day": 0.5465,
+      "halt": null,
+      "pf": 1.3191,
+      "fees": 15.1955,
+      "funding": -4.2887
+    },
+    "late": {
+      "trades": 48,
+      "net": 68.3293,
+      "drawdown": 2.7134,
+      "worst_day": 0.5251,
+      "halt": null,
+      "pf": 1.2451,
+      "fees": 14.708,
+      "funding": -3.9329
+    }
+  }
+}
