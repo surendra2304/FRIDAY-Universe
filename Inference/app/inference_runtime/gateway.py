@@ -135,7 +135,7 @@ class HardenedGateway:
             cleaned_model.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("model invalid") from None
-        if re.search(r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+        if re.search(r"(?:sk|ghp|github_pat|akia)(?:[\s_./:-]+(?:live|test|prod|production))?[\s_./:-]*[A-Za-z0-9]{8,}",
                      cleaned_model, re.IGNORECASE):
             raise ValueError("model invalid")
         request = replace(request, model=cleaned_model)
@@ -187,7 +187,7 @@ class HardenedGateway:
                             return None
                         return cleaned
                     _credential_like = re.compile(
-                        r"(?:sk|ghp|github_pat|akia)[\s_./:-]*[A-Za-z0-9]{8,}",
+                        r"(?:sk|ghp|github_pat|akia)(?:[\s_./:-]+(?:live|test|prod|production))?[\s_./:-]*[A-Za-z0-9]{8,}",
                         re.IGNORECASE)
                     provider = _clean_identity(cached_fields.get("provider"))
                     model = _clean_identity(cached_fields.get("model"))
