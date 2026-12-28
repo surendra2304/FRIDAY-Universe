@@ -40,7 +40,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passkey", "masterkey", "sshkey", "gpgkey", "licensekey", "productkey", "encryptionkey", "refreshtoken", "mysecret", "topsecret", "secretvalue", "refreshtokenvalue")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "mnemonic", "mnemonics", "pin", "seedphrase", "otp", "recoveryphrase", "seed", "passphrase", "passcode", "keyvalue", "keydata", "pwdvalue", "seedvalue", "mnemonicvalue", "pinvalue", "seedphrasevalue", "otpvalue", "recoveryphrasevalue", "passphrasevalue", "passcodevalue", "private")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "mnemonic", "mnemonics", "pin", "seedphrase", "otp", "recoveryphrase", "seed", "passphrase", "passcode", "keyvalue", "keydata", "pwdvalue", "seedvalue", "mnemonicvalue", "pinvalue", "seedphrasevalue", "otpvalue", "recoveryphrasevalue", "passphrasevalue", "passcodevalue", "private", "usersecret", "appsecret", "sharedsecret", "usertoken", "apitoken", "clienttoken", "tokenvalue", "authvalue", "credentialvalue", "privatevalue", "accesskey", "sessionkey")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -171,9 +171,9 @@ def handoff(*, artifact: bytes | None, builder_digest: str | None,
     def _nested(v, d=0):
         if d > 12:
             return True
-        if type(v) in (bytes, bytearray) or (isinstance(v, str) and type(v) is not str):
+        if isinstance(v, (bytes, bytearray)) or (isinstance(v, str) and type(v) is not str):
             try:
-                v = bytes(v).decode("utf-8", "ignore") if type(v) in (bytes, bytearray) else str(v)
+                v = bytes(v).decode("utf-8", "ignore") if isinstance(v, (bytes, bytearray)) else str(v)
             except Exception:
                 return True
             return _screen_shaped("".join(v.split())) or any(_screen_shaped(tok.strip(".,;:()[]{}'\"")) for tok in v.split())
