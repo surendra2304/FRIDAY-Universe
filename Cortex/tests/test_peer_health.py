@@ -52,3 +52,7 @@ def test_defaults_and_ai_universe():
 
 def test_empty_url_unknown():
     assert run(probe_peer("ai_universe", "")) .startswith("UNKNOWN")
+
+
+def test_probe_peers_empty():
+    assert run(probe_peers({})) == {}
