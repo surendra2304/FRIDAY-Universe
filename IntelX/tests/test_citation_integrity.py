@@ -293,6 +293,7 @@ def test_report_renderer_caller_contract_preserves_verified_citations():
     from intelx.core.report import render_report_markdown, validate_citations
 
     claim, source, document, chunk = make_corpus()
+    claim["confidence"] = 0.60
     claims, sources, docs, chunks = corpus_maps(claim, source, document, chunk)
     integrity = check_claims([claim], sources, docs, chunks)
     finding = {"statement": QUOTE, "claim_ids": [claim["id"]], "confidence_label": "Moderate"}
@@ -334,6 +335,7 @@ def test_report_renderer_missing_evidence_is_not_high_confidence(case):
     from intelx.core.report import render_report_markdown
 
     claim, source, _, _ = make_corpus()
+    claim["confidence"] = 0.60
     finding = {"statement": QUOTE, "claim_ids": [claim["id"]], "confidence_label": "Moderate"}
     findings, unverified, claims, sources = [finding], [], [claim], [source]
     if case == "unverified":
@@ -350,6 +352,7 @@ def test_report_renderer_missing_evidence_is_not_high_confidence(case):
         findings, unverified, claims, sources, overall_confidence_label="High")
     if case == "missing_confidence":
         assert "[Confidence: Unverified]" in report and "[Confidence: High]" not in report
+        assert "confidence: Unverified" in report
     else:
         assert "confidence: Unverified" in report
         assert "No verifiable key findings" in report
@@ -363,3 +366,74 @@ def test_report_renderer_missing_evidence_is_not_high_confidence(case):
     elif case == "missing_claim":
         assert "[C:missing]" not in report
         assert "Report lacks a complete claim/source reference" in report
+
+
+def test_report_confidence_cap_with_actual_synthesizer_fallback():
+    """The caller's max label must not survive demotion of its highest claim."""
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from intelx.core import report as renderer
+    from intelx.core.confidence import get_confidence_label
+
+    # Execute only the actual pure fallback and confidence assignments. Never
+    # import or instantiate SynthesizerAgent, provider, research or storage.
+    source = Path(renderer.__file__).resolve().parents[1] / "agents" / "synthesizer.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    fallback = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
+                    and ast.unparse(n.test) == "not grounded_findings and claims")
+    overall = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
+                   and ast.unparse(n.test) == "grounded_findings"
+                   and any(isinstance(stmt, ast.Assign)
+                           and any(isinstance(target, ast.Name) and target.id == "max_conf"
+                                   for target in stmt.targets) for stmt in n.body))
+    claim, source, _, _ = make_corpus()
+    first = SimpleNamespace(**claim, confidence=0.60)
+    second = SimpleNamespace(id="clm-missing-source", source_id="src-missing",
+        text="Synthetic evidence missing source", quote="Synthetic evidence missing source",
+        status="ACTIVE", origin="EXTRACTED", confidence=0.95)
+    ns = {"claims": [first, second], "grounded_findings": [],
+          "get_confidence_label": get_confidence_label}
+    exec(compile(ast.Module(body=[fallback, overall], type_ignores=[]),
+                 "<actual synth confidence fallback>", "exec"), ns)
+    assert ns["overall_conf_label"] == "High"
+    md = renderer.render_report_markdown("Synthetic topic", "Recorded evidence",
+        ns["grounded_findings"], [], ns["claims"], [source],
+        overall_confidence_label=ns["overall_conf_label"])
+    md = renderer.validate_citations(md, {source["id"]}, {first.id, second.id})
+    md = label_unbacked_findings(md)
+    assert "Direct Answer (confidence: Moderate)" in md
+    assert "[Confidence: Moderate]" in md and "[S:src-1]" in md
+    assert "Report lacks a complete claim/source reference" in md
+    assert "[S:src-missing]" not in md and "confidence: High" not in md
+
+
+@pytest.mark.parametrize("score,origin,status,finding_label,overall,expected_finding,expected_overall", [
+    (0.60, "EXTRACTED", "ACTIVE", "High", "High", "Moderate", "Moderate"),
+    (0.90, "EXTRACTED", "ACTIVE", "High", "Low", "High", "Low"),
+    (0.90, "EXTRACTED", "ACTIVE", "Low", "High", "Low", "Low"),
+    (0.10, "EXTRACTED", "ACTIVE", "High", "High", "Very low", "Very low"),
+    (None, "EXTRACTED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    (float("nan"), "EXTRACTED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    (True, "EXTRACTED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    ("0.95", "EXTRACTED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    (1.5, "EXTRACTED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    (0.95, "INFERRED", "ACTIVE", "High", "High", "Unverified", "Unverified"),
+    (0.95, "EXTRACTED", "DISPUTED", "High", "High", "Unverified", "Unverified"),
+    (0.95, "EXTRACTED", "ACTIVE", "Invented", "High", "Unverified", "Unverified"),
+    (0.95, "EXTRACTED", "ACTIVE", "High", "Invented", "High", "Unverified"),
+])
+def test_report_confidence_caps_without_inventing_scores(
+    score, origin, status, finding_label, overall, expected_finding, expected_overall,
+):
+    from intelx.core.report import render_report_markdown
+
+    claim, source, _, _ = make_corpus()
+    claim.update(confidence=score, origin=origin, status=status)
+    finding = {"statement": QUOTE, "claim_ids": [claim["id"]], "confidence_label": finding_label}
+    md = render_report_markdown("Synthetic topic", "Recorded evidence", [finding], [],
+        [claim], [source], overall_confidence_label=overall)
+    assert f"Direct Answer (confidence: {expected_overall})" in md
+    assert f"[Confidence: {expected_finding}]" in md
+    assert "[C:clm-1]" in md and "[S:src-1]" in md
