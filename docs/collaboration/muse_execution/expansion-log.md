@@ -111,3 +111,10 @@
 - **[FU-X127](redesign/expansion.md#FU-X127)** · Audit the daily paper union and members on earlier and later markets.
 - **[FU-X128](redesign/expansion.md#FU-X128)** · Test breakout performance under priority and start-date changes.
 - **[FU-X129](redesign/expansion.md#FU-X129)** · Test market breadth gates against a December replay.
+- **[FU-X130](redesign/expansion.md#FU-X130)** · Test paired futures responses to aggressive order flow.
+- **[FU-X131](redesign/expansion.md#FU-X131)** · Test hourly premium dislocations against latency and costs.
+- **[FU-X132](redesign/expansion.md#FU-X132)** · Reprice prospective matched demo hedges offline.
+- **[FU-X133](redesign/expansion.md#FU-X133)** · Measure changes in hourly participation and trade size.
+- **[FU-X134](redesign/expansion.md#FU-X134)** · Check stability of daily futures price ratios.
+- **[FU-X135](redesign/expansion.md#FU-X135)** · Measure execution costs for sequential demo hedge legs.
+- **[FU-X136](redesign/expansion.md#FU-X136)** · Reconcile outstanding demo stop exposure against daily budget.

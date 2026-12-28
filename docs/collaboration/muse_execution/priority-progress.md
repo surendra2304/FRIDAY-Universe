@@ -458,3 +458,38 @@ PR #5208. Six gates failed to stabilize returns across both histories. December 
 A new 12-market public family sample at 2026-12-28 04:20 UTC (SHA-256 `396ff8072139587e2a6734dcff9af3fccd39fe1d65479b7a106c1ad83afc2c61`) has 18 nonzero diagnostics. The earliest complete score is 2026-12-29 04:22 UTC. Check the original bytes and use family_watch.py with --score. These are correlated market observations with zero orders. No completed trade credit.
 
 [Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52223069509/job/161493469559) passed on the same combined head. Independent review is pending. Research results have no deployment effect.
+
+### FU-X130 — Test paired futures responses to aggressive order flow
+PR #5213. Six hypotheses. The stressed formation leader gained 152.34 USDT but lost 217.35 on separate assets and 128.60 on later data. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X131 — Test hourly premium dislocations against latency and costs
+PR #5214. Eight alternatives. The frozen short rule gained 45.49 USDT on transfer under stress and lost 20.04 with longer delay. It lost 30.45 on later dates. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X132 — Reprice prospective matched demo hedges offline
+PR #5227. Two paired observations crossed one settlement each. Immediate unwind estimates were negative after costs. Seventeen focused tests passed. Zero forward trades. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X133 — Measure changes in hourly participation and trade size
+PR #5228. Ten rules. All failed the formation or replication requirements. One extra-group gain fell to 26.32 USDT under stress, PF 1.0131, and reversed to a 136.95 loss with slower entry. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X134 — Check stability of daily futures price ratios
+PR #5229. All twelve stressed sample and rule combinations lost. A second calculation reconciled 4,460 overlapping scenario records. No demo credit or promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Stratex research through FU-X134 · 2026-12-28
+
+The five reviews are stacked in order #5213, #5214, #5227, #5228 and #5229. Run the commands in Stratex/RESPONSE_REPLAY.md. The offline archive reproduced all 15 historical reports and the two public paired observations. Its SHA-256 is `32e7068ebdd70230799150007037537c5d1ce8670ce651da8ed7ea75988bd636`. The 27 rules produced 85 historical sample summaries with three execution assumptions each. None passed. The overlapping executions cannot be summed as independent trades or net account results.
+
+[Combined checks through FU-X132](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52289015873/job/161707904182) passed 997 tests. [Through FU-X133](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52289744758/job/161710268553) 1,000 passed. The local combined Stratex run through FU-X134 passed 1,003 on `dd8934ce6`. No entry authorization or deployment follows from these checks.
+
+The Dec 22 six-asset public control at mark 08 had negative unwind estimates in all six markets, averaging -6.25 USDT per 10,000 after at least 6.25 days. This remains one observation per symbol. The separate 18 diagnostic signals frozen on Dec 28 still require a full day of subsequent quotes. No forward trades credited.
+
+### FU-X135 — Measure execution costs for sequential demo hedge legs
+PR #5230. All 68 overlapping windows were available. Largest additional delay cost was 0.9806 USDT. No observed cancellation threshold crossings. Both abort paths exercised synthetically. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X136 — Reconcile outstanding demo stop exposure against daily budget
+PR #5231. Twenty-one focused checks passed. Private snapshot reviewed outside the repository. This is an offline diagnostic. Existing position protections, entry pause and daemon unchanged. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Combined evidence for FU-X134 through FU-X136 · 2026-12-28
+
+[Stratex through FU-X134](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52290222293/job/161711907086) passed 1,003 tests. [Through the FU-X135 implementation](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52290816343/job/161713924653) 1,005 passed. The public fixture added in 59fbb0f86 was checked after download against SHA-256 `b0880a933d3690f112f10db6ea0a5f7da58ae3de72015c169b60f1e28a6cf80e`. The [combined head](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52291386939) at `6f416d8fe` contains #5230 and #5231 including that fixture. Local Stratex checks passed 1,007 tests. Independent review remains pending.
+
+Re-querying the valid Dec 22 paper sample reproduced all 22 active diagnostics exactly. The 12 momentum observations averaged -1.623% after stress and six reversion observations averaged +1.212%. The positive funding average had two observations. These signals share an observation window and cannot establish a deployable edge. For the historical batch, 11 of 85 stress outcomes were positive. Zero met all of positive stressed and delayed net, at least 100 closed simulated trades under stress, stressed PF at least 1.2 and no halt. No candidates promoted.

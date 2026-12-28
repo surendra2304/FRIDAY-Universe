@@ -3144,3 +3144,10 @@ expansion,redesign/expansion.md#FU-X126,FU-X126,Expand matched funding compariso
 expansion,redesign/expansion.md#FU-X127,FU-X127,Audit the daily paper union and members on earlier and later markets,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X128,FU-X128,Test breakout performance under priority and start-date changes,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X129,FU-X129,Test market breadth gates against a December replay,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X130,FU-X130,Test paired futures responses to aggressive order flow,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X131,FU-X131,Test hourly premium dislocations against latency and costs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X132,FU-X132,Reprice prospective matched demo hedges offline,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X133,FU-X133,Measure changes in hourly participation and trade size,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X134,FU-X134,Check stability of daily futures price ratios,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X135,FU-X135,Measure execution costs for sequential demo hedge legs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X136,FU-X136,Reconcile outstanding demo stop exposure against daily budget,new scoped integration task,claimed,,,verify independently
