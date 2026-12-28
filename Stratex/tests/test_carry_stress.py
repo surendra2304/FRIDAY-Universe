@@ -1090,3 +1090,23 @@ def test_activity_tails_require_a_full_past_month_and_never_use_future_counts():
     x.iloc[i+2:] = [3, 10000., 0., 100., 97.]
     for k,v in signals(x).items():
         assert (baseline[k][:i+2] == v[:i+2]).all()
+
+
+def test_fragmentation_flat_suspension_does_not_create_pressure_or_a_fill():
+    import pandas as pd
+    import numpy as np
+    from fragmentation_lab import signals
+    from premium_lab import episode
+    grid = pd.date_range("2023-01-01", periods=24*44, freq="h", tz="UTC")
+    x = pd.DataFrame(dict(count=100, quote_volume=10000., taker_buy_quote_volume=5000.,
+                          open=100., close=100., low=100., high=100.), index=grid)
+    x.iloc[-1, :3] = 0
+    assert all(v[-1] == 0 for v in signals(x).values())
+    x.iloc[-1, -1] += 1
+    with pytest.raises(ValueError):
+        signals(x)
+    prices = np.array([100., 100., 80.])
+    row = episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[True,False,True],horizon=1)
+    assert row["hours"] == 2 and row["net"] == pytest.approx(-20.36)
+    with pytest.raises(ValueError):
+        episode(prices,prices,prices,np.zeros(3),1.,5.,True,active=[False,True,True])
