@@ -738,3 +738,29 @@ def test_fleet_state_only_dry_run_keeps_live_bundles(tmp_path, monkeypatch):
     assert held_old.is_dir() and held_new.is_dir()
     assert (root / "20261204T090000Z-fleetstate").is_dir()
     assert len(list(root.iterdir())) == 3
+
+
+def test_estimate_bootstraps_when_no_measured_manifest(tmp_path):
+    root = tmp_path / "backups"
+    media = root / "20261228T213311Z"
+    media.mkdir(parents=True)
+    (media / "manifest.json").write_text(json.dumps({
+        "complete": True, "agents": [{"agent": "VYRALX_MEDIA"}],
+        "verify": {"failed": 0}}) + "\n")
+    assert (backup_mod.estimate_latest_fleet_state_bytes(root)
+            == backup_mod.BOOTSTRAP_FLEET_STATE_BYTES)
+
+
+def test_prune_never_removes_newest_verified_unified_set(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    _, unified = _write_proof_pair(root, "20261225T000424Z")
+    for stamp in ("20261228T201846Z", "20261228T204223Z",
+                  "20261228T212416Z", "20261228T213311Z"):
+        media = root / stamp
+        media.mkdir()
+        (media / "manifest.json").write_text(json.dumps({
+            "complete": True, "agents": [{"agent": "VYRALX_MEDIA"}],
+            "verify": {"failed": 0}}) + "\n")
+    backup_mod.prune_old_backups(root, keep=4, log=lambda *_: None)
+    assert unified.is_dir()
