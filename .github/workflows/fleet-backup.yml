@@ -394,16 +394,33 @@ jobs:
             sudo ls -lt $ROOT | head -8
 
       - name: Verify both Oracle copies are identical
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
           mkdir -p ~/.ssh
           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/unify_key
           chmod 600 ~/.ssh/unify_key
           ROOT=/var/backups/friday-universe
-          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename'")
+          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=20 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename'")
           echo "Comparing unified set $SET_NAME on both Oracle servers"
-          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
-          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+          H1_FILE=$(mktemp)
+          H2_FILE=$(mktemp)
+          echo "Server 1 verify start $(date -u +%FT%TZ)"
+          ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=20 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'" > "$H1_FILE" &
+          P1=$!
+          echo "Server 2 verify start $(date -u +%FT%TZ)"
+          ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=20 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'" > "$H2_FILE" &
+          P2=$!
+          RC=0
+          wait "$P1" || RC=1
+          echo "Server 1 verify done $(date -u +%FT%TZ)"
+          wait "$P2" || RC=1
+          echo "Server 2 verify done $(date -u +%FT%TZ)"
+          if [ "$RC" -ne 0 ]; then
+            echo "::error::Unified backup verify failed on at least one Oracle server."
+            exit 1
+          fi
+          H1=$(cat "$H1_FILE")
+          H2=$(cat "$H2_FILE")
           echo "Server 1 tree hash: $H1"
           echo "Server 2 tree hash: $H2"
           if [ "$H1" != "$H2" ]; then
