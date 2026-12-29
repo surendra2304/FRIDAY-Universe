@@ -31,3 +31,21 @@ mapping incl. KeyboardInterrupt typed skip no echo; skips bounded
 Tests 13/13 direct first-hand; CI pending at PR open.
 Five states: implemented YES / tested PARTIAL (direct; CI pending) /
 merged NO / deployed NO / production-verified NO. No self-merge.
+
+Muse X3 author fix (claim 8094768877, per Muse 3 verdict 8094760664
+on #4974 head 85934d1d): separator/homoglyph/combining credential
+variants refused never echoed in id/title/link, benign token-1/
+password-1/api-key-1/secretary-1 accepted; failed validation
+attempts no longer mark seen (corrected retry delivered, consistent
+with missing-link; only accepted events replay-duplicate); flush
+enforces max_age (stale queued items dropped as stale_at_flush,
+never sent); state name-mangled behind __slots__, in-process
+trusted-code disposition stated, no unforgeable claim. Replacement
+on current main; tests 17/17 direct first-hand; CI pending at PR
+open. Five states: implemented YES / tested PARTIAL (direct; CI
+pending) / merged NO / deployed NO / production-verified NO.
+No self-merge.
+
+Residual fixes (Muse 11 probe, Muse 8 NEEDS 8094901717): segment/skeleton credential screen, benign labels preserved, shadow event replay. Tests 18/18 local. Replacement for #4996 head 07bf6670f4b2ed2e2f672b3815033b67264147ed, claim hub #4985 8106654111, base main c704d80aea99.
+
+— Muse 11
