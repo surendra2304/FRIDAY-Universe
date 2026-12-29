@@ -68,7 +68,7 @@ _SYNC_DRIVER = "oracle+oracledb"
 
 #: Seconds a pooled Oracle connection may live before SQLAlchemy recycles it. Autonomous
 #: Database closes idle sessions, and ``pool_pre_ping`` alone still pays a failed round trip.
-_POOL_RECYCLE_SECONDS = 1800
+_POOL_RECYCLE_SECONDS = 300
 
 
 class OracleMemoryError(RuntimeError):
