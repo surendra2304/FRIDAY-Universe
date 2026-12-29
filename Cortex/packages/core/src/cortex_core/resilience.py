@@ -57,6 +57,21 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger("cortex-core.resilience")
 
+#: Hard bounds for the self-healing cycle (2026-12-28 pinpoint, hub
+#: #5185 report 8139174117): one hanging dependency probe/repair must
+#: never stretch the 30s cycle or starve /health on the single worker.
+PROBE_TIMEOUT_SECONDS = 2.0
+REPAIR_TIMEOUT_SECONDS = 5.0
+
+
+def _positive_timeout(value: float, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a positive number")
+    value = float(value)
+    if not (0.0 < value < float("inf")):
+        raise ValueError(f"{name} must be a positive number")
+    return value
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
@@ -230,7 +245,10 @@ class SubsystemStatus:
 class HealthRegistry:
     """Tracks every subsystem CORTEX depends on, with observed outcomes."""
 
-    def __init__(self) -> None:
+    def __init__(self, probe_timeout_seconds: float = PROBE_TIMEOUT_SECONDS) -> None:
+        self.probe_timeout_seconds = _positive_timeout(
+            probe_timeout_seconds, "probe_timeout_seconds"
+        )
         self._circuits: dict[str, SubsystemCircuit] = {}
         self._probes: dict[str, Callable[[], Awaitable[Any]]] = {}
         self._last_probe: dict[str, dict[str, Any]] = {}
@@ -265,22 +283,38 @@ class HealthRegistry:
         if probe is None:
             self._last_probe[name] = {"checked_at": _utcnow().isoformat(), "healthy": None, "reason": "no probe"}
             return ProbeResult.HEALTHY
+        started = time.perf_counter()
+        error: str | None = None
         try:
-            result = ProbeResult.coerce(await probe())
+            result = ProbeResult.coerce(
+                await asyncio.wait_for(probe(), timeout=self.probe_timeout_seconds)
+            )
+        except asyncio.TimeoutError:
+            result = ProbeResult.UNHEALTHY
+            error = f"TimeoutError: probe exceeded {self.probe_timeout_seconds:.1f}s"
         except Exception as exc:  # a probe that raises is a failed probe
             result = ProbeResult.UNHEALTHY
-            self._last_probe[name] = {
-                "checked_at": _utcnow().isoformat(),
-                "healthy": False,
-                "result": result.value,
-                "error": str(exc)[:200],
-            }
-        else:
-            self._last_probe[name] = {
-                "checked_at": _utcnow().isoformat(),
-                "healthy": result.healthy if result is not ProbeResult.UNCONFIGURED else None,
-                "result": result.value,
-            }
+            # Type name only: exception text can carry credentials/DSNs.
+            error = type(exc).__name__
+        duration_ms = round((time.perf_counter() - started) * 1000, 3)
+        logger.info(
+            "self-healing probe %s result=%s duration_ms=%.3f%s",
+            name,
+            result.value,
+            duration_ms,
+            f" error={error}" if error else "",
+        )
+        self._last_probe[name] = {
+            "checked_at": _utcnow().isoformat(),
+            "healthy": (
+                result.healthy
+                if result is not ProbeResult.UNCONFIGURED
+                else None
+            ),
+            "result": result.value,
+            "duration_ms": duration_ms,
+            **({"error": error} if error else {}),
+        }
         if result is ProbeResult.HEALTHY:
             await circuit.record_success()
         elif result is ProbeResult.UNHEALTHY:
@@ -386,12 +420,16 @@ class SelfHealingSupervisor:
         # long enough to ride out a restart, short enough to catch a silently
         # dead probe within minutes). Proposed value; the coordinator may
         # adjust it. 0 disables the unconfigured-streak alert.
+        repair_timeout_seconds: float = REPAIR_TIMEOUT_SECONDS,
         unconfigured_streak_threshold: int = 10,
         # TASK-CTX-004: alert when this many escalation deliveries fail in a
         # row (the escalation channel itself is broken). 0 disables it.
         delivery_gap_threshold: int = 3,
     ) -> None:
         self.registry = registry
+        self.repair_timeout_seconds = _positive_timeout(
+            repair_timeout_seconds, "repair_timeout_seconds"
+        )
         self.repair_cooldown_seconds = repair_cooldown_seconds
         self.max_repairs_per_subsystem = max_repairs_per_subsystem
         self.unconfigured_streak_threshold = unconfigured_streak_threshold
@@ -613,15 +651,20 @@ class SelfHealingSupervisor:
         run = HealingRun(started_at=_utcnow())
         started = time.perf_counter()
 
-        for status in self.registry.status():
+        statuses = self.registry.status()
+        # Always observe. The first version of this loop skipped CLOSED circuits, so a
+        # breaker that had never opened was never probed either — no observation, no
+        # samples, no way to ever open. Detection has to come from probing, not from
+        # waiting for a failure to announce itself. Probes run concurrently
+        # (each bounded by the registry probe timeout) so one hanging
+        # dependency cannot stretch the cycle behind the others; outcome
+        # processing and repairs below stay sequential in registry order.
+        probe_results = await asyncio.gather(
+            *(self.registry.run_probe_result(status.name) for status in statuses)
+        )
+        for status, probe_result in zip(statuses, probe_results):
             run.checked.append(status.name)
             circuit = self.registry.circuit(status.name)
-
-            # Always observe. The first version of this loop skipped CLOSED circuits, so a
-            # breaker that had never opened was never probed either — no observation, no
-            # samples, no way to ever open. Detection has to come from probing, not from
-            # waiting for a failure to announce itself.
-            probe_result = await self.registry.run_probe_result(status.name)
             if probe_result is ProbeResult.UNCONFIGURED:
                 # Not configured in this deployment: a standing configuration
                 # notice, not a failure (TASK-COR-014). No circuit outcome was
@@ -696,13 +739,41 @@ class SelfHealingSupervisor:
 
             self._repairs.setdefault(status.name, []).append(time.monotonic())
             self._attempts[status.name] = attempts + 1
+            repair_started = time.perf_counter()
             try:
-                repaired = bool(await repair())
-            except Exception as exc:
+                repaired = bool(
+                    await asyncio.wait_for(repair(), timeout=self.repair_timeout_seconds)
+                )
+            except asyncio.TimeoutError:
+                duration_ms = round((time.perf_counter() - repair_started) * 1000, 3)
+                logger.warning(
+                    "self-healing repair %s timed out after %.1fs duration_ms=%.3f",
+                    status.name,
+                    self.repair_timeout_seconds,
+                    duration_ms,
+                )
                 run.repairs.append(
-                    RepairOutcome(status.name, "repair", False, False, f"repair raised {type(exc).__name__}: {exc}")
+                    RepairOutcome(
+                        status.name,
+                        "repair",
+                        False,
+                        False,
+                        f"repair timed out after {self.repair_timeout_seconds:.1f}s",
+                    )
                 )
                 continue
+            except Exception as exc:
+                # Type name only: exception text can carry credentials/DSNs.
+                run.repairs.append(
+                    RepairOutcome(status.name, "repair", False, False, f"repair raised {type(exc).__name__}")
+                )
+                continue
+            logger.info(
+                "self-healing repair %s repaired=%s duration_ms=%.3f",
+                status.name,
+                repaired,
+                round((time.perf_counter() - repair_started) * 1000, 3),
+            )
 
             # A repair is only a repair if the subsystem is verifiably healthy afterwards.
             # (run_probe_result, not the bool view: a repair that leaves the subsystem
