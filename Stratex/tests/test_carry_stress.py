@@ -1409,3 +1409,32 @@ def test_countertrend_needs_to_beat_cash_and_long_only():
     assert got["excess_over_long_only"]==0 and got["above_all_controls"] is False
     with pytest.raises(ValueError):
         evaluate({"BTCUSDT":sample},{"BTCUSDT":raw},t)
+
+
+def test_pressure_uses_only_the_fixed_decision_window_and_no_runner_up():
+    from funding_pressure import signals
+    d = pd.DataFrame(dict(open=[100.]*50, close=[101.]*50, high=[102.]*50, low=[99.]*50,
+                          rate=[0.]*50))
+    d.loc[43, "rate"] = -.001
+    other = d.copy()
+    other.loc[43, "rate"] = .0009
+    a = signals([d, other], 49)
+    assert a["fade_turn"] == (0, 1, 3.)
+    assert "follow_trend" not in a
+    assert a["follow_all"] == (0, -1, 3.)
+    d.loc[48:, ["rate", "close"]] = [1., 95.]
+    assert a == signals([d, other], 49)
+    d.loc[43, "rate"] = .0006
+    assert not signals([d], 49)
+
+
+def test_pressure_daily_risk_uses_marked_equity_and_stops_on_breach():
+    from funding_pressure import Risk
+    r = Risk()
+    assert not r.update(1, 5050, 5050, 5050)
+    assert r.update(2, 5050, 5100, 4898)
+    assert r.halt == "daily"
+    assert r.worst_day >= 3
+    r = Risk()
+    assert r.update(1, 5000, 5300, 5000)
+    assert r.halt == "drawdown"
