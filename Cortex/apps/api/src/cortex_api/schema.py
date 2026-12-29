@@ -14,7 +14,9 @@ Policy implemented here:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -42,6 +44,7 @@ async def create_schema(engine: AsyncEngine) -> list[str]:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     after = set(await existing_tables(engine))
+    invalidate_schema_cache()
     created = sorted(after - before)
     if created:
         logger.info("Created %d missing table(s): %s", len(created), ", ".join(created))
@@ -51,6 +54,44 @@ async def create_schema(engine: AsyncEngine) -> list[str]:
 async def missing_tables(engine: AsyncEngine) -> list[str]:
     present = set(await existing_tables(engine))
     return [name for name in expected_tables() if name not in present]
+
+
+#: /ready and the self-healing schema probe must not run a full table
+#: inspection on every call (2026-12-28 pinpoint, hub #5185 report
+#: 8139174117): cache the manifest check for 60s. Schema creation
+#: invalidates the cache so a repaired schema is seen immediately.
+SCHEMA_CACHE_TTL_SECONDS = 60.0
+_schema_cache: dict[int, tuple[float, list[str]]] = {}
+_schema_cache_lock = asyncio.Lock()
+
+
+def invalidate_schema_cache() -> None:
+    _schema_cache.clear()
+
+
+async def missing_tables_cached(
+    engine: AsyncEngine, *, ttl_seconds: float = SCHEMA_CACHE_TTL_SECONDS
+) -> list[str]:
+    if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)):
+        raise ValueError("ttl_seconds must be a non-negative number")
+    ttl = float(ttl_seconds)
+    if not (0.0 <= ttl < float("inf")):
+        raise ValueError("ttl_seconds must be a non-negative number")
+    key = id(engine)
+    now = time.monotonic()
+    cached = _schema_cache.get(key) if ttl > 0 else None
+    if cached is not None and cached[0] > now:
+        return list(cached[1])
+    async with _schema_cache_lock:
+        # Re-check inside the lock: a concurrent caller may have filled it.
+        now = time.monotonic()
+        cached = _schema_cache.get(key) if ttl > 0 else None
+        if cached is not None and cached[0] > now:
+            return list(cached[1])
+        missing = await missing_tables(engine)
+        if ttl > 0:
+            _schema_cache[key] = (now + ttl, list(missing))
+        return list(missing)
 
 
 async def ensure_schema(engine: AsyncEngine, *, allow_create: bool | None = None) -> dict[str, object]:
@@ -95,7 +136,9 @@ __all__ = [
     "ensure_schema",
     "existing_tables",
     "expected_tables",
+    "invalidate_schema_cache",
     "missing_tables",
+    "missing_tables_cached",
     "schema_is_ready",
     "text",
 ]
