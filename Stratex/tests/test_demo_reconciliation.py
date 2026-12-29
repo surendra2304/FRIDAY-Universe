@@ -269,3 +269,93 @@ def test_preentry_cluster_gate_bounds_concurrency_without_future_closes():
     clash=[trade(100,130),trade(100,120)]
     assert simulate(clash,"one_active")["blocked"] == 2
     assert simulate(clash,"control")["closed"] == 2
+
+
+def _booked_close():
+    return dict(
+        venue="binance_futures",
+        symbol="BTCUSDT",
+        side="LONG",
+        strategy="alpha",
+        entry_order_id="102",
+        order_id="105",
+        entry_time=2.3,
+        exit_time=5.3,
+        gross_pnl=2,
+        fees=0.03,
+        net_pnl=1.97,
+        qty="2",
+    )
+
+
+def test_book_bridge_splits_stale_rows_open_costs_and_closed_funding():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    rows = [
+        row,
+        dict(row, entry_time=0.9),
+        dict(row, exit_time=0.9),
+        dict(row, venue="spot"),
+        dict(row, record_type="VOID"),
+    ]
+    report = reconcile(**_settlement_inputs(), booked_rows=rows)
+    b = report["bridge"]
+    assert b["rows"] == {"stale": 1, "matched": 1}
+    assert b["closed_funding"] == "-0.04"
+    assert b["open_cash"] == "0.01"
+    assert b["stale_net"] == "1.97"
+    assert b["local_net"] == "3.94"
+    assert b["settled_net"] == "1.94"
+    assert b["unlinked_closed"] == 0
+    assert report["entries_authorized"] is False
+    assert "102" not in str(b)
+    assert "bridge" not in reconcile(**_settlement_inputs())
+
+
+def test_book_bridge_diagnoses_unbooked_exits_without_creating_fills():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    for change, reason in [
+        (dict(order_id="", gross_pnl=0, fees=0.01, net_pnl=-0.01), "entry_only"),
+        (dict(entry_order_id=""), "exit_only"),
+        (dict(order_id="999"), "identity_conflict"),
+        (dict(order_id="", entry_order_id=""), "no_link"),
+        (dict(entry_order_id="106", order_id=""), "still_open"),
+        (dict(side="SHORT"), "metadata_conflict"),
+        (dict(qty="1"), "metadata_conflict"),
+        (dict(strategy="beta"), "metadata_conflict"),
+        (dict(gross_pnl=0, net_pnl=-0.03), "cash_mismatch"),
+        (dict(net_pnl=2), "cash_mismatch"),
+    ]:
+        b = reconcile(**_settlement_inputs(), booked_rows=[dict(row, **change)])["bridge"]
+        assert b["rows"] == {reason: 1}
+        assert b["unlinked_closed"] == int(reason in ("identity_conflict", "no_link", "still_open"))
+        assert b["settled_net"] == "1.94"
+    b = reconcile(**_settlement_inputs(), booked_rows=[row, row])["bridge"]
+    assert b["rows"] == {"duplicate": 2}
+    assert b["unlinked_closed"] == 1
+    assert b["unlinked_net"] == "1.93"
+    for change in [dict(fees="NaN"), dict(exit_time=1.5), dict(entry_time=0)]:
+        with pytest.raises(ValueError):
+            reconcile(**_settlement_inputs(), booked_rows=[dict(row, **change)])
+
+
+def test_bridge_rejects_split_references_and_reports_costs_by_evidence_level():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    claim = dict(row, order_id="", gross_pnl=0, net_pnl=-0.01, fees=0.01, exit_time=3.0)
+    result = reconcile(**_settlement_inputs(), booked_rows=[claim])["bridge"]
+    assert result["cash_correction_by_link"] == {"entry_only": "1.98"}
+    assert result["linked_issues"] == {"early_exit": 1, "cash": 1}
+    clash = dict(row, entry_order_id="106")
+    for rows in ([clash, row], [row, clash]):
+        b = reconcile(**_settlement_inputs(), booked_rows=rows)["bridge"]
+        assert b["rows"] == {"duplicate": 1, "identity_conflict": 1}
+        assert b["unlinked_closed"] == 1
+    data = _settlement_inputs()
+    data["trades"][1]["orderId"] = 0
+    with pytest.raises(ValueError, match="order identity"):
+        reconcile(**data, booked_rows=[row])
