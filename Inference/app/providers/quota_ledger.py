@@ -58,7 +58,6 @@ persistence failure is counted in the snapshot and never breaks serving.
 from __future__ import annotations
 
 import hashlib
-import re
 import json
 import os
 import re
@@ -94,88 +93,8 @@ UNMETERED_PROVIDERS = frozenset({"local", "litellm", "llamacpp", "vllm", "sglang
 #: an operator declares a measured limit for it in code.
 UNPROVEN_FREE_TIER_PROVIDERS = frozenset({"bytez"})
 
-
 OUTCOMES = frozenset({"success", "rate_limited", "unavailable", "timeout", "error"})
 
-#: UTP-034 hardening bounds. Provider/model identities are ASCII-only
-#: slugs; anything else (fullwidth shadow, surrogate, combining marks,
-#: blank, non-string, hostile subclass, secret-shaped token) is refused
-#: typed and never echoed or stored. Daily-limit configuration is capped
-#: so a hostile/accidental mapping cannot grow the ledger unboundedly;
-#: dropped entries are counted in the snapshot with the cap as reason.
-MAX_DAILY_LIMIT_PROVIDERS = 256
-RESERVATION_TTL_SECONDS = 300.0
-_IDENTITY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-/:]*$")
-_KEY_FP_RE = re.compile(r"^[0-9a-f]{10}$")
-_SECRET_PREFIXES = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_",
-                    "github_pat_", "xoxb-", "xoxp-", "aiza", "bearer")
-_SECRET_MARKERS = ("secret", "password", "passwd", "api-key", "apikey",
-                   "access-token", "private-key")
-
-
-def _valid_identity(value: Any, *, max_len: int) -> str | None:
-    """Normalized provider/model identity, or None if refused.
-
-    Exact-type check first: a hostile str subclass never gets its
-    methods invoked. Secret-shaped values are refused so they can
-    never be echoed in a response or recorded in a snapshot/ledger.
-    """
-    if type(value) is not str:
-        return None
-    text = value.strip()
-    if not text or len(text) > max_len or not text.isascii():
-        return None
-    if _IDENTITY_RE.match(text) is None:
-        return None
-    lowered = text.lower()
-    if lowered.startswith(_SECRET_PREFIXES):
-        return None
-    if any(marker in lowered for marker in _SECRET_MARKERS):
-        return None
-    # A long continuous alphanumeric segment is token-shaped, not a
-    # provider/model slug segment.
-    if any(len(seg) >= 24 for seg in re.split(r"[^A-Za-z0-9]+", text)):
-        return None
-    return lowered
-
-
-def _valid_provider(value: Any) -> str | None:
-    return _valid_identity(value, max_len=64)
-
-
-def _valid_model(value: Any) -> str | None:
-    return _valid_identity(value, max_len=128)
-
-
-def _valid_key_fp(value: Any) -> str | None:
-    """Only the exact fingerprint format this module mints is accepted.
-
-    Padded, upper-case, over-long or otherwise forgeable fingerprints
-    are refused rather than minting a fresh quota bucket.
-    """
-    if type(value) is not str:
-        return None
-    return value if _KEY_FP_RE.match(value) else None
-
-
-def _valid_ts(value: Any) -> float | None:
-    if type(value) not in (int, float):
-        return None
-    ts = float(value)
-    if ts != ts or abs(ts) == float("inf") or ts < 0 or ts > 4102444800:
-        return None
-    return ts
-
-def key_fingerprint(api_key: str | None) -> str | None:
-    """Stable, non-reversible identity for a key. Never returns the key."""
-    if type(api_key) is not str or not api_key.strip() or api_key != api_key.strip():
-        return None
-    if len(api_key) > 4096 or not api_key.isascii():
-        return None
-    try:
-        return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:10]
-    except (UnicodeEncodeError, ValueError):
-        return None
 MAX_DAILY_LIMIT_PROVIDERS = 128
 MAX_PROVIDER_CHARS = 64
 MAX_MODEL_CHARS = 256
@@ -416,7 +335,6 @@ def _new_bucket() -> dict[str, Any]:
         "tokens_measured_requests": 0,
         "total_tokens": 0,
         "exhausted_by_provider_429": False,
-        "reservations": [],
         "first_ts": None,
         "last_ts": None,
     }
@@ -438,27 +356,6 @@ class QuotaLedger:
         # providers with no entry here have no declared limit and are
         # never capped by invention.
         self._daily_limits: dict[str, int] = {"gemini": GEMINI_DAILY_REQUEST_LIMIT}
-        self._daily_limits_dropped = 0
-        if type(daily_limits) is dict:
-            items = list(daily_limits.items())
-            for index, (provider, limit) in enumerate(items):
-                key = _valid_provider(provider)
-                if key is None or type(limit) is not int or not (0 < limit <= 10000000):
-                    self._daily_limits_dropped += 1
-                    continue
-                if key not in self._daily_limits and len(self._daily_limits) >= MAX_DAILY_LIMIT_PROVIDERS:
-                    # Cap reached: count this and every unprocessed
-                    # entry as dropped (reason: cap) and stop, so a
-                    # 200k-entry mapping cannot grow memory/time.
-                    self._daily_limits_dropped += len(items) - index
-                    break
-                if key not in self._daily_limits or key == "gemini":
-                    self._daily_limits[key] = limit
-        warn_ok = (
-            type(warn_fraction) in (int, float)
-            and warn_fraction == warn_fraction
-            and abs(float(warn_fraction)) != float("inf")
-        )
         if type(daily_limits) is dict:
             # Bounded scan and bounded storage: a hostile/huge mapping
             # cannot grow the ledger without limit. Canonical duplicates
@@ -524,18 +421,6 @@ class QuotaLedger:
     # ------------------------------------------------------------------
     # recording
     # ------------------------------------------------------------------
-    def _apply(self, event: dict[str, Any]) -> None:
-        # Never store/echo an invalid or secret-shaped identity, even
-        # from a replayed ledger line.
-        provider = _valid_provider(event.get("provider"))
-        model = _valid_model(event.get("model")) if event.get("model") is not None else "unknown"
-        if provider is None or model is None:
-            raise ValueError("invalid identity")
-        fp = _valid_key_fp(event.get("key_fp")) if event.get("key_fp") is not None else None
-        date = event.get("date")
-        if type(date) is not str or not date:
-            raise ValueError("invalid date")
-        key = (provider, fp or "unattributed", model, date)
     def _apply(self, event: dict[str, Any], *, consume_reservation: bool = False) -> None:
         # Replay/persisted rows are untrusted: credential-shaped or
         # hostile identities degrade to unknown/unattributed, never echo.
@@ -548,15 +433,6 @@ class QuotaLedger:
         if bucket is None:
             bucket = _new_bucket()
             self._daily[key] = bucket
-        # Consume one live admission reservation for this bucket, if
-        # any: admission reserved the slot atomically, recording the
-        # attempt converts the reservation into a counted request.
-        reservations = bucket.setdefault("reservations", [])
-        event_ts = _valid_ts(event.get("ts")) or 0.0
-        reservations[:] = [exp for exp in reservations if exp > event_ts]
-        if reservations:
-            reservations.pop(0)
-        outcome = event.get("outcome") if type(event.get("outcome")) is str and event.get("outcome") in OUTCOMES else "error"
         outcome = event.get("outcome") if event.get("outcome") in OUTCOMES else "error"
         if consume_reservation and int(bucket.get("reserved") or 0) > 0:
             bucket["reserved"] -= 1
@@ -577,10 +453,6 @@ class QuotaLedger:
         else:
             bucket["errors"] += 1
         total = event.get("total_tokens")
-        if type(total) is int and total > 0:
-            bucket["tokens_measured_requests"] += 1
-            bucket["total_tokens"] += total
-        ts = _valid_ts(event.get("ts")) or 0.0
         if type(total) is int and 0 < total <= 10000000:
             bucket["tokens_measured_requests"] += 1
             bucket["total_tokens"] += total
@@ -591,7 +463,6 @@ class QuotaLedger:
         if bucket["last_ts"] is None or ts > bucket["last_ts"]:
             bucket["last_ts"] = ts
         if provider == "groq":
-            self._groq_window.append((ts, total if type(total) is int and total > 0 else None))
             self._groq_window.append((ts, total if type(total) is int and 0 < total <= 10000000 else None))
 
     def record(
@@ -609,20 +480,6 @@ class QuotaLedger:
     ) -> None:
         """Record one provider attempt. Never raises into the serving path."""
         try:
-            # Refuse (record nothing) on an invalid/secret-shaped
-            # identity: it must never be stored or echoed. Exact-type
-            # checks mean a hostile subclass is never invoked.
-            prov = _valid_provider(provider)
-            model_norm = _valid_model(model) if model is not None else "unknown"
-            if prov is None or model_norm is None:
-                return
-            when = time.time() if ts is None else _valid_ts(ts)
-            if when is None:
-                return
-            def _tok(v: Any) -> int | None:
-                return v if type(v) is int and 0 <= v <= 100000000 else None
-            prompt_tokens, completion_tokens, total_tokens = (
-                _tok(prompt_tokens), _tok(completion_tokens), _tok(total_tokens))
             if ts is not None and type(ts) not in (int, float):
                 return
             when = time.time() if ts is None else float(ts)
@@ -633,15 +490,9 @@ class QuotaLedger:
             prompt_tokens, completion_tokens, total_tokens = _tokens(prompt_tokens), _tokens(completion_tokens), _tokens(total_tokens)
             if total_tokens is None and prompt_tokens is not None and completion_tokens is not None:
                 total_tokens = prompt_tokens + completion_tokens
-            # Only a strictly-valid fingerprint is stored; a forgeable
-            # or padded key_fp is dropped, never recorded verbatim.
-            fp = _valid_key_fp(key_fp) if key_fp is not None else key_fingerprint(api_key)
             event = {
                 "ts": when,
                 "date": pacific_date(when),
-                "provider": prov,
-                "model": model_norm,
-                "key_fp": fp,
                 "provider": _canonical_identity(provider, kind="provider") or "unknown",
                 "model": _canonical_identity(model, kind="model") or "unknown",
                 # Only a fingerprint this module could have issued is
@@ -675,24 +526,6 @@ class QuotaLedger:
         request counts, the tokens do not.
         """
         prompt = completion = total = None
-        resp_model = None
-        if response is not None:
-            try:
-                p = getattr(response, "prompt_tokens", None)
-                c = getattr(response, "completion_tokens", None)
-                t = getattr(response, "total_tokens", None)
-                resp_model = getattr(response, "model", None)
-            except Exception:  # hostile response object: never echo it
-                p = c = t = resp_model = None
-            if type(t) is int and t > 0:
-                total = t
-                prompt = p if type(p) is int and p > 0 else None
-                completion = c if type(c) is int and c > 0 else None
-            elif type(p) is int and type(c) is int and (p + c) > 0:
-                prompt, completion, total = p, c, p + c
-        self.record(
-            provider=provider,
-            model=resp_model if _valid_model(resp_model) is not None else model,
         response_model = None
         try:
             if response is not None:
@@ -731,22 +564,6 @@ class QuotaLedger:
     # ------------------------------------------------------------------
     # state computation
     # ------------------------------------------------------------------
-    @staticmethod
-    def _effective(bucket: dict[str, Any], now: float | None = None) -> int:
-        reservations = bucket.get("reservations") or []
-        if now is not None:
-            reservations = [exp for exp in reservations if exp > now]
-            bucket["reservations"] = reservations
-        return bucket["requests"] + len(reservations)
-
-    def _bucket_state(self, provider: str, bucket: dict[str, Any], now: float | None = None) -> str:
-        limit = self._daily_limits.get(provider)
-        if limit is None:
-            return "no_declared_limit"
-        effective = self._effective(bucket, now)
-        if bucket["exhausted_by_provider_429"] or effective >= limit:
-            return "exhausted"
-        if effective >= self._warn_fraction * limit:
     def _bucket_state(self, provider: str, bucket: dict[str, Any]) -> str:
         limit = self._daily_limits.get(provider)
         if limit is None:
@@ -768,58 +585,6 @@ class QuotaLedger:
         api_key: str | None = None,
         key_fp: str | None = None,
         now: float | None = None,
-    ) -> dict[str, Any]:
-        """Pre-call quota admission for one provider bucket (UTP-034).
-
-        Returns allowed=False with status_code 429 when the configured
-        daily cap for this provider/model/key bucket is already reached,
-        so the caller must not reach the provider at all. Providers with
-        no declared limit are always admitted. The reset boundary is the
-        next Pacific midnight and is never claimed before it arrives.
-
-        Hardening: identities are ASCII-only slugs; blank/non-string/
-        hostile-subclass/fullwidth/surrogate/secret-shaped provider or
-        model, a forgeable/padded key_fp, an unusable api_key, or an
-        invalid ``now`` all fail closed with a typed 400 refusal that
-        never echoes the offending value. An allowed admission for a
-        capped bucket atomically reserves one slot under the lock
-        (check-then-act cannot admit two callers past the cap); the
-        matching record() consumes the reservation, and an unconsumed
-        reservation expires after RESERVATION_TTL_SECONDS.
-        """
-        prov = _valid_provider(provider)
-        model_norm = _valid_model(model) if model is not None else "unknown"
-
-        def refuse(state: str) -> dict[str, Any]:
-            return {"provider": prov, "model": model_norm,
-                    "allowed": False, "status_code": 400, "state": state,
-                    "used": None, "warning": False, "reserved": 0,
-                    "limit_requests_per_day": None, "window_reset_utc": None,
-                    "seconds_to_reset": None, "warning_fraction": self._warn_fraction,
-                    "exhausted_by_provider_429": False}
-
-        if prov is None:
-            return refuse("invalid_provider")
-        if model_norm is None:
-            return refuse("invalid_model")
-        # Key identity: a supplied key_fp must be exactly the format
-        # this module mints; a supplied api_key must fingerprint. Any
-        # mismatch/padding/forgery fails closed, never a fresh bucket.
-        fp: str | None = None
-        if key_fp is not None:
-            fp = _valid_key_fp(key_fp)
-            if fp is None:
-                return refuse("invalid_key")
-        if api_key is not None:
-            key_fp_from_key = key_fingerprint(api_key)
-            if key_fp_from_key is None:
-                return refuse("invalid_key")
-            if fp is not None and fp != key_fp_from_key:
-                return refuse("invalid_key")
-            fp = key_fp_from_key
-        when = time.time() if now is None else _valid_ts(now)
-        if when is None:
-            return refuse("invalid_now")
         reserve: bool = True,
     ) -> dict[str, Any]:
         """Pre-call quota admission for one provider bucket (UTP-034).
@@ -872,56 +637,6 @@ class QuotaLedger:
                 else "no_declared_limit"
             )
             return {**base, "allowed": True, "status_code": 200, "state": state,
-                    "used": None, "warning": False, "reserved": 0,
-                    "limit_requests_per_day": None, "window_reset_utc": None,
-                    "seconds_to_reset": None, "warning_fraction": self._warn_fraction,
-                    "exhausted_by_provider_429": False}
-        with self._lock:
-            self._prune(when)
-            date = pacific_date(when)
-            if fp is not None:
-                key = (prov, fp, model_norm, date)
-                bucket = self._daily.get(key)
-                if bucket is None:
-                    bucket = _new_bucket()
-                    self._daily[key] = bucket
-            else:
-                # Fleet view (no key identity supplied): admitted while
-                # any key bucket for this provider/model is under its
-                # cap; the reservation lands on the bucket with the
-                # most headroom. No buckets yet means nothing spent.
-                candidates = [
-                    b for (pp, _fp, m, d), b in self._daily.items()
-                    if pp == prov and m == model_norm and d == date
-                ]
-                live = [b for b in candidates
-                        if self._bucket_state(prov, b, when) != "exhausted"]
-                if live:
-                    bucket = min(live, key=lambda b: self._effective(b, when))
-                elif candidates:
-                    bucket = max(candidates, key=lambda b: self._effective(b, when))
-                else:
-                    bucket = _new_bucket()
-                    self._daily[(prov, "unattributed", model_norm, date)] = bucket
-            used = self._effective(bucket, when)
-            state = self._bucket_state(prov, bucket, when)
-            allowed = state != "exhausted"
-            if allowed:
-                bucket.setdefault("reservations", []).append(
-                    when + RESERVATION_TTL_SECONDS)
-            reserved = len(bucket.get("reservations") or [])
-            exhausted_429 = bucket["exhausted_by_provider_429"]
-        return {
-            **base,
-            "allowed": allowed,
-            "status_code": 200 if allowed else 429,
-            "state": state,
-            "used": used,
-            "warning": state in ("warning", "exhausted") or (
-                allowed and (used + 1) >= self._warn_fraction * limit),
-            "reserved": reserved,
-            "exhausted_by_provider_429": exhausted_429,
-        }
                     "used": None, "warning": False, "reserved": False,
                     "limit_requests_per_day": None, "window_reset_utc": None,
                     "seconds_to_reset": None}
@@ -991,7 +706,6 @@ class QuotaLedger:
 
     def snapshot(self, now: float | None = None) -> dict[str, Any]:
         """The full current usage picture, as served at ``GET /v1/quota``."""
-        when = time.time() if now is None else (_valid_ts(now) or time.time())
         def _denied(state: str, status: int) -> dict[str, Any]:
             return {"provider": "unknown", "model": "unknown",
                     "allowed": False, "status_code": status, "state": state,
@@ -1020,14 +734,6 @@ class QuotaLedger:
 
         providers: dict[str, dict[str, Any]] = {}
         warnings: list[str] = []
-        # Defense in depth: an invalid/secret-shaped identity is never
-        # echoed in a snapshot, however it entered the bucket map.
-        buckets = {
-            k: v for k, v in buckets.items()
-            if _valid_provider(k[0]) == k[0]
-            and (k[1] == "unattributed" or _valid_key_fp(k[1]) == k[1])
-            and (_valid_model(k[2]) == k[2] or k[2] == "unknown")
-        }
         for (provider, key_fp, model, _date), b in sorted(buckets.items()):
             entry = providers.setdefault(
                 provider,
@@ -1040,8 +746,6 @@ class QuotaLedger:
                 "key_fingerprint": None if key_fp == "unattributed" else key_fp,
                 "key_attributed": key_fp != "unattributed",
                 "model": model,
-                "requests": b["requests"],
-                "reserved": len([e for e in (b.get("reservations") or []) if e > when]),
                 "requests": _effective_requests(b),
                 "reserved_requests": int(b.get("reserved") or 0),
                 "successes": b["successes"],
@@ -1056,9 +760,6 @@ class QuotaLedger:
             }
             if provider in self._daily_limits:
                 limit = self._daily_limits[provider]
-                state = self._bucket_state(provider, b, when)
-                row["limit_requests_per_day"] = limit
-                row["used_fraction"] = round(self._effective(b, when) / limit, 4)
                 state = self._bucket_state(provider, b)
                 row["limit_requests_per_day"] = limit
                 row["used_fraction"] = round(_effective_requests(b) / limit, 4)
@@ -1066,7 +767,6 @@ class QuotaLedger:
                 row["exhausted_by_provider_429"] = b["exhausted_by_provider_429"]
                 if state != "ok":
                     warnings.append(
-                        f"{provider} key {key_fp} model {model}: {self._effective(b, when)}/{limit} "
                         f"{provider} key {key_fp} model {model}: {_effective_requests(b)}/{limit} "
                         f"requests today — {state.upper()}"
                         + (" (provider returned 429)" if b["exhausted_by_provider_429"] else "")
@@ -1154,11 +854,6 @@ class QuotaLedger:
                 "groq_basis": "operator-observed fleet-wide ceiling across all Groq keys, rolling 60 seconds",
                 "warning_fraction": self._warn_fraction,
                 "daily_limits": dict(self._daily_limits),
-                "daily_limits_cap": MAX_DAILY_LIMIT_PROVIDERS,
-                "daily_limits_dropped": self._daily_limits_dropped,
-            },
-            # Backward-compatible top-level alias (tests/consumers
-            # read snapshot["daily_limits"] directly).
             },
             "daily_limits": dict(self._daily_limits),
             "providers": providers,
