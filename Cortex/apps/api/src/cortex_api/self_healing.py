@@ -143,9 +143,9 @@ def build_supervisor(registry: Any, max_collaboration_rounds: int = 3) -> SelfHe
     # ── schema ──────────────────────────────────────────────────────────────
     async def probe_schema() -> bool:
         from cortex_api.config import engine
-        from cortex_api.schema import missing_tables
+        from cortex_api.schema import missing_tables_cached
 
-        return not await missing_tables(engine)
+        return not await missing_tables_cached(engine)
 
     async def repair_schema() -> bool:
         from cortex_api.config import engine
