@@ -1058,6 +1058,7 @@ jobs:
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp220_verifiable_artifact.py
+          .venv-forge-ci/bin/python -m pytest -q tests/test_utp007_source_receipt_formatter.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1206,7 +1207,11 @@ jobs:
           # UTP-054: worker-drain controls run unfiltered so testmon
           # selection cannot skip them.
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
+          # UTP-162: shared-request cancellation controls run
+          # unfiltered so testmon selection cannot skip them.
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp162_shared_request.py
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_catalogue_routing.py
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp034_provider_quota.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
