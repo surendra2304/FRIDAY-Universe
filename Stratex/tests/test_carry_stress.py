@@ -1355,3 +1355,25 @@ def test_positioning_signals_use_only_prior_calibration():
     d.loc[186:]=[.1,1.8,2.1,300.]
     for k,v in signals(d).items():
         assert (found[k][:186]==v[:186]).all()
+
+
+def test_independent_family_price_rejects_early_and_direction_errors():
+    import pandas as pd
+    from forward_cash_check import calculate
+    sample=dict(observed="2026-12-28T04:20:36Z",bid=99.,ask=100.,
+                order_authorized=False,signals={"long":1,"short":-1,"flat":0})
+    end=pd.Timestamp("2026-12-29T04:21Z")
+    payments=[dict(symbol="BTCUSDT",fundingTime=int(t.timestamp()*1000),fundingRate=".001",markPrice="100")
+              for t in pd.date_range("2026-12-28T08:00Z",periods=3,freq="8h")]
+    raw=dict(klines=[[int(end.timestamp()*1000),"102"]],fundingRate=payments)
+    now=end+pd.Timedelta(minutes=1)
+    r=calculate("BTCUSDT",sample,raw,now)
+    assert r["long"]==pytest.approx(2-.6-.404)
+    assert r["short"]==pytest.approx(100*(-3+.3-.402)/99)
+    assert r["flat"]==0
+    for bad,t in [(raw,end),(dict(raw,fundingRate=payments[:2]),now),
+                  (dict(raw,fundingRate=payments[::-1]),now),(dict(raw,klines=[[0,"102"]]),now)]:
+        with pytest.raises(ValueError):
+            calculate("BTCUSDT",sample,bad,t)
+    with pytest.raises(ValueError):
+        calculate("BTCUSDT",dict(sample,signals={"fake":2}),raw,now)
