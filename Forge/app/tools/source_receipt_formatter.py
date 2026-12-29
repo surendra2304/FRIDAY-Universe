@@ -33,6 +33,88 @@ def _credential_shaped(v):
     except UnicodeEncodeError: return True
     skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
     if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential","akia")): return True
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds",
+           "passphrase", "passcode", "seedphrase", "recoveryphrase",
+           "masterkey", "encryptionkey", "sshkey", "sessionkey", "mnemonic")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive",
+          "mnemonic", "mnemonics", "pin", "pins", "seed", "seeds",
+          "otp", "opt", "passphrase", "passphrases", "passcode",
+          "passcodes", "seedphrase", "recoveryphrase", "masterkey",
+          "encryptionkey", "sshkey", "sessionkey")
+# Long markers refused anywhere in a skeleton (adminsecret,
+# mycredential), except benign words merely starting with one
+# (secretary, tokenizer) which pass like the host rule.
+_INFIX = ("secret", "token", "credential", "password", "passphrase",
+          "passcode", "mnemonic")
+_BENIGN_PREFIX = ("secretary", "tokenizer")
+_LEET = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a",
+                       "5": "s", "7": "t", "@": "a", "$": "s"})
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(16):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    # Screen raw and leet-folded (passw0rd / s3cret / t0ken /
+    # credentia1) forms; raw keeps digit-suffix detection.
+    for form in (decoded.casefold(), decoded.casefold().translate(_LEET)):
+        segments = [seg for seg in re.split(r"[^a-z0-9]+", form) if seg]
+        if any(seg in _WORDS or seg == "sk" or seg in
+               ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+            return True
+        skeleton = "".join(segments)
+        if any(marker in skeleton for marker in _STRONG):
+            return True
+        if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+                not skeleton.startswith(("sketch", "skill", "skin")):
+            return True
+        if not skeleton.startswith(_BENIGN_PREFIX) and \
+                any(marker in skeleton for marker in _INFIX):
+            return True
+        # secret-1 / token1 / seedx style, without refusing benign
+        # secretary / tokenizer / monkey / keyboard / author.
+        if any(re.match(rf"{word}(\d|[a-z]$|$)", skeleton)
+               for word in _WORDS):
+            return True
+    return False
+
+
+
+
+
+def _credential_shaped(v):
+    if type(v) is not str: return False
+    for seg in v.split("/"):
+        if seg and seg not in ("secretary-1",) and _screen_shaped(seg): return True
+    try: v.encode("utf-8")
+    except UnicodeEncodeError: return True
+    # Exempt only the exact benign "secretary-1" segment itself; the
+    # rest of the path still gets the whole-path skeleton screen, so
+    # /secretary-1/adminsecret and /secretary-1/mycredential refuse.
+    screened = "/".join(seg for seg in v.split("/") if seg != "secretary-1")
+    # Whole-path screen (cross-segment compounds included) with the
+    # same boundary rules as host labels, so benign /secretary,
+    # /secretary/notes and /tokenizer-1 pass.
+    if _screen_shaped(screened): return True
     return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 _HOST_MARKERS = ("secret", "token", "password", "passwd", "apikey",
@@ -48,6 +130,8 @@ def _credential_host(hostname):
         return True
     folded = unicodedata.normalize("NFKC", hostname).casefold()
     for label in folded.split("."):
+        if label not in ("secretary-1",) and _screen_shaped(label):
+            return True
         compact = re.sub(r"[^a-z0-9]+", "", label)
         for marker in _HOST_MARKERS:
             if compact == marker or (

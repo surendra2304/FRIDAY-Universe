@@ -172,3 +172,61 @@ def test_x3_benign_host_label_and_accepted_field():
     r = format_source_receipt(
         {"source_url": "https://secret.example.com/a", "timestamp": 1})
     assert r["complete"] is False and r["accepted"] is False
+
+
+def test_muse11_residual_variants():
+    for bad in ("akia123", "aiza123", "sk-ab1"):
+        assert format_source_receipt({"source_url": f"https://example.invalid/{bad}", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
+    assert format_source_receipt({"source_url": "https://example.invalid/secretary-1", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
+
+
+def test_muse11_host_variants():
+    for bad in ("akia123", "aiza123", "sk-ab1"):
+        assert format_source_receipt({"source_url": f"https://{bad}.example.invalid/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
+    assert format_source_receipt({"source_url": "https://example.invalid/secretary-1/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
+
+
+def test_secretary1_segment_does_not_disable_path_screen():
+    # Muse 18 NEEDS WORK 8166812164 on #5142: the exact secretary-1
+    # segment is benign, but it must not exempt the rest of the path.
+    for bad in ("secretary-1/adminsecret", "secretary-1/mycredential",
+                "adminsecret/secretary-1", "secretary-1/secretary-1/token1"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{bad}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is False, bad
+        assert r["source_url"] is None, bad
+    for good in ("secretary-1", "secretary-1/x", "x/secretary-1/y"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{good}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is True, good
+
+
+def test_tp8_credential_cohort_path_and_host():
+    # Muse TP8 NEEDS WORK 8168349819 on #5245: credential cohort
+    # echoed in path/host; benign secretary/tokenizer over-refused.
+    for bad in ("mnemonic", "pin", "seed", "seeds", "otp",
+                "passphrase", "passcode", "seedphrase",
+                "recoveryphrase", "masterkey", "encryptionkey",
+                "sshkey", "sessionkey", "seedx", "passphrasex",
+                "passcodex", "opt-1", "passw0rd", "s3cret", "t0ken",
+                "credentia1-1", "secretary-1/seed-1"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{bad}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is False, bad
+        assert r["source_url"] is None, bad
+    for bad_host in ("mnemonic", "seed", "otp", "passphrase",
+                     "masterkey-1"):
+        r = format_source_receipt(
+            {"source_url": f"https://{bad_host}.example.invalid/x",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is False, bad_host
+        assert r["source_url"] is None, bad_host
+    for good in ("secretary", "secretary/notes", "tokenizer-1",
+                 "secretary-1", "secretary-1/x"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{good}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is True, good
