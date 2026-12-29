@@ -437,7 +437,7 @@ def test_probe_dead_connection_select_records_failure_and_recovers(monkeypatch, 
         health_module, "_open_probe_connection", lambda _mgr: manager._connections.pop(0)
     )
 
-    with caplog.at_level(logging.WARNING, logger="app.api.health"):
+    with caplog.at_level(_logging.WARNING, logger="app.api.health"):
         _run_probe_bounded(health_module, manager)
 
     assert dead.closed is True
@@ -520,7 +520,7 @@ async def test_readiness_db_failure_logs_no_traceback(monkeypatch, caplog):
         health_module.db_manager, "connection", failing_connection, raising=False
     )
 
-    with caplog.at_level(logging.WARNING, logger="app.api.health"):
+    with caplog.at_level(_logging.WARNING, logger="app.api.health"):
         with pytest.raises(HTTPException) as excinfo:
             await health_module.health_readiness()
 
@@ -786,3 +786,244 @@ def test_sanitize_probe_error_masks_key_value_secrets():
         assert leaked not in msg
     assert "password=***" in msg
     assert len(msg) <= 200
+
+
+# --- Forge second slice (hub #5223): bounded sync connect, guard-busy
+# cache/logging, pool 5+5/300+pool_timeout, status connected truth ---
+import logging as _logging
+from contextlib import asynccontextmanager as _asynccontextmanager
+
+from app.api import health as health_module
+from app.memory import oracle_logon_gate as gate
+from app.memory.db import forge_pool_kwargs
+
+# --- (c) pool bound -------------------------------------------------------
+
+def test_pool_defaults_bounded(monkeypatch):
+    for name in (
+        "FORGE_DB_POOL_SIZE",
+        "FORGE_DB_MAX_OVERFLOW",
+        "FORGE_DB_POOL_RECYCLE",
+        "FORGE_DB_POOL_TIMEOUT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    assert forge_pool_kwargs() == {
+        "pool_pre_ping": True,
+        "pool_size": 5,
+        "max_overflow": 5,
+        "pool_recycle": 300,
+        "pool_timeout": 2,
+    }
+
+
+def test_pool_env_overrides_clamped_and_invalid_falls_back(monkeypatch):
+    monkeypatch.setenv("FORGE_DB_POOL_SIZE", "999999")
+    monkeypatch.setenv("FORGE_DB_MAX_OVERFLOW", "-50")
+    monkeypatch.setenv("FORGE_DB_POOL_RECYCLE", "999999999")
+    monkeypatch.setenv("FORGE_DB_POOL_TIMEOUT", "inf")
+    kwargs = forge_pool_kwargs()
+    assert kwargs["pool_size"] == 10
+    assert kwargs["max_overflow"] == 0
+    assert kwargs["pool_recycle"] == 1800
+    assert kwargs["pool_timeout"] == 2  # non-finite -> default, never inf
+
+    monkeypatch.setenv("FORGE_DB_POOL_SIZE", "not-a-number")
+    monkeypatch.setenv("FORGE_DB_POOL_TIMEOUT", "0")
+    kwargs = forge_pool_kwargs()
+    assert kwargs["pool_size"] == 5
+    assert kwargs["pool_timeout"] == 0.1  # clamped, never unbounded/zero
+
+
+# --- (a) bounded sync connect ----------------------------------------------
+
+def test_sync_connect_attempt_is_hard_bounded_and_reaps_late(monkeypatch, tmp_path):
+    monkeypatch.setenv("FRIDAY_ORACLE_LOGON_GATE_DIR", str(tmp_path))
+    monkeypatch.setenv("FRIDAY_ORACLE_LOGON_CONNECT_TIMEOUT_SECONDS", "0.05")
+    closed = []
+
+    class _LateConn:
+        def close(self):
+            closed.append(True)
+
+    def _slow_connect(**params):
+        assert params["tcp_connect_timeout"] == 2
+        time.sleep(0.3)
+        return _LateConn()
+
+    started = time.monotonic()
+    with pytest.raises(gate.LogonGateConnectTimeout):
+        gate.connect_oracle_sync(
+            _slow_connect,
+            {"tcp_connect_timeout": 2},
+            agent="forge",
+            attempts=1,
+            total_budget_seconds=1.0,
+        )
+    # Caller released at the attempt bound, not after the stalled logon.
+    assert time.monotonic() - started < 0.25
+    # The abandoned attempt's late connection is reaped, not leaked.
+    deadline = time.monotonic() + 2.0
+    while not closed and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert closed == [True]
+
+
+def test_sync_connect_success_and_error_type_preserved(monkeypatch, tmp_path):
+    monkeypatch.setenv("FRIDAY_ORACLE_LOGON_GATE_DIR", str(tmp_path))
+    sentinel = object()
+    assert (
+        gate.connect_oracle_sync(
+            lambda **params: sentinel, {}, agent="forge", attempts=1
+        )
+        is sentinel
+    )
+
+    def _fail(**params):
+        raise RuntimeError("logon failed password=hunter2secret")
+
+    with pytest.raises(RuntimeError):
+        gate.connect_oracle_sync(_fail, {}, agent="forge", attempts=1)
+    # Error text reaching logs is redacted by the health sanitizer.
+    sanitized = health_module._sanitize_probe_error(
+        RuntimeError("logon failed password=hunter2secret")
+    )
+    assert "hunter2secret" not in sanitized
+
+
+# --- (b) guard-busy cache/logging ------------------------------------------
+
+def _seed_probe(**overrides):
+    now = time.monotonic()
+    probe = {
+        "state": True,
+        "evidence": "SELECT 1 succeeded",
+        "checked_at": now - 30.0,
+        "attempt_at": now - 30.0,
+        "last_success_at": now - 30.0,
+        "observed_at": health_module._observed_at(),
+        "detail": None,
+        "error": None,
+    }
+    probe.update(overrides)
+    health_module._LAST_PROBE = probe
+    return probe
+
+
+def test_guard_busy_records_attempt_and_preserves_last_success(caplog):
+    seeded = _seed_probe()
+    health_module._LAST_BUSY_LOG_AT = 0.0
+    assert health_module._PROBE_CONNECTION_GUARD.acquire(blocking=False)
+    try:
+        with caplog.at_level(_logging.WARNING, logger=health_module.logger.name):
+            health_module._run_probe_sync(object())
+            first = dict(health_module._LAST_PROBE)
+            health_module._run_probe_sync(object())
+            second = dict(health_module._LAST_PROBE)
+    finally:
+        health_module._PROBE_CONNECTION_GUARD.release()
+
+    assert first["detail"] == "probe_busy"
+    assert first["state"] is False  # never faked as fresh success
+    assert first["checked_at"] > seeded["checked_at"]  # attempt advances
+    assert second["checked_at"] >= first["checked_at"]
+    assert first["last_success_at"] == seeded["last_success_at"]
+    assert second["last_success_at"] == seeded["last_success_at"]
+    busy_logs = [r for r in caplog.records if "probe busy" in r.getMessage()]
+    assert len(busy_logs) == 1  # throttled, not silent and not spammy
+
+
+# --- (d) status/health connected truthfulness -------------------------------
+
+def test_probe_connected_transitions():
+    now = time.monotonic()
+    _seed_probe(checked_at=now, attempt_at=now, last_success_at=now)
+    assert health_module._probe_database_connected(now) == (True, None, 0.0)
+
+    _seed_probe(
+        checked_at=now - 120.0,
+        attempt_at=now - 120.0,
+        last_success_at=now - 120.0,
+    )
+    connected, detail, stale = health_module._probe_database_connected(now)
+    assert connected is False and detail == "probe_stale" and stale >= 120.0
+
+    for detail_name in ("probe_busy", "probe_timeout", "probe_pending"):
+        _seed_probe(
+            state=False,
+            checked_at=now,
+            attempt_at=now,
+            detail=detail_name,
+            error="storage_unavailable",
+        )
+        connected, detail, _ = health_module._probe_database_connected(now)
+        assert connected is False and detail == detail_name
+
+    _seed_probe(
+        state=False,
+        checked_at=now,
+        attempt_at=now,
+        detail="DATABASE_UNREACHABLE",
+        error="OperationalError",
+    )
+    connected, detail, _ = health_module._probe_database_connected(now)
+    assert connected is False and detail == "DATABASE_UNREACHABLE"
+
+
+class _CountManager:
+    def __init__(self, count=None, fail=False):
+        self._count = count
+        self._fail = fail
+
+    @_asynccontextmanager
+    async def connection(self):
+        if self._fail:
+            raise RuntimeError("count read failed")
+        count = self._count
+
+        class _Conn:
+            async def execute(self, _stmt):
+                class _Cur:
+                    async def fetchone(self):
+                        return (count,)
+
+                return _Cur()
+
+        yield _Conn()
+
+
+def _run_detailed(monkeypatch, manager):
+    monkeypatch.setattr(health_module, "db_manager", manager)
+    monkeypatch.setattr(
+        health_module.deep_ai_universe, "check_health", lambda: True
+    )
+    monkeypatch.setattr(
+        health_module.production_monitor, "get_system_metrics", lambda: {}
+    )
+    monkeypatch.setattr(
+        health_module.production_monitor,
+        "check_alerts",
+        lambda: health_module.AlertStatus(has_active_alerts=False, alerts=[]),
+    )
+    return asyncio.run(health_module.health_detailed())
+
+
+def test_status_connected_follows_probe_not_task_count(monkeypatch):
+    now = time.monotonic()
+    _seed_probe(checked_at=now, attempt_at=now, last_success_at=now)
+    result = _run_detailed(monkeypatch, _CountManager(fail=True))
+    assert result.database["connected"] is True
+    assert result.database["task_count_known"] is False
+    assert result.database["total_tasks_recorded"] == 0
+
+    _seed_probe(
+        state=False,
+        checked_at=now,
+        attempt_at=now,
+        detail="probe_busy",
+        error="storage_unavailable",
+    )
+    result = _run_detailed(monkeypatch, _CountManager(count=7))
+    assert result.database["connected"] is False
+    assert result.database["detail"] == "probe_busy"
+    assert result.database["task_count_known"] is True
+    assert result.database["total_tasks_recorded"] == 7
