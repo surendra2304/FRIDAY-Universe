@@ -52,7 +52,7 @@ does not validate any real data deletion.
   evidence is issued only by the module (one-time token) and cannot
   be constructed directly or forged via `dataclasses.replace`;
   `put` may update a record but never flip its synthetic flag.
-- `Memora/tests/test_utp127_synthetic_delete.py` — 24 tests
+- `Memora/tests/test_utp127_synthetic_delete.py` — 26 tests
   (12 carried, with the padded-parent and padded-constructor-key
   cases updated to the refusal semantics, plus 8 regressions:
   hostile str subclass, hostile store subclass/no partial delete,
@@ -65,12 +65,12 @@ does not validate any real data deletion.
 
 ## Verification
 
-- Local direct run of the 24 tests against the fixed module: 24/24
+- Local direct run of the 26 tests against the fixed module: 26/26
   pass. Credential screen is normalised (percent-decode, combining
   strip, homoglyph fold, separator compaction): secret-1 /
   s.e.c.r.e.t-1 / %73ecret-1 / auth-1 / key-1 / s k_live_... /
-  38-char opaque refused never echoed; secretary-1 / tokenizer /
-  token-1 / password-1 / api-key-1 / sketch-1 accepted. Shadow ids
+  38-char opaque refused never echoed; secretary-1 / tokenizer / sketch-1 accepted; token-1 /
+  password-1 / api-key-1 and plural/synonym/compound cohort refused. Shadow ids
   (sel/SEL/sel./s_e_l) collide and refuse; a shadow parent_id
   refuses rather than orphaning.
 - Old-module probe against PR #4788 head reproduced the verdict
@@ -96,7 +96,7 @@ credential assignment variants secret=/token=/auth=/credential=/
 privatekey=/s.e.c.r.e.t=/%73ecret= and long-suffix secret12345 /
 secret-abc now refused whole never echoed (compact assignment +
 separator-suffix screening, unlimited digit suffix); benign
-secretary-1/tokenizer/token-1/password-1/api-key-1 still pass.
+secretary-1/tokenizer still pass; token-1/password-1/api-key-1 refused.
 Regression tests added. Five states: implemented YES / tested
 PARTIAL (local tests; fresh CI on replacement PR) / merged NO /
 deployed NO / production-verified NO. Author does not self-verify or
