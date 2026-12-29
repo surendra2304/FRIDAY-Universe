@@ -1,0 +1,9 @@
+# FU-X142 · Demo settlement attribution
+
+This is read-only evidence for an independently established flat demo reset. Use a local copy of the position tags and the existing DemoFuturesReader in the private Stratex runtime. Never put account exports, credentials, balances or position records in this repository.
+
+Call `measurement.demo_settled_book.collect(reader, tags, grant_time_ms)`. Use the exact timestamp of a verified 5,000 USDT re-grant with zero starting inventory. Neither a reset inferred from ledger times nor an arbitrary rolling window is supported. All relevant instruments must be linear USDT demo futures in one-way mode. Require fee or realized receipts for every market. If a trade with neither receipt could precede the earliest identified fill, supply the complete independently exported trades to `reconcile` instead. Refuse saturated pages, moving wallets and settlement ambiguity. The reader cannot infer omitted zero-cost flat cycles.
+
+Each commission and realized payment must agree with the venue trade ID, symbol, sign, amount and UTC second. Funding belongs to the active position. If a trade shares the funding second the ownership is uncertain and the report is refused. Position tags may assign a strategy only by a unique demo symbol, entry order and matching direction. Ambiguous or mixed ownership stays unattributed. Exposure added to an existing position and partial exits remain in the same episode until quantity returns to zero.
+
+The closed and open groups separately include realized P&L, paid commissions and signed funding. The open group's net excludes unrealized P&L. The cash identity must match the wallet exactly, and the signed inventory must match open positions. This does not certify the local fill ledger, fill prices, available collateral or forward eligibility. It cannot clear a latch, change a stop or authorize trading.

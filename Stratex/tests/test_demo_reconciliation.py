@@ -138,3 +138,87 @@ def test_midnight_loss_cannot_reset_before_check():
     ] + [[ts + DAY, u, e] for ts, u, e in marks[2:-2880]]
     with pytest.raises(ValueError, match="daily breaker"):
         assess(book, local, venue)
+
+
+def _settlement_inputs():
+    def fill(i, side, qty, pnl):
+        return dict(symbol="BTCUSDT", id=i, orderId=100+i, side=side, qty=str(qty),
+                    realizedPnl=str(pnl), commissionAsset="USDT", commission=".01",
+                    time=i*1000+200, positionSide="BOTH")
+    def inc(i, kind, val, trade=""):
+        return dict(symbol="BTCUSDT",asset="USDT",incomeType=kind, time=i*1000,
+                    income=str(val),tranId=100+i,tradeId=str(trade))
+    grant=dict(inc(1,"TRANSFER",5000),tranId=0,symbol="")
+    trades=[fill(2,"BUY",2,0),fill(4,"SELL",1,3),fill(5,"SELL",1,-1),fill(6,"SELL",2,0)]
+    income=[grant,inc(3,"FUNDING_FEE",-.04),inc(4,"REALIZED_PNL",3,4),
+            inc(5,"REALIZED_PNL",-1,5),inc(7,"FUNDING_FEE",.02)]
+    income.extend(inc(t["id"],"COMMISSION",-.01,t["id"]) for t in trades)
+    tags=[dict(symbol="BTCUSDT",order_id=100+i,strategy=k,ts=i+.3,venue="binance_futures",
+               venue_env="https://demo-fapi.binance.com",side="LONG" if i==2 else "SHORT")
+          for i,k in [(2,"alpha"),(6,"beta")]]
+    return dict(income=income,trades=trades,tags=tags,wallet="5001.94",start=1000,
+                positions=[dict(symbol="BTCUSDT",positionAmt="-2",positionSide="BOTH")])
+
+
+def test_settlement_joins_partial_fills_and_funding_without_closing_open_inventory():
+    from measurement.demo_settled_book import reconcile
+    data=_settlement_inputs()
+    result=reconcile(**data)
+    assert result["closed"]["alpha"]["net"] == "1.93"
+    assert result["closed"]["alpha"]["count"] == 1
+    assert result["open"]["beta"]["net"] == "0.01"
+    assert result["residual"] == "0.00"
+    assert result["entries_authorized"] is False
+    data["tags"]=[]
+    assert reconcile(**data)["closed"]["unattributed"]["count"] == 1
+
+
+def test_settlement_rejects_ambiguous_or_unverified_cash():
+    import pytest
+    from measurement.demo_settled_book import reconcile
+    for case in range(11):
+        x=_settlement_inputs()
+        if case==0: x["income"].append(x["income"][1])
+        if case==1: x["wallet"]="5001.93"
+        if case==2: x["positions"]=[]
+        if case==3: x["trades"][0]["qty"]="nan"
+        if case==4: x["trades"][1]["realizedPnl"]="2"
+        if case==5: x["trades"].pop()
+        if case==6: x["income"][2]["tradeId"]="9"
+        if case==7: x["income"][1]["time"]=2000
+        if case==8: x["trades"][0]["commissionAsset"]="BNB"
+        if case==9: x["trades"][0]["qty"]=".5"
+        if case==10: x["income"][0]["tranId"]=1
+        with pytest.raises(ValueError):
+            reconcile(**x)
+
+
+def test_settlement_reader_refuses_live_saturated_or_moving_book():
+    from measurement.demo_settled_book import collect, reconcile
+    x=_settlement_inputs()
+    class Reader:
+        base_url="https://demo-fapi.binance.com"
+        def account(self):
+            return {"assets":[{"asset":"USDT","walletBalance":next(self.balances)}]}
+        def income(self,start):
+            return x["income"]
+        def signed_get(self,path,params):
+            assert path=="/fapi/v1/userTrades"
+            assert params==dict(symbol="BTCUSDT",fromId=2,limit=1000)
+            return x["trades"]*self.n
+        def open_positions(self):
+            return x["positions"]
+    r=Reader()
+    r.n=1
+    r.balances=iter([x["wallet"]]*2)
+    assert collect(r,x["tags"],1000)==reconcile(**x)
+    r.balances=iter([x["wallet"],"4999"])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.n=250
+    r.balances=iter([x["wallet"]])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.base_url="https://fapi.binance.com"
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
