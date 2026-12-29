@@ -1446,6 +1446,8 @@ def _fallback_reason_code(
             return reason
     if attempt_failed:
         return "provider_degraded" if degraded else "attempt_failed"
+    if attempt_failed is True:
+        return "provider_degraded" if degraded is True else "attempt_failed"
     if type(fallback_reason) is str and fallback_reason.strip():
         return "provider_fallback"
     return None
@@ -2007,6 +2009,9 @@ async def chat_completions(req: ChatCompletionRequest):
             "served_by_model": served_model,
             "served_by_policy": bool(res.served_by_policy),
             "fallback_reason": res.fallback_reason,
+            # UTP-044: never echo the provider/caller fallback_reason
+            # verbatim (it may carry credential material); only the
+            # typed fallback_reason_code below leaves this layer.
             # UTP-044: initial selection cause first, then the retry
             # cause, then an established provider fallback; None when
             # no cause was established (never a fabricated default).

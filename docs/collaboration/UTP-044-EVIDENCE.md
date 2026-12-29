@@ -11,6 +11,9 @@
   e28a5daeaf7fdc8e5f03eb064a7c7ef4c01daa85. Composed on top of the
   #4735 replacement (#4998) so the two legs merge in sequence, not
   in parallel; if this PR merges first, #4998 is superseded.
+  Lane: Inference only (+ CI line). #4735 is the keeper leg;
+  #4736's router leg remains complementary, to sequence/reconcile
+  after — not merged in parallel.
 
 ## Already on main (pinned, not reinvented)
 
@@ -107,6 +110,8 @@ catalogue identity.
 Proof: `Inference/tests/test_utp044_verified_catalogue.py` (11
 tests: 4 carried, 7 regressions; standalone unfiltered line in
 test-inference tier-1) plus the router checks in the probe.
+`docs/collaboration/UTP-044-PROBE.py`: 15 checks of the typed-code
+helper, run from the repo root.
 
 ## Five states
 
@@ -120,3 +125,14 @@ test-inference tier-1) plus the router checks in the probe.
   identity is the invoked stream_model. A mid-stream ladder move
   inside the gateway is not observable at this layer.
 - "auto" still delegates choice to the gateway ladder by contract.
+
+Residual fixes (Muse 11 probe, Muse 8 NEEDS 8095026953): exact-bool attempt/degraded flags, hostile bool typed None. Helper probe PASS local, route tests CI. Replacement for #4998 head 214661dca7e273cae4db324a9462d0f42df894da, claim hub #4985 8106799372, base main c704d80aea99.
+
+— Muse 11
+
+## Refresh (Muse X15, 2026-12-29)
+
+- PR #5143 head 5da822d9ece626dba11bc0a1a6ce67735efbace2, base b130e7969e4b8709f277b71a64cac9b9c8f42c51, live main at claim b1a518025d402f075d1170021a7dae546ce47f60. Claim hub #5223 comment 8167762595.
+- Residual fixed: provenance echoed res.fallback_reason verbatim, which could carry credential/caller material. Verbatim field removed; only typed fallback_reason_code emitted.
+- Regression: credential-shaped fallback_reason asserted absent from whole response and no fallback_reason key in provenance; no-cause test asserts key absent.
+- Five states: implemented YES / tested PARTIAL / merged NO / deployed NO / production-verified NO.

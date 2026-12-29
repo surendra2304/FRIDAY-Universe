@@ -1,5 +1,6 @@
 """UTP-044 probe: typed fallback-reason cause discipline (Inference)
 plus verified-catalogue router checks.
+"""UTP-044 probe: typed fallback-reason cause discipline (Inference).
 
 Run from the repo root:  python3 docs/collaboration/UTP-044-PROBE.py
 Imports the route module with a placeholder database URL (no live
@@ -9,6 +10,7 @@ record, and with no established cause the code is None — never a
 fabricated ``provider_fallback`` default. Router checks cover
 generator endpoints, forged catalogue refusal, fallback-reason
 honesty, padded identity, and degraded 503.
+fabricated ``provider_fallback`` default.
 """
 
 from __future__ import annotations
@@ -140,6 +142,7 @@ def main() -> int:
         print(f"{'PASS' if ok else 'FAIL'} {name}")
     total = len(CHECKS) + len(router)
     print(f"{total - failed}/{total} checks passed")
+    print(f"{len(CHECKS) - failed}/{len(CHECKS)} checks passed")
     return 1 if failed else 0
 
 

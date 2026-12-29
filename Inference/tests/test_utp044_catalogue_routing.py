@@ -252,6 +252,7 @@ async def test_substitution_without_established_cause_reports_none(
     body = res.json()
     assert body["model"] == FAST
     assert body["provenance"]["fallback_reason"] is None
+    assert "fallback_reason" not in body["provenance"]
     assert body["provenance"]["fallback_reason_code"] is None
 
 
@@ -262,12 +263,15 @@ async def test_provider_fallback_reason_establishes_provider_fallback(
     async def stub(req):
         return _response(
             req, model_used=FAST, fallback_reason="primary provider timed out"
+            req, model_used=FAST, fallback_reason="credential=credential-marker-5143-do-not-echo"
         )
 
     monkeypatch.setattr(unified_provider_manager, "execute", stub)
     res = await _post(auth, _payload("Hello, how are you today?", model=CATALOGUE))
     assert res.status_code == 200, res.text
     assert res.json()["provenance"]["fallback_reason_code"] == "provider_fallback"
+    assert "fallback_reason" not in res.json()["provenance"]
+    assert "credential-marker-5143-do-not-echo" not in res.text
 
 
 def test_fallback_reason_code_only_honours_explicit_selection_reason():
@@ -306,3 +310,11 @@ def test_fallback_reason_code_only_honours_explicit_selection_reason():
         )
         == "model_quarantined"
     )
+
+
+def test_muse11_hostile_flags_typed_none():
+    class _Hostile:
+        def __bool__(self):
+            raise KeyboardInterrupt
+    assert v1._fallback_reason_code({}, attempt_failed=_Hostile()) is None
+    assert v1._fallback_reason_code({}, attempt_failed=True, degraded=_Hostile()) == "attempt_failed"
