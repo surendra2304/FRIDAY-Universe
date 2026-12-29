@@ -20,6 +20,7 @@ from app.media_store import (
     record_media_file,
 )
 from app.migrations import run_additive_migrations
+from app.probe_cache import CachedResult
 from app.models import AgentTask, Asset, ContentPack, PublishJob, RenderJob, Source, VideoMetric, VideoProject, utcnow
 from app.schemas import (
     AgentTaskCancelRequest,
@@ -128,19 +129,68 @@ def _start_queue_worker() -> None:
     log.info("In-process queue worker started (durable task queues will be consumed)")
 
 
+def _live_dependency_probe() -> dict:
+    """Both Oracle dependency checks in parallel (was sequential ~2.7s)."""
+    import threading
+
+    outcome: dict = {}
+
+    def _database() -> None:
+        try:
+            with engine.connect() as connection:
+                connection.execute(select(1))
+            outcome["database_ok"] = True
+        except Exception:
+            log.exception("Dependency database check failed")
+            outcome["database_ok"] = False
+
+    def _media() -> None:
+        outcome["media_receipt"] = media_warehouse_status()
+
+    workers = [
+        threading.Thread(target=_database, name="vyralx-probe-db", daemon=True),
+        threading.Thread(target=_media, name="vyralx-probe-media", daemon=True),
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    outcome.setdefault("database_ok", False)
+    outcome.setdefault(
+        "media_receipt",
+        {"configured": True, "connected": False, "backend": None, "tables_found": []},
+    )
+    return outcome
+
+
+_DEPENDENCY_PROBE = CachedResult(
+    _live_dependency_probe,
+    "VYRALX_PROBE_TTL_SECONDS",
+    "VYRALX_PROBE_TIMEOUT_SECONDS",
+)
+
+
+def _dependency_probe() -> tuple[bool, dict, dict]:
+    """Cached (database_ok, media_receipt, meta); stale labelled, >90s untrusted."""
+    meta = _DEPENDENCY_PROBE.meta()
+    result = meta["result"] or {}
+    database_ok = bool(result.get("database_ok"))
+    media_receipt = result.get("media_receipt") or {
+        "configured": True, "connected": False, "backend": None, "tables_found": [],
+    }
+    age = meta["age_seconds"]
+    if age is None or age > 90:
+        database_ok = False
+        media_receipt = {**media_receipt, "connected": False, "tables_found": []}
+    return database_ok, media_receipt, meta
+
+
 @app.get("/health")
 def health():
     # REL-004 section 2.2 contract: expose real capabilities so the fleet
     # classifier can mark this peer ONLINE instead of capability_unknown.
-    database_ok = False
-    try:
-        with engine.connect() as connection:
-            connection.execute(select(1))
-        database_ok = True
-    except Exception:
-        log.exception("Health database check failed")
+    database_ok, media_receipt, _probe_meta = _dependency_probe()
     ffmpeg_ok = shutil.which(settings.ffmpeg_bin) is not None
-    media_receipt = media_warehouse_status()
     media_ok = (
         not media_receipt["configured"]
         or (media_receipt["connected"] and bool(media_receipt["tables_found"]))
@@ -149,6 +199,8 @@ def health():
         "database": {
             "state": "ok" if database_ok else "unavailable",
             "evidence": "SELECT 1 succeeded" if database_ok else "SELECT 1 failed",
+            "probe_age_seconds": _probe_meta["age_seconds"],
+            "probe_stale": _probe_meta["stale"],
             "checked_at": datetime.now(timezone.utc).isoformat(),
         },
         "ffmpeg": {
@@ -175,13 +227,7 @@ def health():
 
 @app.get("/ready")
 def ready():
-    database_ok = False
-    try:
-        with engine.connect() as connection:
-            connection.execute(select(1))
-        database_ok = True
-    except Exception:
-        log.exception("Readiness database check failed")
+    database_ok, media_receipt, _probe_meta = _dependency_probe()
     ffmpeg_ok = shutil.which(settings.ffmpeg_bin) is not None
     worker_ok = not settings.worker_required
     worker_status = "not_required"
@@ -197,7 +243,6 @@ def ready():
             worker_status = "healthy" if worker_ok else "stale"
         except (OSError, ValueError, KeyError, TypeError):
             worker_status = "missing"
-    media_receipt = media_warehouse_status()
     media_ok = (
         not media_receipt["configured"]
         or (media_receipt["connected"] and bool(media_receipt["tables_found"]))
