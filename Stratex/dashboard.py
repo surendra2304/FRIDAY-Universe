@@ -1434,45 +1434,89 @@ def _conn_state(value):
     return "ERROR"
 
 
-def _probe_stratex_database():
-    """Live Oracle probe for the /health database dependency (REL-004 §2.2).
+# Cached bounded database probe: /health and /ready must not pay a fresh
+# Oracle logon per call (measured ~4s). One pooled engine is reused and
+# the verdict is cached (db_probe_cache.CachedProbe: TTL, single
+# background refresh, guard-busy stale+age, hard cold-call bound).
+_DB_PROBE_ENGINE = {"url": None, "engine": None}
 
-    Verbatim the probe /ready already performs: backend from the configured
-    URL, status "connected" only after a real SELECT 1 FROM DUAL. Returns
-    (db_backend, db_status); never raises and never includes a secret —
-    only the backend name and the connected/unavailable verdict.
+
+def _db_probe_engine(probe_url):
+    cached = _DB_PROBE_ENGINE
+    if cached["engine"] is not None and cached["url"] == probe_url:
+        return cached["engine"]
+    from sqlalchemy import create_engine
+
+    engine = create_engine(
+        probe_url,
+        pool_size=5,
+        max_overflow=5,
+        pool_recycle=300,
+        pool_timeout=5,
+        pool_pre_ping=True,
+    )
+    old = cached["engine"]
+    cached["url"] = probe_url
+    cached["engine"] = engine
+    if old is not None:
+        try:
+            old.dispose()
+        except Exception:
+            pass
+    return engine
+
+
+def _probe_stratex_database_live():
+    """One real Oracle SELECT 1 FROM DUAL via the shared pooled engine.
+
+    Returns (db_backend, db_status); never raises and never includes a
+    secret — only the backend name and the connected/unavailable verdict.
     """
     db_backend = "unconfigured"
     db_status = "unavailable"
     try:
         import config as cfg
-        import os as _os
+
         db_url = (
-            _os.getenv("STRATEX_DATABASE_URL")
-            or _os.getenv("DATABASE_URL")
+            os.getenv("STRATEX_DATABASE_URL")
+            or os.getenv("DATABASE_URL")
             or getattr(cfg, "DATABASE_URL", "")
             or getattr(cfg, "DB_URL", "")
         )
         if db_url and isinstance(db_url, str):
             if db_url.lower().startswith(("oracle", "oracledb")):
                 db_backend = "oracle"
-
-                from sqlalchemy import create_engine, text
-                from sqlalchemy.pool import NullPool
+                from sqlalchemy import text
 
                 probe_url = db_url
                 if probe_url.startswith("oracle+oracledb_async://"):
                     probe_url = "oracle+oracledb://" + probe_url[len("oracle+oracledb_async://"):]
-                engine = create_engine(probe_url, poolclass=NullPool, pool_pre_ping=True)
-                try:
-                    with engine.connect() as conn:
-                        conn.execute(text("SELECT 1 FROM DUAL"))
-                    db_status = "connected"
-                finally:
-                    engine.dispose()
+                engine = _db_probe_engine(probe_url)
+                with engine.connect() as conn:
+                    conn.execute(text("SELECT 1 FROM DUAL"))
+                db_status = "connected"
     except Exception:
         db_status = "unavailable"
     return db_backend, db_status
+
+
+from db_probe_cache import CachedProbe as _CachedProbe
+
+_DB_PROBE = _CachedProbe(
+    lambda: _probe_stratex_database_live(),
+    "STRATEX_DB_PROBE_TTL_SECONDS",
+    "STRATEX_DB_PROBE_TIMEOUT_SECONDS",
+)
+
+
+def _probe_stratex_database_meta():
+    """Cached probe verdict with age/stale truth for capability evidence."""
+    return _DB_PROBE.meta()
+
+
+def _probe_stratex_database():
+    """Cached (db_backend, db_status) for /health and /ready."""
+    return _DB_PROBE.verdict()
 
 
 def _stratex_capability_report(engine_data, now_iso):
@@ -1596,8 +1640,19 @@ def _stratex_capability_report(engine_data, now_iso):
         )
 
     db_backend, db_status = _probe_stratex_database()
-    if db_status == "connected":
+    _db_meta = _probe_stratex_database_meta()
+    _db_age = _db_meta["age_seconds"]
+    _db_age_txt = "unknown" if _db_age is None else f"{_db_age:.1f}s"
+    if db_status == "connected" and _db_age is not None and _db_age > 90:
+        db_entry = _entry(
+            "unavailable",
+            f"last Oracle probe succeeded {_db_age_txt} ago, refresh overdue",
+            "DATABASE_PROBE_STALE",
+        )
+    elif db_status == "connected":
         db_entry = _entry("ok", "Oracle SELECT 1 FROM DUAL succeeded")
+        db_entry["probe_age_seconds"] = _db_age
+        db_entry["probe_stale"] = _db_meta["stale"]
     elif db_backend == "unconfigured":
         db_entry = _entry(
             "unavailable",
