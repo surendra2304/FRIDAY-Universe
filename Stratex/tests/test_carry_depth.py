@@ -283,15 +283,30 @@ def test_quarterly_quote_charges_depth_and_cannot_authorize():
 
 def test_drawdown_history_preserves_breach_after_recovery_and_rejects_reset():
     from stop_budget_audit import wallet_path, observed_drawdown
+
     grant = dict(time=1000, asset="USDT", incomeType="TRANSFER", tranId=0, income=5000)
     cost = dict(grant, time=2000, incomeType="COMMISSION", tranId=1, income=-250)
     gain = dict(grant, time=5000, incomeType="REALIZED_PNL", tranId=2, income=400)
+
     def snapshot(t, wallet):
-        return dict(t=t, end=t+1, heartbeat=t, count=0, opening=5000, wallet=wallet, floating=0,
-                    paused=True, breaker=False, alerts=[], positions=[], stops=[])
-    rows = [snapshot(3,4750),snapshot(6,5150)]
-    ranges = [(r["t"],r["end"]) for r in rows]
-    receipts = [grant,cost,gain]
+        return dict(
+            t=t,
+            end=t + 1,
+            heartbeat=t,
+            count=0,
+            opening=5000,
+            wallet=wallet,
+            floating=0,
+            paused=True,
+            breaker=False,
+            alerts=[],
+            positions=[],
+            stops=[],
+        )
+
+    rows = [snapshot(3, 4750), snapshot(6, 5150)]
+    ranges = [(r["t"], r["end"]) for r in rows]
+    receipts = [grant, cost, gain]
     proof = wallet_path(receipts, 1000, ranges)
     out = observed_drawdown(rows, proof)
     assert out["max_observed_drawdown_pct"] == 5 and out["first_drawdown_breach"] == 4
@@ -299,23 +314,42 @@ def test_drawdown_history_preserves_breach_after_recovery_and_rejects_reset():
     assert not out["coverage_certified"] and not out["entries_authorized"]
     for more in [dict(grant, time=2800, tranId=3), cost, dict(cost, time=3500, tranId=4)]:
         with pytest.raises(ValueError):
-            wallet_path(receipts+[more], 1000, ranges)
-    for bad in [rows[::-1],rows[:1], [dict(rows[0],wallet=4749),rows[1]],
-                [dict(rows[0],opening=4900),rows[1]], [dict(rows[0],floating=5),rows[1]]]:
+            wallet_path(receipts + [more], 1000, ranges)
+    for bad in [
+        rows[::-1],
+        rows[:1],
+        [dict(rows[0], wallet=4749), rows[1]],
+        [dict(rows[0], opening=4900), rows[1]],
+        [dict(rows[0], floating=5), rows[1]],
+    ]:
         with pytest.raises(ValueError):
-            observed_drawdown(bad,proof)
+            observed_drawdown(bad, proof)
 
 
 def test_drawdown_uses_marked_high_and_never_certifies_sparse_observations():
     from stop_budget_audit import wallet_path, observed_drawdown
+
     grant = dict(time=1000, asset="USDT", incomeType="TRANSFER", tranId=0, income=5000)
+
     def snap(t, mark):
-        return dict(t=t,end=t+1,heartbeat=t,count=1,opening=5000,wallet=5000,floating=mark-1000,
-                    paused=True,breaker=False,alerts=["ledger"],positions=[["BTCUSDT","BOTH",1,mark,1000]],
-                    stops=[["BTCUSDT","BOTH","SELL",500,"MARK_PRICE",True,"NEW","STOP_MARKET"]])
-    rows=[snap(1000,1300),snap(10000,1000)]
-    proof=wallet_path([grant],1000,[(1000,1001),(10000,10001)])
-    result=observed_drawdown(rows,proof)
-    assert result["max_observed_drawdown_pct"] == pytest.approx(300/5300*100)
+        return dict(
+            t=t,
+            end=t + 1,
+            heartbeat=t,
+            count=1,
+            opening=5000,
+            wallet=5000,
+            floating=mark - 1000,
+            paused=True,
+            breaker=False,
+            alerts=["ledger"],
+            positions=[["BTCUSDT", "BOTH", 1, mark, 1000]],
+            stops=[["BTCUSDT", "BOTH", "SELL", 500, "MARK_PRICE", True, "NEW", "STOP_MARKET"]],
+        )
+
+    rows = [snap(1000, 1300), snap(10000, 1000)]
+    proof = wallet_path([grant], 1000, [(1000, 1001), (10000, 10001)])
+    result = observed_drawdown(rows, proof)
+    assert result["max_observed_drawdown_pct"] == pytest.approx(300 / 5300 * 100)
     assert not result["daily_breach_seen"] and result["first_drawdown_breach"] == 10001
     assert result["longest_gap_seconds"] == 9000
