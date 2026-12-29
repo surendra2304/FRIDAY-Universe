@@ -21,6 +21,8 @@ Oracle differences handled here:
 from __future__ import annotations
 
 import asyncio
+import math
+import os
 import threading
 import re
 from collections.abc import AsyncGenerator, Mapping, Sequence
@@ -37,6 +39,44 @@ from app.core.logging import get_logger
 from app.memory.oracle_logon_gate import create_oracle_async_creator
 
 logger = get_logger("memory.db")
+
+
+def _bounded_env_number(
+    name: str, default: float, low: float, high: float
+) -> float:
+    """Env override clamped to a safe range; invalid values use default.
+
+    A hostile or fat-fingered override must not recreate the unbounded
+    10+20/1800 pool or an infinite checkout wait.
+    """
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(value):
+        return default
+    return min(high, max(low, value))
+
+
+def forge_pool_kwargs() -> dict[str, Any]:
+    """Bounded Oracle pool for Forge: 5+5, recycle 300s, checkout 2s.
+
+    Matches the Cortex/Sentinel bound (#5222): small enough to avoid
+    logon-gate contention on the shared host, recycled below ADB idle
+    kills, and pool_timeout caps checkout waits instead of the
+    SQLAlchemy 30s default. Env-tunable within clamped ranges.
+    """
+    return {
+        "pool_pre_ping": True,
+        "pool_size": int(_bounded_env_number("FORGE_DB_POOL_SIZE", 5, 1, 10)),
+        "max_overflow": int(
+            _bounded_env_number("FORGE_DB_MAX_OVERFLOW", 5, 0, 10)
+        ),
+        "pool_recycle": int(
+            _bounded_env_number("FORGE_DB_POOL_RECYCLE", 300, 60, 1800)
+        ),
+        "pool_timeout": _bounded_env_number("FORGE_DB_POOL_TIMEOUT", 2, 0.1, 10),
+    }
 
 
 @compiles(JSON, "oracle")
@@ -509,12 +549,7 @@ class DatabaseManager:
         """Create (once) the async Oracle engine."""
         if self._async_engine is None:
             url = self.get_effective_url()
-            engine_kwargs: dict[str, Any] = {
-                "pool_pre_ping": True,
-                "pool_size": 10,
-                "max_overflow": 20,
-                "pool_recycle": 1800,
-            }
+            engine_kwargs: dict[str, Any] = forge_pool_kwargs()
             if url.lower().startswith("oracle"):
                 engine_kwargs["async_creator"] = create_oracle_async_creator(url, agent="forge")
             self._async_engine = create_async_engine(url, **engine_kwargs)
