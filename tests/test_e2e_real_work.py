@@ -61,7 +61,7 @@ MODULES = {
     "inf_ar": "Inference/services/analogical_reasoning_engine.py",
     "inf_pl": "Inference/services/probabilistic_logic_engine.py",
 
-    "memora_retrieval": "Memora/apps/api/routers/memory_retrieval_engine.py",
+    "memora_retrieval": "Memora/apps/api/memory_retrieval_core.py",
     "memora_reflection": "Memora/apps/api/routers/memory_reflection_engine.py",
     "memora_dream": "Memora/apps/api/routers/memory_dream_engine.py",
     "memora_decay": "Memora/apps/api/routers/memory_decay_predictor.py",
@@ -353,7 +353,7 @@ class TestMemoraE2E:
     """Test Memora modules actually work."""
 
     def test_memory_retrieval_store_and_query(self):
-        mr = _eng("memora_retrieval")
+        mr = _load("memora_retrieval", MODULES["memora_retrieval"]).MemoryRetrievalEngine()
         mid = mr.store_memory("The quarterly revenue increased by 15%", "semantic", ["revenue", "finance"])
         query = mr.retrieve("quarterly revenue finance", "all", 5)
         assert len(query.results) >= 1
