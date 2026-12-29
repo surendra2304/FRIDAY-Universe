@@ -191,3 +191,15 @@ def test_muse11_credential_provider_not_replayed(tmp_path):
         _write(tmp_path / f"quota_ledger-{pacific_date(noon)}.jsonl", [_event(bad, noon - 60, 10)])
         snap = QuotaLedger(ledger_dir=tmp_path, now=noon).snapshot(now=noon)
         assert bad not in str(snap)
+
+def test_x15_residual_provider_model_screen(tmp_path):
+    from app.providers.quota_ledger import QuotaLedger
+    led = QuotaLedger(ledger_dir=tmp_path)
+    for bad in ("secretary-1","token-1","password-1","api-key-1","my-secret-x","x-token","s3cr3t-1","t0ken-1","passphrase-1","a"*45):
+        led.record(provider=bad, model="gemini-2.0-flash", api_key=None)
+    led.record(provider="gemini", model="secret-token-model", api_key=None)
+    led.record(provider="gemini", model="gemini-2.0-flash", api_key=None)
+    snap = str(led.snapshot())
+    for bad in ("secretary-1","token-1","password-1","api-key-1","secret-token-model"):
+        assert bad not in snap
+    assert "gemini-2.0-flash" in snap
