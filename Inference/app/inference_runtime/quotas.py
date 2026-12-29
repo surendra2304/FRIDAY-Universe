@@ -56,6 +56,62 @@ class TenantQuotaManager:
         with self._lock:
             self._q[tenant.lower()] = Quota(max(1, rpm), max(1, tpm), window_start=time.time(), allow_burst=allow_burst)
 
+    @staticmethod
+    def _window_usage(q: Quota, now: float) -> tuple[int, int, int]:
+        """Project the currently effective window without changing the bucket."""
+        if now - q.window_start >= 60.0:
+            return 0, 0, 60
+        return q.requests, q.tokens, int(60 - (now - q.window_start))
+
+    def _check_admission_locked(
+        self, tenant: str, q: Quota, quotas: list[Quota], estimated_tokens: int, now: float
+    ) -> None:
+        """Single decision shared by advisory preflight and real admission."""
+        requests, tokens, remaining = self._window_usage(q, now)
+        if requests + 1 > q.rpm:
+            if not q.allow_burst:
+                raise RateLimitExceeded(
+                    f"Request rate limit exceeded for calling agent '{tenant}' ({q.rpm} req/min). Window resets in {remaining}s."
+                )
+            total_rpm_cap = max(1, sum(item.rpm for item in quotas))
+            total_rpm_used = sum(self._window_usage(item, now)[0] for item in quotas)
+            if (total_rpm_used + 1) / total_rpm_cap > self.aggregate_ceiling_ratio:
+                raise RateLimitExceeded(
+                    f"Request rate limit exceeded for calling agent '{tenant}' ({q.rpm} req/min) - cluster aggregate capacity reached {int(self.aggregate_ceiling_ratio * 100)}%. Window resets in {remaining}s."
+                )
+
+        if tokens + estimated_tokens > q.tpm:
+            if not q.allow_burst:
+                raise RateLimitExceeded(
+                    f"Token quota exceeded for calling agent '{tenant}' ({q.tpm} tokens/min). Window resets in {remaining}s."
+                )
+            total_tpm_cap = max(1, sum(item.tpm for item in quotas))
+            total_tpm_used = sum(self._window_usage(item, now)[1] for item in quotas)
+            if (total_tpm_used + estimated_tokens) / total_tpm_cap > self.aggregate_ceiling_ratio:
+                raise RateLimitExceeded(
+                    f"Token quota exceeded for calling agent '{tenant}' ({q.tpm} tokens/min) - cluster aggregate capacity reached {int(self.aggregate_ceiling_ratio * 100)}%. Window resets in {remaining}s."
+                )
+
+    def can_admit(self, tenant: str, estimated_tokens: int = 1) -> bool:
+        """Return a non-reserving snapshot of the same decision as admit().
+
+        No quota bucket is created, reset, or charged. Concurrent admissions
+        can change the result before execution; admit() remains authoritative.
+        """
+        norm_tenant = tenant.lower().strip()
+        with self._lock:
+            now = time.time()
+            q = self._q.get(norm_tenant)
+            quotas = list(self._q.values())
+            if q is None:
+                q = Quota(self.default_rpm, self.default_tpm, window_start=now, allow_burst=True)
+                quotas.append(q)  # admit() would include this same default bucket
+            try:
+                self._check_admission_locked(tenant, q, quotas, estimated_tokens, now)
+            except RateLimitExceeded:
+                return False
+            return True
+
     def admit(self, tenant: str, estimated_tokens: int = 1) -> None:
         norm_tenant = tenant.lower().strip()
         with self._lock:
@@ -66,11 +122,6 @@ class TenantQuotaManager:
                 self._q[norm_tenant] = q
 
             now = time.time()
-            if now - q.window_start >= 60.0:
-                q.requests = 0
-                q.tokens = 0
-                q.window_start = now
-
             # Refresh all active windows for cluster aggregate capacity calculation
             for item in self._q.values():
                 if now - item.window_start >= 60.0:
@@ -78,34 +129,7 @@ class TenantQuotaManager:
                     item.tokens = 0
                     item.window_start = now
 
-            # Check RPM limit
-            if q.requests + 1 > q.rpm:
-                if not q.allow_burst:
-                    raise RateLimitExceeded(
-                        f"Request rate limit exceeded for calling agent '{tenant}' ({q.rpm} req/min). Window resets in {int(60 - (now - q.window_start))}s."
-                    )
-                # Check aggregate cluster RPM capacity
-                total_rpm_cap = max(1, sum(item.rpm for item in self._q.values()))
-                total_rpm_used = sum(item.requests for item in self._q.values())
-                if (total_rpm_used + 1) / total_rpm_cap > self.aggregate_ceiling_ratio:
-                    raise RateLimitExceeded(
-                        f"Request rate limit exceeded for calling agent '{tenant}' ({q.rpm} req/min) - cluster aggregate capacity reached {int(self.aggregate_ceiling_ratio * 100)}%. Window resets in {int(60 - (now - q.window_start))}s."
-                    )
-
-            # Check TPM limit
-            if q.tokens + estimated_tokens > q.tpm:
-                if not q.allow_burst:
-                    raise RateLimitExceeded(
-                        f"Token quota exceeded for calling agent '{tenant}' ({q.tpm} tokens/min). Window resets in {int(60 - (now - q.window_start))}s."
-                    )
-                # Check aggregate cluster TPM capacity
-                total_tpm_cap = max(1, sum(item.tpm for item in self._q.values()))
-                total_tpm_used = sum(item.tokens for item in self._q.values())
-                if (total_tpm_used + estimated_tokens) / total_tpm_cap > self.aggregate_ceiling_ratio:
-                    raise RateLimitExceeded(
-                        f"Token quota exceeded for calling agent '{tenant}' ({q.tpm} tokens/min) - cluster aggregate capacity reached {int(self.aggregate_ceiling_ratio * 100)}%. Window resets in {int(60 - (now - q.window_start))}s."
-                    )
-
+            self._check_admission_locked(tenant, q, list(self._q.values()), estimated_tokens, now)
             q.requests += 1
             q.tokens += estimated_tokens
 
