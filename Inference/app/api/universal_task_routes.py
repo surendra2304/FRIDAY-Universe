@@ -95,7 +95,8 @@ class TaskValidateResponse(BaseModel):
     source_agent: str
     action: str
     estimated_tokens: int
-    quota_available: bool
+    quota_available: bool = Field(description="Advisory quota snapshot; execution rechecks admission.")
+    quota_reserved: bool = False
     prompt_safe: bool
     findings: list[str] = Field(default_factory=list)
     risk_level: str = "SAFE"
@@ -218,6 +219,11 @@ def _format_intelx_result(content: str, payload: dict[str, Any]) -> dict[str, An
     }
 
 
+def _estimate_task_tokens(payload: dict[str, Any]) -> int:
+    """The existing execution admission estimate, shared by preflight."""
+    return max(100, len(str(payload)) // 4)
+
+
 @task_router.post("/v1/task/execute", response_model=TaskResultModel, status_code=status.HTTP_200_OK)
 async def execute_task(
     envelope: TaskEnvelopeModel,
@@ -236,7 +242,7 @@ async def execute_task(
     logger.info(f"[TASK_EXECUTE] Received action '{action}' from '{source}' (Task ID: {envelope.task_id})")
 
     # 1. Enforce Token Quotas per minute (Safety Invariant 3)
-    estimated_tokens = max(100, len(str(envelope.payload)) // 4)
+    estimated_tokens = _estimate_task_tokens(envelope.payload)
     try:
         agent_quota_manager.admit(source, estimated_tokens=estimated_tokens)
     except RateLimitExceeded as rle:
@@ -501,12 +507,9 @@ async def validate_task(req: TaskValidateRequest) -> TaskValidateResponse:
         or str(req.payload)
     )
     guard = inspect_prompt(raw_prompt)
-    est_tokens = max(50, len(raw_prompt) // 4)
+    est_tokens = _estimate_task_tokens(req.payload)
 
-    quota_info = agent_quota_manager.get_status(source)
-    quota_available = (quota_info["tokens_used"] + est_tokens <= quota_info["tpm_limit"]) and (
-        quota_info["requests_used"] + 1 <= quota_info["rpm_limit"]
-    )
+    quota_available = agent_quota_manager.can_admit(source, estimated_tokens=est_tokens)
 
     is_valid = guard.allowed and (guard.risk_level in ("SAFE", "LOW")) and quota_available
 
