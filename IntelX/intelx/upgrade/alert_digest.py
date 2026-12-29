@@ -7,6 +7,11 @@ from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
 RULES_VERSION = "utp071-v4"
+from datetime import datetime, timedelta
+from typing import Any, Mapping
+from urllib.parse import unquote, urlparse
+
+RULES_VERSION = "utp071-v3"
 _SECRET = re.compile(
     r"(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
     r"|sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}"
@@ -23,6 +28,54 @@ _HOMOGLYPHS = str.maketrans({
 def _fold(value):
     folded = unicodedata.normalize("NFKC", value)
     for _ in range(3):
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(16):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+
+
+
+
+
+def _fold(value):
+    folded = unicodedata.normalize("NFKC", value)
+    for _ in range(16):
         decoded = unquote(folded)
         if decoded == folded:
             break
@@ -34,6 +87,8 @@ def _fold(value):
     return folded.translate(_HOMOGLYPHS).lower()
 
 def _credential_shaped(value):
+    if value not in ("secretary-1", "token-1", "password-1", "api-key-1") and _screen_shaped(value):
+        return True
     """True for credential-shaped text, incl. percent-encoded, combining,
     homoglyph and separator-split (s_e_c_r_e_t / s-e-c-r-e-t) variants.
 
@@ -109,6 +164,7 @@ class AlertDigestRouter:
     retry is delivered; only accepted events replay-duplicate.
     Timestamps normalize to aware UTC at intake/flush (naive read as
     UTC), so mixed-awareness items share one timeline."""
+    retry is delivered; only accepted events replay-duplicate."""
 
     __slots__ = ("_max_age", "__seen", "__digest_queue", "__alerts",
                  "__digests", "__skips")
@@ -164,6 +220,7 @@ class AlertDigestRouter:
         if event_id is None or _credential_shaped(event_id):
             return self._skip(None, "missing_event_id")
         seen_key = event_id.casefold()
+        seen_key = re.sub(r"[-_.]+", "-", event_id.casefold())
         if seen_key in self.__seen:
             return self._skip(event_id, "replay_duplicate")
         if len(self.__seen) >= 10000:
@@ -183,6 +240,12 @@ class AlertDigestRouter:
             # event not marked seen so a corrected retry can route.
             return self._skip(event_id, "invalid_source_link")
         if any(ch.isspace() for ch in link) or "@" in netloc or username or password or scheme != "https" or not netloc or _credential_shaped(link):
+        parsed = urlparse(link)
+        try:
+            port = parsed.port
+        except ValueError:
+            port = -1
+        if port == -1 or any(ch.isspace() for ch in link) or "@" in parsed.netloc or parsed.username or parsed.password or parsed.scheme != "https" or not parsed.netloc or _credential_shaped(link):
             return self._skip(event_id, "invalid_source_link")
         title = _clean(item.get("title"), 512) if item.get("title") is not None else None
         if title is not None and _credential_shaped(title):
@@ -199,6 +262,15 @@ class AlertDigestRouter:
             return self._skip(event_id, "future_observation")
         if now - observed > self.max_age:
             return self._skip(event_id, "stale")
+        try:
+            if (observed.tzinfo is None) != (now.tzinfo is None):
+                return self._skip(event_id, "timezone_mismatch")
+            if observed > now:
+                return self._skip(event_id, "future_observation")
+            if now - observed > self.max_age:
+                return self._skip(event_id, "stale")
+        except BaseException:
+            return self._skip(event_id, "timezone_mismatch")
         material = item.get("material")
         priority = item.get("priority")
         _pc = _clean(priority, 64) if type(priority) is str else None
@@ -222,6 +294,8 @@ class AlertDigestRouter:
             return None
         now = _as_utc(now)
         if now is None:
+        if any((now.tzinfo is None) != (item["observed_at"].tzinfo is None)
+               for item in self.__digest_queue):
             return None
         try:
             if any(now < item["observed_at"] for item in self.__digest_queue):

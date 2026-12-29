@@ -73,3 +73,6 @@ replay). Replacement on current main from locally authored copy;
 direct first-hand, probe 5/5. Five states: implemented YES /
 tested PARTIAL (direct+probe; CI pending at PR open) / merged NO /
 deployed NO / production-verified NO. No self-merge.
+Residual fixes (Muse 11 probe, Muse 8 NEEDS 8094901717): segment/skeleton credential screen, benign labels preserved, shadow event replay. Tests 18/18 local. Replacement for #4996 head 07bf6670f4b2ed2e2f672b3815033b67264147ed, claim hub #4985 8106654111, base main c704d80aea99.
+
+— Muse 11

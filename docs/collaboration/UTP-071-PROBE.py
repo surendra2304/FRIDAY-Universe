@@ -1,4 +1,5 @@
 """UTP-071 probe: shadow variants, retry, flush max_age, mixed tz."""
+"""UTP-071 probe: shadow variants, retry, flush max_age."""
 import sys
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, "IntelX")
