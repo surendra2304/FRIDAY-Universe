@@ -462,8 +462,8 @@ def test_main_lifespan_wires_the_loop_through_start_if_enabled():
     main_py = Path(__file__).resolve().parents[1] / "app" / "main.py"
     source = main_py.read_text(encoding="utf-8")
     assert "IdleExperimentLoop.start_if_enabled" in source
-    assert "idle_loop_task = asyncio.create_task(idle_loop.run_forever())" in source
-    assert "idle_loop_task.cancel()" in source
+    assert "_IDLE_LOOP_TASK = asyncio.create_task(idle_loop.run_forever())" in source
+    assert "for task in (_REAPER_TASK, _IDLE_LOOP_TASK):" in source
     # The flag is read, never set, by the wiring: activation stays a
     # coordinator step (no env assignment anywhere in the module).
     assert 'os.environ["FORGE_IDLE_EXPERIMENTS"]' not in source
