@@ -7,11 +7,6 @@ from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
 RULES_VERSION = "utp071-v4"
-from datetime import datetime, timedelta
-from typing import Any, Mapping
-from urllib.parse import unquote, urlparse
-
-RULES_VERSION = "utp071-v3"
 _SECRET = re.compile(
     r"(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
     r"|sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}"
@@ -25,9 +20,6 @@ _HOMOGLYPHS = str.maketrans({
     "\u03ba": "k", "\u03bd": "v", "\u03c7": "x",
 })
 
-def _fold(value):
-    folded = unicodedata.normalize("NFKC", value)
-    for _ in range(3):
 _SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 
 _SECRET_RE = re.compile(
@@ -164,7 +156,6 @@ class AlertDigestRouter:
     retry is delivered; only accepted events replay-duplicate.
     Timestamps normalize to aware UTC at intake/flush (naive read as
     UTC), so mixed-awareness items share one timeline."""
-    retry is delivered; only accepted events replay-duplicate."""
 
     __slots__ = ("_max_age", "__seen", "__digest_queue", "__alerts",
                  "__digests", "__skips")
@@ -219,7 +210,6 @@ class AlertDigestRouter:
         event_id = _clean(item.get("event_id"), 512)
         if event_id is None or _credential_shaped(event_id):
             return self._skip(None, "missing_event_id")
-        seen_key = event_id.casefold()
         seen_key = re.sub(r"[-_.]+", "-", event_id.casefold())
         if seen_key in self.__seen:
             return self._skip(event_id, "replay_duplicate")
@@ -240,12 +230,6 @@ class AlertDigestRouter:
             # event not marked seen so a corrected retry can route.
             return self._skip(event_id, "invalid_source_link")
         if any(ch.isspace() for ch in link) or "@" in netloc or username or password or scheme != "https" or not netloc or _credential_shaped(link):
-        parsed = urlparse(link)
-        try:
-            port = parsed.port
-        except ValueError:
-            port = -1
-        if port == -1 or any(ch.isspace() for ch in link) or "@" in parsed.netloc or parsed.username or parsed.password or parsed.scheme != "https" or not parsed.netloc or _credential_shaped(link):
             return self._skip(event_id, "invalid_source_link")
         title = _clean(item.get("title"), 512) if item.get("title") is not None else None
         if title is not None and _credential_shaped(title):
@@ -262,15 +246,6 @@ class AlertDigestRouter:
             return self._skip(event_id, "future_observation")
         if now - observed > self.max_age:
             return self._skip(event_id, "stale")
-        try:
-            if (observed.tzinfo is None) != (now.tzinfo is None):
-                return self._skip(event_id, "timezone_mismatch")
-            if observed > now:
-                return self._skip(event_id, "future_observation")
-            if now - observed > self.max_age:
-                return self._skip(event_id, "stale")
-        except BaseException:
-            return self._skip(event_id, "timezone_mismatch")
         material = item.get("material")
         priority = item.get("priority")
         _pc = _clean(priority, 64) if type(priority) is str else None
@@ -294,8 +269,6 @@ class AlertDigestRouter:
             return None
         now = _as_utc(now)
         if now is None:
-        if any((now.tzinfo is None) != (item["observed_at"].tzinfo is None)
-               for item in self.__digest_queue):
             return None
         try:
             if any(now < item["observed_at"] for item in self.__digest_queue):
