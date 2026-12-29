@@ -182,6 +182,9 @@ def test_x3_case_shadow_flush_tz_hostile_and_bounds():
     digest = router.flush_digest(now=datetime(2026, 12, 24, 13, 0))
     assert digest is not None and len(digest["items"]) == 1
     assert router.flush_digest(now=NOW + timedelta(hours=1)) is None
+    # Naive flush against aware queue: typed None, no raw TypeError.
+    assert router.flush_digest(now=datetime(2026, 12, 24, 13, 0)) is None
+    assert router.flush_digest(now=NOW + timedelta(hours=1)) is not None
 
     class Hostile(dict):
         def items(self):
@@ -286,3 +289,22 @@ def test_x3_mixed_timezone_awareness_does_not_poison_queue():
     digest2 = router2.flush_digest(now=datetime(2026, 12, 24, 13, 0))
     assert [i["event_id"] for i in digest2["items"]] == ["n1", "a2"]
     assert digest2["items"][1]["observed_at"] == NOW
+def test_muse11_residual_variants_shadow():
+    for bad in ("akia123", "aiza123", "sk-ab1"):
+        r = AlertDigestRouter()
+        assert r.process({"event_id": bad, "title": "T", "material": True, "link": "https://example.test/x", "observed_at": NOW}, now=NOW)["action"] == "skipped"
+    r = AlertDigestRouter()
+    assert r.process({"event_id": "e-1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": NOW}, now=NOW)["action"] == "instant_alert"
+    assert r.process({"event_id": "e_1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": NOW}, now=NOW)["reason"] == "replay_duplicate"
+
+
+def test_muse11_hostile_tzinfo_typed_skip():
+    from datetime import datetime, timedelta, timezone, tzinfo
+    class _EvilTZ(tzinfo):
+        def utcoffset(self, dt):
+            raise KeyboardInterrupt
+        def dst(self, dt):
+            return timedelta(0)
+    r = AlertDigestRouter()
+    out = r.process({"event_id": "e1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": datetime(2026, 12, 24, 12, tzinfo=_EvilTZ())}, now=NOW)
+    assert out["action"] == "skipped"
