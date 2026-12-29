@@ -222,3 +222,50 @@ def test_settlement_reader_refuses_live_saturated_or_moving_book():
     r.base_url="https://fapi.binance.com"
     with pytest.raises(ValueError):
         collect(r,x["tags"],1000)
+
+
+def test_preentry_replay_waits_for_known_closes_and_keeps_sibling_entries():
+    from measurement.preentry_study import simulate
+    def episode(t,u,p,name="A"):
+        return dict(start=t*1000,end=u*1000 if u else None,net=str(p),owner=name)
+    rows=[episode(1,10,-27),episode(3,110,4),episode(70,115,-2),episode(71,180,7),
+          episode(71,140,9,"B"),episode(80,None,-3),episode(90,None,3,"C")]
+    result=simulate(rows,"budget")
+    assert result["closed"]==4 and result["closed_net"]=="-16"
+    assert result["open"]==1 and result["blocked"]==2
+    assert simulate(list(reversed(rows)),"budget")==result
+    assert simulate(rows,"control")["closed_net"]=="-9"
+    assert simulate(rows,"control")["blocked"]==0
+    assert simulate(rows,"streak")["blocked"]==0
+
+
+def test_preentry_replay_ignores_proofs_and_rejects_unknown_owners():
+    from measurement.preentry_study import simulate
+    rows=[dict(start=1,end=2,net="-1",owner="V43_GATE2_PROOF")]
+    assert simulate(rows,"control")["closed"]==0
+    with pytest.raises(ValueError):
+        simulate([dict(rows[0],owner="unattributed")],"control")
+    with pytest.raises(ValueError):
+        simulate(rows,"unregistered")
+
+
+def test_settlement_episode_times_come_from_trade_records():
+    from measurement.demo_settled_book import reconcile
+    out=reconcile(**_settlement_inputs(),include_episodes=True)
+    assert out["episodes"]==[
+        dict(start=2200,end=5200,owner="alpha",net="1.93"),
+        dict(start=6200,end=None,owner="beta",net="0.01")]
+
+
+def test_preentry_cluster_gate_bounds_concurrency_without_future_closes():
+    from measurement.preentry_study import simulate
+    def trade(t,u):
+        return dict(start=t*1000,end=u*1000 if u else None,net="-1",owner="A")
+    rows=[trade(1,10),trade(2,20),trade(70,90),trade(71,None),trade(100,200)]
+    r=simulate(rows,"one_active")
+    assert (r["closed"],r["blocked"],r["open"]) == (1,3,1)
+    assert simulate(rows,"one_daily")["blocked"] == 4
+    # With simultaneous openings there is no basis to select a winner.
+    clash=[trade(100,130),trade(100,120)]
+    assert simulate(clash,"one_active")["blocked"] == 2
+    assert simulate(clash,"control")["closed"] == 2

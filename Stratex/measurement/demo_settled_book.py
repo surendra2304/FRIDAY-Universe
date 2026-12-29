@@ -23,7 +23,7 @@ def money(x):
     return value
 
 
-def reconcile(income, trades, positions, tags, wallet, start):
+def reconcile(income, trades, positions, tags, wallet, start, *, include_episodes=False):
     require(type(start) is int and start > 0, "invalid start")
     seen = set()
     receipts = {}
@@ -97,10 +97,14 @@ def reconcile(income, trades, positions, tags, wallet, start):
 
     books = {key: defaultdict(blank) for key in ("open", "closed")}
 
-    def record(status, names, gross, fees, funding):
+    episodes = []
+
+    def record(status, names, gross, fees, funding, opened, closed):
         name = next(iter(names)) if len(names) == 1 else "unattributed"
         b = books[status][name]
         net = gross - fees + funding
+        if include_episodes:
+            episodes.append(dict(start=opened, end=closed, net=str(net), owner=name))
         b["count"] += 1
         b["net"] += net
         b["gross"] += gross
@@ -122,6 +126,8 @@ def reconcile(income, trades, positions, tags, wallet, start):
             t = event
             delta = money(t["qty"]) * (1 if t["side"] == "BUY" else -1)
             pnl = money(t["realizedPnl"])
+            if not qty:
+                opened = ts
             if qty * delta >= 0:
                 require(not pnl, "opening fill has realized income")
                 labels = owners[sym, str(t["orderId"])]
@@ -137,12 +143,12 @@ def reconcile(income, trades, positions, tags, wallet, start):
             fees += money(t["commission"])
             qty += delta
             if not qty:
-                record("closed", names, gross, fees, funding)
+                record("closed", names, gross, fees, funding, opened, ts)
                 names = set()
                 gross = fees = funding = Decimal(0)
         require(qty == expected.pop(sym, Decimal(0)), "inventory mismatch")
         if qty:
-            record("open", names, gross, fees, funding)
+            record("open", names, gross, fees, funding, opened, None)
     require(not expected, "missing opening fills")
     pnl = sum(b["net"] for group in books.values() for b in group.values())
     require(pnl + 5000 == sum(totals.values()), "cash allocation mismatch")
@@ -154,6 +160,7 @@ def reconcile(income, trades, positions, tags, wallet, start):
 
     return dict(
         entries_authorized=False,
+        **({"episodes": episodes} if include_episodes else {}),
         residual=str(residual),
         income=encode(totals),
         trades=len(trade_ids),
@@ -162,7 +169,7 @@ def reconcile(income, trades, positions, tags, wallet, start):
     )
 
 
-def collect(reader, tags, start):
+def collect(reader, tags, start, *, include_episodes=False):
     """Read one bounded page per market. Reject saturation or moving balances."""
     require(reader.base_url == "https://demo-fapi.binance.com", "demo reader required")
 
@@ -186,4 +193,4 @@ def collect(reader, tags, start):
         trades.extend(page)
     current = reader.open_positions()
     require(wallet() == opening, "wallet changed during audit")
-    return reconcile(rows, trades, current, tags, opening, start)
+    return reconcile(rows, trades, current, tags, opening, start, include_episodes=include_episodes)
