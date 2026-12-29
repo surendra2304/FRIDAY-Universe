@@ -83,3 +83,14 @@ def test_muse11_credential_suite_not_echoed():
     for bad in ("akia123", "aiza123", "sk-ab1"):
         r = assess_test_run(discovered=4, executed=4, passed=4, expected_suites=[bad], reported_suites=[])
         assert r["certifies"] is False and bad not in str(r)
+
+def test_x15_residual_suites_and_timeout():
+    from test_run_completeness import assess_test_run
+    base=dict(discovered=2,executed=2,passed=2)
+    for bad in ("secretary-1","token-1","x-token","s3cr3t","a"*45):
+        r=assess_test_run(**base,expected_suites=[bad],reported_suites=[])
+        assert r["status"]=="INCOMPLETE" and bad not in str(r)
+    r=assess_test_run(**base,timed_out=True,timeout_reason="secret-token-123")
+    assert "secret-token-123" not in str(r)
+    r=assess_test_run(**base,expected_suites=["Unit"],reported_suites=["unit"])
+    assert r["status"]=="PASS"
