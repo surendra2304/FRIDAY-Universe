@@ -112,6 +112,97 @@ def audit(r):
     )
 
 
+def wallet_path(receipts, start_ms, windows):
+    """Independently replay USDT receipts at each capture. One flat demo grant."""
+    if type(start_ms) is not int or start_ms <= 0 or not windows:
+        raise ValueError("invalid demo window")
+    seen = set()
+    cash = []
+    grants = 0
+    for row in receipts:
+        kind = row["incomeType"]
+        key = (kind, str(row["tranId"]))
+        ts = row["time"]
+        value = num(row["income"])
+        if row["asset"] != "USDT" or type(ts) is not int or ts < start_ms or key in seen or not key[1].isdigit():
+            raise ValueError("invalid or duplicate receipt")
+        seen.add(key)
+        if kind == "TRANSFER":
+            if ts != start_ms or key[1] != "0" or value != 5000:
+                raise ValueError("unexpected reset or transfer")
+            grants += 1
+        elif kind not in {"REALIZED_PNL", "COMMISSION", "FUNDING_FEE"} or ts == start_ms:
+            raise ValueError("unknown receipt")
+        cash.append((ts, value))
+    if grants != 1:
+        raise ValueError("missing demo grant")
+    cash.sort()
+    result = []
+    last = start_ms
+    balance = Decimal(0)
+    cursor = 0
+    for t, end in windows:
+        low, high = num(t) * 1000, num(end) * 1000
+        if not last < low <= high:
+            raise ValueError("overlapping captures")
+        while cursor < len(cash) and cash[cursor][0] <= high:
+            ts, value = cash[cursor]
+            if ts >= low:
+                raise ValueError("cash moved within capture")
+            balance += value
+            cursor += 1
+        result.append([t, end, str(balance)])
+        last = high
+    return dict(start_ms=start_ms, wallets=result)
+
+
+def observed_drawdown(rows, proof):
+    """Negative evidence only. Sparse samples cannot prove absence of a breach."""
+    if not rows or len(proof["wallets"]) != len(rows):
+        raise ValueError("incomplete wallet path")
+    previous = num(proof["start_ms"]) / 1000
+    if previous <= 0:
+        raise ValueError("invalid grant")
+    peak = Decimal(5000)
+    worst = gap = Decimal(0)
+    first = None
+    daily = False
+    openings = {}
+    for row, (t, end, wallet) in zip(rows, proof["wallets"]):
+        snap = audit(row)
+        if (
+            "mark_mismatch" in snap["flags"]
+            or (t, end) != (row["t"], row["end"])
+            or num(t) <= previous
+            or num(wallet) != num(row["wallet"])
+        ):
+            raise ValueError("unverified equity observation")
+        gap = max(gap, num(end) - previous)
+        previous = num(end)
+        day = previous // 86400
+        opening = num(row["opening"])
+        if openings.setdefault(day, opening) != opening:
+            raise ValueError("intraday baseline changed")
+        eq = num(wallet) + num(row["floating"])
+        peak = max(peak, eq)
+        current = 100 * (peak - eq) / peak
+        worst = max(worst, current)
+        daily = daily or row["breaker"] or eq * 100 <= opening * 97
+        if first is None and eq * 100 <= peak * 95:
+            first = end
+    return dict(
+        entries_authorized=False,
+        coverage_certified=False,
+        samples=len(rows),
+        longest_gap_seconds=float(gap),
+        first_drawdown_breach=first,
+        max_observed_drawdown_pct=float(worst),
+        current_drawdown_pct=float(current),
+        daily_breach_seen=daily,
+        latest_equity=str(eq),
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
