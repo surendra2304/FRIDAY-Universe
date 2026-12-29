@@ -39,10 +39,57 @@ _LAST_PROBE: dict[str, Any] = {
     "state": False,
     "evidence": "no probe yet",
     "checked_at": 0.0,
+    "attempt_at": 0.0,
+    "last_success_at": 0.0,
     "observed_at": None,
     "detail": "probe_pending",
     "error": "storage_unavailable",
 }
+#: Throttle for guard-busy warnings: one line per minute while wedged.
+_LAST_BUSY_LOG_AT = 0.0
+_BUSY_LOG_INTERVAL_SECONDS = 60.0
+
+
+def _stamp_probe(result: dict[str, Any]) -> dict[str, Any]:
+    """Stamp attempt/last-success times without faking freshness.
+
+    checked_at/attempt_at advance on every recorded attempt (including
+    guard-busy), while last_success_at moves only on a real success, so
+    a wedged probe is visible as busy/stale instead of silently frozen.
+    """
+    checked = float(result.get("checked_at", 0.0) or 0.0)
+    result["attempt_at"] = checked
+    if result.get("state"):
+        result["last_success_at"] = checked
+    else:
+        result["last_success_at"] = float(
+            _LAST_PROBE.get("last_success_at", 0.0) or 0.0
+        )
+    return result
+
+
+def _probe_database_connected(
+    now: float | None = None,
+) -> tuple[bool, str | None, float]:
+    """Single probe truth shared by /health and /status.
+
+    Connected only on a fresh successful probe: stale, guard-busy,
+    timeout, pending, and failure states all report False. Returns
+    (connected, detail, stale_seconds).
+    """
+    cached = _LAST_PROBE
+    checked_at = float(cached.get("checked_at", 0.0) or 0.0)
+    current = time.monotonic() if now is None else now
+    age = (current - checked_at) if checked_at else float("inf")
+    stale_seconds = 0.0 if not checked_at else max(0.0, age)
+    if age > HEALTH_PROBE_STALE_SECONDS:
+        return False, "probe_stale", stale_seconds
+    detail = cached.get("detail")
+    if detail in ("probe_busy", "probe_timeout", "probe_pending"):
+        return False, detail, stale_seconds
+    return bool(cached.get("state")), detail, stale_seconds
+
+
 _PROBE_TASK: "asyncio.Task | None" = None
 
 
@@ -88,7 +135,13 @@ def _open_probe_connection(manager: Any) -> Any:
     _normalized, params = _oracle_connect_params(url, asynchronous=False)
     params = dict(params)
     params["tcp_connect_timeout"] = 2
-    conn = connect_oracle_sync(oracledb.connect, params, agent="forge")
+    params["retry_count"] = 0
+    conn = connect_oracle_sync(
+        oracledb.connect,
+        params,
+        agent="forge",
+        total_budget_seconds=HEALTH_PROBE_WAIT_SECONDS,
+    )
     logger.info("Forge health probe opened a new Oracle connection")
     return conn
 
@@ -135,8 +188,33 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
     The connection is opened once and reused. On a dead-connection error it
     is closed here and reopened by the next probe, never inside this one.
     """
-    global _LAST_PROBE, _PROBE_CONNECTION, _CURRENT_PROBE_RUN_ID
-    global _PROBE_ACQUIRE_SKIP_COUNT
+    global _LAST_PROBE, _PROBE_CONNECTION, _CURRENT_PROBE_RUN_ID, _LAST_BUSY_LOG_AT, _PROBE_ACQUIRE_SKIP_COUNT
+
+    acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
+    if not acquired:
+        # Guard-busy must not freeze the cache silently: a stuck probe
+        # thread previously made every later cycle no-op, so checked_at
+        # froze and /health reported probe_stale with no busy evidence.
+        # Record the busy attempt (advancing attempt time, preserving
+        # last_success_at) and log throttled while the guard is held.
+        now = time.monotonic()
+        if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
+            _LAST_PROBE = _stamp_probe(
+                {
+                    "state": False,
+                    "evidence": "SELECT 1 failed (probe_busy)",
+                    "checked_at": now,
+                    "observed_at": _observed_at(),
+                    "detail": "probe_busy",
+                    "error": "storage_unavailable",
+                }
+            )
+        if now - _LAST_BUSY_LOG_AT >= _BUSY_LOG_INTERVAL_SECONDS:
+            _LAST_BUSY_LOG_AT = now
+            logger.warning(
+                "Forge liveness database probe busy: previous probe "
+                "still holding the connection guard"
+            )
 
     acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
     if not acquired:
@@ -193,7 +271,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "error": "OperationalError",
                 }
             if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+                _LAST_PROBE = _stamp_probe(result)
             return
 
         probe_started = time.monotonic()
@@ -225,7 +303,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "error": error,
                 }
                 if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                    _LAST_PROBE = result
+                    _LAST_PROBE = _stamp_probe(result)
                 return
             _PROBE_CONNECTION = conn
 
@@ -260,7 +338,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                     "error": "OperationalError",
                 }
             if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+                _LAST_PROBE = _stamp_probe(result)
         except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
             error = type(exc).__name__
             logger.warning("Forge liveness database probe failed: %s", error)
@@ -275,7 +353,7 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 "error": error,
             }
             if run_id is None or run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = result
+                _LAST_PROBE = _stamp_probe(result)
             _close_probe_connection_locked()
     finally:
         _PROBE_CONNECTION_GUARD.release()
@@ -339,14 +417,14 @@ async def _run_probe() -> None:
                 "Forge liveness database probe failed: RuntimeError: %s", _msg
             )
             if run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = {
+                _LAST_PROBE = _stamp_probe({
                     "state": False,
                     "evidence": "SELECT 1 failed (RuntimeError)",
                     "checked_at": time.monotonic(),
                     "observed_at": _observed_at(),
                     "detail": "DATABASE_UNREACHABLE",
                     "error": "RuntimeError",
-                }
+                })
             return
         except Exception:  # noqa: BLE001 - test doubles may not expose a URL
             _url = None
@@ -390,14 +468,14 @@ async def _run_probe() -> None:
 
             _ok = bool(await _async_probe())
             if run_id == _CURRENT_PROBE_RUN_ID:
-                _LAST_PROBE = {
+                _LAST_PROBE = _stamp_probe({
                     "state": _ok,
                     "evidence": "SELECT 1 succeeded" if _ok else "SELECT 1 failed (False)",
                     "checked_at": time.monotonic(),
                     "observed_at": _observed_at(),
                     "detail": None if _ok else "DATABASE_UNREACHABLE",
                     "error": None if _ok else "OperationalError",
-                }
+                })
             return
         await asyncio.wait_for(
             asyncio.to_thread(_run_probe_sync, db_manager, run_id),
@@ -415,14 +493,14 @@ async def _run_probe() -> None:
             _checked = 0.0
         if _LAST_PROBE.get("state") is True and _checked > _start_checked_at and _checked > 0.0:
             return
-        _LAST_PROBE = {
+        _LAST_PROBE = _stamp_probe({
             "state": False,
             "evidence": "SELECT 1 failed (TimeoutError)",
             "checked_at": time.monotonic(),
             "observed_at": _observed_at(),
             "detail": "probe_timeout",
             "error": "storage_unavailable",
-        }
+        })
     except Exception as exc:  # noqa: BLE001 - probe failure must not crash /health
         error = type(exc).__name__
         _msg = _sanitize_probe_error(exc)
@@ -432,14 +510,14 @@ async def _run_probe() -> None:
         # Record the failure so the cache always updates; leaving
         # checked_at=0 answers a false 503 probe_stale forever.
         if run_id == _CURRENT_PROBE_RUN_ID:
-            _LAST_PROBE = {
+            _LAST_PROBE = _stamp_probe({
                 "state": False,
                 "evidence": f"SELECT 1 failed ({error})",
                 "checked_at": time.monotonic(),
                 "observed_at": _observed_at(),
                 "detail": "DATABASE_UNREACHABLE",
                 "error": error,
-            }
+            })
 
 
 def _ensure_probe_refresh() -> "asyncio.Task | None":
@@ -616,23 +694,14 @@ async def health_liveness(response: Response = None):
 
     now = time.monotonic()
     cached = _LAST_PROBE
-    checked_at = float(cached.get("checked_at", 0.0) or 0.0)
-    age = (now - checked_at) if checked_at else float("inf")
-    probe_stale = age > HEALTH_PROBE_STALE_SECONDS
-
-    if probe_stale:
-        db_ok = False
+    db_ok, detail, stale_seconds = _probe_database_connected(now)
+    if detail == "probe_stale":
         error = "storage_unavailable"
-        detail = "probe_stale"
-        retry_after = 2
     else:
-        db_ok = bool(cached.get("state"))
         error = cached.get("error")
-        detail = cached.get("detail")
-        retry_after = 2 if not db_ok else None
+    retry_after = 2 if not db_ok else None
 
     observed = cached.get("observed_at") or _observed_at()
-    stale_seconds = 0.0 if checked_at == 0.0 else max(0.0, age)
     capabilities = {
         "database": {
             "state": "ok" if db_ok else "unavailable",
@@ -640,6 +709,20 @@ async def health_liveness(response: Response = None):
             "checked_at": observed,
             **({"detail": detail} if detail else {}),
             "stale_seconds": round(stale_seconds, 3),
+            **(
+                {
+                    "last_success_age_seconds": round(
+                        max(
+                            0.0,
+                            now
+                            - float(cached.get("last_success_at", 0.0) or 0.0),
+                        ),
+                        3,
+                    )
+                }
+                if float(cached.get("last_success_at", 0.0) or 0.0)
+                else {}
+            ),
         },
     }
     if response is not None and not db_ok:
@@ -774,16 +857,29 @@ async def health_detailed():
     """Comprehensive diagnostic diagnostics across storage, AI-Universe, and system resources."""
     settings = get_settings()
 
-    # DB Health & Latency
+    # DB Health & Latency. database.connected derives from the same
+    # probe truth as /health (fresh success only); the task count is a
+    # separate bounded read and its failure must not flip connected to
+    # a false negative while the probe is succeeding, nor fake a count.
     db_start = time.time()
-    db_ok = True
+    db_ok, db_detail, db_stale_seconds = _probe_database_connected()
+    task_count = 0
+    task_count_known = False
     try:
-        async with db_manager.connection() as conn:
-            cursor = await conn.execute("SELECT COUNT(*) FROM tasks")
-            row = await cursor.fetchone()
-            task_count = row[0] if row else 0
-    except Exception:
-        db_ok = False
+        async def _count_tasks() -> int:
+            async with db_manager.connection() as conn:
+                cursor = await conn.execute("SELECT COUNT(*) FROM tasks")
+                row = await cursor.fetchone()
+                return int(row[0]) if row else 0
+
+        task_count = await asyncio.wait_for(
+            _count_tasks(), timeout=HEALTH_PROBE_WAIT_SECONDS
+        )
+        task_count_known = True
+    except Exception as exc:  # noqa: BLE001 - type only, no DSN/secret
+        logger.warning(
+            "Forge status task-count read failed: %s", type(exc).__name__
+        )
         task_count = 0
     db_latency_ms = round((time.time() - db_start) * 1000.0, 2)
 
@@ -816,8 +912,11 @@ async def health_detailed():
         environment=settings.env,
         database={
             "connected": db_ok,
+            "detail": db_detail,
+            "stale_seconds": round(db_stale_seconds, 3),
             "latency_ms": db_latency_ms,
             "total_tasks_recorded": task_count,
+            "task_count_known": task_count_known,
         },
         ai_universe={
             "healthy": aiu_ok,
