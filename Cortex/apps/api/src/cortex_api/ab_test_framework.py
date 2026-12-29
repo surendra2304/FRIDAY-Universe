@@ -49,7 +49,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed", "recoveryphrase", "masterkey", "sshkey", "gpgkey", "privatekey", "mysecret", "mytoken", "topsecret", "secretvalue", "refreshtoken", "passkey", "s3cret", "passw0rd", "s3cr3t", "t0ken", "p4ssword", "recoveryphrases", "masterkeys", "s3cretvalue", "oursecret", "yoursecret", "oursecrets", "passw0rds", "s3crets", "mysecrets", "mytokens", "privatekeys", "sshkeys", "passkeys", "pssword", "passsword", "secretkeys", "authkey", "authkeys", "tokenvalue", "credentialvalue", "thesecret", "thesecrets", "secretkey", "apikey", "apikeys", "accesstoken", "authtoken", "sessiontoken")
+_WORDS = ("secret", "secrets", "token", "tokens", "authkey", "authvalue", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed", "recoveryphrase", "masterkey", "sshkey", "gpgkey", "privatekey", "mysecret", "mytoken", "topsecret", "secretvalue", "refreshtoken", "passkey", "s3cret", "passw0rd", "s3cr3t", "t0ken", "p4ssword", "recoveryphrases", "masterkeys", "s3cretvalue", "oursecret", "yoursecret", "oursecrets", "passw0rds", "s3crets", "mysecrets", "mytokens", "privatekeys", "sshkeys", "passkeys", "pssword", "passsword", "secretkeys", "authkey", "authkeys", "tokenvalue", "credentialvalue", "thesecret", "thesecrets", "secretkey", "apikey", "apikeys", "accesstoken", "authtoken", "sessiontoken")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -80,7 +80,7 @@ def _screen_shaped(value: str) -> bool:
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
     if skeleton in ("secretary", "tokenizer", "monkey", "keyboard", "author"):
         return False
-    return any(stem in skeleton for stem in ("secret", "token", "credential", "password", "passwd", "passphrase", "passcode", "masterkey", "privatekey", "s3cret", "passw0rd", "auth", "apikey", "recoveryphrase", "passkey", "sshkey", "mnemonic")) or any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    return any(stem in skeleton for stem in ("secret", "token", "credential", "password", "passwd", "passphrase", "passcode", "masterkey", "privatekey", "s3cret", "passw0rd", "authkey", "authvalue", "apikey", "recoveryphrase", "passkey", "sshkey", "mnemonic")) or any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
 
 
 
