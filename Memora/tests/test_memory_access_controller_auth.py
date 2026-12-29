@@ -133,3 +133,77 @@ def test_memora_admin_can_manage_grants_and_approve_requests_as_itself(client, m
     revoked = client.delete(f"/api/v1/memora/access/grants/{grant.grant_id}", headers=headers)
     assert revoked.status_code == 200
     assert grant.grant_id not in engine._grants
+
+
+@pytest.fixture
+def legacy_retrieval_client(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from apps.api.routers import memory_retrieval_engine as retrieval
+
+    monkeypatch.setattr(retrieval, "_engines", {})
+    monkeypatch.setenv("MEMORA_ALLOW_ANONYMOUS_DEV", "0")
+    app = FastAPI()
+    app.include_router(retrieval.router, prefix="/api/v1")
+    with TestClient(app) as isolated:
+        yield isolated
+
+
+def test_legacy_retrieval_routes_require_authenticated_identity(legacy_retrieval_client, monkeypatch):
+    c = legacy_retrieval_client
+    prefix = "/api/v1/memora/retrieval"
+    headers = _headers(monkeypatch, "forge")
+    for auth in ({}, {**headers, "X-API-Key": "invalid-test-key"}):
+        responses = [
+            c.post(prefix + "/store", params={"content": "synthetic"}, headers=auth),
+            c.post(prefix + "/query", params={"query_text": "synthetic"}, headers=auth),
+            c.get(prefix + "/stats", headers=auth),
+            c.get(prefix + "/report", headers=auth),
+        ]
+        assert [r.status_code for r in responses] == [401] * 4
+
+
+def test_legacy_retrieval_records_and_metrics_are_actor_private(legacy_retrieval_client, monkeypatch):
+    c = legacy_retrieval_client
+    prefix = "/api/v1/memora/retrieval"
+    forge = _headers(monkeypatch, "forge")
+    intelx = _headers(monkeypatch, "intelx")
+    own = c.post(prefix + "/store", params={"content": "synthetic forge only"}, headers=forge)
+    assert own.status_code == 200
+    assert own.json()["storage_durability"] == "process_local_non_durable"
+    same = c.post(prefix + "/query", params={"query_text": "synthetic forge"}, headers=forge)
+    assert same.status_code == 200
+    assert same.json()["result_count"] == 1
+    assert same.json()["results"][0]["memory_id"] == own.json()["memory_id"]
+    other = c.post(
+        prefix + "/query", params={"query_text": "synthetic forge", "actor_name": "forge"},
+        headers=intelx,
+    )
+    assert other.status_code == 200
+    assert other.json()["results"] == []
+    assert other.json()["result_count"] == 0
+    own_report = c.get(prefix + "/report", headers=forge).json()
+    other_report = c.get(prefix + "/report", headers=intelx).json()
+    assert own_report["total_memories"] == 1 and own_report["total_queries"] == 1
+    assert other_report["total_memories"] == 0 and other_report["total_queries"] == 1
+    for report in (own_report, other_report):
+        assert report["storage_durability"] == "process_local_non_durable"
+        assert report["retrieval_method"] == "lexical_fixture"
+        assert report["cache_hit_rate"] is None
+    assert own_report["result_return_rate"] == 1
+    assert other_report["result_return_rate"] == 0
+    stats = c.get(prefix + "/stats", headers=forge).json()
+    assert stats["cache_hit_rate"] is None and stats["result_return_rate"] == 1
+
+
+def test_legacy_retrieval_denies_unsupported_delegation(legacy_retrieval_client, monkeypatch):
+    c = legacy_retrieval_client
+    prefix = "/api/v1/memora/retrieval"
+    forge = _headers(monkeypatch, "forge")
+    _headers(monkeypatch, "intelx")
+    monkeypatch.setenv("MEMORA_DELEGATIONS", "forge>intelx:read,write")
+    delegated = {**forge, "X-On-Behalf-Of": "intelx"}
+    assert c.post(prefix + "/store", params={"content": "synthetic"}, headers=delegated).status_code == 403
+    assert c.post(prefix + "/query", params={"query_text": "synthetic"}, headers=delegated).status_code == 403
+    assert c.get(prefix + "/stats", headers=delegated).status_code == 403
+    assert c.get(prefix + "/report", headers=delegated).status_code == 403
