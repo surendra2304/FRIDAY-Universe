@@ -56,3 +56,65 @@ def test_empty_url_unknown():
 
 def test_probe_peers_empty():
     assert run(probe_peers({})) == {}
+
+
+def test_probe_peers_cancel_gathered_within_budget():
+    import time
+    cancelled = []
+
+    async def fetch(url):
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.append(url)
+            raise
+        return 200
+
+    async def main():
+        started = time.perf_counter()
+        result = await probe_peers(
+            {"sentinel": "http://x/health"}, fetch, overall_timeout=0.05
+        )
+        elapsed = time.perf_counter() - started
+        pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        return result, elapsed, pending
+
+    result, elapsed, pending = run(main())
+    assert result["sentinel"].startswith("DOWN")
+    assert elapsed < 1.0
+    assert cancelled, "inner peer fetch was not cancelled"
+    assert pending == [], f"leaked pending tasks: {pending}"
+
+
+def test_probe_peers_external_cancel_gathers_inner():
+    import time
+    cancelled = []
+
+    async def fetch(url):
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.append(url)
+            raise
+        return 200
+
+    async def main():
+        task = asyncio.ensure_future(
+            probe_peers({"sentinel": "http://x/health"}, fetch, overall_timeout=5.0)
+        )
+        await asyncio.sleep(0.05)
+        started = time.perf_counter()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        elapsed = time.perf_counter() - started
+        pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        return elapsed, pending
+
+    elapsed, pending = run(main())
+    assert elapsed < 1.0
+    assert cancelled, "inner peer fetch was not cancelled on external cancel"
+    assert pending == [], f"leaked pending tasks: {pending}"
+
