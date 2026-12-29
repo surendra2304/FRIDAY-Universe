@@ -118,3 +118,187 @@ def test_probe_peers_external_cancel_gathers_inner():
     assert cancelled, "inner peer fetch was not cancelled on external cancel"
     assert pending == [], f"leaked pending tasks: {pending}"
 
+
+
+def test_peer_cache_ttl_bounded_15_30():
+    from cortex_api.peer_health import PEER_CACHE_TTL_SECONDS, _bounded_env
+
+    assert 15.0 <= PEER_CACHE_TTL_SECONDS <= 30.0
+    assert _bounded_env("NOPE_X", 20.0, 15.0, 30.0) == 20.0
+
+
+def test_peer_cache_fresh_serves_without_refetch_sentinel_truthful():
+    from cortex_api.peer_health import PeerResultCache
+
+    calls = []
+    now = [1000.0]
+
+    async def fetch(url):
+        calls.append(url)
+        return 200
+
+    cache = PeerResultCache(ttl_seconds=20.0, clock=lambda: now[0])
+    urls = {"sentinel": "http://sentinel/health"}
+
+    async def main():
+        first = await cache.get(urls, fetch)
+        now[0] += 5.0
+        second = await cache.get(urls, fetch)
+        return first, second
+
+    (r1, age1, stale1), (r2, age2, stale2) = run(main())
+    assert r1["sentinel"] == "UP" and stale1 is False and age1 == 0.0
+    assert r2["sentinel"] == "UP" and stale2 is False and age2 == 5.0
+    assert len(calls) == 1, "fresh cache must not refetch"
+
+
+def test_peer_cache_stale_age_truthful_background_refresh_flips_sentinel():
+    from cortex_api.peer_health import PeerResultCache
+
+    status = [200]
+    now = [1000.0]
+
+    async def fetch(url):
+        return status[0]
+
+    cache = PeerResultCache(ttl_seconds=20.0, clock=lambda: now[0])
+    urls = {"sentinel": "http://sentinel/health"}
+
+    async def main():
+        first = await cache.get(urls, fetch)
+        status[0] = 503
+        now[0] += 25.0
+        stale = await cache.get(urls, fetch)
+        await asyncio.sleep(0.05)  # background refresh lands
+        refreshed = await cache.get(urls, fetch)
+        return first, stale, refreshed
+
+    (r1, _, _), (r2, age2, stale2), (r3, age3, stale3) = run(main())
+    assert r1["sentinel"] == "UP"
+    # Stale verdict served immediately but labelled stale with true age.
+    assert r2["sentinel"] == "UP" and stale2 is True and age2 == 25.0
+    # After refresh the sentinel verdict flips truthfully, age resets.
+    assert r3["sentinel"].startswith("DOWN") and stale3 is False and age3 == 0.0
+
+
+def test_peer_cache_non_reentrant_single_refresh():
+    from cortex_api.peer_health import PeerResultCache
+
+    calls = []
+    now = [1000.0]
+    gate = asyncio.Event()
+
+    async def fetch(url):
+        calls.append(url)
+        if len(calls) > 1:
+            await gate.wait()
+        return 200
+
+    cache = PeerResultCache(ttl_seconds=20.0, clock=lambda: now[0])
+    urls = {"sentinel": "http://sentinel/health"}
+
+    async def main():
+        await cache.get(urls, fetch)
+        now[0] += 30.0
+        results = await asyncio.gather(*(cache.get(urls, fetch) for _ in range(5)))
+        gate.set()
+        await asyncio.sleep(0.05)
+        return results
+
+    results = run(main())
+    assert all(stale is True for _, _, stale in results)
+    assert len(calls) == 2, f"expected 1 cold + 1 refresh fetch, got {len(calls)}"
+
+
+def test_peer_cache_cold_slow_unknown_pending_within_budget_then_up():
+    import time
+
+    from cortex_api.peer_health import PeerResultCache
+
+    async def fetch(url):
+        await asyncio.sleep(0.8)
+        return 200
+
+    cache = PeerResultCache(ttl_seconds=20.0, cold_wait_seconds=0.4)
+    urls = {"sentinel": "http://sentinel/health", "intelx": "http://intelx/health"}
+
+    async def main():
+        started = time.perf_counter()
+        cold = await cache.get(urls, fetch)
+        elapsed = time.perf_counter() - started
+        await asyncio.sleep(0.6)  # background refresh lands
+        warm = await cache.get(urls, fetch)
+        return cold, elapsed, warm
+
+    (r1, age1, stale1), elapsed, (r2, age2, stale2) = run(main())
+    assert elapsed < 0.5, f"cold get blocked {elapsed:.3f}s"
+    assert r1["sentinel"].startswith("UNKNOWN") and age1 is None and stale1 is True
+    assert r2["sentinel"] == "UP" and stale2 is False and age2 is not None
+
+
+def test_peer_cache_refresh_failure_keeps_stale_age_growing():
+    from cortex_api.peer_health import PeerResultCache
+
+    now = [1000.0]
+    fail = [False]
+
+    async def probe(urls, fetch):
+        if fail[0]:
+            raise RuntimeError("boom")
+        return {"sentinel": "UP"}
+
+    async def fetch(url):
+        return 200
+
+    cache = PeerResultCache(ttl_seconds=20.0, clock=lambda: now[0], probe=probe)
+    urls = {"sentinel": "http://sentinel/health"}
+
+    async def main():
+        await cache.get(urls, fetch)
+        fail[0] = True
+        now[0] += 25.0
+        first_stale = await cache.get(urls, fetch)
+        await asyncio.sleep(0.05)
+        now[0] += 10.0
+        second_stale = await cache.get(urls, fetch)
+        await asyncio.sleep(0.05)
+        return first_stale, second_stale
+
+    (r1, age1, stale1), (r2, age2, stale2) = run(main())
+    assert r1["sentinel"] == "UP" and stale1 is True and age1 == 25.0
+    assert r2["sentinel"] == "UP" and stale2 is True and age2 == 35.0
+
+
+def test_peer_cache_slow_probe_age_includes_probe_duration():
+    # TP11 regression: age is stamped at probe start, so a probe that
+    # takes 3s reports age >= 3s on landing, not 0s.
+    from cortex_api.peer_health import PeerResultCache
+
+    now = [1000.0]
+    calls = []
+
+    async def probe(urls, fetch):
+        calls.append(urls)
+        now[0] += 3.0  # slow probe: clock advances during the probe
+        return {"sentinel": "UP"}
+
+    async def fetch(url):
+        return 200
+
+    cache = PeerResultCache(ttl_seconds=20.0, clock=lambda: now[0], probe=probe)
+    urls = {"sentinel": "http://sentinel/health"}
+
+    async def main():
+        first = await cache.get(urls, fetch)
+        now[0] += 5.0
+        second = await cache.get(urls, fetch)
+        return first, second
+
+    (r1, age1, stale1), (r2, age2, stale2) = run(main())
+    assert r1["sentinel"] == "UP" and stale1 is False
+    assert age1 is not None and age1 >= 3.0, f"slow-probe age understated: {age1}"
+    # Within TTL of the probe-start stamp: served fresh, no refetch,
+    # age keeps counting from probe start (3s probe + 5s wait).
+    assert r2["sentinel"] == "UP" and stale2 is False
+    assert age2 is not None and age2 >= 8.0, f"age must count from probe start: {age2}"
+    assert len(calls) == 1, "fresh entry must not refetch"
