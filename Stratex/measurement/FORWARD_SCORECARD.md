@@ -113,3 +113,40 @@ manual run on 2026-11-16T00:16Z.)
 
 Tests: `Stratex/tests/test_forward_scorecard.py` (server-side pytest
 is the operative gate for Stratex suites).
+
+## FU-X36 offline demo assessment
+
+The ordinary scorecard checks the sample bar and aggregate venue balances.
+Its legacy close rows lack the execution evidence required here. Run the
+separate research gate from the repository root. Save the freeze output
+before observation and preserve it independently. Example with a historical
+fixture start (UTC epoch seconds) and 10,000 USD in micro-USD units:
+
+```sh
+python Sentinel/scripts/verify_demo_forward.py freeze ichimoku_trend 1641600000 10000000000
+python Sentinel/scripts/verify_demo_forward.py verify book.json observations.json demo-export.json
+```
+
+Use one dedicated, transfer-free demo book per validated strategy. The
+freeze binds the registry entry, named strategy parameters, starting
+equity, mode and start. Both normalized JSON sources must contain the
+exact freeze as `book`, `complete: true`, inclusive epoch `end`, `fills`
+and `marks`. Only attest completeness after checking source coverage.
+The verifier cannot authenticate provenance or detect coordinated omissions.
+
+- Each fill carries strategy, mode and config_hash from the freeze,
+  string execution_id, trade_id and symbol, event (open or close),
+  integer ts, positive integer quantity and price in consistent instrument
+  ticks, and integer micro-USD gross_pnl, fees, funding, slippage and
+  net_pnl. Use reference-price gross, subtract fees and signed slippage,
+  add signed funding. Supply explicit zeros. One full entry and exit per
+  trade, with distinct timestamps. Partial fills require a different adapter.
+- Supply matching ordered [epoch second, unrealized micro-USD, equity
+  micro-USD] scans at start, end, every UTC midnight and every execution
+  second (after all executions), with gaps at most 30 seconds. Start and
+  finish flat. Never interpolate missing data.
+- A daily pause or drawdown stop anywhere blocks this assessment even
+  after recovery. Exit zero from verify returns research statistics only.
+  No account access, promotion or execution permission is involved.
+
+See Stratex/tests/test_demo_reconciliation.py for disposable fixtures.
