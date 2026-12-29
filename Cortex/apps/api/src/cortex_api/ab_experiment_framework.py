@@ -172,7 +172,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -181,7 +181,7 @@ def _screen_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(3):
+    for _ in range(32):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
@@ -277,11 +277,10 @@ def _safe_text(value: Any, max_len: int = 512, *, allow_empty: bool = False) -> 
 def _clamped_alpha(alpha: Any) -> float:
     if (
         type(alpha) not in (int, float)
-        or not math.isfinite(alpha)
         or not (0 < alpha <= 0.1)
     ):
         return ALPHA_CEILING
-    return min(float(alpha), ALPHA_CEILING)
+    return max(min(float(alpha), ALPHA_CEILING), 1e-12)
 
 
 def _valid_variant_counts(variant: "ExperimentVariant") -> bool:
