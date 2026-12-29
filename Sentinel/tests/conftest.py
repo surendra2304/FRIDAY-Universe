@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import os
 import sys
+import tempfile
 
 import pytest
 
@@ -30,10 +31,18 @@ os.environ.setdefault(
     "SENTINEL_AUDIT_SIGNING_KEY",
     "sentinel-pytest-audit-key-not-for-deployment",
 )
-_startup_log_path = "logs/audit.jsonl"
-if os.path.exists(_startup_log_path):
-    with contextlib.suppress(Exception):
-        os.remove(_startup_log_path)
+# Audit-ledger isolation: tests must never read, append to, or delete a
+# ledger relative to the process cwd. Running pytest from a live agent
+# directory previously deleted the production logs/audit.jsonl via the
+# relative path below. Force an absolute per-process tmp ledger before
+# any sentinel module is imported, overriding any inherited value that
+# could point at a live deployment.
+_TEST_AUDIT_DIR = tempfile.mkdtemp(prefix="sentinel-pytest-audit-")
+_TEST_AUDIT_LOG_PATH = os.path.join(_TEST_AUDIT_DIR, "audit.jsonl")
+os.environ["SENTINEL_AUDIT_LOG_FILE_PATH"] = _TEST_AUDIT_LOG_PATH
+# Present-but-empty tmp ledger: a *missing* ledger now fails health
+# verification, so tests start from an existing empty chain instead.
+open(_TEST_AUDIT_LOG_PATH, "a", encoding="utf-8").close()
 
 if sys.platform == "win32":
     with contextlib.suppress(Exception):
@@ -58,10 +67,9 @@ def clean_test_audit_log():
     db_session_module._engine = None
     db_session_module._session_factory = None
 
-    log_path = "logs/audit.jsonl"
-    if os.path.exists(log_path):
-        with contextlib.suppress(Exception):
-            os.remove(log_path)
+    # Reset only the tmp-isolated test ledger, never a cwd-relative path.
+    with contextlib.suppress(Exception):
+        open(_TEST_AUDIT_LOG_PATH, "w", encoding="utf-8").close()
     yield
     get_settings.cache_clear()
     repo_factory._task_repo = None
