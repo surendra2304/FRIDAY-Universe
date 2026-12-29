@@ -68,6 +68,31 @@ def index(rows, book, end):
     return result
 
 
+def performance(nets, span):
+    """Net of both fills in integer micro-USD. Only for already risk-checked books."""
+    require(type(span) is int and span >= 0 and all(type(v) is int for v in nets), "invalid metrics")
+    won = sum(v for v in nets if v > 0)
+    lost = -sum(v for v in nets if v < 0)
+    shortfalls = []
+    if len(nets) < guard.BAR_TRADES:
+        shortfalls.append("insufficient_closes")
+    if span < guard.BAR_DAYS * DAY:
+        shortfalls.append("short_execution_span")
+    if won <= lost:
+        shortfalls.append("nonpositive_net")
+    if 5 * won < 6 * lost:
+        shortfalls.append("profit_factor_below_1_2")
+    return dict(
+        numeric_targets_met=not shortfalls,
+        entries_authorized=False,
+        shortfalls=shortfalls,
+        profit_factor=won / lost if lost else None,
+        winning_micro_usd=won,
+        losing_micro_usd=lost,
+        execution_span_seconds=span,
+    )
+
+
 def assess(book, observations, export):
     """Raise on any gap. Only return research statistics after all gates."""
     name, start, initial = book["strategy"], book["start"], book["equity"]
@@ -91,7 +116,8 @@ def assess(book, observations, export):
     previous = start
     pending = sorted(local.values(), key=lambda r: r["ts"], reverse=True)
     opened, closed = {}, set()
-    trades = []
+    nets = []
+    max_dd = max_daily_loss = 0.0
     assets = config_strategy.PRODUCTION_STRATEGY_REGISTRY[name]["validated_assets"]
     for i, mark in enumerate(marks):
         require(type(mark) is list and len(mark) == 3, "invalid mark")
@@ -120,22 +146,28 @@ def assess(book, observations, export):
                     "unpaired close",
                 )
                 closed.add(tid)
-                trades.append(dict(strategy=name, exit_time=ts, net_pnl=(entry["net_pnl"] + fill["net_pnl"]) / 1e6))
+                nets.append(entry["net_pnl"] + fill["net_pnl"])
         require(equity == balance + unrealized and (opened or unrealized == 0), "equity mismatch")
         peak = max(peak, equity)
+        max_dd = max(max_dd, 100 * (peak - equity) / peak)
+        max_daily_loss = max(max_daily_loss, 100 * (opening - equity) / opening)
         require((peak - equity) * 100 < peak * round(100 * guard.DD_LIMIT_PCT), "drawdown stop")
         require((opening - equity) * 100 < opening * round(100 * guard.DAILY_BREAKER_PCT), "daily breaker")
         if midnight:
             opening = equity
     require(previous == end and not pending and not opened, "unfinished book")
-    require(len(trades) >= guard.BAR_TRADES, "insufficient closes")
-    stats = guard.strategy_stats(trades, name)
+    require(len(nets) >= guard.BAR_TRADES, "insufficient closes")
+    require(sum(nets) == balance - initial, "trade cash discrepancy")
+    stamps = [r["ts"] for r in local.values()]
     return dict(
         research_only=True,
         book=book,
         end=end,
         executions=len(local),
-        closed=len(trades),
+        closed=len(nets),
         net_micro_usd=balance - initial,
-        expectancy_usd=stats["expectancy"],
+        expectancy_usd=(balance - initial) / (len(nets) * 1_000_000),
+        max_drawdown_pct=max_dd,
+        max_daily_loss_pct=max_daily_loss,
+        **performance(nets, max(stamps) - min(stamps)),
     )
