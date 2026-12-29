@@ -216,14 +216,14 @@ if "sqlite" in settings.postgres_dsn:
     if ":memory:" in settings.postgres_dsn:
         engine_kwargs["poolclass"] = StaticPool
 else:
-    engine_kwargs["pool_size"] = 20
-    engine_kwargs["max_overflow"] = 10
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 5
     # Bounded checkout wait (pinpoint 8139174117): the SQLAlchemy
     # default pool_timeout is 30s, which lets /ready and probes queue
     # behind a saturated pool far past their own deadlines.
     engine_kwargs["pool_timeout"] = 2
     engine_kwargs["pool_pre_ping"] = True
-    engine_kwargs["pool_recycle"] = 1800
+    engine_kwargs["pool_recycle"] = 300
     if "oracle" in settings.postgres_dsn.lower():
         engine_kwargs["async_creator"] = create_oracle_async_creator(
             settings.postgres_dsn, agent="cortex"

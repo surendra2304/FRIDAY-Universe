@@ -43,6 +43,7 @@ from cortex_api.db_models import (
     VisitorModel,
     WorkflowRunModel,
 )
+from cortex_api.peer_health import probe_peers
 from cortex_api.ws_auth import authenticate_websocket
 from cortex_upgrade.audit import redact
 
@@ -284,10 +285,6 @@ async def readiness_probe(
         "redis": "UNKNOWN",
         # These integrations do not have live readiness probes wired here.
         # Keep their state explicit instead of claiming availability.
-        "ai_universe": "UNKNOWN: no live readiness probe configured",
-        "sentinel": "UNKNOWN: no live readiness probe configured",
-        "intelx": "UNKNOWN: no live readiness probe configured",
-        "futuris": "UNKNOWN: no live readiness probe configured",
     }
 
     async def _check_database() -> str:
@@ -336,6 +333,13 @@ async def readiness_probe(
         logger.info("ready dep %s value=%s duration_ms=%.3f", name, value, duration_ms)
         return name, value, duration_ms
 
+    # Peer leg runs concurrently with the required checks under the same
+    # shared readiness deadline, so /ready stays within
+    # READY_OVERALL_TIMEOUT_SECONDS instead of dep budget + peer budget.
+    ready_deadline = asyncio.get_running_loop().time() + READY_OVERALL_TIMEOUT_SECONDS
+    peer_task = asyncio.ensure_future(
+        probe_peers(overall_timeout=READY_OVERALL_TIMEOUT_SECONDS)
+    )
     tasks = {
         name: asyncio.ensure_future(_bounded(name, check))
         for name, check in (
@@ -368,6 +372,14 @@ async def readiness_probe(
     # probe configured by default, and treating "UNKNOWN" as fatal made a healthy
     # deployment permanently NOT_READY — a readiness gate that can never pass is worse than
     # none, because platforms stop routing traffic to a service that is actually fine.
+    remaining = ready_deadline - asyncio.get_running_loop().time()
+    try:
+        checks.update(await asyncio.wait_for(peer_task, timeout=max(0.0, remaining)))
+    except asyncio.TimeoutError:
+        # wait_for cancels peer_task; probe_peers cancels + gathers its
+        # inner peer tasks before the cancellation completes.
+        checks.update({name: f"DOWN: {name} health probe timed out" for name in ("sentinel", "intelx", "futuris")})
+        checks.setdefault("ai_universe", "UNKNOWN: no live readiness probe configured")
     required = ("database", "schema", "redis")
     required_ok = all(checks[name] == "UP" for name in required)
     if not required_ok:
@@ -377,7 +389,7 @@ async def readiness_probe(
             ",".join(failed),
             {name: durations.get(name) for name in required},
         )
-    degraded = [name for name, value in checks.items() if name not in required and value.startswith("UNKNOWN")]
+    degraded = [name for name, value in checks.items() if name not in required and value != "UP"]
 
     return Response(
         content=json.dumps(
