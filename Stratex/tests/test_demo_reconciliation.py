@@ -153,7 +153,8 @@ def _settlement_inputs():
     income=[grant,inc(3,"FUNDING_FEE",-.04),inc(4,"REALIZED_PNL",3,4),
             inc(5,"REALIZED_PNL",-1,5),inc(7,"FUNDING_FEE",.02)]
     income.extend(inc(t["id"],"COMMISSION",-.01,t["id"]) for t in trades)
-    tags=[dict(symbol="BTCUSDT",order_id=100+i,strategy=k,ts=i+.3,venue="binance_futures")
+    tags=[dict(symbol="BTCUSDT",order_id=100+i,strategy=k,ts=i+.3,venue="binance_futures",
+               venue_env="https://demo-fapi.binance.com",side="LONG" if i==2 else "SHORT")
           for i,k in [(2,"alpha"),(6,"beta")]]
     return dict(income=income,trades=trades,tags=tags,wallet="5001.94",start=1000,
                 positions=[dict(symbol="BTCUSDT",positionAmt="-2",positionSide="BOTH")])
@@ -190,3 +191,34 @@ def test_settlement_rejects_ambiguous_or_unverified_cash():
         if case==10: x["income"][0]["tranId"]=1
         with pytest.raises(ValueError):
             reconcile(**x)
+
+
+def test_settlement_reader_refuses_live_saturated_or_moving_book():
+    from measurement.demo_settled_book import collect, reconcile
+    x=_settlement_inputs()
+    class Reader:
+        base_url="https://demo-fapi.binance.com"
+        def account(self):
+            return {"assets":[{"asset":"USDT","walletBalance":next(self.balances)}]}
+        def income(self,start):
+            return x["income"]
+        def signed_get(self,path,params):
+            assert path=="/fapi/v1/userTrades"
+            assert params==dict(symbol="BTCUSDT",fromId=2,limit=1000)
+            return x["trades"]*self.n
+        def open_positions(self):
+            return x["positions"]
+    r=Reader()
+    r.n=1
+    r.balances=iter([x["wallet"]]*2)
+    assert collect(r,x["tags"],1000)==reconcile(**x)
+    r.balances=iter([x["wallet"],"4999"])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.n=250
+    r.balances=iter([x["wallet"]])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.base_url="https://fapi.binance.com"
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
