@@ -71,7 +71,7 @@ def test_detail_bounded_and_surrogate_refused():
     with pytest.raises(ValueError) as exc:
         posture_report([{"kind": "observed_concern",
                          "fixture_id": "fixture-lock",
-                         "detail": "api_key=sk-1234567890abcdef"}],
+                         "detail": "api_key=DUMMY"}],
                        known_fixture_ids=KNOWN)
     assert "sk-" not in str(exc.value)
 
