@@ -23,7 +23,123 @@ def money(x):
     return value
 
 
-def reconcile(income, trades, positions, tags, wallet, start, *, include_episodes=False):
+def _bridge(rows, episodes, start, pnl):
+    """Classify claims before allocating cash. No fuzzy or first-wins matches."""
+    lookup = defaultdict(set)
+    totals = defaultdict(Decimal)
+    counts = defaultdict(int)
+    issues = defaultdict(int)
+    errors = defaultdict(Decimal)
+    for i, ep in enumerate(episodes):
+        for key in ("entry_order_id", "order_id"):
+            for oid in ep[key]:
+                lookup[ep["symbol"], key, oid].add(i)
+    claims = []
+    uses = defaultdict(int)
+    for row in rows:
+        if row.get("venue") != "binance_futures" or row.get("record_type", "FILL") != "FILL":
+            continue
+        end = money(row["exit_time"]) * 1000
+        if end < start:
+            continue
+        entry = money(row["entry_time"]) * 1000
+        require(0 < entry <= end and end > start and entry != start, "invalid reset boundary or timing")
+        local = money(row["net_pnl"])
+        totals["local_net"] += local
+        if entry < start:
+            counts["stale"] += 1
+            totals["stale_net"] += local
+            continue
+        refs = {k: str(row.get(k) or "") for k in ("entry_order_id", "order_id")}
+        hits = [lookup[row["symbol"], k, v] for k, v in refs.items() if v]
+        candidates = set().union(*hits)
+        # Even conflicting references can invalidate another claimant.
+        for i in candidates:
+            uses[i] += 1
+        index = next(iter(candidates)) if len(candidates) == 1 and all(hits) else None
+        claims.append((row, refs, index, local))
+
+    linked = set()
+    for row, refs, i, local in claims:
+        if i is None:
+            reason = "identity_conflict" if any(refs.values()) else "no_link"
+        elif uses[i] > 1:
+            reason = "duplicate"
+        elif episodes[i]["end"] is None:
+            reason = "still_open"
+        else:
+            ep = episodes[i]
+            linked.add(i)
+            gross, fees = money(row["gross_pnl"]), money(row["fees"])
+            adjustments = dict(
+                gross_adjustment=ep["gross"] - gross,
+                fee_adjustment=fees - ep["fees"],
+                net_adjustment=gross - fees - local,
+            )
+            for key, value in adjustments.items():
+                totals[key] += value
+            bad = (
+                ep["side"] != row["side"]
+                or ep["owner"] != row["strategy"]
+                or ep["owner"] == "unattributed"
+                or ep["quantity"] != money(row["qty"])
+            )
+            cash = any(abs(x) > Decimal("0.00000001") for x in adjustments.values())
+            if money(row["exit_time"]) * 1000 + 1000 < ep["end"]:
+                issues["early_exit"] += 1
+            if bad:
+                issues["metadata"] += 1
+            if cash:
+                issues["cash"] += 1
+            if not refs["order_id"]:
+                reason = "entry_only"
+            elif not refs["entry_order_id"]:
+                reason = "exit_only"
+            elif bad:
+                reason = "metadata_conflict"
+            elif cash:
+                reason = "cash_mismatch"
+            else:
+                reason = "matched"
+            errors[reason] += sum(adjustments.values())
+            counts[reason] += 1
+            continue
+        counts[reason] += 1
+        totals["unlinked_local"] += local
+
+    unknown = 0
+    for i, ep in enumerate(episodes):
+        if ep["end"] is None:
+            totals["open_cash"] += ep["net"]
+        elif i not in linked:
+            unknown += 1
+            totals["unlinked_net"] += ep["net"]
+        else:
+            totals["closed_funding"] += ep["funding"]
+    # Unlinked exchange net already includes its funding.
+    settled = (
+        totals["local_net"]
+        - totals["stale_net"]
+        - totals["unlinked_local"]
+        + totals["gross_adjustment"]
+        + totals["fee_adjustment"]
+        + totals["net_adjustment"]
+        + totals["closed_funding"]
+        + totals["unlinked_net"]
+        + totals["open_cash"]
+    )
+    require(abs(settled - pnl) < Decimal("1e-18"), "ledger bridge does not balance")
+    return dict(
+        rows=dict(counts),
+        linked_issues=dict(issues),
+        cash_correction_by_link={k: str(v) for k, v in errors.items()},
+        unlinked_closed=unknown,
+        settled_net=str(pnl),
+        **{key: str(value) for key, value in totals.items()},
+    )
+
+
+def reconcile(income, trades, positions, tags, wallet, start, *, include_episodes=False, booked_rows=None):
     require(type(start) is int and start > 0, "invalid start")
     seen = set()
     receipts = {}
@@ -98,11 +214,28 @@ def reconcile(income, trades, positions, tags, wallet, start, *, include_episode
     books = {key: defaultdict(blank) for key in ("open", "closed")}
 
     episodes = []
+    links = []
 
     def record(status, names, gross, fees, funding, opened, closed):
         name = next(iter(names)) if len(names) == 1 else "unattributed"
         b = books[status][name]
         net = gross - fees + funding
+        if booked_rows is not None:
+            links.append(
+                dict(
+                    symbol=sym,
+                    owner=name,
+                    side=side,
+                    quantity=quantity,
+                    entry_order_id=entries,
+                    order_id=exits,
+                    gross=gross,
+                    fees=fees,
+                    funding=funding,
+                    net=net,
+                    end=closed,
+                )
+            )
         if include_episodes:
             episodes.append(dict(start=opened, end=closed, net=str(net), owner=name))
         b["count"] += 1
@@ -128,8 +261,14 @@ def reconcile(income, trades, positions, tags, wallet, start, *, include_episode
             pnl = money(t["realizedPnl"])
             if not qty:
                 opened = ts
+                entries, exits = set(), set()
+                quantity = Decimal(0)
+            if booked_rows is not None:
+                require(str(t.get("orderId", "")).isdigit() and int(t["orderId"]) > 0, "missing order identity")
             if qty * delta >= 0:
                 require(not pnl, "opening fill has realized income")
+                entries.add(str(t["orderId"]))
+                quantity += abs(delta)
                 labels = owners[sym, str(t["orderId"])]
                 side = "LONG" if delta > 0 else "SHORT"
                 names.add(
@@ -138,6 +277,8 @@ def reconcile(income, trades, positions, tags, wallet, start, *, include_episode
                     else "unattributed"
                 )
             else:
+                if booked_rows is not None:
+                    exits.add(str(t["orderId"]))
                 require(abs(delta) <= abs(qty), "inventory reversal requires split accounting")
             gross += pnl
             fees += money(t["commission"])
@@ -160,6 +301,7 @@ def reconcile(income, trades, positions, tags, wallet, start, *, include_episode
 
     return dict(
         entries_authorized=False,
+        **({"bridge": _bridge(booked_rows, links, start, pnl)} if booked_rows is not None else {}),
         **({"episodes": episodes} if include_episodes else {}),
         residual=str(residual),
         income=encode(totals),
@@ -169,7 +311,7 @@ def reconcile(income, trades, positions, tags, wallet, start, *, include_episode
     )
 
 
-def collect(reader, tags, start, *, include_episodes=False):
+def collect(reader, tags, start, *, include_episodes=False, booked_rows=None):
     """Read one bounded page per market. Reject saturation or moving balances."""
     require(reader.base_url == "https://demo-fapi.binance.com", "demo reader required")
 
@@ -193,4 +335,6 @@ def collect(reader, tags, start, *, include_episodes=False):
         trades.extend(page)
     current = reader.open_positions()
     require(wallet() == opening, "wallet changed during audit")
-    return reconcile(rows, trades, current, tags, opening, start, include_episodes=include_episodes)
+    return reconcile(
+        rows, trades, current, tags, opening, start, include_episodes=include_episodes, booked_rows=booked_rows
+    )
