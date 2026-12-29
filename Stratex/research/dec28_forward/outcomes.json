@@ -1,0 +1,583 @@
+{
+  "observed": "2026-12-29T04:22:05.005769+00:00",
+  "receipts": {
+    "ADAUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "0.12550",
+          "0.12550",
+          "0.12530",
+          "0.12540",
+          "203550",
+          1798518119999,
+          "25522.35790",
+          145,
+          "31785",
+          "3988.19080",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "ADAUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00041332",
+          "markPrice": "0.12220000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ADAUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00010437",
+          "markPrice": "0.12200000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ADAUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00001858",
+          "markPrice": "0.12345823",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "LINKUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "7.723",
+          "7.731",
+          "7.714",
+          "7.715",
+          "53905.97",
+          1798518119999,
+          "416219.59195",
+          482,
+          "7467.67",
+          "57681.45683",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "LINKUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "0.00002447",
+          "markPrice": "7.46126934",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "LINKUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00006938",
+          "markPrice": "7.46485964",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "LINKUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00006262",
+          "markPrice": "7.58400000",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "DOTUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "0.523100",
+          "0.523200",
+          "0.522800",
+          "0.522800",
+          "25873.2",
+          1798518119999,
+          "13529.5212100",
+          173,
+          "5246.1",
+          "2743.5381600",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "DOTUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00022823",
+          "markPrice": "0.51439942",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "DOTUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00020364",
+          "markPrice": "0.51500000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "DOTUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "-0.00003172",
+          "markPrice": "0.52350806",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "BNBUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "464.610",
+          "464.680",
+          "464.410",
+          "464.430",
+          "127.24",
+          1798518119999,
+          "59110.19480",
+          375,
+          "67.27",
+          "31248.89630",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "BNBUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "0.00000000",
+          "markPrice": "454.16000000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "BNBUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00000000",
+          "markPrice": "457.74889304",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "BNBUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00001374",
+          "markPrice": "463.18271847",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "AVAXUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "5.6590",
+          "5.6590",
+          "5.6550",
+          "5.6560",
+          "2187",
+          1798518119999,
+          "12373.0960",
+          109,
+          "384",
+          "2172.8060",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "AVAXUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00007395",
+          "markPrice": "5.53700000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "AVAXUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00003621",
+          "markPrice": "5.55100000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "AVAXUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00006416",
+          "markPrice": "5.63800000",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "ETCUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "4.750",
+          "4.750",
+          "4.747",
+          "4.747",
+          "1146.32",
+          1798518119999,
+          "5443.11141",
+          62,
+          "201.90",
+          "958.64642",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "ETCUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00010893",
+          "markPrice": "4.67753635",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ETCUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00006124",
+          "markPrice": "4.63500000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ETCUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00002514",
+          "markPrice": "4.73173243",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "ATOMUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "0.912",
+          "0.912",
+          "0.911",
+          "0.912",
+          "3811.33",
+          1798518119999,
+          "3472.47690",
+          9,
+          "355.27",
+          "324.00624",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "ATOMUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00033457",
+          "markPrice": "0.89543581",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ATOMUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00052001",
+          "markPrice": "0.90050000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "ATOMUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "-0.00013306",
+          "markPrice": "0.90452365",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "NEARUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "2.2610",
+          "2.2620",
+          "2.2540",
+          "2.2550",
+          "85326",
+          1798518119999,
+          "192624.8040",
+          575,
+          "24753",
+          "55871.2320",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "NEARUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "0.00002242",
+          "markPrice": "2.09117477",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "NEARUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00010000",
+          "markPrice": "2.12841650",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "NEARUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00010000",
+          "markPrice": "2.20703830",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "DOGEUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "0.047680",
+          "0.047690",
+          "0.047640",
+          "0.047640",
+          "1638665",
+          1798518119999,
+          "78098.778750",
+          234,
+          "65012",
+          "3100.383130",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "DOGEUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "0.00006306",
+          "markPrice": "0.04703455",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "DOGEUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00007051",
+          "markPrice": "0.04702000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "DOGEUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00010000",
+          "markPrice": "0.04749783",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "AAVEUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "97.240",
+          "97.360",
+          "97.230",
+          "97.320",
+          "603.4",
+          1798518119999,
+          "58716.0920",
+          388,
+          "432.4",
+          "42074.0900",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "AAVEUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00009592",
+          "markPrice": "91.16000000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "AAVEUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00004638",
+          "markPrice": "91.80000000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "AAVEUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00002975",
+          "markPrice": "97.13000000",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "TRXUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "0.28554",
+          "0.28566",
+          "0.28553",
+          "0.28565",
+          "45617",
+          1798518119999,
+          "13027.26475",
+          148,
+          "38449",
+          "10980.15088",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "TRXUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "-0.00006778",
+          "markPrice": "0.28480000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "TRXUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "-0.00008343",
+          "markPrice": "0.28297000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "TRXUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00009235",
+          "markPrice": "0.28444000",
+          "rateType": "Regular"
+        }
+      ]
+    },
+    "UNIUSDT": {
+      "klines": [
+        [
+          1798518060000,
+          "4.7950",
+          "4.7950",
+          "4.7900",
+          "4.7900",
+          "5222",
+          1798518119999,
+          "25027.2240",
+          209,
+          "822",
+          "3940.5940",
+          "0"
+        ]
+      ],
+      "fundingRate": [
+        {
+          "symbol": "UNIUSDT",
+          "fundingTime": 1798444800000,
+          "fundingRate": "0.00001889",
+          "markPrice": "4.39700000",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "UNIUSDT",
+          "fundingTime": 1798473600000,
+          "fundingRate": "0.00005629",
+          "markPrice": "4.47158356",
+          "rateType": "Regular"
+        },
+        {
+          "symbol": "UNIUSDT",
+          "fundingTime": 1798502400001,
+          "fundingRate": "0.00009392",
+          "markPrice": "4.63571258",
+          "rateType": "Regular"
+        }
+      ]
+    }
+  },
+  "scores": {
+    "ADAUSDT": {
+      "momentum": -2.8714419527623165,
+      "breakout": 0.0,
+      "reversion": 1.9252266798477562,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "LINKUSDT": {
+      "momentum": -2.2209731104618573,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "DOTUSDT": {
+      "momentum": -0.16645642350982567,
+      "breakout": 0.0,
+      "reversion": -0.696726680264855,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "BNBUSDT": {
+      "momentum": -1.6564358438374658,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "AVAXUSDT": {
+      "momentum": -1.3806813851917819,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "ETCUSDT": {
+      "momentum": -0.32865471005303415,
+      "breakout": 0.0,
+      "reversion": -0.5111689226493121,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "ATOMUSDT": {
+      "momentum": -1.1482273166087544,
+      "breakout": 0.0,
+      "reversion": 0.1374681586806942,
+      "flow": 0.0,
+      "funding": 0.1374681586806942
+    },
+    "NEARUSDT": {
+      "momentum": -4.8208577543490385,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "DOGEUSDT": {
+      "momentum": -1.032444243354439,
+      "breakout": 0.0,
+      "reversion": 0.18534756469818844,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "AAVEUSDT": {
+      "momentum": -4.221340468459811,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "TRXUSDT": {
+      "momentum": -0.36823684000140594,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    },
+    "UNIUSDT": {
+      "momentum": -6.197790139141525,
+      "breakout": 0.0,
+      "reversion": 0.0,
+      "flow": 0.0,
+      "funding": 0.0
+    }
+  }
+}
