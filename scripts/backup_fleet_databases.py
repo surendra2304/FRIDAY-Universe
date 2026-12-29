@@ -63,6 +63,7 @@ from oracle_db import (  # noqa: E402
 
 ALL_AGENTS = list(AGENT_SCHEMAS.keys())
 DEFAULT_OUT_ROOT = "/var/backups/friday-universe"
+BOOTSTRAP_FLEET_STATE_BYTES = 8 * 1024 ** 3  # see estimate_latest_fleet_state_bytes
 CONFIG_ENV_FILES = (
     "/etc/friday-universe/db-credentials.env",
     "/etc/friday-universe/db-credentials-media.env",
@@ -1093,6 +1094,20 @@ def prune_old_backups(root: Path, *, keep: int, log=print) -> None:
     incomplete = [d for d in dirs if judged[d] is False]
     unknown = [d for d in dirs if judged[d] is None]
     keep_set = set(complete[:keep]) | set(unknown[:keep])
+    # Never prune the newest verified unified set: media-only/full sets
+    # share this root and their keep-N retention otherwise pushes the
+    # last unified copy (and the fleet-state sizing manifest) out.
+    for directory in dirs:
+        try:
+            manifest = json.loads((directory / "manifest.json").read_text())
+            fleet = manifest.get("fleet_state") or {}
+            if (manifest.get("complete") is True
+                    and fleet.get("complete") is True
+                    and (manifest.get("verify") or {}).get("failed") == 0):
+                keep_set.add(directory)
+                break
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
     if incomplete and (not complete or incomplete[0] > complete[0]):
         keep_set.add(incomplete[0])
     for old in dirs:
@@ -1279,7 +1294,15 @@ def estimate_latest_fleet_state_bytes(root: Path) -> int:
             return sum(sizes)
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             continue
-    raise ValueError("no verified unified or complete fleet-state manifest is available for sizing")
+    # Bootstrap: no measured manifest exists yet (first run, or retention
+    # removed every unified set/bundle). Raising here deadlocks collection
+    # forever, because only collection can create the missing manifest.
+    # Return a conservative staging allowance; the workflow adds its own
+    # 2 GiB reserve on top and aborts before collection if free space is
+    # below allowance + reserve.
+    print("[ESTIMATE] no measured fleet-state manifest; using bootstrap "
+          f"allowance {BOOTSTRAP_FLEET_STATE_BYTES} bytes", file=sys.stderr)
+    return BOOTSTRAP_FLEET_STATE_BYTES
 
 
 def discard_already_finalized_bundles(root: Path, *, log=print) -> list[Path]:
