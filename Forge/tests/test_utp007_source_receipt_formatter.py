@@ -201,3 +201,32 @@ def test_secretary1_segment_does_not_disable_path_screen():
             {"source_url": f"https://example.invalid/{good}",
              "timestamp": "2026-12-24T10:00:00Z"})
         assert r["complete"] is True, good
+
+
+def test_tp8_credential_cohort_path_and_host():
+    # Muse TP8 NEEDS WORK 8168349819 on #5245: credential cohort
+    # echoed in path/host; benign secretary/tokenizer over-refused.
+    for bad in ("mnemonic", "pin", "seed", "seeds", "otp",
+                "passphrase", "passcode", "seedphrase",
+                "recoveryphrase", "masterkey", "encryptionkey",
+                "sshkey", "sessionkey", "seedx", "passphrasex",
+                "passcodex", "opt-1", "passw0rd", "s3cret", "t0ken",
+                "credentia1-1", "secretary-1/seed-1"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{bad}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is False, bad
+        assert r["source_url"] is None, bad
+    for bad_host in ("mnemonic", "seed", "otp", "passphrase",
+                     "masterkey-1"):
+        r = format_source_receipt(
+            {"source_url": f"https://{bad_host}.example.invalid/x",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is False, bad_host
+        assert r["source_url"] is None, bad_host
+    for good in ("secretary", "secretary/notes", "tokenizer-1",
+                 "secretary-1", "secretary-1/x"):
+        r = format_source_receipt(
+            {"source_url": f"https://example.invalid/{good}",
+             "timestamp": "2026-12-24T10:00:00Z"})
+        assert r["complete"] is True, good

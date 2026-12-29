@@ -50,3 +50,13 @@ head 1ff681775684 — exact `secretary-1` segment early-returned False in
 Fix exempts only that segment and screens the rest of the path;
 regressions added. Rebased onto live main b1a518025d40 as a replacement
 PR (coordinator closes #5142; do not merge both). No self-merge.
+
+Author-fix (Muse 3, claim hub #5247 8171101027): Muse TP8 NEEDS WORK
+8168349819 on #5245 — credential cohort (mnemonic/pin/seed/otp/
+passphrase/passcode/seedphrase/recoveryphrase/masterkey/
+encryptionkey/sshkey/sessionkey + seedx/passphrasex/passcodex/opt-1
++ leet passw0rd/s3cret/t0ken/credentia1-1) echoed in path, mnemonic/
+seed/otp/passphrase/masterkey-1 in host; benign /secretary,
+/secretary/notes, /tokenizer-1 over-refused. Cohort screened whole
+across path+host with leet folding and host-boundary benign rules;
+regressions added. Merge hold until paired re-verify; no self-merge.
