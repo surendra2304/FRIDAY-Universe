@@ -965,6 +965,50 @@ class ModelGateway:
                 # No active key available
                 break
 
+            # UTP-034: pre-call quota admission. A configured daily cap
+            # already reached for this provider/model/key bucket fails
+            # closed before the provider is reached at all, so no real
+            # quota is spent and no provider call is recorded. Exhaustion
+            # of one key bucket continues to the next key/candidate rather
+            # than breaking the loop; only the sanitized provider/model
+            # from the admission verdict are ever logged or raised, so a
+            # secret-shaped identity is never echoed.
+            try:
+                _admission = quota_ledger.admission(
+                    provider=prov_name, model=request.model, api_key=current_key
+                )
+            except Exception:  # noqa: BLE001 - typed refusal, never echo
+                _admission = {"allowed": False, "status_code": 400,
+                              "state": "invalid_identity", "provider": None,
+                              "model": None, "used": None,
+                              "limit_requests_per_day": None,
+                              "window_reset_utc": None}
+            if not _admission["allowed"]:
+                if _admission.get("status_code") == 429:
+                    last_error = RateLimitError(
+                        f"Provider '{_admission.get('provider')}' daily quota exhausted "
+                        f"({_admission['used']}/{_admission['limit_requests_per_day']} "
+                        f"requests today); window resets {_admission['window_reset_utc']}.",
+                        provider=_admission.get("provider"),
+                        model=_admission.get("model"),
+                    )
+                else:
+                    last_error = TemporaryUnavailableError(
+                        "Quota admission refused this candidate before any "
+                        "provider call (invalid quota identity).",
+                        provider=_admission.get("provider"),
+                        model=_admission.get("model"),
+                    )
+                logger.warning(
+                    "GATEWAY: Quota admission refused '%s' before provider call "
+                    "(%s/%s today, resets %s); trying next candidate.",
+                    _admission.get("provider"),
+                    _admission["used"],
+                    _admission["limit_requests_per_day"],
+                    _admission["window_reset_utc"],
+                )
+                continue
+
             start_time = time.perf_counter()
 
             try:
@@ -1001,6 +1045,7 @@ class ModelGateway:
                         is_503=True,
                         latency_seconds=latency,
                     )
+                    _quota_record(prov_name, request.model, current_key, "error")
                     last_error = TemporaryUnavailableError(
                         f"Provider '{prov_name}' returned an empty completion "
                         "(no candidates/choices in the upstream response).",
