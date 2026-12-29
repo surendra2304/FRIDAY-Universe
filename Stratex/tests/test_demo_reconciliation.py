@@ -359,3 +359,62 @@ def test_bridge_rejects_split_references_and_reports_costs_by_evidence_level():
     data["trades"][1]["orderId"] = 0
     with pytest.raises(ValueError, match="order identity"):
         reconcile(**data, booked_rows=[row])
+
+
+def test_demo_profit_proof_rejects_padded_book_and_includes_both_fills():
+    book, local, venue = fixture()
+    out = assess(book, local, venue)
+    assert out["numeric_targets_met"] is False
+    assert out["entries_authorized"] is False
+    assert out["shortfalls"] == ["short_execution_span"]
+    assert out["profit_factor"] is None and out["losing_micro_usd"] == 0
+    assert out["winning_micro_usd"] == 600 and out["execution_span_seconds"] == 199 * 30
+    assert 0 < out["max_drawdown_pct"] < 0.01
+    assert 0 < out["max_daily_loss_pct"] < 0.01
+
+
+def test_forward_exact_profit_factor_one_micro_below_and_at_boundary():
+    from measurement.demo_reconciliation import performance
+
+    day = 86400
+    huge = 10**16
+    # Both ratios round to the same float. The gate must use exact money.
+    nets = [6 * huge] + [-5 * huge] + [0] * 98
+    assert performance(nets, 56 * day)["numeric_targets_met"]
+    nets[0] -= 1
+    assert performance(nets, 56 * day)["shortfalls"] == ["profit_factor_below_1_2"]
+    assert "insufficient_closes" in performance(nets[:-1], 56 * day)["shortfalls"]
+    assert "short_execution_span" in performance([1] * 100, 56 * day - 1)["shortfalls"]
+    for net in ([0] * 100, [-1] * 100, [1, -1] * 50):
+        r = performance(net, 56 * day)
+        assert "nonpositive_net" in r["shortfalls"] and not r["numeric_targets_met"]
+
+
+def test_profitable_demo_criteria_need_a_real_last_fill():
+    book, local, venue = fixture()
+    for source in (local, venue):
+        source["end"] += 30
+        for fill in source["fills"]:
+            if fill["execution_id"] == "200":
+                fill["ts"] = source["end"]
+    marks = venue["marks"]
+    for mark in marks[200:]:
+        mark[2] -= 8
+    marks.append([venue["end"], 0, 1000600])
+    out = assess(book, local, venue)
+    assert out["numeric_targets_met"] and out["shortfalls"] == []
+    assert out["research_only"] and not out["entries_authorized"]
+
+
+def test_reconciled_losing_strategy_never_passes_performance():
+    book, local, venue = fixture()
+    for source in (local, venue):
+        for row in source["fills"]:
+            if row["event"] == "close":
+                row.update(gross_pnl=0, net_pnl=-2)
+    for i, mark in enumerate(venue["marks"]):
+        mark[2] = 1_000_000 - min(i, 200) * 2
+    result = assess(book, local, venue)
+    assert result["net_micro_usd"] == -400
+    assert result["losing_micro_usd"] == 400 and result["profit_factor"] == 0
+    assert not result["numeric_targets_met"] and "nonpositive_net" in result["shortfalls"]
