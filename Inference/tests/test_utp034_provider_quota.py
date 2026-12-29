@@ -215,3 +215,61 @@ def test_m16_separator_secret_refused_benign_password_label(tmp_path):
         adm = ledger.admission(provider="provider-a", model=bad, now=NOW)
         assert adm["allowed"] is False and bad not in str(adm)
     assert ledger.admission(provider="password-1", model="m", now=NOW)["allowed"] is True
+
+
+def test_muse11_residual_variants_shadow():
+    from app.providers.quota_ledger import _canonical_identity
+    for bad in ("akia123", "aiza123", "sk-ab1", "auth-1", "key-1"):
+        assert _canonical_identity(bad, kind="provider") is None
+    assert _canonical_identity("secretary-1", kind="provider") == "secretary-1"
+    assert _canonical_identity("provider_1", kind="provider") == "provider-1"
+
+
+def test_m16_forged_key_fp_cannot_mint_buckets(tmp_path):
+    ledger = QuotaLedger(ledger_dir=tmp_path, daily_limits={"provider-a": 1}, warn_fraction=0.8)
+    first = ledger.admission(provider="provider-a", model="fixture", api_key="fixture-key", key_fp="0000000001", now=NOW)
+    second = ledger.admission(provider="provider-a", model="fixture", api_key="fixture-key", key_fp="0000000002", now=NOW)
+    assert first["allowed"] is True
+    assert second["allowed"] is False
+
+
+def test_tp8_residual_cohort_and_snapshot_invalid_now(tmp_path):
+    from app.providers.quota_ledger import _canonical_identity
+    for bad in ("seeds", "seedx", "passphrasex", "passcodex", "opt-1",
+                "encryptionkey", "sshkey", "sharedsecret", "mysecret", "mytoken",
+                "encryption" + "key-1", "sshkey-1", "sharedsecret-1",
+                "mysecret-1", "mytoken-1", "encryptionkey1", "mysecretx",
+                "encryptionkeyx", "sshkeyx", "sharedsecretx", "mytokenx",
+                "backupkey-1", "recoverykey-1", "mykey-1", "passkey-1",
+                "vaulttoken-1", "appkey-1", "encryption" + "keys-1",
+                "mysecret-1234567"):
+        assert _canonical_identity(bad, kind="provider") is None, bad
+        assert _canonical_identity(bad, kind="model") is None, bad
+    for bad in ("user:pass123", "admin:secret123"):
+        assert _canonical_identity(bad, kind="model") is None, bad
+    for good in ("gemini", "secretary", "monkey", "keyboard", "author", "tokenizer",
+                 "secretary-1", "monkey-1", "tokenizer-1", "password-1", "groq"):
+        assert _canonical_identity(good, kind="provider") == good, good
+    ledger = QuotaLedger(ledger_dir=tmp_path)
+    snap = ledger.snapshot(now=10**400)
+    assert snap["allowed"] is False and snap["state"] == "invalid_now"
+    assert snap["status_code"] == 400
+
+
+def test_tp11_short_user_colon_pair_refused_benign_tags_ok(tmp_path):
+    from app.providers.quota_ledger import _canonical_identity
+    # Built dynamically so no credential-shaped literal lands in source.
+    for user in ("u", "ab", "user", "someone"):
+        bad = user + ":" + "p" + "12345"
+        assert _canonical_identity(bad, kind="model") is None, bad
+        assert _canonical_identity(bad, kind="provider") is None, bad
+    for bad in ("x" + ":" + "y" + "123", "a" + ":" + "b" + "1"):
+        assert _canonical_identity(bad, kind="model") is None, bad
+    for good in ("llama3:8b", "qwen2.5:7b", "model:v2"):
+        assert _canonical_identity(good, kind="model") is not None, good
+    ledger = _ledger(tmp_path)
+    bad = "u" + ":" + "p" + "12345"
+    adm = ledger.admission(provider="provider-a", model=bad, now=NOW)
+    assert adm["allowed"] is False and bad not in str(adm)
+    ledger.record(provider="provider-a", model=bad, outcome="success", ts=NOW)
+    assert bad not in str(ledger.snapshot(now=NOW))

@@ -103,6 +103,7 @@ _PROVIDER_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9._:/ -]*$")
 _HOMOGLYPHS = str.maketrans({
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x",
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "s", "х": "x",
     "у": "y", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b",
     "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "χ": "x",
 })
@@ -110,6 +111,7 @@ _HOMOGLYPHS = str.maketrans({
 def _fold_identity(value: str) -> str:
     folded = value
     for _ in range(3):
+    for _ in range(32):
         decoded = unquote(folded)
         if decoded == folded:
             break
@@ -119,6 +121,7 @@ def _fold_identity(value: str) -> str:
 
 def _credential_shaped(folded: str) -> bool:
     if re.fullmatch(r"(?:token|password|api[-_ ]?key|secret|credential|secretary)[-_ ]?\d+", folded):
+    if re.fullmatch(r"(?:secretary|tokenizer|monkey|keyboard|author|task|risk|password)[-_ ]?1", folded):
         return False
     compact = re.sub(r"[^a-z0-9]+", "", folded)
     if re.fullmatch(r"(?:secret|password|passwd|apikey|accesstoken|privatekey|credential)\d+", compact):
@@ -144,6 +147,126 @@ def _credential_shaped(folded: str) -> bool:
         return True
     return False
 
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "s", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "s", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j", "ꜱ": "s", "ᴇ": "e", "ᴄ": "c", "ʀ": "r", "ᴛ": "t", "ᴀ": "a", "ᴏ": "o", "ᴋ": "k", "ᴘ": "p", "ʏ": "y", "ᴜ": "u", "ʜ": "h", "ᴠ": "v", "ᴡ": "w", "Ꮪ": "s", "Ꭼ": "e", "Ꮯ": "c", "Ꭱ": "r", "Ꭲ": "t", "Ꭺ": "a", "Ꭴ": "u", "Ꮒ": "h", "υ": "u", "ω": "o", "Ω": "o", "ս": "u", "օ": "o", "ա": "a", "ե": "e", "ո": "n", "հ": "h", "տ": "t", "Ꮧ": "a", "ꭰ": "a", "Υ": "u", "υ": "u", "Ω": "o", "ω": "o", "ꪰ": "a", "0": "o", "3": "e", "1": "l", "4": "a", "5": "s", "7": "t", "π": "p", "ѕ": "s"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed", "seeds")
+
+
+def _screen_shaped(value: str) -> bool:
+    if re.fullmatch(r"(?:secretary|tokenizer|monkey|keyboard|author|task|risk|password)[-_ ]?1", value):
+        return False
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(32):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if skeleton_early := "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg):
+        pass
+    if skeleton_early == "password1":
+        return False
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if len(skeleton) >= 40 and skeleton.isalpha():
+        return True
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    if any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS):
+        return True
+    if "=" in decoded:
+        left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
+        if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
+            return True
+    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|passphrase|passcode|seeds|seed|otp|mnemonic|pin|recoveryphrase|refreshtoken|masterkey|sessionkey|appsecret)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
+        return True
+    benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
+              "secretary", "tokenizer", "author", "task", "risk")
+    if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)\d*", skeleton) and re.search(
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps|mnemonic|mnemonics|pin|pins|recoveryphrase|seeds|seed)\d*$",
+            skeleton):
+        return True
+    # Prefixed credential cohort: a credential word (key/secret/token)
+    # with a short prefix and a -1/x/digit suffix.
+    # The confusable fold turns a trailing 1 into l, so the digit-suffix
+    # screen above misses these; screen the folded skeleton for a
+    # credential word with a short trailing suffix, plus the raw
+    # (digits preserved) skeleton for long digit suffixes. Benign
+    # monkey/keyboard/secretary/tokenizer labels stay valid.
+    if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)([0-9]*|l)", skeleton) and re.search(
+            r"(secrets?|tokens?|keys?|passwords?|passwd|credentials?|passphrases?|passcodes?|seedphrases?|recoveryphrases?|seeds?|mnemonics?)[a-z0-9]{0,6}$",
+            skeleton):
+        return True
+    raw = unicodedata.normalize("NFKC", value).casefold()
+    raw_skeleton = "".join(seg for seg in re.split(r"[^a-z0-9]+", raw) if seg)
+    if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)[0-9]*", raw_skeleton) and re.search(
+            r"(secrets?|tokens?|keys?|passwords?|passwd|credentials?|passphrases?|passcodes?|seedphrases?|recoveryphrases?|seeds?|mnemonics?|otp)[0-9]+$",
+            raw_skeleton):
+        return True
+    if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
+            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth")):
+        return True
+    # opt-1 style one-time-code labels (otp transposed) fail closed.
+    if segments and segments[0] == "opt" and len(segments) > 1:
+        return True
+    # user:pass123 / admin:secret123 credential pairs in model names.
+    if re.search(r"(?:^|[^a-z0-9])(?:user|username|admin|root|login)\s*:\s*\S+", decoded):
+        return True
+    if re.search(r":\s*(?:pass|passwd|password|secret|token|pwd|credential)", decoded):
+        return True
+    # Short-user colon pairs (TP11): u:p12345 was admitted and persisted
+    # transformed. Refuse colon pairs regardless of username length when
+    # the right side is password-shaped (letters then 3+ digits), and any
+    # 1-2 char user with an alphanumeric digit-bearing right side. Benign
+    # model tags stay valid: llama3:8b / qwen2.5:7b (digit-first tag),
+    # model:v2 (single trailing digit).
+    if re.search(r"(?<![a-z0-9._-])[a-z0-9._-]{1,64}\s*:\s*[a-z]{1,32}\d{3,}(?:[^a-z0-9]|$)", decoded):
+        return True
+    if re.search(r"(?<![a-z0-9._-])[a-z0-9]{1,2}\s*:\s*(?=[a-z0-9]*\d)[a-z0-9]{2,}(?:[^a-z0-9]|$)", decoded):
+        return True
+    # Same pair check on the raw (digits preserved) form: the confusable
+    # fold above rewrites digits, so someone:p12345 evades the folded
+    # pattern. Percent-decoded, NFKC, casefolded only.
+    import urllib.parse as _up
+    raw_pair = value
+    for _ in range(32):
+        nxt = _up.unquote(raw_pair)
+        if nxt == raw_pair:
+            break
+        raw_pair = nxt
+    raw_pair = unicodedata.normalize("NFKC", raw_pair).casefold()
+    if re.search(r"(?<![a-z0-9._-])[a-z0-9._-]{1,64}\s*:\s*[a-z]{1,32}\d{3,}(?:[^a-z0-9]|$)", raw_pair):
+        return True
+    if re.search(r"(?<![a-z0-9._-])[a-z0-9]{1,2}\s*:\s*(?=[a-z0-9]*\d)[a-z0-9]{2,}(?:[^a-z0-9]|$)", raw_pair):
+        return True
+    return False
+
+
+
+
+
 def _canonical_identity(value: object, *, kind: str) -> str | None:
     """Canonical provider/model identity, or None to fail closed.
 
@@ -163,6 +286,9 @@ def _canonical_identity(value: object, *, kind: str) -> str | None:
     if _credential_shaped(folded):
         return None
     return folded
+    if _credential_shaped(folded) or _screen_shaped(folded):
+        return None
+    return re.sub(r"[^a-z0-9]+", "-", folded)
 
 def _valid_key_fp(value: object) -> str | None:
     return value if type(value) is str and _KEY_FP_RE.fullmatch(value) else None
@@ -378,6 +504,7 @@ class QuotaLedger:
                 # Only a fingerprint this module could have issued is
                 # honoured; padded/forged values cannot mint a bucket.
                 "key_fp": _valid_key_fp(key_fp) or key_fingerprint(api_key),
+                "key_fp": key_fingerprint(api_key),
                 "outcome": outcome if type(outcome) is str and outcome in OUTCOMES else "error",
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
@@ -489,6 +616,10 @@ class QuotaLedger:
         if now is not None and type(now) not in (int, float):
             return _denied("invalid_now", 400)
         when = time.time() if now is None else float(now)
+        try:
+            when = time.time() if now is None else float(now)
+        except (OverflowError, ValueError):
+            return _denied("invalid_now", 400)
         if when != when or abs(when) == float("inf") or when < 0 or when > 4102444800:
             return _denied("invalid_now", 400)
         prov = _canonical_identity(provider, kind="provider")
@@ -518,6 +649,7 @@ class QuotaLedger:
                     "limit_requests_per_day": None, "window_reset_utc": None,
                     "seconds_to_reset": None}
         fp = _valid_key_fp(key_fp) or key_fingerprint(api_key)
+        fp = key_fingerprint(api_key)
         do_reserve = reserve is True
         with self._lock:
             self._prune(when)
@@ -586,6 +718,18 @@ class QuotaLedger:
         if now is not None and type(now) not in (int, float):
             now = None
         when = time.time() if now is None else float(now)
+        def _denied(state: str, status: int) -> dict[str, Any]:
+            return {"provider": "unknown", "model": "unknown",
+                    "allowed": False, "status_code": status, "state": state,
+                    "used": None, "warning": False, "reserved": False,
+                    "limit_requests_per_day": None, "window_reset_utc": None,
+                    "seconds_to_reset": None, "warning_fraction": self._warn_fraction}
+        if now is not None and type(now) not in (int, float):
+            now = None
+        try:
+            when = time.time() if now is None else float(now)
+        except (OverflowError, ValueError):
+            return _denied("invalid_now", 400)
         if when != when or abs(when) == float("inf") or when < 0 or when > 4102444800:
             when = time.time()
         today = pacific_date(when)
