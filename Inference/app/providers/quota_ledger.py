@@ -429,12 +429,12 @@ def _new_bucket() -> dict[str, Any]:
 class QuotaLedger:
     """Thread-safe in-memory ledger + append-only JSONL persistence."""
 
-    def __init__(self, ledger_dir: Path | None = None, now: float | None = None) -> None:
     def __init__(
         self,
         ledger_dir: Path | None = None,
         daily_limits: dict[str, int] | None = None,
         warn_fraction: float | None = None,
+        now: float | None = None,
     ) -> None:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
         # UTP-034: declared daily caps are configurable per provider so a
