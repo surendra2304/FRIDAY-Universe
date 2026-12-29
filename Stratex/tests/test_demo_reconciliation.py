@@ -255,3 +255,17 @@ def test_settlement_episode_times_come_from_trade_records():
     assert out["episodes"]==[
         dict(start=2200,end=5200,owner="alpha",net="1.93"),
         dict(start=6200,end=None,owner="beta",net="0.01")]
+
+
+def test_preentry_cluster_gate_bounds_concurrency_without_future_closes():
+    from measurement.preentry_study import simulate
+    def trade(t,u):
+        return dict(start=t*1000,end=u*1000 if u else None,net="-1",owner="A")
+    rows=[trade(1,10),trade(2,20),trade(70,90),trade(71,None),trade(100,200)]
+    r=simulate(rows,"one_active")
+    assert (r["closed"],r["blocked"],r["open"]) == (1,3,1)
+    assert simulate(rows,"one_daily")["blocked"] == 4
+    # With simultaneous openings there is no basis to select a winner.
+    clash=[trade(100,130),trade(100,120)]
+    assert simulate(clash,"one_active")["blocked"] == 2
+    assert simulate(clash,"control")["closed"] == 2
