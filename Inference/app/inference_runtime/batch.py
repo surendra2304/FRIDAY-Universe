@@ -9,6 +9,22 @@ from typing import Awaitable, Callable, Generic, TypeVar
 T = TypeVar("T")
 
 
+def _finite(value) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+class BatcherShutdownTimeout(RuntimeError):
+    """UTP-054: typed terminal outcome when drain exceeds its budget.
+
+    A submission that cannot complete before the configured shutdown
+    deadline fails with this type — never silent loss, never a
+    fabricated completion.
+    """
+
+
 @dataclass
 class BatchItem(Generic[T]):
     payload: T
@@ -31,7 +47,7 @@ class MicroBatcher(Generic[T]):
         if (
             isinstance(max_wait_ms, bool)
             or not isinstance(max_wait_ms, (int, float))
-            or not math.isfinite(max_wait_ms)
+            or not _finite(max_wait_ms)
             or max_wait_ms < 0
         ):
             raise ValueError("max_wait_ms must be a finite non-negative number")
@@ -44,6 +60,8 @@ class MicroBatcher(Generic[T]):
         self._worker: Callable[[list[T]], Awaitable[list[object]]] | None = None
         self._started = False
         self._closed = False
+        self._completed = 0
+        self._shutdown_timed_out = False
 
     async def start(self, worker: Callable[[list[T]], Awaitable[list[object]]]) -> None:
         if self._closed:
@@ -119,10 +137,18 @@ class MicroBatcher(Generic[T]):
                     for item, result in zip(active_batch, results):
                         if not item.future.done():
                             item.future.set_result(result)
+                            self._completed += 1
                 except asyncio.CancelledError:
                     for item in active_batch:
                         if not item.future.done():
-                            item.future.cancel()
+                            if self._shutdown_timed_out:
+                                item.future.set_exception(
+                                    BatcherShutdownTimeout(
+                                        "shutdown deadline exceeded before completion"
+                                    )
+                                )
+                            else:
+                                item.future.cancel()
                     raise
                 except Exception as exc:
                     for item in active_batch:
@@ -144,23 +170,65 @@ class MicroBatcher(Generic[T]):
             for item in active_batch + queued:
                 if item.future.done():
                     continue
-                if task_was_cancelled:
+                if self._shutdown_timed_out:
+                    item.future.set_exception(
+                        BatcherShutdownTimeout(
+                            "shutdown deadline exceeded before completion"
+                        )
+                    )
+                elif task_was_cancelled:
                     item.future.cancel()
                 else:
                     item.future.set_exception(
                         RuntimeError("batcher stopped before processing this submission")
                     )
 
-    async def close(self) -> None:
+    async def close(self, timeout_seconds: float | None = None) -> dict:
+        """Stop accepting work, drain accepted work, return a receipt.
+
+        UTP-054: with ``timeout_seconds`` the drain is bounded — work
+        completing before the cutoff returns its valid result once;
+        work that cannot finish fails with BatcherShutdownTimeout by
+        the configured budget instead of hanging or vanishing. The
+        receipt records drained/completed/timed_out for lifecycle
+        read-back. No-arg close keeps the historical unbounded drain.
+        """
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not _finite(timeout_seconds)
+            or timeout_seconds < 0
+        ):
+            raise ValueError("timeout_seconds must be a finite non-negative number")
         async with self._cv:
             self._closed = True
             self._cv.notify_all()
+        timed_out = False
         if self._task:
             try:
-                await asyncio.shield(self._task)
+                if timeout_seconds is None:
+                    await asyncio.shield(self._task)
+                else:
+                    await asyncio.wait_for(
+                        asyncio.shield(self._task), timeout=float(timeout_seconds)
+                    )
+            except asyncio.TimeoutError:
+                timed_out = True
+                self._shutdown_timed_out = True
+                self._task.cancel()
+                try:
+                    await self._task
+                except asyncio.CancelledError:
+                    pass
             except asyncio.CancelledError:
                 # A task that was cancelled by its owner has already resolved all
                 # submitter futures in _run()'s finally block. Make close idempotent
                 # in that state, while preserving cancellation of the close caller.
                 if not self._task.cancelled():
                     raise
+        return {
+            "drained": not timed_out,
+            "timed_out": timed_out,
+            "completed": self._completed,
+            "accepting_new_work": False,
+        }
