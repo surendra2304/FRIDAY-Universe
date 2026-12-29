@@ -372,11 +372,13 @@ jobs:
             Inference/tests/test_inf008_failover_drill.py \
             Inference/tests/test_key_inventory_report.py \
             Inference/tests/test_universal_task_and_waterfall.py \
+            Inference/tests/test_task_quota_preflight.py \
             Inference/tests/test_inf042_free_tier_routes.py \
             Inference/tests/test_inf038_needle_router.py \
             Inference/tests/test_inf039_bytez_guard.py \
             Inference/tests/test_groq_text_only_routing.py \
-            Inference/tests/test_ws_deliberation_and_stream.py
+            Inference/tests/test_ws_deliberation_and_stream.py \
+            Inference/tests/test_utp216_offline_capability.py
       - name: Futuris health-capability contracts (TASK-REL-067)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.futuris == 'true'
         env:
@@ -414,6 +416,7 @@ jobs:
           python -m pytest -q \
             IntelX/tests/test_intelx_health_contract.py \
             IntelX/tests/test_health.py \
+            IntelX/tests/test_ready_alias.py \
             IntelX/tests/test_healthz_liveness.py \
             IntelX/tests/test_int040_outbox_shipper.py \
             IntelX/tests/test_lifespan.py \
@@ -457,7 +460,7 @@ jobs:
             Stratex/tests/test_str_daemon_002_daily_summary_throttle.py \
             Stratex/tests/test_str_daemon_003_startup_pair_throttle.py \
             Stratex/tests/test_str_daemon_004_send_log.py \
-            Stratex/tests/test_engine_capability_truthfulness.py \
+            Stratex/tests/test_engine_capability_truthfulness.py Stratex/tests/test_cached_db_probe.py \
             Stratex/tests/test_fwd002_forward_strategies.py \
             Stratex/tests/test_fwd002_sleeve.py \
             Stratex/tests/test_str_fwd_032_classic_testnet_excision.py \
@@ -497,7 +500,7 @@ jobs:
           python -m pip install 'edge-tts>=6.1,<8.0' 'yt-dlp>=2025.1'
           python -m pytest -q VyralX/tests/test_review_required_project.py \
             VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py \
-            VyralX/tests/test_agent_services.py VyralX/tests/test_app.py \
+            VyralX/tests/test_agent_services.py VyralX/tests/test_app.py VyralX/tests/test_cached_probe.py \
             VyralX/tests/test_deep_coverage_expansion.py \
             VyralX/tests/test_dispatch_and_voiceover_deep.py \
             VyralX/tests/test_main_routes_deep.py \
