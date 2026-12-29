@@ -478,6 +478,7 @@ jobs:
             Stratex/tests/test_rel_071_stratex_health_path.py \
             Stratex/tests/test_str076_repo_implement_wave1.py \
             Stratex/tests/test_daily_fill_ledger_reconciliation.py \
+            Stratex/tests/test_utp028_delayed_fill.py \
             Stratex/tests/test_str081_emotion_journal.py \
             Stratex/tests/test_pairs_trading_str068.py \
             Stratex/tests/test_g1_reconcile.py \
