@@ -14,8 +14,9 @@ peers_mesh="connected" as a constant.
 
 These tests pin the honest contract:
 - `status` is the report's computed overall verdict, never a constant.
-- `peers_mesh` is "connected" only when this process has actually recorded
-  a completed mesh outcome; otherwise it says what is true instead.
+- The Stage-7 corrected contract reports `config_verified` only for
+  inspectable transport and peer configuration; neither configured peers nor
+  historical successful outcomes establish current connectivity.
 - TASK-REL-067 (REL-004 §2.2/§3): `status` now uses the contract
   vocabulary ok/degraded (never "healthy"), and HTTP is 200 iff ok else
   503. `overall` keeps the report's own "healthy"/"degraded" values.
@@ -75,20 +76,30 @@ def test_health_status_healthy_when_report_healthy() -> None:
     assert data["service"] == "friday_core"
 
 
-def test_peers_mesh_connected_only_with_completed_outcome() -> None:
+def test_peers_mesh_config_only_even_with_completed_history() -> None:
+    mesh = _MeshStub(
+        {"transport": "http", "peers": [{"name": "inference"}],
+         "state_counts": {"COMPLETED": 3}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        assert _peers_mesh_state() == "config_verified"
+
+
+def test_peers_mesh_config_readable_without_successful_outcomes() -> None:
+    mesh = _MeshStub(
+        {"transport": "http", "peers": [{"name": "inference"}],
+         "state_counts": {"UNVERIFIED": 2}}
+    )
+    with patch("friday.api.server.get_mesh", return_value=mesh):
+        assert _peers_mesh_state() == "config_verified"
+
+
+def test_peers_mesh_completed_history_without_transport_unavailable() -> None:
     mesh = _MeshStub(
         {"peers": [{"name": "inference"}], "state_counts": {"COMPLETED": 3}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
-        assert _peers_mesh_state() == "connected"
-
-
-def test_peers_mesh_configured_but_unverified_without_outcomes() -> None:
-    mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"UNVERIFIED": 2}}
-    )
-    with patch("friday.api.server.get_mesh", return_value=mesh):
-        assert _peers_mesh_state() == "configured_unverified"
+        assert _peers_mesh_state() == "unavailable"
 
 
 def test_peers_mesh_unavailable_when_mesh_uninspectable() -> None:
