@@ -102,7 +102,6 @@ _KEY_FP_RE = re.compile(r"^[0-9a-f]{10}$")
 _PROVIDER_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9._:/ -]*$")
 _HOMOGLYPHS = str.maketrans({
-    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x",
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "s", "х": "x",
     "у": "y", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b",
     "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "χ": "x",
@@ -110,7 +109,6 @@ _HOMOGLYPHS = str.maketrans({
 
 def _fold_identity(value: str) -> str:
     folded = value
-    for _ in range(3):
     for _ in range(32):
         decoded = unquote(folded)
         if decoded == folded:
@@ -120,7 +118,6 @@ def _fold_identity(value: str) -> str:
     return " ".join(folded.strip().casefold().split())
 
 def _credential_shaped(folded: str) -> bool:
-    if re.fullmatch(r"(?:token|password|api[-_ ]?key|secret|credential|secretary)[-_ ]?\d+", folded):
     if re.fullmatch(r"(?:secretary|tokenizer|monkey|keyboard|author|task|risk|password)[-_ ]?1", folded):
         return False
     compact = re.sub(r"[^a-z0-9]+", "", folded)
@@ -283,9 +280,6 @@ def _canonical_identity(value: object, *, kind: str) -> str | None:
     pattern = _PROVIDER_RE if kind == "provider" else _MODEL_RE
     if not folded or len(folded) > limit or not pattern.fullmatch(folded):
         return None
-    if _credential_shaped(folded):
-        return None
-    return folded
     if _credential_shaped(folded) or _screen_shaped(folded):
         return None
     return re.sub(r"[^a-z0-9]+", "-", folded)
@@ -503,7 +497,6 @@ class QuotaLedger:
                 "model": _canonical_identity(model, kind="model") or "unknown",
                 # Only a fingerprint this module could have issued is
                 # honoured; padded/forged values cannot mint a bucket.
-                "key_fp": _valid_key_fp(key_fp) or key_fingerprint(api_key),
                 "key_fp": key_fingerprint(api_key),
                 "outcome": outcome if type(outcome) is str and outcome in OUTCOMES else "error",
                 "prompt_tokens": prompt_tokens,
@@ -615,7 +608,6 @@ class QuotaLedger:
                     "seconds_to_reset": None, "warning_fraction": self._warn_fraction}
         if now is not None and type(now) not in (int, float):
             return _denied("invalid_now", 400)
-        when = time.time() if now is None else float(now)
         try:
             when = time.time() if now is None else float(now)
         except (OverflowError, ValueError):
@@ -648,7 +640,6 @@ class QuotaLedger:
                     "used": None, "warning": False, "reserved": False,
                     "limit_requests_per_day": None, "window_reset_utc": None,
                     "seconds_to_reset": None}
-        fp = _valid_key_fp(key_fp) or key_fingerprint(api_key)
         fp = key_fingerprint(api_key)
         do_reserve = reserve is True
         with self._lock:
@@ -715,9 +706,6 @@ class QuotaLedger:
 
     def snapshot(self, now: float | None = None) -> dict[str, Any]:
         """The full current usage picture, as served at ``GET /v1/quota``."""
-        if now is not None and type(now) not in (int, float):
-            now = None
-        when = time.time() if now is None else float(now)
         def _denied(state: str, status: int) -> dict[str, Any]:
             return {"provider": "unknown", "model": "unknown",
                     "allowed": False, "status_code": status, "state": state,
