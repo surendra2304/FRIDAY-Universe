@@ -1323,3 +1323,35 @@ def test_dated_latency_keeps_quantities_and_charges_delayed_spot():
     for bad in (orders*2,[dict(orders[0],units=.101)],[dict(orders[0],units=.09)]):
         with pytest.raises(ValueError):
             reprice(a,b,bad,.1,False,0)
+
+
+def test_positioning_causal_join_rejects_stale_and_conflicting_prints():
+    import pandas as pd
+    from positioning_lab import align
+    grid=pd.date_range("2026-01-01",periods=4,freq="h",tz="UTC")
+    d=pd.DataFrame(dict(create_time=grid+pd.Timedelta(minutes=55),symbol="ETHUSDT",
+        sum_open_interest=100.,sum_toptrader_long_short_ratio=[1.,1.,2.,10.],
+        count_long_short_ratio=1.,count_toptrader_long_short_ratio=1.))
+    assert align(d,grid,"ETHUSDT").leader.tolist()==[1.,1.,2.,10.]
+    d.loc[1,"create_time"]=grid[1]
+    assert pd.isna(align(d,grid,"ETHUSDT").leader.iloc[1])
+    d.loc[3,"create_time"]=grid[3]+pd.Timedelta(hours=1)
+    assert pd.isna(align(d,grid,"ETHUSDT").leader.iloc[3])
+    with pytest.raises(ValueError):
+        align(pd.concat([d,d.iloc[[2]].assign(count_long_short_ratio=9.)]),grid,"ETHUSDT")
+    with pytest.raises(ValueError):
+        align(d,grid,"BTCUSDT")
+
+
+def test_positioning_signals_use_only_prior_calibration():
+    import pandas as pd
+    from positioning_lab import signals
+    d=pd.DataFrame(dict(leader=1.,crowd=1.,top_count=1.,oi=100.),index=range(200))
+    d.loc[185]=[1.25,.9,.87,104.]
+    found=signals(d)
+    assert found["opposed"][185]>0 and found["fade"][185]<0
+    assert found["expansion"][185]>0 and found["size_skew"][185]>0
+    assert all(not x[:180].any() for x in found.values())
+    d.loc[186:]=[.1,1.8,2.1,300.]
+    for k,v in signals(d).items():
+        assert (found[k][:186]==v[:186]).all()
