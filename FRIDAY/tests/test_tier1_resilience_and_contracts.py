@@ -62,9 +62,84 @@ def test_health_endpoint_contract(client: TestClient) -> None:
     assert data["dependencies"]["database"]["state"] == "ok"
     assert data["dependencies"]["disk"]["state"] == "ok"
     assert data["dependencies"]["environment"]["state"] == "ok"
-    # TASK-OBS-003: peers_mesh is derived from observed mesh outcomes, not
-    # hardcoded "connected"; a fresh test process has observed none.
-    assert data["peers_mesh"] in {"connected", "configured_unverified", "unavailable"}
+    # Stage-7 corrected contract (985b7d9): this is configuration inspection,
+    # not a live peer probe or historical-outcome connectivity claim.
+    peer = data["capabilities"]["peer_mesh"]
+    assert data["peers_mesh"] in {"config_verified", "unavailable"}
+    if data["peers_mesh"] == "config_verified":
+        assert peer["state"] == "ok"
+        assert peer["evidence"] == "mesh config verified: URL and peer list readable"
+    else:
+        assert peer["state"] == "unknown"
+        assert peer["detail"] == "MESH_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    ("mesh_status", "expected"),
+    [
+        ({"transport": "http", "peers": [{"name": "inference"}],
+          "state_counts": {"UNVERIFIED": 3, "DEGRADED": 2}}, "config_verified"),
+        ({"transport": "http", "peers": [{"name": "inference"}],
+          "state_counts": {"COMPLETED": 9}}, "config_verified"),
+        ({"peers": [{"name": "inference"}], "state_counts": {"COMPLETED": 9}}, "unavailable"),
+        ({"transport": "http", "peers": [], "state_counts": {"COMPLETED": 9}}, "unavailable"),
+        ({}, "unavailable"),
+    ],
+)
+def test_health_mesh_config_verification_is_not_live_connectivity(
+    client: TestClient, mesh_status: dict, expected: str
+) -> None:
+    """Read-only configuration evidence must never become a live connection claim."""
+    class MeshStub:
+        def status(self):
+            return mesh_status
+
+    with patch("friday.api.server.get_mesh", return_value=MeshStub()):
+        response = client.get("/health")
+    data = response.json()
+    assert response.status_code == 200  # optional mesh cannot contradict required readiness
+    assert data["status"] == "ok"
+    assert data["peers_mesh"] == expected
+    peer = data["capabilities"]["peer_mesh"]
+    if expected == "config_verified":
+        assert peer["state"] == "ok"
+        assert peer["evidence"] == "mesh config verified: URL and peer list readable"
+    else:
+        assert peer["state"] == "unknown"
+        assert peer["detail"] == "MESH_UNAVAILABLE"
+
+
+def test_health_mesh_inspection_failure_is_unknown(client: TestClient) -> None:
+    """Missing inspection never licenses a historical or fabricated live claim."""
+    with patch("friday.api.server.get_mesh", side_effect=RuntimeError("synthetic inspection failure")):
+        response = client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["peers_mesh"] == "unavailable"
+    assert data["capabilities"]["peer_mesh"]["state"] == "unknown"
+    assert data["capabilities"]["peer_mesh"]["detail"] == "MESH_UNAVAILABLE"
+
+
+def test_health_mesh_config_ok_does_not_mask_required_database_failure(
+    client: TestClient,
+) -> None:
+    """Config verification cannot make the whole report healthy when the DB is unavailable."""
+    class MeshStub:
+        def status(self):
+            return {"transport": "http", "peers": [{"name": "inference"}]}
+
+    with patch("friday.api.server.get_mesh", return_value=MeshStub()), patch(
+        "friday.api.server._probe_memory_database",
+        return_value=("unavailable", "sqlite", "OperationalError"),
+    ):
+        response = client.get("/health")
+    data = response.json()
+    assert response.status_code == 503
+    assert data["status"] == "degraded"
+    assert data["peers_mesh"] == "config_verified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "ok"
+    assert data["dependencies"]["database"]["state"] == "unavailable"
+    assert data["capabilities"]["memory_backend"]["state"] == "unavailable"
 
 
 def test_ready_endpoint_contract(client: TestClient, tmp_path: Path) -> None:
