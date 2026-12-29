@@ -172,7 +172,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed", "recoveryphrase", "masterkey", "sshkey", "gpgkey", "privatekey", "mysecret", "mytoken", "topsecret", "secretvalue", "refreshtoken", "passkey", "s3cret", "passw0rd", "s3cr3t", "t0ken", "p@ssword", "p4ssword")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed", "recoveryphrase", "masterkey", "sshkey", "gpgkey", "privatekey", "mysecret", "mytoken", "topsecret", "secretvalue", "refreshtoken", "passkey", "s3cret", "passw0rd", "s3cr3t", "t0ken", "p4ssword", "recoveryphrases", "masterkeys", "s3cretvalue", "oursecret", "yoursecret", "oursecrets", "passw0rds", "s3crets", "mysecrets", "mytokens", "privatekeys", "sshkeys", "passkeys", "pssword", "passsword")
 
 
 def _screen_shaped(value: str) -> bool:
