@@ -829,6 +829,8 @@ def test_rd3_additions_do_not_expand_the_executable_lane():
     }
     assert len(overlay) == 21
     assert protocol == {
+        # Protocol membership includes disabled adapters. Check activation separately.
+        "sleeve_v43", "sleeve_v45",
         "bollinger_trend",
         "shock_breakout",
         "adx_ema_bare",
@@ -972,6 +974,8 @@ def test_non_tradable_lane_registrations_are_nulled_not_counted():
         if entry.get("execution_mode") == "overlay"
     }
     assert forward_test == non_tradable | {
+        # Protocol membership includes disabled adapters. Check activation separately.
+        "sleeve_v43", "sleeve_v45",
         "bollinger_trend",
         "shock_breakout",
         "adx_ema_bare",
@@ -1203,3 +1207,17 @@ def test_tsmom2_cost_fragile_recorded():
     assert "1.149" in entry["reason"]
     assert "COST-FRAGILE" in entry["reason"]
     assert "BIT-IDENTICALLY" in entry["reason"]
+
+
+def test_sleeve_protocol_membership_does_not_activate_v43():
+    import config_strategy as cs
+    from strategies import sleeve_v43, sleeve_v45
+
+    registry = cs.PRODUCTION_STRATEGY_REGISTRY
+    assert sleeve_v43.ENABLED is False
+    assert registry["sleeve_v43"]["sleeve_capital_pct"] is None
+    assert registry["sleeve_v45"]["execution_mode"] == "sleeve"
+    assert registry["sleeve_v45"]["module"] == sleeve_v45.__name__
+    for key in ("sleeve_v43", "sleeve_v45"):
+        assert registry[key]["forward_lane"] == "FORWARD_TEST"
+        assert registry[key]["max_heat_pct"] <= 0.02
