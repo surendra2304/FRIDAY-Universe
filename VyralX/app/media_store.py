@@ -136,9 +136,9 @@ def get_engine() -> Engine | None:
             normalised,
             pool_size=3,
             max_overflow=5,
-            pool_recycle=1800,
+            pool_recycle=300,
             pool_pre_ping=True,
-            pool_timeout=30,
+            pool_timeout=5,
         )
         return _engine
 
