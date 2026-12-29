@@ -3156,3 +3156,8 @@ expansion,redesign/expansion.md#FU-X138,FU-X138,Refine wide paired price bounds 
 expansion,redesign/expansion.md#FU-X139,FU-X139,Evaluate five-minute liquidity for paired positions,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X140,FU-X140,Evaluate a paced one-bar schedule for matching both legs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X141,FU-X141,Reconcile scheduled paired fills and measure unhedged delay,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X142,FU-X142,Rebuild settled episodes from a flat demo grant,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X143,FU-X143,Compare entry controls using already settled outcomes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X144,FU-X144,Test size and account positioning divergence,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X145,FU-X145,Reconcile Dec 28 public diagnostics with actual exit quotes and funding,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X146,FU-X146,Separate the Dec 29 opposite-direction control from market drift,new scoped integration task,claimed,,,verify independently

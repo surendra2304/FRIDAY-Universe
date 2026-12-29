@@ -123,3 +123,8 @@
 - **[FU-X139](redesign/expansion.md#FU-X139)** · Evaluate five-minute liquidity for paired positions.
 - **[FU-X140](redesign/expansion.md#FU-X140)** · Evaluate a paced one-bar schedule for matching both legs.
 - **[FU-X141](redesign/expansion.md#FU-X141)** · Reconcile scheduled paired fills and measure unhedged delay.
+- **[FU-X142](redesign/expansion.md#FU-X142)** · Rebuild settled episodes from a flat demo grant.
+- **[FU-X143](redesign/expansion.md#FU-X143)** · Compare entry controls using already settled outcomes.
+- **[FU-X144](redesign/expansion.md#FU-X144)** · Test size and account positioning divergence.
+- **[FU-X145](redesign/expansion.md#FU-X145)** · Reconcile Dec 28 public diagnostics with actual exit quotes and funding.
+- **[FU-X146](redesign/expansion.md#FU-X146)** · Separate the Dec 29 opposite-direction control from market drift.

@@ -520,3 +520,28 @@ The paced BTC simulation earned 65.35 USDT across eleven historical episodes on 
 The [combined run through FU-X140](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52380690573/job/162020399245) passed 1,016 Stratex tests. The local integration run through FU-X141 at `66c169a51` passed 1,017 tests. Independent review remains pending.
 
 [Final Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52380996419/job/162021573132) reproduced the 1,017 passes on 66c169a51. The combined workflow succeeded with Docker skipped. The account pause was preserved. The 18 separate Dec 28 paper signals are not eligible for scoring until Dec 29 at 04:22 UTC. Their eventual 24-hour outcomes must remain separate from both quarterly hedges and actual demo trades.
+
+### FU-X142 — Rebuild settled episodes from a flat demo grant
+PR #5249. Read-only exchange audit matched all cash and outstanding quantities. Historical strategy attribution remains separate from booked ledger validation. Private values withheld. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X143 — Compare entry controls using already settled outcomes
+PR #5250. Loss stops and concentration caps did not produce a positive closed return in the private historical replay. Existing controls preserved. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X144 — Test size and account positioning divergence
+PR #5251. All six failed the later BTC and ETH stress comparison. The formation leader lost on both later groups. Three historical reports reproduced offline. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X145 — Reconcile Dec 28 public diagnostics with actual exit quotes and funding
+PR #5252. All 18 active signals reconciled. Twelve momentum observations were negative. Three of five reversion signals were positive. One funding signal was positive. No portfolio or trade credit. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X146 — Separate the Dec 29 opposite-direction control from market drift
+PR #5253. Twelve prospective observations captured. The observation becomes eligible on Dec 30 at 04:24 UTC. No performance result yet. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### Exchange settlement and prospective validation · 2026-12-29
+
+Review #5249 → #5250 → #5251 → #5252 → #5253. All five heads match the combined integration branch. The private reader reconciled post-grant USDT cash and signed quantities, with open costs separated from closed episodes. This evidence does not certify the historical fill ledger. No alerts were erased. The four highest loss contributors in the independent grouping were already excluded. A concurrency limit reduced aggregate historical exposure but did not turn expectancy positive. The demo pause and protective exits remain in place.
+
+The Dec 28 raw signal digest matches the earlier record. Using actual public exit opens and signed funding, 0 of 12 momentum signals won and their mean was -2.2011%. Three of five reversion signals won and averaged +0.2080% across the five. One funding signal gained +0.1375%. Individual short windows cannot justify promotion. Public reproduction ZIP SHA-256 is `62d937eb3e6c440e604595a53b28153b2237389fe4074845c21d6ae4f0243614`.
+
+The Dec 29 prospective source SHA-256 is `4afe1effa7c6082524951fdfe6543e300cd28d15ca08b7b07290a0165f3e4c14`. Use prospective_control.py with --output only after Dec 30 at 04:24 UTC. Compare the new control against same-window market exposure. No future performance is credited and no prior outcome was reversed.
+
+Local combined Stratex runs passed 1,026 tests at 846a62551, 1,027 at 865f99a50 and 1,029 at 27df6e2ac. Remote runs [52447774088](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52447774088), [52448202593](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52448202593) and [52448527444](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52448527444) were queued at the last check. No remote pass, merge, deployment or independent verdict is claimed.
