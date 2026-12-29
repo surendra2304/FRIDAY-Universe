@@ -1409,3 +1409,76 @@ def test_countertrend_needs_to_beat_cash_and_long_only():
     assert got["excess_over_long_only"]==0 and got["above_all_controls"] is False
     with pytest.raises(ValueError):
         evaluate({"BTCUSDT":sample},{"BTCUSDT":raw},t)
+
+
+def test_pressure_uses_only_the_fixed_decision_window_and_no_runner_up():
+    from funding_pressure import signals
+
+    d = pd.DataFrame(
+        dict(open=[100.0] * 50, close=[101.0] * 50, high=[102.0] * 50, low=[99.0] * 50, rate=[0.0] * 50)
+    )
+    d.loc[43, "rate"] = -0.001
+    other = d.copy()
+    other.loc[43, "rate"] = 0.0009
+    a = signals([d, other], 49)
+    assert a["fade_turn"] == (0, 1, 3.0)
+    assert "follow_trend" not in a
+    assert a["follow_all"] == (0, -1, 3.0)
+    d.loc[48:, ["rate", "close"]] = [1.0, 95.0]
+    assert a == signals([d, other], 49)
+    d.loc[43, "rate"] = 0.0006
+    assert not signals([d], 49)
+
+
+def test_pressure_daily_risk_uses_marked_equity_and_stops_on_breach():
+    from funding_pressure import Risk
+
+    r = Risk()
+    assert not r.update(1, 5050, 5050, 5050)
+    assert r.update(2, 5050, 5100, 4898)
+    assert r.halt == "daily"
+    assert r.worst_day >= 3
+    r = Risk()
+    assert r.update(1, 5000, 5300, 5000)
+    assert r.halt == "drawdown"
+
+
+def test_pressure_interval_events_respect_entry_stop_and_terminal_funding():
+    from funding_pressure import Risk, trade
+    from types import SimpleNamespace
+
+    def bar(h, **change):
+        return SimpleNamespace(
+            **(
+                dict(
+                    timestamp=pd.Timestamp("2026-01-02", tz="UTC") + pd.Timedelta(hours=h),
+                    open=100.0,
+                    close=100.0,
+                    high=101.0,
+                    low=99.0,
+                    boundary_positive=1.0,
+                    boundary_negative=0.0,
+                    later_positive=0.5,
+                    later_negative=-0.3,
+                )
+                | change
+            )
+        )
+
+    r = trade([bar(0), bar(4)], 1, 5, True, Risk())
+    assert r["funding"] == pytest.approx(-2.7)
+    assert r["net"] == pytest.approx(-3.1)
+    r = trade([bar(0), bar(4, high=110.0, open=109.0), bar(8)], -1, 5, True, Risk())
+    assert r["stop"] and r["bars"] == 1 and r["price"] == -9
+    assert r["funding"] == pytest.approx(0.5 - 0.6 + 1 - 0.6)
+    assert r["net"] == pytest.approx(r["price"] + r["funding"] - r["cost"])
+
+
+def test_pressure_rejects_missing_delay_and_winning_but_sparse_years():
+    from funding_pressure import qualifies
+
+    ok = dict(count=100, net=10.0, pf=1.2, dd=4.0, daily=2.9, halt=None)
+    assert qualifies({"0": {"2025": ok}, "1": {"2025": ok}})
+    assert not qualifies({"0": {"2025": ok}})
+    for bad in [dict(count=99), dict(dd=5), dict(daily=3), dict(pf=1.199), dict(net=0.0), dict(halt="daily")]:
+        assert not qualifies({"0": {"2025": ok}, "1": {"2025": ok | bad}})
