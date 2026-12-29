@@ -150,7 +150,7 @@ def create_db_engine():
                 pool_size=pool_size,
                 max_overflow=max_overflow,
                 pool_timeout=15,
-                pool_recycle=1800,
+                pool_recycle=max(60, min(int(os.getenv("MEMORA_DB_POOL_RECYCLE", "300")), 1800)),
                 creator=create_oracle_sync_creator(db_url, agent="memora"),
                 echo=settings.DB_ECHO,
             )
