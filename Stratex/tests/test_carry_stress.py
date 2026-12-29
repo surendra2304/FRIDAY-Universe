@@ -1377,3 +1377,18 @@ def test_independent_family_price_rejects_early_and_direction_errors():
             calculate("BTCUSDT",sample,bad,t)
     with pytest.raises(ValueError):
         calculate("BTCUSDT",dict(sample,signals={"fake":2}),raw,now)
+
+
+def test_prospective_control_preserves_watch_and_reprices_bid_ask():
+    from prospective_control import controls, readiness
+    import pandas as pd
+    row=dict(observed="2026-12-29T04:22:58Z",signals={"momentum":-1,"reversion":0},
+             order_authorized=False,ask=101.,bid=100.)
+    new=controls(row)
+    assert new["signals"]==dict(momentum=-1,reversion=0,countertrend=1,long_only=1)
+    assert row["signals"]=={"momentum":-1,"reversion":0}
+    assert readiness([row])==pd.Timestamp("2026-12-30T04:24Z")
+    for bad in [dict(row,order_authorized=True),dict(row,signals={"momentum":2}),
+                dict(row,signals={"momentum":1,"countertrend":1})]:
+        with pytest.raises(ValueError):
+            controls(bad)
