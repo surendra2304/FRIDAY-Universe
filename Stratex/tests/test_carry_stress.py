@@ -1392,3 +1392,20 @@ def test_prospective_control_preserves_watch_and_reprices_bid_ask():
                 dict(row,signals={"momentum":1,"countertrend":1})]:
         with pytest.raises(ValueError):
             controls(bad)
+
+
+def test_countertrend_needs_to_beat_cash_and_long_only():
+    import pandas as pd
+    from prospective_control import evaluate
+    sample=dict(observed="2026-12-29T04:22:58Z",signals={"momentum":-1},
+                order_authorized=False,bid=99.,ask=100.)
+    t=pd.Timestamp("2026-12-30T04:23Z")
+    raw=dict(klines=[[int(t.timestamp()*1000),"110"]],fundingRate=[
+        dict(symbol="BTCUSDT",fundingTime=int(tick.timestamp()*1000),fundingRate="0",markPrice="100")
+        for tick in pd.date_range("2026-12-29T08:00Z",periods=3,freq="8h")])
+    got=evaluate({"BTCUSDT":sample},{"BTCUSDT":raw},t+pd.Timedelta(minutes=1))
+    assert got["means"]["countertrend"]>0
+    assert got["means"]["countertrend"] < -got["means"]["momentum"]
+    assert got["excess_over_long_only"]==0 and got["above_all_controls"] is False
+    with pytest.raises(ValueError):
+        evaluate({"BTCUSDT":sample},{"BTCUSDT":raw},t)
