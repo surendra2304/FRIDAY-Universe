@@ -215,9 +215,6 @@ def _run_probe_sync(manager: Any, run_id: int | None = None) -> None:
                 "Forge liveness database probe busy: previous probe "
                 "still holding the connection guard"
             )
-
-    acquired = _PROBE_CONNECTION_GUARD.acquire(blocking=False)
-    if not acquired:
         with _PROBE_SKIP_LOCK:
             _PROBE_ACQUIRE_SKIP_COUNT += 1
             _skips = _PROBE_ACQUIRE_SKIP_COUNT
