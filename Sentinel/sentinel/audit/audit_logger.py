@@ -77,10 +77,10 @@ class AuditLogger:
     def entry_count(self) -> int:
         """Number of persisted audit entries, or -1 if the ledger cannot be read.
 
-        ``verify_integrity()`` returns True when the ledger file is missing, so
-        "chain valid" on its own cannot distinguish a long, audited history from
-        one that has recorded nothing. Health endpoints need the count to report
-        that difference honestly instead of implying an empty chain is evidence.
+        A missing ledger is a verification failure (see ``verify_integrity``),
+        never a vacuous pass: health must fail rather than report an empty
+        chain as evidence. The count distinguishes that failure from a
+        present-but-empty ledger.
         """
         if not os.path.exists(self.log_path):
             return 0
@@ -357,7 +357,9 @@ class AuditLogger:
         now_iso = datetime.now(UTC).isoformat()
         path = self.log_path
         if not os.path.exists(path):
-            return {"valid": True, "entries": 0, "checked_at": now_iso,
+            # Missing ledger = failed health, not vacuous-valid. A deleted
+            # production ledger must surface as degraded/503, never ok.
+            return {"valid": False, "entries": 0, "checked_at": now_iso,
                     "cached": False, "cache_age_seconds": 0.0}
         with self._verify_lock:
             try:
@@ -416,7 +418,9 @@ class AuditLogger:
     def verify_integrity(self) -> bool:
         """Verify the cryptographic hash chain and HMAC signatures across all entries."""
         if not os.path.exists(self.log_path):
-            return True
+            # Missing ledger fails verification; an absent chain is not
+            # evidence of integrity (deleted-ledger incident 2026-12-28).
+            return False
 
         prev_hash = self.GENESIS
         sequence = 0
@@ -467,9 +471,14 @@ def _redact_dict(value: Any) -> Any:
 _global_audit_logger: AuditLogger | None = None
 
 
-def get_audit_logger(log_path: str = "logs/audit.jsonl", signing_key: str | None = None) -> AuditLogger:
+def get_audit_logger(log_path: str | None = None, signing_key: str | None = None) -> AuditLogger:
     global _global_audit_logger
     if _global_audit_logger is None:
+        # Honor the configured path so test tmp-isolation (and any
+        # deployment override) also covers this proxy singleton.
+        log_path = log_path or os.environ.get(
+            "SENTINEL_AUDIT_LOG_FILE_PATH", "logs/audit.jsonl"
+        )
         key = (
             signing_key
             or os.environ.get("SENTINEL_AUDIT_HMAC_KEY")
