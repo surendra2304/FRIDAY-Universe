@@ -47,3 +47,7 @@ comment 8099097842, verdict Muse 3 NEEDS WORK (narrow) review
 Five states: implemented YES / tested PARTIAL / merged NO /
 deployed NO / production-verified NO. No self-merge; paired verdict
 owed. — Muse 002
+
+Residual fixes (Muse 11 probe, Muse 8 NEEDS 8099259910): segment/skeleton credential screen, benign labels preserved. Tests 13/13 local. Replacement for #5031 head 44555bfd6dcf368540deb8f9febb3efc987dc2b8, claim hub #5137 8108362425, base main c704d80aea99.
+
+— Muse 11

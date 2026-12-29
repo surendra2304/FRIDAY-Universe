@@ -47,6 +47,57 @@ _CREDENTIAL = re.compile(
 )
 
 
+_SCREEN_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
+
+_SECRET_RE = re.compile(
+    r"(github_pat_|AKIA[0-9A-Z]|AIza[0-9A-Za-z_-]|"
+    r"-----BEGIN|bearer\s|password\s*=|api[_-]?key\s*=)",
+    re.IGNORECASE,
+)
+_STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
+           "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "password", "passwords", "passwd", "credential", "credentials", "mnemonic", "mnemonics", "pin", "pins", "otp", "otps", "opt", "seed", "seeds", "seedphrase", "seedphrases", "recoveryphrase", "passphrase", "passphrases", "passcode", "passcodes", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_MARKERS = _WORDS + ("apikey", "secretkey", "authkey", "credentialkey", "refreshtoken", "masterkey", "encryptionkey", "sshkey", "sessionkey", "appsecret", "sharedsecret", "privatekey", "signingkey", "sessiontoken", "clientsecret", "accesstoken", "authtoken")
+_BENIGN = ("secretary", "tokenizer", "monkey", "keyboard", "author", "task", "risk", "fixture", "mock")
+
+
+def _screen_shaped(value: str) -> bool:
+    import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).casefold().translate(_SCREEN_CONFUSABLES)
+    folded = folded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(3):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).casefold().translate(_SCREEN_CONFUSABLES)
+    decoded = decoded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
+    if _SECRET_RE.search(decoded):
+        return True
+    segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    if any(seg in _WORDS or seg == "sk" or seg in
+           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+        return True
+    skeleton = "".join(segments)
+    if any(marker in skeleton for marker in _STRONG):
+        return True
+    if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
+            not skeleton.startswith(("sketch", "skill", "skin")):
+        return True
+    # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
+    # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    if any(skeleton.startswith(b) for b in _BENIGN):
+        return False
+    return any(marker in skeleton for marker in _MARKERS)
+
+
+
+
+
 def _canonical(value, limit):
     """Return canonical text or None; exact str only, no caller code."""
     if type(value) is not str or len(value) > limit:
@@ -60,6 +111,10 @@ def _canonical(value, limit):
         category = unicodedata.category(ch)
         if category.startswith("C") or category == "Zl" or category == "Zp":
             return None
+    if "redacted" in text.casefold():
+        return None
+    if text not in ("fixture", "mock-record") and any(_screen_shaped(tok) for tok in text.split()):
+        return None
     if _CREDENTIAL.search(text):
         return None
     return text

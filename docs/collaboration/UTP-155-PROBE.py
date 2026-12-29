@@ -32,6 +32,7 @@ if assess_finding:
           assess_finding({**complete, "evidence": "x", "source": "y"})["verified"] is False)
     check("secret-shaped evidence unverified",
           assess_finding({**complete, "evidence": "sk-live-1234567890abcdef"})["verified"] is False)
+          assess_finding({**complete, "evidence": "***REDACTED***"})["verified"] is False)
     class EvilDict(dict):
         def get(self, key, default=None):
             raise RuntimeError("boom-secret-text")
