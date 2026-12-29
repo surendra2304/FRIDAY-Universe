@@ -43,7 +43,7 @@ from cortex_api.db_models import (
     VisitorModel,
     WorkflowRunModel,
 )
-from cortex_api.peer_health import probe_peers
+from cortex_api.peer_health import cached_probe_peers
 from cortex_api.ws_auth import authenticate_websocket
 from cortex_upgrade.audit import redact
 
@@ -333,13 +333,14 @@ async def readiness_probe(
         logger.info("ready dep %s value=%s duration_ms=%.3f", name, value, duration_ms)
         return name, value, duration_ms
 
-    # Peer leg runs concurrently with the required checks under the same
-    # shared readiness deadline, so /ready stays within
-    # READY_OVERALL_TIMEOUT_SECONDS instead of dep budget + peer budget.
+    # Peer leg serves TTL-cached verdicts (background refresh, single
+    # in-flight probe) concurrently with the required checks, so slow
+    # peers (intelx/futuris gateway health > per-peer timeout) no
+    # longer hold /ready at the peer budget. The payload carries the
+    # probe age + stale flag; a cached verdict is never passed off as
+    # a live one.
     ready_deadline = asyncio.get_running_loop().time() + READY_OVERALL_TIMEOUT_SECONDS
-    peer_task = asyncio.ensure_future(
-        probe_peers(overall_timeout=READY_OVERALL_TIMEOUT_SECONDS)
-    )
+    peer_task = asyncio.ensure_future(cached_probe_peers())
     tasks = {
         name: asyncio.ensure_future(_bounded(name, check))
         for name, check in (
@@ -373,12 +374,19 @@ async def readiness_probe(
     # deployment permanently NOT_READY — a readiness gate that can never pass is worse than
     # none, because platforms stop routing traffic to a service that is actually fine.
     remaining = ready_deadline - asyncio.get_running_loop().time()
+    peer_probe_age_seconds: float | None = None
+    peer_probe_stale = True
     try:
-        checks.update(await asyncio.wait_for(peer_task, timeout=max(0.0, remaining)))
+        peer_results, peer_probe_age_seconds, peer_probe_stale = await asyncio.wait_for(
+            peer_task, timeout=max(0.0, remaining)
+        )
+        checks.update(peer_results)
     except asyncio.TimeoutError:
-        # wait_for cancels peer_task; probe_peers cancels + gathers its
-        # inner peer tasks before the cancellation completes.
-        checks.update({name: f"DOWN: {name} health probe timed out" for name in ("sentinel", "intelx", "futuris")})
+        # Cached leg itself stalled (event-loop pressure): no verdict
+        # was observed, so report UNKNOWN pending, not a fabricated
+        # DOWN. The background refresh is shielded inside the cache
+        # and keeps running for the next /ready.
+        checks.update({name: "UNKNOWN: peer probe pending" for name in ("sentinel", "intelx", "futuris")})
         checks.setdefault("ai_universe", "UNKNOWN: no live readiness probe configured")
     required = ("database", "schema", "redis")
     required_ok = all(checks[name] == "UP" for name in required)
@@ -400,6 +408,12 @@ async def readiness_probe(
                 "observed_at": datetime.now(UTC).isoformat(),
                 "required_dependencies": list(required),
                 "degraded": degraded,
+                "peer_probe_age_seconds": (
+                    round(peer_probe_age_seconds, 3)
+                    if peer_probe_age_seconds is not None
+                    else None
+                ),
+                "peer_probe_stale": peer_probe_stale,
                 "dependencies": checks,
             }
         ),
