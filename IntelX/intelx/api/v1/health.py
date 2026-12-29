@@ -530,6 +530,8 @@ async def health() -> JSONResponse:
 
 @router.get("/readyz", summary="Service Readiness Probe")
 @router.head("/readyz", summary="Service Readiness Probe")
+@router.get("/ready", summary="Service Readiness Probe")
+@router.head("/ready", summary="Service Readiness Probe")
 async def readyz() -> dict[str, Any]:
     """Readiness probe: verifies database connectivity, storage writeability, and provider readiness."""
     settings = get_settings()
