@@ -1207,6 +1207,7 @@ jobs:
           # selection cannot skip them.
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
           .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_catalogue_routing.py
+          .venv-inference-ci/bin/python -m pytest -q tests/test_utp034_provider_quota.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
