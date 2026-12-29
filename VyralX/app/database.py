@@ -71,9 +71,9 @@ def make_engine(url: str | None = None) -> Engine:
     engine_kwargs: dict[str, Any] = {
         "pool_size": 5,
         "max_overflow": 10,
-        "pool_recycle": 1800,
+        "pool_recycle": 300,
         "pool_pre_ping": True,
-        "pool_timeout": 30,
+        "pool_timeout": 5,
     }
     return create_engine(database_url, **engine_kwargs)
 
