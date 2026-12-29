@@ -385,7 +385,7 @@ class TestMemoraDeep:
     """Deep tests for Memora modules."""
 
     def test_memory_retrieval_complex(self):
-        mr = _eng("memora_retrieval", "Memora/apps/api/routers/memory_retrieval_engine.py")
+        mr = _load("memora_retrieval", "Memora/apps/api/memory_retrieval_core.py").MemoryRetrievalEngine()
         memories = [
             ("The quarterly revenue increased by 15%", "semantic", ["revenue", "finance", "quarterly"]),
             ("Product launch was successful in Q3", "semantic", ["product", "launch", "q3"]),

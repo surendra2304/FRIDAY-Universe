@@ -446,6 +446,10 @@ def test_f6_health_probe_contract(client):
     assert data["version"] == "2.1.0"
     assert data["evidence_class"] == "capability_report"
     assert data["capabilities"]["process_liveness"]["state"] == "ok"
+    assert data["status"] == "ok"
+    assert data["service"] == "cortex"
+    assert data["version"] == "2.1.0"
+    assert "capability_report" in data["evidence_class"]
 
 
 def test_f6_readiness_probe_contract(client):

@@ -44,6 +44,7 @@ from cortex_api.db_models import (
     VisitorModel,
     WorkflowRunModel,
 )
+from cortex_api.peer_health import cached_probe_peers
 from cortex_api.ws_auth import authenticate_websocket
 from cortex_upgrade.audit import redact
 
@@ -274,6 +275,15 @@ async def status_probe():
     }
 
 
+#: Bounded readiness deadlines (2026-12-28 pinpoint, hub #5185 report
+#: 8139174117): each required dependency gets 1s, all run in parallel,
+#: and the whole probe answers within 2s — a hanging Oracle query,
+#: table inspection or Redis ping can no longer stall /ready (and,
+#: on the single worker, everything queued behind it) indefinitely.
+READY_DEP_TIMEOUT_SECONDS = 1.0
+READY_OVERALL_TIMEOUT_SECONDS = 2.0
+
+
 @router.api_route("/ready", methods=["GET", "HEAD"])
 @router.api_route("/health/ready", methods=["GET", "HEAD"])
 async def readiness_probe(
@@ -286,51 +296,119 @@ async def readiness_probe(
         "redis": "UNKNOWN",
         # These integrations do not have live readiness probes wired here.
         # Keep their state explicit instead of claiming availability.
-        "ai_universe": "UNKNOWN: no live readiness probe configured",
-        "sentinel": "UNKNOWN: no live readiness probe configured",
-        "intelx": "UNKNOWN: no live readiness probe configured",
-        "futuris": "UNKNOWN: no live readiness probe configured",
     }
 
-    # 1. Database check (Oracle Autonomous Database in production)
-    try:
-        await db.execute(text("SELECT 1 FROM DUAL"))
-        checks["database"] = "UP"
-    except Exception as exc:
-        checks["database"] = f"DOWN: {str(exc)[:50]}"
+    async def _check_database() -> str:
+        # Oracle Autonomous Database in production.
+        try:
+            await db.execute(text("SELECT 1 FROM DUAL"))
+            return "UP"
+        except Exception as exc:
+            return f"DOWN: {type(exc).__name__}"
 
-    # 1b. Schema check — a reachable database with no tables is NOT ready.
-    try:
-        from cortex_api.config import engine as _engine
-        from cortex_api.schema import missing_tables as _missing
+    async def _check_schema() -> str:
+        # A reachable database with no tables is NOT ready. Cached
+        # (60s TTL) so the manifest inspection stays out of the hot path.
+        try:
+            from cortex_api.config import engine as _engine
+            from cortex_api.schema import missing_tables_cached as _missing
 
-        absent = await _missing(_engine)
-        checks["schema"] = "UP" if not absent else f"DOWN: missing tables {', '.join(absent)}"
-    except Exception as exc:
-        checks["schema"] = f"UNKNOWN: {str(exc)[:80]}"
+            absent = await _missing(_engine)
+            return "UP" if not absent else f"DOWN: missing tables {', '.join(absent)}"
+        except Exception as exc:
+            return f"UNKNOWN: {type(exc).__name__}"
 
-    # 2. Redis check
-    try:
-        ping = await redis_client.ping()
-        checks["redis"] = "UP" if ping else "DOWN"
-    except Exception as exc:
-        redis_host = urlparse(settings.redis_url).hostname
-        if redis_host in {"localhost", "127.0.0.1", "::1"}:
-            checks["redis"] = (
-                "DOWN: REDIS_URL points to localhost; set REDIS_URL to the "
-                "reachable Redis service in the deployment environment."
+    async def _check_redis() -> str:
+        try:
+            ping = await redis_client.ping()
+            return "UP" if ping else "DOWN"
+        except Exception as exc:
+            redis_host = urlparse(settings.redis_url).hostname
+            if redis_host in {"localhost", "127.0.0.1", "::1"}:
+                return (
+                    "DOWN: REDIS_URL points to localhost; set REDIS_URL to the "
+                    "reachable Redis service in the deployment environment."
+                )
+            return f"DOWN: {type(exc).__name__}"
+
+    async def _bounded(name: str, check: Any) -> tuple[str, str, float]:
+        started = time.perf_counter()
+        try:
+            value = await asyncio.wait_for(check(), timeout=READY_DEP_TIMEOUT_SECONDS)
+        except asyncio.TimeoutError:
+            value = (
+                f"DOWN: TimeoutError: {name} check exceeded "
+                f"{READY_DEP_TIMEOUT_SECONDS:.1f}s"
             )
-        else:
-            checks["redis"] = f"DOWN: {str(exc)[:120]}"
+        duration_ms = round((time.perf_counter() - started) * 1000, 3)
+        logger.info("ready dep %s value=%s duration_ms=%.3f", name, value, duration_ms)
+        return name, value, duration_ms
+
+    # Peer leg serves TTL-cached verdicts (background refresh, single
+    # in-flight probe) concurrently with the required checks, so slow
+    # peers (intelx/futuris gateway health > per-peer timeout) no
+    # longer hold /ready at the peer budget. The payload carries the
+    # probe age + stale flag; a cached verdict is never passed off as
+    # a live one.
+    ready_deadline = asyncio.get_running_loop().time() + READY_OVERALL_TIMEOUT_SECONDS
+    peer_task = asyncio.ensure_future(cached_probe_peers())
+    tasks = {
+        name: asyncio.ensure_future(_bounded(name, check))
+        for name, check in (
+            ("database", _check_database),
+            ("schema", _check_schema),
+            ("redis", _check_redis),
+        )
+    }
+    done, pending = await asyncio.wait(
+        set(tasks.values()), timeout=READY_OVERALL_TIMEOUT_SECONDS
+    )
+    durations: dict[str, float] = {}
+    for task in done:
+        name, value, duration_ms = task.result()
+        checks[name] = value
+        durations[name] = duration_ms
+    for name, task in tasks.items():
+        if task in pending:
+            task.cancel()
+            checks[name] = (
+                f"DOWN: TimeoutError: {name} check exceeded overall "
+                f"{READY_OVERALL_TIMEOUT_SECONDS:.1f}s readiness deadline"
+            )
+            durations[name] = READY_OVERALL_TIMEOUT_SECONDS * 1000
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
 
     # Readiness is decided by the dependencies this service needs to serve traffic. The
     # optional external integrations (AI Universe, Sentinel, IntelX, Futuris) have no live
     # probe configured by default, and treating "UNKNOWN" as fatal made a healthy
     # deployment permanently NOT_READY — a readiness gate that can never pass is worse than
     # none, because platforms stop routing traffic to a service that is actually fine.
+    remaining = ready_deadline - asyncio.get_running_loop().time()
+    peer_probe_age_seconds: float | None = None
+    peer_probe_stale = True
+    try:
+        peer_results, peer_probe_age_seconds, peer_probe_stale = await asyncio.wait_for(
+            peer_task, timeout=max(0.0, remaining)
+        )
+        checks.update(peer_results)
+    except asyncio.TimeoutError:
+        # Cached leg itself stalled (event-loop pressure): no verdict
+        # was observed, so report UNKNOWN pending, not a fabricated
+        # DOWN. The background refresh is shielded inside the cache
+        # and keeps running for the next /ready.
+        checks.update({name: "UNKNOWN: peer probe pending" for name in ("sentinel", "intelx", "futuris")})
+        checks.setdefault("ai_universe", "UNKNOWN: no live readiness probe configured")
     required = ("database", "schema", "redis")
     required_ok = all(checks[name] == "UP" for name in required)
-    degraded = [name for name, value in checks.items() if name not in required and value.startswith("UNKNOWN")]
+    if not required_ok:
+        failed = [name for name in required if checks[name] != "UP"]
+        logger.warning(
+            "ready NOT_READY failed_deps=%s durations_ms=%s",
+            ",".join(failed),
+            {name: durations.get(name) for name in required},
+        )
+    degraded = [name for name, value in checks.items() if name not in required and value != "UP"]
 
     return Response(
         content=json.dumps(
@@ -341,6 +419,12 @@ async def readiness_probe(
                 "observed_at": datetime.now(UTC).isoformat(),
                 "required_dependencies": list(required),
                 "degraded": degraded,
+                "peer_probe_age_seconds": (
+                    round(peer_probe_age_seconds, 3)
+                    if peer_probe_age_seconds is not None
+                    else None
+                ),
+                "peer_probe_stale": peer_probe_stale,
                 "dependencies": checks,
             }
         ),
