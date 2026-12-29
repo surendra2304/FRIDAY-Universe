@@ -146,7 +146,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=200,
                         help="max newest uploaded jobs to sync (default 200)")
+    parser.add_argument("--thumbnail-review", type=Path, metavar="OBSERVATIONS_JSON",
+                        help="compare two approved historical uploads offline")
+    parser.add_argument("--report", type=Path, help="local thumbnail review output")
     args = parser.parse_args()
+    if args.thumbnail_review or args.report:
+        if not (args.thumbnail_review and args.report):
+            parser.error("use --thumbnail-review and --report together")
+        from app.services.thumbnail_review import save_review
+
+        with SessionLocal() as db:
+            result = save_review(db, args.thumbnail_review, args.report)
+        print(result["status"])
+        return 0
 
     settings = get_settings()
     if not settings.youtube_data_api_key:
