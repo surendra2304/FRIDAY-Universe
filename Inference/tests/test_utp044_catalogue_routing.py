@@ -262,7 +262,6 @@ async def test_provider_fallback_reason_establishes_provider_fallback(
 ):
     async def stub(req):
         return _response(
-            req, model_used=FAST, fallback_reason="primary provider timed out"
             req, model_used=FAST, fallback_reason="credential=credential-marker-5143-do-not-echo"
         )
 
