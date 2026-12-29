@@ -26,6 +26,7 @@ import fcntl
 import os
 import random
 import re
+import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
@@ -317,6 +318,70 @@ async def connect_oracle_async(
     raise LogonGateBudgetExceeded("Oracle logon attempts exhausted")
 
 
+def _bounded_connect_attempt_sync(
+    connect_fn: Callable[..., Any],
+    params: dict[str, Any],
+    deadline: float,
+) -> Any:
+    """Run one sync connect attempt with a hard timeout.
+
+    tcp_connect_timeout bounds only the TCP handshake, not Oracle logon,
+    so a stalled logon previously held its gate slot (and the Forge
+    probe guard) without bound. Mirror the async path: run the attempt
+    in a daemon thread, abandon it at the attempt timeout, and close a
+    late connection if the abandoned attempt eventually succeeds. The
+    caller is released at the bound; the abandoned thread cannot pin
+    the gate slot or the probe guard.
+    """
+    remaining = deadline - _clock()
+    if remaining <= 0:
+        raise LogonGateConnectTimeout("Oracle logon attempt exceeded total budget")
+    timeout = min(connect_attempt_timeout_seconds(), remaining)
+    outcome: dict[str, Any] = {}
+    abandoned = threading.Event()
+    outcome_lock = threading.Lock()
+
+    def _attempt() -> None:
+        try:
+            conn = connect_fn(**params)
+        except BaseException as exc:  # noqa: BLE001 - re-raised in caller
+            with outcome_lock:
+                outcome["error"] = exc
+            return
+        with outcome_lock:
+            late = abandoned.is_set()
+            if not late:
+                outcome["conn"] = conn
+        if late:
+            # Late success after the caller timed out: reap it here so
+            # the abandoned logon does not leak a session.
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001 - best-effort cleanup
+                pass
+
+    thread = threading.Thread(
+        target=_attempt, name="oracle-logon-connect", daemon=True
+    )
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        with outcome_lock:
+            abandoned.set()
+            late_conn = outcome.pop("conn", None)
+        if late_conn is not None:
+            try:
+                late_conn.close()
+            except Exception:  # noqa: BLE001 - best-effort cleanup
+                pass
+        raise LogonGateConnectTimeout(
+            f"Oracle logon attempt did not finish within {timeout:.1f}s"
+        )
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("conn")
+
+
 def connect_oracle_sync(
     connect_fn: Callable[..., Any],
     params: dict[str, Any],
@@ -336,12 +401,15 @@ def connect_oracle_sync(
     for attempt in range(1, max_attempts + 1):
         try:
             with logon_slot_sync(agent, deadline):
-                return connect_fn(**params)
+                return _bounded_connect_attempt_sync(connect_fn, params, deadline)
         except LogonGateBudgetExceeded as exc:
             raise exc from last_exc
         except Exception as exc:  # noqa: BLE001 - classified below
             last_exc = exc
-            if not is_transient_listener_error(exc) or attempt >= max_attempts:
+            transient = isinstance(
+                exc, LogonGateConnectTimeout
+            ) or is_transient_listener_error(exc)
+            if not transient or attempt >= max_attempts:
                 raise
             delay = _connect_delay(base, attempt, max_backoff)
             remaining = deadline - _clock()
