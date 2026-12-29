@@ -49,7 +49,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
-_WORDS = ("secret", "token", "auth", "key", "pwd", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "password", "passwd", "credential", "credentials", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "mnemonic", "pin", "seed")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -58,7 +58,7 @@ def _screen_shaped(value: str) -> bool:
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
                      if not unicodedata.combining(ch))
     decoded = folded
-    for _ in range(3):
+    for _ in range(32):
         nxt = urllib.parse.unquote(decoded)
         if nxt == decoded:
             break
@@ -106,7 +106,7 @@ _CREDENTIAL_PATTERNS = (
 
 def _folded(value: str) -> str:
     text = value
-    for _ in range(3):
+    for _ in range(32):
         decoded = urllib.parse.unquote(text)
         if decoded == text:
             break
@@ -157,7 +157,6 @@ def _predeclared_rule(alpha: Any, min_sample_size: Any) -> tuple[float, int]:
     """Apply the UTP-062 floors to a caller-supplied rule."""
     if (
         type(alpha) not in (int, float)
-        or not math.isfinite(alpha)
         or not (0 < alpha <= 0.1)
     ):
         alpha = ALPHA_CEILING
@@ -169,7 +168,7 @@ def _predeclared_rule(alpha: Any, min_sample_size: Any) -> tuple[float, int]:
         min_sample_size = MIN_SAMPLE_FLOOR
     elif min_sample_size > MAX_COUNT:
         min_sample_size = MAX_COUNT
-    return float(alpha), min_sample_size
+    return max(float(alpha), 1e-12), min_sample_size
 
 
 @dataclass
