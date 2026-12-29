@@ -80,7 +80,7 @@ def _screen_shaped(value: str) -> bool:
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
     if skeleton in ("secretary", "tokenizer", "monkey", "keyboard", "author"):
         return False
-    return any(stem in skeleton for stem in ("secret", "token", "credential", "password", "passwd", "passphrase", "passcode", "masterkey", "privatekey", "s3cret", "passw0rd")) or any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    return any(stem in skeleton for stem in ("secret", "token", "credential", "password", "passwd", "passphrase", "passcode", "masterkey", "privatekey", "s3cret", "passw0rd", "auth", "apikey", "recoveryphrase", "passkey", "sshkey", "mnemonic")) or any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
 
 
 
