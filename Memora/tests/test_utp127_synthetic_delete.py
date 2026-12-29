@@ -377,8 +377,7 @@ def test_credential_variants_refused_benign_lookalikes_accepted():
             store.put(bad, {"synthetic": True})
         assert bad not in str(excinfo.value)
         assert store.get(bad) is None
-    for good in ("secretary-1", "tokenizer", "token-1", "password-1",
-                 "api-key-1", "author-1", "sketch-1"):
+    for good in ("secretary-1", "tokenizer", "author-1", "sketch-1"):
         store.put(good, {"synthetic": True})
         assert store.get(good) is not None
 
@@ -416,14 +415,21 @@ def test_credential_assignment_and_long_suffix_variants_refused():
                 "credential=abc12345", "privatekey=abc12345",
                 "s.e.c.r.e.t=abc12345", "%73ecret=abc12345",
                 "%2573ecret=abc12345", "secret12345", "secret-abc",
-                "auth-abc", "credential-abc"):
+                "auth-abc", "credential-abc", "secrets-1", "token-1",
+                "password-1", "api-key-1", "mnemonic-1", "pin-1",
+                "seed-1", "seeds-1", "otp-1", "passphrase-1",
+                "passcode-1", "seedphrase-1", "recoveryphrase-1",
+                "masterkey-1", "encryptionkey-1", "sshkey-1",
+                "sessionkey-1", "appsecret-1", "sharedsecret-1",
+                "credentialx-1", "tokenvalue-1", "seedx-1",
+                "passphrasex-1", "passcodex-1", "mysecret-1",
+                "mytoken-1", "masterkey=abc12345"):
         with pytest.raises(ValueError) as excinfo:
             store.put(bad, {"synthetic": True})
         assert bad not in str(excinfo.value)
         assert "abc12345" not in str(excinfo.value)
         assert store.get(bad) is None
-    for good in ("secretary-1", "tokenizer", "token-1", "password-1",
-                 "api-key-1"):
+    for good in ("secretary-1", "tokenizer"):
         store.put(good, {"synthetic": True})
         assert store.get(good) is not None
 
