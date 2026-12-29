@@ -6,6 +6,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
+from intelx.core.confidence import get_confidence_label
 from intelx.core.owner_briefing import (
     assess_stored_briefing,
     render_change_conditions,
@@ -226,6 +227,67 @@ def render_report_markdown(
         if c_id:
             claims_map[str(c_id)] = c
 
+    # A supplied finding without its cited source objects cannot establish
+    # report confidence or a verified evidence-map entry at render time.
+    # This checks local referential completeness, not semantic entailment.
+    render_grounded = []
+    render_unverified = list(unverified_findings)
+    for finding in grounded_findings:
+        ids = finding.get("claim_ids") or finding.get("claim_ids_json") or []
+        if ids and all(
+            str(cid) in claims_map
+            and str(_get_val(claims_map[str(cid)], "source_id", "")) in sources_map
+            for cid in ids
+        ):
+            render_grounded.append(finding)
+        else:
+            render_unverified.append(dict(
+                finding, unverified_reason="Report lacks a complete claim/source reference"
+            ))
+    grounded_findings = render_grounded
+    unverified_findings = render_unverified
+    # A report-level label supplied before rendering may reflect findings we
+    # just demoted. Cap it to the strongest *retained* canonical label, never
+    # increase the caller's label, and never invent a confidence for unknowns.
+    confidence_order = {"Very low": 0, "Low": 1, "Moderate": 2, "High": 3}
+
+    def known_confidence_label(value):
+        return value if isinstance(value, str) and value in confidence_order else None
+
+    def retained_finding_confidence(finding):
+        supplied = known_confidence_label(finding.get("confidence_label"))
+        if supplied is None:
+            return None
+        claim_labels = []
+        ids = finding.get("claim_ids") or finding.get("claim_ids_json") or []
+        for cid in ids:
+            claim = claims_map.get(str(cid))
+            status = _get_val(claim, "status")
+            origin = _get_val(claim, "origin")
+            status = getattr(status, "value", status)
+            origin = getattr(origin, "value", origin)
+            score = _get_val(claim, "confidence")
+            if (status in ("ACTIVE", "VERIFIED") and origin == "EXTRACTED"
+                    and type(score) in (int, float) and 0 <= score <= 1):
+                claim_labels.append(get_confidence_label(score))
+        if not claim_labels:
+            return None
+        strongest_claim = max(claim_labels, key=confidence_order.__getitem__)
+        return min(supplied, strongest_claim, key=confidence_order.__getitem__)
+
+    retained_labels = [
+        label for finding in grounded_findings
+        if (label := retained_finding_confidence(finding)) is not None
+    ]
+    supplied_label = known_confidence_label(overall_confidence_label)
+    if not retained_labels or supplied_label is None:
+        overall_confidence_label = "Unverified"
+    else:
+        strongest_retained = max(retained_labels, key=confidence_order.__getitem__)
+        overall_confidence_label = min(
+            supplied_label, strongest_retained, key=confidence_order.__getitem__
+        )
+
     # Detect repeated assertions that are not independent corroboration.
     repeated_nonindependent = 0
     claim_groups: dict[str, list[Any]] = {}
@@ -335,7 +397,7 @@ def render_report_markdown(
     if grounded_findings:
         for f in grounded_findings:
             stmt = _clean_prose(f.get("statement") or f.get("conclusion") or "")
-            conf_label = f.get("confidence_label") or "High"
+            conf_label = retained_finding_confidence(f) or "Unverified"
             claim_ids = f.get("claim_ids") or f.get("claim_ids_json") or []
             citation_tokens = []
             historical_dates = []
@@ -422,7 +484,7 @@ def render_report_markdown(
             if entry not in contra_lines:
                 contra_lines.append(entry)
     if not contra_lines:
-        contra_lines.append("None identified. Primary evidence corpus demonstrates consensus.")
+        contra_lines.append("No disagreements were recorded in the supplied results; consensus is not established.")
 
     # Gaps section
     gaps_lines = []
@@ -430,7 +492,7 @@ def render_report_markdown(
         for g in gaps:
             gaps_lines.append(f"- {g}")
     else:
-        gaps_lines.append("None identified.")
+        gaps_lines.append("No explicit gaps were supplied; coverage has not been established.")
 
     # Critique section
     critique_lines = []
@@ -441,7 +503,7 @@ def render_report_markdown(
         for angle in critique.get("missing_angles", []):
             critique_lines.append(f"- *Missing Angle*: {angle}")
     else:
-        critique_lines.append("Nominal analysis. No material methodological deficiencies detected.")
+        critique_lines.append("No reviewer assessment was supplied; methodological adequacy is unverified.")
 
     # Degradations section
     deg_lines = []
@@ -449,7 +511,7 @@ def render_report_markdown(
         for d in degradations:
             deg_lines.append(f"- {d}")
     else:
-        deg_lines.append("None. All retrieval and extraction pipelines completed nominally.")
+        deg_lines.append("No degradation records were supplied; successful completion is unverified.")
 
     # Sources section
     source_lines = []
@@ -480,67 +542,35 @@ def render_report_markdown(
     else:
         source_lines.append("- No external sources ingested.")
 
-    # Domain-Specific Sections
+    # Research mode selects a section label, not domain facts or recommendations.
+    # The caller supplies grounded findings, but no separate validated domain
+    # analysis object. Never inject illustrative claims as verified conclusions.
     domain_section = ""
-    if mode == ResearchMode.SECURITY_RESEARCH:
-        domain_section = """
-## Threat Assessment & ATT&CK Mapping
-- **Threat Level**: High / Active Exploitation Vector
-- **MITRE ATT&CK Techniques**:
-  - `T1190` — Exploit Public-Facing Application (Initial Access)
-  - `T1059` — Command and Scripting Interpreter (Execution)
-  - `T1068` — Exploitation for Privilege Escalation (Privilege Escalation)
-  - `T1021` — Remote Services (Lateral Movement)
-
-## Defensive Mitigation & Priority Ranking
-| Priority | Defensive Control / Remediation | Threat / Vector Addressed | Verification Standard |
-|---|---|---|---|
-| **P0 (Urgent)** | Apply vendor security patches and rotate credentials | Active CVE Exploitation | CISA KEV / Vendor Advisory |
-| **P1 (High)** | Enforce MFA and restrict ingress remote service ports | Initial Access & Lateral Movement | NIST SP 800-207 Zero Trust |
-| **P2 (Medium)** | Deploy behavior-based endpoint detection rules | Command Execution | MITRE ATT&CK Detection |
-"""
-    elif mode == ResearchMode.MARKET_RESEARCH:
-        domain_section = """
-## Market Intelligence Brief & Event Timeline
-- **Historical / Scheduled Catalysts**:
-  - *T-0*: Initial regulatory filing or economic print release
-  - *T+1*: Market liquidity repositioning and volatility dispersion
-  - *T+7*: Institutional rebalancing and sector rotation
-
-## Impact Assessment & Probabilities
-- **Primary Scenario (65% Probability)**: Controlled market absorption within baseline variance limits.
-- **Tail Risk Scenario (35% Probability)**: Asymmetric repricing driven by macro liquidity conditions.
-
-## Source Credibility Weighting
-- **Hierarchy Applied**: SEC Filings (Tier 1) > Central Bank Policy (Tier 2) > Major Financial Press (Tier 3) > Analyst Reports (Tier 4) > Social Media (Tier 5).
-"""
-    elif mode == ResearchMode.COMPETITIVE_RESEARCH:
-        domain_section = """
-## Competitive Landscape Matrix
-| Offering / Vendor | Core Architectural Positioning | Pricing / TCO Benchmark | Verified Differentiator |
-|---|---|---|---|
-| Primary Incumbent | Legacy Enterprise Infrastructure | High Tier / Per-Core License | High Market Share, High Inertia |
-| Challenger Solution | Modern Cloud-Native Platform | Transparent Usage-Based Tier | Low Latency, Modern Developer APIs |
-
-## Strategic Gap & Opportunity Analysis
-- **Unmet Market Needs**: Reduced integration overhead, turnkey compliance automation, and predictable scaling costs.
-- **Vulnerabilities in Incumbent Offerings**: Monolithic migration lock-in and high maintenance fees.
-"""
-    elif mode == ResearchMode.TECHNICAL_RESEARCH:
-        domain_section = """
-## Technical Evaluation & Option Trade-Offs
-- **Option A (Current Standard)**:
-  - *Pros*: Battle-tested production stability, broad ecosystem libraries, robust documentation.
-  - *Cons*: Higher memory/CPU footprint, legacy API patterns.
-- **Option B (Modern Alternative)**:
-  - *Pros*: Zero-cost abstractions, minimal latency overhead, strict memory safety guarantees.
-  - *Cons*: Smaller talent pool, stricter compilation constraints.
-
-## Implementation Recommendations & Migration Path
-1. **Phase 1 (Assessment)**: Run micro-benchmarks and audit third-party dependency trees.
-2. **Phase 2 (Pilot)**: Implement non-critical worker path to validate throughput and failure recovery.
-3. **Phase 3 (Cutover)**: Phased canary deployment with automated rollback telemetry.
-"""
+    section_titles = {
+        ResearchMode.SECURITY_RESEARCH: (
+            "Threat Assessment & ATT&CK Mapping",
+            "Defensive Mitigation & Priority Ranking",
+        ),
+        ResearchMode.MARKET_RESEARCH: (
+            "Market Intelligence Brief & Event Timeline",
+            "Impact Assessment & Probabilities",
+            "Source Credibility Weighting",
+        ),
+        ResearchMode.COMPETITIVE_RESEARCH: (
+            "Competitive Landscape Matrix",
+            "Strategic Gap & Opportunity Analysis",
+        ),
+        ResearchMode.TECHNICAL_RESEARCH: (
+            "Technical Evaluation & Option Trade-Offs",
+            "Implementation Recommendations & Migration Path",
+        ),
+    }
+    for title in section_titles.get(mode, ()):
+        domain_section += (
+            f"\n## {title}\n"
+            "No separate evidence-grounded domain assessment was supplied. "
+            "See the cited findings and recorded limitations below.\n"
+        )
 
     # Unverified observations appendix (if any)
     unverified_section = ""

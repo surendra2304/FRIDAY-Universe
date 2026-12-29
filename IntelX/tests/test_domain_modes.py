@@ -265,7 +265,7 @@ async def test_planner_agent_with_domain_hint():
 
 
 def test_domain_specific_report_rendering():
-    """Verify render_report_markdown includes domain-specific headings and templates."""
+    """Retain domain-specific headings without inventing domain conclusions."""
     # 1. Security mode
     md_sec = render_report_markdown(
         objective="Security Assessment",
@@ -278,8 +278,9 @@ def test_domain_specific_report_rendering():
     )
     assert "## Threat Assessment & ATT&CK Mapping" in md_sec
     assert "## Defensive Mitigation & Priority Ranking" in md_sec
-    assert "P0 (Urgent)" in md_sec
-    assert "T1190" in md_sec
+    assert "P0 (Urgent)" not in md_sec
+    assert "T1190" not in md_sec
+    assert "No separate evidence-grounded domain assessment" in md_sec
 
     # 2. Market mode
     md_mkt = render_report_markdown(
@@ -294,6 +295,8 @@ def test_domain_specific_report_rendering():
     assert "## Market Intelligence Brief & Event Timeline" in md_mkt
     assert "## Impact Assessment & Probabilities" in md_mkt
     assert "## Source Credibility Weighting" in md_mkt
+    assert "No separate evidence-grounded domain assessment" in md_mkt
+    assert "65% Probability" not in md_mkt
 
     # 3. Competitive mode
     md_comp = render_report_markdown(
@@ -307,6 +310,8 @@ def test_domain_specific_report_rendering():
     )
     assert "## Competitive Landscape Matrix" in md_comp
     assert "## Strategic Gap & Opportunity Analysis" in md_comp
+    assert "No separate evidence-grounded domain assessment" in md_comp
+    assert "Primary Incumbent" not in md_comp
 
     # 4. Technical mode
     md_tech = render_report_markdown(
@@ -320,6 +325,8 @@ def test_domain_specific_report_rendering():
     )
     assert "## Technical Evaluation & Option Trade-Offs" in md_tech
     assert "## Implementation Recommendations & Migration Path" in md_tech
+    assert "No separate evidence-grounded domain assessment" in md_tech
+    assert "strict memory safety guarantees" not in md_tech
 
 
 def test_domain_enums_import_and_integrity():
