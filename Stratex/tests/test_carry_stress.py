@@ -1552,24 +1552,68 @@ def test_agreement_does_not_promote_when_two_trades_explain_all_returns():
 def test_listing_replay_charges_boundary_funding_and_worse_gap():
     from listing_replay import path
     import numpy as np
-    bars=np.array([[100.,101.,99.,100.,10.],[100.,101.,99.,100.,-1.],
-                   [120.,125.,118.,121.,.5],[121.,125.,119.,123.,5.]])
-    r=path(bars,-.5,True)
+
+    bars = np.array(
+        [
+            [100.0, 101.0, 99.0, 100.0, 10.0],
+            [100.0, 101.0, 99.0, 100.0, -1.0],
+            [120.0, 125.0, 118.0, 121.0, 0.5],
+            [121.0, 125.0, 119.0, 123.0, 5.0],
+        ]
+    )
+    r = path(bars, -0.5, True)
     assert r["bars"] == 2 and r["stopped"]
-    assert r["funding"] == pytest.approx(-.75)
-    assert r["net"] == pytest.approx(-10-.75-.385)
+    assert r["funding"] == pytest.approx(-0.75)
+    assert r["net"] == pytest.approx(-10 - 0.75 - 0.385)
     assert r["marks"][-1][0] == r["net"]
-    r=path(bars[:2],.5,False)
-    assert r["net"] == pytest.approx(.5-.15)
+    r = path(bars[:2], 0.5, False)
+    assert r["net"] == pytest.approx(0.5 - 0.15)
 
 
 def test_listing_portfolio_marks_siblings_together_and_latches_daily_loss():
     from listing_replay import aggregate
+
     def trade(hour):
-        return dict(hour=hour, marks=[(0,5,-25),(3,3,3)], bars=1,net=3,funding=0,cost=0,stopped=False)
-    entries=[trade(1) for _ in range(9)]+[trade(2),trade(4)]
-    result, rows=aggregate(entries)
-    assert len(rows)==8 and result["halt"]=="daily" and result["daily"]==4
-    assert result["net"]==24
-    r,rows=aggregate([trade(1) for _ in range(4)]+[trade(2) for _ in range(5)])
-    assert len(rows)==8 and r["net"]==24
+        return dict(hour=hour, marks=[(0, 5, -25), (3, 3, 3)], bars=1, net=3, funding=0, cost=0, stopped=False)
+
+    entries = [trade(1) for _ in range(9)] + [trade(2), trade(4)]
+    result, rows = aggregate(entries)
+    assert len(rows) == 8 and result["halt"] == "daily" and result["daily"] == 4
+    assert result["net"] == 24
+    r, rows = aggregate([trade(1) for _ in range(4)] + [trade(2) for _ in range(5)])
+    assert len(rows) == 8 and r["net"] == 24
+
+
+def test_listing_gates_and_frozen_signal_ignore_future_change():
+    import numpy as np
+    from decimal import Decimal
+    from listing_replay import qualifies, opportunities
+
+    row = dict(count=100, net=101, pf=1.2, excluding_top_two=1, daily=2, drawdown=4, halt=None)
+    assert qualifies(row)
+    for change in (dict(count=99), dict(pf=1.19), dict(excluding_top_two=0), dict(daily=3), dict(drawdown=5)):
+        assert not qualifies(row | change)
+    bars = np.tile([100.0, 101.0, 99.0, 100.0, 0.0], (193, 1))
+    bars[47, 3] = 101
+    rule = dict(low=Decimal(".1"), high=Decimal(1), step=Decimal(".1"), floor=Decimal(10))
+    samples = [(0, 0, "S", bars, rule)]
+    bars[48:72, 3] = 99
+    entries, _ = opportunities(samples, "short_winner", 24, True)
+    assert len(entries) == 1 and entries[0]["qty"] == -0.5 and entries[0]["hour"] == 72
+    assert opportunities(samples, "short_loser", 24, True) == ([], [])
+    rule["floor"] = Decimal(51)
+    assert opportunities(samples, "short", 0, True) == ([], ["S"])
+
+
+def test_listing_invalid_data_never_silently_fills_or_skips():
+    from listing_replay import history, read_rows
+    from pathlib import Path
+
+    with pytest.raises(ValueError, match="incomplete"):
+        history(Path("."), {"klines": {}}, 0)
+    with pytest.raises(ValueError, match="supplement mismatch"):
+        list(
+            read_rows(
+                Path("."), "markPriceKlines", {"markPriceKlines": {"@币安人生USDT-markPriceKlines": "wrong"}}
+            )
+        )
