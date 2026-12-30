@@ -1634,3 +1634,40 @@ def test_exact_matched_exposure_includes_ties_and_leave_one_market_out():
     for bad in [(0, 0., 0.), (True, 1., 1.), (1, float("nan"), 2.)]:
         with pytest.raises(ValueError):
             compare(dict(sample, a=bad))
+
+
+def test_concurrent_carry_cost_recovery_uses_lagged_funding_and_caps_premium():
+    import numpy as np
+    from concurrent_carry import forecast
+    rate = np.full(185, .00005)
+    rate[0] = -.1
+    rate[-2:] = .3
+    score = forecast(rate, 183, .01)
+    assert score["funding"] == pytest.approx(.018)
+    assert score["basis"] == pytest.approx(.021)
+    assert score["persistence"] == pytest.approx(.021)
+    rate[181] = -.002
+    assert forecast(rate, 183, .01)["week"] < 0
+    assert forecast(rate, 183, .01)["persistence"] < .0066
+    rate[182:] = float("nan")
+    assert forecast(rate, 183, .01)["week"] < 0
+    with pytest.raises(ValueError):
+        forecast(rate, 180, .01)
+
+
+def test_concurrent_carry_does_not_count_entry_funding_or_churn_flat_marks():
+    from concurrent_carry import replay
+    import numpy as np
+    n = 600
+    d = pd.DataFrame(dict(timestamp=pd.date_range("2025-01-01",periods=n,freq="4h",tz="UTC"),
+        spot_open=100.,spot_high=100.,spot_low=100.,spot_close=100.,open=100.,close=100.,low=100.,high=100.,
+        mark_open=100.,mark_high=100.,funding_per_unit=np.where(np.arange(n)%2==0,.01,0.)))
+    d.loc[186,"funding_per_unit"]=1.
+    d.loc[599,"funding_per_unit"]=-.04
+    result,rows=replay({"XRPUSDT":d},"basis",True,0)
+    assert len(rows)==1 and result["count"]==1 and rows[0]["start"]==186
+    assert rows[0]["units"]==1
+    assert rows[0]["funding"]==pytest.approx(206*.01-.08)
+    assert rows[0]["costs"]==pytest.approx(.66)
+    assert result["net"]==pytest.approx(1.32)
+    assert not result["halt"]
