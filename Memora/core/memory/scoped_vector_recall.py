@@ -20,7 +20,7 @@ from typing import Any, Callable, Iterable, Mapping
 _MAX_ID_LENGTH = 256
 _MAX_COLLECTION = 10_000
 _CREDENTIAL_RE = re.compile(
-    r"(?i)(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"(?i)(?:(?:s[\s_./:+%-]*k|g[\s_./:+%-]*h[\s_./:+%-]*p|github[\s_./:+%-]*pat|akia|xox[baprs])"
     r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
     r"|bearer[\s_./:+%-]+\S"
     r"|(?:api[\s_./:+%-]*key|pass[\s_./:+%-]*word|passwd|secret|token)"
