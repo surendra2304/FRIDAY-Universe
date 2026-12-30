@@ -42,6 +42,7 @@ head). Rebased onto main `45aa89e14766cae62af2cef1bdd6fc62def3ab2c`.
   the fallback ladder; OpenRouter and waterfall rungs run the same
   admission/reservation and skip capped providers; empty completions
   record the attempt (consuming the reservation).
+- Tests: 16 in `Inference/tests/test_utp034_provider_quota.py`
 - Tests: 20 in `Inference/tests/test_utp034_provider_quota.py`
   (9 carried, 7 regressions), wired as a standalone unfiltered line
   in the `test-inference` tier-1 step so testmon cannot skip it.
