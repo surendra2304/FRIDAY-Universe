@@ -30,9 +30,18 @@ _PROVIDER_PROBE_TIMEOUT_SECONDS = 10.0
 # Health must not wait on a heavy research query or an upstream metadata probe
 # for seconds. Each probe is bounded and run together; good results are cached
 # for a short window. Failures are never cached, so a real failure still shows.
-_HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("INTELX_HEALTH_PROBE_TIMEOUT_SECONDS", "3.0"))
-_HEALTH_RESEARCH_CACHE_SECONDS = float(os.getenv("INTELX_HEALTH_RESEARCH_CACHE_SECONDS", "15.0"))
-_HEALTH_PROVIDER_CACHE_SECONDS = float(os.getenv("INTELX_HEALTH_PROVIDER_CACHE_SECONDS", "30.0"))
+def _env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if value == value and value not in (float("inf"), float("-inf")) else default
+
+
+_HEALTH_PROBE_TIMEOUT_SECONDS = max(0.1, _env_seconds("INTELX_HEALTH_PROBE_TIMEOUT_SECONDS", 3.0))
+_HEALTH_RESEARCH_CACHE_SECONDS = max(0.0, _env_seconds("INTELX_HEALTH_RESEARCH_CACHE_SECONDS", 15.0))
+_HEALTH_PROVIDER_CACHE_SECONDS = max(0.0, _env_seconds("INTELX_HEALTH_PROVIDER_CACHE_SECONDS", 30.0))
+_HEALTH_DB_CACHE_SECONDS = max(0.0, _env_seconds("INTELX_HEALTH_DB_CACHE_SECONDS", 5.0))
 _HEALTH_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, str]]] = {}
 
 
@@ -411,10 +420,18 @@ async def healthz() -> dict[str, Any]:
 
 
 async def _bounded_db_probe() -> bool:
+    # Short ok-only cache: a healthy DB is not re-probed on every sweep,
+    # but a failure is never cached, so degradation still shows at once.
+    cache_key = ("database", id(_probe_database))
+    if _cache_get(cache_key, _HEALTH_DB_CACHE_SECONDS) is not None:
+        return True
     try:
-        return await asyncio.wait_for(
+        healthy = await asyncio.wait_for(
             _probe_database(), timeout=_HEALTH_PROBE_TIMEOUT_SECONDS
         )
+        if healthy:
+            _cache_put(cache_key, {"state": "ok"})
+        return healthy
     except asyncio.TimeoutError:
         logger.warning("database health probe did not finish within %.1fs", _HEALTH_PROBE_TIMEOUT_SECONDS)
         return False
@@ -537,7 +554,7 @@ async def readyz() -> dict[str, Any]:
     settings = get_settings()
 
     # 1. Database Connectivity Check
-    db_healthy = await _probe_database()
+    db_healthy = await _bounded_db_probe()
 
     # 2. Local Storage Writable Check
     storage_healthy = await _probe_storage(settings)
