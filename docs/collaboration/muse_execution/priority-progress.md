@@ -573,3 +573,20 @@ The earlier queued Stratex jobs have now passed. Verified job logs for runs 5244
 | bcb2b99de | 1,045 | [52676988186](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52676988186) |
 
 No merge into main, independent verdict or production verification is claimed. The earlier snapshots show a disqualifying account drawdown. A fresh bridge read on Dec 30 returned HTTP 503, so the latest account state remains unverified. Neither losing agreement study is eligible for the demo. The FU-X148 standalone replay ZIP SHA-256 is `483f0ff8345d0fbf4f2c0ba162215182257f3345d42858fdef8d5fea93c424ce`.
+
+### FU-X152 — Test first-week listing returns with synchronized portfolio limits
+PR #5266. All four rules failed. GAIB history could not be verified. Four observations straddled the split. Reproduction from the standalone archive was byte-identical. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X153 — Separate direction count from individual market selection
+PR #5267. Opposite momentum lost despite the best rank out of twelve matched assignments. Removing the only short left zero excess. A fresh twelve-market control is pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X154 — Reconcile independent accounting and risk reviews with current main
+PR #5268. Based on 05edf6f4c. Eighteen failing tests before integration. All 25 passed afterward. This review branch supersedes the corresponding stacked accounting changes for integration purposes only. Do not merge duplicate changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X152 through FU-X154 · December 30 review and paper evidence
+
+The listing study at #5266 failed on performance and coverage. The isolated public archive replay reproduced its summary and per-position output. ZIP SHA-256 is `f7428a2ff415909fc72c76c8252d7e0534e9115bf47fe9b9f8908506eb0ac7d0`. The local combined suite at 7c14e1bc7 passed 1,049 tests.
+
+On the frozen Dec 29 public sample, momentum averaged +1.2220%, its opposite −2.0625%, and the long-only control −3.3430%. The opposite rule ranked first of 12 allocations with the same 11 longs and one short, but it failed its predeclared requirements. Removing one market erased excess over the long-only control. No return represents a demo fill. The next twelve quotes at #5267 have digest `98ab4324f05d7d9c600a27b8601245e7b8edf3502606f686010179b1769fc27c`. Do not measure them before Dec 31 at 04:26 UTC. The six separate paired carry observations were all negative after 24 payments per market.
+
+Muse TP8 reviewed #5254–#5257 as content-verified with testing partial and integration gated. No merge approval was inferred. The isolated #5268 branch at d36c7998b contains the offline settlement and risk subset based directly on main 05edf6f4c. Review these changes against that base. The unrelated research stack is not included. The new branch requires fresh independent verification, including the Sentinel subprocess. It does not change the daemon, exclusions or any order. A Dec 30 bridge initialization briefly succeeded but repeated reads failed. Do not use prior captures as current account state.

@@ -133,3 +133,6 @@
 - **[FU-X149](redesign/expansion.md#FU-X149)** · Separate successful demo reconciliation from numeric performance.
 - **[FU-X150](redesign/expansion.md#FU-X150)** · Preserve observed drawdown after recovery.
 - **[FU-X151](redesign/expansion.md#FU-X151)** · Challenge four excluded signal sources with consensus and reversal.
+- **[FU-X152](redesign/expansion.md#FU-X152)** · Test first-week listing returns with synchronized portfolio limits.
+- **[FU-X153](redesign/expansion.md#FU-X153)** · Separate direction count from individual market selection.
+- **[FU-X154](redesign/expansion.md#FU-X154)** · Reconcile independent accounting and risk reviews with current main.

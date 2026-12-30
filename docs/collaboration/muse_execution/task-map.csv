@@ -3166,3 +3166,6 @@ expansion,redesign/expansion.md#FU-X148,FU-X148,Test short-term funding pressure
 expansion,redesign/expansion.md#FU-X149,FU-X149,Separate successful demo reconciliation from numeric performance,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X150,FU-X150,Preserve observed drawdown after recovery,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X151,FU-X151,Challenge four excluded signal sources with consensus and reversal,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X152,FU-X152,Test first-week listing returns with synchronized portfolio limits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X153,FU-X153,Separate direction count from individual market selection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X154,FU-X154,Reconcile independent accounting and risk reviews with current main,new scoped integration task,claimed,,,verify independently
