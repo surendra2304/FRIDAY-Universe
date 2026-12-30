@@ -915,7 +915,6 @@ class QuotaLedger:
         """The full current usage picture, as served at ``GET /v1/quota``."""
         if now is not None and not _valid_ts(now):
             raise ValueError("now must be a finite, representable epoch")
-        when = time.time() if now is None else float(now)
         def _denied(state: str, status: int) -> dict[str, Any]:
             return {"provider": "unknown", "model": "unknown",
                     "allowed": False, "status_code": status, "state": state,
