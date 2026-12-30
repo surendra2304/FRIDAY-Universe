@@ -6,6 +6,10 @@ behaviour: findings without a mechanically verified claim must be labelled
 as inference, never presented as fact.
 """
 
+from datetime import datetime, timezone
+
+import pytest
+
 from intelx.core.citation_integrity import (
     audit_finding,
     check_claim,
@@ -74,6 +78,40 @@ def test_source_without_retrieval_timestamp_fails_retrieved():
     source = {**source, "retrieved_at": None}
     result = check_claim(claim, source, document, chunk)
     assert not result.retrieved and not result.grounding_ok
+
+
+@pytest.mark.parametrize("stamp", ["", "invalid", "2026-01-01",
+    "2026-01-01T00:00:00", False, 123, "2027-01-01T00:00:00Z",
+    datetime(2027, 1, 1, tzinfo=timezone.utc)])
+def test_invalid_or_future_source_timestamp_never_grounds(stamp):
+    claim, source, document, chunk = make_corpus()
+    source["retrieved_at"] = stamp
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    result = check_claim(claim, source, document, chunk, now=now)
+    assert result.exists and result.span_verified and result.wording_supported
+    assert not result.retrieved and not result.grounding_ok
+    assert "source retrieval timestamp" in " ".join(result.failures)
+
+
+@pytest.mark.parametrize("stamp", [
+    "2026-12-23T23:30:00Z", "2026-12-24T05:00:00+05:30",
+    datetime(2026, 12, 23, 23, 30),
+    datetime(2026, 12, 23, 23, 30, tzinfo=timezone.utc)])
+def test_retrieval_timestamp_accepts_recorded_utc_instant(stamp):
+    claim, source, document, chunk = make_corpus()
+    source["retrieved_at"] = stamp
+    result = check_claim(claim, source, document, chunk,
+                         now=datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert result.retrieved and result.grounding_ok
+
+
+def test_invalid_timestamp_cannot_promote_finding():
+    claim, source, document, chunk = make_corpus()
+    source["retrieved_at"] = "fabricated timestamp"
+    by_claim, by_source, by_doc, by_chunk = corpus_maps(claim, source, document, chunk)
+    integrity = check_claims([claim], by_source, by_doc, by_chunk)
+    result = audit_finding({"text": QUOTE, "claim_ids": [claim["id"]]}, by_claim, integrity)
+    assert result.verdict != "grounded"
 
 
 def test_unfaithful_chunk_fails_retrieved():
