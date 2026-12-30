@@ -1,0 +1,30 @@
+name: Bridge Restart (emergency)
+on:
+  workflow_dispatch: {}
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Restart friday-bridge and Caddy on Server 2
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.SERVER2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          timeout: 60s
+          command_timeout: 5m
+          script: |
+            set -x
+            hostname; uptime; free -m
+            systemctl is-active friday-bridge caddy || true
+            sudo systemctl restart friday-bridge
+            sleep 3
+            sudo systemctl restart caddy
+            sleep 3
+            systemctl is-active friday-bridge caddy
+            free -m
+            curl -sS -m 10 http://127.0.0.1:8011/health || curl -sS -m 10 http://127.0.0.1:8011/bridge/health || true
+            echo
+            curl -skS -m 15 https://friday-universe.duckdns.org/bridge/health || true
+            echo
