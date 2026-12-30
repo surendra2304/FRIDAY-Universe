@@ -625,11 +625,6 @@ class QuotaLedger:
             bucket["timeouts"] += 1
         else:
             bucket["errors"] += 1
-        total = _measured_tokens(event.get("total_tokens"))
-        if total is not None:
-            bucket["tokens_measured_requests"] += 1
-            bucket["total_tokens"] += total
-        ts = float(event["ts"])
         total = event.get("total_tokens")
         if type(total) is int and 0 < total <= 10000000:
             bucket["tokens_measured_requests"] += 1
@@ -641,7 +636,6 @@ class QuotaLedger:
         if bucket["last_ts"] is None or ts > bucket["last_ts"]:
             bucket["last_ts"] = ts
         if provider == "groq":
-            self._groq_window.append((ts, total))
             self._groq_window.append((ts, total if type(total) is int and 0 < total <= 10000000 else None))
 
     def record(
