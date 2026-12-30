@@ -135,9 +135,9 @@ class OracleSettings(BaseSettings):
     #: unqualified, so this must match the user Sentinel connects as.
     schema: str = "SENTINEL"
     echo: bool = False
-    pool_size: int = 8
-    max_overflow: int = 8
-    pool_recycle: int = 1800
+    pool_size: int = 5
+    max_overflow: int = 5
+    pool_recycle: int = 300
     pool_timeout: int = 30
 
     @property
