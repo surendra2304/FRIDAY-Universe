@@ -36,7 +36,7 @@ from sqlalchemy.types import JSON
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.memory.oracle_logon_gate import create_oracle_async_creator
+from app.memory.oracle_logon_gate import aligned_pool_kwargs, create_oracle_async_creator
 
 logger = get_logger("memory.db")
 
@@ -68,9 +68,9 @@ def forge_pool_kwargs() -> dict[str, Any]:
     """
     return {
         "pool_pre_ping": True,
-        "pool_size": int(_bounded_env_number("FORGE_DB_POOL_SIZE", 5, 1, 10)),
-        "max_overflow": int(
-            _bounded_env_number("FORGE_DB_MAX_OVERFLOW", 5, 0, 10)
+        **aligned_pool_kwargs(
+            int(_bounded_env_number("FORGE_DB_POOL_SIZE", 5, 1, 10)),
+            int(_bounded_env_number("FORGE_DB_MAX_OVERFLOW", 5, 0, 10)),
         ),
         "pool_recycle": int(
             _bounded_env_number("FORGE_DB_POOL_RECYCLE", 300, 60, 1800)
