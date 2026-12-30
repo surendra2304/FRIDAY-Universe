@@ -2,10 +2,13 @@
 
 import json
 import logging
+import math
 import re
+import unicodedata
 from typing import Any
+from urllib.parse import unquote
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,45 +32,244 @@ from intelx.models.gateway import ModelGateway
 logger = logging.getLogger(__name__)
 
 
+
+
+_MAX_STATEMENT = 8000
+_MAX_SUMMARY = 8000
+_MAX_GAP = 1000
+_MAX_REPORT = 200000
+_MAX_ID = 128
+_MAX_IDS = 100
+_MAX_FINDINGS = 100
+_MAX_GAPS = 50
+_STATES = ("synthesized", "unsynthesized", "insufficient_evidence")
+# Cyrillic/Greek homoglyphs folded before credential screening so a
+# look-alike marker cannot slip past (identity disposition: folded form
+# is used only for screening, never stored).
+_HOMOGLYPHS = {
+    "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p",
+    "\u0441": "c", "\u0445": "x", "\u0443": "y", "\u0456": "i",
+    "\u0458": "j", "\u04bb": "h", "\u043c": "m", "\u0442": "t",
+    "\u0432": "b", "\u043a": "k", "\u043d": "h", "\u03b1": "a",
+    "\u03bf": "o", "\u03c1": "p", "\u03b5": "e", "\u03b9": "i",
+}
+_CRED_PATTERNS = (
+    re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{8,}"),
+    re.compile(r"\bghp_[A-Za-z0-9]{8,}"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{8,}"),
+    re.compile(r"\bAKIA[0-9A-Z]{12,}"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{8,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}"),
+    re.compile(r"(?i)\b(?:api[\s._-]?key|password|passwd|secret|access[\s._-]?token|auth[\s._-]?token|bearer)\b\s*[:=]\s*\S+"),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._-]{12,}"),
+)
+_CRED_TOKENS = {"apikey", "password", "passwd", "secret", "token",
+                "bearer", "akia", "xoxb", "ghp", "sk"}
+
+
+def _fold(value: str) -> str:
+    folded = unicodedata.normalize("NFKC", value)
+    for _ in range(3):
+        decoded = unquote(folded)
+        if decoded == folded:
+            break
+        folded = unicodedata.normalize("NFKC", decoded)
+    return "".join(_HOMOGLYPHS.get(ch, ch) for ch in folded)
+
+
+def _credential_shaped(value: str, strict_id: bool = False) -> bool:
+    folded = _fold(value)
+    if any(p.search(folded) for p in _CRED_PATTERNS):
+        return True
+    # Token-boundary screen: benign task-1 / risk-1 / secretary /
+    # tokenizer survive; a marker standing as its own token (or joined
+    # by separators, e.g. api_key, split-marker shadows) does not.
+    tokens = [t for t in re.split(r"[^A-Za-z0-9]+", folded.casefold()) if t]
+    if any(t in _CRED_TOKENS for t in tokens):
+        # A lone marker word in prose ("the token economy") is not a
+        # credential; ids are strict, text needs an assignment shape.
+        if strict_id or len(tokens) == 1:
+            return True
+    joined = "".join(tokens)
+    if any(m in joined for m in ("apikey", "accesstoken", "authtoken")):
+        return True
+    # Long mixed token-like blob (key material pasted as an id).
+    compact = re.sub(r"[^A-Za-z0-9_-]", "", folded)
+    if (len(compact) >= 40 and any(c.isdigit() for c in compact)
+            and any(c.isalpha() for c in compact)
+            and compact == folded.strip()):
+        return True
+    return False
+
+
+def _clean_text(value: Any, limit: int) -> str | None:
+    """Exact-str bounded text; surrogates/controls/zero-width removed.
+
+    Returns None for non-str (including str subclasses, whose methods
+    are never invoked) and for credential-shaped text, which is
+    refused whole and never echoed.
+    """
+    if type(value) is not str:
+        return None
+    if _credential_shaped(value):
+        return None
+    cleaned = "".join(
+        ch for ch in value
+        if ch in "\n\t" or (unicodedata.category(ch)[0] != "C"
+                            and ch not in "\u200b\u200c\u200d\ufeff")
+    ).strip()
+    if not cleaned:
+        return None
+    return cleaned[:limit]
+
+
+def _safe_confidence(v) -> float:
+    if type(v) not in (int, float):
+        return 0.05
+    try:
+        fv = float(v)
+    except (ValueError, TypeError, OverflowError):
+        return 0.05
+    return max(0.05, min(0.95, fv)) if math.isfinite(fv) else 0.05
+
+
+def _safe_id(value: Any) -> str | None:
+    if type(value) is not str or not value or len(value) > _MAX_ID:
+        return None
+    if value != value.strip() or not value.isascii():
+        return None
+    if any(unicodedata.category(ch)[0] == "C" or ch.isspace()
+           for ch in value):
+        return None
+    if _credential_shaped(value, strict_id=True):
+        return None
+    return value
+
+
+def _normalize_claim_ids(value):
+    """Bounded, deduped (O(n)), exact-container id list.
+
+    Hostile containers/subclasses are never iterated or invoked;
+    unsafe ids are dropped whole and never echoed. Benign ids such as
+    task-1 / risk-1 / secretary-1 survive the token-boundary screen.
+    """
+    if type(value) is str:
+        value = [value]
+    if type(value) not in (list, tuple, set, frozenset):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in list(value)[: _MAX_IDS * 10]:
+        cid = _safe_id(item)
+        if cid is not None and cid not in seen:
+            seen.add(cid)
+            out.append(cid)
+            if len(out) >= _MAX_IDS:
+                break
+    return out
+
+
+def _safe_label(value: Any, default: str = "Moderate") -> str:
+    cleaned = _clean_text(value, 32)
+    if cleaned is None or not re.fullmatch(r"[A-Za-z][A-Za-z -]*", cleaned):
+        return default
+    return cleaned
+
+
+def _safe_gaps(value: Any) -> list[str]:
+    if type(value) not in (list, tuple):
+        return []
+    out = []
+    for item in list(value)[: _MAX_GAPS * 4]:
+        cleaned = _clean_text(item, _MAX_GAP)
+        if cleaned is not None:
+            out.append(cleaned)
+            if len(out) >= _MAX_GAPS:
+                break
+    return out
+
+
+def _receipt_row(row: Any) -> dict[str, Any] | None:
+    """Sanitized raw/unverified receipt row; unknown keys dropped."""
+    if type(row) is not dict:
+        return None
+    statement = None
+    for key in ("statement", "conclusion", "finding", "text", "claim"):
+        statement = _clean_text(row.get(key), _MAX_STATEMENT)
+        if statement is not None:
+            break
+    out: dict[str, Any] = {
+        "statement": statement or "",
+        "confidence": _safe_confidence(row.get("confidence", 0.05)),
+        "claim_ids": _normalize_claim_ids(
+            row.get("claim_ids") if row.get("claim_ids") is not None
+            else row.get("claim_ids_json")),
+        "source_ids": _normalize_claim_ids(row.get("source_ids")),
+    }
+    reason = _clean_text(row.get("unverified_reason"), _MAX_GAP)
+    if reason is not None:
+        out["unverified_reason"] = reason
+    label = row.get("confidence_label")
+    if label is not None:
+        out["confidence_label"] = _safe_label(label)
+    return out
+
+
+def _receipt_rows(value: Any) -> list[dict[str, Any]]:
+    if type(value) not in (list, tuple):
+        return []
+    out = []
+    for row in list(value)[: _MAX_FINDINGS * 4]:
+        cleaned = _receipt_row(row)
+        if cleaned is not None:
+            out.append(cleaned)
+            if len(out) >= _MAX_FINDINGS:
+                break
+    return out
+
+
 class DraftFinding(BaseModel):
-    """Draft finding proposition backed by claim IDs."""
+    """Draft finding proposition backed by claim IDs.
+
+    Identity disposition: statement/claim_ids are screened on a folded
+    (NFKC, percent-decoded, homoglyph-folded) form; credential-shaped
+    or surrogate/control-bearing values are refused whole and never
+    echoed, benign task-1/risk-1 ids survive. Exact types only —
+    hostile subclasses are never invoked. Bounded statement/ids.
+    """
 
     statement: str = "Verified analytical finding."
     confidence: float = Field(default=0.80, ge=0.05, le=0.95)
     confidence_label: str = Field(default="High")
     claim_ids: list[str] = Field(default_factory=list)
 
+    @model_validator(mode="before")
     @classmethod
     def _validate_raw(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            if "statement" not in data or not data["statement"]:
-                data["statement"] = (
-                    data.get("conclusion")
-                    or data.get("finding")
-                    or data.get("text")
-                    or data.get("claim")
-                    or "Verified analytical finding."
-                )
-            if "claim_ids" not in data or not data["claim_ids"]:
-                cids = data.get("claims") or data.get("citations") or data.get("claim_id") or []
-                if isinstance(cids, str):
-                    cids = [cids]
-                data["claim_ids"] = list(cids)
-            raw_conf = data.get("confidence")
-            if raw_conf is not None:
-                try:
-                    conf = float(raw_conf)
-                    data["confidence"] = max(0.05, min(0.95, conf))
-                except (ValueError, TypeError):
-                    data["confidence"] = 0.80
-            else:
-                data["confidence"] = 0.80
-        return data
-
-    @classmethod
-    def model_validate(cls, obj: Any, *args: Any, **kwargs: Any) -> "DraftFinding":
-        obj = cls._validate_raw(obj)
-        return super().model_validate(obj, *args, **kwargs)
+        if isinstance(data, cls):
+            data = {
+                "statement": data.statement,
+                "confidence": data.confidence,
+                "confidence_label": data.confidence_label,
+                "claim_ids": list(data.claim_ids),
+            }
+        if type(data) is not dict:
+            return {}
+        statement = None
+        for key in ("statement", "conclusion", "finding", "text", "claim"):
+            statement = _clean_text(data.get(key), _MAX_STATEMENT)
+            if statement is not None:
+                break
+        cids = data.get("claim_ids")
+        if cids is None or cids == []:
+            cids = data.get("claims") or data.get("citations") or data.get("claim_id")
+        return {
+            "statement": statement or "Verified analytical finding.",
+            "confidence": _safe_confidence(data.get("confidence"))
+            if data.get("confidence") is not None else 0.80,
+            "confidence_label": _safe_label(data.get("confidence_label"), "High"),
+            "claim_ids": _normalize_claim_ids(cids),
+        }
 
 
 # Alias for backward compatibility
@@ -81,39 +283,129 @@ class DraftReport(BaseModel):
     key_findings: list[DraftFinding] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
 
+    @model_validator(mode="before")
     @classmethod
     def _validate_raw(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            if "executive_answer" not in data or not data["executive_answer"]:
-                data["executive_answer"] = (
-                    data.get("research_synthesis_report")
-                    or data.get("direct_answer")
-                    or data.get("summary")
-                    or data.get("executive_summary")
-                    or data.get("answer")
-                    or "Research synthesis concluded with available empirical evidence."
-                )
-            if "key_findings" not in data or not data["key_findings"]:
-                raw_findings = data.get("findings") or data.get("conclusions") or []
-                data["key_findings"] = raw_findings
-            if "gaps" not in data:
-                data["gaps"] = data.get("limitations") or data.get("knowledge_gaps") or []
-        return data
-
-    @classmethod
-    def model_validate(cls, obj: Any, *args: Any, **kwargs: Any) -> "DraftReport":
-        obj = cls._validate_raw(obj)
-        return super().model_validate(obj, *args, **kwargs)
+        if isinstance(data, cls):
+            data = {
+                "executive_answer": data.executive_answer,
+                "key_findings": list(data.key_findings),
+                "gaps": list(data.gaps),
+            }
+        if type(data) is not dict:
+            return {}
+        answer = None
+        for key in ("executive_answer", "research_synthesis_report",
+                    "direct_answer", "summary", "executive_summary", "answer"):
+            answer = _clean_text(data.get(key), _MAX_SUMMARY)
+            if answer is not None:
+                break
+        raw = data.get("key_findings")
+        if type(raw) not in (list, tuple) or not raw:
+            raw = data.get("findings") or data.get("conclusions")
+        findings = []
+        if type(raw) in (list, tuple):
+            for item in list(raw)[: _MAX_FINDINGS * 4]:
+                if isinstance(item, DraftFinding) or type(item) is dict:
+                    findings.append(item)
+                    if len(findings) >= _MAX_FINDINGS:
+                        break
+        gaps = data.get("gaps")
+        if gaps is None:
+            gaps = data.get("limitations") or data.get("knowledge_gaps")
+        return {
+            "executive_answer": answer
+            or "Research synthesis concluded with available empirical evidence.",
+            "key_findings": findings,
+            "gaps": _safe_gaps(gaps),
+        }
 
 
 class SynthesisResult(BaseModel):
-    """Complete synthesized research outcome with rendered report and artifact records."""
+    """Complete synthesized research outcome with rendered report and artifact records.
+
+    UTP-036 receipt fields: ``synthesis_state`` is "synthesized",
+    "unsynthesized" (provider failed; findings are extractive excerpts,
+    not a verified answer), or "insufficient_evidence".
+    ``verified_claim_ids`` is what downstream may treat as newly verified
+    — always empty unless synthesis actually ran, and always a subset
+    of the grounded findings' claim_ids. Junk states fail closed to
+    "unsynthesized". ``raw_findings`` retains every draft/excerpt
+    finding with its original source IDs, and ``unverified_findings``
+    the partition excluded from ``findings``; both are sanitized,
+    bounded receipt rows (unknown keys dropped, unsafe ids/statements
+    refused whole and never echoed).
+    """
 
     executive_summary: str
     findings: list[DraftFinding] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
     report_markdown: str = ""
     overall_confidence_label: str = "Moderate"
+    synthesis_state: str = "unsynthesized"
+    verified_claim_ids: list[str] = Field(default_factory=list)
+    raw_findings: list[dict[str, Any]] = Field(default_factory=list)
+    unverified_findings: list[dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_receipt(cls, data: Any) -> Any:
+        if isinstance(data, cls):
+            data = {
+                "executive_summary": data.executive_summary,
+                "findings": list(data.findings),
+                "gaps": list(data.gaps),
+                "report_markdown": data.report_markdown,
+                "overall_confidence_label": data.overall_confidence_label,
+                "synthesis_state": data.synthesis_state,
+                "verified_claim_ids": list(data.verified_claim_ids),
+                "raw_findings": list(data.raw_findings),
+                "unverified_findings": list(data.unverified_findings),
+            }
+        if type(data) is not dict:
+            return {"executive_summary": ""}
+        state = data.get("synthesis_state")
+        if type(state) is not str or state not in _STATES:
+            state = "unsynthesized"
+        raw_findings_in = data.get("findings")
+        findings = []
+        if type(raw_findings_in) in (list, tuple):
+            for item in list(raw_findings_in)[: _MAX_FINDINGS * 4]:
+                if isinstance(item, DraftFinding):
+                    findings.append(DraftFinding.model_validate(item))
+                elif type(item) is dict:
+                    findings.append(DraftFinding.model_validate(item))
+                if len(findings) >= _MAX_FINDINGS:
+                    break
+        verified: list[str] = []
+        if state == "synthesized":
+            grounded_ids = {cid for f in findings for cid in f.claim_ids}
+            verified = [cid for cid in _normalize_claim_ids(
+                data.get("verified_claim_ids")) if cid in grounded_ids]
+        report = data.get("report_markdown")
+        if type(report) is str:
+            report = "".join(
+                ch for ch in report
+                if ch in "\n\t" or (unicodedata.category(ch)[0] != "C"
+                                    and ch not in "\u200b\u200c\u200d\ufeff")
+            )[:_MAX_REPORT]
+            if _credential_shaped(report):
+                report = ""
+        else:
+            report = ""
+        return {
+            "executive_summary": _clean_text(
+                data.get("executive_summary"), _MAX_SUMMARY) or "",
+            "findings": findings,
+            "gaps": _safe_gaps(data.get("gaps")),
+            "report_markdown": report,
+            "overall_confidence_label": _safe_label(
+                data.get("overall_confidence_label")),
+            "synthesis_state": state,
+            "verified_claim_ids": verified,
+            "raw_findings": _receipt_rows(data.get("raw_findings")),
+            "unverified_findings": _receipt_rows(data.get("unverified_findings")),
+        }
 
 
 class SynthesizerAgent(BaseAgent):
@@ -414,9 +706,11 @@ class SynthesizerAgent(BaseAgent):
                         or 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
                     conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         excerpt_findings.append(
@@ -460,9 +754,12 @@ class SynthesizerAgent(BaseAgent):
                         c.get("confidence", 0.85) if isinstance(c, dict) else 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
+                    conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         grounded_findings.append(
                             {
@@ -483,6 +780,18 @@ class SynthesizerAgent(BaseAgent):
                 # The excerpts are verified claims, but no model synthesis ran —
                 # the report must not present model-grade confidence.
                 overall_conf_label = "Low"
+
+        # UTP-036: sanitize partition rows before render/persist so a
+        # credential-shaped or surrogate statement/id cannot leak via
+        # report markdown or the findings table either.
+        grounded_findings = [
+            row for row in (_receipt_row(gf) for gf in grounded_findings)
+            if row is not None
+        ]
+        unverified_findings = [
+            row for row in (_receipt_row(uf) for uf in unverified_findings)
+            if row is not None
+        ]
 
         # Clean any draft thinking artifacts / preambles from executive answer
         clean_exec_answer = draft.executive_answer or ""
@@ -571,7 +880,7 @@ class SynthesizerAgent(BaseAgent):
                 if getattr(c, "status", None) == ClaimStatus.DISPUTED
             }
             for gf in grounded_findings:
-                gf_claim_ids = gf.get("claim_ids") or []
+                gf_claim_ids = _normalize_claim_ids(gf.get("claim_ids"))
                 gf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in gf_claim_ids
@@ -590,7 +899,7 @@ class SynthesizerAgent(BaseAgent):
                 session.add(finding_row)
 
             for uf in unverified_findings:
-                uf_claim_ids = uf.get("claim_ids") or []
+                uf_claim_ids = _normalize_claim_ids(uf.get("claim_ids"))
                 uf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in uf_claim_ids
@@ -631,10 +940,63 @@ class SynthesizerAgent(BaseAgent):
                     )
                 await session.commit()
 
+        # UTP-036: downstream findings are the grounded partition only —
+        # an unsupported draft finding must not ride along as verified.
+        # On synthesis failure the excerpt findings are retained for the
+        # receipt, but the state is explicitly unsynthesized and no
+        # claim is newly verified downstream.
+        if synthesis_failed:
+            synthesis_state = "unsynthesized"
+        elif not claims:
+            synthesis_state = "insufficient_evidence"
+        else:
+            synthesis_state = "synthesized"
+        result_findings = [
+            DraftFinding(
+                statement=gf.get("statement") or gf.get("conclusion") or "",
+                confidence=_safe_confidence(gf.get("confidence", 0.8)),
+                confidence_label=gf.get("confidence_label") or "Moderate",
+                claim_ids=_normalize_claim_ids(gf.get("claim_ids")),
+            )
+            for gf in grounded_findings
+        ]
+        verified_claim_ids: list[str] = []
+        if synthesis_state == "synthesized":
+            for gf in grounded_findings:
+                for cid in _normalize_claim_ids(gf.get("claim_ids")):
+                    if cid in claims_by_id and cid not in verified_claim_ids:
+                        verified_claim_ids.append(cid)
+        raw_findings = []
+        for f in draft.key_findings:
+            source_ids = []
+            for cid in f.claim_ids:
+                claim = claims_by_id.get(cid)
+                sid = getattr(claim, "source_id", None) or (
+                    claim.get("source_id") if isinstance(claim, dict) else None
+                )
+                safe_sid = _safe_id(sid)
+                if safe_sid and safe_sid not in source_ids:
+                    source_ids.append(safe_sid)
+            raw_findings.append(
+                {
+                    "statement": f.statement,
+                    "confidence": f.confidence,
+                    "claim_ids": list(f.claim_ids),
+                    "source_ids": source_ids,
+                }
+            )
+        normalized_unverified = [
+            {**uf, "statement": uf.get("statement") or uf.get("conclusion") or ""}
+            for uf in unverified_findings
+        ]
         return SynthesisResult(
-            executive_summary=draft.executive_answer,
-            findings=draft.key_findings,
+            executive_summary=clean_exec_answer,
+            findings=result_findings,
             gaps=draft.gaps,
             report_markdown=report_md,
             overall_confidence_label=overall_conf_label,
+            synthesis_state=synthesis_state,
+            verified_claim_ids=verified_claim_ids,
+            raw_findings=raw_findings,
+            unverified_findings=normalized_unverified,
         )
