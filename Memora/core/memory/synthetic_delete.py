@@ -43,7 +43,7 @@ MAX_ID_LENGTH = 512
 MAX_FIELD_LENGTH = 128
 
 _CREDENTIAL_SHAPED = re.compile(
-    r"(?:(?:sk|ghp|github[\s_./:+%-]*pat|akia|xox[baprs])"
+    r"(?:(?:s[\s_./:+%-]*k|g[\s_./:+%-]*h[\s_./:+%-]*p|github[\s_./:+%-]*pat|akia|xox[baprs])"
     r"[\s_./:+%-]*[A-Za-z0-9]{4,}|-----BEGIN"
     r"|bearer[\s_./:+%-]+\S|api[\s_./:+%-]*key\s*[:=]"
     r"|pass[\s_./:+%-]*word\s*[:=])",
