@@ -80,7 +80,23 @@ def attach(d, payments):
     return d
 
 
-def market(root, symbol, manifest):
+def verify_june_history(symbol, frame, history):
+    """Require the same missing four-hour payment in both public sources."""
+    start = 1782259200000
+    window = frame[frame.calc_time.between(start, start + 12 * HOUR + 999)]
+    expected = [start + n * HOUR + 5 for n in (0, 8, 12)]
+    if (
+        symbol not in {"ALICEUSDT", "ANKRUSDT", "AXSUSDT"}
+        or [t["fundingTime"] for t in history] != expected
+        or list(window.calc_time) != expected
+        or not window.funding_interval_hours.eq(4).all()
+        or any(t["symbol"] != symbol for t in history)
+        or [Decimal(str(t["fundingRate"])) for t in history] != [Decimal(str(v)) for v in window.last_funding_rate]
+    ):
+        raise ValueError("unconfirmed settlement gap")
+
+
+def market(root, symbol, manifest, *, june_history=None):
     if symbol in DEV:
         d = load_data(root, symbol)
         d["rate"] = d.funding_per_unit / d.mark_open
@@ -110,6 +126,9 @@ def market(root, symbol, manifest):
     # ENJ and MASK have no June 24, 04 UTC receipt in both archive and
     # public payment history. Require that specific 00 to 08 gap.
     exception = (symbol in ("ENJUSDT", "MASKUSDT")) & (dates == pd.Timestamp("2026-06-24T08:00Z")) & (gap == 8)
+    if june_history is not None:
+        verify_june_history(symbol, f, june_history)
+        exception |= (dates == pd.Timestamp("2026-06-24T08:00Z")) & (gap == 8)
     change = f.funding_interval_hours.diff().gt(0) & gap.lt(f.funding_interval_hours)
     if (
         not f.funding_interval_hours.isin([1, 4, 8]).all()
