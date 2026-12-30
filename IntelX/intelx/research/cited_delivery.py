@@ -83,18 +83,16 @@ class CitedResearchRouter:
             event_id.encode("utf-8")
         except UnicodeEncodeError:
             return {"accepted": False, "reason": "invalid_event_id"}
-        event_id, topic, source, correlation = (event_id.strip(),
-            topic.strip() if type(topic) is str else topic,
-            source.strip() if type(source) is str else source,
-            correlation.strip() if type(correlation) is str else correlation)
-        if any(_credential_shaped(v) for v in (event_id, source, correlation) if type(v) is str):
-            return {"accepted": False, "reason": "invalid_event_id"}
-        if event_id in self._seen:
-            return {"accepted": True, "duplicate": True, "delivered_to": []}
         if type(topic) is not str or not topic.strip() or len(topic) > 512 or topic != topic.strip():
             return {"accepted": False, "reason": "invalid_topic"}
         if type(source) is not str or not source.strip() or len(source) > 512 or source != source.strip():
             return {"accepted": False, "reason": "invalid_source"}
+        if type(correlation) is not str or not correlation.strip() or len(correlation) > 512 or correlation != correlation.strip():
+            return {"accepted": False, "reason": "invalid_correlation_id"}
+        if any(_credential_shaped(v) for v in (event_id, source, correlation) if type(v) is str):
+            return {"accepted": False, "reason": "invalid_event_id"}
+        if event_id in self._seen:
+            return {"accepted": True, "duplicate": True, "delivered_to": []}
         try:
             source.encode("utf-8"); topic.encode("utf-8")
         except UnicodeEncodeError:
