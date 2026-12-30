@@ -2055,3 +2055,33 @@ def test_small_book_cash_cap_filters_and_smaller_isolated_reserve():
     check_buffer(600, h, 0.0014)
     with pytest.raises(ValueError, match="margin"):
         check_buffer(600, h, 0.0014, budget=550)
+
+
+def test_turnover_holds_only_small_debits_until_month_or_exit_cost_breached():
+    from concurrent_carry import funding_exit
+    assert funding_exit({"week":-.0004,"funding":.001},False)
+    assert not funding_exit({"week":-.0004,"funding":.001},True)
+    assert funding_exit({"week":.0002,"funding":0},True)
+    assert funding_exit({"week":-.0033,"funding":.003},True)
+
+
+def test_turnover_reverses_provisional_exit_cost_and_splits_year_boundary_funding():
+    from carry_turnover import attribute
+    d=pd.DataFrame(dict(timestamp=pd.date_range("2025-12-31 16:00",periods=4,freq="4h",tz="UTC"),
+       spot_open=[100,101,101,105],open=[100,100,102,103],spot_close=[101,102,105,99],
+       close=[100,101,103,200],funding_per_unit=[500,.1,-.2,.1]))
+    row=dict(symbol="S",start=0,end=3,units=1,spot=100,future=100)
+    y1=1+.1-(200+102+101)*.0009-.202-.1005
+    total=2-.2-(200+105+103)*.0009-.205-.1015
+    row.update(net=total)
+    annual={"2025":y1,"2026":total-y1}
+    r=attribute({"S":d},[row],annual,True)
+    assert r["2025"]["funding"]==pytest.approx(.1)
+    assert r["2026"]["funding"]==pytest.approx(-.1)
+    assert r["2026"]["extra_debit"]==pytest.approx(-.2)
+    assert r["2026"]["fees"]==pytest.approx(-.004)
+    assert r["2026"]["basis"]==pytest.approx(1)
+    with pytest.raises(ValueError):
+        attribute({"S":d},[dict(row,net=0)],annual,True)
+    with pytest.raises(ValueError):
+        attribute({"S":d},[row],dict(annual,**{"2025":0}),True)
