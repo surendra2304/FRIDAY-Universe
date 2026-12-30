@@ -541,42 +541,112 @@ def _gap_case():
     data = _settlement_inputs()
     for trade, price in zip(data["trades"], ("100", "103", "99", "102")):
         trade["price"] = price
+
     def order(i, kind, target):
-        return dict(symbol="BTCUSDT", algoStatus="FINISHED", orderType=kind,
-                    positionSide="BOTH", closePosition=True, side="SELL", workingType="MARK_PRICE",
-                    actualOrderId=str(100+i), triggerTime=i*1000, actualQty="1",
-                    actualPrice=data["trades"][i-3]["price"], triggerPrice=target)
-    return data, [order(4,"TAKE_PROFIT_MARKET","102.50"), order(5,"STOP_MARKET","100.00")]
+        return dict(
+            symbol="BTCUSDT",
+            algoStatus="FINISHED",
+            orderType=kind,
+            positionSide="BOTH",
+            closePosition=True,
+            side="SELL",
+            workingType="MARK_PRICE",
+            actualOrderId=str(100 + i),
+            triggerTime=i * 1000,
+            actualQty="1",
+            actualPrice=data["trades"][i - 3]["price"],
+            triggerPrice=target,
+        )
+
+    return data, [order(4, "TAKE_PROFIT_MARKET", "102.50"), order(5, "STOP_MARKET", "100.00")]
 
 
 def test_bracket_cost_splits_favorable_and_adverse_exits_and_retains_cash():
     from measurement.demo_bracket_cost import diagnose
+
     data, orders = _gap_case()
     result = diagnose(**data, brackets=orders)
     assert result["entries_authorized"] is False
-    assert result["closed_episodes"]==1 and result["matched_episodes"]==1
-    assert result["orders"]==2 and result["unlinked_orders"]==0
-    assert float(result["actual"])==1.93
-    assert float(result["gap"])==.5
-    assert float(result["at_trigger"])==2.43
-    assert float(result["groups"]["STOP_MARKET"]["gap"])==1
-    assert float(result["groups"]["TAKE_PROFIT_MARKET"]["gap"])==-.5
+    assert result["closed_episodes"] == 1 and result["matched_episodes"] == 1
+    assert result["orders"] == 2 and result["unlinked_orders"] == 0
+    assert float(result["actual"]) == 1.93
+    assert float(result["gap"]) == 0.5
+    assert float(result["at_trigger"]) == 2.43
+    assert float(result["groups"]["STOP_MARKET"]["gap"]) == 1
+    assert float(result["groups"]["TAKE_PROFIT_MARKET"]["gap"]) == -0.5
     # A missing bracket leaves the execution price untouched.
-    partial=diagnose(**data,brackets=orders[:1])
-    assert partial["unlinked_orders"]==1 and partial["matched_episodes"]==0
-    assert float(partial["at_trigger"])==1.43
+    partial = diagnose(**data, brackets=orders[:1])
+    assert partial["unlinked_orders"] == 1 and partial["matched_episodes"] == 0
+    assert float(partial["at_trigger"]) == 1.43
 
 
 def test_bracket_identity_never_inferred_from_a_nearby_trigger():
     from measurement.demo_bracket_cost import diagnose
+
     data, orders = _gap_case()
-    for diff in [dict(side="BUY"),dict(actualQty="2"),dict(triggerTime=6000),
-                 dict(triggerPrice="0"),dict(actualPrice="99"),dict(workingType="CONTRACT_PRICE"),
-                 dict(positionSide="SHORT"),dict(closePosition=False)]:
+    for diff in [
+        dict(side="BUY"),
+        dict(actualQty="2"),
+        dict(triggerTime=6000),
+        dict(triggerPrice="0"),
+        dict(actualPrice="99"),
+        dict(workingType="CONTRACT_PRICE"),
+        dict(positionSide="SHORT"),
+        dict(closePosition=False),
+    ]:
         with pytest.raises(ValueError):
-            diagnose(**data,brackets=[dict(orders[0],**diff)])
+            diagnose(**data, brackets=[dict(orders[0], **diff)])
     with pytest.raises(ValueError):
-        diagnose(**data,brackets=orders+orders[:1])
-    other=diagnose(**data,brackets=[dict(orders[0],symbol="ETHUSDT")])
-    assert other["unlinked_orders"]==2
-    assert float(other["gap"])==0
+        diagnose(**data, brackets=orders + orders[:1])
+    other = diagnose(**data, brackets=[dict(orders[0], symbol="ETHUSDT")])
+    assert other["unlinked_orders"] == 2
+    assert float(other["gap"]) == 0
+
+
+def test_bracket_short_partial_fill_uses_exact_trade_values_over_rounded_display():
+    from measurement.demo_bracket_cost import diagnose
+
+    data, orders = _gap_case()
+    for t in data["trades"][:3]:
+        t["side"] = "BUY" if t["side"] == "SELL" else "SELL"
+    data["trades"][1].update(price="97.0000", orderId=105)
+    data["trades"][2].update(price="101.000007")
+    stop = dict(orders[1], side="BUY", actualQty="2", triggerTime=4000, actualPrice="99.00000")
+    result = diagnose(**data, brackets=[stop])
+    assert result["orders"] == 1 and result["matched_episodes"] == 1
+    assert float(result["gap"]) == -1.999993
+    assert float(result["at_trigger"]) == -0.069993
+    for bad in ("98.99999", "99.00001", "99.000000"):
+        with pytest.raises(ValueError, match="price mismatch"):
+            diagnose(**data, brackets=[dict(stop, actualPrice=bad)])
+
+
+def test_bracket_history_has_bounded_windows_and_rejects_truncated_pages():
+    from measurement.demo_bracket_cost import fetch_brackets
+
+    data, orders = _gap_case()
+
+    class Reader:
+        base_url = "https://demo-fapi.binance.com"
+
+        def signed_get(self, path, params):
+            assert path == "/fapi/v1/allAlgoOrders"
+            assert params["endTime"] - params["startTime"] == 6 * 86400000 - 1
+            assert params["symbol"] == "BTCUSDT" and params["limit"] == 100
+            self.starts.append(params["startTime"])
+            return self.response
+
+    r = Reader()
+    r.starts = []
+    r.response = orders + [dict(orders[0], algoStatus="CANCELED")]
+    t = data["trades"][0]
+    samples = [t, t, dict(t, time=1000 + 6 * 86400000)]
+    assert fetch_brackets(r, samples, 1000) == orders * 2
+    assert r.starts == [1000, 1000 + 6 * 86400000]
+    for bad in [orders * 50, [dict(orders[0], symbol="XRPUSDT")]]:
+        r.response = bad
+        with pytest.raises(ValueError, match="incomplete"):
+            fetch_brackets(r, samples, 1000)
+    r.base_url = "https://fapi.binance.com"
+    with pytest.raises(ValueError, match="demo reader"):
+        fetch_brackets(r, samples, 1000)
