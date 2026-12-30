@@ -1,0 +1,132 @@
+{
+  "symbols": {
+    "EGLDUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "stepSize": "0.1",
+          "minQty": "0.1",
+          "maxQty": "1000000",
+          "filterType": "LOT_SIZE"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "minQty": "0.1",
+          "maxQty": "1000000",
+          "stepSize": "0.1"
+        },
+        {
+          "notional": "5",
+          "filterType": "MIN_NOTIONAL"
+        }
+      ]
+    },
+    "GRTUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "maxQty": "10000000",
+          "stepSize": "1",
+          "filterType": "LOT_SIZE",
+          "minQty": "1"
+        },
+        {
+          "minQty": "1",
+          "maxQty": "1000000",
+          "filterType": "MARKET_LOT_SIZE",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ]
+    },
+    "MASKUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "stepSize": "1",
+          "minQty": "1",
+          "maxQty": "1000000"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ]
+    },
+    "ARUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "minQty": "0.1",
+          "filterType": "LOT_SIZE",
+          "stepSize": "0.1",
+          "maxQty": "1000000"
+        },
+        {
+          "stepSize": "0.1",
+          "minQty": "0.1",
+          "maxQty": "1000000",
+          "filterType": "MARKET_LOT_SIZE"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ]
+    },
+    "FETUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "minQty": "1",
+          "maxQty": "10000000",
+          "stepSize": "1",
+          "filterType": "LOT_SIZE"
+        },
+        {
+          "maxQty": "10000000",
+          "stepSize": "1",
+          "minQty": "1",
+          "filterType": "MARKET_LOT_SIZE"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ]
+    },
+    "STXUSDT": {
+      "status": "TRADING",
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "stepSize": "1",
+          "minQty": "1"
+        },
+        {
+          "maxQty": "10000000",
+          "minQty": "1",
+          "filterType": "MARKET_LOT_SIZE",
+          "stepSize": "1"
+        },
+        {
+          "notional": "5",
+          "filterType": "MIN_NOTIONAL"
+        }
+      ]
+    }
+  },
+  "source": "https://demo-fapi.binance.com/fapi/v1/exchangeInfo",
+  "observed": "2026-12-29T04:42:16.455965+00:00"
+}

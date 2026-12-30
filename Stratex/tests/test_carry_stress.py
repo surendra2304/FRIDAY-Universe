@@ -1482,3 +1482,68 @@ def test_pressure_rejects_missing_delay_and_winning_but_sparse_years():
     assert not qualifies({"0": {"2025": ok}})
     for bad in [dict(count=99), dict(dd=5), dict(daily=3), dict(pf=1.199), dict(net=0.0), dict(halt="daily")]:
         assert not qualifies({"0": {"2025": ok}, "1": {"2025": ok | bad}})
+
+
+def test_agreement_ranks_families_not_related_candle_variants():
+    from agreement_replay import votes
+
+    # Input in alphabetical order. A second HA variant is not a second family.
+    assert "agree" not in votes([(1, 1, 0, 0)], [1.0])
+    assert "agree" not in votes([(1, 1, 1, -1)], [1.0])
+    a = votes([(1, 1, 0, 0), (1, 0, 1, 0), (0, -1, -1, -1)], [1.0, 2.0, 3.0])
+    assert a["agree"] == (2, -1, 3.0)
+    assert a["fade_agree"] == (2, 1, 3.0)
+    assert a["isolated"] == (0, 1, 1.0)
+    assert a["fade_isolated"] == (0, -1, 1.0)
+    assert a["ha"] == (0, 1, 1.0)
+    assert a["donchian"] == (1, 1, 2.0)
+    assert "ha" not in votes([(1, -1, -1, 0)], [2.0])
+
+
+def test_agreement_decisions_have_prefix_invariance():
+    from agreement_replay import opportunities
+    import numpy as np
+
+    n = 480
+    close = np.exp(np.cumsum(np.random.default_rng(151).normal(0, 0.02, n)))
+    frame = pd.DataFrame(
+        dict(
+            open=close * 0.995,
+            close=close,
+            high=close * 1.01,
+            low=close * 0.99,
+            volume=100,
+            timestamp=pd.date_range("2025-01-01", periods=n, freq="4h", tz="UTC"),
+        )
+    )
+    before = dict(opportunities([frame]))
+    assert before and min(before) >= 262
+    cut = max(i for i in before if before[i])
+    frame.loc[cut - 1 :, ["open", "close", "high", "low"]] *= 1.5
+    after = dict(opportunities([frame]))
+    assert before[cut] == after[cut]
+
+
+def test_agreement_does_not_promote_when_two_trades_explain_all_returns():
+    from agreement_replay import decide
+
+    def result(net):
+        return {
+            "stress": {
+                str(i): {"2026": dict(count=100, net=net, pf=1.3, daily=1, dd=2, halt=None)} for i in range(2)
+            }
+        }
+
+    controls = {k: result(0) for k in ["ha", "donchian", "inside"]}
+    data = {"new": dict(controls, agree=result(102))}
+    rows = [
+        dict(panel="new", rule="agree", scenario="stress", delay=lag, net=x)
+        for lag in range(2)
+        for x in ([100] * 2 + [-1] * 98)
+    ]
+    assert not decide(data, rows, "agree")["passed"]
+    for row in rows:
+        row["net"] = 1.02
+    assert decide(data, rows, "agree")["passed"]
+    with pytest.raises(ValueError):
+        decide(data, rows[:-1], "agree")
