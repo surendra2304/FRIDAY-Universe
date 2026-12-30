@@ -13,7 +13,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from cortex_api.oracle_logon_gate import create_oracle_async_creator
+from cortex_api.oracle_logon_gate import aligned_pool_kwargs, create_oracle_async_creator
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import StaticPool
 
@@ -216,8 +216,7 @@ if "sqlite" in settings.postgres_dsn:
     if ":memory:" in settings.postgres_dsn:
         engine_kwargs["poolclass"] = StaticPool
 else:
-    engine_kwargs["pool_size"] = 5
-    engine_kwargs["max_overflow"] = 5
+    engine_kwargs.update(aligned_pool_kwargs(5, 5))
     # Bounded checkout wait (pinpoint 8139174117): the SQLAlchemy
     # default pool_timeout is 30s, which lets /ready and probes queue
     # behind a saturated pool far past their own deadlines.
