@@ -104,7 +104,16 @@ def policies(small):
     return (*POLICIES[:-1], "weekly", "premium", "passive") if small else POLICIES
 
 
-def replay(frames, policy, stress, delay, *, source=None, small=False):
+def funding_exit(scores, cost_aware):
+    if cost_aware:
+        # "funding" is twice the stressed 30-day total, preserving its sign.
+        return scores["week"] <= -0.0033 or scores["funding"] <= 0
+    return scores["week"] <= 0
+
+
+def replay(frames, policy, stress, delay, *, source=None, small=False, cost_aware=False):
+    if cost_aware and not small:
+        raise ValueError("cost-aware exits require the smaller book")
     slots, budget, cap = (8, 550, 75) if small else (6, 700, 175)
     if policy not in policies(small) or delay not in (0, 1):
         raise ValueError("unknown simulation")
@@ -175,7 +184,7 @@ def replay(frames, policy, stress, delay, *, source=None, small=False):
             if decision and policy != "passive" and not reason:
                 if bars[s][i - 2].close / bars[s][i - 2].spot_close <= 0.996:
                     reason = "discount"
-                elif j - h["start"] >= 42 and scores[s]["week"] <= 0:
+                elif j - h["start"] >= 42 and funding_exit(scores[s], cost_aware):
                     reason = "funding"
             if not reason:
                 continue
