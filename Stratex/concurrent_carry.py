@@ -49,7 +49,7 @@ def frame(root, s):
     return d
 
 
-def forecast(rate, i, premium):
+def forecast(rate, i, premium, *, small=False):
     if i < 181 or i > len(rate) or not np.isfinite(premium):
         raise ValueError("invalid forecast window")
     past = rate[i - 181 : i - 1]
@@ -59,7 +59,7 @@ def forecast(rate, i, premium):
     monthly = float(adverse.sum()) * 2
     week = float(adverse[-42:].sum())
     basis = max(-0.003, min(0.003, premium))
-    return dict(
+    scores = dict(
         funding=monthly,
         basis=monthly + basis,
         persistence=min(monthly, week * 60 / 7) + basis,
@@ -67,8 +67,13 @@ def forecast(rate, i, premium):
         passive=0.0,
     )
 
+    if small:
+        scores["weekly"] = float(adverse[-168:].reshape(4, 42).sum(axis=1).min()) * 60 / 7
+        scores["premium"] = scores["persistence"] if premium >= 0.002 else 0.0
+    return scores
 
-def amount(s, spot, future):
+
+def amount(s, spot, future, *, cap=175):
     f = rules(FUT[s])
     info = SPOT[s]
     spec = {r["filterType"]: r for r in info["filters"]}
@@ -85,7 +90,7 @@ def amount(s, spot, future):
     unit = max(increments)
     if any(unit % k for k in increments):
         raise ValueError("incompatible steps")
-    units = (Decimal(175) / max(a, b) // unit) * unit
+    units = (Decimal(cap) / max(a, b) // unit) * unit
     if not eligible(f, units, b):
         return 0.0
     if not all(Decimal(r["minQty"]) <= units <= number(r["maxQty"]) for r in (lot, market)):
@@ -95,8 +100,13 @@ def amount(s, spot, future):
     return float(units)
 
 
-def replay(frames, policy, stress, delay, *, source=None):
-    if policy not in POLICIES or delay not in (0, 1):
+def policies(small):
+    return (*POLICIES[:-1], "weekly", "premium", "passive") if small else POLICIES
+
+
+def replay(frames, policy, stress, delay, *, source=None, small=False):
+    slots, budget, cap = (8, 550, 75) if small else (6, 700, 175)
+    if policy not in policies(small) or delay not in (0, 1):
         raise ValueError("unknown simulation")
     times = pd.DatetimeIndex(next(iter(frames.values())).timestamp)
     if len(times) < 190 or not times.equals(pd.date_range(times[0], periods=len(times), freq="4h", tz="UTC")):
@@ -154,7 +164,7 @@ def replay(frames, policy, stress, delay, *, source=None):
         for s in frames if decision else ():
             last = bars[s][i - 2]
             premium = last.close / last.spot_close - 1
-            scores[s] = forecast(rates[s], i, premium)
+            scores[s] = forecast(rates[s], i, premium, small=small)
         departed = set()
         final = j == len(times) - 1
         for s, h in list(held.items()):
@@ -169,7 +179,7 @@ def replay(frames, policy, stress, delay, *, source=None):
                     reason = "funding"
             if not reason:
                 continue
-            check_buffer(bar.mark_open, h, fc)
+            check_buffer(bar.mark_open, h, fc, budget=budget)
             q = h["units"]
             costs = h["opening"] + q * (sc * bar.spot_open + fc * bar.open)
             basis = q * (bar.spot_open - h["spot"] + h["future"] - bar.open)
@@ -180,14 +190,14 @@ def replay(frames, policy, stress, delay, *, source=None):
             departed.add(s)
         if decision and not final and not halt and (policy != "passive" or not passive_started):
             for s in sorted(scores, key=lambda s: (-scores[s][policy], s)):
-                if len(held) >= 6 or cash < 700 * (len(held) + 1):
+                if len(held) >= slots or cash < budget * (len(held) + 1):
                     break
                 if s in held or s in departed:
                     continue
                 if policy != "passive" and (scores[s][policy] <= 0.0066 or scores[s]["week"] <= 0):
                     continue
                 bar = bars[s][j]
-                q = amount(s, bar.spot_open, bar.open)
+                q = amount(s, bar.spot_open, bar.open, cap=cap)
                 if not q:
                     continue
                 held[s] = dict(
@@ -204,7 +214,7 @@ def replay(frames, policy, stress, delay, *, source=None):
         hi = lo = close = opened = cash
         for s, h in held.items():
             bar = bars[s][j]
-            check_buffer(bar.mark_high, h, fc)
+            check_buffer(bar.mark_high, h, fc, budget=budget)
             h["unwind"] = bar.mark_high >= 2 * h["future"]
 
             def liquidation(spot, future):
@@ -267,8 +277,8 @@ def replay(frames, policy, stress, delay, *, source=None):
     ), trades
 
 
-def check_buffer(mark, h, fc):
-    available = 700 - h["units"] * h["spot"] - h["opening"] + h["funding"]
+def check_buffer(mark, h, fc, *, budget=700):
+    available = budget - h["units"] * h["spot"] - h["opening"] + h["funding"]
     if available + h["units"] * (h["future"] - mark * (1.01 + fc)) <= 0:
         raise ValueError("margin breach")
 
@@ -288,19 +298,19 @@ def verdict(result, control):
     )
 
 
-def study(root, *, source=None):
+def study(root, *, source=None, small=False):
     results = {}
     ledger = []
     for name, universe in (("development", DEV | HOLD), ("replication", REPLICA)):
         frames = {s: frame(root, s) for s in sorted(universe)}
         panel = results[name] = {}
-        for policy in POLICIES:
+        for policy in policies(small):
             panel[policy] = {}
             for stress, label in ((False, "base"), (True, "stress")):
                 for delay in (0, 1):
                     key = label + str(delay)
                     try:
-                        stats, entries = replay(frames, policy, stress, delay, source=source)
+                        stats, entries = replay(frames, policy, stress, delay, source=source, small=small)
                     except ValueError as exc:
                         if str(exc) != "margin breach":
                             raise
@@ -311,7 +321,7 @@ def study(root, *, source=None):
         p: all(
             verdict(panel[p][k], panel["passive"][k]) for panel in results.values() for k in ("stress0", "stress1")
         )
-        for p in POLICIES[:-1]
+        for p in policies(small)[:-1]
     }
     return dict(screen=passed, orders=0, results=results), ledger
 

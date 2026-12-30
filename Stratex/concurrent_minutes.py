@@ -112,11 +112,14 @@ if __name__ == "__main__":
     cli.add_argument("minutes", type=Path)
     cli.add_argument("report", type=Path)
     cli.add_argument("--capture", action="store_true")
+    cli.add_argument("--small", action="store_true")
     args = cli.parse_args()
-    manifest = Path(__file__).with_name("concurrent_minute_files.json")
+    manifest = Path(__file__).with_name(
+        "small_minute_files.json" if args.small else "concurrent_minute_files.json"
+    )
     args.minutes.mkdir(parents=True, exist_ok=True)
     src = Archive(args.minutes, None if args.capture else json.loads(manifest.read_text()))
-    report, ledger = study(args.prices, source=src)
+    report, ledger = study(args.prices, source=src, small=args.small)
     if args.capture:
         with manifest.open("x") as f:
             json.dump(src.seen, f, sort_keys=True, indent=2)
