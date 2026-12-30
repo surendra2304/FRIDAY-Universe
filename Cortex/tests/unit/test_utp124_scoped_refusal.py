@@ -321,5 +321,5 @@ def test_m002_padded_identity_request_replay_one():
 
 def test_m16_oversize_identity_refused():
     gate = ScopedRefusalGate(["alice"])
-    out = gate.run(identity="x" * 100000, request_id="r1", reason="check", action=lambda: "ran")
+    out = gate.run(identity="x" * 100000, credential_marker=None, request_id="r1", reason="check", action=lambda: "ran")
     assert out["status"] != "executed"
