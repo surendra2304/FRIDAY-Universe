@@ -64,9 +64,22 @@ def _credential_shaped(value: str) -> bool:
     if _SECRET_RE.search(decoded):
         return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
-    if any(seg in _WORDS or seg == "sk" or seg in
+    # Bare "key"/"keys"/"sensitive" in ordinary prose ("key vendor
+    # down") is not a credential; identity-shaped uses still refuse:
+    # single segment, api+key pairing, or key followed by a
+    # digit-bearing value token. Strong words refuse in any segment.
+    _strong_words = tuple(w for w in _WORDS if w not in ("key", "keys", "sensitive"))
+    if any(seg in _strong_words or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
         return True
+    for i, seg in enumerate(segments):
+        if seg in ("key", "keys", "sensitive"):
+            if len(segments) == 1:
+                return True
+            if i > 0 and segments[i - 1] == "api":
+                return True
+            if i + 1 < len(segments) and any(ch.isdigit() for ch in segments[i + 1]):
+                return True
     skeleton = "".join(segments)
     if any(marker in skeleton for marker in _STRONG):
         return True
