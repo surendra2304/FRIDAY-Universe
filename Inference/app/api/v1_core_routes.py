@@ -1444,8 +1444,6 @@ def _fallback_reason_code(
         reason = selection.get("selection_reason")
         if type(reason) is str and reason in _SELECTION_REASONS:
             return reason
-    if attempt_failed:
-        return "provider_degraded" if degraded else "attempt_failed"
     if attempt_failed is True:
         return "provider_degraded" if degraded is True else "attempt_failed"
     if type(fallback_reason) is str and fallback_reason.strip():
@@ -2008,7 +2006,6 @@ async def chat_completions(req: ChatCompletionRequest):
             "served_by_provider": res.provider_used,
             "served_by_model": served_model,
             "served_by_policy": bool(res.served_by_policy),
-            "fallback_reason": res.fallback_reason,
             # UTP-044: never echo the provider/caller fallback_reason
             # verbatim (it may carry credential material); only the
             # typed fallback_reason_code below leaves this layer.
