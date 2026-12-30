@@ -678,3 +678,46 @@ def test_calibration_analyzer_empty_pairs_and_unchanged_other_methods():
     assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2) == pytest.approx(0.5)
     assert analyzer.apply_conformal_interval_scaling(0, 1, 0.5, []) == (0, 1)
     assert analyzer.apply_conformal_interval_scaling(0, 1, 0.5, [-0.2, 0.2]) == pytest.approx((0.3, 0.7))
+
+
+# Owner-approved analyzer-only review residual: validate actual effective strength.
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), -float("inf"), "20", None, True, False,
+    -1, complex(1, 0), 10**500, [], {},
+])
+def test_calibration_shrinkage_rejects_invalid_constructor_strength(bad):
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        CalibrationAnalyzer(shrinkage_k=bad)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), -float("inf"), "20", True, False,
+    -1, complex(1, 0), 10**500, [], {},
+])
+def test_calibration_shrinkage_rejects_invalid_effective_strength(bad):
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer()
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, k=bad)
+    analyzer.shrinkage_k = bad
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2)
+
+
+def test_calibration_shrinkage_valid_numeric_controls():
+    import numpy as np
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer(shrinkage_k=np.float64(20))
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2) == pytest.approx(0.5)
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, np.int64(20)) == pytest.approx(0.5)
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, 0) == pytest.approx(0.8)
+    assert CalibrationAnalyzer(shrinkage_k=0).apply_hierarchical_shrinkage(0, 0.8, 0.2) == pytest.approx(0.2)
+    for invalid in (np.bool_(True), np.float64("nan"), np.float64("inf")):
+        with pytest.raises(ValueError, match="finite nonnegative real"):
+            CalibrationAnalyzer(shrinkage_k=invalid)
+        with pytest.raises(ValueError, match="finite nonnegative real"):
+            analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, invalid)

@@ -27,8 +27,21 @@ class CalibrationAnalyzer:
     def __init__(self, shrinkage_k: float = 20.0, num_bins: int = 10) -> None:
         if type(num_bins) is not int or num_bins < 1:
             raise ValueError("num_bins must be a positive integer")
-        self.shrinkage_k = shrinkage_k
+        self.shrinkage_k = self._validated_shrinkage_k(shrinkage_k)
         self.num_bins = num_bins
+
+    @staticmethod
+    def _validated_shrinkage_k(value: Real) -> float:
+        """Only finite nonnegative real strengths can weight forecast evidence."""
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+            raise ValueError("shrinkage strength must be a finite nonnegative real")
+        try:
+            strength = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("shrinkage strength must be a finite nonnegative real") from None
+        if not np.isfinite(strength) or strength < 0:
+            raise ValueError("shrinkage strength must be a finite nonnegative real")
+        return strength
 
     @staticmethod
     def _validated_pairs(predicted_probs, actual_outcomes) -> tuple[np.ndarray, np.ndarray]:
@@ -179,7 +192,7 @@ class CalibrationAnalyzer:
 
         Formula: target_estimate = (n_target * target_rate + k * pooled_rate) / (n_target + k)
         """
-        shrink_k = k if k is not None else self.shrinkage_k
+        shrink_k = self._validated_shrinkage_k(k if k is not None else self.shrinkage_k)
         if n_target + shrink_k == 0:
             return pooled_observed_rate
 
