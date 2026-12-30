@@ -489,10 +489,18 @@ def _telegram_channel_ready() -> bool:
 
 #: Bounded audit verification for /health. Reading a large audit ledger must not
 #: keep the health probe open until the caller times out.
-HEALTH_AUDIT_DEADLINE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_DEADLINE_SECONDS", "3.0"))
+def _health_env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if value == value and abs(value) != float("inf") else default
+
+
+HEALTH_AUDIT_DEADLINE_SECONDS = max(0.1, _health_env_seconds("SENTINEL_HEALTH_AUDIT_DEADLINE_SECONDS", 3.0))
 #: Cache the full audit verdict for a short window; new entries are still
 #: verified incrementally. Cached answers report when the verdict was checked.
-HEALTH_AUDIT_CACHE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_CACHE_SECONDS", "30.0"))
+HEALTH_AUDIT_CACHE_SECONDS = max(0.0, _health_env_seconds("SENTINEL_HEALTH_AUDIT_CACHE_SECONDS", 30.0))
 
 
 def _audit_probe() -> tuple[bool, int, str | None, str | None, bool, float]:
@@ -508,6 +516,48 @@ def _audit_probe() -> tuple[bool, int, str | None, str | None, bool, float]:
     except Exception as exc:
         return False, 0, type(exc).__name__, datetime.now(UTC).isoformat(), False, 0.0
 
+
+
+_HEALTH_DB_TIMEOUT_SECONDS = max(0.1, _health_env_seconds("SENTINEL_HEALTH_DB_TIMEOUT_SECONDS", 2.0))
+_HEALTH_DB_CACHE_SECONDS = max(0.0, _health_env_seconds("SENTINEL_HEALTH_DB_CACHE_SECONDS", 5.0))
+_health_db_ok_at: float = float("-inf")
+
+
+async def _probe_database() -> bool:
+    from sqlalchemy import text
+
+    from sentinel.storage.database.session import get_async_engine
+
+    engine = get_async_engine()
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1 FROM DUAL"))
+    return True
+
+
+async def _bounded_db_probe() -> bool:
+    """Bounded DB probe; ok cached briefly, failures never cached (fail-closed)."""
+    global _health_db_ok_at
+    import time as _time
+
+    if _HEALTH_DB_CACHE_SECONDS > 0 and (_time.monotonic() - _health_db_ok_at) < _HEALTH_DB_CACHE_SECONDS:
+        return True
+    try:
+        healthy = await asyncio.wait_for(_probe_database(), timeout=_HEALTH_DB_TIMEOUT_SECONDS)
+    except Exception:
+        return False
+    if healthy:
+        _health_db_ok_at = _time.monotonic()
+    return bool(healthy)
+
+
+async def _bounded_audit_ok() -> bool:
+    try:
+        audit_ok, *_ = await asyncio.wait_for(
+            asyncio.to_thread(_audit_probe), timeout=HEALTH_AUDIT_DEADLINE_SECONDS
+        )
+        return bool(audit_ok)
+    except Exception:
+        return False
 
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["System"])
 async def health_check():
@@ -581,7 +631,7 @@ async def health_check():
 async def readiness_check() -> dict[str, Any]:
     """Report only locally verifiable readiness; peer reachability is not inferred."""
     modules = settings.modules.model_dump()
-    audit_ok = audit_logger.verify_integrity()
+    audit_ok = await _bounded_audit_ok()
     durable = _storage_is_durable()
     is_production = settings.environment == EnvironmentType.PRODUCTION
     try:
@@ -620,7 +670,7 @@ async def readiness_check() -> dict[str, Any]:
         # the real engine probe above; outside production no durable
         # database is configured by design, so — like audit_durable below —
         # it does not gate readiness there.
-        "database_wal": db_engine_present if is_production else True,
+        "database_wal": (db_engine_present and await _bounded_db_probe()) if is_production else True,
         "audit_integrity": audit_ok,
         "event_bus_initialized": event_bus is not None,
         "storage_backend_configured": bool(settings.storage_backend.strip()),
