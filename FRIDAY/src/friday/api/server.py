@@ -1397,6 +1397,40 @@ def _probe_memory_database() -> tuple[str, str, str | None]:
         return "unavailable", backend, type(exc).__name__
 
 
+
+def _health_env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if value == value and abs(value) != float("inf") else default
+
+
+_HEALTH_DB_TIMEOUT_SECONDS = max(0.1, _health_env_seconds("FRIDAY_HEALTH_DB_TIMEOUT_SECONDS", 2.0))
+_HEALTH_DB_CACHE_SECONDS = max(0.0, _health_env_seconds("FRIDAY_HEALTH_DB_CACHE_SECONDS", 5.0))
+_health_db_ok: tuple[float, tuple[str, str, str | None]] | None = None
+
+
+async def _bounded_probe_memory_database() -> tuple[str, str, str | None]:
+    """Bounded off-loop DB probe; ok cached briefly, failures never cached."""
+    global _health_db_ok
+    import time as _time
+
+    if _health_db_ok is not None and _HEALTH_DB_CACHE_SECONDS > 0:
+        stamped, result = _health_db_ok
+        if (_time.monotonic() - stamped) < _HEALTH_DB_CACHE_SECONDS:
+            return result
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(_probe_memory_database),
+            timeout=_HEALTH_DB_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        return "unavailable", "oracle", "HealthProbeTimeout"
+    if result[0] in ("connected", "healthy"):
+        _health_db_ok = (_time.monotonic(), result)
+    return result
+
 def _probe_disk() -> tuple[float | None, str, bool]:
     """Disk probe exactly as /ready does: (free_mb_or_None, label, low).
 
@@ -1478,7 +1512,7 @@ async def health_check() -> JSONResponse:
             "IMPORT_CHECK_FAILED",
         )
 
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_status, db_backend, db_error = await _bounded_probe_memory_database()
     db_evidence = (
         "Oracle SELECT 1 FROM DUAL"
         if db_backend == "oracle"
@@ -1620,7 +1654,7 @@ async def readiness_check() -> JSONResponse:
     # recorded separately in database_error for the operator. Never embed
     # the raw exception string here: k8s/compose probes and fleet watchers
     # compare this field literally (tier1 + e2e F7.B2, pinned 2026-11-12).
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_status, db_backend, db_error = await _bounded_probe_memory_database()
     status["database_backend"] = db_backend
     if db_error is not None:
         status["database_error"] = db_error
