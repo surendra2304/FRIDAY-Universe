@@ -251,9 +251,10 @@ def test_tp8_residual_cohort_and_snapshot_invalid_now(tmp_path):
                  "secretary-1", "monkey-1", "tokenizer-1", "password-1", "groq"):
         assert _canonical_identity(good, kind="provider") == good, good
     ledger = QuotaLedger(ledger_dir=tmp_path)
-    snap = ledger.snapshot(now=10**400)
-    assert snap["allowed"] is False and snap["state"] == "invalid_now"
-    assert snap["status_code"] == 400
+    # UTP-156 contract: extreme now is a typed ValueError, not overflow.
+    import pytest
+    with pytest.raises(ValueError):
+        ledger.snapshot(now=10**400)
 
 
 def test_tp11_short_user_colon_pair_refused_benign_tags_ok(tmp_path):
