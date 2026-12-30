@@ -1617,3 +1617,20 @@ def test_listing_invalid_data_never_silently_fills_or_skips():
                 Path("."), "markPriceKlines", {"markPriceKlines": {"@币安人生USDT-markPriceKlines": "wrong"}}
             )
         )
+
+
+def test_exact_matched_exposure_includes_ties_and_leave_one_market_out():
+    from matched_control import compare
+
+    sample = {"a": (1, 3., -3.), "b": (1, 4., -4.), "c": (-1, 1., -1.)}
+    result = compare(sample)
+    assert result["assignments"] == 3
+    assert result["at_least_as_good"] == 1
+    assert result["mean_pct"] == 2
+    assert result["worst_excess_long_pct"] == -1
+    assert not result["robust_excess"]
+    tie = compare({"a": (1, 1., 1.), "b": (-1, 1., 1.)})
+    assert tie["at_least_as_good"] == tie["assignments"] == 2
+    for bad in [(0, 0., 0.), (True, 1., 1.), (1, float("nan"), 2.)]:
+        with pytest.raises(ValueError):
+            compare(dict(sample, a=bad))
