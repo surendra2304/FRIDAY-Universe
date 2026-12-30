@@ -2094,3 +2094,40 @@ def test_turnover_reverses_provisional_exit_cost_and_splits_year_boundary_fundin
         attribute({"S": d}, [dict(row, net=0)], annual, True)
     with pytest.raises(ValueError):
         attribute({"S": d}, [row], dict(annual, **{"2025": 0}), True)
+
+
+def test_paper_funding_lagged_receipts_reject_gaps_and_after_cutoff():
+    from paper_funding import projection,history_window
+    day=20000*86400000
+    lo,hi=history_window(day)
+    payment=lambda t:dict(symbol="ADAUSDT",fundingTime=t+1,fundingRate=".0001",markPrice="1")
+    rows=[payment(i) for i in range(lo+4*3600000,hi+1,8*3600000)]
+    assert len(rows)==90
+    score=projection("ADAUSDT",day,rows)
+    assert score["eligible"] and score["funding_bps"]==pytest.approx(180)
+    assert score["week_bps"]==pytest.approx(21)
+    for invalid in [rows[:-1],rows+rows[-1:],rows[:-1]+[payment(day)],rows[::-1],
+                    [dict(rows[0],symbol="XRPUSDT")]+rows[1:]]:
+        with pytest.raises(ValueError):
+            projection("ADAUSDT",day,invalid)
+    rows[-1]=dict(rows[-1],fundingRate="-.002")
+    assert not projection("ADAUSDT",day,rows)["eligible"]
+
+
+def test_paper_funding_depth_and_mark_keep_original_quantity_and_all_debits():
+    from paper_funding import value
+    def pair(t):
+        return {k:dict(started_ms=t,received_ms=t+300,server_ms=t,book=dict(T=t,lastUpdateId=12,
+            bids=[["99","1"],["98","20"]],asks=[["101","1"],["102","20"]])) for k in ("spot","futures")}
+    day=20000*86400000
+    t=day+20000
+    first=pair(t)
+    later=pair(t+7*86400000+1000)
+    rows=[dict(fundingTime=day+i*8*3600000+2,markPrice=100,fundingRate=-.001,symbol="ADAUSDT") for i in range(1,22)]
+    r=value("ADAUSDT",first,later,rows,.5)
+    assert r["gross"]==pytest.approx(-2)
+    assert r["funding"]==pytest.approx(-1.05)
+    assert r["stress_net"]==pytest.approx(-2-2.1-.15-.18)
+    for other,bad in [(later,rows[:-1]),(pair(t+1000),[]),(first,[])]:
+        with pytest.raises(ValueError):
+            value("ADAUSDT",first,other,bad,.5)
