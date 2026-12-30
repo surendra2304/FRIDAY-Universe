@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -697,6 +698,29 @@ class _OracleConnection:
 
 # ---------------------------------------------------------------------------
 # Store
+
+def _logon_host_slots() -> int:
+    try:
+        return max(1, int(os.getenv("FRIDAY_ORACLE_LOGON_HOST_SLOTS", "2")))
+    except (TypeError, ValueError):
+        return 2
+
+
+def aligned_pool_kwargs(pool_size: int, max_overflow: int) -> dict[str, int]:
+    """Clamp total pool demand to the host Oracle logon-gate capacity."""
+    capacity = max(1, _logon_host_slots())
+    try:
+        size = int(pool_size)
+    except (TypeError, ValueError):
+        size = 1
+    try:
+        overflow = int(max_overflow)
+    except (TypeError, ValueError):
+        overflow = 0
+    size = max(1, min(capacity, size))
+    overflow = max(0, min(capacity - size, overflow))
+    return {"pool_size": size, "max_overflow": overflow}
+
 # ---------------------------------------------------------------------------
 class OracleMemory(BaseMemory):
     """Oracle Autonomous Database implementation of the persistent memory contract."""
@@ -712,7 +736,10 @@ class OracleMemory(BaseMemory):
         # Thread, not asyncio, primitives: one store can outlive an event loop.
         self._schema_lock = threading.Lock()
         self._schema_ready = False
-        self._pool_size = max(1, int(getattr(settings, "ORACLE_POOL_SIZE", 2)))
+        try:
+            self._pool_size = max(1, int(getattr(settings, "ORACLE_POOL_SIZE", 2)))
+        except (TypeError, ValueError):
+            self._pool_size = 2
 
     # -- engine lifecycle ---------------------------------------------------
     def describe(self) -> str:
@@ -731,8 +758,7 @@ class OracleMemory(BaseMemory):
             url,
             connect_args=connect_args,
             pool_pre_ping=True,
-            pool_size=self._pool_size,
-            max_overflow=self._pool_size * 2,
+            **aligned_pool_kwargs(self._pool_size, self._pool_size * 2),
             pool_recycle=_POOL_RECYCLE_SECONDS,
             pool_timeout=30,
             future=True,
