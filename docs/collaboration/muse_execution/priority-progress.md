@@ -596,3 +596,21 @@ Muse TP8 reviewed #5254–#5257 as content-verified with testing partial and int
 [Listing study CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678030254/job/163025781698) at 7c14e1bc7 confirmed 1,049 Stratex tests. On the separate main-based accounting PR #5268 at d36c7998b, the unchanged workflow selection passed 440 tests locally with one existing deselection. Running beyond the workflow also exposed a local 503 in the already deselected service health check. The missing Caddy mirror in the initial sparse checkout was restored from the base and the routing regression passed without edits. [Stratex CI on the accounting branch](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678772144/job/163028700139) and independent re-review remain separate requirements.
 
 All twelve Dec 30 momentum entries have the same direction. Their opposite is identical to the all-long control by construction. A subsequent outcome on that window cannot establish cross-market selection skill. The instrument set and scoring rules stay unchanged.
+
+### FU-X155 — Bound the risk of simultaneous spot and perpetual hedges
+PR #5291. The four-hour bound rejected every active rule. Combining extrema across legs cannot establish when the extrema occurred. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X156 — Validate flagged carry intervals with minute-level archives
+PR #5292. Verified 1,070 public files and reproduced the summaries and minute ledger byte for byte offline. All active rules still breached the conservative drawdown bound during October 2025. No promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X157 — Separate the mark trigger gap from demo signal losses
+PR #5293. Four focused regression cases passed. An authenticated read-only replay retained unmatched exits and left a negative net at the matched triggers. Execution differences did not explain the overall loss. Depends on #5268. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X158 — Measure entry direction at identical holding times
+PR #5294. Four offline checks passed. Both directions failed the prespecified all-horizon test. The long-horizon reversal is a post-selection research question. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### December 30 read-only and CI follow-up
+
+The bridge recovered. The reconciled account remained below the grant equity by more than the permitted peak-to-trough limit at observation time. The wallet cash reconstruction balanced, but this cannot certify the entire intraday equity path or resolve the separate local ledger alerts. The entry pause, exclusions and protective exits were left in place. No paper return counts as a demo gain.
+
+[Earlier combined Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678794743/job/163033310637) passed 1,050 tests. The [main-based #5268 job](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678772144/job/163028700139) selected 25 tests and excluded 416 using testmon. The later combined research revision 0757ba95f through #5292 passed 1,057 locally. The separate #5293 head 1a8faf420 passed 444 locally with the existing workflow deselection. These are separate revisions and the counts must not be added together. Independent re-review requested on [the collaboration hub](https://github.com/surendra2304/FRIDAY-Universe/issues/5286#issuecomment-8219969528).

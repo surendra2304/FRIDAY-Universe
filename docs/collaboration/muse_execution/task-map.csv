@@ -3169,3 +3169,7 @@ expansion,redesign/expansion.md#FU-X151,FU-X151,Challenge four excluded signal s
 expansion,redesign/expansion.md#FU-X152,FU-X152,Test first-week listing returns with synchronized portfolio limits,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X153,FU-X153,Separate direction count from individual market selection,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X154,FU-X154,Reconcile independent accounting and risk reviews with current main,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X155,FU-X155,Bound the risk of simultaneous spot and perpetual hedges,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X156,FU-X156,Validate flagged carry intervals with minute-level archives,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X157,FU-X157,Separate the mark trigger gap from demo signal losses,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X158,FU-X158,Measure entry direction at identical holding times,new scoped integration task,claimed,,,verify independently

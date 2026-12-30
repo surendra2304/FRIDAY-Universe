@@ -136,3 +136,7 @@
 - **[FU-X152](redesign/expansion.md#FU-X152)** · Test first-week listing returns with synchronized portfolio limits.
 - **[FU-X153](redesign/expansion.md#FU-X153)** · Separate direction count from individual market selection.
 - **[FU-X154](redesign/expansion.md#FU-X154)** · Reconcile independent accounting and risk reviews with current main.
+- **[FU-X155](redesign/expansion.md#FU-X155)** · Bound the risk of simultaneous spot and perpetual hedges.
+- **[FU-X156](redesign/expansion.md#FU-X156)** · Validate flagged carry intervals with minute-level archives.
+- **[FU-X157](redesign/expansion.md#FU-X157)** · Separate the mark trigger gap from demo signal losses.
+- **[FU-X158](redesign/expansion.md#FU-X158)** · Measure entry direction at identical holding times.
