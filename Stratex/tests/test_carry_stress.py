@@ -1634,3 +1634,197 @@ def test_exact_matched_exposure_includes_ties_and_leave_one_market_out():
     for bad in [(0, 0., 0.), (True, 1., 1.), (1, float("nan"), 2.)]:
         with pytest.raises(ValueError):
             compare(dict(sample, a=bad))
+
+
+def test_concurrent_carry_cost_recovery_uses_lagged_funding_and_caps_premium():
+    import numpy as np
+    from concurrent_carry import forecast
+
+    rate = np.full(185, 0.00005)
+    rate[0] = -0.1
+    rate[-2:] = 0.3
+    score = forecast(rate, 183, 0.01)
+    assert score["funding"] == pytest.approx(0.018)
+    assert score["basis"] == pytest.approx(0.021)
+    assert score["persistence"] == pytest.approx(0.021)
+    rate[181] = -0.002
+    assert forecast(rate, 183, 0.01)["week"] < 0
+    assert forecast(rate, 183, 0.01)["persistence"] < 0.0066
+    rate[182:] = float("nan")
+    assert forecast(rate, 183, 0.01)["week"] < 0
+    with pytest.raises(ValueError):
+        forecast(rate, 180, 0.01)
+
+
+def test_concurrent_carry_does_not_count_entry_funding_or_churn_flat_marks():
+    from concurrent_carry import replay
+    import numpy as np
+
+    n = 600
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-01-01", periods=n, freq="4h", tz="UTC"),
+            spot_open=100.0,
+            spot_high=100.0,
+            spot_low=100.0,
+            spot_close=100.0,
+            open=100.0,
+            close=100.0,
+            low=100.0,
+            high=100.0,
+            mark_open=100.0,
+            mark_high=100.0,
+            funding_per_unit=np.where(np.arange(n) % 2 == 0, 0.01, 0.0),
+        )
+    )
+    d.loc[186, "funding_per_unit"] = 1.0
+    d.loc[599, "funding_per_unit"] = -0.04
+    result, rows = replay({"ADAUSDT": d}, "basis", True, 0)
+    assert len(rows) == 1 and result["count"] == 1 and rows[0]["start"] == 186
+    assert rows[0]["units"] == 1
+    assert rows[0]["funding"] == pytest.approx(206 * 0.01 - 0.08)
+    assert rows[0]["costs"] == pytest.approx(0.66)
+    assert result["net"] == pytest.approx(1.32)
+    assert not result["halt"]
+
+
+def test_concurrent_carry_conservative_limits_and_margin_rejection():
+    from concurrent_carry import replay
+
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-01-01", periods=210, freq="4h", tz="UTC"),
+            spot_open=100.0,
+            spot_high=100.0,
+            spot_low=100.0,
+            spot_close=100.0,
+            open=100.0,
+            close=100.0,
+            low=100.0,
+            high=100.0,
+            mark_open=100.0,
+            mark_high=100.0,
+            funding_per_unit=0.01,
+        )
+    )
+    d.loc[194, "high"] = 310.0
+    out, rows = replay({"ADAUSDT": d}, "basis", True, 1)
+    assert out["halt"] == "daily" and out["daily"] > 3
+    assert rows[0]["start"] == 187 and rows[0]["end"] == 195
+    assert rows[0]["reason"] == "daily" and out["count"] == 1
+    with pytest.raises(ValueError, match="margin breach"):
+        replay({"ADAUSDT": d.assign(mark_high=1000.0)}, "basis", True, 1)
+    with pytest.raises(ValueError, match="unaligned"):
+        replay({"ADAUSDT": d.drop(11)}, "basis", True, 0)
+
+
+def test_concurrent_carry_holds_at_most_six_and_rejects_missing_annual_evidence():
+    from concurrent_carry import replay, verdict
+
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-01-01", periods=210, freq="4h", tz="UTC"),
+            spot_open=100.0,
+            spot_high=100.0,
+            spot_low=100.0,
+            spot_close=100.0,
+            open=100.0,
+            close=100.0,
+            low=100.0,
+            high=100.0,
+            mark_open=100.0,
+            mark_high=100.0,
+            funding_per_unit=0.01,
+        )
+    )
+    assets = "AVAX ADA DOT ETC NEAR XRP LTC".split()
+    out, rows = replay({s + "USDT": d for s in assets}, "passive", True, 0)
+    assert out["peak_active"] == out["count"] == 6 and "XRPUSDT" not in [r["symbol"] for r in rows]
+    assert not verdict(out, out)
+    assert not verdict(dict(halt="margin"), out)
+
+
+def test_paired_minute_coverage_checks_every_stamp_and_parent_extrema():
+    from concurrent_minutes import validate
+
+    base = 1709136000000
+    rows = [[base + i * 60000, "2", "3", "1", "2"] for i in range(240)]
+    assert validate(rows, base, [2, 3, 1, 2]).shape == (240, 4)
+    for bad in [
+        rows[:-1],
+        rows[::-1],
+        rows[:30] + rows[31:] + rows[:1],
+        rows[:-1] + [[rows[-1][0], 2, "NaN", 1, 2]],
+        rows[:-1] + [[rows[-1][0], 2, 1, 1, 2]],
+    ]:
+        with pytest.raises(ValueError):
+            validate(bad, base, [2, 3, 1, 2])
+    with pytest.raises(ValueError):
+        validate(rows, base, [2, 4, 1, 2])
+
+
+def test_paired_minute_extremes_do_not_mix_unrelated_minutes_or_double_pay():
+    from concurrent_minutes import bounds
+    from types import SimpleNamespace
+    import numpy as np
+
+    bars = np.array([[100.0, 100.0, 100.0, 100.0]] * 120 + [[200.0, 200.0, 200.0, 200.0]] * 120)
+    prior = dict(units=2.0, spot=100.0, future=100.0, opening=1.0, funding=3.0)
+    item = SimpleNamespace(
+        open=100.0,
+        high=200.0,
+        low=100.0,
+        close=200.0,
+        spot_open=100.0,
+        spot_high=200.0,
+        spot_low=100.0,
+        spot_close=200.0,
+    )
+
+    def source(symbol, t, four):
+        return bars, bars
+
+    hi, lo = bounds(5000, {"A": prior, "B": prior}, 0, {"A": item, "B": item}, 0.001, 0.002, source)
+    assert hi == pytest.approx(5004 - 1.2) and lo == pytest.approx(5004 - 2.4)
+
+
+def test_intrabar_proof_refines_only_a_wide_candle_and_preserves_boundaries():
+    import numpy as np
+    from concurrent_carry import replay
+
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-01-01", periods=210, freq="4h", tz="UTC"),
+            spot_open=100.0,
+            spot_high=100.0,
+            spot_low=100.0,
+            spot_close=100.0,
+            open=100.0,
+            close=100.0,
+            low=100.0,
+            high=100.0,
+            mark_open=100.0,
+            mark_high=100.0,
+            funding_per_unit=0.01,
+        )
+    )
+    d.loc[194, ["high", "spot_high"]] = 300.0
+    orig, old = replay({"ADAUSDT": d}, "basis", True, 1)
+    assert orig["halt"] == "daily"
+
+    def exact(s, t, b):
+        assert s == "ADAUSDT" and t == d.timestamp.iat[194].value // 10**6
+        bars = np.full((240, 4), 100.0)
+        bars[40:200] = 300.0
+        return bars, bars
+
+    res, rows = replay({"ADAUSDT": d}, "basis", True, 1, source=exact)
+    assert not res["halt"] and len(res["refined"]) == 1
+    assert rows[0]["start"] == old[0]["start"] and rows[0]["end"] == 209
+    assert rows[0]["funding"] == pytest.approx(0.22)
+
+    def wrong(s, t, b):
+        return np.full((240, 4), 400.0), np.full((240, 4), 100.0)
+
+    with pytest.raises(ValueError, match="invalid refinement"):
+        replay({"ADAUSDT": d}, "basis", True, 1, source=wrong)
