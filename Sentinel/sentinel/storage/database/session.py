@@ -22,7 +22,10 @@ from sentinel.config.settings import (
     DatabaseNotConfiguredError,
     get_settings,
 )
-from sentinel.storage.database.oracle_logon_gate import create_oracle_async_creator
+from sentinel.storage.database.oracle_logon_gate import (
+    aligned_pool_kwargs,
+    create_oracle_async_creator,
+)
 
 logger = logging.getLogger("sentinel.storage.session")
 
@@ -50,8 +53,9 @@ def _engine_options(url: str) -> dict[str, object]:
     }
     if url.startswith("oracle"):
         options.update(
-            pool_size=settings.oracle.pool_size,
-            max_overflow=settings.oracle.max_overflow,
+            **aligned_pool_kwargs(
+                settings.oracle.pool_size, settings.oracle.max_overflow
+            ),
             pool_recycle=settings.oracle.pool_recycle,
             pool_timeout=settings.oracle.pool_timeout,
         )
