@@ -47,10 +47,14 @@ def test_malformed_receipts_never_invent_a_source():
 
 
 def test_padded_url_stripped_numeric_timestamp_kept():
+    # Strict contract: padded URL is malformed, never silently stripped.
     result = format_source_receipt(
         {"url": " https://example.invalid/a ", "observed_at": 1766570400})
+    assert result["complete"] is False
+    assert result["source_url"] is None
+    result = format_source_receipt(
+        {"url": "https://example.invalid/a", "observed_at": 1766570400})
     assert result["complete"] is True
-    assert result["source_url"] == "https://example.invalid/a"
     assert result["timestamp"] == 1766570400
 
 
@@ -58,8 +62,9 @@ def test_url_userinfo_credentials_never_in_output():
     result = format_source_receipt(
         {"source_url": "https://user:s3cret@example.invalid/source/1",
          "timestamp": "2026-12-24T10:00:00Z"})
-    assert result["complete"] is True
-    assert result["source_url"] == "https://example.invalid/source/1"
+    # Strict contract: userinfo URL is malformed, credentials never echoed.
+    assert result["complete"] is False
+    assert result["source_url"] is None
     assert "s3cret" not in str(result)
     assert "user" not in str(result)
     view = consume({"source_url": "https://token@example.invalid/x",
@@ -91,6 +96,8 @@ def test_m16_far_future_and_surrogate_rejected():
 
 def test_m16_ipv6_userinfo_keeps_brackets():
     r = format_source_receipt({"source_url": "https://u:p@[::1]:8443/x", "timestamp": 1})
+    assert r["complete"] is False and r["source_url"] is None
+    r = format_source_receipt({"source_url": "https://[::1]:8443/x", "timestamp": 1})
     assert r["source_url"] == "https://[::1]:8443/x"
 
 
@@ -106,7 +113,7 @@ def test_m16_bool_timestamp_rejected():
 
 def test_m16_credential_host_rejected():
     out = format_source_receipt({"source_url": "https://token.example.com/a", "timestamp": "2026-12-25T00:00:00+00:00"})
-    assert out["accepted"] is False
+    assert out["complete"] is False and out["source_url"] is None
 
 
 def test_m16_padded_url_rejected():
