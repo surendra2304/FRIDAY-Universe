@@ -2008,7 +2008,6 @@ async def chat_completions(req: ChatCompletionRequest):
             "served_by_provider": res.provider_used,
             "served_by_model": served_model,
             "served_by_policy": bool(res.served_by_policy),
-            "fallback_reason": res.fallback_reason,
             # UTP-044: never echo the provider/caller fallback_reason
             # verbatim (it may carry credential material); only the
             # typed fallback_reason_code below leaves this layer.
