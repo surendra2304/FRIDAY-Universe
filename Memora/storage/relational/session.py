@@ -24,7 +24,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from fastapi import HTTPException
 from core.config import settings
 from storage.relational.base import Base
-from storage.relational.oracle_logon_gate import create_oracle_sync_creator
+from storage.relational.oracle_logon_gate import aligned_pool_kwargs, create_oracle_sync_creator
 
 # Oracle 23ai JSON Dialect Compatibility Hook
 try:
@@ -142,15 +142,25 @@ def create_db_engine():
 
     if db_url.startswith(_ORACLE_PREFIXES):
         try:
-            pool_size = max(1, min(int(os.getenv("MEMORA_DB_POOL_SIZE", "3")), 8))
-            max_overflow = max(0, min(int(os.getenv("MEMORA_DB_MAX_OVERFLOW", "2")), 8))
+            def _env_int(name: str, default: int) -> int:
+                try:
+                    return int(os.getenv(name, str(default)))
+                except (TypeError, ValueError):
+                    return default
+
+            _pool = aligned_pool_kwargs(
+                max(1, min(_env_int("MEMORA_DB_POOL_SIZE", 3), 8)),
+                max(0, min(_env_int("MEMORA_DB_MAX_OVERFLOW", 2), 8)),
+            )
+            pool_size = _pool["pool_size"]
+            max_overflow = _pool["max_overflow"]
             engine = create_engine(
                 db_url,
                 pool_pre_ping=True,
                 pool_size=pool_size,
                 max_overflow=max_overflow,
                 pool_timeout=15,
-                pool_recycle=max(60, min(int(os.getenv("MEMORA_DB_POOL_RECYCLE", "300")), 1800)),
+                pool_recycle=max(60, min(_env_int("MEMORA_DB_POOL_RECYCLE", 300), 1800)),
                 creator=create_oracle_sync_creator(db_url, agent="memora"),
                 echo=settings.DB_ECHO,
             )
