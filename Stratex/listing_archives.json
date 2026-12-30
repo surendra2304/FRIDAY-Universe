@@ -1,0 +1,3531 @@
+{
+ "GRIFFAINUSDT": {
+  "klines": {
+   "GRIFFAINUSDT-1h-2025-01.zip": "fb599e47269b87d4b14f76891aea6eb5fc8043b3be00a0a80984440391a2c535"
+  },
+  "markPriceKlines": {
+   "GRIFFAINUSDT-1h-2025-01.zip": "a5f195cacd8299fc092ed309f3b8e443b73aba800b3e095232e99c3112eb1439"
+  },
+  "fundingRate": {
+   "GRIFFAINUSDT-fundingRate-2025-01.zip": "03453e37fb0357af52f9566808ea1a43698d8f11cccf0abd74d296eb4a4289f4"
+  }
+ },
+ "AI16ZUSDT": {
+  "klines": {
+   "AI16ZUSDT-1h-2025-01.zip": "e9e221ff5c7a7e557247e55069fa7e83848bc0c69a400bb4fd7fd6252b442c63"
+  },
+  "markPriceKlines": {
+   "AI16ZUSDT-1h-2025-01.zip": "73c614e6787948e87db5c8cfc9591f383601434e22b4e5ea2ed6ae5265b07e11"
+  },
+  "fundingRate": {
+   "AI16ZUSDT-fundingRate-2025-01.zip": "dc9405eb9254547e0edfb3cfe72f16acc34a7c007dd9c6abbff64f8aac884c83"
+  }
+ },
+ "ZEREBROUSDT": {
+  "klines": {
+   "ZEREBROUSDT-1h-2025-01.zip": "a4199a53dd6565088380b6efe1ce8d41b95db2b04cd0419f5f8f8d9f6ed95c7c"
+  },
+  "markPriceKlines": {
+   "ZEREBROUSDT-1h-2025-01.zip": "21686139787bd00aa4df95710a234b673b01e21cd0993bacd80076cb80c2ef45"
+  },
+  "fundingRate": {
+   "ZEREBROUSDT-fundingRate-2025-01.zip": "561fcc73be5e6ff51411f0cff4bbd999b596e9f270da3acadd3a56e926f2a4a6"
+  }
+ },
+ "BIOUSDT": {
+  "klines": {
+   "BIOUSDT-1h-2025-01.zip": "b00281b058679691773a0e140c7881dd5b75cb7639e313786f8d486ecd8c7712"
+  },
+  "markPriceKlines": {
+   "BIOUSDT-1h-2025-01.zip": "8e7dcbe66408b16f651be8ae2552db8426ab23c4d66749f7ecce3bdc59ef959b"
+  },
+  "fundingRate": {
+   "BIOUSDT-fundingRate-2025-01.zip": "c1ec45ad36e4c98c1fa14088e94035bbe438683106db77ef2504d2ef7b2f124d"
+  }
+ },
+ "COOKIEUSDT": {
+  "klines": {
+   "COOKIEUSDT-1h-2025-01.zip": "6daef27d293a72a618a9f4ffa1098b7b82257ad3df734c0255ffeb4b39aca58a"
+  },
+  "markPriceKlines": {
+   "COOKIEUSDT-1h-2025-01.zip": "6fee862ce28a99158efc10379801d998f52c2cf7e3f3e09d2d16bf8fa965db31"
+  },
+  "fundingRate": {
+   "COOKIEUSDT-fundingRate-2025-01.zip": "d7216fa7667f08495ef94c8622f27c5bc7921e626e3c44160e84bc88fc4d81ec"
+  }
+ },
+ "ALCHUSDT": {
+  "klines": {
+   "ALCHUSDT-1h-2025-01.zip": "db686bba10c9f02e373ba9ec23aceefb3811e8fb272bb0c0237e3fbedc2e7560"
+  },
+  "markPriceKlines": {
+   "ALCHUSDT-1h-2025-01.zip": "8c7eed890c371451c3d36504ceeaff2552a55b7bb5dd147cb567c86fb9dc9a36"
+  },
+  "fundingRate": {
+   "ALCHUSDT-fundingRate-2025-01.zip": "7c7e9f6090e0d53ab370e6513b2add5cfb1de6cec99eede2595a83bc6947746d"
+  }
+ },
+ "SWARMSUSDT": {
+  "klines": {
+   "SWARMSUSDT-1h-2025-01.zip": "e508f1f558d4389d3f9b274a62dcd28cb5539f24f357888c54811a8944b2c346"
+  },
+  "markPriceKlines": {
+   "SWARMSUSDT-1h-2025-01.zip": "944675f92036839e7876aa31b7e3278424bf41f3b6ae32ced37f00d71487c280"
+  },
+  "fundingRate": {
+   "SWARMSUSDT-fundingRate-2025-01.zip": "b05cc9e6a3f0bf1518439d57cbb534971b9e7e2648bb00db5b19bfb80ad69078"
+  }
+ },
+ "SONICUSDT": {
+  "klines": {
+   "SONICUSDT-1h-2025-01.zip": "c498d2571e047a52778ca7adb78588b2238f1c0417f6bcbad18406c13c547d35"
+  },
+  "markPriceKlines": {
+   "SONICUSDT-1h-2025-01.zip": "9e26b4fc3f1ad455d0ad1162c4bea894867ea7d55eaa7da605897b77314e73cb"
+  },
+  "fundingRate": {
+   "SONICUSDT-fundingRate-2025-01.zip": "e7586446b5090bf5c2efdae08d43fdbb8e28f90279f804eeaef2efe0d3194e5d"
+  }
+ },
+ "DUSDT": {
+  "klines": {
+   "DUSDT-1h-2025-01.zip": "3c944951045ca7ddf65f208e9892366dffb2bc6fc488800c6413666570de9e16"
+  },
+  "markPriceKlines": {
+   "DUSDT-1h-2025-01.zip": "6165f1e94625d6a35f7e12f7466b2f504812fd8646597f0a6f2eb2cc9c5d07f5"
+  },
+  "fundingRate": {
+   "DUSDT-fundingRate-2025-01.zip": "8583de2e6e8871fd2c3d8cb6bfbd6c196b95f1bd1a21d0c71502112f3ca41f09"
+  }
+ },
+ "PROMUSDT": {
+  "klines": {
+   "PROMUSDT-1h-2025-01.zip": "8297aa3cd62776de8042fda5d60f3d5169bf49449c4162c34107bd443c9204d1"
+  },
+  "markPriceKlines": {
+   "PROMUSDT-1h-2025-01.zip": "1596126549a944b1404d6f13a7a9727b2b30eedb83b32b5172b43820d15d4204"
+  },
+  "fundingRate": {
+   "PROMUSDT-fundingRate-2025-01.zip": "320607e19357117cac888f8f6432de2776af90cad9f0c41d9ba52676c5f1b33e"
+  }
+ },
+ "SUSDT": {
+  "klines": {
+   "SUSDT-1h-2025-01.zip": "caff5c498a17922642e1bf7f44359d5ba9fea5b2868a89edfb120bf7e9528496"
+  },
+  "markPriceKlines": {
+   "SUSDT-1h-2025-01.zip": "4e733f027ea680448625d695a170492da1bd90efaf8fb67f0eec31b1508dc3b5"
+  },
+  "fundingRate": {
+   "SUSDT-fundingRate-2025-01.zip": "1f1f578f6e95ca09b96ac2555b9fb8198e786c8ada4a773bc237aa181c95dec4"
+  }
+ },
+ "SOLVUSDT": {
+  "klines": {
+   "SOLVUSDT-1h-2025-01.zip": "8c76ea5b1021afb6662b0a9a0bca3722f2948cc0d2370055d223d36be0ca17b0"
+  },
+  "markPriceKlines": {
+   "SOLVUSDT-1h-2025-01.zip": "67d60bc84e2007d05e6c268365f3e9939caa5e8efbe8d269f9c47b50798039c3"
+  },
+  "fundingRate": {
+   "SOLVUSDT-fundingRate-2025-01.zip": "633d759449a245ce8076194c12b9c1ac663e4e332232daa736513ff941e41821"
+  }
+ },
+ "ARCUSDT": {
+  "klines": {
+   "ARCUSDT-1h-2025-01.zip": "ac5c36891d82e63ebb6d36e71129b8a6d5263fc231c77194cab9a5c6d4115525"
+  },
+  "markPriceKlines": {
+   "ARCUSDT-1h-2025-01.zip": "f190e081d35780ab670cbc5e68c6443d030d883826c2c78ddd9d2eea60581322"
+  },
+  "fundingRate": {
+   "ARCUSDT-fundingRate-2025-01.zip": "3de2fc2e2436c644d0e2521f0a4aa85a6a5041ff11251cca9f278bdf010dce2f"
+  }
+ },
+ "AVAAIUSDT": {
+  "klines": {
+   "AVAAIUSDT-1h-2025-01.zip": "d41da3727e247c25b971d6a731761f774dc576b892cc1d273a3c6f98c76e6cbe"
+  },
+  "markPriceKlines": {
+   "AVAAIUSDT-1h-2025-01.zip": "8eadefc7f2936702c221d33f442d819193d967e53d24155aa927dd06d096538c"
+  },
+  "fundingRate": {
+   "AVAAIUSDT-fundingRate-2025-01.zip": "27e039d74fcd09ef97b1822b4e2d2fba30a60e4e9220432430b23e2408b0b759"
+  }
+ },
+ "TRUMPUSDT": {
+  "klines": {
+   "TRUMPUSDT-1h-2025-01.zip": "5771fb163d5dee6d394df8c57d0ad618669dad090c32344fd1df0fe258f15ed9"
+  },
+  "markPriceKlines": {
+   "TRUMPUSDT-1h-2025-01.zip": "6d13790ca6b322a826a8146db4a23a2e866678be7b1d65e88a4ecaeb9700e57d"
+  },
+  "fundingRate": {
+   "TRUMPUSDT-fundingRate-2025-01.zip": "3b74814a60646fa808e06e8c75622587c252cac39bff77f20d02157ce61e2155"
+  }
+ },
+ "MELANIAUSDT": {
+  "klines": {
+   "MELANIAUSDT-1h-2025-01.zip": "7ab6f75376a952caf46eda3d8ac6ec27229ffbfb7cd24b994cea755ea60519b5"
+  },
+  "markPriceKlines": {
+   "MELANIAUSDT-1h-2025-01.zip": "2bc23d037073fb45f844fafe881a5356fdefed4e6b33b0cacdae71dee2ab2e0a"
+  },
+  "fundingRate": {
+   "MELANIAUSDT-fundingRate-2025-01.zip": "8ba830be9ae724b859be34b004c32406e7891f7b331be70fbcba79cb0415c20b"
+  }
+ },
+ "VTHOUSDT": {
+  "klines": {
+   "VTHOUSDT-1h-2025-01.zip": "02fe4a4d3dc784db85ed2ba2cdda8ba2da4b4f259b628e9928a345b6edfaa53f"
+  },
+  "markPriceKlines": {
+   "VTHOUSDT-1h-2025-01.zip": "830c13e2fc6ea6d1eea6425c2f580d6e681703388afced60a7376eee7df2d712"
+  },
+  "fundingRate": {
+   "VTHOUSDT-fundingRate-2025-01.zip": "b1b7dc60a651ee00b793382436992da32b0e53a4781883f28ebd6d1566ed558f"
+  }
+ },
+ "ANIMEUSDT": {
+  "klines": {
+   "ANIMEUSDT-1h-2025-01.zip": "4812759e1106a3b9401a7c3db2acbca066476327eb56f190700fe10f79165237"
+  },
+  "markPriceKlines": {
+   "ANIMEUSDT-1h-2025-01.zip": "983ea25cc8dc95be18b8cc5c77d3e7ee52beaf88290e07c2c28fabccc76b3088"
+  },
+  "fundingRate": {
+   "ANIMEUSDT-fundingRate-2025-01.zip": "6c5b006d69933619bd0c5cc10778b642000b87b9d0cc69bfe877f6d8e91e7cbf"
+  }
+ },
+ "VINEUSDT": {
+  "klines": {
+   "VINEUSDT-1h-2025-01.zip": "aa0f25157ca8155f5e84a711dd3637a4a7240fddd24bda7ded98ee5e8dec2fc5",
+   "VINEUSDT-1h-2025-02.zip": "8e13e674d4842128ab56ad927d39b06f847547ebed12743dbf25fd42787cdb7d"
+  },
+  "markPriceKlines": {
+   "VINEUSDT-1h-2025-01.zip": "bde26e3be7235c6aa4f3acae73bc0fcd791f9385851783f30fce715a3c84c512",
+   "VINEUSDT-1h-2025-02.zip": "dba372d27560cd837c9c5035d40b9b7c67852420f60694614d4ad9a58ee38605"
+  },
+  "fundingRate": {
+   "VINEUSDT-fundingRate-2025-01.zip": "0981a1d9bf7018f1f9b0702e69b55304cf2043c17173f157a20b390dc44fa322",
+   "VINEUSDT-fundingRate-2025-02.zip": "c06c760c233316560520bdabdff4fcf1ad022d73891fadcd61471189b9c883d5"
+  }
+ },
+ "PIPPINUSDT": {
+  "klines": {
+   "PIPPINUSDT-1h-2025-01.zip": "93066e1777ef36dfa0b5be2f83ceb50f38a2de63a094d4e015219da3a6e115d9",
+   "PIPPINUSDT-1h-2025-02.zip": "8a4d196bfca8dad56ae412f18cafd8b119b510074f93fb6f82331e2a1c194c2f"
+  },
+  "markPriceKlines": {
+   "PIPPINUSDT-1h-2025-01.zip": "921996ca394a4bda032515b67855001c6f13b725eeabe317fc281816ed7f36d6",
+   "PIPPINUSDT-1h-2025-02.zip": "7c5d592e57ce690175d86443932904b18571b75b40bfb7e8058ce9d7cd3fd2da"
+  },
+  "fundingRate": {
+   "PIPPINUSDT-fundingRate-2025-01.zip": "2c802d0a5a316dde76b181602b161c6b4f1545d53888f2d9134eeb8692161ecc",
+   "PIPPINUSDT-fundingRate-2025-02.zip": "7d259b216d93aa86bf807086b8cf49205e9dd0dd329b09feabb0bcb432a82fc8"
+  }
+ },
+ "VVVUSDT": {
+  "klines": {
+   "VVVUSDT-1h-2025-01.zip": "07671e8cdbab18209c3290a178c87014a7cd54d39fd43373a0dcbf5b8edf3460",
+   "VVVUSDT-1h-2025-02.zip": "11d99f5291d758a34334bfa5576175adae548ac6e6b7b7525d943508f7edc760"
+  },
+  "markPriceKlines": {
+   "VVVUSDT-1h-2025-01.zip": "0b59bab2caac21ae4a2245905698bfbd97dfc66226d9d2da2247100495371889",
+   "VVVUSDT-1h-2025-02.zip": "e82c6aef44aae9f5e72dfaae12a88241ceafc992dfdfe8b64091c72ebb873666"
+  },
+  "fundingRate": {
+   "VVVUSDT-fundingRate-2025-01.zip": "2197819d43b27c3f157759d3ebf77b535ed821fb27215cadbe5888bbdba4e2cc",
+   "VVVUSDT-fundingRate-2025-02.zip": "d75ee9ba1ebc91a3e671a046e2a1423ea225618010b80d666565a68edccbfd8b"
+  }
+ },
+ "BERAUSDT": {
+  "klines": {
+   "BERAUSDT-1h-2025-02.zip": "3bf040b95c4706aa73ce6e82b1f5ac4cbd2b8128a56988dc0466d3d96aa3aa83"
+  },
+  "markPriceKlines": {
+   "BERAUSDT-1h-2025-02.zip": "2b4251c058367528ddc85982d5630716036b837a458a6bb540d63cdd58524a12"
+  },
+  "fundingRate": {
+   "BERAUSDT-fundingRate-2025-02.zip": "8f3663fbb284d9eb8a4f26fb6f48a273d9725909d9417c7e28f84ced7c7560d1"
+  }
+ },
+ "TSTUSDT": {
+  "klines": {
+   "TSTUSDT-1h-2025-02.zip": "a9fc742c10988ab360cce490b32231256692614ce467beb4e6302a5913b200d1"
+  },
+  "markPriceKlines": {
+   "TSTUSDT-1h-2025-02.zip": "bdd00839235c92fccbd9cb1d74fb9e775144735392829bb4ba7a5101bc52ee82"
+  },
+  "fundingRate": {
+   "TSTUSDT-fundingRate-2025-02.zip": "8ecb642c8395dd62c4b8408827cb7b2b98ec186c05903b91522aa1d9a1ccb1d9"
+  }
+ },
+ "LAYERUSDT": {
+  "klines": {
+   "LAYERUSDT-1h-2025-02.zip": "99efbd1d0d73a9917b0f502b775a53095892b3245f83c01b476b2d18770278ac"
+  },
+  "markPriceKlines": {
+   "LAYERUSDT-1h-2025-02.zip": "97014a88ab5a1f26b36bdfd0a7d4103b8139ecf6663622dffb0bbf8e1f245bf1"
+  },
+  "fundingRate": {
+   "LAYERUSDT-fundingRate-2025-02.zip": "7cf7c2702b860600c60fe7b6c463c3796c238feb222a87fe64fce61f2f37e655"
+  }
+ },
+ "HEIUSDT": {
+  "klines": {
+   "HEIUSDT-1h-2025-02.zip": "15549acd86bb15198c0465acb02f0ea3fe65436e02edc3c9e477a91c77403046"
+  },
+  "markPriceKlines": {
+   "HEIUSDT-1h-2025-02.zip": "3216a73eec730f5d0c3b84aab90f8ad48b61decd6e3e1523ceba6f5a3710288f"
+  },
+  "fundingRate": {
+   "HEIUSDT-fundingRate-2025-02.zip": "e8f6ca16c6468e3fc699fe1622c6b593482e5d0c42f411441f73ad1ab5aaff1c"
+  }
+ },
+ "B3USDT": {
+  "klines": {
+   "B3USDT-1h-2025-02.zip": "92091f658f978a828c0242358eb6ac5690f929b2bcc9c5244fa4551c532636b0"
+  },
+  "markPriceKlines": {
+   "B3USDT-1h-2025-02.zip": "40d798601fc506db297081f6e569e10f5b24f3b5670fca4bc31a7b96edbe711e"
+  },
+  "fundingRate": {
+   "B3USDT-fundingRate-2025-02.zip": "a50211ac075fdbf036c8d9cb77d0448f25333cdd9403d73d043ed70843d2d33d"
+  }
+ },
+ "IPUSDT": {
+  "klines": {
+   "IPUSDT-1h-2025-02.zip": "a3bf8ca5b02fb3898ae45656866bebc43129d3f7eda5c406b44a6d71ed4ca16c"
+  },
+  "markPriceKlines": {
+   "IPUSDT-1h-2025-02.zip": "d5e10767095357a8099e1280317a363bbbe75d8abb00af68b5533548c3504bd7"
+  },
+  "fundingRate": {
+   "IPUSDT-fundingRate-2025-02.zip": "69db8f9bfd9380a6aa87cb9ee46df39d739e47add10730ac80e3ceedde251496"
+  }
+ },
+ "GPSUSDT": {
+  "klines": {
+   "GPSUSDT-1h-2025-02.zip": "f80382c36858c3e47189f2917b59dd8e36714b2d358439f0ac0ca40512ff697c"
+  },
+  "markPriceKlines": {
+   "GPSUSDT-1h-2025-02.zip": "7e225ea75ad51aa35f93218527fec8318a839fe697b271b66da8a3fded063a1e"
+  },
+  "fundingRate": {
+   "GPSUSDT-fundingRate-2025-02.zip": "10818d778bac967ba2452a547d5617aa25db620c4ed8e4a838031881a3a97f89"
+  }
+ },
+ "SHELLUSDT": {
+  "klines": {
+   "SHELLUSDT-1h-2025-02.zip": "05e677debc4e0289d614d99db3842dd7735dbd390ba2af1a147c9f74d41d5b2b"
+  },
+  "markPriceKlines": {
+   "SHELLUSDT-1h-2025-02.zip": "7234000eb4a0946cbcb6ca06b058e1cb86a1160b2309384336797338304556ef"
+  },
+  "fundingRate": {
+   "SHELLUSDT-fundingRate-2025-02.zip": "5a5fd2e3194ba8471bfcf68190c2c26b55aa7d3224b5aeed2c4bed668906de1d"
+  }
+ },
+ "KAITOUSDT": {
+  "klines": {
+   "KAITOUSDT-1h-2025-02.zip": "8d70cfc17a42bdf110305d7aea9369f735b7993d74ad9f331f164ab3c5fc5bae"
+  },
+  "markPriceKlines": {
+   "KAITOUSDT-1h-2025-02.zip": "6e4724a51801dabdc38ef8862474254787db389148d5fa214633f6ec86e411fc"
+  },
+  "fundingRate": {
+   "KAITOUSDT-fundingRate-2025-02.zip": "1923cdaaf0b8de5369a874c809c75bcaf6c46669db0c70fce801ba70c3d45ea5"
+  }
+ },
+ "REDUSDT": {
+  "klines": {
+   "REDUSDT-1h-2025-03.zip": "e471b41a370acf6191ab63807a204d9c99d6cb442091a4c1d43d42857dbe2961"
+  },
+  "markPriceKlines": {
+   "REDUSDT-1h-2025-03.zip": "eddb169001c77512836900d9a849aa3eaee655765304e29fa0df13468e7f5334"
+  },
+  "fundingRate": {
+   "REDUSDT-fundingRate-2025-03.zip": "808c07c327fe1005dae88e007e60434cb94ac576ab3dbb58809132093c4e3f01"
+  }
+ },
+ "VICUSDT": {
+  "klines": {
+   "VICUSDT-1h-2025-03.zip": "e91c1be3c8e008730987e48ab35ae99b55c609c26618609b3df40e74dd59da7e"
+  },
+  "markPriceKlines": {
+   "VICUSDT-1h-2025-03.zip": "969dde13657101ea2347bfffba653f11735aba73e882848e86ca87a516a1941a"
+  },
+  "fundingRate": {
+   "VICUSDT-fundingRate-2025-03.zip": "6cc36b5f25e46b3c00435863d832d9e363fe1419f5c602f4e3d6b1da69f07eec"
+  }
+ },
+ "EPICUSDT": {
+  "klines": {
+   "EPICUSDT-1h-2025-03.zip": "0e0b7fff0db66c54ee4b9687809ce44e8b0e83314b322a34414eeed5fae3d17b"
+  },
+  "markPriceKlines": {
+   "EPICUSDT-1h-2025-03.zip": "fadc3d735851cf5a1fe50d9400dafd648074c207aac6854f9eff3df1382f38dd"
+  },
+  "fundingRate": {
+   "EPICUSDT-fundingRate-2025-03.zip": "4c5bed280f819a8cdc4095df0701cd8d42e3d6d7652210c3fddec265f853cdb1"
+  }
+ },
+ "BMTUSDT": {
+  "klines": {
+   "BMTUSDT-1h-2025-03.zip": "a17606063b98787ef13c2f2465662725cff1184f5576f3039ebe2762fc29ddde"
+  },
+  "markPriceKlines": {
+   "BMTUSDT-1h-2025-03.zip": "b2d76e9c67cb81c4a449c515812de27210d11528a80d44d25d3e9888420bb6b2"
+  },
+  "fundingRate": {
+   "BMTUSDT-fundingRate-2025-03.zip": "fa9fb0aec0cda891dd84842b7669aa28a4344062e74170b126330364cae05ee3"
+  }
+ },
+ "MUBARAKUSDT": {
+  "klines": {
+   "MUBARAKUSDT-1h-2025-03.zip": "519a2e6fa1e6161ce6fa04c8b93e3d4d66a0fba01dd731317d8e2bcb9157badc"
+  },
+  "markPriceKlines": {
+   "MUBARAKUSDT-1h-2025-03.zip": "82bcaeed6fd8458e278f5f250f6c4d54fbabcfc8ab5b6727e5e98fce40b7366a"
+  },
+  "fundingRate": {
+   "MUBARAKUSDT-fundingRate-2025-03.zip": "6f6547be34b0918c6370ef82c3168eef0c0053384bc8cb446ba60e81138227b5"
+  }
+ },
+ "FORMUSDT": {
+  "klines": {
+   "FORMUSDT-1h-2025-03.zip": "6cdf4085227b371120fd450f4b90e4adba8af755cffd8e5d8d6b266414fcc65a"
+  },
+  "markPriceKlines": {
+   "FORMUSDT-1h-2025-03.zip": "a87192c43bfeebc03ad8d9377244852e68cda5f16ff6289d5b72be91f45dea62"
+  },
+  "fundingRate": {
+   "FORMUSDT-fundingRate-2025-03.zip": "93f6f13a83deae3d93e53c064359361b510ce9903b434c43cf25e687b6750e57"
+  }
+ },
+ "TUTUSDT": {
+  "klines": {
+   "TUTUSDT-1h-2025-03.zip": "6edc2c6d5b9dc894145aca206d9da49eeab8bf1f6b55e5624d0b4a2caff1210e"
+  },
+  "markPriceKlines": {
+   "TUTUSDT-1h-2025-03.zip": "232b4b47532eef2a00120aca03fa66c25acc376427fea5bd1adbd1c03fc0caec"
+  },
+  "fundingRate": {
+   "TUTUSDT-fundingRate-2025-03.zip": "a823b46a942a7dea088a9348e5df75e87b5b19f0f0145286630c82a5bb88ca74"
+  }
+ },
+ "BIDUSDT": {
+  "klines": {
+   "BIDUSDT-1h-2025-03.zip": "2ff63c3f90ac916df95afebdb9efd55bf636536ca405d4376ef6efdce8e804d0"
+  },
+  "markPriceKlines": {
+   "BIDUSDT-1h-2025-03.zip": "0176977c25ccad7167df460db95491e10d4b8dbac9a073982c9287d8f5e2ed18"
+  },
+  "fundingRate": {
+   "BIDUSDT-fundingRate-2025-03.zip": "d53934d2f9c068328a84b3e7c6af8544f53ceb366166623addde483dc39be8e8"
+  }
+ },
+ "BROCCOLI714USDT": {
+  "klines": {
+   "BROCCOLI714USDT-1h-2025-03.zip": "f7e61935b2be11d30ea64fd7d378ee78bc9ab6bd98582b2f9b202784a70ce35c"
+  },
+  "markPriceKlines": {
+   "BROCCOLI714USDT-1h-2025-03.zip": "005a3d43c0fd5270909a0593f6aa757cb9ff774db9e2ab2abd5ed78dbd756a3e"
+  },
+  "fundingRate": {
+   "BROCCOLI714USDT-fundingRate-2025-03.zip": "a3ab8d0b3223c9bd44d2bffe33da93a460492b5eb571e88d155d17b85bfb76d1"
+  }
+ },
+ "BROCCOLIF3BUSDT": {
+  "klines": {
+   "BROCCOLIF3BUSDT-1h-2025-03.zip": "bd7930a77f85e24887c6e998d3d947eca6fc464865d394a07303853666554378"
+  },
+  "markPriceKlines": {
+   "BROCCOLIF3BUSDT-1h-2025-03.zip": "93176637ca63b5f7868a14dc5713a68f836e9af8fc84be85f28a02f2d75b16db"
+  },
+  "fundingRate": {
+   "BROCCOLIF3BUSDT-fundingRate-2025-03.zip": "a1e85ccd6fb5032b92ffc0ebc050963a3be577331675ec9a210124fbc6afcfc1"
+  }
+ },
+ "BRUSDT": {
+  "klines": {
+   "BRUSDT-1h-2025-03.zip": "4a14f1354fb0548243a1d479c1b95afd708573ca0c2c2b206d46130d86fd8955"
+  },
+  "markPriceKlines": {
+   "BRUSDT-1h-2025-03.zip": "5bee06d5debd5bce0fa2a2d92891e85aa9a6a2ed5b129b7d4f1b562c3ad59b1f"
+  },
+  "fundingRate": {
+   "BRUSDT-fundingRate-2025-03.zip": "bc5406b1a18ed7f016b8ad67a5ce7e7d950e166c0b009e63828d9fcd6d788083"
+  }
+ },
+ "PLUMEUSDT": {
+  "klines": {
+   "PLUMEUSDT-1h-2025-03.zip": "81d34c04a15835fdb299a64f4f6dd11363eecb4e5340bed00df4999c5b612954"
+  },
+  "markPriceKlines": {
+   "PLUMEUSDT-1h-2025-03.zip": "5f4c7b7f88599aea8a75f8d039705e5711ff27727ff7323dcb47fe7e28e01670"
+  },
+  "fundingRate": {
+   "PLUMEUSDT-fundingRate-2025-03.zip": "8fbc02ac7a659559f6e5fa20abbc1ba5ec19149d0641603e1d7dfab07f4d865a"
+  }
+ },
+ "SIRENUSDT": {
+  "klines": {
+   "SIRENUSDT-1h-2025-03.zip": "2a5b088d2ccfd990d30c1ca14430d789cd3dca42f8a34a08a14b748457e3334e"
+  },
+  "markPriceKlines": {
+   "SIRENUSDT-1h-2025-03.zip": "7896a7c0d226bbf5bccf6f3a6e55f384fc827b24fc841edbfa24582524b7c2ba"
+  },
+  "fundingRate": {
+   "SIRENUSDT-fundingRate-2025-03.zip": "69615ced35e8c84f1924e60784dca16300ff156406e4f3473455b5b22a4680bd"
+  }
+ },
+ "BANANAS31USDT": {
+  "klines": {
+   "BANANAS31USDT-1h-2025-03.zip": "051ce9f96eab2f5c6243779e150dc8976f44eb26905deb06cfca8a312cda8c4b"
+  },
+  "markPriceKlines": {
+   "BANANAS31USDT-1h-2025-03.zip": "091f5848a4256fee26dff318756dc086c3d92fd13fa7de146a0aca0f21e0382c"
+  },
+  "fundingRate": {
+   "BANANAS31USDT-fundingRate-2025-03.zip": "4f9872406d7fd92dadd636f4f28ed81256024d2ea86e92cb5b0ccf3eb26f57ce"
+  }
+ },
+ "NILUSDT": {
+  "klines": {
+   "NILUSDT-1h-2025-03.zip": "dd237ce9b2fa5756936bec78d057cd725fec6c2fa8c2f92c8b2e2b5a9d4d807c",
+   "NILUSDT-1h-2025-04.zip": "1f7648e55f204ad542e8a77e67a15745f7db151e59ef2c3dd513e4cbafd0ffbc"
+  },
+  "markPriceKlines": {
+   "NILUSDT-1h-2025-03.zip": "e308bf52cb2e3b0b01e9f0ba654990786ff462966d9d8213bbf72afd8610219d",
+   "NILUSDT-1h-2025-04.zip": "34443be99f0d6db209fa2f31d53ce90d74e6efbd510b44b5a642c742bcc2a296"
+  },
+  "fundingRate": {
+   "NILUSDT-fundingRate-2025-03.zip": "3e5e300920bac93c968871ac2c4ef0df9469dd6064469d44c68a10bfaac85374",
+   "NILUSDT-fundingRate-2025-04.zip": "f90eafa8e2a72ccb92d242db2beb8f5da240c7676ad8f644d5d8bbd229911bbe"
+  }
+ },
+ "PARTIUSDT": {
+  "klines": {
+   "PARTIUSDT-1h-2025-03.zip": "b0f77af444927387d1d4933e845e9d2d18985a96c5401f925c799c0dfb39657e",
+   "PARTIUSDT-1h-2025-04.zip": "3eabd4859a051d3a084a4bbca8dcf57b7987416ea02f54ab80101155c9975857"
+  },
+  "markPriceKlines": {
+   "PARTIUSDT-1h-2025-03.zip": "e3c5e0576d62e3e0758423ee8633ae2cf90b82b83453bbaafcdf44029e0597ee",
+   "PARTIUSDT-1h-2025-04.zip": "004030e2550093b908c241f953b6c90e4f3842b00032f07796f604c50b1bf39f"
+  },
+  "fundingRate": {
+   "PARTIUSDT-fundingRate-2025-03.zip": "c7a0f856d8ce36ad4d3b099b8fd3af6ee442b514facd35b5dcc04166fc58cc0b",
+   "PARTIUSDT-fundingRate-2025-04.zip": "7045d4dadf014e41c59a4b7346299867501a49b27c7a0b6e396c624cf9bac2ee"
+  }
+ },
+ "JELLYJELLYUSDT": {
+  "klines": {
+   "JELLYJELLYUSDT-1h-2025-03.zip": "34ca2cc46561c6c80f11b38a5709220e976ddf9ad2763898793c23e66afc5b85",
+   "JELLYJELLYUSDT-1h-2025-04.zip": "bd2396b3ab9a2f889b057ad6cbc93fd308bfe7f2f849ef78d6ea016079be3595"
+  },
+  "markPriceKlines": {
+   "JELLYJELLYUSDT-1h-2025-03.zip": "4a7829a2962a278e5560e3d60a566ef5b2c60f5d274667930fae8a18595bec35",
+   "JELLYJELLYUSDT-1h-2025-04.zip": "e9bf1987f43de641cb242fd7c410654d2a1d1f772080c1a23322a2bdd2e4b769"
+  },
+  "fundingRate": {
+   "JELLYJELLYUSDT-fundingRate-2025-03.zip": "a0098402b4396225ea992929e2fa5a9a79820fd327f0ccc2e086eecfc1518af5",
+   "JELLYJELLYUSDT-fundingRate-2025-04.zip": "b8a074b5ac89a1208bc23d9e2e9b7d37dbb11a9cdfe12217845f383fc4994bb6"
+  }
+ },
+ "MAVIAUSDT": {
+  "klines": {
+   "MAVIAUSDT-1h-2025-03.zip": "b1cc229af733d7ce32a016d17a97a8eef4b52c5e09629f2b4a05f4e9ec5df9f7",
+   "MAVIAUSDT-1h-2025-04.zip": "c7e1f91be022d2f8f60ef2a0c1379b0e381dcd76bb5b0f359ec5a512de68941b"
+  },
+  "markPriceKlines": {
+   "MAVIAUSDT-1h-2025-03.zip": "ddd5f4cc0dd1d173e97c2b5302505a37334c968b454117d92b5252e98a2270ed",
+   "MAVIAUSDT-1h-2025-04.zip": "1a1c8d5f3e9d1074fc740eec3755fcf94cf347408c638ba81a70914f0b5d2ccb"
+  },
+  "fundingRate": {
+   "MAVIAUSDT-fundingRate-2025-03.zip": "8352556c1b33406e08ed5ff7e1ac52e37d50d86a6c8708517b77a98a842479f8",
+   "MAVIAUSDT-fundingRate-2025-04.zip": "51d6dd3cfe5ecdfbcbc8e04d917e06e5feaeca801e2ce21b1e810590e8649ba3"
+  }
+ },
+ "PAXGUSDT": {
+  "klines": {
+   "PAXGUSDT-1h-2025-03.zip": "ec87dc42fba99d748f624ee5846fcd51e0a10079677d3df742635e265b82a31f",
+   "PAXGUSDT-1h-2025-04.zip": "142a9ffa797e6e1f766988f6942c8335c25e00f5ce741e14dc3765d5edb61ebb"
+  },
+  "markPriceKlines": {
+   "PAXGUSDT-1h-2025-03.zip": "484e09056223416f7a066c22c1130d415474d1be96883e23a3d33ca1e5f1601f",
+   "PAXGUSDT-1h-2025-04.zip": "4f57d10dcc5ad1fb1352cb34ddd7f65f810d7813ae451d221727e716d11e0735"
+  },
+  "fundingRate": {
+   "PAXGUSDT-fundingRate-2025-03.zip": "7261c6e6c57662b31a4d100982daeb744bb94d272a390900ef1f4c6d37f46022",
+   "PAXGUSDT-fundingRate-2025-04.zip": "01b50b4e34ff3975627b57b07dbaabf5b408ca9ce9aebdabff7b68ec4bfc847a"
+  }
+ },
+ "WALUSDT": {
+  "klines": {
+   "WALUSDT-1h-2025-03.zip": "b2c93addcb1969db002c505c242857233b89acd3d34d8ac45232c33031493e56",
+   "WALUSDT-1h-2025-04.zip": "40dacbb38d4ef3ba69597a906da2de032ed164cb70d2ec11d7e941ae1c1ad217"
+  },
+  "markPriceKlines": {
+   "WALUSDT-1h-2025-03.zip": "c30ea8ea20948c07133ccb20e8d2ad23f8fa42f1779b5be8973af495bdcc0954",
+   "WALUSDT-1h-2025-04.zip": "e8e008dbfcb12d1f503540dc20c61cdf1ee35da196436f50a5d092d59b2b73c8"
+  },
+  "fundingRate": {
+   "WALUSDT-fundingRate-2025-03.zip": "19a521133192f694458ac10dea5980b4078b791b00e6499ee9af0f62d498f44a",
+   "WALUSDT-fundingRate-2025-04.zip": "0bf0f8782762a17770fb3f3ad973c5d94fb71f62bf3d93642194c0ab3622b13d"
+  }
+ },
+ "FUNUSDT": {
+  "klines": {
+   "FUNUSDT-1h-2025-03.zip": "c3e006c77dd672c8c0007291db2c46ed51f49598efd7ac4a046464225b480bfa",
+   "FUNUSDT-1h-2025-04.zip": "55c30999510e0b3554f5e6ac658600597d4275931b8e740195ab5b273c044ebd"
+  },
+  "markPriceKlines": {
+   "FUNUSDT-1h-2025-03.zip": "ff67876c1c1e3a676bee26b362bb00cdfe491e168d18579370d10ea64a01f3b8",
+   "FUNUSDT-1h-2025-04.zip": "ec0eb6acef3eaf52ceaee46d958c4a865a7b2ccc9a8153cd6a571a42c2b5ca34"
+  },
+  "fundingRate": {
+   "FUNUSDT-fundingRate-2025-03.zip": "9d2a5d551824f20d82c7b9a7eb69bdf832c10ed209e3ed0af9b901854d79b750",
+   "FUNUSDT-fundingRate-2025-04.zip": "871054a67004636cfc1149f368c312060caaa29a4f9b0a59b3d52ed33c53c293"
+  }
+ },
+ "MLNUSDT": {
+  "klines": {
+   "MLNUSDT-1h-2025-03.zip": "aec73f00a5a944698f0d2cc0e93568f2a6b76a72e1ba5cc8d7467141e0c3101c",
+   "MLNUSDT-1h-2025-04.zip": "317de4bd76215e464c01fb28fc57173249331d519b56e1602aca7af03083f126"
+  },
+  "markPriceKlines": {
+   "MLNUSDT-1h-2025-03.zip": "9f7178ed7c8999bce64f46fe76959a4e05b89221593133e8e8d1d9b7cd0eb4b6",
+   "MLNUSDT-1h-2025-04.zip": "5a09f960be54ce9fea69f0ab3b3f6e212404347feea6659d12e62118cb5a1d75"
+  },
+  "fundingRate": {
+   "MLNUSDT-fundingRate-2025-03.zip": "1658fb3b4d4f1ff4a5641fc13cd0220360129fb3a6bd189300c0710d39dace4f",
+   "MLNUSDT-fundingRate-2025-04.zip": "015d915d6f716cb6b69c654fefa5e950a4fd56ceb67d154ec8b3d4f600ef2aeb"
+  }
+ },
+ "GUNUSDT": {
+  "klines": {
+   "GUNUSDT-1h-2025-03.zip": "9f114f8c0cbcae7ba5ca354d9c5c4ac0524a9345ea7ed65e6d2adf88b0215026",
+   "GUNUSDT-1h-2025-04.zip": "66b482fdddc6cbde0fce60d42f38f0ef67855b24807a78ed022dcaa7d5603a2d"
+  },
+  "markPriceKlines": {
+   "GUNUSDT-1h-2025-03.zip": "9b1ffb8de2da3e9a783461742373abe37d72f94db0b4e66873a8ba1e0c53d8c0",
+   "GUNUSDT-1h-2025-04.zip": "b118c1edb9b49ba08a4f995d3ba648adae855aac8c7deb335e8025dd1213e355"
+  },
+  "fundingRate": {
+   "GUNUSDT-fundingRate-2025-03.zip": "a321a4b54525ffa666a5cb402a9906b6b8dce6fdfc4c171a2f35e8e04bee41bb",
+   "GUNUSDT-fundingRate-2025-04.zip": "e9107938227d690ce350958bfdf78877e200cfc8fd6489c6057a6d1ef04a952f"
+  }
+ },
+ "ATHUSDT": {
+  "klines": {
+   "ATHUSDT-1h-2025-04.zip": "14e71ccdf42c374c0dabe3099c48ac29063fdce1e72ae03888e8542925a34e5a"
+  },
+  "markPriceKlines": {
+   "ATHUSDT-1h-2025-04.zip": "af9fad106ca178ab2fea55350fccdb19be8437a1ece88cdf59761da3f8fb5d7a"
+  },
+  "fundingRate": {
+   "ATHUSDT-fundingRate-2025-04.zip": "ed7d4bca8f7fb01277439efbd446f53bb9d6f75bf9a50cce16bf5abe01cd6d32"
+  }
+ },
+ "BABYUSDT": {
+  "klines": {
+   "BABYUSDT-1h-2025-04.zip": "c6e3588ba2c24f3c771378ddd4a5bdcbd8bda5f382fe986e8de450e861e9ebb1"
+  },
+  "markPriceKlines": {
+   "BABYUSDT-1h-2025-04.zip": "f0dc3ec31764f84733dcad31545b912a310b73ef1e3ca8d20d2c195dd06e8809"
+  },
+  "fundingRate": {
+   "BABYUSDT-fundingRate-2025-04.zip": "a745268330867191acf3c1136df40ad0c4c489c14db47f041803bf41c1f2d30e"
+  }
+ },
+ "FORTHUSDT": {
+  "klines": {
+   "FORTHUSDT-1h-2025-04.zip": "34a6bcdd31524034702ddd825cf860f4178d4807738ba644915f6df61768ce9d"
+  },
+  "markPriceKlines": {
+   "FORTHUSDT-1h-2025-04.zip": "7748eb257cec1e82ce3f0c232fca6143bbfb6e4781edae9ff9cee1c0c4f15c13"
+  },
+  "fundingRate": {
+   "FORTHUSDT-fundingRate-2025-04.zip": "f7a584d1afb3d68958f5a4594b50a9a92d0ecbb4caee9d81ff9cb454a7c0a151"
+  }
+ },
+ "PROMPTUSDT": {
+  "klines": {
+   "PROMPTUSDT-1h-2025-04.zip": "e2dde25a22789820fd2fc6a55b990ab8a7ca4871b305b375e17a908927a06cee"
+  },
+  "markPriceKlines": {
+   "PROMPTUSDT-1h-2025-04.zip": "4f8c978084b2d0cf2880ab009f6bd53c4082b2a60ed30870f711d8beec402b41"
+  },
+  "fundingRate": {
+   "PROMPTUSDT-fundingRate-2025-04.zip": "2fbdd044023feb546058d893256999ec7cdc44e98d1debdc826a7507fc618102"
+  }
+ },
+ "XCNUSDT": {
+  "klines": {
+   "XCNUSDT-1h-2025-04.zip": "fdb537ed8f1c1feb682f0306f467496e3f17930bc2c64cc0a83deaab3b33153d"
+  },
+  "markPriceKlines": {
+   "XCNUSDT-1h-2025-04.zip": "0fbc6c4a24d0f2cd0f7d884bf40702bd393a984f6a9ded742ea1107267c7bec4"
+  },
+  "fundingRate": {
+   "XCNUSDT-fundingRate-2025-04.zip": "b77011658ed33dab0e1fb3837a744ce29f61f9344865f4e35a2bbd05c8b855e8"
+  }
+ },
+ "STOUSDT": {
+  "klines": {
+   "STOUSDT-1h-2025-04.zip": "9d99aab8f3cb8e5414095ffe83e16b8b343deba0feb3e56333e64241fe49af97"
+  },
+  "markPriceKlines": {
+   "STOUSDT-1h-2025-04.zip": "115fe08352be62344427940bd8d4bbed871f4a442b21c05377bd704f7b235dea"
+  },
+  "fundingRate": {
+   "STOUSDT-fundingRate-2025-04.zip": "edb04c9ea4b703ee7c9e52c94eaebba6a9e7f2ec9cb349d1fb15696642c5a4c5"
+  }
+ },
+ "FHEUSDT": {
+  "klines": {
+   "FHEUSDT-1h-2025-04.zip": "672031d55ce672f8aa53411d8574b8f9e224014b308a558cad4f3da5ee360112"
+  },
+  "markPriceKlines": {
+   "FHEUSDT-1h-2025-04.zip": "fd11952ef991345de85bf4e157fed2c7ee47b4ffcb7b2bdd6a6cd1ac6156289c"
+  },
+  "fundingRate": {
+   "FHEUSDT-fundingRate-2025-04.zip": "cf07cfc00483b24c32170d33be21d0b0c9ca18bdd22664a42f21c0dda123da7a"
+  }
+ },
+ "KERNELUSDT": {
+  "klines": {
+   "KERNELUSDT-1h-2025-04.zip": "ce790df8514771d2c942dc984dadb6a927e20eba683ca4fe9420163ae8209ba9"
+  },
+  "markPriceKlines": {
+   "KERNELUSDT-1h-2025-04.zip": "2ae4bb6242292d258b22e365730426d541eff2cf3e422d7de2c5bf978c3c5aa4"
+  },
+  "fundingRate": {
+   "KERNELUSDT-fundingRate-2025-04.zip": "36a82d0af9b80c7e605765e316d78af28023b10dd069f614a7e4b6823ee5af89"
+  }
+ },
+ "WCTUSDT": {
+  "klines": {
+   "WCTUSDT-1h-2025-04.zip": "32ba68195776666b9bb537fc93422c16bc1fd525fd59cf2d5f21b7736d50ae91"
+  },
+  "markPriceKlines": {
+   "WCTUSDT-1h-2025-04.zip": "106a71c42d2c5e20c9e144f4a6043b054ad3fe90d0ef49cb4de39c16f78201bb"
+  },
+  "fundingRate": {
+   "WCTUSDT-fundingRate-2025-04.zip": "3c99da46f325a57d4c91d2a5f142e633a975b90da16111410f158d5a7c24c523"
+  }
+ },
+ "INITUSDT": {
+  "klines": {
+   "INITUSDT-1h-2025-04.zip": "383a6a82f1354d142551d997c7b8989444aa1789956f10d2d765aff2f8373ed7"
+  },
+  "markPriceKlines": {
+   "INITUSDT-1h-2025-04.zip": "069251281a6f2cb1cd6e85ccd677cfd152a0e0f084c8d52772aa4025c0e364ec"
+  },
+  "fundingRate": {
+   "INITUSDT-fundingRate-2025-04.zip": "fccf6318ec64f0c2f0d0ce7b90b46cedc814d8720e944d45fedac32aec05ae48"
+  }
+ },
+ "BANKUSDT": {
+  "klines": {
+   "BANKUSDT-1h-2025-04.zip": "3b9c1c788294aa3ab64b0bad7da4f5b580d8bda91430a45a0e3e098976caaeef"
+  },
+  "markPriceKlines": {
+   "BANKUSDT-1h-2025-04.zip": "1c36cc2cef94626be5b3568ec9bc024be4ab8957b9ba95520dfe8d44dbaed0cf"
+  },
+  "fundingRate": {
+   "BANKUSDT-fundingRate-2025-04.zip": "9265d3522d00e11526964a268aa42fed56fbe8bc968db60af2c81eb648446e66"
+  }
+ },
+ "EPTUSDT": {
+  "klines": {
+   "EPTUSDT-1h-2025-04.zip": "0d38f6de9fe19391668df12a13389e3e1440dc2779f53a7a368c53a6cbc9f8aa"
+  },
+  "markPriceKlines": {
+   "EPTUSDT-1h-2025-04.zip": "81834b7cd13e09bec8b68dd41c907abb6c932be04f6ff57fd91df61fa4311372"
+  },
+  "fundingRate": {
+   "EPTUSDT-fundingRate-2025-04.zip": "dd385a50425eb393839a7e85f60d20387ea545f144a14cb6a8af96e04e77701a"
+  }
+ },
+ "DEEPUSDT": {
+  "klines": {
+   "DEEPUSDT-1h-2025-04.zip": "aa306f10fc396ef3303da87f6f17c2e407acbc072eae9ccc46b3958fd2f79727"
+  },
+  "markPriceKlines": {
+   "DEEPUSDT-1h-2025-04.zip": "ba1f763789c3f9e5bca6e7db6364dcd5e22eb22ff4b292e01d8f1583407555c6"
+  },
+  "fundingRate": {
+   "DEEPUSDT-fundingRate-2025-04.zip": "c19e3638848685aa745e769b856f730a0eed9691c2f6f9ac7afdb3632ab0d05a"
+  }
+ },
+ "HYPERUSDT": {
+  "klines": {
+   "HYPERUSDT-1h-2025-04.zip": "df389ba2852d25e28a46b0126a5c577098a2e4c2367e72b08d489453cb3a8033"
+  },
+  "markPriceKlines": {
+   "HYPERUSDT-1h-2025-04.zip": "5539021e86eaf4ca47fa74ff63c294ddbdab706b97078c67139e1f61f9c28456"
+  },
+  "fundingRate": {
+   "HYPERUSDT-fundingRate-2025-04.zip": "36329836decbcf73886b44b8210eabcd729f1aa6e696181250a2d0df6ce3172b"
+  }
+ },
+ "MEMEFIUSDT": {
+  "klines": {
+   "MEMEFIUSDT-1h-2025-04.zip": "0cbe1a17a4a28d1c0e2f174600ffb798ff76dfe5319142e92211b45eab2aa790",
+   "MEMEFIUSDT-1h-2025-05.zip": "ca434ee987addd654d68d09ba22418a7af27ba8a1006f2d14bad0ddb68c34538"
+  },
+  "markPriceKlines": {
+   "MEMEFIUSDT-1h-2025-04.zip": "1b5095b595e6a69606feec756e1865ba7b043ce629c7c3884a98e7006db37e1a",
+   "MEMEFIUSDT-1h-2025-05.zip": "fc328fba5238721ce5ed5e07d4b4b28a8412f5f9b236be864a940c2164ff36ed"
+  },
+  "fundingRate": {
+   "MEMEFIUSDT-fundingRate-2025-04.zip": "79e467a9376828d58e4189821d164da0a110e96852d97897a030d811008ec1b5",
+   "MEMEFIUSDT-fundingRate-2025-05.zip": "5716b7011c4ed343eb8e9b900dbf6a12f62e1ec2f622e766a2774aeaf84780cc"
+  }
+ },
+ "FISUSDT": {
+  "klines": {
+   "FISUSDT-1h-2025-04.zip": "284a33fa76ff610e56f1c8c1d85dd880c6afb9027ea732defa1f171179b6e783",
+   "FISUSDT-1h-2025-05.zip": "72af559b69e34cffc798307b95a43c2903f42ae63b353f5ff3a4fccc76271b97"
+  },
+  "markPriceKlines": {
+   "FISUSDT-1h-2025-04.zip": "6d9a93db00c83c81b9bb289dc6a803d9953318bfbc12d307d941583afb18355d",
+   "FISUSDT-1h-2025-05.zip": "a32322fa22d2827df98ec9483c575b7d026923bb2a11b3587f7527003d662898"
+  },
+  "fundingRate": {
+   "FISUSDT-fundingRate-2025-04.zip": "fe5fc141eeef872dfc39b7f133fe95b9f2e75c99ff39cd619e70eaa44ae4bd90",
+   "FISUSDT-fundingRate-2025-05.zip": "604b75e0eccb8215182855e59937f05018df8f846d87b4ba8ae12629dbe7d388"
+  }
+ },
+ "JSTUSDT": {
+  "klines": {
+   "JSTUSDT-1h-2025-04.zip": "02bccdf7d4ee19ea4888fc68cd64297b709ab24bd1f674fde728c6727a7946f8",
+   "JSTUSDT-1h-2025-05.zip": "6ea7baf54d5b3a5d632fe7d0258cf005fdb4d612ff33cfc4f87235c6be94474c"
+  },
+  "markPriceKlines": {
+   "JSTUSDT-1h-2025-04.zip": "541f356d6b144aab8b204cd84c8576eb028b05086c1c0387a2d4863f7f4b79d0",
+   "JSTUSDT-1h-2025-05.zip": "8da28899ba3e13ab753d55d7884015a85c435ded27ae70f1c8db543d9eb66d6d"
+  },
+  "fundingRate": {
+   "JSTUSDT-fundingRate-2025-04.zip": "7484ca1f1fa3e56f349e0240cd7b72f0c1daf00b177ca5d2dd67732029d85f25",
+   "JSTUSDT-fundingRate-2025-05.zip": "915d73b5cd4cc0146e72c842b83095032144da63cbf2df8f72042ca3e9a12a55"
+  }
+ },
+ "SIGNUSDT": {
+  "klines": {
+   "SIGNUSDT-1h-2025-04.zip": "ce18d07b80a6bc9e8b7a8d016993970159f5e72685061f9125bd36caf3a5983a",
+   "SIGNUSDT-1h-2025-05.zip": "c87880dfd2528ba2de674e12b527f97a789825a73b05593d984e56e4080b5303"
+  },
+  "markPriceKlines": {
+   "SIGNUSDT-1h-2025-04.zip": "e5b081314d17d3f733f2b5b875bd1c90792225ddeb0d0d28a5a88f1ca7e8bbdd",
+   "SIGNUSDT-1h-2025-05.zip": "8e557162f1c9115de562471dc98c8790fae9595093c4024f7b6f0d485c8d6752"
+  },
+  "fundingRate": {
+   "SIGNUSDT-fundingRate-2025-04.zip": "643e8ad4f7e9667f2c43e2174fb2ccb14c5206552b06815346f9a19a2779231b",
+   "SIGNUSDT-fundingRate-2025-05.zip": "ae670b76d8bdadac0dffd90e4d64c11268c43481df7db81c80549433d0420f99"
+  }
+ },
+ "PUNDIXUSDT": {
+  "klines": {
+   "PUNDIXUSDT-1h-2025-04.zip": "7bba332e4d443f3ccf057317db2fe03b41e866dcff9a0daf5841317c53792c95",
+   "PUNDIXUSDT-1h-2025-05.zip": "5256aa2aa6ebad4d9afe0ec0a3c2e8cad91cf50d0dbde4bedac1447e055499ea"
+  },
+  "markPriceKlines": {
+   "PUNDIXUSDT-1h-2025-04.zip": "0faed167bc2b00e530bb055ab08d71a69312052982e0a480fa5e2f362ea78c54",
+   "PUNDIXUSDT-1h-2025-05.zip": "ac435138a2ac8302a025563c06e48ba0925a77b0c90f95a1a5babc36913c7d1e"
+  },
+  "fundingRate": {
+   "PUNDIXUSDT-fundingRate-2025-04.zip": "1b6fdb2fae0e44131597278d828a85c5551285fadd7bf3b3b790159b8c9284ed",
+   "PUNDIXUSDT-fundingRate-2025-05.zip": "166280c6bf8a959864e9da312da1b60a4001f05122820bfd0edb16ba3816333c"
+  }
+ },
+ "CTKUSDT": {
+  "klines": {
+   "CTKUSDT-1h-2025-04.zip": "1fe1c295babc4481dd5c5e9145b68e2bacafe3c6e262528854f8de903ac14b25",
+   "CTKUSDT-1h-2025-05.zip": "72b8d0bbd48daf6d1d454576ba97fd35186db352bcff2b281fc3f5e173e66f7e"
+  },
+  "markPriceKlines": {
+   "CTKUSDT-1h-2025-04.zip": "c50358c17fcbf9d5f9df837db6b740af157d6150f0a0b72cfd04678310717d41",
+   "CTKUSDT-1h-2025-05.zip": "f019790b4bb32ce40f6050040b5547a5a5043083d2b3603cf2ce7c3ee62792ca"
+  },
+  "fundingRate": {
+   "CTKUSDT-fundingRate-2025-04.zip": "fae3e7fa5a634dcdcd54d90dc96e5fc74edb0c35fa1f7809754f010a44823734",
+   "CTKUSDT-fundingRate-2025-05.zip": "2ce1cdc7721bbb273b26893f9c8fbf8cf6ea21620ab3f1205faaf0105cb4c14d"
+  }
+ },
+ "AIOTUSDT": {
+  "klines": {
+   "AIOTUSDT-1h-2025-04.zip": "c454ee0e510a533f0f51120b72ea3a76b3a69cad2e2ef7fd16b05cd1db833d01",
+   "AIOTUSDT-1h-2025-05.zip": "f5925b1d305ff63d95e7742b646a7f78cb3647e3bd373f31ff3c56321c25390e"
+  },
+  "markPriceKlines": {
+   "AIOTUSDT-1h-2025-04.zip": "aaf7cd62d12554ee2be5f995472c76fd8e9214eeb8f649d47abaca7061bc8515",
+   "AIOTUSDT-1h-2025-05.zip": "bbf57a49484cc5df00888a55abe8c64f409ab2f8f8050f2112e2a9e13f00bc6a"
+  },
+  "fundingRate": {
+   "AIOTUSDT-fundingRate-2025-04.zip": "d86f8e37fd0902618e5987750feb3af6f0fdd7e5c8adf4517ad604e6ae10380a",
+   "AIOTUSDT-fundingRate-2025-05.zip": "d0012251908ab0aa6392537e6566d5c25b7b5acb224346cc6a90c59542c42122"
+  }
+ },
+ "DOLOUSDT": {
+  "klines": {
+   "DOLOUSDT-1h-2025-05.zip": "73084626d6c045c3188d1de29e7b4213a73a7dfbc6f142cfde93fdb379b3a752"
+  },
+  "markPriceKlines": {
+   "DOLOUSDT-1h-2025-05.zip": "6f86c36d9c7912b8d814f4f17fa769a490045598f3ab02b86d18d953fcf2c87b"
+  },
+  "fundingRate": {
+   "DOLOUSDT-fundingRate-2025-05.zip": "7c95cd9f6985a585a117ead5ba4b03ae709de8e2aebc9b7fd41450d1cb2ab1f4"
+  }
+ },
+ "HAEDALUSDT": {
+  "klines": {
+   "HAEDALUSDT-1h-2025-05.zip": "d19f0dd08683cd465684f2f8b960442910181151f06f198c78f5302116b6a348"
+  },
+  "markPriceKlines": {
+   "HAEDALUSDT-1h-2025-05.zip": "871f2fc42cbe771fa3bf35d808ba747ace6f6a92cef88bba4aff18c57e08b0d8"
+  },
+  "fundingRate": {
+   "HAEDALUSDT-fundingRate-2025-05.zip": "7f43c730f6c098d62dae7d7f4abe882bb1fc90206d565e4c0150754feb6d7155"
+  }
+ },
+ "SXTUSDT": {
+  "klines": {
+   "SXTUSDT-1h-2025-05.zip": "492aea1bdeb05e95504201a7f51ebfac9f84bcb6e78ddf2e2b6dff99d05538a9"
+  },
+  "markPriceKlines": {
+   "SXTUSDT-1h-2025-05.zip": "553626eb2e5ff1db093a3e54b38ade523bd7ad85e52a1797421fdd8f817d45ca"
+  },
+  "fundingRate": {
+   "SXTUSDT-fundingRate-2025-05.zip": "da0c6c326d2e4af37b853b31e5b07abe2bd86becc57850227a220ea884dbe530"
+  }
+ },
+ "ASRUSDT": {
+  "klines": {
+   "ASRUSDT-1h-2025-05.zip": "ec272fdc38c0ad1e64cace7f6d00d1fe7cb73294264cde0e834ed151db29b368"
+  },
+  "markPriceKlines": {
+   "ASRUSDT-1h-2025-05.zip": "ec70913958723b58950f3baca43f78a0f01db4a09cd3c0f2f5731b8f88c11fdc"
+  },
+  "fundingRate": {
+   "ASRUSDT-fundingRate-2025-05.zip": "f934977465370e6d87c82ad7121ac1a3dc0ed07c394facc4d494e5b43a4c8c67"
+  }
+ },
+ "ALPINEUSDT": {
+  "klines": {
+   "ALPINEUSDT-1h-2025-05.zip": "927e8019b6c09fa9e466dee5aef8875e37971fc93441946e93132a16dbdd0c44"
+  },
+  "markPriceKlines": {
+   "ALPINEUSDT-1h-2025-05.zip": "98dbfb7dc0167bb16b21e14dc720ed631b7bbc98849b63c300194db072ba2fa2"
+  },
+  "fundingRate": {
+   "ALPINEUSDT-fundingRate-2025-05.zip": "b7f6d0bf355b51eedae38f147d4c0c891a0b756b4bbd79fef4149f4385ad4fa5"
+  }
+ },
+ "B2USDT": {
+  "klines": {
+   "B2USDT-1h-2025-05.zip": "a56387db25dc21501022fbb952be168004a7845683e095758a41419e47b2c43f"
+  },
+  "markPriceKlines": {
+   "B2USDT-1h-2025-05.zip": "e1546556cc28cf45dd5ac7950c10592fd40ade64ae47f208aeb0e80fe94a2d1d"
+  },
+  "fundingRate": {
+   "B2USDT-fundingRate-2025-05.zip": "37968242789d62d0818d4d11cd74e56925ba58c4be2454a10edc905db07db851"
+  }
+ },
+ "MILKUSDT": {
+  "klines": {
+   "MILKUSDT-1h-2025-05.zip": "a69a862033169eaf2319b5827ea06f6bf3e4b7071fe8a3a77b7990c4ef36c4a4"
+  },
+  "markPriceKlines": {
+   "MILKUSDT-1h-2025-05.zip": "c807830bc86fd4da4f8b90530e8271887c06283d55db0d50382ce1e9b90268af"
+  },
+  "fundingRate": {
+   "MILKUSDT-fundingRate-2025-05.zip": "b5ca03a0d2744697e353bfabc16d7c07e77aef305859fe05b58da98a97196301"
+  }
+ },
+ "SYRUPUSDT": {
+  "klines": {
+   "SYRUPUSDT-1h-2025-05.zip": "16044e3ff5ad804b5158759af5f374f554cad4864a53e9129427407d97c19608"
+  },
+  "markPriceKlines": {
+   "SYRUPUSDT-1h-2025-05.zip": "493285d197c0802260b77d491b58d145962495a1f182557897a8cc4e13691ba3"
+  },
+  "fundingRate": {
+   "SYRUPUSDT-fundingRate-2025-05.zip": "111988439df6577f55f35934290fe922ad5919df9739ee1e10c49a7b2536b785"
+  }
+ },
+ "OBOLUSDT": {
+  "klines": {
+   "OBOLUSDT-1h-2025-05.zip": "17951559d2e5022ace253ec5469e684aa2ac515fc378f911c3036d2764e67ec9"
+  },
+  "markPriceKlines": {
+   "OBOLUSDT-1h-2025-05.zip": "0dd5627c48832afac58ace74840edb18a39c4ed78708b9281e5b66557e6c0160"
+  },
+  "fundingRate": {
+   "OBOLUSDT-fundingRate-2025-05.zip": "479ad999542cc03eac62adfa61a65a534770c4e0404ce282620885d08f495186"
+  }
+ },
+ "DOODUSDT": {
+  "klines": {
+   "DOODUSDT-1h-2025-05.zip": "8e062adea880ffcd46faa4ff3e2734cdf7310d667008401938ef858510ba373b"
+  },
+  "markPriceKlines": {
+   "DOODUSDT-1h-2025-05.zip": "146d81f6bf51e09f26eee68fdd7038426c479ab7f8f2d051079da7e32f91c543"
+  },
+  "fundingRate": {
+   "DOODUSDT-fundingRate-2025-05.zip": "fb3a04dbb2a8aebacafb6f5c6c03dd8bd9ceb79c66447fda71289dc83abe1297"
+  }
+ },
+ "OGUSDT": {
+  "klines": {
+   "OGUSDT-1h-2025-05.zip": "7ed3b8bd79d82d1e4ee1d939cb591a4aa263313e7dc5438ed3c2eabd09c1c0a6"
+  },
+  "markPriceKlines": {
+   "OGUSDT-1h-2025-05.zip": "c1ad8b63717ea33f70332ba91536055c91b12c466c0d8953fdce2512e9b49611"
+  },
+  "fundingRate": {
+   "OGUSDT-fundingRate-2025-05.zip": "131af65ea92fa377ba226e463fb919e4e7cc7077456777469fa455e13504a11f"
+  }
+ },
+ "ZKJUSDT": {
+  "klines": {
+   "ZKJUSDT-1h-2025-05.zip": "01a56c51015fe61f15920a228d4bd9e0bc7f78b597d500e4fdb74dce5a24ccc1"
+  },
+  "markPriceKlines": {
+   "ZKJUSDT-1h-2025-05.zip": "b216c955f17775b72bb37fdb349fad7f8ce6c1fe2d06af8549403c6be3ef6c36"
+  },
+  "fundingRate": {
+   "ZKJUSDT-fundingRate-2025-05.zip": "45b79bf67e08fddb602eaee32e010b722c6d20d9cdd17b3618cd6b188859f893"
+  }
+ },
+ "SKYAIUSDT": {
+  "klines": {
+   "SKYAIUSDT-1h-2025-05.zip": "4ff71de17b855cbfaa24769dd5aafcb7647959aa5d6172381655d68b76048a4f"
+  },
+  "markPriceKlines": {
+   "SKYAIUSDT-1h-2025-05.zip": "75799bb57fabb13b868329ab328f972a3f098bc23cef55da5498af0f627e4d29"
+  },
+  "fundingRate": {
+   "SKYAIUSDT-fundingRate-2025-05.zip": "d732bd07791a02d01873283e275eed3fc6fc42a93d585294aba0b34ed680f6aa"
+  }
+ },
+ "NXPCUSDT": {
+  "klines": {
+   "NXPCUSDT-1h-2025-05.zip": "fec9ce0afa94c9a33848ff36f126d859f4a4dd9166dd94ded0858fe2c7154dc8"
+  },
+  "markPriceKlines": {
+   "NXPCUSDT-1h-2025-05.zip": "897f2d209096dc154da8df0f61674bd6688cbb99fb8104e8929a3fb3adf746c6"
+  },
+  "fundingRate": {
+   "NXPCUSDT-fundingRate-2025-05.zip": "b41e3636b2d9275e635aa85d0519bafe1c01472334d06a75d4cad4a6e31a2fe6"
+  }
+ },
+ "CVCUSDT": {
+  "klines": {
+   "CVCUSDT-1h-2025-05.zip": "236cf0cecf8c927f3f5d07e7fc0c5171a09b60377641b1c7a8df3609674bd454"
+  },
+  "markPriceKlines": {
+   "CVCUSDT-1h-2025-05.zip": "0c1948bf43235163f3d56cdf3b70a687a265d52b60010e05ebff82d5635eb1a5"
+  },
+  "fundingRate": {
+   "CVCUSDT-fundingRate-2025-05.zip": "800aa8cfe535c70ea38af3227c9b910049f9264ca2cd2c7b2d183a2f45837d82"
+  }
+ },
+ "AGTUSDT": {
+  "klines": {
+   "AGTUSDT-1h-2025-05.zip": "1e77fc5747554a05f83dd1d31ff7c240b4a10050b99366ee31d03d1de6b8fd2c"
+  },
+  "markPriceKlines": {
+   "AGTUSDT-1h-2025-05.zip": "a8a86d9b1e7e3170b1c886ddef6c77d28bf3c94e11057461f672006a0d0dfd2e"
+  },
+  "fundingRate": {
+   "AGTUSDT-fundingRate-2025-05.zip": "25ffc94a5c248ecf28720558a01b3464129f7e9780c53343f45f363e7d38f17a"
+  }
+ },
+ "AWEUSDT": {
+  "klines": {
+   "AWEUSDT-1h-2025-05.zip": "d9d398b1405fb8163b83ea812f23ccd0377e72f5df3dbc3109e26e0913aa9a12"
+  },
+  "markPriceKlines": {
+   "AWEUSDT-1h-2025-05.zip": "56b269cfe3abc014e34038954016b10af03b9edaf156335974a02beacd856b49"
+  },
+  "fundingRate": {
+   "AWEUSDT-fundingRate-2025-05.zip": "d222f9429326894ff269aad8a9b67d1c8b2ccf985abb57effa1ded4c303edfdf"
+  }
+ },
+ "BUSDT": {
+  "klines": {
+   "BUSDT-1h-2025-05.zip": "760373901b31b30851c503503072832f90bbaf2f6e130d0509fc1c77a55184bf"
+  },
+  "markPriceKlines": {
+   "BUSDT-1h-2025-05.zip": "cc702bd012f907758d0f438e858bddbf7481a7817c8350a054bbd9a2f0b2174a"
+  },
+  "fundingRate": {
+   "BUSDT-fundingRate-2025-05.zip": "3f509635b6eab1cd75ae2801e2cc56f41ae907fa437f5716419198dc0ec78a1d"
+  }
+ },
+ "SOONUSDT": {
+  "klines": {
+   "SOONUSDT-1h-2025-05.zip": "f35e5087322b197018346c6a5e09d9239d80620e518657968a7e67df42f632d3"
+  },
+  "markPriceKlines": {
+   "SOONUSDT-1h-2025-05.zip": "b6a9c654b82dbe13296f4428ffcbde21742ad7f337ae407d7650b16f7101f985"
+  },
+  "fundingRate": {
+   "SOONUSDT-fundingRate-2025-05.zip": "526409f1c5921972457b2e39a13bc56ed82badc0045c223f95099369c4392325"
+  }
+ },
+ "HUMAUSDT": {
+  "klines": {
+   "HUMAUSDT-1h-2025-05.zip": "92f123d01169f354fe577ba7d1c4fdf90ab75c8e6dd5e328813afba7856375b4",
+   "HUMAUSDT-1h-2025-06.zip": "88f085ebc8cdb645520fca2d845cdaa6b3ca6b47e1e4d8e3cad0996d059dfb33"
+  },
+  "markPriceKlines": {
+   "HUMAUSDT-1h-2025-05.zip": "edb4cb8ed0668c480c551b72ac2bca2d7faf8b8de50d7822b909f4861d654abd",
+   "HUMAUSDT-1h-2025-06.zip": "e943fad3444bb2226fbd6ba84d499601240b6fbbe92869d57b96601287e4fd4f"
+  },
+  "fundingRate": {
+   "HUMAUSDT-fundingRate-2025-05.zip": "80ec7c778411778ad777a060b8d69a6790c6d5a3724e42c94bdbf343f5638f50",
+   "HUMAUSDT-fundingRate-2025-06.zip": "d1af35190affbe98858e553ea614738047b9892e84a10b334904249b93937b8a"
+  }
+ },
+ "AUSDT": {
+  "klines": {
+   "AUSDT-1h-2025-05.zip": "d790114ca701cb17df0eff3b7fc2e9208d89d48c6848790560e0dc9b420444f7",
+   "AUSDT-1h-2025-06.zip": "cce8a579eddae9e9e44891d0b7dd82699c6d13e714f4f12fa93c2e63c1e0c6da"
+  },
+  "markPriceKlines": {
+   "AUSDT-1h-2025-05.zip": "57d4a953bf243e58d157b9571251a9b12b95b961dbf7da5ae208d7b05b9b6c87",
+   "AUSDT-1h-2025-06.zip": "f3ccc18bc4a64dc211d39d84291284bf2eb6cf447753c37944428dbae26ada4a"
+  },
+  "fundingRate": {
+   "AUSDT-fundingRate-2025-05.zip": "e56b091e2011f5d0378e7a4f23f6e9359883a69110598b305a8046077fdc6b01",
+   "AUSDT-fundingRate-2025-06.zip": "82520b5ed674c24837b2022fc869fbe15807bf8f019bb5f0633d0061e4765f5f"
+  }
+ },
+ "SOPHUSDT": {
+  "klines": {
+   "SOPHUSDT-1h-2025-05.zip": "56630388dc4204bb6d0ef6b08e9d0a829a1584552962b9815ac792289f85fee8",
+   "SOPHUSDT-1h-2025-06.zip": "25bd2deff68c0fd3936bf23fe2231788bb262e35618007692a33bb6ffe2e0b7d"
+  },
+  "markPriceKlines": {
+   "SOPHUSDT-1h-2025-05.zip": "4d329419257bf51c6476fb3dc4c64823bbb321ae9b110992dc87c65d03bfbbbc",
+   "SOPHUSDT-1h-2025-06.zip": "fff4fbc64d315fc26ba49c0959c2b6279688c08924f58f6fa735ac28797f3a79"
+  },
+  "fundingRate": {
+   "SOPHUSDT-fundingRate-2025-05.zip": "d3b35553ad0ebb7c94272666c13b66adacb0eeee031a553bd69d83c7581a39ee",
+   "SOPHUSDT-fundingRate-2025-06.zip": "4736488fb6a7d46aed652785af937440d25a67cfd7f97b8d65303d01b4a22da3"
+  }
+ },
+ "MERLUSDT": {
+  "klines": {
+   "MERLUSDT-1h-2025-05.zip": "fbdfa327a38b02357115a6c140d0391de3cd085d6a79cc686e0b923d5a2e9d99",
+   "MERLUSDT-1h-2025-06.zip": "994812b99296095f3edbe11e4dd9bcfe18448be2c54b4c5898d9a6fe4ca7eb70"
+  },
+  "markPriceKlines": {
+   "MERLUSDT-1h-2025-05.zip": "dfc98124526850c55e99e26de28f5f08be115316f905cae49801823036a95d00",
+   "MERLUSDT-1h-2025-06.zip": "2872f11a38a8c12d892e87c3f34c871053f8ecb388b368f2c23e73267d92bde5"
+  },
+  "fundingRate": {
+   "MERLUSDT-fundingRate-2025-05.zip": "987002079851e00a0f44b85045dbcb5f055b424424b07f71a553a44b505c74ad",
+   "MERLUSDT-fundingRate-2025-06.zip": "d701ea797e851596fd78e398711aa9236cb22b4d44e5b78edc0bbdd31fbaf1c9"
+  }
+ },
+ "HYPEUSDT": {
+  "klines": {
+   "HYPEUSDT-1h-2025-05.zip": "69d010e01af960c23568a8dfb1c4bca203134326b193d240ede52dc5c80c51fb",
+   "HYPEUSDT-1h-2025-06.zip": "918e1d416503ada74e6b05f157cec19e6ea709fe4c79dc98a0e3d90f67ddf2c1"
+  },
+  "markPriceKlines": {
+   "HYPEUSDT-1h-2025-05.zip": "6931fea0f000e4d006c3a0613b99876323773c565d7713e61d145c37ab78844b",
+   "HYPEUSDT-1h-2025-06.zip": "e6e7d105ea45e3228013412cc9ec8981441127bf4bc2cbd17935f94ad7b76956"
+  },
+  "fundingRate": {
+   "HYPEUSDT-fundingRate-2025-05.zip": "aa0ed4470dc5e3894832ab74e09931c8522c2ca9352d40a14ac24ac8fc594718",
+   "HYPEUSDT-fundingRate-2025-06.zip": "8ecac64a388b223abee0b89e6994edbe0fa54161df8acf6c916c7ad6eccc01dc"
+  }
+ },
+ "PUFFERUSDT": {
+  "klines": {
+   "PUFFERUSDT-1h-2025-06.zip": "b399f3deceac98669ead6bcccfc194538febb337d5f3151652005bf6566447da"
+  },
+  "markPriceKlines": {
+   "PUFFERUSDT-1h-2025-06.zip": "6ee8e054c6cb6d12214f6f3374e4ea981342402157d9dfaaa665063e0c7c878a"
+  },
+  "fundingRate": {
+   "PUFFERUSDT-fundingRate-2025-06.zip": "9c195bc96fae0238663b590b55ec99634a8075d19f52dd9a32c598206ec5f0d2"
+  }
+ },
+ "PORT3USDT": {
+  "klines": {
+   "PORT3USDT-1h-2025-06.zip": "5f2b3d875563cf8e53abdba6272d14fcee7e075c29b3a386800864a1d107816b"
+  },
+  "markPriceKlines": {
+   "PORT3USDT-1h-2025-06.zip": "932b918f7dd95711fd85acc229845d5bde54e6dd4be0b3098a6ecdeddb92007a"
+  },
+  "fundingRate": {
+   "PORT3USDT-fundingRate-2025-06.zip": "d905f4065bebbd81cb64a747987bc1a0eadbdd96322661fd3a5e354e3df92341"
+  }
+ },
+ "1000000BOBUSDT": {
+  "klines": {
+   "1000000BOBUSDT-1h-2025-06.zip": "62cfe8233e16bb27927de9a5a628e43b2646ae5be408068ab3de4bb19320e085"
+  },
+  "markPriceKlines": {
+   "1000000BOBUSDT-1h-2025-06.zip": "52bf0c7a0f16f575ad135916ddb16dbc126509ee0e6da7b31d8c1f78d27d7a73"
+  },
+  "fundingRate": {
+   "1000000BOBUSDT-fundingRate-2025-06.zip": "f93cbe5639b566ceccd35a3231e0cf84f5945c3d5f38bad488133316489bb58e"
+  }
+ },
+ "LAUSDT": {
+  "klines": {
+   "LAUSDT-1h-2025-06.zip": "cf98acad94e1562d129affb2c4da23e3c3bd3e6de5c65006842fe2a2ee641404"
+  },
+  "markPriceKlines": {
+   "LAUSDT-1h-2025-06.zip": "59059446f7338db119704f873fe78b504d172ec1d0c181e4b3dd0f3bfcdf490c"
+  },
+  "fundingRate": {
+   "LAUSDT-fundingRate-2025-06.zip": "21f0d8611ba3a849041c0579b2d2f36430bdd2c5f654eb041a415c3fd8179493"
+  }
+ },
+ "SKATEUSDT": {
+  "klines": {
+   "SKATEUSDT-1h-2025-06.zip": "69112109d9db68007d740f5960f4036e15519d9afb552b04537fc0b67788dfb2"
+  },
+  "markPriceKlines": {
+   "SKATEUSDT-1h-2025-06.zip": "29a80fc87484eebced242ecc2eb3403dd3304f4172513d24d72fa43d845ad46e"
+  },
+  "fundingRate": {
+   "SKATEUSDT-fundingRate-2025-06.zip": "f6b5a9ddb89fef412e8e66212d987c5ff22c514a9bf8cf6e7f0ab523db462ba1"
+  }
+ },
+ "HOMEUSDT": {
+  "klines": {
+   "HOMEUSDT-1h-2025-06.zip": "c857710ec2620b601cb0add1fafece98d69d1cfd8e9a284be8c440bec21d150a"
+  },
+  "markPriceKlines": {
+   "HOMEUSDT-1h-2025-06.zip": "4abfe3553c9ba49f3dac83c58a5a7a54a05b8c193c963d11c0b1a20cb077b95a"
+  },
+  "fundingRate": {
+   "HOMEUSDT-fundingRate-2025-06.zip": "1f19338aa8620ff0f2862090de839aaf747160f7f715e6187fa842f5c9e9ca64"
+  }
+ },
+ "RESOLVUSDT": {
+  "klines": {
+   "RESOLVUSDT-1h-2025-06.zip": "fdd8258139028c506fb0fc5d0c0e986260daebf15076fb560891e5c20f4804bd"
+  },
+  "markPriceKlines": {
+   "RESOLVUSDT-1h-2025-06.zip": "362d74dd1600cf540b5264b200c1986f6068d39e5cda99397633f9b8194b404c"
+  },
+  "fundingRate": {
+   "RESOLVUSDT-fundingRate-2025-06.zip": "cfb065220c03eac72accb7e89d53431a2895b5ba2a03a71257719f6ea16b0c2e"
+  }
+ },
+ "TAIKOUSDT": {
+  "klines": {
+   "TAIKOUSDT-1h-2025-06.zip": "f6848fa15911e791d07477b1538e8ef8d38073be674395668a940b8005cc9067"
+  },
+  "markPriceKlines": {
+   "TAIKOUSDT-1h-2025-06.zip": "17ff5c4d9b877c32559ed7f6d76b0bb00cc8942fdf7fcd279e96e08486302e83"
+  },
+  "fundingRate": {
+   "TAIKOUSDT-fundingRate-2025-06.zip": "3e742b68d4ac213bf05abcbe70cd11127daee75761004dc5f45733ac5f5c9d76"
+  }
+ },
+ "SQDUSDT": {
+  "klines": {
+   "SQDUSDT-1h-2025-06.zip": "929d9d1007904ce7a6f44dec32d39045f6b0f1e06f78316fd178934b3d04c870"
+  },
+  "markPriceKlines": {
+   "SQDUSDT-1h-2025-06.zip": "9c8e717c390ca6cce80d7c70b92a2979ee6cfd965fd15293b99eebeacacfb495"
+  },
+  "fundingRate": {
+   "SQDUSDT-fundingRate-2025-06.zip": "4f7b11e83b6e3b315f4c8dd98ba9987a6abdf2390a5ab66d955646d4842dbcba"
+  }
+ },
+ "PUMPBTCUSDT": {
+  "klines": {
+   "PUMPBTCUSDT-1h-2025-06.zip": "753881b0d58f76d7c4cdb1f2b83405eebb75ac14b9e1921ffdf934da19bcfe16"
+  },
+  "markPriceKlines": {
+   "PUMPBTCUSDT-1h-2025-06.zip": "0b1d07503de2d782127f6a9c203f5e3a16ac591fec4594b94cac9392c3bcad9b"
+  },
+  "fundingRate": {
+   "PUMPBTCUSDT-fundingRate-2025-06.zip": "e904b4d5623d13a6e4c5023b2f99bd0abc44ff7c02b21c271536a19981c6842c"
+  }
+ },
+ "SPKUSDT": {
+  "klines": {
+   "SPKUSDT-1h-2025-06.zip": "81c3dbb61106e6e73303a93e1d453dd4ce3ffbc192e3a4f674e6e6d977264e1c"
+  },
+  "markPriceKlines": {
+   "SPKUSDT-1h-2025-06.zip": "3b80cfbf8737c398f2f628e569ffeff26d3fe3b0aaa10d8762d846be2f71bcf1"
+  },
+  "fundingRate": {
+   "SPKUSDT-fundingRate-2025-06.zip": "4516e8c4ea17243aa2239246eeb219f32f2e03064abb08f36bde172f59496cfe"
+  }
+ },
+ "MYXUSDT": {
+  "klines": {
+   "MYXUSDT-1h-2025-06.zip": "778326264cb6973672dcd1b6bfbc3dcac999ddbf537f1180159b6934e82e5d1b"
+  },
+  "markPriceKlines": {
+   "MYXUSDT-1h-2025-06.zip": "b504bb7e65d2a641f148838aa9974dd1ce3c25f6f6161d6a6011e838598528e6"
+  },
+  "fundingRate": {
+   "MYXUSDT-fundingRate-2025-06.zip": "d640fb577fc193fae0307b6180a4e026cb58249b829befb91860d80d59a855a9"
+  }
+ },
+ "FUSDT": {
+  "klines": {
+   "FUSDT-1h-2025-06.zip": "ad54006aabd6da594638ce331f82f64a2bf2d497eb8de3a13fa17630f95a735e"
+  },
+  "markPriceKlines": {
+   "FUSDT-1h-2025-06.zip": "4a546fe875d80a6f9f72e63aa9f447c47d91f882a1dbc3b6116c3386449a5193"
+  },
+  "fundingRate": {
+   "FUSDT-fundingRate-2025-06.zip": "63b2c3d9048fb5bddad182a146771e598149076f312518335372dbfeed7c5b83"
+  }
+ },
+ "NEWTUSDT": {
+  "klines": {
+   "NEWTUSDT-1h-2025-06.zip": "dba75c86a067b65791d4ad85c26356cebc7e0e6726231e800f42f97135cc0545"
+  },
+  "markPriceKlines": {
+   "NEWTUSDT-1h-2025-06.zip": "6d918117b076cabd763f1f05c9834b87226ed6345a78f8c8e3ea4acd2cb49553"
+  },
+  "fundingRate": {
+   "NEWTUSDT-fundingRate-2025-06.zip": "57fdbc797a16a65aef55d914ac5362620c5c7db0d1d6883114fc691f8f797d8b"
+  }
+ },
+ "DMCUSDT": {
+  "klines": {
+   "DMCUSDT-1h-2025-06.zip": "c1c08be336d0a3317b910d2716b42fb02d74578c117198ed0ca208148c6122a7",
+   "DMCUSDT-1h-2025-07.zip": "db99393255044611a85a72f3ef4f18135b15e541f49a081b5e28351946157a39"
+  },
+  "markPriceKlines": {
+   "DMCUSDT-1h-2025-06.zip": "dcc9023bc770d7891ee43265eb6c26f44e5bb3a3cc5ac623a7d791e9f1451ef7",
+   "DMCUSDT-1h-2025-07.zip": "b8742fec075b7fc5a9ee04afd66a34e057d0ff0540c67b6d7061a59ed9036894"
+  },
+  "fundingRate": {
+   "DMCUSDT-fundingRate-2025-06.zip": "42db08c8af13e6e3d609a628cfb79fddcc8a9486759f25cfc867231d77c283f8",
+   "DMCUSDT-fundingRate-2025-07.zip": "c69985e7b982cf85800ed91d3ae566a80f179cf3002cc780cdab9eaae301b539"
+  }
+ },
+ "HUSDT": {
+  "klines": {
+   "HUSDT-1h-2025-06.zip": "179f1893c1f7d438621d4a7c91e980a34718ef8c192e78882d5ce2af7a146d2b",
+   "HUSDT-1h-2025-07.zip": "269502ebe3d0bbf7e51983f74a801c95414b8aef0aa453d5de560c753cdb27e6"
+  },
+  "markPriceKlines": {
+   "HUSDT-1h-2025-06.zip": "ae8d9214138a06e9f173d87c1511601e8f610cc19d9f150054cbf5fd83ae40c9",
+   "HUSDT-1h-2025-07.zip": "84a9b0e6aa0f0806bd97919740615ad5bc7c4cea8c808df17ed6149aaf4f21dd"
+  },
+  "fundingRate": {
+   "HUSDT-fundingRate-2025-06.zip": "34e27d751bec3ae7eade8d8a2ab8da4de83e3734fa0abfb7f434ee2d133b4e3f",
+   "HUSDT-fundingRate-2025-07.zip": "585e7393ffc4061f604bcc408863aaa2cc4c8b38c41704e5f67e9d5e5439bb1a"
+  }
+ },
+ "OLUSDT": {
+  "klines": {
+   "OLUSDT-1h-2025-06.zip": "aa5ce87f84c5d88e987e59f3b66210cab7907c327d5ebcb6c08f9bbc52f71707",
+   "OLUSDT-1h-2025-07.zip": "657b56b4e331b6c108cca13684283919cf484b70a4cfb95aea0b6c8789f25d88"
+  },
+  "markPriceKlines": {
+   "OLUSDT-1h-2025-06.zip": "1485cd7d28aa649f576820ad63a5d9a6b67b31225de4b8460b36481598175ba6",
+   "OLUSDT-1h-2025-07.zip": "a0745eec6808e96fbbaed1418d15024ebd3a40e300428d8a2817e5b37cbbfcb5"
+  },
+  "fundingRate": {
+   "OLUSDT-fundingRate-2025-06.zip": "869aa0b5f4f7a6cedd23c88d4965ca18ebb87bb5e9308e8aa76c94e476b34bd4",
+   "OLUSDT-fundingRate-2025-07.zip": "a841e9527d0dc4217e208e40237a26288c2d248ff2955334849b596b086ab6ea"
+  }
+ },
+ "SAHARAUSDT": {
+  "klines": {
+   "SAHARAUSDT-1h-2025-06.zip": "f525f6b582b4cb909a4d36e48213372c41c50670887a47d155b14efbce592f63",
+   "SAHARAUSDT-1h-2025-07.zip": "89deff22ce7735d4c184bb8e7122c9871c2093b887ca91a23d99ef9cfcce1146"
+  },
+  "markPriceKlines": {
+   "SAHARAUSDT-1h-2025-06.zip": "877ee1e0477410c393eaf82dc0096a803998741bd33be887ab35d6c9aa76e4b7",
+   "SAHARAUSDT-1h-2025-07.zip": "0694a3cb22577fa2a76a87e2644d410ef91cd7651b1da3842a610106019561eb"
+  },
+  "fundingRate": {
+   "SAHARAUSDT-fundingRate-2025-06.zip": "1ce52e5647279bbb928884d847b28e6ee70ddb9f2032ffa3db7760fc2bee96a5",
+   "SAHARAUSDT-fundingRate-2025-07.zip": "616e33b9eac076c1bfef74bc17f16ef06e1748920d918602b36975af7bfae113"
+  }
+ },
+ "ICNTUSDT": {
+  "klines": {
+   "ICNTUSDT-1h-2025-07.zip": "209435ee8bed50c83527df8b13e5711ef141905ce7967e13d4eee1f55b2e14b9"
+  },
+  "markPriceKlines": {
+   "ICNTUSDT-1h-2025-07.zip": "58616db5f14183262f105b160b3b4032a9ba569e898cb017a13314e6939b7f55"
+  },
+  "fundingRate": {
+   "ICNTUSDT-fundingRate-2025-07.zip": "b66f514d0441f4ce8251009c334300ed4406de2c6c9c5f513523c149cd3e344b"
+  }
+ },
+ "BULLAUSDT": {
+  "klines": {
+   "BULLAUSDT-1h-2025-07.zip": "f6c104207b556a23496e9ff8df6428e57f98284df420aa034a029f0cae6499ea"
+  },
+  "markPriceKlines": {
+   "BULLAUSDT-1h-2025-07.zip": "c42cb3332f8c211ae1eed50b554a590c6f1382a4f4ce868f7832806ee9790ba9"
+  },
+  "fundingRate": {
+   "BULLAUSDT-fundingRate-2025-07.zip": "355c97027c590edad5cbb4b744908071c3f0c17c074eade1cf564d449a295fd7"
+  }
+ },
+ "IDOLUSDT": {
+  "klines": {
+   "IDOLUSDT-1h-2025-07.zip": "979808e754112d4f590b6bca9ecc98c5191022b2f3361813b6be6d53773056ec"
+  },
+  "markPriceKlines": {
+   "IDOLUSDT-1h-2025-07.zip": "b666bc29d91259112aba1155c6d2eb46d26045e242061caf3a8a5069119401b3"
+  },
+  "fundingRate": {
+   "IDOLUSDT-fundingRate-2025-07.zip": "5f4bb13edf85843ddf8195a6c0299035e407c7d2811dbad6173cf2d25e967bd3"
+  }
+ },
+ "MUSDT": {
+  "klines": {
+   "MUSDT-1h-2025-07.zip": "8b7b0f5ecdfc688fc05bf21cc43b5e58bc14b45af1a542177b5255fcee8f3302"
+  },
+  "markPriceKlines": {
+   "MUSDT-1h-2025-07.zip": "894412720013ddacac531b286b5f4b3a9aba3e37870f280db9b84b7fed1e5aba"
+  },
+  "fundingRate": {
+   "MUSDT-fundingRate-2025-07.zip": "f94ccaf052a069764bfb6b878ea947f5059e41a27b70caf370c4fe5b2cdf277f"
+  }
+ },
+ "TANSSIUSDT": {
+  "klines": {
+   "TANSSIUSDT-1h-2025-07.zip": "7a6742745f24eb8cf2d835beaa2386874826432f5393b03124f3cfbb160e5850"
+  },
+  "markPriceKlines": {
+   "TANSSIUSDT-1h-2025-07.zip": "3854aa325e36e490ff25fee7f1d9efc19930e7ee62fa6387afb1bf78074b051b"
+  },
+  "fundingRate": {
+   "TANSSIUSDT-fundingRate-2025-07.zip": "cde755d818a77d74bad77c5dcdc4e2353fe544fec943b7b59d0fa3303ee5908b"
+  }
+ },
+ "PUMPUSDT": {
+  "klines": {
+   "PUMPUSDT-1h-2025-07.zip": "1c89b890215249fd2df7e014515d8e6ba6f8fc52060885ae640a60eb766f6b8d"
+  },
+  "markPriceKlines": {
+   "PUMPUSDT-1h-2025-07.zip": "031a056f90333764c3482b4847075052aa600c564bb9c1bf4af3db482eee64ce"
+  },
+  "fundingRate": {
+   "PUMPUSDT-fundingRate-2025-07.zip": "6a1c240dea636dd168d95810d6650e61fa04544de8644465f84dba4d015e2289"
+  }
+ },
+ "CROSSUSDT": {
+  "klines": {
+   "CROSSUSDT-1h-2025-07.zip": "af36c365393817a450b36352e4f48b7ced7e14f86cb755906fdbb5ee59dcb8fd"
+  },
+  "markPriceKlines": {
+   "CROSSUSDT-1h-2025-07.zip": "c9b7233bb5b60b994a089d9242743945871e15bc0cdb4bed5553696967e5e797"
+  },
+  "fundingRate": {
+   "CROSSUSDT-fundingRate-2025-07.zip": "3b2db7afbcdc8c08260d539ecf137f94e5c64fbb8d0695b0d593c3f324667e9c"
+  }
+ },
+ "AINUSDT": {
+  "klines": {
+   "AINUSDT-1h-2025-07.zip": "8d05c823ee96ed2001224842d8d8d80f67009747b4a1ff197677d4638d1f49d5"
+  },
+  "markPriceKlines": {
+   "AINUSDT-1h-2025-07.zip": "f0dbf7433fd3f8bd70d9ac9f3c4b7557327ee65e274f0dbfb674383b08e40b48"
+  },
+  "fundingRate": {
+   "AINUSDT-fundingRate-2025-07.zip": "1c123a4625a788e2804a4a8a4f013746ad61f8d06b90f98e10c891cde16ce763"
+  }
+ },
+ "CUSDT": {
+  "klines": {
+   "CUSDT-1h-2025-07.zip": "2459480ec2bd428ea306ccc12862a62d59e251b47a00175bb2911e68112d7163"
+  },
+  "markPriceKlines": {
+   "CUSDT-1h-2025-07.zip": "ee6b4fe0af49e52bc1dc056000216628db2960a16ed2708ffa2b100b622c59a3"
+  },
+  "fundingRate": {
+   "CUSDT-fundingRate-2025-07.zip": "a71a9c5a8593d95dfa52d2217ac109148abcd1ac6e985de2b41ac584b5ac1fb3"
+  }
+ },
+ "VELVETUSDT": {
+  "klines": {
+   "VELVETUSDT-1h-2025-07.zip": "3961dd9ba0fb24fc02329db3c26cee5dc1871bbdee68af3108ddca3ac5a2f6ad"
+  },
+  "markPriceKlines": {
+   "VELVETUSDT-1h-2025-07.zip": "9d7a34900352aafadecb9ce4e2fe62cdabe986de811f67461178f7d5ec21a0a1"
+  },
+  "fundingRate": {
+   "VELVETUSDT-fundingRate-2025-07.zip": "79a92514963ce877db7edfac2eb0c4e336b9d0c557ac70b6061ae14f3eb30a40"
+  }
+ },
+ "TACUSDT": {
+  "klines": {
+   "TACUSDT-1h-2025-07.zip": "f7f451c2815afab1ef95212f1f1bc7a142de7ef7d4205c53550af165fa38e165"
+  },
+  "markPriceKlines": {
+   "TACUSDT-1h-2025-07.zip": "062f8a30110a123f7b7eba45e138a778e8a937eff92fc616b2d255a0be1c84b7"
+  },
+  "fundingRate": {
+   "TACUSDT-fundingRate-2025-07.zip": "27fba2802d9a77e075f2c1a7d3a12c6edbadbdb3fc64eac09493472ea9ac066f"
+  }
+ },
+ "ERAUSDT": {
+  "klines": {
+   "ERAUSDT-1h-2025-07.zip": "0f2400ce41cb95e07ac2a1e4617229de7788f8c766de9d8f0e493ffdf0895cd7"
+  },
+  "markPriceKlines": {
+   "ERAUSDT-1h-2025-07.zip": "67a850fef0385b580a663341be834b0fa4d77980fc8087f48e0fb996b05e8d23"
+  },
+  "fundingRate": {
+   "ERAUSDT-fundingRate-2025-07.zip": "dc68a36689d57d0691617a49684f9f86bc654f633546564075a1619fe84af097"
+  }
+ },
+ "TAUSDT": {
+  "klines": {
+   "TAUSDT-1h-2025-07.zip": "186f06eb7e2896f6ab355c19ae20f12aba8ebd651978e0ba2a45a5db02613f4b"
+  },
+  "markPriceKlines": {
+   "TAUSDT-1h-2025-07.zip": "cb43514060953d0e2856c9900498937edbbd446b645d39311a2876648e5f3bb8"
+  },
+  "fundingRate": {
+   "TAUSDT-fundingRate-2025-07.zip": "64a95ed526897ac3f10b714e9eb092a1ce482553b68429c05fbea1807f04f426"
+  }
+ },
+ "CVXUSDT": {
+  "klines": {
+   "CVXUSDT-1h-2025-07.zip": "81e5ff0d914d58c2f0ee52fe0ac31000a0a594432a9f4530892de05533b81530"
+  },
+  "markPriceKlines": {
+   "CVXUSDT-1h-2025-07.zip": "139f40352efa738d0587d5d41925655a2ab6c9d2c98c674216ae3a45de8f375b"
+  },
+  "fundingRate": {
+   "CVXUSDT-fundingRate-2025-07.zip": "9543ba6b42ae5d8637c40f38161424fc606e1207c9ea7d85b677b48dcae1c8b0"
+  }
+ },
+ "SLPUSDT": {
+  "klines": {
+   "SLPUSDT-1h-2025-07.zip": "d890b660dd32fe6fdd402441a70a22572f203be14b78feb6bc94baed5eb8467e"
+  },
+  "markPriceKlines": {
+   "SLPUSDT-1h-2025-07.zip": "ed5dc287fd87638579589527424062ac9e60b0ba2f7b5d3a424b6e70ef7e4c63"
+  },
+  "fundingRate": {
+   "SLPUSDT-fundingRate-2025-07.zip": "e119363741f6444085cf7167d8f05a31b85ab1dd658abddadde1c0105af26a8a"
+  }
+ },
+ "ZORAUSDT": {
+  "klines": {
+   "ZORAUSDT-1h-2025-07.zip": "3d5ce84b0ec831ae2b8fafeeab5bc0fd91da181b34203c904ed249750b5ab479",
+   "ZORAUSDT-1h-2025-08.zip": "922d31a9e12dc6fe261c2bac07550751546b2619f89025170db525a1f70517b5"
+  },
+  "markPriceKlines": {
+   "ZORAUSDT-1h-2025-07.zip": "1f1e78e38ccb1d0e65cde7cea260ba9b1f12dded98df885ad5455f593eda75b4",
+   "ZORAUSDT-1h-2025-08.zip": "0cdd1bef5f61a05045bb75fc404ddb02aaa6004044c690bd364eadcabb82f11e"
+  },
+  "fundingRate": {
+   "ZORAUSDT-fundingRate-2025-07.zip": "a12ef687851b60a28107c23e46b22005b21100c24b994e30dcc6435eaaa86c48",
+   "ZORAUSDT-fundingRate-2025-08.zip": "6bd6fbf4bd8988cf3b8403d2b4cc1b5bd518e59a9173ca08c222141e7e845fe3"
+  }
+ },
+ "TAGUSDT": {
+  "klines": {
+   "TAGUSDT-1h-2025-07.zip": "f5f21457670ea5708c4460817a887070ae395bfb6f80185e51e7c6370fb44a9d",
+   "TAGUSDT-1h-2025-08.zip": "c2f968a57e21637bffcaf12628624cd78516bab5beff9fce2dd4f55e89c52e25"
+  },
+  "markPriceKlines": {
+   "TAGUSDT-1h-2025-07.zip": "92c93b5c89af2dc1dbec71e7d651ea0002df648ea489416f05824cbb5ed2ffb5",
+   "TAGUSDT-1h-2025-08.zip": "10dab7de982cb76e7ddd5dfb9ea27f3de162ad1a65c86c8a3bfa066889d5ffca"
+  },
+  "fundingRate": {
+   "TAGUSDT-fundingRate-2025-07.zip": "2a983f76ddc0ab2654a4f44cee6fba40cb8dfe122c1be3b70f0b1bb7b9f79f4f",
+   "TAGUSDT-fundingRate-2025-08.zip": "d2cd85503d5252f279ffdab24ccb3008bc1595eb9211e679e72a84abadd21ef7"
+  }
+ },
+ "ZRCUSDT": {
+  "klines": {
+   "ZRCUSDT-1h-2025-07.zip": "8c44b8bc1bb58583b790099412aaa24defa4287a34b50e45f8055191a5852835",
+   "ZRCUSDT-1h-2025-08.zip": "77f33e29bc460636b59f66acbff6b8232c78fcecb3c41eb3d5ddd07a6125c4ab"
+  },
+  "markPriceKlines": {
+   "ZRCUSDT-1h-2025-07.zip": "f9e6a565f709e1f89ac766ea7f23fdb6c9b2b4daa1fe81d36639a81ecc685f51",
+   "ZRCUSDT-1h-2025-08.zip": "00805555ca5de34038730e2182fea097399d7e711326463341584cba2d3abbb4"
+  },
+  "fundingRate": {
+   "ZRCUSDT-fundingRate-2025-07.zip": "2f12c0f5b3bbdf7583ab2d9649b9940f54991bef6006e510ca89905bd88e7627",
+   "ZRCUSDT-fundingRate-2025-08.zip": "a660d211ba9381a37d5b48e5365049f9750868f6e03494390b9d9bbde759649e"
+  }
+ },
+ "ESPORTSUSDT": {
+  "klines": {
+   "ESPORTSUSDT-1h-2025-07.zip": "21c0903624acc957cd5680587b0a459a1223278c5d9952ba54d49b6dae4cdeb4",
+   "ESPORTSUSDT-1h-2025-08.zip": "8d711b508bcc05228e2a26496c5956272f622c60143900969c2115dfc70256b6"
+  },
+  "markPriceKlines": {
+   "ESPORTSUSDT-1h-2025-07.zip": "2d4e0593587e852336fe8393e446572e874b3c3bc075a1fe5e71a42677a64adf",
+   "ESPORTSUSDT-1h-2025-08.zip": "394b8cd2d305b9dce7ad1ccf3c50dad7a375f66c9aa78f54f95d4c1a86004678"
+  },
+  "fundingRate": {
+   "ESPORTSUSDT-fundingRate-2025-07.zip": "000005fc4bedf53cb11a45b36ed01a2437f2cc033489a3e03d61477305f215d4",
+   "ESPORTSUSDT-fundingRate-2025-08.zip": "6f6a257a55ebe962f995ae5cbc4cb74d3cb8a3b10a8111a145903c2aa1e17dc9"
+  }
+ },
+ "TREEUSDT": {
+  "klines": {
+   "TREEUSDT-1h-2025-07.zip": "fc9ff5111f9839111e35e1fd5ca60f7f742f94c68c8a4472d08828b0a185b4f2",
+   "TREEUSDT-1h-2025-08.zip": "5a8048b28512d2ab8bfc101c555bde7cfe775496d929d06194db376315f77f88"
+  },
+  "markPriceKlines": {
+   "TREEUSDT-1h-2025-07.zip": "c3ecefd490e4253615ff4d68a83fff7daa74204e1432b9c2286bf3913ac87ac3",
+   "TREEUSDT-1h-2025-08.zip": "84e6770b2d04b61b8345cf2890b75f4c736e6a45be870352a6a8e2fa652e1f71"
+  },
+  "fundingRate": {
+   "TREEUSDT-fundingRate-2025-07.zip": "2165b014608cc7fdf4802a87c8189341598b47a7813f9f643a7b307319459904",
+   "TREEUSDT-fundingRate-2025-08.zip": "5b4e99c6ea2990a401539840c02f73d642aa6f69df8483d6e9f16b84e9c83ec1"
+  }
+ },
+ "A2ZUSDT": {
+  "klines": {
+   "A2ZUSDT-1h-2025-07.zip": "5159de5ad48a4e48db68cde3ebd0d41480ed2c95a979256bae893cfb4f1bc7fb",
+   "A2ZUSDT-1h-2025-08.zip": "6a563f81787fc667d79710c62197d2c78bc6ca4a6e60fb1de65810ba7bbdd568"
+  },
+  "markPriceKlines": {
+   "A2ZUSDT-1h-2025-07.zip": "2163d2d636a540406c6e9f80a5f0c9bf3bc3735557d09c356d92639e0e737c5b",
+   "A2ZUSDT-1h-2025-08.zip": "1928b0c828d7b30fbb500b88b83c2cb0b9390faa72ff6a9fa22146282714ea1d"
+  },
+  "fundingRate": {
+   "A2ZUSDT-fundingRate-2025-07.zip": "f052230886efb0aa8a90d3fd2685f94b829184fcf9e577c6f8cad48850fc43a7",
+   "A2ZUSDT-fundingRate-2025-08.zip": "30dca22cf9cf5952d0cae9b93e8426145d7bc48f880eab32884a0d2fb3614a00"
+  }
+ },
+ "PLAYUSDT": {
+  "klines": {
+   "PLAYUSDT-1h-2025-07.zip": "d654f1c02bf8d903b515c1edbefeee408fc810bc6164c51453f530a19f0ea4f5",
+   "PLAYUSDT-1h-2025-08.zip": "67f6311356b56f87843e7f08c2a0836e4419caa9eabc5fc81e9ac9682da2d7e7"
+  },
+  "markPriceKlines": {
+   "PLAYUSDT-1h-2025-07.zip": "c98d639fa66df645719b595927f997e87616cc3db2ce1dd82cb2b60c448c9bf0",
+   "PLAYUSDT-1h-2025-08.zip": "c2719e0551c1995396d66f7e3c09aba5cd1d693369fb18e5fd389278f1b57865"
+  },
+  "fundingRate": {
+   "PLAYUSDT-fundingRate-2025-07.zip": "3d2d0617c957129abec5684953842c0ffea36cc56dc757aaa748a43647c65283",
+   "PLAYUSDT-fundingRate-2025-08.zip": "9c5f410589b535d7df2f8c87945b0c6e5a3f0cdee2c73659590fa44455779f07"
+  }
+ },
+ "NAORISUSDT": {
+  "klines": {
+   "NAORISUSDT-1h-2025-07.zip": "46870771984c743fea89619367476a978ba460528b3136910cecf37046954b9d",
+   "NAORISUSDT-1h-2025-08.zip": "0079806d26cb33277b4f5a87aec0f68eb8051acd0a73b3c54c2e4fcaaa6573f3"
+  },
+  "markPriceKlines": {
+   "NAORISUSDT-1h-2025-07.zip": "bfcf942e11c71941a402022a02b6e6319c6fd92e323de3ab4f067268af15426c",
+   "NAORISUSDT-1h-2025-08.zip": "a8d8e20b9f60ca5adaf52c099b75e99a5ae10d05ed17dcc5617f3b488c68e340"
+  },
+  "fundingRate": {
+   "NAORISUSDT-fundingRate-2025-07.zip": "7b6569d408adf7ea4d877090ed3fef6616c8a4545336aef625776bd7606d7edd",
+   "NAORISUSDT-fundingRate-2025-08.zip": "1450cdd1b859d695accb92f978270e16673e389caf1f303d7738c9ab6a3917d4"
+  }
+ },
+ "TOWNSUSDT": {
+  "klines": {
+   "TOWNSUSDT-1h-2025-08.zip": "2a5f6810663a6c6d24737be4f95c8339ba37bb972e0e7aeca5390ca6185b7cdd"
+  },
+  "markPriceKlines": {
+   "TOWNSUSDT-1h-2025-08.zip": "5c2ef6b087ae2be163bfdab4f9981e316cb686f9a44338a16ca7f93b24018587"
+  },
+  "fundingRate": {
+   "TOWNSUSDT-fundingRate-2025-08.zip": "9be4d11b3f9284b18d13cde0ca54b82d31bec58a6cc76ad9b7036720a20bc602"
+  }
+ },
+ "PROVEUSDT": {
+  "klines": {
+   "PROVEUSDT-1h-2025-08.zip": "2a746620246196cc73602d2a41915c9d273c5e685810ea63b55017556caf0a94"
+  },
+  "markPriceKlines": {
+   "PROVEUSDT-1h-2025-08.zip": "4c4a8614b34eedb5fcd32067752c4aee897e93c967a8b26fd6669c0014e2f2bb"
+  },
+  "fundingRate": {
+   "PROVEUSDT-fundingRate-2025-08.zip": "29da970e2ce4d66920ceb15ffdd8d3428b4fe0cf34e5f4e145b48901c1c63879"
+  }
+ },
+ "INUSDT": {
+  "klines": {
+   "INUSDT-1h-2025-08.zip": "1a359916d319da0985e9039dd213e31e4a42679f6ff4a2925819e7968f469a05"
+  },
+  "markPriceKlines": {
+   "INUSDT-1h-2025-08.zip": "a880f3eced356d9ecbfaf778b09f2a8e7622b3790ee9462ddb35523d3a05b0f7"
+  },
+  "fundingRate": {
+   "INUSDT-fundingRate-2025-08.zip": "bcc5066fb488fc34d329ac2a636ae3b4524c9fae1b40b59686c4c85c3a2bfae8"
+  }
+ },
+ "YALAUSDT": {
+  "klines": {
+   "YALAUSDT-1h-2025-08.zip": "5c0c562fed2c248fff391265613ace12e9badfa37630b181c60b612a04811489"
+  },
+  "markPriceKlines": {
+   "YALAUSDT-1h-2025-08.zip": "1ca8e0d7e9b75e5a0017043ba20a206d245cb39777f9c714e2bd4d334a5402a9"
+  },
+  "fundingRate": {
+   "YALAUSDT-fundingRate-2025-08.zip": "dedc8baad6d3da87cd13783831851b1a7f198ea34ca10c554a6f97741e15c06a"
+  }
+ },
+ "CARVUSDT": {
+  "klines": {
+   "CARVUSDT-1h-2025-08.zip": "bad921848d64511c71ced135de9e6c0e49fa63ad60c787bbced3740f21cfc7af"
+  },
+  "markPriceKlines": {
+   "CARVUSDT-1h-2025-08.zip": "72a57a8ae1eabbe5d0f536507f94570f8d40daea6d677a49834e61d9e5f470cf"
+  },
+  "fundingRate": {
+   "CARVUSDT-fundingRate-2025-08.zip": "fd2adc283ca299b854ddb7a3882adbeae0f3734ebb234bd18c1457f955dce4b8"
+  }
+ },
+ "AIOUSDT": {
+  "klines": {
+   "AIOUSDT-1h-2025-08.zip": "cc74b81dd241f16483833ca5a003ecff70c24c02c0a77c1344c0063119fddc41"
+  },
+  "markPriceKlines": {
+   "AIOUSDT-1h-2025-08.zip": "fcf9227899973c72fe6e07b52a76ca5043cde2d65d5ea977009bd5ede114210d"
+  },
+  "fundingRate": {
+   "AIOUSDT-fundingRate-2025-08.zip": "25034c508233e85b16e56a699f2e21d892fce91c18de386731a439d4d1ba6d36"
+  }
+ },
+ "XNYUSDT": {
+  "klines": {
+   "XNYUSDT-1h-2025-08.zip": "1356021f67fa52632bbbca0d3c2019e2d8cee5970a4939719f17a1b4bcde5d65"
+  },
+  "markPriceKlines": {
+   "XNYUSDT-1h-2025-08.zip": "8a76574bd05123585032cc0881c789685dd2d9c4f9ff62f4f1b40b8670d81b66"
+  },
+  "fundingRate": {
+   "XNYUSDT-fundingRate-2025-08.zip": "781f7d9416e81e6af778053607527b5606f1d352a562f3e5ab1a23d438ad44d7"
+  }
+ },
+ "USELESSUSDT": {
+  "klines": {
+   "USELESSUSDT-1h-2025-08.zip": "5f455730a781d6e3ae43ac73628c25901c1deba4360c271a5601f75a5e831c25"
+  },
+  "markPriceKlines": {
+   "USELESSUSDT-1h-2025-08.zip": "ae24126b96f8a78148bb1e83be4e9b69a72247ae5a4f9b6237afe9a342a0d46b"
+  },
+  "fundingRate": {
+   "USELESSUSDT-fundingRate-2025-08.zip": "b8a33da633766015a3189e5d1fbd0e5edc024d9f28acfaf0763910e187083384"
+  }
+ },
+ "DAMUSDT": {
+  "klines": {
+   "DAMUSDT-1h-2025-08.zip": "f6497bc3791f93f0f7e4861e425c5c74dfbb4a0454be63f9a6f794e590dc593b"
+  },
+  "markPriceKlines": {
+   "DAMUSDT-1h-2025-08.zip": "e541e3749007c6321526ffa301039da24142dd650548dce2c183df7b1b161913"
+  },
+  "fundingRate": {
+   "DAMUSDT-fundingRate-2025-08.zip": "3029395826e5dce3fc38d5b2a3428f0f2760208c7eff7988980bafc55f6e7187"
+  }
+ },
+ "CUDISUSDT": {
+  "klines": {
+   "CUDISUSDT-1h-2025-08.zip": "fbd9482a9f20fbc957d5b7f99571c86477facc490321e31beb495689f02ddd4e"
+  },
+  "markPriceKlines": {
+   "CUDISUSDT-1h-2025-08.zip": "a29231fa16e4deaa296f276789500d0718404ec5c11723c53301944fa6040621"
+  },
+  "fundingRate": {
+   "CUDISUSDT-fundingRate-2025-08.zip": "cce330c2e78875f02e8addbd2523bc0f0eac715edf6f20a325d917b73d903d42"
+  }
+ },
+ "SAPIENUSDT": {
+  "klines": {
+   "SAPIENUSDT-1h-2025-08.zip": "955b73be3ecf23170c0a918fba6a70633fa9e7163573feb585d03c4b9aebacdb"
+  },
+  "markPriceKlines": {
+   "SAPIENUSDT-1h-2025-08.zip": "d97ba6e4eb67322266f609ba6b1e55d4325a101644542f21a4b6fed839959b48"
+  },
+  "fundingRate": {
+   "SAPIENUSDT-fundingRate-2025-08.zip": "7952aa667978e61f8d02cfbe107624682054d529b118a61899b505e9174ad3e9"
+  }
+ },
+ "XPLUSDT": {
+  "klines": {
+   "XPLUSDT-1h-2025-08.zip": "a5ceedb11aa64dcb8aac1351d76cef8dc4dbf9f329298d7920e4e7c66189151e"
+  },
+  "markPriceKlines": {
+   "XPLUSDT-1h-2025-08.zip": "e6c31893e9c762f1dcf5fc573833bd7f64a922520a904bf455bcaf53f651a570"
+  },
+  "fundingRate": {
+   "XPLUSDT-fundingRate-2025-08.zip": "c217ecc162a114a6021010b77c973d79693826c2eeee2c95f237b580037f0d4c"
+  }
+ },
+ "WLFIUSDT": {
+  "klines": {
+   "WLFIUSDT-1h-2025-08.zip": "17fb93192251d577d16f7947caac92b66b7c83f5cc03af6d24b8d4b8e678bdf5"
+  },
+  "markPriceKlines": {
+   "WLFIUSDT-1h-2025-08.zip": "98b93b5d0bdcd7621ce8f86eb1fcf5731dfd9349be04824f0da0d46a957b4199"
+  },
+  "fundingRate": {
+   "WLFIUSDT-fundingRate-2025-08.zip": "eea03f2fe9d2b9b324e2da928f4563d81381a97b8f1afafe62f294ddf20dc3c7"
+  }
+ },
+ "SOMIUSDT": {
+  "klines": {
+   "SOMIUSDT-1h-2025-08.zip": "bd44fea225297c8599b3df53ece733705c273af13efcadcd7d698b1a3a9a6a64",
+   "SOMIUSDT-1h-2025-09.zip": "ec3c18be1c2a769d4a827ceb108fd04e3e7e9fa3e8de328092baf4010c90a0e4"
+  },
+  "markPriceKlines": {
+   "SOMIUSDT-1h-2025-08.zip": "aab03e68fdad7b8cad9e82b17daa6c0db4c85d87268f650234b27fece30b96cd",
+   "SOMIUSDT-1h-2025-09.zip": "a27c5046bab1d779549cdaef0bba43794c818188935bc659ca28eefd0affebd2"
+  },
+  "fundingRate": {
+   "SOMIUSDT-fundingRate-2025-08.zip": "70b4da13c6eb51add357ee9ec7b40b8aefa2aa05198576bad1d5a2dfc7d5bf25",
+   "SOMIUSDT-fundingRate-2025-09.zip": "82ca8ff320a93492d1a1d43583aa504cbec62bd6493ec84ca2c1f44b34aebba0"
+  }
+ },
+ "BASUSDT": {
+  "klines": {
+   "BASUSDT-1h-2025-08.zip": "f548cb6569ed136fb3cdb59a7a0b10e8e490ded17076235556ec356cff886dca",
+   "BASUSDT-1h-2025-09.zip": "30d7cfbe6bcb8a035dd588ddca42181b42ed41b59234fd5b3905868c6a0d8a6c"
+  },
+  "markPriceKlines": {
+   "BASUSDT-1h-2025-08.zip": "82067e349a958d4675eb3a6ebf14516f24118a1310d3767fdb3c05915c158ef9",
+   "BASUSDT-1h-2025-09.zip": "4c4ae0a94e33881b585b99a5fadfd038fe17fecc2f34295190b25dab8be0fc27"
+  },
+  "fundingRate": {
+   "BASUSDT-fundingRate-2025-08.zip": "a9ca900d0897042035cd189703b8a122ff878997c37dd43963cafbb8733c2660",
+   "BASUSDT-fundingRate-2025-09.zip": "648ebdbafc5eefd087384abdebcc48a37a31fcebd2e64d8ef157fdba32bd951b"
+  }
+ },
+ "BTRUSDT": {
+  "klines": {
+   "BTRUSDT-1h-2025-08.zip": "a7632b654e735f5b97b5bcce5ab99bf92bd6dc9ca086b48e2e9a687d2692a0bf",
+   "BTRUSDT-1h-2025-09.zip": "406bd05cb7c3f29fb1297efc032aa1daf50caa3b6d3e852ebec0642c75c34b61"
+  },
+  "markPriceKlines": {
+   "BTRUSDT-1h-2025-08.zip": "4581bc4ce00e5fdbcd42a98ee4196e8e9f2f51239987223a0f191e430708822b",
+   "BTRUSDT-1h-2025-09.zip": "8f5a93d82dfb779258d93237550d9002ffd65f1d67478f6a289cfa9f3db4f5af"
+  },
+  "fundingRate": {
+   "BTRUSDT-fundingRate-2025-08.zip": "5232c7cdf8a10613c0609065c1e684afc3127344fdd98ec2d429be3c2141ec73",
+   "BTRUSDT-fundingRate-2025-09.zip": "aa5a0cd2bcc771dc8431c2253c90e58ad1c53955e11394de193c31d2a870b362"
+  }
+ },
+ "MITOUSDT": {
+  "klines": {
+   "MITOUSDT-1h-2025-08.zip": "50409abb83f6780d3182e0d7df92e89d0e842473c6ac3153cb49d3ed029f7b68",
+   "MITOUSDT-1h-2025-09.zip": "506aaa84b0ab67fba2498bd2b649eb370f63655a86b640f92ee6f9ade51ab4d8"
+  },
+  "markPriceKlines": {
+   "MITOUSDT-1h-2025-08.zip": "22bad4f0f5f90241c29e96d10aef6093af8388ec5c5df208627621cf9004b840",
+   "MITOUSDT-1h-2025-09.zip": "3be3adf3664ec51fc4c9ba817380f53e62db8e5a9346e7c4da144e7d6e6453e6"
+  },
+  "fundingRate": {
+   "MITOUSDT-fundingRate-2025-08.zip": "e42740870aa7420827dd7382ad5ad29eefabe0c04a0b6e70e09114e701e3a2f8",
+   "MITOUSDT-fundingRate-2025-09.zip": "bc2dc1718ca3797216d33b503eceb92794a73c8d4bae00c6ef518dd1b767fa8e"
+  }
+ },
+ "HEMIUSDT": {
+  "klines": {
+   "HEMIUSDT-1h-2025-08.zip": "fc772ea0725bcf1f174133d8a33674bf63a46b7ef0c1b32984321843bb17e326",
+   "HEMIUSDT-1h-2025-09.zip": "6252797bb8a4be89b62645cecb1fccdf78de02ffd792526d2fd272944bf2e6b0"
+  },
+  "markPriceKlines": {
+   "HEMIUSDT-1h-2025-08.zip": "38136cc690ef8b0527559ac116cce9d2cdb34bf240f0e56472278c6e758fabf4",
+   "HEMIUSDT-1h-2025-09.zip": "679511680346e241c74ba745f87fb6bdf07fb20180b44e25a2f68253c061b5a3"
+  },
+  "fundingRate": {
+   "HEMIUSDT-fundingRate-2025-08.zip": "c72247a12da71480831ba4c69148ca664c3abb53b5879361034164b81e044cab",
+   "HEMIUSDT-fundingRate-2025-09.zip": "d8574bd64ffd6262ce6e6804e05c51524c4fdc846f6b5fbc8c9e10985bb25d13"
+  }
+ },
+ "LINEAUSDT": {
+  "klines": {
+   "LINEAUSDT-1h-2025-09.zip": "e7f0f17401cacf15bd0181c98f9b4575c0fe941f861b520ebabfb30e538bcdbe"
+  },
+  "markPriceKlines": {
+   "LINEAUSDT-1h-2025-09.zip": "cdc335a6fe4f37fca4f00edf6e47ddc51fdbe008c7cdc631fe95e12b28067059"
+  },
+  "fundingRate": {
+   "LINEAUSDT-fundingRate-2025-09.zip": "dfc6becaf00ab0e97feea70aa922585fdbc50c4ce63b6cd8b0207e66af879d00"
+  }
+ },
+ "QUSDT": {
+  "klines": {
+   "QUSDT-1h-2025-09.zip": "a99d23673ce5e6cbe90eaad22311b183039d738164f44ba5479611cac047f0f9"
+  },
+  "markPriceKlines": {
+   "QUSDT-1h-2025-09.zip": "dca676a9a5b502823ea71654dde40a5b1571d202a9cc3ae820b17ee74451b209"
+  },
+  "fundingRate": {
+   "QUSDT-fundingRate-2025-09.zip": "557850540530d0a49112ac9b4f839c10ecd36347ad57a637d3d0c141f8679a3e"
+  }
+ },
+ "ARIAUSDT": {
+  "klines": {
+   "ARIAUSDT-1h-2025-09.zip": "69e98baa8a32e171d72b3d3b0b91eba2a802057995888edede536a09da44b3b4"
+  },
+  "markPriceKlines": {
+   "ARIAUSDT-1h-2025-09.zip": "979556398687a078997a50700527acbbbdd6f09426164cc2e73ddaba10eb013f"
+  },
+  "fundingRate": {
+   "ARIAUSDT-fundingRate-2025-09.zip": "277c5672b0d94a31a9a2c4fa77af8c235b950ee0c3af6e30bb31f6b5413ddc80"
+  }
+ },
+ "TAKEUSDT": {
+  "klines": {
+   "TAKEUSDT-1h-2025-09.zip": "8c8059dfae95f1a171090ddc87124b2712f1a3e3d06595912c86db278ae35913"
+  },
+  "markPriceKlines": {
+   "TAKEUSDT-1h-2025-09.zip": "fec2a3203094d51f99d69406d415098ee8989ae8fcb137adac7faeebe0e5363a"
+  },
+  "fundingRate": {
+   "TAKEUSDT-fundingRate-2025-09.zip": "fb45e7e50b574ddc48728de2bf81bec84f4de28503775373052d2018df0985d2"
+  }
+ },
+ "PTBUSDT": {
+  "klines": {
+   "PTBUSDT-1h-2025-09.zip": "9fa05d23891632483eead2d8e0398370e3b97b5d699431d3bd1cab947247e0c8"
+  },
+  "markPriceKlines": {
+   "PTBUSDT-1h-2025-09.zip": "c17668f3abc4706d322449924a5835fe5e41c645b3fa0f4212cfca35b83e0f86"
+  },
+  "fundingRate": {
+   "PTBUSDT-fundingRate-2025-09.zip": "7a46b275ed99e3f6a666050330eba6ee7b3a63712beb7702dc90797847a58520"
+  }
+ },
+ "OPENUSDT": {
+  "klines": {
+   "OPENUSDT-1h-2025-09.zip": "de79d33d976372c676f648d5213dcc037f98e92889674a4fc15786b57ac946b6"
+  },
+  "markPriceKlines": {
+   "OPENUSDT-1h-2025-09.zip": "3cd8232588861cac1e9750ac57bf57b05cc36f983bb91abb262bbe054c222b77"
+  },
+  "fundingRate": {
+   "OPENUSDT-fundingRate-2025-09.zip": "4faa866247d2eecb82a23a0b7b6d25e32245ba65b6bd23cd3051e5aa71543ec5"
+  }
+ },
+ "FLOCKUSDT": {
+  "klines": {
+   "FLOCKUSDT-1h-2025-09.zip": "64c0b2bad595214787b8ec292599b3a485bd358236b87e21c53b56bd6c1060fe"
+  },
+  "markPriceKlines": {
+   "FLOCKUSDT-1h-2025-09.zip": "9b39f42cca06ddc8aedcf592c12f65cdff12010413ba34df34bf0e987240039c"
+  },
+  "fundingRate": {
+   "FLOCKUSDT-fundingRate-2025-09.zip": "1274c55ee6845ceb6b22dee052c69e2cdaea819b84cfa830004c9b911faafaa4"
+  }
+ },
+ "SKYUSDT": {
+  "klines": {
+   "SKYUSDT-1h-2025-09.zip": "225ceae2959437571096b46a676f2d8f6b6764ab0bcd1b1aa2fc62e2a5e41e7f"
+  },
+  "markPriceKlines": {
+   "SKYUSDT-1h-2025-09.zip": "d8281c581cdb88611ae735de5001db5abfee50dc6142edca154854b2db569cfc"
+  },
+  "fundingRate": {
+   "SKYUSDT-fundingRate-2025-09.zip": "050e856b46c7174b5c3521ed0166f8e516d73457a396ac5013c2b3bb446f979e"
+  }
+ },
+ "AVNTUSDT": {
+  "klines": {
+   "AVNTUSDT-1h-2025-09.zip": "9139e4b98933e047eef889cfe3a61dbcc8d4080330a36fdfc43754c6839c4db5"
+  },
+  "markPriceKlines": {
+   "AVNTUSDT-1h-2025-09.zip": "5239e070f8f92ee7c1ce85dfe43321befffd351ebf423a1d5761a51621774627"
+  },
+  "fundingRate": {
+   "AVNTUSDT-fundingRate-2025-09.zip": "fa9e1f5aa702d63cdb758b6a916fcb3696bf71dbaeb613475ebfdcbf9f5a713c"
+  }
+ },
+ "HOLOUSDT": {
+  "klines": {
+   "HOLOUSDT-1h-2025-09.zip": "feb8eb931f69340843c7818cde010ed20b74fc3792783b3d31b9792ef3b20e51"
+  },
+  "markPriceKlines": {
+   "HOLOUSDT-1h-2025-09.zip": "7614b9d81f71de1f39ffd6e6ded06e0e59cd21f06672bb665d4412f7ff414d2b"
+  },
+  "fundingRate": {
+   "HOLOUSDT-fundingRate-2025-09.zip": "7cbe0df95617814c9b279fe41ce2e1ae9b1754042b18f0e928ef9e92db5800a2"
+  }
+ },
+ "XPINUSDT": {
+  "klines": {
+   "XPINUSDT-1h-2025-09.zip": "439c3fd6736a3413e3bd7b873cc347696de35d44ed93ef9631229c8aabd76f02"
+  },
+  "markPriceKlines": {
+   "XPINUSDT-1h-2025-09.zip": "555a29ab72849f29c82c29dd57d381e926f890231d900636fc7ac18e049cfeb8"
+  },
+  "fundingRate": {
+   "XPINUSDT-fundingRate-2025-09.zip": "bfccb533ce6b5232198ac8bbf4cd936da21180fea3e2905174e5d163ae297aa4"
+  }
+ },
+ "UBUSDT": {
+  "klines": {
+   "UBUSDT-1h-2025-09.zip": "2cea14cc5fe7c881e05b80a081e71ae5db62e69ca6bc85d1fc39c51f2c07786a"
+  },
+  "markPriceKlines": {
+   "UBUSDT-1h-2025-09.zip": "f3e9743550adfcefa4614ebbfdfb06533e07eee004bb3f8f875d7dbe9974ddb5"
+  },
+  "fundingRate": {
+   "UBUSDT-fundingRate-2025-09.zip": "e9c882827ebae74c9d905d89d835281d7b6735c164ccfb6801378b307225e624"
+  }
+ },
+ "ZKCUSDT": {
+  "klines": {
+   "ZKCUSDT-1h-2025-09.zip": "edc72566cebc7b1da866f28b04694e0d6907865137fa0c5760f37a388da9729b"
+  },
+  "markPriceKlines": {
+   "ZKCUSDT-1h-2025-09.zip": "76e918ede59c0ad856d4c57747a8ce81ccdaf44d7ec2c511d697f6998e3d8ef0"
+  },
+  "fundingRate": {
+   "ZKCUSDT-fundingRate-2025-09.zip": "ce9399fc23dd5189339671e694b015431f33d15569b922ff8163b4e9bec851f8"
+  }
+ },
+ "TOSHIUSDT": {
+  "klines": {
+   "TOSHIUSDT-1h-2025-09.zip": "a91d82089d594e25f41d417de7a9ef0c752473e61fa1d4425e76d43f8eb2a3fa"
+  },
+  "markPriceKlines": {
+   "TOSHIUSDT-1h-2025-09.zip": "a018961ff4754a4553d6b9bbf0e0466128fbf73c9fbeb1824a4d217d8e7ce180"
+  },
+  "fundingRate": {
+   "TOSHIUSDT-fundingRate-2025-09.zip": "a250c76e72fd30f1ba82908fa550cd0bc27d454328fc80cb8f97bcc8640a4557"
+  }
+ },
+ "STBLUSDT": {
+  "klines": {
+   "STBLUSDT-1h-2025-09.zip": "6b54346a36ccf032468e8f199c63c312bf379ad8e51c60300be7fe5f65b227fa"
+  },
+  "markPriceKlines": {
+   "STBLUSDT-1h-2025-09.zip": "c961255deaab9b08dd0df6d33630812c18bba662ce2521d0670c32d88f18f696"
+  },
+  "fundingRate": {
+   "STBLUSDT-fundingRate-2025-09.zip": "18b6dbb1b76b7c0bd2321bd92c9277738522fddefa1c37330d213d2b234be2aa"
+  }
+ },
+ "0GUSDT": {
+  "klines": {
+   "0GUSDT-1h-2025-09.zip": "aca5e0e9552002f96f6cadd6dd2334dd3981686ce163aca723129a0aee716692"
+  },
+  "markPriceKlines": {
+   "0GUSDT-1h-2025-09.zip": "b13d9b9d5a35524fabbe25507db72812f49b9c22a7dbbbfd4921c79f730ef2b4"
+  },
+  "fundingRate": {
+   "0GUSDT-fundingRate-2025-09.zip": "47abead08fff4166753e9ac93f8837d0edba5a6ddbebc8bd01492ae4451cc023"
+  }
+ },
+ "BARDUSDT": {
+  "klines": {
+   "BARDUSDT-1h-2025-09.zip": "0a2e42a5d70794fdbf36998782c40842a82b156dda9ba64fa3821aa619962ce4"
+  },
+  "markPriceKlines": {
+   "BARDUSDT-1h-2025-09.zip": "20a33b725fc0009c4b3d877901c554ea2d542d4bd840bbd29a3e56fe14789f66"
+  },
+  "fundingRate": {
+   "BARDUSDT-fundingRate-2025-09.zip": "178d1ff5035e250eb48d00eca68867b1b86abdd68d7a7a0f15cfdc6c72485e40"
+  }
+ },
+ "ASTERUSDT": {
+  "klines": {
+   "ASTERUSDT-1h-2025-09.zip": "f63bbbd41158bcfb31e10ef9ad92bfb3283e3b8940249df23a2d463f75fe9df9"
+  },
+  "markPriceKlines": {
+   "ASTERUSDT-1h-2025-09.zip": "81757788fc76964bd976f02acdb26aafccc359f532235192d0fdbb435c0aaf6e"
+  },
+  "fundingRate": {
+   "ASTERUSDT-fundingRate-2025-09.zip": "82f2f9b81c168f053b8c75a9b550514205281a6be81b98ba0cb250bd36a46820"
+  }
+ },
+ "TRADOORUSDT": {
+  "klines": {
+   "TRADOORUSDT-1h-2025-09.zip": "763a58bde1e98a696623dd53ae4917751f789f3433705356240d874b9bdc9587"
+  },
+  "markPriceKlines": {
+   "TRADOORUSDT-1h-2025-09.zip": "0960c835c81098f0befc2db8250ac6b01dd64da21fff93be5c64b97fe59fe317"
+  },
+  "fundingRate": {
+   "TRADOORUSDT-fundingRate-2025-09.zip": "f033477060b4a9fe46bfe601cb22517afb9e18a9beadb38865e4cf15c307547a"
+  }
+ },
+ "BLESSUSDT": {
+  "klines": {
+   "BLESSUSDT-1h-2025-09.zip": "86866aaef37aae410984535bfc927bed5c31eeff448eb9045f277c22c5846491",
+   "BLESSUSDT-1h-2025-10.zip": "eca6519f48b96108b9e2772e677247186d9f836e358d2ff811878e108790fdd9"
+  },
+  "markPriceKlines": {
+   "BLESSUSDT-1h-2025-09.zip": "d08a80d019b07b376c601a65bfb20882f0c4f383c1009d3d9b44a10318543bcd",
+   "BLESSUSDT-1h-2025-10.zip": "c97a7b4ccc28a6dc8322da297585e1843dd96743f284793328f1a2727cab3031"
+  },
+  "fundingRate": {
+   "BLESSUSDT-fundingRate-2025-09.zip": "ed22c71f9376dd076c4a80ad56f742f038e770cd33546dbb563a1f29b6c5aeda",
+   "BLESSUSDT-fundingRate-2025-10.zip": "a301a40db92f71ff3ae1d1e0f767d569a85d4515c31462031d50b168f31abb66"
+  }
+ },
+ "FLUIDUSDT": {
+  "klines": {
+   "FLUIDUSDT-1h-2025-09.zip": "b00194fa4c3e62d214a5c173d2b01adc7f6e80d3b55a7624dfaf8f8d443ec51a",
+   "FLUIDUSDT-1h-2025-10.zip": "476fd95bce28460783a768ca544b75f87574989167d3f6ef1f643d9e0b0c18a5"
+  },
+  "markPriceKlines": {
+   "FLUIDUSDT-1h-2025-09.zip": "844180086a358b232c40d0bc7517253b022565c15b21221e43535682e0f020d0",
+   "FLUIDUSDT-1h-2025-10.zip": "c5e571b0d2d01c6619e9cc621b7aab24882d4f537901099d96f6a8eb0c3f8ca3"
+  },
+  "fundingRate": {
+   "FLUIDUSDT-fundingRate-2025-09.zip": "dbb6215d374be79d55a65a362e6df8a157b0c13a7b068f325faccb3e95c9b2cb",
+   "FLUIDUSDT-fundingRate-2025-10.zip": "0eba3f363258c350f20b2db4529a2c75447ad3a66b26a6c1bbb0ec49668d0148"
+  }
+ },
+ "COAIUSDT": {
+  "klines": {
+   "COAIUSDT-1h-2025-09.zip": "3c50422bc16f9ace57ffd218470bb0782aa589ee1c365390be17bc68303f5c40",
+   "COAIUSDT-1h-2025-10.zip": "7b23aeaee2adc249032ccd4a76297ba593e88b9c579d1bc7ad00c88858e633a0"
+  },
+  "markPriceKlines": {
+   "COAIUSDT-1h-2025-09.zip": "70bab808228667075f21adf3c60a6b43d8457ec46884bbf58a32c4afdf07fc80",
+   "COAIUSDT-1h-2025-10.zip": "7721bf5f639146ec7b5221a5fe8942ed369b465efb67ee9d16962412b3372909"
+  },
+  "fundingRate": {
+   "COAIUSDT-fundingRate-2025-09.zip": "640de6e2ec4440a386a918b70b31dce207b25e47e465555239a6f15435765139",
+   "COAIUSDT-fundingRate-2025-10.zip": "6f31fea9d77072099e43d0322148ca64ac1aa2c0bb337b5fa61b49c512e1110c"
+  }
+ },
+ "HANAUSDT": {
+  "klines": {
+   "HANAUSDT-1h-2025-09.zip": "a47dbf7eb90c6b44db8a3d6105f379351cdbb807afd20d73a5cd4c186fef1163",
+   "HANAUSDT-1h-2025-10.zip": "5e071894c8b769e58c40e9f23a21819400a36787cc31f5ae5f2a9a546cdb150e"
+  },
+  "markPriceKlines": {
+   "HANAUSDT-1h-2025-09.zip": "8b90c51033791cedec5005730dda5e2315735df587d0312916cb4bd67121ca41",
+   "HANAUSDT-1h-2025-10.zip": "062b1300555de9de0d94cd85efdc2e773f0a70c167c7fba0d932160aa66af372"
+  },
+  "fundingRate": {
+   "HANAUSDT-fundingRate-2025-09.zip": "6ce580f53dbd5b82208396f6e7c71c28324bcf5a1f74763a123cd683454ef142",
+   "HANAUSDT-fundingRate-2025-10.zip": "75983e90b428325904c89ff56ec8ee80517336165ec1da7621b23ee494e1a33c"
+  }
+ },
+ "MIRAUSDT": {
+  "klines": {
+   "MIRAUSDT-1h-2025-09.zip": "f090432383be94ea0ae1939edceae99ed314cf4af172c6dbaaff23304104d7d6",
+   "MIRAUSDT-1h-2025-10.zip": "8a25e290356132a9a5d5a5f2e05847e349ebe73e0dddcab9bcf17bff9d95eb87"
+  },
+  "markPriceKlines": {
+   "MIRAUSDT-1h-2025-09.zip": "4b8db82baad39093d1bd651745f948276cee06eef7a612d5abd0b18bee1f1fd5",
+   "MIRAUSDT-1h-2025-10.zip": "248f3988c6396791d90029af4784d82b3417736c6e9058f91f8333c8f8c40cc1"
+  },
+  "fundingRate": {
+   "MIRAUSDT-fundingRate-2025-09.zip": "4a315e83a412c84d60a9fe583b568077ebd6afd27e5243d407b555c4cb8b2206",
+   "MIRAUSDT-fundingRate-2025-10.zip": "29a73a3dceba3734fe3e2b3ad8c4eb1bfe371f038004cac445277f57ce3d137f"
+  }
+ },
+ "AKEUSDT": {
+  "klines": {
+   "AKEUSDT-1h-2025-09.zip": "afd8e177a01cc37a80321a1524f5bfbaa6a01e9cd5bc38628a6c9f80fd1beb01",
+   "AKEUSDT-1h-2025-10.zip": "3ebab1c372a431b4789263e7474c48408327f5078e8f42b1e325757aba1d41d3"
+  },
+  "markPriceKlines": {
+   "AKEUSDT-1h-2025-09.zip": "2fbf6246269a045251c7b410307c61b05121ab2999e05bf52f6d928560127672",
+   "AKEUSDT-1h-2025-10.zip": "2fe09b72d28c3b332196031c1f2a28c5ab6f304ca7205cc6e9729cd873fa388d"
+  },
+  "fundingRate": {
+   "AKEUSDT-fundingRate-2025-09.zip": "6ffead350f18fa27635c5a6198ddd46f4f70e3f7d4ef58fd26bf887668b1db51",
+   "AKEUSDT-fundingRate-2025-10.zip": "f0f9a7e0a3cfe537a0e78ece34e4c24214887a1d82ee7f64b3e889bb9c7e1917"
+  }
+ },
+ "ORDERUSDT": {
+  "klines": {
+   "ORDERUSDT-1h-2025-09.zip": "1413675af8cb5f67288c83b1cc4508669200cdf3e9f0e4bea38ac22f608b17e2",
+   "ORDERUSDT-1h-2025-10.zip": "2884c724e036cef08a2abc2d9e855c6c8b4ad8562c8a3e3fc92e1d610a57363c"
+  },
+  "markPriceKlines": {
+   "ORDERUSDT-1h-2025-09.zip": "184093d9257dc22d9c9be8212362edde49fc2f1a0ff18b8d03b906511b3071de",
+   "ORDERUSDT-1h-2025-10.zip": "dababad2dd27e7cb5e0fa7c6bf81de985d810556813fa597d2fcf23dd0959d5a"
+  },
+  "fundingRate": {
+   "ORDERUSDT-fundingRate-2025-09.zip": "74649525935f987ce5c3327ba80145cd65660a0accd050af8cafd2ac845c31ba",
+   "ORDERUSDT-fundingRate-2025-10.zip": "bcc34e36db237a910613848a4269b4946a3ef47d6028d775b1e25c83d42a0fb5"
+  }
+ },
+ "LIGHTUSDT": {
+  "klines": {
+   "LIGHTUSDT-1h-2025-09.zip": "43c3af4b225e3ab467242e00c37720557406552f56c724eaba1a296827606218",
+   "LIGHTUSDT-1h-2025-10.zip": "fd475952eeda013cdecbfc4cb7fb7e24311658fc3b682ea70164189cc7e07f2a"
+  },
+  "markPriceKlines": {
+   "LIGHTUSDT-1h-2025-09.zip": "6d21f3fccd325e9e55310071a1ceb1e9451bc5743b63f4b9cd286c271f5e830b",
+   "LIGHTUSDT-1h-2025-10.zip": "9f0dedfddd0139cdb5c5a082b56f0009cf16800b45636d31978a99525fcc1bda"
+  },
+  "fundingRate": {
+   "LIGHTUSDT-fundingRate-2025-09.zip": "3a824177357025c48d1ce508d8dc3d7d158460f9544edaaa4cfb7318b36f426c",
+   "LIGHTUSDT-fundingRate-2025-10.zip": "134197d44f0a00bf6952b721edb61c4bb36cc3309977271da94023b452aa4610"
+  }
+ },
+ "XANUSDT": {
+  "klines": {
+   "XANUSDT-1h-2025-09.zip": "0d0cd02ff575d729c5f47030823939f442618eea0885d193070515ca4a5bfbad",
+   "XANUSDT-1h-2025-10.zip": "2f5d71ac871b78e2f44e83f2597513f803082093c43c6443b3cb45d5556626fd"
+  },
+  "markPriceKlines": {
+   "XANUSDT-1h-2025-09.zip": "96568d5857395d26b52b9600ccbc495af9520b4657dd13dd48aa77f979ad4549",
+   "XANUSDT-1h-2025-10.zip": "10de383d64395f239b91e85ec5b04709ddb905b210bb0fbf9779ec0aa01241df"
+  },
+  "fundingRate": {
+   "XANUSDT-fundingRate-2025-09.zip": "5aa80a15e892f859d6ed167c4935cdd5a90720a7785e063dc0e29fd110c49202",
+   "XANUSDT-fundingRate-2025-10.zip": "90b492ac0d6007ea29eb31ffe239434653281198dff812a8555fca84babea71f"
+  }
+ },
+ "FFUSDT": {
+  "klines": {
+   "FFUSDT-1h-2025-09.zip": "82f237a004dc58523771ce10da40554bbcbbaa8992cdfc87d2c40bdf1ab635aa",
+   "FFUSDT-1h-2025-10.zip": "6ffa1fc09a6a697589d7199fc558142a903703e2ca46bd8e51eec6f3d5e9147f"
+  },
+  "markPriceKlines": {
+   "FFUSDT-1h-2025-09.zip": "32c0f3a4a0d771df88030d29f63f3790f12c4af3072ccfa484f3519472bf9771",
+   "FFUSDT-1h-2025-10.zip": "cbcd05a77cc1efb17633e08216de2f41964b7df351a3b46c2663d929a18c0385"
+  },
+  "fundingRate": {
+   "FFUSDT-fundingRate-2025-09.zip": "9af49209a711f9f782576f31abd5a2dc9e10a3e608a908b10bfcc32f68fe6742",
+   "FFUSDT-fundingRate-2025-10.zip": "901cafe7204d5a1c06e983d7b15e3ec095cf6d6741766b77b9ed632e7b855357"
+  }
+ },
+ "EDENUSDT": {
+  "klines": {
+   "EDENUSDT-1h-2025-09.zip": "69ca785c067855f120bceeef58f6be8c6d7edce2b80980e13f90db24b2c9e606",
+   "EDENUSDT-1h-2025-10.zip": "d4838e7ea06755fceabeedd5d65e3e8654c7e20ef479607fa865e184a94500d7"
+  },
+  "markPriceKlines": {
+   "EDENUSDT-1h-2025-09.zip": "8ca43100258a21040b006865a6f228d9816bbe2f112c0b394a7752338a293843",
+   "EDENUSDT-1h-2025-10.zip": "4246fee95e951773ab30321383bd9451865f3feda19069f933e9473b22fbb4f9"
+  },
+  "fundingRate": {
+   "EDENUSDT-fundingRate-2025-09.zip": "5b69956af1dc1a51abc1046f4f7a2393563b2aa968bb675f6df1959f8a7cadf8",
+   "EDENUSDT-fundingRate-2025-10.zip": "93235f3a760516fc8c73bdd063ea9ff1ddf62224621493783ab2cf923975c7ff"
+  }
+ },
+ "VFYUSDT": {
+  "klines": {
+   "VFYUSDT-1h-2025-09.zip": "4ce8e334f4e808bd8133d26b05974f95474ad678f1ff90ede841ea6bab241a10",
+   "VFYUSDT-1h-2025-10.zip": "4f1afc9ed78ad9d044583f31e78f5ee153c15c3eb2276a81278153d42e1ff7a8"
+  },
+  "markPriceKlines": {
+   "VFYUSDT-1h-2025-09.zip": "8aa1d87ef7a84829c11b3e0d6096bb75b8110897b94ebf74908e95ff03150e1c",
+   "VFYUSDT-1h-2025-10.zip": "ce3f2f6e6e414ab57b339740402f8f78d1618f4321b1906f1d134c1c137a045d"
+  },
+  "fundingRate": {
+   "VFYUSDT-fundingRate-2025-09.zip": "e5b905d748b904fa18f0001cf2f7015fbb93fc91c02f4ccae0d851cdcd63ba18",
+   "VFYUSDT-fundingRate-2025-10.zip": "18501968d193606212577bf7716131bb30bfabc69a38b7ce3984df2f7981a8a4"
+  }
+ },
+ "NOMUSDT": {
+  "klines": {
+   "NOMUSDT-1h-2025-10.zip": "7462b86428e6ffa8270877551dbd799facb4aa76f992656dc9d8b109739daeac"
+  },
+  "markPriceKlines": {
+   "NOMUSDT-1h-2025-10.zip": "9eedebc47e26dcb3855a0b01918184cfdb3465edb357c78b4c25b700982adfe0"
+  },
+  "fundingRate": {
+   "NOMUSDT-fundingRate-2025-10.zip": "3ce0bc4292ff6c19ece5f5684debe3ada13ac724c78bc1dac742b220e7a30f55"
+  }
+ },
+ "TRUTHUSDT": {
+  "klines": {
+   "TRUTHUSDT-1h-2025-10.zip": "620fd209926aa8dc4eb73d6d3deb7680010e0b8a64610bcecd9a3a40271c508a"
+  },
+  "markPriceKlines": {
+   "TRUTHUSDT-1h-2025-10.zip": "190d282846530e9c42aa7cc8bbb775c03301a2be2498a72fc91b90bbdfd16d21"
+  },
+  "fundingRate": {
+   "TRUTHUSDT-fundingRate-2025-10.zip": "daaa98d9197884098bdc1461c556cc8bdee8d2deafa6ec327bc635cfb3e08a92"
+  }
+ },
+ "2ZUSDT": {
+  "klines": {
+   "2ZUSDT-1h-2025-10.zip": "567283d6ed2d9d8dc0c7b4ab4ffe16cafad87cdf20ba8c8d752681ac110be161"
+  },
+  "markPriceKlines": {
+   "2ZUSDT-1h-2025-10.zip": "41127139927564c6328502d95e4584bffa4adef004be3f34a43b8b5227ec24a9"
+  },
+  "fundingRate": {
+   "2ZUSDT-fundingRate-2025-10.zip": "66bfd2a1c3195142a66b8e5fc22576c4c9eecdd1c405a11451a516567eb2fbe8"
+  }
+ },
+ "EVAAUSDT": {
+  "klines": {
+   "EVAAUSDT-1h-2025-10.zip": "8a64b109fc4ec7b5db8be17520c38e9f0d47e03bd6809c865604972087f27ae2"
+  },
+  "markPriceKlines": {
+   "EVAAUSDT-1h-2025-10.zip": "61f60f3859e38866433bfefb493378df9919249ef28e7a4e89ac1d0fba34bb00"
+  },
+  "fundingRate": {
+   "EVAAUSDT-fundingRate-2025-10.zip": "aca90e9af28f3d59019dedace37b327c27a0be482aee8d49d5c996339f3f0de1"
+  }
+ },
+ "LYNUSDT": {
+  "klines": {
+   "LYNUSDT-1h-2025-10.zip": "0bec7f99f2350b63feba4380177e8c49b826708a73719c13739d94a5e9b52466"
+  },
+  "markPriceKlines": {
+   "LYNUSDT-1h-2025-10.zip": "1436952941f9a608d231cc127a41308a7c95a6afffe90c1a31a14fad01ed683b"
+  },
+  "fundingRate": {
+   "LYNUSDT-fundingRate-2025-10.zip": "6cad83207d24e2c3093d2cebdb68fde16adb546d8548d73b60e913e34596efaf"
+  }
+ },
+ "KGENUSDT": {
+  "klines": {
+   "KGENUSDT-1h-2025-10.zip": "8a297584c5ed882c3086cea21d4948fe6b81f90fb863586f8a65838575ea2a64"
+  },
+  "markPriceKlines": {
+   "KGENUSDT-1h-2025-10.zip": "7cc8ba88c6282c8139d9ad47de3c80cbb2342deb3e2a099a6e7c3a177aba3041"
+  },
+  "fundingRate": {
+   "KGENUSDT-fundingRate-2025-10.zip": "816d25637f8c55b1dbf0cbc68b0a009a4f0645ac710745388c64248e59b8a66e"
+  }
+ },
+ "4USDT": {
+  "klines": {
+   "4USDT-1h-2025-10.zip": "73231e3e18fe1ba5a894c73588aca7aceeec8b80435818e6ef5439dd7a6eac5f"
+  },
+  "markPriceKlines": {
+   "4USDT-1h-2025-10.zip": "96fb14f8e92a5658245dccc8444af2ab1e76692e7a0bd989c48a0d3d77e24288"
+  },
+  "fundingRate": {
+   "4USDT-fundingRate-2025-10.zip": "e43c76b9941a4167e2b9aa3bd66855dedf99c817ed379b06a313a0cd694ee79e"
+  }
+ },
+ "GIGGLEUSDT": {
+  "klines": {
+   "GIGGLEUSDT-1h-2025-10.zip": "5ac9266278eb68d9b8919e052fcf563322e23f6e01007e3076af4940e45e2246"
+  },
+  "markPriceKlines": {
+   "GIGGLEUSDT-1h-2025-10.zip": "890335a0ad964ca735971414bb4fca3d38aea0aa0aec31b7e95ee8e57c091ad6"
+  },
+  "fundingRate": {
+   "GIGGLEUSDT-fundingRate-2025-10.zip": "3114c5c360ef02aaca7001c1179498b24ae91c29757075bf65935d93a6ad6a7f"
+  }
+ },
+ "MONUSDT": {
+  "klines": {
+   "MONUSDT-1h-2025-10.zip": "1847380d495c153b61dcb7811cbb5d23ce094f81b6943cece96e8a95c4a37d36"
+  },
+  "markPriceKlines": {
+   "MONUSDT-1h-2025-10.zip": "bee1112649b894707563e02cca32c7c5a7b284229400594570bbedc881a09070"
+  },
+  "fundingRate": {
+   "MONUSDT-fundingRate-2025-10.zip": "22f126c0f2941de5e246b3d7c01214320f6eb91d01e15412cff3b634c7e3eb71"
+  }
+ },
+ "YBUSDT": {
+  "klines": {
+   "YBUSDT-1h-2025-10.zip": "518062578a422ae8a6ee9d46968fdc01c873875922339ab2e5bfc09e4ded943f"
+  },
+  "markPriceKlines": {
+   "YBUSDT-1h-2025-10.zip": "72e16ecde6fb7283a129d106737d2a3fc006796ec53ec3acbaaf7c0e49c1d320"
+  },
+  "fundingRate": {
+   "YBUSDT-fundingRate-2025-10.zip": "18f3207d51a54c48d7177513ae7bf6cd7abb9bae926fd7ef0aba89f7ac9c9186"
+  }
+ },
+ "METUSDT": {
+  "klines": {
+   "METUSDT-1h-2025-10.zip": "75241349201063923426b9c0ef36d20739b6b7cf836a757ef79eb51fcffabc35"
+  },
+  "markPriceKlines": {
+   "METUSDT-1h-2025-10.zip": "35efb4e45a6f51328e1468c0e9e712bdabc6a1e08ac1a7636ffc5a97c1549a24"
+  },
+  "fundingRate": {
+   "METUSDT-fundingRate-2025-10.zip": "752699728c6a38c78ad45ca8baf73bda8d69411c23216c529cfe8f642be642fd"
+  }
+ },
+ "EULUSDT": {
+  "klines": {
+   "EULUSDT-1h-2025-10.zip": "3479f756a2df8ab34079028bb94f0f6ca5820e4652b439b01ea0a7e5d04c8e21"
+  },
+  "markPriceKlines": {
+   "EULUSDT-1h-2025-10.zip": "1365b5cf593f316a015d2b8791730bac87fbf466a546701ec81f0e8a210840a9"
+  },
+  "fundingRate": {
+   "EULUSDT-fundingRate-2025-10.zip": "cf897e0fd4443da7e76daf612e1d5d17d6009a17198b8cae03d5f0ec158b8935"
+  }
+ },
+ "ENSOUSDT": {
+  "klines": {
+   "ENSOUSDT-1h-2025-10.zip": "42537084720b468393797aa7ecbf28717db44ac0f482eecc3ef7ad93e6681e74"
+  },
+  "markPriceKlines": {
+   "ENSOUSDT-1h-2025-10.zip": "40600b503777ee5a8979473b733108ca36c41621519af46325cbecfd22e4d96f"
+  },
+  "fundingRate": {
+   "ENSOUSDT-fundingRate-2025-10.zip": "043c1fadd67306daa64f2a56f737b94d4f9ad8906229a255cdd14229fc4c9c8d"
+  }
+ },
+ "CLOUSDT": {
+  "klines": {
+   "CLOUSDT-1h-2025-10.zip": "968eaf4034f36980c6c24da51c7ff5838bf9e23b75beca0b4ad279466a7744fb"
+  },
+  "markPriceKlines": {
+   "CLOUSDT-1h-2025-10.zip": "f16630512e4d90ad695a7e291e2411481a6c183383e6937e6a913a583befed2b"
+  },
+  "fundingRate": {
+   "CLOUSDT-fundingRate-2025-10.zip": "d8052c985fe79975ecdad64a29c85e0ea20c16145098f011181e545a0cd0e55f"
+  }
+ },
+ "RECALLUSDT": {
+  "klines": {
+   "RECALLUSDT-1h-2025-10.zip": "c15a4274b4c81e717c01e524a414ce5c2b849d4499c39cd3ab32cbb531093bd1"
+  },
+  "markPriceKlines": {
+   "RECALLUSDT-1h-2025-10.zip": "556060a76511c1711eb49e02addf2a90e384dd4d7132ef0cbad6567352f1228b"
+  },
+  "fundingRate": {
+   "RECALLUSDT-fundingRate-2025-10.zip": "7dc13645c8eba7afe39882802272f0bda0bdf64ebb3134c8ea9748a168dc5750"
+  }
+ },
+ "ZBTUSDT": {
+  "klines": {
+   "ZBTUSDT-1h-2025-10.zip": "fefe76a11b59eaa0463a479966535f1c289ac251b12c4eed9a582e86fa104879"
+  },
+  "markPriceKlines": {
+   "ZBTUSDT-1h-2025-10.zip": "6591bebedb1ce008ffc2a0e21eec5ab713d403d64b2d85b9182d6e255f51fa89"
+  },
+  "fundingRate": {
+   "ZBTUSDT-fundingRate-2025-10.zip": "65669b9e03cc13dfab0c13dad11e9a1d82599c3ebb388d82d8d1d92ae960f9c5"
+  }
+ },
+ "LABUSDT": {
+  "klines": {
+   "LABUSDT-1h-2025-10.zip": "0a92abab60b7d08fb0fa9e5ad0ffb184ec459c5860439ec5b86f336fd8fea1e2"
+  },
+  "markPriceKlines": {
+   "LABUSDT-1h-2025-10.zip": "bb3376aa9ea4cd1aa7afaaae7fef8b39081eb34ec61ee6679d819b822bcc6549"
+  },
+  "fundingRate": {
+   "LABUSDT-fundingRate-2025-10.zip": "29d3c7a388004fea8ee7ef8fc664f1a1521840c5d8d357ef161df0bf1cf4dd14"
+  }
+ },
+ "RIVERUSDT": {
+  "klines": {
+   "RIVERUSDT-1h-2025-10.zip": "962c34c80e28739b995a578b2e5ab26d4b04e6a3025332e54ad14210b59b4427"
+  },
+  "markPriceKlines": {
+   "RIVERUSDT-1h-2025-10.zip": "fa0957eb69f16068195a19f643ba266e548b2202c75fdcb0934c9e04383d9142"
+  },
+  "fundingRate": {
+   "RIVERUSDT-fundingRate-2025-10.zip": "28c67d242f7611e12e6e56e16a4d403fe3d049c9ec62e116714545f039403ea4"
+  }
+ },
+ "RVVUSDT": {
+  "klines": {
+   "RVVUSDT-1h-2025-10.zip": "6e43658765a67ddb0aca7270847a325c5ef9ce003b1980c851b508a4f06b97c3"
+  },
+  "markPriceKlines": {
+   "RVVUSDT-1h-2025-10.zip": "e5811e36c78828757ad99b7e7115a4fba0a9b1e82c16c0f8d8005a0b33a41f3f"
+  },
+  "fundingRate": {
+   "RVVUSDT-fundingRate-2025-10.zip": "ee06f6037e078d66de429d1c0e536e0dbc4e18f83bc46f0838700cf034af3521"
+  }
+ },
+ "币安人生USDT": {
+  "klines": {
+   "币安人生USDT-1h-2025-10.zip": "a619237f70252b5e61adf307a53dc809d3529e298a4c3635770b35a2106a2f38"
+  },
+  "markPriceKlines": {
+   "@币安人生USDT-markPriceKlines": "42b7e7e0bce40e15122433fb9a60a6e1d20b5a9f3b3c20ab78e2a6ebc5179a6e"
+  },
+  "fundingRate": {
+   "币安人生USDT-fundingRate-2025-10.zip": "a1dd4dda3021e1e1df8098046431aab188935c6b4013cd6af2de6bd6d6379206"
+  }
+ },
+ "BLUAIUSDT": {
+  "klines": {
+   "BLUAIUSDT-1h-2025-10.zip": "1b53b9860db8abc2cdb12ecf12ab507ac665072c825864ad19a77781c168c116"
+  },
+  "markPriceKlines": {
+   "BLUAIUSDT-1h-2025-10.zip": "918805e097faaea041107150e256250ceeafa56706dace7feee1b25a79274867"
+  },
+  "fundingRate": {
+   "BLUAIUSDT-fundingRate-2025-10.zip": "1929280b5d78374e52167c491cab5c311bfa26822349d211af3e65dae3ae8ebe"
+  }
+ },
+ "TURTLEUSDT": {
+  "klines": {
+   "TURTLEUSDT-1h-2025-10.zip": "3d303d3e6e26221825b6beecb3aeac6ae028368d5e605952675b70441baf8f54"
+  },
+  "markPriceKlines": {
+   "TURTLEUSDT-1h-2025-10.zip": "8e87cf3ec31478de82ba0ac87562ab400ea41c15618c91e443621f11a6ea6496"
+  },
+  "fundingRate": {
+   "TURTLEUSDT-fundingRate-2025-10.zip": "f8f728c6eccb44c27b4832452ec079e8e437f5d9869a55894ef32cf34950d320"
+  }
+ },
+ "APRUSDT": {
+  "klines": {
+   "APRUSDT-1h-2025-10.zip": "78719ec504c85f7d370366ea796b8125bde07d9e61df62591f4c9b854f96f4fa"
+  },
+  "markPriceKlines": {
+   "APRUSDT-1h-2025-10.zip": "fd95df46e75ac5b5ed82918067395bc7ad697b9857f1fb4b574c0927c2401ee8"
+  },
+  "fundingRate": {
+   "APRUSDT-fundingRate-2025-10.zip": "72fdf791a5145ed8555db68b39714c8a95cd4dcb1f2a81fe4d8cc1428d61fa32"
+  }
+ },
+ "ONUSDT": {
+  "klines": {
+   "ONUSDT-1h-2025-10.zip": "8187109d0486c11d6a21c65e55b6c9ca4aa575de351341a5c40ec9a54f530d28",
+   "ONUSDT-1h-2025-11.zip": "eff6e8a2b8f5bb85d08d3ebda280c8a0587de01d064bc3fa39927366bc2a2e0f"
+  },
+  "markPriceKlines": {
+   "ONUSDT-1h-2025-10.zip": "d779a9e049bf6225370f1245507626294449abcae46b6c0ad5b9d411692962ed",
+   "ONUSDT-1h-2025-11.zip": "f57dad346b6d35118f9245dec9c2a96edb55ffb0a2561fd4365bb7834a9b0b85"
+  },
+  "fundingRate": {
+   "ONUSDT-fundingRate-2025-10.zip": "cd18f11f14e8d4209df158723eeadea70018a5c9deea8e8740aa75e09954ad52",
+   "ONUSDT-fundingRate-2025-11.zip": "737c7a7c5224be9218d035229a2dfb9635d132b0162f7fa5dc10370b697cabfb"
+  }
+ },
+ "42USDT": {
+  "klines": {
+   "42USDT-1h-2025-10.zip": "16573a2d5c49c56f1bea08e5c3bf4214c2e76b70d5bb976d2c8d3b32004673f5",
+   "42USDT-1h-2025-11.zip": "3b4d9e969dede8901a6ff4608d8855e1bae6cc4fac198b300188a8477267882d"
+  },
+  "markPriceKlines": {
+   "42USDT-1h-2025-10.zip": "d154adf410c546850c7f4fbebd54670e96f7490f22b47d81084973bff1d43d22",
+   "42USDT-1h-2025-11.zip": "64198a6bf94f9cee7ec423130d9924f569ec63aed9fa25b632ea7a87d489002f"
+  },
+  "fundingRate": {
+   "42USDT-fundingRate-2025-10.zip": "da2f9855502ebfff9793081c1ce129fa42309621fbd398f775255e903d880bb3",
+   "42USDT-fundingRate-2025-11.zip": "6499396709d3b9e13b19c202c987747d5cefffabc22f761a9b209acc8608190b"
+  }
+ },
+ "COMMONUSDT": {
+  "klines": {
+   "COMMONUSDT-1h-2025-10.zip": "b330136d975492622557397550cd40458572e89d7c2fb42f638eba1e0ef436c3",
+   "COMMONUSDT-1h-2025-11.zip": "68548c67a6636f7418c091f7bc717f129542a1574304ee70a8855fe7367116da"
+  },
+  "markPriceKlines": {
+   "COMMONUSDT-1h-2025-10.zip": "107f5feb1fb070c4ea7295f9f1781395a8ae6c0473ea9bfe7f65b33b48f77f25",
+   "COMMONUSDT-1h-2025-11.zip": "926d39a5260392c3a7366cac02bab798a3bf981834dcd6965a5b38bfecbc3edb"
+  },
+  "fundingRate": {
+   "COMMONUSDT-fundingRate-2025-10.zip": "84e58f5a61a386fd0a228160c26538a47780b313a5e901ec9d2381f7183e6936",
+   "COMMONUSDT-fundingRate-2025-11.zip": "467f4a7c629bf063bfdf4d6944040220550defad97d8364e85532552f94a2024"
+  }
+ },
+ "KITEUSDT": {
+  "klines": {
+   "KITEUSDT-1h-2025-10.zip": "52eb66fb84a01dac1ca6b290fd3f60c472291b72f093189e27d992edc3425ec0",
+   "KITEUSDT-1h-2025-11.zip": "702c663406a413fc92ac399621f4573dbd2575154dff9a6d1d6e603f322ee5d1"
+  },
+  "markPriceKlines": {
+   "KITEUSDT-1h-2025-10.zip": "447610c5c26250d1ba3532038b4dc52eaccc01d706766e2092928112b2e052df",
+   "KITEUSDT-1h-2025-11.zip": "1230c8e8cb82faed28b0b7fcb0a69b728c0a26e5230b66e53bab88a64d3f3773"
+  },
+  "fundingRate": {
+   "KITEUSDT-fundingRate-2025-10.zip": "83bbc29294d690af3bae469fde34796e67dfd8d15bd42d61a4d39ca5f951b4a7",
+   "KITEUSDT-fundingRate-2025-11.zip": "5f9ffcd74580da3511665cbbbbf57f79bb34d061c42d6f4c8ad6a4b7dc5bae5b"
+  }
+ },
+ "ATUSDT": {
+  "klines": {
+   "ATUSDT-1h-2025-10.zip": "c6e1217ab4663a3416afb786ac60cfbb35fee00347ad566ad94ca6b818a9d29d",
+   "ATUSDT-1h-2025-11.zip": "bb658a8e8b1c1a5583b9ff3ce59b9b47f4eb875a7f9284d1cfa25beba8623907"
+  },
+  "markPriceKlines": {
+   "ATUSDT-1h-2025-10.zip": "d4f231843a760786b0be0fe9ec9b82a82d252144c9a418451b694d51ebfb145d",
+   "ATUSDT-1h-2025-11.zip": "0fcd3a4226b59b50df1c6290e32f51d5ed9c7aa84561a3c12eb021ee28175627"
+  },
+  "fundingRate": {
+   "ATUSDT-fundingRate-2025-10.zip": "56237648d830065e949814a60f96c6708acb7d2d66dd67344c86d2bcc1c762e1",
+   "ATUSDT-fundingRate-2025-11.zip": "0b2c7a8c3609e4de46690ed0d27233d4cb07d8d824bfddc51bb11fd90376c089"
+  }
+ },
+ "CCUSDT": {
+  "klines": {
+   "CCUSDT-1h-2025-10.zip": "cf69e0d90473f83cce63b6f29f9c31559d5eb4738fe83ec004b82633b0cf0c6e",
+   "CCUSDT-1h-2025-11.zip": "645a84467317cfef9075ec1de016c7eb6876d26aebffdd4b0e8debd350e7a4f8"
+  },
+  "markPriceKlines": {
+   "CCUSDT-1h-2025-10.zip": "e1f110bceaeac791ec1d867ba5af8be4a40f4f741479ea3d352a7b082be84c09",
+   "CCUSDT-1h-2025-11.zip": "e227df0350111a8c42287f8fd3645ef455961d2fc35535fce8533e9332f27512"
+  },
+  "fundingRate": {
+   "CCUSDT-fundingRate-2025-10.zip": "741c5fe62828c2c00dbbc6e0e9b760b3a0621b7d41a21352e6a33b67f6781b5a",
+   "CCUSDT-fundingRate-2025-11.zip": "bf2626d9a43f18b661b8fffcce4cacb8998e995f3e99ee6b10674e352ede0a44"
+  }
+ },
+ "MMTUSDT": {
+  "klines": {
+   "MMTUSDT-1h-2025-11.zip": "7f4f14df96640083252c0b8a24ccfcd5a57cfea744bd6d562562a3ecc3014021"
+  },
+  "markPriceKlines": {
+   "MMTUSDT-1h-2025-11.zip": "69c744acb4293df53f21d1a36743f257e1d5cdb9292c341242b2eb920e138c57"
+  },
+  "fundingRate": {
+   "MMTUSDT-fundingRate-2025-11.zip": "3ff82c8235b5bf5348809d2d2b2ac3e72eca74ee0b2481bd1ea6db654c59081e"
+  }
+ },
+ "TRUSTUSDT": {
+  "klines": {
+   "TRUSTUSDT-1h-2025-11.zip": "58b296feacd419f997f097029d0f5add3adc07b18db5bc05c800efec6506059d"
+  },
+  "markPriceKlines": {
+   "TRUSTUSDT-1h-2025-11.zip": "b221c5c453e7bdaf5d2a6d37fbf79e6d3c324b02e7d0d6ec9dc876da082a89a5"
+  },
+  "fundingRate": {
+   "TRUSTUSDT-fundingRate-2025-11.zip": "acf686b3b5f2828b24bed4313b386c48a74d565c9d07859b09a6fcf7d40898a9"
+  }
+ },
+ "UAIUSDT": {
+  "klines": {
+   "UAIUSDT-1h-2025-11.zip": "e9815afaede131a1ed62a250fcc211deaa63e6fa85364867072503a8f383fb5b"
+  },
+  "markPriceKlines": {
+   "UAIUSDT-1h-2025-11.zip": "86a03605d8098705da1a0e0118a33119057742a6090542171a7e2dec64eda601"
+  },
+  "fundingRate": {
+   "UAIUSDT-fundingRate-2025-11.zip": "d3b9d5da3d6d0280410563bf9f9090f90a6f6dc0d45f1e4d22cb82258ba9f39c"
+  }
+ },
+ "STABLEUSDT": {
+  "klines": {
+   "STABLEUSDT-1h-2025-11.zip": "cb908647631caf889b9f3cd6b2c52a9a99d021dd412d0e0347444d234e47d964"
+  },
+  "markPriceKlines": {
+   "STABLEUSDT-1h-2025-11.zip": "53344aaff5c52f6f9bca6001064d5ed387ff3fc538f56155fc0da5e544032b64"
+  },
+  "fundingRate": {
+   "STABLEUSDT-fundingRate-2025-11.zip": "7905509740b29d45719948eb1494686dc2088a455e89dae677a6928a3554969c"
+  }
+ },
+ "FOLKSUSDT": {
+  "klines": {
+   "FOLKSUSDT-1h-2025-11.zip": "ce0d7721b05c5ab931b44bba3455dea9409e7012ce17b7a7d57f4e6c0054bf85"
+  },
+  "markPriceKlines": {
+   "FOLKSUSDT-1h-2025-11.zip": "7ca36a89ad294dd128bd4ddb6b1206c5094f47d43fbfa987f52f29c50d9071af"
+  },
+  "fundingRate": {
+   "FOLKSUSDT-fundingRate-2025-11.zip": "03567927e7af8b543bc45a9c1abdd3522183b9f6fc1b4ea13e368541b4298fc0"
+  }
+ },
+ "JCTUSDT": {
+  "klines": {
+   "JCTUSDT-1h-2025-11.zip": "1d5a6f928b204bb8afb7e064aad9a7737f7a9470f22d2ba5bcee8b57c3f0f6b8"
+  },
+  "markPriceKlines": {
+   "JCTUSDT-1h-2025-11.zip": "d142763ce06b38cc28f48fe495b9637b3960d871e715462929b6d8b032f35972"
+  },
+  "fundingRate": {
+   "JCTUSDT-fundingRate-2025-11.zip": "2a5beaabe1e6179280195769193fb34bccdb8390759c1dcaf2bf7d91436fa40e"
+  }
+ },
+ "ALLOUSDT": {
+  "klines": {
+   "ALLOUSDT-1h-2025-11.zip": "1be1896c059b835f644ad3d5aab21ce13abebb8024b08941f19ed862eb4717dc"
+  },
+  "markPriceKlines": {
+   "ALLOUSDT-1h-2025-11.zip": "f423931f564b62d22b6842785e6ba7fb50525ea302329eba423303154ff3aa78"
+  },
+  "fundingRate": {
+   "ALLOUSDT-fundingRate-2025-11.zip": "9df978b0ebddd488d199319bd22a2d500e5d03fc4805e0fb53585fc54d4b7a96"
+  }
+ },
+ "CLANKERUSDT": {
+  "klines": {
+   "CLANKERUSDT-1h-2025-11.zip": "e29c446a55ea79a33a35a3f7f70d13bf711f0a77f177ac9c6b6e98c2bc7b452d"
+  },
+  "markPriceKlines": {
+   "CLANKERUSDT-1h-2025-11.zip": "e1a5502b1ec1db673e0737c51e0ede495eaa9b6bfe11b7f44f5a310f73c4927a"
+  },
+  "fundingRate": {
+   "CLANKERUSDT-fundingRate-2025-11.zip": "74839101a314feac688e3f26f4a8daaa388cc747c78a9a2f1b667c30254e1895"
+  }
+ },
+ "BEATUSDT": {
+  "klines": {
+   "BEATUSDT-1h-2025-11.zip": "b223842a6cd8661a110745f0e72e8bbb648fc03e781898a1ea316c634b665283"
+  },
+  "markPriceKlines": {
+   "BEATUSDT-1h-2025-11.zip": "d5889fde566b7b54d7da7a64d568cbfb5e7e445b105353844e7ad72b80c90e36"
+  },
+  "fundingRate": {
+   "BEATUSDT-fundingRate-2025-11.zip": "d333d8c49c30a668ca6c095549bc2b8df33669b840e3d9b9c4fb0ba053d24000"
+  }
+ },
+ "PIEVERSEUSDT": {
+  "klines": {
+   "PIEVERSEUSDT-1h-2025-11.zip": "e739e3a1459770f8826a99da0ff0335850fed78990423e53aeffabd00989b188"
+  },
+  "markPriceKlines": {
+   "PIEVERSEUSDT-1h-2025-11.zip": "b1bce4d69baadd002fb4e13d2c63165ad30d57d5f1cb82335cd1c2208b611d08"
+  },
+  "fundingRate": {
+   "PIEVERSEUSDT-fundingRate-2025-11.zip": "eb58fee06de731f5cd4d4838e74d6042c285e5887412c8683fe3d17a5f6a2f43"
+  }
+ },
+ "SENTUSDT": {
+  "klines": {
+   "SENTUSDT-1h-2025-11.zip": "964c4ab3dca17ef851a0b327b679e013af4dd01e43625a138d5c376ccbff5145"
+  },
+  "markPriceKlines": {
+   "SENTUSDT-1h-2025-11.zip": "0ffacc27917db459e0d66dae5b34ad6fc5a83338b27c9d2378a62242970cf157"
+  },
+  "fundingRate": {
+   "SENTUSDT-fundingRate-2025-11.zip": "eb416131be6439212207fe9fba4afd43a3e547dea30a91267330cfc562241e01"
+  }
+ },
+ "GAIBUSDT": {
+  "klines": {},
+  "markPriceKlines": {
+   "GAIBUSDT-1h-2025-11.zip": "32536eac2ec8af4fd7dc7d0ce8c8e15f71ac0473498d14f02d9c45647cdae059"
+  },
+  "fundingRate": {
+   "GAIBUSDT-fundingRate-2025-11.zip": "af0d69b87f405a84a3e6cc6dd9870fca45aa555332ffbf4aadeaa8453ed656cb"
+  }
+ },
+ "BOBUSDT": {
+  "klines": {
+   "BOBUSDT-1h-2025-11.zip": "34e61f1cc9d49c5ce3cabec4fd717f5f1c5869e73a3600e90b7aece36afb17cb"
+  },
+  "markPriceKlines": {
+   "BOBUSDT-1h-2025-11.zip": "09feddef9d82b1c4fb2ec5df490fa305fbe41521808c5a7fbfab13643807a859"
+  },
+  "fundingRate": {
+   "BOBUSDT-fundingRate-2025-11.zip": "1d7bbf7375ddab6743e3643149447787bca464a8ee2050de9d1784e5c382fd2b"
+  }
+ },
+ "IRYSUSDT": {
+  "klines": {
+   "IRYSUSDT-1h-2025-11.zip": "492458c1d62862423ca15424f077eda9c0942dac380f28ca74176366e6ca2b7d",
+   "IRYSUSDT-1h-2025-12.zip": "a127e0f4301f1cd80d584b6a1ec017eecda31ba9ca6714a875b5a90b67ccfc0c"
+  },
+  "markPriceKlines": {
+   "IRYSUSDT-1h-2025-11.zip": "07c9361fec51e5369fdd1ff35c00eedf6bcbfe478828d7df7f5d7aba06968531",
+   "IRYSUSDT-1h-2025-12.zip": "5e792c248251ca1b6913c0046423dfba0a880897295ae86fc32709018bbf3351"
+  },
+  "fundingRate": {
+   "IRYSUSDT-fundingRate-2025-11.zip": "ee216ed1ccf4079356ea87f954a935235903d139fff101c04cb03ceeda4ed5e3",
+   "IRYSUSDT-fundingRate-2025-12.zip": "79c35e3667b302ea0703e70af5bb5e69a99abbdc77dfe10c46dd3601d4ee6802"
+  }
+ },
+ "RLSUSDT": {
+  "klines": {
+   "RLSUSDT-1h-2025-12.zip": "f2d0992dc66b5c9f8354ce72b06d113ba2603509853d0c64e0f0b20d084f48a9"
+  },
+  "markPriceKlines": {
+   "RLSUSDT-1h-2025-12.zip": "4e4cd4e8c60269e55237175488be51e9b79b101bde3aef5e9d44268357160f5b"
+  },
+  "fundingRate": {
+   "RLSUSDT-fundingRate-2025-12.zip": "2a8021a41be509d12a7785e7ee7a5ccec4bc65a6ab045e93bc6b31293f85f9cc"
+  }
+ },
+ "POWERUSDT": {
+  "klines": {
+   "POWERUSDT-1h-2025-12.zip": "80ec1be4c43faf621837237bf3de19adf156d855bcde79b20717918ee6647cf7"
+  },
+  "markPriceKlines": {
+   "POWERUSDT-1h-2025-12.zip": "20f87d749bb79aa0f926db756fbba55f6bf3749ae8329f0b67e8bf62ca19d057"
+  },
+  "fundingRate": {
+   "POWERUSDT-fundingRate-2025-12.zip": "5d004f9c52c0edd1549c537636b347813ed1ad2dd0dffb98451182439cbbf724"
+  }
+ },
+ "WETUSDT": {
+  "klines": {
+   "WETUSDT-1h-2025-12.zip": "cdb72699041d6652e42140207086d8084d71853b3593406370774afe16842342"
+  },
+  "markPriceKlines": {
+   "WETUSDT-1h-2025-12.zip": "e5e968a87222c1256b3752674b5543a3585b5a277322dbd86ae8438da409548d"
+  },
+  "fundingRate": {
+   "WETUSDT-fundingRate-2025-12.zip": "eccbe6f26cb720be46d8fc8a1c895f29916b15a2f1c990052f81b902dd0b6c2c"
+  }
+ },
+ "NIGHTUSDT": {
+  "klines": {
+   "NIGHTUSDT-1h-2025-12.zip": "1c551cc6aebb6d282b895c0bf730d424d0e41d037e3a4a7540197d6f3c4f30a2"
+  },
+  "markPriceKlines": {
+   "NIGHTUSDT-1h-2025-12.zip": "a6f304b4c58e504bfbcfb159c83cc091372782823d37c18248ad940c2da037e8"
+  },
+  "fundingRate": {
+   "NIGHTUSDT-fundingRate-2025-12.zip": "1c7e99955bba164bd399d314e3defead2bf5f128ea0e533f4456b1990457de11"
+  }
+ },
+ "USUSDT": {
+  "klines": {
+   "USUSDT-1h-2025-12.zip": "3a98c8aa2761d63e5dc2519320986c6d487fefd11c823dab618d7896dd2c18d6"
+  },
+  "markPriceKlines": {
+   "USUSDT-1h-2025-12.zip": "388ea0b61bbb0fbefa12004c8d743c67bf81c3a595158806f4fe83438b57a8e2"
+  },
+  "fundingRate": {
+   "USUSDT-fundingRate-2025-12.zip": "5c0a2c91ef6440f0a3598ede8f56f76a741ca36b0c97786dfb916c106eee0f05"
+  }
+ },
+ "CYSUSDT": {
+  "klines": {
+   "CYSUSDT-1h-2025-12.zip": "6e82b8daa8bf32ea182a4d69ad5ff294c957b00c7cfea5d42a86cc0b21c7d0b3"
+  },
+  "markPriceKlines": {
+   "CYSUSDT-1h-2025-12.zip": "be04914a87e660ef2607e9666488b09f0f818b9bae6da2b04b076820bf7a3c40"
+  },
+  "fundingRate": {
+   "CYSUSDT-fundingRate-2025-12.zip": "9729eb4901320e4658a52ad4fbad09f66e67a04c6c3be896b352bee884932e2b"
+  }
+ },
+ "RAVEUSDT": {
+  "klines": {
+   "RAVEUSDT-1h-2025-12.zip": "49977795001c4ec2667bc405cea37e64e7c8a5f1c8a9822b2cb1c17906773293"
+  },
+  "markPriceKlines": {
+   "RAVEUSDT-1h-2025-12.zip": "c7a24f3e8020905daa72452efb3a841e0b29ef500d772528d5688bec99114924"
+  },
+  "fundingRate": {
+   "RAVEUSDT-fundingRate-2025-12.zip": "36e6501860700f49bbb3f4ebbb4bebd1e521e5101029e26a1a4df25447d011d4"
+  }
+ },
+ "ZKPUSDT": {
+  "klines": {
+   "ZKPUSDT-1h-2025-12.zip": "9c1172ed781af07699f7c29bd4c30588fbd87d1eec85ba1297a216e24eca261b"
+  },
+  "markPriceKlines": {
+   "ZKPUSDT-1h-2025-12.zip": "a3be288946dfd79e753522791124cdaed5147c5df0b23a10d850524b8141526e"
+  },
+  "fundingRate": {
+   "ZKPUSDT-fundingRate-2025-12.zip": "fbd50fbb0b424918098b353136117a0d263d0a1cc700491b446bf8255f7261a1"
+  }
+ },
+ "GUAUSDT": {
+  "klines": {
+   "GUAUSDT-1h-2025-12.zip": "0f071c9059c33fcc4ab799d92dcb984ae23fff336c61567d6b4d49fe83ac7e79"
+  },
+  "markPriceKlines": {
+   "GUAUSDT-1h-2025-12.zip": "7f32ee3f44e49ab277d2a1b43c452eb12343f73e19c0bcf43c0e2dcae52c9444"
+  },
+  "fundingRate": {
+   "GUAUSDT-fundingRate-2025-12.zip": "ecd1027dbdea3579539b76aadf89e4678ffabdc00cae64d57752f5fc67b741fa"
+  }
+ },
+ "IRUSDT": {
+  "klines": {
+   "IRUSDT-1h-2025-12.zip": "6a3cca114ec37082453483fb214d0ad39940e84ab0af2f7882754a8e4d2d23f7"
+  },
+  "markPriceKlines": {
+   "IRUSDT-1h-2025-12.zip": "d393c5e6ffe64a7c9c8decee212a5d9abc4d2342c20b49338fece57605bb7ae4"
+  },
+  "fundingRate": {
+   "IRUSDT-fundingRate-2025-12.zip": "03ab3e42b14658838cca7431b47c4017756d31d48dbad5318ffb7a5bb7055717"
+  }
+ },
+ "LITUSDT": {
+  "klines": {
+   "LITUSDT-1h-2025-12.zip": "8a92afa0f2ee875b880d37161055690394f14172eea48d6e243061db9426c6d3"
+  },
+  "markPriceKlines": {
+   "LITUSDT-1h-2025-12.zip": "f0431f04924caf869be72e45f579cb323ff398d0ce07c7287cab22047a0a289b"
+  },
+  "fundingRate": {
+   "LITUSDT-fundingRate-2025-12.zip": "ae028573eb64c1955aff2167c3e8d65fc1817285e126bb5ebbc601fede11a82c"
+  }
+ },
+ "BREVUSDT": {
+  "klines": {
+   "BREVUSDT-1h-2025-12.zip": "b189b4a11fd6db15983957510f3ed502beb725e7ec03da43fad2b32817def659",
+   "BREVUSDT-1h-2026-01.zip": "e8076b99ffb2c93c67de88c495de32cace6277790a271c493deac69384eab5fe"
+  },
+  "markPriceKlines": {
+   "BREVUSDT-1h-2025-12.zip": "9394a1e1e1349404dd16876543b24bc0603d11f50fe0cd110dca0f37b7266b8a",
+   "BREVUSDT-1h-2026-01.zip": "b1ad052ec89cbf83e2a2af2bddfc3f7aae1f400c6f978a9aab52bfe8779f1c8d"
+  },
+  "fundingRate": {
+   "BREVUSDT-fundingRate-2025-12.zip": "79579737a6952d78041898b464b2c522c708823f31cea3e6d708ccaa4ca5ad1b",
+   "BREVUSDT-fundingRate-2026-01.zip": "583a7952c588f553f264a5814697e49bf14b3e0889f606ee5c25ae0a3e5e2328"
+  }
+ },
+ "COLLECTUSDT": {
+  "klines": {
+   "COLLECTUSDT-1h-2025-12.zip": "6d5854b8471fa5dfa297b394f86141fc7bc996fd18da8c5062b5db5edf9dd333",
+   "COLLECTUSDT-1h-2026-01.zip": "8abcc2f9f8c397f54aad5a32e377ce521734114f52d920d1a47caa0820f0f507"
+  },
+  "markPriceKlines": {
+   "COLLECTUSDT-1h-2025-12.zip": "4def34589a047311916286a1d11c9b1a5540109288496fbb93b79c0873e5a066",
+   "COLLECTUSDT-1h-2026-01.zip": "1999e8d2655f6db8e5cb43941a921c9f4321d51996e7ad634a605c112ef564e1"
+  },
+  "fundingRate": {
+   "COLLECTUSDT-fundingRate-2025-12.zip": "de0e8a8e33fb11401e8943d51c93a451dd51b325bb7dbdf7e8d2c3fc89b886e7",
+   "COLLECTUSDT-fundingRate-2026-01.zip": "d1dbb504828d8e12a328e77b7f2ac4b2290f3d506352dc7636ff783ca8dc885a"
+  }
+ },
+ "MAGMAUSDT": {
+  "klines": {
+   "MAGMAUSDT-1h-2025-12.zip": "6225cfe0541d48e6460bbec2c377e46d16fa121fb6fb7d9257ef711d33712167",
+   "MAGMAUSDT-1h-2026-01.zip": "941bdbfe63222ee62e431f85d7d8e8fdc503a0360e2943c6eeb59f7cf0f1ca53"
+  },
+  "markPriceKlines": {
+   "MAGMAUSDT-1h-2025-12.zip": "3573714bb28480245289d9eb86beead566a700e154c6c8b62e90968d87d6a04c",
+   "MAGMAUSDT-1h-2026-01.zip": "5f49f1058515c47d9c95fc912581a77bcf2c448cc2e1d195e6dc44a42db60f44"
+  },
+  "fundingRate": {
+   "MAGMAUSDT-fundingRate-2025-12.zip": "ff7470e3e177c93bb3dbae3dfb4db4ebe802f8f2522da8668ca730d57828d366",
+   "MAGMAUSDT-fundingRate-2026-01.zip": "1337dc53b99d7465c3cf16ab090be46bc47679b9388eccf44ee97cf6e4a753de"
+  }
+ },
+ "ZAMAUSDT": {
+  "klines": {
+   "ZAMAUSDT-1h-2026-01.zip": "193a6781ffb513fd8b385ef0d46ef876477227d8f34c6f75a0c0c8f4f304e2e2"
+  },
+  "markPriceKlines": {
+   "ZAMAUSDT-1h-2026-01.zip": "7e07ef23d5edef3f5b2ffa9201a22833a397454fff035d2f5db1a2a3169f6148"
+  },
+  "fundingRate": {
+   "ZAMAUSDT-fundingRate-2026-01.zip": "63d90732c695e02f8699f9fa96f64fdb6a1a40d3aec411f4e453ac3e656ada95"
+  }
+ },
+ "FOGOUSDT": {
+  "klines": {
+   "FOGOUSDT-1h-2026-01.zip": "05143b1debd505b3a3e6a168d92abfe3df763300a8191a497af5653316fe1362"
+  },
+  "markPriceKlines": {
+   "FOGOUSDT-1h-2026-01.zip": "73503525ae3e6d0d0d172ae87c82923c7cd5025228e4219a4001ef0bf01af91a"
+  },
+  "fundingRate": {
+   "FOGOUSDT-fundingRate-2026-01.zip": "8c3b21c06c83a84ce6c05351b6da22b4d3c18e077e558d4d3e77495c2317dffc"
+  }
+ },
+ "FRAXUSDT": {
+  "klines": {
+   "FRAXUSDT-1h-2026-01.zip": "5aaa7b3ec5a6e32f5301145c59173e0b60327b0ae91150364c5e47146ca86554"
+  },
+  "markPriceKlines": {
+   "FRAXUSDT-1h-2026-01.zip": "4a6d31ada807b4945a3c3672c8a5a0c2b52d6225bc51eb57e08efa7d5a86bf77"
+  },
+  "fundingRate": {
+   "FRAXUSDT-fundingRate-2026-01.zip": "0a4a4c3696ad31adfafd62248c5e79739b00f725b9a97415c94e7b79de230d32"
+  }
+ },
+ "SPORTFUNUSDT": {
+  "klines": {
+   "SPORTFUNUSDT-1h-2026-01.zip": "dde2273190b580bda99774fa34f3356f6725e7a025c72cc1ee13b8429755a6b9"
+  },
+  "markPriceKlines": {
+   "SPORTFUNUSDT-1h-2026-01.zip": "9494ce058d7ce0574d42b8b2844fc433dd337fa3e78dd378123e811fe0b47ffe"
+  },
+  "fundingRate": {
+   "SPORTFUNUSDT-fundingRate-2026-01.zip": "7ea6097d53252c7cb80704345d142c519961dcd6d164adc58d4aef40fd35b171"
+  }
+ },
+ "AIAUSDT": {
+  "klines": {
+   "AIAUSDT-1h-2026-01.zip": "24d62e458386fcc48efb00b9addce3c3285f8b269ee5f0a79a52323a6b8eccd1"
+  },
+  "markPriceKlines": {
+   "AIAUSDT-1h-2026-01.zip": "731ed83f19820ea96ca6a5c775af335a1affbc9ba5241f45021065b56db9147c"
+  },
+  "fundingRate": {
+   "AIAUSDT-fundingRate-2026-01.zip": "d2878474ff5aa94fc74f777ce4b9f06a7a1aa189491fff62131466061b6aa866"
+  }
+ },
+ "ACUUSDT": {
+  "klines": {
+   "ACUUSDT-1h-2026-01.zip": "90d5786187ee0a279c4e8dba49eca5090e7c3f512953b2f938cf8aa7289f0517"
+  },
+  "markPriceKlines": {
+   "ACUUSDT-1h-2026-01.zip": "f447104d1cd6bbdffa7822b8cda92dc03bc0f9c170c630eab952ef7f2cdb623c"
+  },
+  "fundingRate": {
+   "ACUUSDT-fundingRate-2026-01.zip": "1fc0b09eb5a495ebd28f9cd9df999a6c9fa0356b42d8f8287212dd15a9d0116d"
+  }
+ },
+ "我踏马来了USDT": {
+  "klines": {
+   "我踏马来了USDT-1h-2026-01.zip": "4cb5eff46943a91dd5d40eb91583f291fe7b89c3da8e349e73f00cd45d7af7ad"
+  },
+  "markPriceKlines": {
+   "@我踏马来了USDT-markPriceKlines": "be22a29bfb70e3ac4ead11a98f8c42e0fdfbdcb8ed9f1bba6e10f20a1608c35e"
+  },
+  "fundingRate": {
+   "我踏马来了USDT-fundingRate-2026-01.zip": "10a2e905911ae9b765a9e807272449ca4b8222dbcff1e795d27bcf6f061a812d"
+  }
+ },
+ "ELSAUSDT": {
+  "klines": {
+   "ELSAUSDT-1h-2026-01.zip": "729c8eb7657249fe7822b400dc5c65863a045528dd8e6fba791a3ddb5d049d47"
+  },
+  "markPriceKlines": {
+   "ELSAUSDT-1h-2026-01.zip": "99cca4804105cb345cf5a9301e9d6ca6d850a3cc8c1a392abd4b5d9528aeb083"
+  },
+  "fundingRate": {
+   "ELSAUSDT-fundingRate-2026-01.zip": "b36e5d27eaf44741f1afd7a243a5b7d19a508b83334dfdab759f90bd3892ced4"
+  }
+ },
+ "SKRUSDT": {
+  "klines": {
+   "SKRUSDT-1h-2026-01.zip": "fdfb0d85873e4d20fe111fa13ce54b46c57c3dcdfb78e4ea2c4abd43ee243cd7"
+  },
+  "markPriceKlines": {
+   "SKRUSDT-1h-2026-01.zip": "b74ce9d91677295c977068813d208134a25ccbd1c73e284d8640526d30cab5c3"
+  },
+  "fundingRate": {
+   "SKRUSDT-fundingRate-2026-01.zip": "a2e6354aaeee70a7ef8252030d131d4bb4d751f1af8f9413ee7cb384e5753d33"
+  }
+ },
+ "SPACEUSDT": {
+  "klines": {
+   "SPACEUSDT-1h-2026-01.zip": "140b1b83ce10e11d5e51976cfa9659fdad52f12e48ff5bfd1570effc776eb147"
+  },
+  "markPriceKlines": {
+   "SPACEUSDT-1h-2026-01.zip": "614ef322db3a249b1abcc890127aaa89a55de4cb61b0ca70dd94c685cb054601"
+  },
+  "fundingRate": {
+   "SPACEUSDT-fundingRate-2026-01.zip": "5780e87bae5ae005f3e9ca29f4b2bcf0fbd16ff2aa8e9411b42d97b9156d3c76"
+  }
+ },
+ "FIGHTUSDT": {
+  "klines": {
+   "FIGHTUSDT-1h-2026-01.zip": "2329a7e34cf938247024c36618e6a015cfcd1249f9f1328618cd29a338b3a11d"
+  },
+  "markPriceKlines": {
+   "FIGHTUSDT-1h-2026-01.zip": "c2534a760a05bae8d63c7e5224c35bf98483a734be2d321a64b5386d5c0d8784"
+  },
+  "fundingRate": {
+   "FIGHTUSDT-fundingRate-2026-01.zip": "2945b8bdc6b6e2dbd67119839612e68cf3bc5e5ae257173aeeb85643d7c3aa5a"
+  }
+ },
+ "BIRBUSDT": {
+  "klines": {
+   "BIRBUSDT-1h-2026-01.zip": "a70b1a4f7ae7f7ec1848aa07bc7ab6972f29e7d90e42a7cf3c1b6a1102ea49cc",
+   "BIRBUSDT-1h-2026-02.zip": "77dc353541ba5286a9ebeafb98aff39d6117d2f06b90f9a6c891b62b4af35aaa"
+  },
+  "markPriceKlines": {
+   "BIRBUSDT-1h-2026-01.zip": "35df4d2fa0280408421b20308c10b10205b46d0a8aab528481caf0b8bec3bc7d",
+   "BIRBUSDT-1h-2026-02.zip": "fcb94ca910b4d4f06007d42c0736352652f232bfe7e27fb23ab89ace8b5b2f03"
+  },
+  "fundingRate": {
+   "BIRBUSDT-fundingRate-2026-01.zip": "b6a538faae9a3039277267c4c82324b03bf8a15cba434e278c12728415247e16",
+   "BIRBUSDT-fundingRate-2026-02.zip": "8249c4644ec056c7807cc6228a6c5341e7ef8e8092f93207f38fc7dcb27942ed"
+  }
+ },
+ "GWEIUSDT": {
+  "klines": {
+   "GWEIUSDT-1h-2026-01.zip": "c6167a7dfeb5de73ab8160fded60e5dd429b60e77932c4b713501cd75f4dd165",
+   "GWEIUSDT-1h-2026-02.zip": "0255a534ea7f1f91b35dc2a97d141eacea710943dd5f32573da18f1b6a37a4bb"
+  },
+  "markPriceKlines": {
+   "GWEIUSDT-1h-2026-01.zip": "61ff24ef4e27ce151747c081fa89ebaca7bdea3db831e947c8cf3652447ccf69",
+   "GWEIUSDT-1h-2026-02.zip": "09880039cc518c733aff4fa376dd287816889bbf88cb5c82b7463f8062a2218a"
+  },
+  "fundingRate": {
+   "GWEIUSDT-fundingRate-2026-01.zip": "d9df05992768ff41c31800fbe61b5057d0263ccc92f655c16b734d64d4d7495c",
+   "GWEIUSDT-fundingRate-2026-02.zip": "4b8a3953bb59942a4ee01faf2ae00379ec6a3031a656d820e86708329ee4e108"
+  }
+ },
+ "MEGAUSDT": {
+  "klines": {
+   "MEGAUSDT-1h-2026-01.zip": "152c6e7af0ecb1c67af4274cbb7de173e04fb35b09f403487fff6f9c7107d083",
+   "MEGAUSDT-1h-2026-02.zip": "f3d257a5dcbdca35480f65dbabc124ca16d159e2d5f56ee7cee866f5732004ff"
+  },
+  "markPriceKlines": {
+   "MEGAUSDT-1h-2026-01.zip": "8a70d36a018dd4dfc3e7d64eeda241c95884354097dd2b4d2cca53b31f3e42ab",
+   "MEGAUSDT-1h-2026-02.zip": "56c206e0b2f5bd2c302bbe7eff4fe7aa87f3ea210c6fdfe9773483c0f045ea36"
+  },
+  "fundingRate": {
+   "MEGAUSDT-fundingRate-2026-01.zip": "6f429b371e7a215b011d0a7253e6e9d9422268e5bd7f6bda08448a3d42b579ec",
+   "MEGAUSDT-fundingRate-2026-02.zip": "a2f1752e5fd9742cb352874aee63e69d70c1fff4d2cff87c4c15385f0a6ed1de"
+  }
+ },
+ "INXUSDT": {
+  "klines": {
+   "INXUSDT-1h-2026-01.zip": "57ff7771991f225f44da8b686af7449b96add1ebed72464faab786cc1df60bc2",
+   "INXUSDT-1h-2026-02.zip": "6e291d0d945806572cb9daae38c6217ceece94b10a7ed2a2679fe9bdc14944e3"
+  },
+  "markPriceKlines": {
+   "INXUSDT-1h-2026-01.zip": "2159746c25504c3aa1c5c4104697a0271c8f184f28a0f78dfe841908e80caf58",
+   "INXUSDT-1h-2026-02.zip": "ddfa6cce3933e813d5ae07bf053dab2c788e46c9e8f72ed37992968990b4793f"
+  },
+  "fundingRate": {
+   "INXUSDT-fundingRate-2026-01.zip": "d71b8cabd87e7d468ca54d78ba420cefcf361f6c97d1a4ff6f5ddae7635ddb4c",
+   "INXUSDT-fundingRate-2026-02.zip": "dcf1887ffb19641160abf5ff8e7f3a6c57431fce6daaa8e5c67a7f4c5f2fe77a"
+  }
+ },
+ "TRIAUSDT": {
+  "klines": {
+   "TRIAUSDT-1h-2026-02.zip": "75a63d878dcf62a71e1ddd5470f6c25fd48e0f4846a19fcd5f7fd7516e1b9a2a"
+  },
+  "markPriceKlines": {
+   "TRIAUSDT-1h-2026-02.zip": "75a98b3ce95c720d66dfb7b6b80ec8997a7c21a774ec6bc34265bbc6ce2e3a0a"
+  },
+  "fundingRate": {
+   "TRIAUSDT-fundingRate-2026-02.zip": "25a1ed3d990682cdb42a7366ec1582628f4e20f7929e8515999a6f0fd885bf7d"
+  }
+ },
+ "ESPUSDT": {
+  "klines": {
+   "ESPUSDT-1h-2026-02.zip": "7bf154dce7c367288e9e111c7734eb877dd932b96aa4db5461c82ddc6604a51c"
+  },
+  "markPriceKlines": {
+   "ESPUSDT-1h-2026-02.zip": "1a2fd42a668236fe668bb00baf8f0e28d012e638861924c65397d975785a5f54"
+  },
+  "fundingRate": {
+   "ESPUSDT-fundingRate-2026-02.zip": "cc419ad57470f15eeab62d813da9ea5494951ccd5149ba9ed5c8ef6da6995436"
+  }
+ },
+ "AZTECUSDT": {
+  "klines": {
+   "AZTECUSDT-1h-2026-02.zip": "c8d2becc994e9ec1f0c1608fa11ec54e41f2ee0978a699c5c379cc458e4480ae"
+  },
+  "markPriceKlines": {
+   "AZTECUSDT-1h-2026-02.zip": "a22d4cf1e5217b7a4db1f35ff6f021ca4357caa9fb55f0237077778dab84812f"
+  },
+  "fundingRate": {
+   "AZTECUSDT-fundingRate-2026-02.zip": "fe64e70025702f4d3261416a228e837d5c5bdf1ee4a47c2debec4c48872fcce8"
+  }
+ },
+ "OPNUSDT": {
+  "klines": {
+   "OPNUSDT-1h-2026-02.zip": "246c753f66276d0435c0f329d2324b91c6e42ecb8583a3b629f180c29a4ad28c",
+   "OPNUSDT-1h-2026-03.zip": "08d005b72a822da7597695ea65bb89aea8c7a24c85da16936714b8872f20c815"
+  },
+  "markPriceKlines": {
+   "OPNUSDT-1h-2026-02.zip": "73bd405d4258d5e7796f384047d2143fa86a4152840e6ffb0fbc402aae2e7ea3",
+   "OPNUSDT-1h-2026-03.zip": "77d32cbaccfc9f30f206624e4fce4ff56b719b6ff6e1652c38ca3b7700a12370"
+  },
+  "fundingRate": {
+   "OPNUSDT-fundingRate-2026-02.zip": "2c9bac5a553e54df86e1e2f4c82a7777c6d510f653440931992debb42b7d05ad",
+   "OPNUSDT-fundingRate-2026-03.zip": "37a5a7935d38f937b1f8dc3e9e8788653e5ef0f85725affa470dab995c99e12f"
+  }
+ },
+ "ROBOUSDT": {
+  "klines": {
+   "ROBOUSDT-1h-2026-02.zip": "5546c35d1f31e073c66cddb6ee5d0526f42f31964389e650b3acef23c0af4abc",
+   "ROBOUSDT-1h-2026-03.zip": "29bf5fee1ffbdf220517dbebcbd5f2f8b701400866f0b84767cf0ece3071ce85"
+  },
+  "markPriceKlines": {
+   "ROBOUSDT-1h-2026-02.zip": "f3b804643ddc709b3d5bec0066ebdc913ba75616d26c51e08fbdfc9c3af538e0",
+   "ROBOUSDT-1h-2026-03.zip": "c833b70180b5290b887323ceef352918dfc63429437d1ed5a52d9533252433f1"
+  },
+  "fundingRate": {
+   "ROBOUSDT-fundingRate-2026-02.zip": "351145ad959577d656cd6e67f18a2f08954e125499a4aa64b1ffe2b3908308bf",
+   "ROBOUSDT-fundingRate-2026-03.zip": "b3f7ac9e490e9c5d00ebc209d07df38b7754804816d50f8534abfa1bdd5d4c4e"
+  }
+ },
+ "KATUSDT": {
+  "klines": {
+   "KATUSDT-1h-2026-03.zip": "b1ca9ec16335f0ccf30b12a32c902542404120cbf9ca0fba316b94f51fb43157"
+  },
+  "markPriceKlines": {
+   "KATUSDT-1h-2026-03.zip": "7eefbc279413896eb607511d559b8e349f42458e01afacb21ff69b36a6c51d2f"
+  },
+  "fundingRate": {
+   "KATUSDT-fundingRate-2026-03.zip": "b0693bc4f0886d25347b50afce9b0e8e84029fd8bd95e1561f07e910acde19ae"
+  }
+ },
+ "MANTRAUSDT": {
+  "klines": {
+   "MANTRAUSDT-1h-2026-03.zip": "0ab85367c52a1d7d0d10df90927fe9e9db5c9837db48414e33a377d5e7a8ebf5"
+  },
+  "markPriceKlines": {
+   "MANTRAUSDT-1h-2026-03.zip": "6ca4899b72c7600c92fa946c667738eb0cb17f82b97f1bcdd21678ed1e951e22"
+  },
+  "fundingRate": {
+   "MANTRAUSDT-fundingRate-2026-03.zip": "aac0a563dd6f2f32b515fbbdba329d13a7ad90a98f67f9ce7dabf9ee857ddf35"
+  }
+ },
+ "龙虾USDT": {
+  "klines": {
+   "龙虾USDT-1h-2026-03.zip": "e08d3ec795b3719e0a7d8e8adcbdbc8200fd7d7701a9ba647658a2d4fa834842"
+  },
+  "markPriceKlines": {
+   "@龙虾USDT-markPriceKlines": "b6aeb36bb9f26940d58729330b53e63f34625319f3982b5bbc1c93981e655d4a"
+  },
+  "fundingRate": {
+   "龙虾USDT-fundingRate-2026-03.zip": "888f917d88c54756f59af06645e8135cc6b287fe7b385bb5cf0f65fff65f7704"
+  }
+ },
+ "CFGUSDT": {
+  "klines": {
+   "CFGUSDT-1h-2026-03.zip": "1baea37cecb470c694d627c208c06416749ea7066956faefd50d66162c3419f2"
+  },
+  "markPriceKlines": {
+   "CFGUSDT-1h-2026-03.zip": "c66e160ebcffb4d7b04d43e6d27769785afafc5bf8d21bb8d1f7522971132541"
+  },
+  "fundingRate": {
+   "CFGUSDT-fundingRate-2026-03.zip": "dca0a452fe6a190d112d1ced8687b5f2fd8934f031badc362cd028b19dc32d27"
+  }
+ },
+ "EDGEUSDT": {
+  "klines": {
+   "EDGEUSDT-1h-2026-03.zip": "582defe385d914815f8ca267de1bf4a110995ee950aa70e4dbc0295ec5da14ad"
+  },
+  "markPriceKlines": {
+   "EDGEUSDT-1h-2026-03.zip": "cc8b38712c1d1c57b88ae6ee23d02d5f9c74fbebd094b0f41b67d3a10fed2b6e"
+  },
+  "fundingRate": {
+   "EDGEUSDT-fundingRate-2026-03.zip": "c8899d1410c1b7df523d47caa2f0b2837b02b24d6af63e7bc02024cd31c3024e"
+  }
+ },
+ "BSBUSDT": {
+  "klines": {
+   "BSBUSDT-1h-2026-03.zip": "4abd247fa03b2056bf70da509087bacd7de02637efdc978f63da797751f40d33",
+   "BSBUSDT-1h-2026-04.zip": "d1e8e0174b21f19186de45c82c3554c1eec2045a4bbbee6b2e4964d4dd022ace"
+  },
+  "markPriceKlines": {
+   "BSBUSDT-1h-2026-03.zip": "4702ddb7dea2c0de6152cda8d4c62d8a10b10b80b06afcfe8b76237cfefa156d",
+   "BSBUSDT-1h-2026-04.zip": "951da35eb07d81c568c2fc1ff840092014c5a7d3295624856828c2bc2baf9609"
+  },
+  "fundingRate": {
+   "BSBUSDT-fundingRate-2026-03.zip": "6e665ed625cf746bb3f9dc534d887b0d9f9cb0a7ce5fea2e936355a7281b8d97",
+   "BSBUSDT-fundingRate-2026-04.zip": "0f378baa0a1c5ac841de2fefa8f2fbd31a4e5a2a968518f8884b0410d84f046e"
+  }
+ },
+ "XAUTUSDT": {
+  "klines": {
+   "XAUTUSDT-1h-2026-03.zip": "54eaa4491b814c62088ee1b09e6eb3bddef33bc8402e19c5e20a900cf88df23c",
+   "XAUTUSDT-1h-2026-04.zip": "59801ffee862592e82d5bd04b87241c5267f809e97eeec4c8c6880137016fd40"
+  },
+  "markPriceKlines": {
+   "XAUTUSDT-1h-2026-03.zip": "5079cc5f67fcfc33527f764e59c7a32bae930aab98313cce4ac2896de37defa7",
+   "XAUTUSDT-1h-2026-04.zip": "63e4a49f339b7f8433293a53630780ba2bef0324078644f8268a6a402173a86b"
+  },
+  "fundingRate": {
+   "XAUTUSDT-fundingRate-2026-03.zip": "76d4971ed3708f8e3d7470054b1a9d26fd015f1a3b2423cee3dd5acbd8e4b7f6",
+   "XAUTUSDT-fundingRate-2026-04.zip": "163440aed1970817d5ce0e47d64e0b4d7d0dbc70893e9af6bcdcff082d89d567"
+  }
+ },
+ "BASEDUSDT": {
+  "klines": {
+   "BASEDUSDT-1h-2026-03.zip": "3e56f7488518e04e3beb0f8af3ef6fad1e10b344b2a1d5c3f06920554df66122",
+   "BASEDUSDT-1h-2026-04.zip": "f2c3de028edd8ef68ce055b333779e0fa3cd752cff9703e8e77daf7181bc1d5e"
+  },
+  "markPriceKlines": {
+   "BASEDUSDT-1h-2026-03.zip": "2b31882f34b18184a34850eed721d600c14041b295d9131658283cbc1e1c614e",
+   "BASEDUSDT-1h-2026-04.zip": "d2a3caaf2e7ba1c0276efe647939800f2c647f0c40764445dccc579218a7e983"
+  },
+  "fundingRate": {
+   "BASEDUSDT-fundingRate-2026-03.zip": "76b46d5894a571880f2b1c7d7b42cc30ba50791ff7bd5385ba42716cbfae55b3",
+   "BASEDUSDT-fundingRate-2026-04.zip": "12c52705c3225568824ccb01551dcf55b38d1cef38d61d66ae990a7da6b300fb"
+  }
+ },
+ "PRLUSDT": {
+  "klines": {
+   "PRLUSDT-1h-2026-04.zip": "e7190a24f6febcf5b5707d2e1498bb8f4e1283241e608e18ef92fa0fa0f1d0ce"
+  },
+  "markPriceKlines": {
+   "PRLUSDT-1h-2026-04.zip": "c23cc1a82179bdb552bd4cdb678b4304f6d1357cc9a342ff0cb0be1fc38cb11b"
+  },
+  "fundingRate": {
+   "PRLUSDT-fundingRate-2026-04.zip": "a155d911a3aac42c3101ded33893c5d8b875044b8a4ed04feb16aa359c816312"
+  }
+ },
+ "GENIUSUSDT": {
+  "klines": {
+   "GENIUSUSDT-1h-2026-04.zip": "85a5f757a49c0dd511c38aad0f5172cee98b220fc8f3621ba62dd285cba63f8b"
+  },
+  "markPriceKlines": {
+   "GENIUSUSDT-1h-2026-04.zip": "5f79cef0a08c925add70c9555a33a262bbc73eed0c7586397be112f89b4c8023"
+  },
+  "fundingRate": {
+   "GENIUSUSDT-fundingRate-2026-04.zip": "212d3b87c96c5aba733f488d131a6c81e676d882ce9d6980d57079bfe01e5077"
+  }
+ },
+ "CHIPUSDT": {
+  "klines": {
+   "CHIPUSDT-1h-2026-04.zip": "a13696517b01f997a4a31cf7ea95b7a0c93bec573150dcd5717f93a91c844d8b"
+  },
+  "markPriceKlines": {
+   "CHIPUSDT-1h-2026-04.zip": "c86e6cbeddaec548ae4f6a8e191d69cbb888160bdf7b427250b166bebc3621eb"
+  },
+  "fundingRate": {
+   "CHIPUSDT-fundingRate-2026-04.zip": "5a55565e09c2d06fae11dea80ba3f1d93faf3ffd6738ecc269db04f7b8938e07"
+  }
+ },
+ "OPGUSDT": {
+  "klines": {
+   "OPGUSDT-1h-2026-04.zip": "1ca0067f3d6f09709b7b151a761621b8482e5285908d0624867c09496e5d9d35"
+  },
+  "markPriceKlines": {
+   "OPGUSDT-1h-2026-04.zip": "abd66409b90dc49e7f4f68c380ebc5f266fbb100cee36d75d28a6b10103f5caa"
+  },
+  "fundingRate": {
+   "OPGUSDT-fundingRate-2026-04.zip": "3bd0bf1c67f37a2ad2549fa29bba728b29b9c06ebdbe0411a10d4611c1029f73"
+  }
+ },
+ "AIGENSYNUSDT": {
+  "klines": {
+   "AIGENSYNUSDT-1h-2026-04.zip": "f8bd583e12d50be14b896d2092eb3e6a3a907cc5cd7145993dbbb16f2f191f29",
+   "AIGENSYNUSDT-1h-2026-05.zip": "5560abce087cbcbd13ad0440b93bde7d13cceb4dc2b81a267c054c6aab689f9f"
+  },
+  "markPriceKlines": {
+   "AIGENSYNUSDT-1h-2026-04.zip": "68b9b11b0c58108f417d107421b9a2b763bb0fbe14aeb4facd169857d2e16226",
+   "AIGENSYNUSDT-1h-2026-05.zip": "334534c394fbeae384d6984d429f880dc621b6238b050e68e322d01656c975da"
+  },
+  "fundingRate": {
+   "AIGENSYNUSDT-fundingRate-2026-04.zip": "7b86f2bba8f97954a2e0a8d0573a0759ac8ec2743d57cd921e12aff6b12ba30f",
+   "AIGENSYNUSDT-fundingRate-2026-05.zip": "5e0df00c32694fad11cefdc79d037d38087cab8ab7ea810bc24d20304cdd6ba8"
+  }
+ },
+ "BILLUSDT": {
+  "klines": {
+   "BILLUSDT-1h-2026-05.zip": "bd3c4535918422de554dbf8d2c2677284e81a7c3a52ff106c98e776bb61a068f"
+  },
+  "markPriceKlines": {
+   "BILLUSDT-1h-2026-05.zip": "db55c25ef38025b7d81d062b1d2a3bff842fcf36d66fcdfc81daea4ccb075be6"
+  },
+  "fundingRate": {
+   "BILLUSDT-fundingRate-2026-05.zip": "2611474e344da0c82116312608d54f66998e1e822c73cc117f90cb49ceec3010"
+  }
+ },
+ "PHAROSUSDT": {
+  "klines": {
+   "PHAROSUSDT-1h-2026-05.zip": "5eec36288c0f0a28bc5f209d48022fc79d8d0345f4ab7cd00c05499885958ae2"
+  },
+  "markPriceKlines": {
+   "PHAROSUSDT-1h-2026-05.zip": "d23de4030ad054db94bcb4a4970b0850bf0ea583e05e2c2f44dcc32a5e7a8be9"
+  },
+  "fundingRate": {
+   "PHAROSUSDT-fundingRate-2026-05.zip": "1420d0c0e3b42c39cdf96d95d14c7b79aea9697d4cc53122b5f7e3d209faa890"
+  }
+ },
+ "STARUSDT": {
+  "klines": {
+   "STARUSDT-1h-2026-05.zip": "5816c4fd3e9054a7d70eadef630438f12531bff90d3009d73c4b02337c1fbfa4"
+  },
+  "markPriceKlines": {
+   "STARUSDT-1h-2026-05.zip": "a8e1cc32835a1210411799bd7f2c1a6d862d652ed4893ddb8945bb2179bf1feb"
+  },
+  "fundingRate": {
+   "STARUSDT-fundingRate-2026-05.zip": "265f49cf3122d0f39d7f437dbd0cd04545be47fc25e8eea77693b1fc45b11d64"
+  }
+ },
+ "CTRUSDT": {
+  "klines": {
+   "CTRUSDT-1h-2026-05.zip": "26baea12078837bb1376a07229d00706727863dc503ea8fa849bd487cfc6e58e",
+   "CTRUSDT-1h-2026-06.zip": "1b8479b440c05f63a05184a84c4a3496deb55bc35d8dff359cb5fd9633c848b8"
+  },
+  "markPriceKlines": {
+   "CTRUSDT-1h-2026-05.zip": "7cc8bfcbb0f4364f88952ca0afeb34248d86bce3fb674fea2a5d39acb956d7a0",
+   "CTRUSDT-1h-2026-06.zip": "2d75b202e3303200fe7ce991543fc45917c7892082cd906533ae65f0d09d0410"
+  },
+  "fundingRate": {
+   "CTRUSDT-fundingRate-2026-05.zip": "e3c838522389e3fdbfa2df2d88aa0dcda511ad3a121bb060bbee40c314623848",
+   "CTRUSDT-fundingRate-2026-06.zip": "10bc818b346f5a2d7c925830a8cf7f1b14ffb138a18113b51a64061ef62dc0ef"
+  }
+ },
+ "SLXUSDT": {
+  "klines": {
+   "SLXUSDT-1h-2026-06.zip": "8e375810e0ca9f88e064a30861bc0fa14b8983b044e4ad6106ae55cc94499dbe"
+  },
+  "markPriceKlines": {
+   "SLXUSDT-1h-2026-06.zip": "01c948441c2eb8dff930e502fe0fe42a3e83a0078d2c072fddc348608708fea0"
+  },
+  "fundingRate": {
+   "SLXUSDT-fundingRate-2026-06.zip": "dc816407050c524d12a2a45f6ba7d447f16679840e287d1478d0fe9ad5ad55c4"
+  }
+ },
+ "ZESTUSDT": {
+  "klines": {
+   "ZESTUSDT-1h-2026-06.zip": "b6fec00c1c6d49d95783fe6f135ef762bc799dfb98cc5d0ccb9530e2a8e13dc3"
+  },
+  "markPriceKlines": {
+   "ZESTUSDT-1h-2026-06.zip": "05e24d954807330688e90d10f381493c6b8c06d1b99cdadb79e2f5aae74a7eb7"
+  },
+  "fundingRate": {
+   "ZESTUSDT-fundingRate-2026-06.zip": "5bf6610d97d62bfc1a9d9313f78734e782bca9375f86a403288792c38e843498"
+  }
+ },
+ "BTWUSDT": {
+  "klines": {
+   "BTWUSDT-1h-2026-06.zip": "d71618aaac39923adc71c561a8a192843aadc18417096326697ad355acf8cab5"
+  },
+  "markPriceKlines": {
+   "BTWUSDT-1h-2026-06.zip": "ef46cea5cabce2519123d8908d14d79fedf04fee767152fd748f87dd584202dc"
+  },
+  "fundingRate": {
+   "BTWUSDT-fundingRate-2026-06.zip": "4b1f33daf0858b6873c9f89596ddfe049afde6b74dc65dac7f4bf9398c80fb5c"
+  }
+ },
+ "REUSDT": {
+  "klines": {
+   "REUSDT-1h-2026-06.zip": "301ed29344afd667f167d27ba4db039098b62a58dc6be37814b1d81261f9ece2"
+  },
+  "markPriceKlines": {
+   "REUSDT-1h-2026-06.zip": "e40555021441b3ea6a2d462e00e0344d72e0a614b763f1a62a0cdedfc8665dea"
+  },
+  "fundingRate": {
+   "REUSDT-fundingRate-2026-06.zip": "0e9076352c8d68c72e2da83d22258cec62db8d6ed0711ad2406a69888ec18258"
+  }
+ },
+ "ARXUSDT": {
+  "klines": {
+   "ARXUSDT-1h-2026-06.zip": "8c278d0af26e26392009bc66e2fc06ecd057fb36c0aeea3246937b1c6f0da44f",
+   "ARXUSDT-1h-2026-07.zip": "c2d3d112fb34ffd2abec27afe8168bea76b5869102aa7239ba256d9fc8f5a187"
+  },
+  "markPriceKlines": {
+   "ARXUSDT-1h-2026-06.zip": "f6b623679d1d5e473eeda6c6253628f19fc9b537ba99f1a0d9df2f9db089ba7a",
+   "ARXUSDT-1h-2026-07.zip": "5a796d011023a0a9e9da1f29582690465eacc14dfba4061fe0c5c62a14e030b3",
+   "ARXUSDT-1h-2026-06-29.zip": "1eab8def20589fc8c1ed997fe8368643799c6fe834d6b1d306830c3c6229aa19"
+  },
+  "fundingRate": {
+   "ARXUSDT-fundingRate-2026-06.zip": "0f091536b536f66d4d51be17884bf15cacf2368e9d4272dd0ae5cb559a659887",
+   "ARXUSDT-fundingRate-2026-07.zip": "74487f1e9b8d76821ccc45984b1ef4193673ce44b22b819568750bb4d38f3107"
+  }
+ },
+ "OUSDT": {
+  "klines": {
+   "OUSDT-1h-2026-06.zip": "7e2d48c62f389f0c3173c792fb62777574ec2622a16d54c60c67e2e1db4e971d",
+   "OUSDT-1h-2026-07.zip": "dc3f11a578a76b6354421311d04ec712566b82b9311653915d5c042463546a1c"
+  },
+  "markPriceKlines": {
+   "OUSDT-1h-2026-06.zip": "00de94cdf55d293e45cac13cb72b8c91f0bfe51dbd5649fd6721430baeb026eb",
+   "OUSDT-1h-2026-07.zip": "4e588089669c586c7ef508c562ef98908e3e5b16c2504fe7eeacd2732702b0a8",
+   "OUSDT-1h-2026-06-29.zip": "f32c54907d6f35a3623977576e7c1c1f6dc2c956f4dde8dcfb1e62b62dd34432"
+  },
+  "fundingRate": {
+   "OUSDT-fundingRate-2026-06.zip": "527b7b95755ea4bebb5932e31e5b209794907768e4dac019f387da80149cf85d",
+   "OUSDT-fundingRate-2026-07.zip": "7661117f734008a2340d114c882e3b9b7d5b940c5977c23d041d273fa9ce73d1"
+  }
+ },
+ "CAPUSDT": {
+  "klines": {
+   "CAPUSDT-1h-2026-06.zip": "da77e63125a6ab14eb7dce92c665ddd80d54dd93ec1c102be4524b705b76e3cc",
+   "CAPUSDT-1h-2026-07.zip": "ceec753caa24018ced4537cbd4a63cba3b4295674a00c518e73cebe08be9d901"
+  },
+  "markPriceKlines": {
+   "CAPUSDT-1h-2026-06.zip": "54b2cca5140ffa5912444db3dbe98e110721ba078aea2799ef6455d90ef9dc3b",
+   "CAPUSDT-1h-2026-07.zip": "33ac3398bf893b1c74382e083245d27f7d2478f9171df02541604bfeb33d6c18",
+   "CAPUSDT-1h-2026-06-29.zip": "9bb6ec91f0fb8b57d3e1e13d1682c4f7216d97826e91ede8551dbfa2c537abf3"
+  },
+  "fundingRate": {
+   "CAPUSDT-fundingRate-2026-06.zip": "c72cbaab140712bda690d3f94ba5a54bb912aa3d582e07fe029202730b2792e0",
+   "CAPUSDT-fundingRate-2026-07.zip": "2b86d9516aa7e73aa2f013a6d35df80c61b0cd12d6b2e5f6bc9d5f3b4deb4af2"
+  }
+ },
+ "GRAMUSDT": {
+  "klines": {
+   "GRAMUSDT-1h-2026-07.zip": "a43310dc2322fbdaf43771f4b9e67a60c0fcb2590b7f64d5788573d8fa758728"
+  },
+  "markPriceKlines": {
+   "GRAMUSDT-1h-2026-07.zip": "8f733503899bb3ec9a792a7889ebe47414625660db66ee14c32f72a657a151e4"
+  },
+  "fundingRate": {
+   "GRAMUSDT-fundingRate-2026-07.zip": "6b934d9bddfb484aca4c97efad409dbfcf47a47e4c2b3b169d63238d9009b01a"
+  }
+ },
+ "DATAIPUSDT": {
+  "klines": {
+   "DATAIPUSDT-1h-2026-07.zip": "ef158516b963f11e32a3ab50342ce7e7120564ba8fea7a3a5d2d732fefcfea76"
+  },
+  "markPriceKlines": {
+   "DATAIPUSDT-1h-2026-07.zip": "7eeb2c95df5d3db98960368895ede58c6824ca27be37c37954a2a65eaab22a67"
+  },
+  "fundingRate": {
+   "DATAIPUSDT-fundingRate-2026-07.zip": "614f6a6cd07bd36c5ebed30477312fb66ce518d1354f9d2d87c3a91d2f5fc56f"
+  }
+ },
+ "GRVTUSDT": {
+  "klines": {
+   "GRVTUSDT-1h-2026-07.zip": "eaebba0ee070cbac037df00cd26f431a725cf751846f771baf7091d853315f0f",
+   "GRVTUSDT-1h-2026-08.zip": "354a7ccba72da59a9bd56684fad8005af877b69c13caeb40c3d28a3f45211b65"
+  },
+  "markPriceKlines": {
+   "GRVTUSDT-1h-2026-07.zip": "110f456089d47e4da0b505571f7b32950f1bc6d52f94c048cd9a406246b70067",
+   "GRVTUSDT-1h-2026-08.zip": "faeb51790c0aee498c7952914ad04dc89c7001d83900b9eab975d65c54074c96"
+  },
+  "fundingRate": {
+   "GRVTUSDT-fundingRate-2026-07.zip": "3d9e23b95f9b4b8a2683b96ca9fa20778be5ed0520c7b479fde41d0f3a2f9e73",
+   "GRVTUSDT-fundingRate-2026-08.zip": "7c31579a8de5b294ee36e16d6a0d5bf17cefd36fbfcb104d565ebf395b81e177"
+  }
+ },
+ "DOSUSDT": {
+  "klines": {
+   "DOSUSDT-1h-2026-08.zip": "86fe5a09124fafaa9792361fd6dd5d26c8cbfffcdb8ec24c99ccdb8dfc13abd3"
+  },
+  "markPriceKlines": {
+   "DOSUSDT-1h-2026-08.zip": "a242cef13daacdf021d7bb81a672298100d1476fc5fdb8fd707caab00f93a17b"
+  },
+  "fundingRate": {
+   "DOSUSDT-fundingRate-2026-08.zip": "d38146e933d671da71efc3d487b9b764d280698f149a56c2d50fc7c5014e1c6e"
+  }
+ },
+ "牛来USDT": {
+  "klines": {
+   "牛来USDT-1h-2026-08.zip": "54a1481dbd60d4fc1009636ce9a08e8fe9f32ab261df9fd66a40363d56ef8578",
+   "牛来USDT-1h-2026-09.zip": "c38ffe822cf7aca0f0a679fc07cf0fed8a3ed002959de426856a52e6a3adcbee"
+  },
+  "markPriceKlines": {
+   "@牛来USDT-markPriceKlines": "5ee42d9c776e4753e17739830c8a7da8915272205a4fb7e2dfe3e79ca2978765"
+  },
+  "fundingRate": {
+   "牛来USDT-fundingRate-2026-08.zip": "6d1d6b5ec1ef245f605a0f0f73a211432e6a0cf9649b883b14c527ed96a6b7f3",
+   "牛来USDT-fundingRate-2026-09.zip": "1c12102aa92eb07f2cb2ec3b47c5ea8ff97696341c5faba63938667984ce31ee"
+  }
+ },
+ "MARSCOINUSDT": {
+  "klines": {
+   "MARSCOINUSDT-1h-2026-09.zip": "7c01541308a1b59590d72e62462abe1141e0537f8bd75cf2ac634f6489218f63"
+  },
+  "markPriceKlines": {
+   "MARSCOINUSDT-1h-2026-09.zip": "6a7ddc3ad3f12a5ac7a862f42255db42caccf9117804c2b800bcad2f64bac2a6"
+  },
+  "fundingRate": {
+   "MARSCOINUSDT-fundingRate-2026-09.zip": "e65c4aeb7608df53f332da9815debd2de35c17a51acf1c508ebdaad9a091e7ad"
+  }
+ },
+ "PONSUSDT": {
+  "klines": {
+   "PONSUSDT-1h-2026-09.zip": "bcd75db108a101131c27782c3d0821d7e785726bed3825cdb564dd1ef291f78c"
+  },
+  "markPriceKlines": {
+   "PONSUSDT-1h-2026-09.zip": "79426155f99cc2ee387df485ce52bb8fda6b72721d5a8fe3dc74f1638e4a18a6"
+  },
+  "fundingRate": {
+   "PONSUSDT-fundingRate-2026-09.zip": "45b78f4ad876927bbdb29c3092aaaef590ca53ebe588b6967c3cb27f766378fb"
+  }
+ },
+ "哈基米USDT": {
+  "klines": {
+   "哈基米USDT-1h-2026-09.zip": "19c63ede0ca8fd05d243ff041ea3647c8eee8e4b86d46b1c604062bc822a991d"
+  },
+  "markPriceKlines": {
+   "@哈基米USDT-markPriceKlines": "105b5256c5d81336bdf40e421a09bf8ef0b0c84a42708d14d328216095cf3ddf"
+  },
+  "fundingRate": {
+   "哈基米USDT-fundingRate-2026-09.zip": "0fcd957b1deb7c00028297fd62df06db698f69f4fcbd80be7248915ca05c0b55"
+  }
+ },
+ "CTUSDT": {
+  "klines": {
+   "CTUSDT-1h-2026-10.zip": "589fe92c0b840dfc8d48db9e5262dda6fa8a5c1b05585bddba18aef51e49e123"
+  },
+  "markPriceKlines": {
+   "CTUSDT-1h-2026-10.zip": "45a164ec09d1ac204df8376afd31504013ce5890d250ee1b2e9e318281c04033"
+  },
+  "fundingRate": {
+   "CTUSDT-fundingRate-2026-10.zip": "0140adbc86afcc36c0808677cea944636d02f5e6f69aa592771834f6bccd607c"
+  }
+ },
+ "PREDICTUSDT": {
+  "klines": {
+   "PREDICTUSDT-1h-2026-10.zip": "a3d1786554b2decfce3b2c5d316965d2f2eec8a2c6b5b9bf0c54a755f644277a",
+   "PREDICTUSDT-1h-2026-11.zip": "8f64df90f0ccc59bbe74beca85d72f6dd9a646ce3057da295084f73487eb910e"
+  },
+  "markPriceKlines": {
+   "PREDICTUSDT-1h-2026-10.zip": "0d39b4f560f8f83c00f9244dd626515a7b33bfd29c657448a65bb8909115d432",
+   "PREDICTUSDT-1h-2026-11.zip": "ddbcb61bd5985632a5ee5d436ccc2eb7594aa4add901cd10ec05ecca01842cf2"
+  },
+  "fundingRate": {
+   "PREDICTUSDT-fundingRate-2026-10.zip": "81a343787bdb594f79a4c0a00369fd7d4416509bbe92fd862a0219850a9e00a3",
+   "PREDICTUSDT-fundingRate-2026-11.zip": "b4e8db9bbe930b03d6fb23dbeca97e8901f0835c2df62388727a0a2766d141c9"
+  }
+ }
+}
