@@ -128,3 +128,8 @@
 - **[FU-X144](redesign/expansion.md#FU-X144)** · Test size and account positioning divergence.
 - **[FU-X145](redesign/expansion.md#FU-X145)** · Reconcile Dec 28 public diagnostics with actual exit quotes and funding.
 - **[FU-X146](redesign/expansion.md#FU-X146)** · Separate the Dec 29 opposite-direction control from market drift.
+- **[FU-X147](redesign/expansion.md#FU-X147)** · Reconcile local closes to exchange episodes by order role.
+- **[FU-X148](redesign/expansion.md#FU-X148)** · Test short-term funding pressure with price confirmation.
+- **[FU-X149](redesign/expansion.md#FU-X149)** · Separate successful demo reconciliation from numeric performance.
+- **[FU-X150](redesign/expansion.md#FU-X150)** · Preserve observed drawdown after recovery.
+- **[FU-X151](redesign/expansion.md#FU-X151)** · Challenge four excluded signal sources with consensus and reversal.

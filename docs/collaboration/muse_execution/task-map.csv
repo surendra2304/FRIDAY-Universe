@@ -3161,3 +3161,8 @@ expansion,redesign/expansion.md#FU-X143,FU-X143,Compare entry controls using alr
 expansion,redesign/expansion.md#FU-X144,FU-X144,Test size and account positioning divergence,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X145,FU-X145,Reconcile Dec 28 public diagnostics with actual exit quotes and funding,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X146,FU-X146,Separate the Dec 29 opposite-direction control from market drift,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X147,FU-X147,Reconcile local closes to exchange episodes by order role,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X148,FU-X148,Test short-term funding pressure with price confirmation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X149,FU-X149,Separate successful demo reconciliation from numeric performance,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X150,FU-X150,Preserve observed drawdown after recovery,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X151,FU-X151,Challenge four excluded signal sources with consensus and reversal,new scoped integration task,claimed,,,verify independently

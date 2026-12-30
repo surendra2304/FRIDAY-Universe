@@ -545,3 +545,31 @@ The Dec 28 raw signal digest matches the earlier record. Using actual public exi
 The Dec 29 prospective source SHA-256 is `4afe1effa7c6082524951fdfe6543e300cd28d15ca08b7b07290a0165f3e4c14`. Use prospective_control.py with --output only after Dec 30 at 04:24 UTC. Compare the new control against same-window market exposure. No future performance is credited and no prior outcome was reversed.
 
 Local combined Stratex runs passed 1,026 tests at 846a62551, 1,027 at 865f99a50 and 1,029 at 27df6e2ac. Remote runs [52447774088](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52447774088), [52448202593](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52448202593) and [52448527444](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52448527444) were queued at the last check. No remote pass, merge, deployment or independent verdict is claimed.
+
+### FU-X147 — Reconcile local closes to exchange episodes by order role
+PR #5254. Private read-only replay identified one-sided links and fully accounted for the discrepancy. A cash identity gives no forward trading credit. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X148 — Test short-term funding pressure with price confirmation
+PR #5255. No candidate qualified. Removing two extreme observations reversed the best transfer result. Repeated summary and JSONL ledgers matched byte for byte. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X149 — Separate successful demo reconciliation from numeric performance
+PR #5256. Tests included a one-micro-unit boundary, idle padding, a fully reconciled loser and a very large book. No verified forward strategy. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X150 — Preserve observed drawdown after recovery
+PR #5257. Confirmed a disqualifying observed drawdown on valid captures of the existing demo book. Excluded inconsistent snapshots separately. No claim of continuous monitoring or account changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X151 — Challenge four excluded signal sources with consensus and reversal
+PR #5265. Both agreement rules lost under stress on the development period, later period and six disjoint markets. Replay and prior funding-study regression were byte identical. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X147 through FU-X151 · Research evidence and negative findings
+
+The earlier queued Stratex jobs have now passed. Verified job logs for runs 52447774088, 52448202593 and 52448527444 report 1,026, 1,027 and 1,029 tests respectively. The combined branch passed both locally and on GitHub at each of the following revisions.
+
+| Revision | Verified tests | GitHub run |
+|---|---:|---|
+| 9a01cffaa | 1,036 | [52450015662](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52450015662) |
+| 4e3fe2e0f | 1,040 | [52450261148](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52450261148) |
+| 059eb040b | 1,042 | [52450589741](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52450589741) |
+| bcb2b99de | 1,045 | [52676988186](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52676988186) |
+
+No merge into main, independent verdict or production verification is claimed. The earlier snapshots show a disqualifying account drawdown. A fresh bridge read on Dec 30 returned HTTP 503, so the latest account state remains unverified. Neither losing agreement study is eligible for the demo. The FU-X148 standalone replay ZIP SHA-256 is `483f0ff8345d0fbf4f2c0ba162215182257f3345d42858fdef8d5fea93c424ce`.
