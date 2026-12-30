@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
@@ -51,6 +52,29 @@ def _mask_url_password(url: str) -> str:
     return url
 
 
+
+def _logon_host_slots() -> int:
+    try:
+        return max(1, int(os.getenv("FRIDAY_ORACLE_LOGON_HOST_SLOTS", "2")))
+    except (TypeError, ValueError):
+        return 2
+
+
+def aligned_pool_kwargs(pool_size: int, max_overflow: int) -> dict[str, int]:
+    """Clamp total pool demand to the host Oracle logon-gate capacity."""
+    capacity = max(1, _logon_host_slots())
+    try:
+        size = int(pool_size)
+    except (TypeError, ValueError):
+        size = 1
+    try:
+        overflow = int(max_overflow)
+    except (TypeError, ValueError):
+        overflow = 0
+    size = max(1, min(capacity, size))
+    overflow = max(0, min(capacity - size, overflow))
+    return {"pool_size": size, "max_overflow": overflow}
+
 def make_engine(url: str | None = None) -> Engine:
     database_url = url or get_settings().resolved_database_url()
     if database_url.startswith("oracle+oracledb_async://"):
@@ -69,8 +93,7 @@ def make_engine(url: str | None = None) -> Engine:
     # network database used by a developer): keep connections warm but recycle
     # them well inside ADB's idle timeout.
     engine_kwargs: dict[str, Any] = {
-        "pool_size": 5,
-        "max_overflow": 10,
+        **aligned_pool_kwargs(5, 10),
         "pool_recycle": 300,
         "pool_pre_ping": True,
         "pool_timeout": 5,
