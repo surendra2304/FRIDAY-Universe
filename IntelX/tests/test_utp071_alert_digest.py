@@ -182,9 +182,9 @@ def test_x3_case_shadow_flush_tz_hostile_and_bounds():
     digest = router.flush_digest(now=datetime(2026, 12, 24, 13, 0))
     assert digest is not None and len(digest["items"]) == 1
     assert router.flush_digest(now=NOW + timedelta(hours=1)) is None
-    # Naive flush against aware queue: typed None, no raw TypeError.
+    # Queue is drained: naive (read as UTC) and aware flush both typed None.
     assert router.flush_digest(now=datetime(2026, 12, 24, 13, 0)) is None
-    assert router.flush_digest(now=NOW + timedelta(hours=1)) is not None
+    assert router.flush_digest(now=NOW + timedelta(hours=1)) is None
 
     class Hostile(dict):
         def items(self):
