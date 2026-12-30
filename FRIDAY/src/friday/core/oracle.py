@@ -559,6 +559,36 @@ def ephemeral_backend_allowed() -> bool:
 # ---------------------------------------------------------------------------
 # Engines
 # ---------------------------------------------------------------------------
+
+def _logon_host_slots() -> int:
+    try:
+        return max(1, int(os.getenv("FRIDAY_ORACLE_LOGON_HOST_SLOTS", "2")))
+    except (TypeError, ValueError):
+        return 2
+
+
+def aligned_pool_kwargs(pool_size: int, max_overflow: int) -> dict[str, int]:
+    """Clamp total pool demand to the host Oracle logon-gate capacity.
+
+    A pool larger than the gate can only queue fresh logons behind the
+    per-agent/host slots during listener-refusal storms, multiplying
+    DPY-6000 retries. Total capacity (pool + overflow) therefore never
+    exceeds the host slot count; invalid/non-positive sizes fall back
+    to a single connection with no overflow.
+    """
+    capacity = max(1, _logon_host_slots())
+    try:
+        size = int(pool_size)
+    except (TypeError, ValueError):
+        size = 1
+    try:
+        overflow = int(max_overflow)
+    except (TypeError, ValueError):
+        overflow = 0
+    size = max(1, min(capacity, size))
+    overflow = max(0, min(capacity - size, overflow))
+    return {"pool_size": size, "max_overflow": overflow}
+
 def get_engine(url: str | None = None, *, create_schema: bool = True) -> Engine:
     """Return a cached SQLAlchemy sync engine for the FRIDAY schema.
 
@@ -579,8 +609,7 @@ def get_engine(url: str | None = None, *, create_schema: bool = True) -> Engine:
                     dsn,
                     poolclass=QueuePool,
                     pool_pre_ping=True,
-                    pool_size=5,
-                    max_overflow=10,
+                    **aligned_pool_kwargs(5, 10),
                     pool_recycle=1800,
                     future=True,
                 )
