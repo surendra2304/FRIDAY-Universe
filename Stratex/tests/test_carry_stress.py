@@ -1547,3 +1547,29 @@ def test_agreement_does_not_promote_when_two_trades_explain_all_returns():
     assert decide(data, rows, "agree")["passed"]
     with pytest.raises(ValueError):
         decide(data, rows[:-1], "agree")
+
+
+def test_listing_replay_charges_boundary_funding_and_worse_gap():
+    from listing_replay import path
+    import numpy as np
+    bars=np.array([[100.,101.,99.,100.,10.],[100.,101.,99.,100.,-1.],
+                   [120.,125.,118.,121.,.5],[121.,125.,119.,123.,5.]])
+    r=path(bars,-.5,True)
+    assert r["bars"] == 2 and r["stopped"]
+    assert r["funding"] == pytest.approx(-.75)
+    assert r["net"] == pytest.approx(-10-.75-.385)
+    assert r["marks"][-1][0] == r["net"]
+    r=path(bars[:2],.5,False)
+    assert r["net"] == pytest.approx(.5-.15)
+
+
+def test_listing_portfolio_marks_siblings_together_and_latches_daily_loss():
+    from listing_replay import aggregate
+    def trade(hour):
+        return dict(hour=hour, marks=[(0,5,-25),(3,3,3)], bars=1,net=3,funding=0,cost=0,stopped=False)
+    entries=[trade(1) for _ in range(9)]+[trade(2),trade(4)]
+    result, rows=aggregate(entries)
+    assert len(rows)==8 and result["halt"]=="daily" and result["daily"]==4
+    assert result["net"]==24
+    r,rows=aggregate([trade(1) for _ in range(4)]+[trade(2) for _ in range(5)])
+    assert len(rows)==8 and r["net"]==24
