@@ -2007,3 +2007,34 @@ def test_time_exit_no_overlap_or_final_boundary_lookahead():
     bars[1].low = 91
     row, events = replay(["ABCUSDT"], [bars], [spec], [(0, 0, 1, 1, 3)], 0, True)
     assert row["stop"] == 1 and events[0]["price"] == -8
+
+
+def test_small_book_weekly_projection_and_premium_use_completed_bars():
+    from concurrent_carry import forecast
+    a=np.full(200,.00001)
+    scores=forecast(a,181,.003,small=True)
+    assert scores["weekly"]==pytest.approx(60*6*.00001)
+    assert scores["premium"]==scores["persistence"]
+    assert forecast(a,181,.00199,small=True)["premium"]==0
+    a[180:]=100
+    assert forecast(a,181,.003,small=True)==scores
+    a[12:54]=-.00001
+    assert forecast(a,181,.003,small=True)["weekly"]==pytest.approx(-60*6*.00002)
+    assert "weekly" not in forecast(a,181,.003)
+
+
+def test_small_book_cash_cap_filters_and_smaller_isolated_reserve():
+    from concurrent_carry import replay,check_buffer
+    d=pd.DataFrame(dict(timestamp=pd.date_range("2025-01-01",periods=210,freq="4h",tz="UTC"),
+      spot_open=25.,spot_high=25.,spot_low=25.,spot_close=25.,open=25.,close=25.,low=25.,high=25.,mark_open=25.,mark_high=25.,funding_per_unit=.005))
+    market={s+"USDT":d for s in "AVAX ADA DOT ETC NEAR XRP LTC UNI TRX".split()}
+    out,rows=replay(market,"weekly",True,0,small=True)
+    assert len(rows)==out["peak_active"]==8 and not out["halt"]
+    assert all(0<r["units"]*r["spot"]<=75 for r in rows)
+    assert replay(market,"premium",True,0,small=True)[0]["count"]==0
+    with pytest.raises(ValueError,match="unknown"):
+        replay(market,"premium",True,0)
+    h=dict(spot=75,future=75,units=1,opening=.3,funding=0)
+    check_buffer(600,h,.0014)
+    with pytest.raises(ValueError,match="margin"):
+        check_buffer(600,h,.0014,budget=550)
