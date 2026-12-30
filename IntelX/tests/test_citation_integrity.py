@@ -437,3 +437,50 @@ def test_report_confidence_caps_without_inventing_scores(
     assert f"Direct Answer (confidence: {expected_overall})" in md
     assert f"[Confidence: {expected_finding}]" in md
     assert "[C:clm-1]" in md and "[S:src-1]" in md
+
+
+# Author follow-up: never export a credential-bearing or malformed citation URL.
+@pytest.mark.parametrize("unsafe_url", [
+    "https://fixture-user:fixture-pass@example.invalid/article",
+    "https://fixture-user@example.invalid/article",
+    "https://fixture-user%3Afixture-pass@example.invalid/article",
+    "https://example.invalid%40fixture-user/article",
+    "https://example.invalid:invalid/article",
+    "https://example.invalid/with space",
+    "https://example.invalid/path)extra",
+    "https://example.invalid/\nextra",
+    "javascript:fixture",
+])
+def test_text_citation_export_rejects_unsafe_urls(unsafe_url):
+    from intelx.core.report import export_text_citations
+
+    findings = [{"statement": "Fixture claim", "status": "verified",
+                 "claim_ids": ["clm-fixture"],
+                 "citations": [{"source_title": "Fixture citation", "source_url": unsafe_url}]}]
+    direct = export_text_citations(findings, [])
+    assert unsafe_url not in direct
+    assert "[C:clm-fixt]" in direct
+    assert "Fixture citation (URL unavailable)" in direct
+    fallback = export_text_citations([], [
+        {"id": "src-fixture", "title": "Fixture source", "location": unsafe_url}
+    ])
+    assert unsafe_url not in fallback
+    assert "[S:src-fixt]" in fallback
+    assert "Fixture source (URL unavailable)" in fallback
+
+
+def test_text_citation_export_preserves_valid_public_citations():
+    from intelx.core.report import export_text_citations
+
+    safe = "https://example.invalid/article?q=forecast"
+    finding = {"statement": "Fixture claim", "status": "verified",
+               "claim_ids": ["clm-fixture"],
+               "citations": [{"source_title": "Fixture citation", "source_url": safe}]}
+    direct = export_text_citations([finding], [])
+    assert f"[Fixture citation]({safe})" in direct
+    assert "[C:clm-fixt]" in direct
+    fallback = export_text_citations([], [
+        {"id": "src-fixture", "title": "Fixture source", "location": safe}
+    ])
+    assert f"[Fixture source]({safe})" in fallback
+    assert "[S:src-fixt]" in fallback

@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
+from urllib.parse import urlsplit
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
 from intelx.core.confidence import get_confidence_label
@@ -650,6 +651,28 @@ Retrieved: {now_str}.
     return report_md
 
 
+def _public_citation_url(value: Any) -> str | None:
+    """Do not expose userinfo or malformed destinations in an exported citation."""
+    if not isinstance(value, str) or not value or len(value) > 4096:
+        return None
+    # urlsplit trims or normalizes some control characters. Check original bytes.
+    if any(ord(ch) < 33 or ord(ch) > 126 for ch in value):
+        return None
+    if any(ch in value for ch in ("\\", "(", ")", "<", ">", '"')):
+        return None
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or "@" in parsed.netloc or "%" in parsed.netloc):
+            return None
+        # Accessing port detects malformed authority rather than silently displaying it.
+        _ = parsed.port
+    except (ValueError, UnicodeError):
+        return None
+    return value
+
+
 def export_text_citations(findings: list[Any], sources: list[Any]) -> str:
     """Format findings with clean inline citations and a full bibliography."""
     sources_by_id: dict[str, Any] = {}
@@ -690,7 +713,11 @@ def export_text_citations(findings: list[Any], sources: list[Any]) -> str:
             stitle = _get_val(cit, "source_title", "")
             surl = _get_val(cit, "source_url", "")
             if surl:
-                used_sources.add(f"[{stitle or 'Source'}]({surl})")
+                public_url = _public_citation_url(surl)
+                if public_url is None:
+                    used_sources.add(f"{stitle or 'Source'} (URL unavailable)")
+                else:
+                    used_sources.add(f"[{stitle or 'Source'}]({public_url})")
 
         prefix = "[Inference] " if str(status).lower() in ("inference", "unverified") else ""
         cite_str = f" ({' '.join(cites)})" if cites else ""
@@ -710,7 +737,11 @@ def export_text_citations(findings: list[Any], sources: list[Any]) -> str:
                 title = _get_val(s, "title", "Source Document")
                 loc = _get_val(s, "location", "") or _get_val(s, "url", "")
                 source_token = format_citation_id(sid, set(sources_by_id))
-                lines.append(f"- **[S:{source_token}]** [{title}]({loc})")
+                public_url = _public_citation_url(loc)
+                if public_url is None:
+                    lines.append(f"- **[S:{source_token}]** {title} (URL unavailable)")
+                else:
+                    lines.append(f"- **[S:{source_token}]** [{title}]({public_url})")
 
     return "\n".join(lines)
 
