@@ -381,7 +381,7 @@ jobs:
             --step "Run FRIDAY tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-friday" \
-            -- .venv-friday-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-friday-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_tier1_resilience_and_contracts.py tests/e2e/test_tier1_features.py \
             tests/test_llm_escalation.py \
             tests/test_frd044_spotify_voice_control.py \
@@ -501,7 +501,7 @@ jobs:
             --step "Run Memora vector tenant and transaction regressions" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-vector-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-vector-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_oracle_vector_tenant_isolation.py tests/test_utp194_migration_convergence.py \
             tests/test_oracle_23ai_vector.py \
             tests/test_memory_tenant_admin_maintenance_isolation.py \
@@ -533,7 +533,7 @@ jobs:
             --step "Run Memora vector tenant and transaction regressions" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- env TESTMON_DATAFILE=.testmondata-viking .venv-vector-ci/bin/python -m pytest -q --testmon \
+            -- env TESTMON_DATAFILE=.testmondata-viking .venv-vector-ci/bin/python -m pytest -q --junitxml=ci-junit.xml --testmon \
             tests/test_viking_context_durability.py
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
@@ -564,10 +564,10 @@ jobs:
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # UTP-262: graph-ranking scope controls run unfiltered so
           # testmon selection cannot skip them.
-          .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
-          .venv-memora-ci/bin/python -m pytest -q tests/test_utp038_three_scopes.py
-          .venv-memora-ci/bin/python -m pytest -q tests/test_utp176_stale_search_cache.py
-          .venv-memora-ci/bin/python -m pytest -q tests/test_utp002_reconnect_preference_recall.py
+          .venv-memora-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp262_graph_ranking_scope.py
+          .venv-memora-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp038_three_scopes.py
+          .venv-memora-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp176_stale_search_cache.py
+          .venv-memora-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp002_reconnect_preference_recall.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-REL-141: this invocation now runs WITH --testmon on
@@ -579,7 +579,7 @@ jobs:
             --step "Run Memora tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- env TESTMON_DATAFILE=.testmondata-tier1 .venv-memora-ci/bin/python -m pytest -q --testmon \
+            -- env TESTMON_DATAFILE=.testmondata-tier1 .venv-memora-ci/bin/python -m pytest -q --junitxml=ci-junit.xml --testmon \
             tests/test_tier1_resilience_contracts.py \
             tests/test_mem030_obsidian_vault.py \
             tests/test_mem031_memora_verify_wave3.py \
@@ -689,8 +689,8 @@ jobs:
           .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
           # Bounded probes/ready regression tests (pinpoint 8139174117):
           # standalone unfiltered line so testmon can never deselect them.
-          .venv-cortex-ci/bin/python -m pytest -q tests/unit/test_bounded_probes_ready.py
-          .venv-cortex-ci/bin/python -m pytest -q tests/test_peer_health.py
+          .venv-cortex-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/unit/test_bounded_probes_ready.py
+          .venv-cortex-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_peer_health.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary — this is the step
           # that runs test_f3_peer_transport_exponential_backoff, the test
@@ -709,7 +709,7 @@ jobs:
             --step "Run Cortex tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-cortex" \
-            -- .venv-cortex-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-cortex-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/unit/test_e2e_tier1.py tests/e2e/test_e2e_tier1.py \
             tests/unit/test_ig2_cor_agent_budgets.py \
             tests/unit/test_conversational_agents_earn027.py \
@@ -893,7 +893,7 @@ jobs:
             --step "Run Stratex tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
-            -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-stratex-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_demo_reconciliation.py \
             tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
@@ -1056,9 +1056,9 @@ jobs:
           # with this recipe + PYTHONPATH: 19 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
-          .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
-          .venv-forge-ci/bin/python -m pytest -q tests/test_utp220_verifiable_artifact.py
-          .venv-forge-ci/bin/python -m pytest -q tests/test_utp007_source_receipt_formatter.py
+          .venv-forge-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp278_artifact_manifest.py
+          .venv-forge-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp220_verifiable_artifact.py
+          .venv-forge-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp007_source_receipt_formatter.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1067,7 +1067,7 @@ jobs:
             --step "Run Forge tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-forge" \
-            -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-forge-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
             tests/unit/test_utp183_response_contract.py \
             tests/unit/test_mem031_forge_session_capture.py \
@@ -1179,7 +1179,7 @@ jobs:
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
-          .venv-inference-ci/bin/python -m pytest -q tests/test_mesh_peers_gateway.py
+          .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_mesh_peers_gateway.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
@@ -1206,19 +1206,19 @@ jobs:
           # agent dir precedes the repo root on sys.path.
           # UTP-054: worker-drain controls run unfiltered so testmon
           # selection cannot skip them.
-          .venv-inference-ci/bin/python -m pytest -q tests/test_utp054_worker_drain.py
+          .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp054_worker_drain.py
           # UTP-162: shared-request cancellation controls run
           # unfiltered so testmon selection cannot skip them.
-          .venv-inference-ci/bin/python -m pytest -q tests/test_utp162_shared_request.py
-          .venv-inference-ci/bin/python -m pytest -q tests/test_utp044_catalogue_routing.py
-          .venv-inference-ci/bin/python -m pytest -q tests/test_utp034_provider_quota.py
+          .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp162_shared_request.py
+          .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp044_catalogue_routing.py
+          .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp034_provider_quota.py
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
             --step "Run Inference tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
-            -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-inference-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py tests/test_utp215_worker_readiness.py tests/test_utp268_context_fit.py tests/test_utp270_fallback_report.py tests/test_utp214_routing_explanation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
@@ -1325,10 +1325,10 @@ jobs:
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
-          .venv-sentinel-ci/bin/python -m pytest -q tests/test_utp155_finding_verification.py
+          .venv-sentinel-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp155_finding_verification.py
           # UTP-030: approval-recovery controls run unfiltered so
           # testmon selection cannot skip them.
-          .venv-sentinel-ci/bin/python -m pytest -q tests/security/test_utp030_approval_recovery.py
+          .venv-sentinel-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/security/test_utp030_approval_recovery.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1337,7 +1337,7 @@ jobs:
             --step "Run Sentinel tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-sentinel" \
-            -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-sentinel-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py tests/security/test_utp264_notification_ack.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
@@ -1477,8 +1477,8 @@ jobs:
           python3 -m venv .venv-intelx-ci
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           .venv-intelx-ci/bin/python -m pytest tests/test_utp071_alert_digest.py -q
-          .venv-intelx-ci/bin/python -m pytest -q tests/test_citation_integrity.py
-          .venv-intelx-ci/bin/python -m pytest -q tests/test_utp071_alert_digest.py
+          .venv-intelx-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_citation_integrity.py
+          .venv-intelx-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp071_alert_digest.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1487,7 +1487,7 @@ jobs:
             --step "Run IntelX tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-intelx" \
-            -- .venv-intelx-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-intelx-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_lifespan.py tests/test_memora_event_publisher.py tests/test_news_ingester.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py tests/test_search_provenance.py tests/test_autonomous_researcher.py tests/test_ig2_int05_ai_radar.py tests/test_utp177_source_freshness.py tests/test_utp071_alert_digest.py
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
@@ -1589,9 +1589,9 @@ jobs:
             --step "Run Futuris tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
-            -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-futuris-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_futuris_health_contract.py tests/test_production_synthetic_connector_fail_closed.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py tests/api/test_session_teardown.py tests/test_fut002_hardening.py tests/test_fut008_uncertainty_presentation.py tests/test_utp005_forecast_availability.py
-          .venv-futuris-ci/bin/python -m pytest -q tests/test_utp212_conflicting_latest.py
+          .venv-futuris-ci/bin/python -m pytest -q --junitxml=ci-junit.xml tests/test_utp212_conflicting_latest.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
@@ -1712,7 +1712,7 @@ jobs:
             --step "Run VyralX tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-vyralx" \
-            -- .venv-vyralx-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-vyralx-ci/bin/python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_recovery_and_readiness.py tests/test_obs003_health_labelling.py \
             tests/test_vyr075_claude_ads_e2e.py tests/test_vyr075_format_clone_e2e.py \
             tests/test_vyr075_hyperframes_render.py tests/test_vyr075_ltx2_reject.py \
@@ -1972,7 +1972,7 @@ jobs:
       # 404f5014 were appended here (voice-regressions is their home job).
       - name: Run voice, LiveKit, Gemini, and CLI regressions
         run: |
-          python -m pytest -q $TESTMON \
+          python -m pytest -q --junitxml=ci-junit.xml $TESTMON \
             tests/test_voice_gemini_only.py \
             tests/test_voice_confirmation_policy.py \
             tests/test_voice_language_profiles.py \
