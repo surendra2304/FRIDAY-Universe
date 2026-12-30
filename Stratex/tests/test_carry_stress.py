@@ -1742,3 +1742,31 @@ def test_concurrent_carry_holds_at_most_six_and_rejects_missing_annual_evidence(
     assert out["peak_active"] == out["count"] == 6 and "XRPUSDT" not in [r["symbol"] for r in rows]
     assert not verdict(out, out)
     assert not verdict(dict(halt="margin"), out)
+
+
+def test_paired_minute_coverage_checks_every_stamp_and_parent_extrema():
+    from concurrent_minutes import validate
+    base=1709136000000
+    rows=[[base+i*60000,"2","3","1","2"] for i in range(240)]
+    assert validate(rows,base,[2,3,1,2]).shape==(240,4)
+    for bad in [rows[:-1],rows[::-1],rows[:30]+rows[31:]+rows[:1],
+                rows[:-1]+[[rows[-1][0],2,"NaN",1,2]],
+                rows[:-1]+[[rows[-1][0],2,1,1,2]]]:
+        with pytest.raises(ValueError):
+            validate(bad,base,[2,3,1,2])
+    with pytest.raises(ValueError):
+        validate(rows,base,[2,4,1,2])
+
+
+def test_paired_minute_extremes_do_not_mix_unrelated_minutes_or_double_pay():
+    from concurrent_minutes import bounds
+    from types import SimpleNamespace
+    import numpy as np
+    bars=np.array([[100.,100.,100.,100.]]*120+[[200.,200.,200.,200.]]*120)
+    prior=dict(units=2.,spot=100.,future=100.,opening=1.,funding=3.)
+    item=SimpleNamespace(open=100.,high=200.,low=100.,close=200.,
+                          spot_open=100.,spot_high=200.,spot_low=100.,spot_close=200.)
+    def source(symbol,t,four):
+        return bars,bars
+    hi,lo=bounds(5000,{"A":prior,"B":prior},0,{"A":item,"B":item},.001,.002,source)
+    assert hi==pytest.approx(5004-1.2) and lo==pytest.approx(5004-2.4)
