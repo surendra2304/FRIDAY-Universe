@@ -95,7 +95,7 @@ def amount(s, spot, future):
     return float(units)
 
 
-def replay(frames, policy, stress, delay):
+def replay(frames, policy, stress, delay, *, source=None):
     if policy not in POLICIES or delay not in (0, 1):
         raise ValueError("unknown simulation")
     times = pd.DatetimeIndex(next(iter(frames.values())).timestamp)
@@ -140,6 +140,7 @@ def replay(frames, policy, stress, delay):
     worst = daily = 0.0
     held = {}
     trades = []
+    refined = []
     max_active = 0
     passive_started = False
     for j, t in enumerate(times):
@@ -217,6 +218,24 @@ def replay(frames, policy, stress, delay):
             hi += liquidation(bar.spot_high, bar.low)
             lo += liquidation(bar.spot_low, bar.high)
             close += liquidation(bar.spot_close, bar.close)
+        if (
+            source is not None
+            and held
+            and (hi - lo >= 200 or lo <= 0.97 * day_start or lo <= 0.95 * max(peak, hi))
+        ):
+            from concurrent_minutes import bounds
+
+            old_high, old_low = hi, lo
+            stamp = t.value // 10**6
+            hi, lo = bounds(cash, held, stamp, {s: bars[s][j] for s in held}, sc, fc, source)
+            if (
+                hi > old_high + 1e-7
+                or lo < old_low - 1e-7
+                or lo > min(close, opened) + 1e-7
+                or hi < max(close, opened) - 1e-7
+            ):
+                raise ValueError("invalid refinement")
+            refined.append(dict(bar=j, markets=sorted(held), before=old_high - old_low, after=hi - lo))
         peak = max(peak, hi, opened, close)
         worst = max(worst, 100 * (peak - lo) / peak)
         daily = max(daily, 100 * (day_start - lo) / day_start)
@@ -234,6 +253,7 @@ def replay(frames, policy, stress, delay):
     if held or abs(5000 + sum(nets) - cash) > 1e-7 or abs(sum(annual.values()) - sum(nets)) > 1e-7:
         raise ValueError("cash mismatch")
     return dict(
+        **({"refined": refined} if source is not None else {}),
         count=len(trades),
         net=sum(nets),
         annual=annual,
@@ -268,7 +288,7 @@ def verdict(result, control):
     )
 
 
-def study(root):
+def study(root, *, source=None):
     results = {}
     ledger = []
     for name, universe in (("development", DEV | HOLD), ("replication", REPLICA)):
@@ -280,7 +300,7 @@ def study(root):
                 for delay in (0, 1):
                     key = label + str(delay)
                     try:
-                        stats, entries = replay(frames, policy, stress, delay)
+                        stats, entries = replay(frames, policy, stress, delay, source=source)
                     except ValueError as exc:
                         if str(exc) != "margin breach":
                             raise

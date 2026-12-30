@@ -25,3 +25,22 @@ Both panels stopped in February 2024 after six hedges. At the first delay the st
 The four-hour bound already rejected every rule. In this separate follow-up keep identical signals, symbols, capital, costs, funding, position limits, exit rules and qualification gates. When a portfolio candle spans at least 200 USDT from best to worst or the coarse interval could trigger a daily or drawdown stop, require all 240 one-minute bars for both legs of each open hedge. Require exactly aligned timestamps and reconcile each leg's open, high, low and close to the four-hour archive. Reject partial responses and mismatches. Use no later information for order decisions. Price intrabar risk only after the original orders have been set. Apply opening-boundary funding once. Retain the original four-hour margin guard.
 
 For each minute sum simultaneous adverse extrema and separately sum favorable extrema across all legs. Keep the conservative favorable-first sequence even within a minute. Use the maximum and minimum across those synchronized minutes as a conservative bound for this four-hour window. Never relax the risk limits when the finer bound also fails. No candidate earns credit from a truncated replay or unresolved evidence. Publish the original and refined outcomes separately.
+
+### Minute replay
+
+Run `python concurrent_minutes.py ARCHIVE_ROOT MINUTE_ROOT result.json` in the Stratex directory. The 1,070 files in concurrent_minute_files.json cover 256,800 one-minute observations across both legs. Each file contains a gzipped compact JSON array of 240 Binance OHLC records with the opening millisecond first. The manifest pins uncompressed bytes. For a fresh capture, use an isolated copy without the minute manifest, an empty directory and `--capture`, then compare the new manifest and report with the committed ones. The default offline replay requires complete digest coverage. The original four-hour run still produces concurrent_results.json.
+
+The following are independent historical simulations with adverse funding and transaction costs at the first decision open. The account size in each case is 5,000 simulated USDT. Net includes final liquidation. DD and daily loss are conservative upper bounds, not exchange observations.
+
+|Panel|Rule|Hedges|Net USDT|DD %|Daily loss %|
+|---|---|---:|---:|---:|---:|
+|Development|Funding|42|134.84|6.59|2.59|
+|Development|Basis|40|137.39|6.59|2.59|
+|Development|Persistence|36|143.18|5.31|1.96|
+|Development|Passive|6|82.57|3.88|1.99|
+|Replication|Funding|52|102.43|5.76|2.55|
+|Replication|Basis|51|102.36|5.77|2.55|
+|Replication|Persistence|44|108.39|5.76|2.54|
+|Replication|Passive|6|56.96|4.26|1.97|
+
+The refined bounds clear the February 2024 artifact. All three active rules stop during the 10 October 2025 shock in both groups, including the delayed runs. With no completed 2026 and fewer than 100 hedges, none qualifies. For example, the replication funding rule's bound during the 20:00 UTC bar narrowed from 1,041.58 to 304.05 USDT. Minute highs and lows can still occur at different times. The adverse bound alone cannot prove an actual breach. The complete report in concurrent_refined.json includes each affected interval and the separate control paths. Replaying the pinned input twice produced identical summaries and event ledgers.
