@@ -107,9 +107,9 @@ def market(root, symbol, manifest):
     h = f.calc_time // HOUR
     dates = pd.to_datetime(h * HOUR, unit="ms", utc=True)
     gap = h.diff()
-    # ENJ's June 24, 04 UTC receipt is absent in both archive and
+    # ENJ and MASK have no June 24, 04 UTC receipt in both archive and
     # public payment history. Require that specific 00 to 08 gap.
-    exception = (symbol == "ENJUSDT") & (dates == pd.Timestamp("2026-06-24T08:00Z")) & (gap == 8)
+    exception = (symbol in ("ENJUSDT", "MASKUSDT")) & (dates == pd.Timestamp("2026-06-24T08:00Z")) & (gap == 8)
     change = f.funding_interval_hours.diff().gt(0) & gap.lt(f.funding_interval_hours)
     if (
         not f.funding_interval_hours.isin([1, 4, 8]).all()
@@ -235,12 +235,12 @@ def qualifies(by_lag):
     )
 
 
-def run(root):
-    pin = json.loads((HERE / "pressure_panel.json").read_text())
-    if set(pin) != {s + "USDT" for s in "GALA DYDX ENJ 1INCH LDO ENS".split()}:
+def replays(root, prefix, transfer, opportunities, arms):
+    pin = json.loads((HERE / f"{prefix}_panel.json").read_text())
+    if set(pin) != {s + "USDT" for s in transfer.split()}:
         raise ValueError("unexpected transfer symbols")
     filters = {}
-    for file in ("neutral_filters.json", "pressure_filters.json"):
+    for file in ("neutral_filters.json", f"{prefix}_filters.json"):
         filters.update(json.loads((HERE / file).read_text())["symbols"])
     results = {}
     ledger = []
@@ -250,11 +250,11 @@ def run(root):
         specs = [rules(filters[s]) for s in symbols]
         if any(not f.timestamp.equals(frames[0].timestamp) for f in frames):
             raise ValueError("unaligned market history")
-        opp = [(i, signals(frames, i)) for i, t in enumerate(frames[0].timestamp) if t.hour == 12]
+        opp = opportunities(frames)
         panel = [list(d.itertuples(index=False)) for d in frames]
         for key, years in groups.items():
             results[key] = {}
-            for name in NAMES:
+            for name in arms:
                 item = results[key][name] = {}
                 for stress, scenario in ((True, "stress"), (False, "base")):
                     item[scenario] = {}
@@ -266,6 +266,14 @@ def run(root):
                             ledger.extend(
                                 dict(panel=key, rule=name, delay=delay, scenario=scenario, **x) for x in rows
                             )
+    return results, ledger
+
+
+def run(root):
+    def noon(frames):
+        return [(i, signals(frames, i)) for i, t in enumerate(frames[0].timestamp) if t.hour == 12]
+
+    results, ledger = replays(root, "pressure", "GALA DYDX ENJ 1INCH LDO ENS", noon, NAMES)
     dev = results["development"]
     eligible_names = [k for k in sorted(dev) if qualifies(dev[k]["stress"])]
     pick = max(
