@@ -3,8 +3,10 @@
 Sentinel's production manifest selects the in-memory storage backend. That made
 two endpoints quietly misleading:
 
-* ``audit_logger.verify_integrity()`` returns True when the ledger file does not
-  exist, so ``audit_chain_valid: true`` could mean "nothing was ever written".
+* ``audit_logger.verify_integrity()`` used to return True when the ledger file
+  did not exist, so ``audit_chain_valid: true`` could mean "nothing was ever
+  written" -- or that the ledger had been deleted. A missing ledger now
+  fails verification and /health answers degraded/503.
 * ``/ready`` derived ``storage_backend_configured`` from ``bool("memory")`` --
   a non-empty string is always truthy -- and so reported READY while findings,
   evidence and approvals were discarded on every redeploy.
@@ -44,15 +46,17 @@ async def test_health_reports_durable_backend_honestly(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_empty_audit_chain_is_flagged_vacuous(monkeypatch, tmp_path):
+async def test_missing_audit_ledger_fails_health(monkeypatch, tmp_path):
     monkeypatch.setattr(api_main.audit_logger, "log_path", str(tmp_path / "missing.jsonl"))
     async with _client() as c:
-        body = (await c.get("/health")).json()
-    # verify_integrity() is still True -- an empty chain is trivially intact.
-    assert body["audit_chain_valid"] is True
-    # ...which is exactly why it must not be reported as evidence of integrity.
+        resp = await c.get("/health")
+    # A missing (e.g. deleted) ledger is a failure, never vacuous-valid.
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["status"] == "degraded"
+    assert body["audit_chain_valid"] is False
     assert body["audit_chain_entries"] == 0
-    assert body["audit_chain_vacuous"] is True
+    assert body["audit_chain_vacuous"] is False
 
 
 @pytest.mark.asyncio
