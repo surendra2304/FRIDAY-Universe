@@ -1478,6 +1478,7 @@ jobs:
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           .venv-intelx-ci/bin/python -m pytest tests/test_utp071_alert_digest.py -q
           .venv-intelx-ci/bin/python -m pytest -q tests/test_citation_integrity.py
+          .venv-intelx-ci/bin/python -m pytest -q tests/test_utp200_evidence_producer.py
           .venv-intelx-ci/bin/python -m pytest -q tests/test_utp071_alert_digest.py
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
