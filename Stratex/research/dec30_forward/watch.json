@@ -1,0 +1,278 @@
+{
+  "ADAUSDT": {
+    "observed": "2026-12-30T04:24:20.672338+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 0.1222,
+    "ask": 0.1223,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "LINKUSDT": {
+    "observed": "2026-12-30T04:24:20.891961+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 7.378,
+    "ask": 7.379,
+    "regime": "trend",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 1,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "unverified",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "DOTUSDT": {
+    "observed": "2026-12-30T04:24:20.737677+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 0.5179,
+    "ask": 0.518,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "BNBUSDT": {
+    "observed": "2026-12-30T04:24:20.864664+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 456.17,
+    "ask": 456.18,
+    "regime": "trend",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "AVAXUSDT": {
+    "observed": "2026-12-30T04:24:21.969339+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 5.498,
+    "ask": 5.499,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "ETCUSDT": {
+    "observed": "2026-12-30T04:24:21.913593+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 4.603,
+    "ask": 4.604,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "ATOMUSDT": {
+    "observed": "2026-12-30T04:24:22.256752+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 0.9,
+    "ask": 0.901,
+    "regime": "trend",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "NEARUSDT": {
+    "observed": "2026-12-30T04:24:22.226058+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 2.237,
+    "ask": 2.238,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "DOGEUSDT": {
+    "observed": "2026-12-30T04:24:23.325160+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 0.04601,
+    "ask": 0.04602,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "AAVEUSDT": {
+    "observed": "2026-12-30T04:24:23.318760+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 89.94,
+    "ask": 89.96,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 1,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "unverified",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "TRXUSDT": {
+    "observed": "2026-12-30T04:24:23.613175+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 0.2858,
+    "ask": 0.28581,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  },
+  "UNIUSDT": {
+    "observed": "2026-12-30T04:24:23.648925+00:00",
+    "signal_cutoff": "2026-12-30T00:00:00+00:00",
+    "bid": 4.537,
+    "ask": 4.538,
+    "regime": "range",
+    "signals": {
+      "momentum": -1,
+      "breakout": 0,
+      "reversion": 0,
+      "flow": 0,
+      "funding": 0
+    },
+    "advice": {
+      "momentum": "unverified",
+      "breakout": "flat",
+      "reversion": "flat",
+      "flow": "flat",
+      "funding": "flat"
+    },
+    "forecast_id": null,
+    "order_authorized": false
+  }
+}
