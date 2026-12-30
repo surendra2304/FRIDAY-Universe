@@ -251,7 +251,6 @@ async def test_substitution_without_established_cause_reports_none(
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["model"] == FAST
-    assert body["provenance"]["fallback_reason"] is None
     assert "fallback_reason" not in body["provenance"]
     assert body["provenance"]["fallback_reason_code"] is None
 
