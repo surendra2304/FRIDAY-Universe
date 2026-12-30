@@ -1828,3 +1828,48 @@ def test_intrabar_proof_refines_only_a_wide_candle_and_preserves_boundaries():
 
     with pytest.raises(ValueError, match="invalid refinement"):
         replay({"ADAUSDT": d}, "basis", True, 1, source=wrong)
+
+
+def test_entry_direction_signed_cost_funding_and_time_alignment():
+    from demo_direction import observe, HOUR
+    a=dict(symbol="ABCUSDT",owner="rule",time=HOUR,side=-1)
+    prices={i*HOUR:100 for i in range(1,80)}
+    prices[6*HOUR]=90
+    payments={2*HOUR:99, 3*HOUR:1,6*HOUR:-.2,7*HOUR:99}
+    x=observe(a,prices,payments,4,0,True)
+    assert x["original"]==pytest.approx(1000+60-38)
+    assert x["inverse"]==pytest.approx(-1000-180-38)
+    assert x["cost"]==pytest.approx(38)
+    assert x["original_funding"]==pytest.approx(60)
+    assert x["gross"]==pytest.approx(1000)
+    assert observe(a,prices,payments,4,1,False)["gross"]==0
+    for change in (dict(side=0),dict(owner="unattributed"),dict(time=-10)):
+        with pytest.raises(ValueError):
+            observe(dict(a,**change),prices,payments,4,0,False)
+
+
+def test_entry_direction_rejects_missing_hours_or_funding_and_bad_rows():
+    from demo_direction import validate,HOUR
+    candles=[[i*HOUR,"100","102","99","101","1",i*HOUR+HOUR-1] for i in range(8,33)]
+    payments=[dict(symbol="ABCUSDT",fundingTime=i*HOUR+1,markPrice="110",fundingRate=".001") for i in (8,16,24,32)]
+    p,f=validate("ABCUSDT",candles,payments,8*HOUR,32*HOUR)
+    assert p[9*HOUR]==100 and f[24*HOUR]==pytest.approx(.11)
+    for bad in (payments[:-1],payments[:1]+payments[2:],payments*2,
+                [dict(payments[0],fundingTime=8*HOUR+1000)]+payments[1:],
+                [dict(payments[0],symbol="ETHUSDT")]+payments[1:],
+                [dict(payments[0],fundingRate="NaN")]+payments[1:]):
+        with pytest.raises(ValueError):
+            validate("ABCUSDT",candles,bad,8*HOUR,32*HOUR)
+    for broken in (candles[1:],candles+candles[:1],[[*candles[0][:1],"0",*candles[0][2:]]]+candles[1:]):
+        with pytest.raises(ValueError):
+            validate("ABCUSDT",broken,payments,8*HOUR,32*HOUR)
+
+
+def test_entry_direction_dates_and_symbols_are_not_independent_replications():
+    from demo_direction import summarize
+    rows=[dict(symbol=s,day=d,original=x) for s,d,x in (("A",1,6),("A",1,6),("B",2,-7))]
+    r=summarize(rows,"original")
+    assert r["mean"]==pytest.approx(5/3)
+    assert r["date_mean"]==-.5 and r["worst_date_removed"]==-7
+    assert r["worst_market_removed"]==-7 and not r["robust"]
+    assert summarize(rows[:1],"original")["worst_market_removed"] is None
