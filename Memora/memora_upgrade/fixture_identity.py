@@ -21,7 +21,7 @@ def _credential_shaped(v):
     if type(v) is not str: return False
     skeleton = re.sub(r"[^a-z0-9]+", "", _up.unquote(unicodedata.normalize("NFKC", v)).casefold())
     if any(marker in skeleton for marker in ("sklive","sktest","ghp","gho","githubpat","apikey","password","passwd","accesstoken","authtoken","bearer","xoxb","xoxa","xoxp","eyj","token","secret","credential")): return True
-    if skeleton in ("key","auth","pwd"): return True
+    if skeleton in ("key","auth","pwd") and v.casefold() == skeleton: return True
     return not any(unicodedata.category(ch).startswith(("L","N")) for ch in v)
 
 
