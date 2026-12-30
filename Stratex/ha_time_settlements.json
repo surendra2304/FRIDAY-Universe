@@ -1,0 +1,71 @@
+{
+  "ALICEUSDT": [
+    {
+      "symbol": "ALICEUSDT",
+      "fundingTime": 1782259200005,
+      "fundingRate": "-0.00030892",
+      "markPrice": "0.12230000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ALICEUSDT",
+      "fundingTime": 1782288000005,
+      "fundingRate": "-0.00797903",
+      "markPrice": "0.13621815",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ALICEUSDT",
+      "fundingTime": 1782302400005,
+      "fundingRate": "-0.00421441",
+      "markPrice": "0.13440000",
+      "rateType": "Regular"
+    }
+  ],
+  "ANKRUSDT": [
+    {
+      "symbol": "ANKRUSDT",
+      "fundingTime": 1782259200005,
+      "fundingRate": "0.00005000",
+      "markPrice": "0.00355653",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ANKRUSDT",
+      "fundingTime": 1782288000005,
+      "fundingRate": "0.00005000",
+      "markPrice": "0.00353741",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ANKRUSDT",
+      "fundingTime": 1782302400005,
+      "fundingRate": "0.00005000",
+      "markPrice": "0.00355000",
+      "rateType": "Regular"
+    }
+  ],
+  "AXSUSDT": [
+    {
+      "symbol": "AXSUSDT",
+      "fundingTime": 1782259200005,
+      "fundingRate": "-0.00019332",
+      "markPrice": "1.01400000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "AXSUSDT",
+      "fundingTime": 1782288000005,
+      "fundingRate": "-0.00004590",
+      "markPrice": "1.02200000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "AXSUSDT",
+      "fundingTime": 1782302400005,
+      "fundingRate": "-0.00001208",
+      "markPrice": "1.05137152",
+      "rateType": "Regular"
+    }
+  ]
+}

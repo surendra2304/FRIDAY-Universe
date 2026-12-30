@@ -1828,3 +1828,230 @@ def test_intrabar_proof_refines_only_a_wide_candle_and_preserves_boundaries():
 
     with pytest.raises(ValueError, match="invalid refinement"):
         replay({"ADAUSDT": d}, "basis", True, 1, source=wrong)
+
+
+def test_entry_direction_signed_cost_funding_and_time_alignment():
+    from demo_direction import observe, HOUR
+
+    a = dict(symbol="ABCUSDT", owner="rule", time=HOUR, side=-1)
+    prices = {i * HOUR: 100 for i in range(1, 80)}
+    prices[6 * HOUR] = 90
+    payments = {2 * HOUR: 99, 3 * HOUR: 1, 6 * HOUR: -0.2, 7 * HOUR: 99}
+    x = observe(a, prices, payments, 4, 0, True)
+    assert x["original"] == pytest.approx(1000 + 60 - 38)
+    assert x["inverse"] == pytest.approx(-1000 - 180 - 38)
+    assert x["cost"] == pytest.approx(38)
+    assert x["original_funding"] == pytest.approx(60)
+    assert x["gross"] == pytest.approx(1000)
+    assert observe(a, prices, payments, 4, 1, False)["gross"] == 0
+    for change in (dict(side=0), dict(owner="unattributed"), dict(time=-10)):
+        with pytest.raises(ValueError):
+            observe(dict(a, **change), prices, payments, 4, 0, False)
+
+
+def test_entry_direction_rejects_missing_hours_or_funding_and_bad_rows():
+    from demo_direction import validate, HOUR
+
+    candles = [[i * HOUR, "100", "102", "99", "101", "1", i * HOUR + HOUR - 1] for i in range(8, 33)]
+    payments = [
+        dict(symbol="ABCUSDT", fundingTime=i * HOUR + 1, markPrice="110", fundingRate=".001")
+        for i in (8, 16, 24, 32)
+    ]
+    p, f = validate("ABCUSDT", candles, payments, 8 * HOUR, 32 * HOUR)
+    assert p[9 * HOUR] == 100 and f[24 * HOUR] == pytest.approx(0.11)
+    for bad in (
+        payments[:-1],
+        payments[:1] + payments[2:],
+        payments * 2,
+        [dict(payments[0], fundingTime=8 * HOUR + 1000)] + payments[1:],
+        [dict(payments[0], symbol="ETHUSDT")] + payments[1:],
+        [dict(payments[0], fundingRate="NaN")] + payments[1:],
+    ):
+        with pytest.raises(ValueError):
+            validate("ABCUSDT", candles, bad, 8 * HOUR, 32 * HOUR)
+    for broken in (candles[1:], candles + candles[:1], [[*candles[0][:1], "0", *candles[0][2:]]] + candles[1:]):
+        with pytest.raises(ValueError):
+            validate("ABCUSDT", broken, payments, 8 * HOUR, 32 * HOUR)
+
+
+def test_entry_direction_dates_and_symbols_are_not_independent_replications():
+    from demo_direction import summarize
+
+    rows = [dict(symbol=s, day=d, original=x) for s, d, x in (("A", 1, 6), ("A", 1, 6), ("B", 2, -7))]
+    r = summarize(rows, "original")
+    assert r["mean"] == pytest.approx(5 / 3)
+    assert r["date_mean"] == -0.5 and r["worst_date_removed"] == -7
+    assert r["worst_market_removed"] == -7 and not r["robust"]
+    assert summarize(rows[:1], "original")["worst_market_removed"] is None
+
+
+def test_entry_direction_all_scenarios_remain_pairwise_and_unapproved(tmp_path):
+    import json
+    from demo_direction import compare, HOUR
+
+    rows = [
+        dict(owner="a", symbol="ABCUSDT", time=9 * HOUR, side=1, open=True),
+        dict(owner="b", symbol="ABCUSDT", time=10 * HOUR, side=-1, open=False),
+        dict(owner="V43_GATE2_PROOF", symbol="OTHERUSDT", time=11 * HOUR, side=-1),
+    ]
+    candles = [[i * HOUR, "50", "51", "49", "50", "1", i * HOUR + HOUR - 1] for i in range(8, 97)]
+    rates = [dict(symbol="ABCUSDT", fundingTime=i * HOUR, markPrice=50, fundingRate=0) for i in range(8, 97, 8)]
+    for key, data in (("klines", candles), ("fundingRate", rates)):
+        (tmp_path / f"ABCUSDT-{key}.json").write_text(json.dumps(data))
+    result = compare(rows, tmp_path, 8 * HOUR, 96 * HOUR)
+    assert result["entries_authorized"] is False and result["excluded"] == 1
+    portfolio = result["groups"]["portfolio"]
+    assert portfolio["observations"] == 2 and len(portfolio["cases"]) == 12
+    for c in portfolio["cases"]:
+        assert c["original"]["mean"] == c["inverse"]["mean"] == (-40 if c["stress"] else -20)
+    with pytest.raises(ValueError, match="duplicate"):
+        compare(rows + rows[:1], tmp_path, 8 * HOUR, 96 * HOUR)
+    with pytest.raises(ValueError, match="immature"):
+        compare([dict(rows[0], time=86 * HOUR)], tmp_path, 8 * HOUR, 96 * HOUR)
+
+
+def test_time_exit_confirmation_must_be_settled_before_fading():
+    from ha_time_exits import consider
+
+    choices = consider(260, [1, -1], [1, 0], [2, 2], [100, 100], [100, 100], [100, 100])
+    assert choices["one"] == (262, 0, 1, 2, 18)
+    assert choices["fade_one"] == (262, 0, -1, 2, 18)
+    assert choices["two"] == (262, 0, 1, 2, 1)
+    assert "failed" not in choices
+    changed = consider(260, [1, -1], [1, 0], [2, 3], [100, 100], [100, 100], [99, 101])
+    assert changed["failed"] == (263, 1, 1, 3, 18)
+    assert changed["fade_one"] == (262, 1, 1, 3, 18)
+    assert consider(259, [1], [1], [2], [100], [100], [99]) == {}
+
+
+def test_time_exit_qualification_rejects_count_concentration_and_weak_years():
+    from ha_time_exits import passes
+
+    row = dict(count=100, net=210, pf=2, dd=2, daily=1, halt=None, years={"2025": 160, "2026": 50}, trim=20)
+    assert passes(row, [100, 200])
+    assert not passes(row, [210])
+    for diff in [
+        dict(count=99),
+        dict(trim=0),
+        dict(pf=1.19),
+        dict(dd=5),
+        dict(daily=3),
+        dict(halt="daily"),
+        dict(years={"2025": 210}),
+        dict(years={"2025": 210, "2026": 0}),
+    ]:
+        assert not passes(dict(row, **diff), [0])
+
+
+def test_june_settlement_gap_requires_independent_matching_history():
+    import pandas as pd
+    from funding_pressure import verify_june_history
+
+    times = [1782259200005, 1782288000005, 1782302400005]
+    frame = pd.DataFrame(
+        dict(calc_time=times, last_funding_rate=[0.001, -0.002, 0.003], funding_interval_hours=[4] * 3)
+    )
+    history = [
+        dict(symbol="ALICEUSDT", fundingTime=t, fundingRate=r) for t, r in zip(times, frame.last_funding_rate)
+    ]
+    verify_june_history("ALICEUSDT", frame, history)
+    for wrong in (
+        history[:2],
+        history + [history[0]],
+        [dict(history[0], fundingRate=0.01)] + history[1:],
+        [dict(history[0], symbol="BATUSDT")] + history[1:],
+    ):
+        with pytest.raises(ValueError):
+            verify_june_history("ALICEUSDT", frame, wrong)
+    with pytest.raises(ValueError):
+        verify_june_history("ALICEUSDT", frame.iloc[1:], history)
+    with pytest.raises(ValueError):
+        verify_june_history("BATUSDT", frame, history)
+
+
+def test_time_exit_refuses_a_fallback_that_silently_duplicates_both_masks(monkeypatch):
+    from ha_time_exits import entries, one
+
+    monkeypatch.setattr(one, "_CFG", {})
+    with pytest.raises(ValueError, match="registered"):
+        entries([])
+
+
+def test_time_exit_no_overlap_or_final_boundary_lookahead():
+    import pandas as pd
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from ha_time_exits import replay
+
+    bars = [
+        SimpleNamespace(
+            timestamp=t,
+            open=100,
+            low=99,
+            high=101,
+            close=100,
+            boundary_positive=0.01,
+            boundary_negative=0,
+            later_positive=0,
+            later_negative=0,
+        )
+        for t in pd.date_range("2025-01-01", periods=7, freq="4h", tz="UTC")
+    ]
+    spec = dict(step=Decimal(1), low=Decimal(1), high=Decimal(2), floor=Decimal(5))
+    plan = [(i, 0, 1, 1, 1) for i in range(7)]
+    result, events = replay(["ABCUSDT"], [bars], [spec], plan, 0, True)
+    assert result["count"] == 3 and result["net"] == pytest.approx(-1.26)
+    assert result["funding"] == pytest.approx(-0.06)
+    assert events[0]["exit"] < events[1]["entry"]
+    bars[1].open = 92
+    bars[1].low = 91
+    row, events = replay(["ABCUSDT"], [bars], [spec], [(0, 0, 1, 1, 3)], 0, True)
+    assert row["stop"] == 1 and events[0]["price"] == -8
+
+
+def test_small_book_weekly_projection_and_premium_use_completed_bars():
+    import numpy as np
+    from concurrent_carry import forecast
+
+    a = np.full(200, 0.00001)
+    scores = forecast(a, 181, 0.003, small=True)
+    assert scores["weekly"] == pytest.approx(60 * 6 * 0.00001)
+    assert scores["premium"] == scores["persistence"]
+    assert forecast(a, 181, 0.00199, small=True)["premium"] == 0
+    a[180:] = 100
+    assert forecast(a, 181, 0.003, small=True) == scores
+    a[12:54] = -0.00001
+    assert forecast(a, 181, 0.003, small=True)["weekly"] == pytest.approx(-60 * 6 * 0.00002)
+    assert "weekly" not in forecast(a, 181, 0.003)
+
+
+def test_small_book_cash_cap_filters_and_smaller_isolated_reserve():
+    from concurrent_carry import replay, check_buffer
+
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-01-01", periods=210, freq="4h", tz="UTC"),
+            spot_open=25.0,
+            spot_high=25.0,
+            spot_low=25.0,
+            spot_close=25.0,
+            open=25.0,
+            close=25.0,
+            low=25.0,
+            high=25.0,
+            mark_open=25.0,
+            mark_high=25.0,
+            funding_per_unit=0.005,
+        )
+    )
+    market = {s + "USDT": d for s in "AVAX ADA DOT ETC NEAR XRP LTC UNI TRX".split()}
+    out, rows = replay(market, "weekly", True, 0, small=True)
+    assert len(rows) == out["peak_active"] == 8 and not out["halt"]
+    assert all(0 < r["units"] * r["spot"] <= 75 for r in rows)
+    assert replay(market, "premium", True, 0, small=True)[0]["count"] == 0
+    with pytest.raises(ValueError, match="unknown"):
+        replay(market, "premium", True, 0)
+    h = dict(spot=75, future=75, units=1, opening=0.3, funding=0)
+    check_buffer(600, h, 0.0014)
+    with pytest.raises(ValueError, match="margin"):
+        check_buffer(600, h, 0.0014, budget=550)
