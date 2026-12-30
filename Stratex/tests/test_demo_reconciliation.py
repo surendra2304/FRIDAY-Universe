@@ -535,3 +535,48 @@ def test_drawdown_uses_marked_high_and_never_certifies_sparse_observations():
     assert result["max_observed_drawdown_pct"] == pytest.approx(300 / 5300 * 100)
     assert not result["daily_breach_seen"] and result["first_drawdown_breach"] == 10001
     assert result["longest_gap_seconds"] == 9000
+
+
+def _gap_case():
+    data = _settlement_inputs()
+    for trade, price in zip(data["trades"], ("100", "103", "99", "102")):
+        trade["price"] = price
+    def order(i, kind, target):
+        return dict(symbol="BTCUSDT", algoStatus="FINISHED", orderType=kind,
+                    positionSide="BOTH", closePosition=True, side="SELL", workingType="MARK_PRICE",
+                    actualOrderId=str(100+i), triggerTime=i*1000, actualQty="1",
+                    actualPrice=data["trades"][i-3]["price"], triggerPrice=target)
+    return data, [order(4,"TAKE_PROFIT_MARKET","102.50"), order(5,"STOP_MARKET","100.00")]
+
+
+def test_bracket_cost_splits_favorable_and_adverse_exits_and_retains_cash():
+    from measurement.demo_bracket_cost import diagnose
+    data, orders = _gap_case()
+    result = diagnose(**data, brackets=orders)
+    assert result["entries_authorized"] is False
+    assert result["closed_episodes"]==1 and result["matched_episodes"]==1
+    assert result["orders"]==2 and result["unlinked_orders"]==0
+    assert float(result["actual"])==1.93
+    assert float(result["gap"])==.5
+    assert float(result["at_trigger"])==2.43
+    assert float(result["groups"]["STOP_MARKET"]["gap"])==1
+    assert float(result["groups"]["TAKE_PROFIT_MARKET"]["gap"])==-.5
+    # A missing bracket leaves the execution price untouched.
+    partial=diagnose(**data,brackets=orders[:1])
+    assert partial["unlinked_orders"]==1 and partial["matched_episodes"]==0
+    assert float(partial["at_trigger"])==1.43
+
+
+def test_bracket_identity_never_inferred_from_a_nearby_trigger():
+    from measurement.demo_bracket_cost import diagnose
+    data, orders = _gap_case()
+    for diff in [dict(side="BUY"),dict(actualQty="2"),dict(triggerTime=6000),
+                 dict(triggerPrice="0"),dict(actualPrice="99"),dict(workingType="CONTRACT_PRICE"),
+                 dict(positionSide="SHORT"),dict(closePosition=False)]:
+        with pytest.raises(ValueError):
+            diagnose(**data,brackets=[dict(orders[0],**diff)])
+    with pytest.raises(ValueError):
+        diagnose(**data,brackets=orders+orders[:1])
+    other=diagnose(**data,brackets=[dict(orders[0],symbol="ETHUSDT")])
+    assert other["unlinked_orders"]==2
+    assert float(other["gap"])==0
