@@ -1908,3 +1908,102 @@ def test_entry_direction_all_scenarios_remain_pairwise_and_unapproved(tmp_path):
         compare(rows + rows[:1], tmp_path, 8 * HOUR, 96 * HOUR)
     with pytest.raises(ValueError, match="immature"):
         compare([dict(rows[0], time=86 * HOUR)], tmp_path, 8 * HOUR, 96 * HOUR)
+
+
+def test_time_exit_confirmation_must_be_settled_before_fading():
+    from ha_time_exits import consider
+
+    choices = consider(260, [1, -1], [1, 0], [2, 2], [100, 100], [100, 100], [100, 100])
+    assert choices["one"] == (262, 0, 1, 2, 18)
+    assert choices["fade_one"] == (262, 0, -1, 2, 18)
+    assert choices["two"] == (262, 0, 1, 2, 1)
+    assert "failed" not in choices
+    changed = consider(260, [1, -1], [1, 0], [2, 3], [100, 100], [100, 100], [99, 101])
+    assert changed["failed"] == (263, 1, 1, 3, 18)
+    assert changed["fade_one"] == (262, 1, 1, 3, 18)
+    assert consider(259, [1], [1], [2], [100], [100], [99]) == {}
+
+
+def test_time_exit_qualification_rejects_count_concentration_and_weak_years():
+    from ha_time_exits import passes
+
+    row = dict(count=100, net=210, pf=2, dd=2, daily=1, halt=None, years={"2025": 160, "2026": 50}, trim=20)
+    assert passes(row, [100, 200])
+    assert not passes(row, [210])
+    for diff in [
+        dict(count=99),
+        dict(trim=0),
+        dict(pf=1.19),
+        dict(dd=5),
+        dict(daily=3),
+        dict(halt="daily"),
+        dict(years={"2025": 210}),
+        dict(years={"2025": 210, "2026": 0}),
+    ]:
+        assert not passes(dict(row, **diff), [0])
+
+
+def test_june_settlement_gap_requires_independent_matching_history():
+    import pandas as pd
+    from funding_pressure import verify_june_history
+
+    times = [1782259200005, 1782288000005, 1782302400005]
+    frame = pd.DataFrame(
+        dict(calc_time=times, last_funding_rate=[0.001, -0.002, 0.003], funding_interval_hours=[4] * 3)
+    )
+    history = [
+        dict(symbol="ALICEUSDT", fundingTime=t, fundingRate=r) for t, r in zip(times, frame.last_funding_rate)
+    ]
+    verify_june_history("ALICEUSDT", frame, history)
+    for wrong in (
+        history[:2],
+        history + [history[0]],
+        [dict(history[0], fundingRate=0.01)] + history[1:],
+        [dict(history[0], symbol="BATUSDT")] + history[1:],
+    ):
+        with pytest.raises(ValueError):
+            verify_june_history("ALICEUSDT", frame, wrong)
+    with pytest.raises(ValueError):
+        verify_june_history("ALICEUSDT", frame.iloc[1:], history)
+    with pytest.raises(ValueError):
+        verify_june_history("BATUSDT", frame, history)
+
+
+def test_time_exit_refuses_a_fallback_that_silently_duplicates_both_masks(monkeypatch):
+    from ha_time_exits import entries, one
+
+    monkeypatch.setattr(one, "_CFG", {})
+    with pytest.raises(ValueError, match="registered"):
+        entries([])
+
+
+def test_time_exit_no_overlap_or_final_boundary_lookahead():
+    import pandas as pd
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from ha_time_exits import replay
+
+    bars = [
+        SimpleNamespace(
+            timestamp=t,
+            open=100,
+            low=99,
+            high=101,
+            close=100,
+            boundary_positive=0.01,
+            boundary_negative=0,
+            later_positive=0,
+            later_negative=0,
+        )
+        for t in pd.date_range("2025-01-01", periods=7, freq="4h", tz="UTC")
+    ]
+    spec = dict(step=Decimal(1), low=Decimal(1), high=Decimal(2), floor=Decimal(5))
+    plan = [(i, 0, 1, 1, 1) for i in range(7)]
+    result, events = replay(["ABCUSDT"], [bars], [spec], plan, 0, True)
+    assert result["count"] == 3 and result["net"] == pytest.approx(-1.26)
+    assert result["funding"] == pytest.approx(-0.06)
+    assert events[0]["exit"] < events[1]["entry"]
+    bars[1].open = 92
+    bars[1].low = 91
+    row, events = replay(["ABCUSDT"], [bars], [spec], [(0, 0, 1, 1, 3)], 0, True)
+    assert row["stop"] == 1 and events[0]["price"] == -8
