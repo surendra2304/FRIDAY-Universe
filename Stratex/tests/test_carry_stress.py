@@ -1908,3 +1908,26 @@ def test_entry_direction_all_scenarios_remain_pairwise_and_unapproved(tmp_path):
         compare(rows + rows[:1], tmp_path, 8 * HOUR, 96 * HOUR)
     with pytest.raises(ValueError, match="immature"):
         compare([dict(rows[0], time=86 * HOUR)], tmp_path, 8 * HOUR, 96 * HOUR)
+
+
+def test_time_exit_confirmation_must_be_settled_before_fading():
+    from ha_time_exits import consider
+    choices = consider(260,[1,-1],[1,0],[2,2],[100,100],[100,100],[100,100])
+    assert choices["one"]==(262,0,1,2,18)
+    assert choices["fade_one"]==(262,0,-1,2,18)
+    assert choices["two"]==(262,0,1,2,1)
+    assert "failed" not in choices
+    changed=consider(260,[1,-1],[1,0],[2,3],[100,100],[100,100],[99,101])
+    assert changed["failed"]==(263,1,1,3,18)
+    assert changed["fade_one"]==(262,1,1,3,18)
+    assert consider(259,[1],[1],[2],[100],[100],[99])=={}
+
+
+def test_time_exit_qualification_rejects_count_concentration_and_weak_years():
+    from ha_time_exits import passes
+    row=dict(count=100,net=210,pf=2,dd=2,daily=1,halt=None,years={"2025":160,"2026":50},trim=20)
+    assert passes(row,[100,200])
+    assert not passes(row,[210])
+    for diff in [dict(count=99),dict(trim=0),dict(pf=1.19),dict(dd=5),dict(daily=3),dict(halt="daily"),
+                 dict(years={"2025":210}),dict(years={"2025":210,"2026":0})]:
+        assert not passes(dict(row,**diff),[0])
