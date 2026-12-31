@@ -1,0 +1,666 @@
+{
+  "filters": {
+    "AAVEUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ADAUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ALGOUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "APTUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ARBUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ATOMUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "AVAXUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BCHUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BNBUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BTCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000",
+          "minQty": "0.0001",
+          "stepSize": "0.0001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "120",
+          "minQty": "0.0001",
+          "stepSize": "0.0001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "50"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "DOGEUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "DOTUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ETCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ETHUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "20"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "FILUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "HBARUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "INJUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "LINKUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "LTCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "MANAUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "NEARUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "OPUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SANDUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SOLUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "6000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SUIUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "TRXUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "UNIUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "VETUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "XLMUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "XRPUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    }
+  },
+  "hashes": {
+    "AAVEUSDT": "eb08c78f2cfd1dbee940c831ff13b8a31809a29b9b24d5ed73a5559b9d692844",
+    "ADAUSDT": "9ad823fb50e407ddb9b2fbf0f01e84112869479566775e1fab9daaa68cd1316b",
+    "ALGOUSDT": "5b57e372a00d2d07279faf5292b0ea070d3f323d747b544c20fc9fb6d8f118b9",
+    "APTUSDT": "d380475ada044a825f5887d8acae98d07e2503621847427f73e931af8c19f73d",
+    "ARBUSDT": "45a6777875c22aa9401fcf4ecf12f1bc0e1257496fce8730c6f86c2c52a004c0",
+    "ATOMUSDT": "cb79b8326f62b79b08e27751317fc706471943203bab3a4859e482171b1c3def",
+    "AVAXUSDT": "7ebbf8db8ed62b7bbe2cd5e9b992a8d852caca8286d10b64bb9efe40cbd8b1c0",
+    "BCHUSDT": "102ae8303c79207b4604c533cd545406d80b69a45b063c0a7d025b192f0fc363",
+    "BNBUSDT": "ba9c1e2d0b43e1b00d2a8b2cec9b3cf5ff8ef3e252498b975b3e57eb88027f09",
+    "BTCUSDT": "4c89790923cff752c38ff09aa6a0db8d3b630eda9d80d95aea7390bbd6a88830",
+    "DOGEUSDT": "1b16bf1c94a06a691b5f3ca0065d7bd58ba9f88c30c405398c63e15fe5bd02df",
+    "DOTUSDT": "28b0f8f322614ffb74fabe4b15812a861b1885da12e085ced4be480f299ef404",
+    "ETCUSDT": "26f6fc6d2dbb7a3f658a08f6a12edf3eda86b2043ed37b09d545b3f9652521b2",
+    "ETHUSDT": "812972ef290482137ce173bba292f50bfa493f0203b94f3de5b7e14c829ef209",
+    "FILUSDT": "8957e8f46c7344ff860612bafebf532d8b3e5e4e6ba6da700b5ba6f5febb42fc",
+    "HBARUSDT": "ff63655a336365d5bc4daa0976347f6511e9f7811f3d99ce857cd59fd5c353e8",
+    "INJUSDT": "02f81a73b82959e4049ef4964edb41025857c8b2d3bf76cafe01462e31366d83",
+    "LINKUSDT": "5db81728a83c9a42b52d17478192080d8f41d1150539e1d515d7320da4ad17e7",
+    "LTCUSDT": "50e110c66b98714d0f0d7746f5bc4512a9f964ad756c2088576bb045d1986dcc",
+    "MANAUSDT": "4c7f9a6d32270f8da9b5c8dcb39ba3dd6bac92e15e8078b8faae110801ec3306",
+    "NEARUSDT": "674a21449d786c9a79d69a453cbb15d05d206b91b6cfa9d3f55339654dd743aa",
+    "OPUSDT": "ba10ac8e1df56b74e669b66c494be7dabaf43724712495dca441e3eeb116fe36",
+    "SANDUSDT": "828ba4066fc373402b795198940cf948a74bf14e39cb1e8067129ab269aaee7b",
+    "SOLUSDT": "a709a77aa3497a4b15be53d40337ed04942143bfaba50edec342392ef4f02d5a",
+    "SUIUSDT": "536714bd7feb44e371ed324b89ebb612ef68a1c35b58e351ad7afdd439aaa38f",
+    "TRXUSDT": "82dc36bf71f032b502136141f823b4a1718982ab9cb4fb139e96da6d0f33da23",
+    "UNIUSDT": "1ddac85e6f07d2c1a2c048c51ce065ed070b8486eb4ee206ccfb52b2adbc9234",
+    "VETUSDT": "89b43ba9c17e773f87794189df5b73b3bbfdeb5c3652d5d027da3646d8ecbe46",
+    "XLMUSDT": "1708e6f87d8bbe830732bb6d7556bdbda258e6928a72cdf0398919a4b8c69c82",
+    "XRPUSDT": "dc8272e6bac1bfdc63600b725a0d7d4909c82dcbe3279aeae870c739d9acefcd"
+  }
+}

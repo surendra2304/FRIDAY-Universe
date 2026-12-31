@@ -2604,3 +2604,57 @@ def test_demo_signal_parity_excludes_open_episodes_and_requires_closed_totals(mo
                       "same_count":1,"reference_mismatch_count":1}
     with pytest.raises(ValueError):
         feed.attribute(None, test, {key:(2,-18)})
+
+
+def test_demo_agreement_requires_observed_funding_on_every_eight_hour_boundary():
+    from demo_agreement import payments
+
+    hours = 3600000
+    rows = [dict(symbol="BTCUSDT", fundingTime=n * hours, fundingRate=".0005",
+                 markPrice="100") for n in (0,4,8)]
+    assert payments("BTCUSDT",rows,{},0,12*hours) == {0:.05,4*hours:.05,8*hours:.05}
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows[:-1],{},0,12*hours)
+    with pytest.raises(ValueError):
+        payments("ETHUSDT",rows,{},0,12*hours)
+    rows[1]["markPrice"] = None
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows,{},0,12*hours)
+    assert payments("BTCUSDT",rows,{4*hours:90.},0,12*hours)[4*hours] == pytest.approx(.045)
+
+
+def test_demo_agreement_cannot_replace_a_rejected_trade():
+    from demo_agreement import offer
+
+    choices = [("AAA", 1, 0, .08), ("BBB", -1, -1, .05)]
+    assert offer(choices, set()) == ("AAA",1,False)
+    assert offer(choices, {"AAA"}) == ("BBB",-1,True)
+    assert offer(choices, {"AAA","BBB"}) is None
+
+
+def test_demo_agreement_utc_settlements_not_relative_to_the_window_start():
+    from demo_agreement import payments, HOUR
+
+    x = dict(symbol="AAA", fundingTime=8*HOUR, fundingRate="-.002", markPrice="50")
+    assert payments("AAA", [x], {}, 4*HOUR, 16*HOUR) == {8*HOUR: -.1}
+    with pytest.raises(ValueError):
+        payments("AAA", [x,x], {}, 4*HOUR, 16*HOUR)
+
+
+def test_filtered_demo_books_omit_rejections_without_replacing_or_changing_cash():
+    from demo_agreement import simulate, check
+    from types import SimpleNamespace
+
+    bars = [SimpleNamespace(low=99.,high=101.,open=100.,close=100.,funding=.1 if i==8 else 0.)
+            for i in range(336)]
+    panel = {"AAA":dict(bars=bars),"BBB":dict(bars=bars)}
+    orders = {8:dict(sym="AAA",entry=100.,qty=1.,dist=3.,confirmed=True),
+              7:dict(sym="BBB",entry=100.,qty=-1.,dist=3.,confirmed=False)}
+    full, yes, no = [simulate(panel,orders,kind,True) for kind in ("all","confirmed","discarded")]
+    check(full[1],yes[1],no[1])
+    assert full[0]["net"] == pytest.approx(-.7)
+    assert yes[0]["net"] == pytest.approx(-.4)
+    assert no[0]["net"] == pytest.approx(-.3)
+    yes[1][0]["end"] += 1
+    with pytest.raises(ValueError):
+        check(full[1],yes[1],no[1])
