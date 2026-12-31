@@ -757,28 +757,30 @@ def test_funding_exit_credit_breaks_the_debit_streak_and_no_double_intervention(
 
 def test_funding_exit_timing_control_detects_identical_interventions_without_credit():
     from measurement.demo_funding_exit import compare
-    data=_funding_book()
-    result=compare(**data,timing_control=True)
-    assert result["results"]["third"]==result["results"]["streak"]
+
+    data = _funding_book()
+    result = compare(**data, timing_control=True)
+    assert result["results"]["third"] == result["results"]["streak"]
     assert not result["direction_supported"]
     for entry in result["paired"].values():
-        assert float(entry["delta"])==0
-        assert entry["differences"]==0
+        assert float(entry["delta"]) == 0
+        assert entry["differences"] == 0
 
 
 def test_funding_exit_third_payment_uses_credits_and_keeps_untraded_counterpart():
     from measurement.demo_funding_exit import compare, needed, HOUR
-    data=_funding_book()
-    data["income"][-2]["income"]=".02"
-    data["wallet"]="5001.44"
-    keys=needed(data["income"],data["trades"],data["positions"],data["observed"],timing_control=True)
-    assert ("BTCUSDT",11*HOUR) in keys
-    result=compare(**data,timing_control=True)
-    assert result["results"]["third"]["first20"]["open"]==1
-    assert result["results"]["streak"]["first20"]["open"]==0
-    pair=result["paired"]["first20"]
-    assert pair["differences"]==1
-    assert float(pair["delta"])==pytest.approx(.4)
-    assert float(pair["without_best"])==0
+
+    data = _funding_book()
+    data["income"][-2]["income"] = ".02"
+    data["wallet"] = "5001.44"
+    keys = needed(data["income"], data["trades"], data["positions"], data["observed"], timing_control=True)
+    assert ("BTCUSDT", 11 * HOUR) in keys
+    result = compare(**data, timing_control=True)
+    assert result["results"]["third"]["first20"]["open"] == 1
+    assert result["results"]["streak"]["first20"]["open"] == 0
+    pair = result["paired"]["first20"]
+    assert pair["differences"] == 1
+    assert float(pair["delta"]) == pytest.approx(0.4)
+    assert float(pair["without_best"]) == 0
     assert not result["direction_supported"]
     assert "paired" not in compare(**data)
