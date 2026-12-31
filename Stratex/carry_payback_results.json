@@ -1,0 +1,4349 @@
+{
+  "approved_for_orders": false,
+  "checks": {
+    "month": {
+      "development": false,
+      "replication": false,
+      "external": false
+    },
+    "halves": {
+      "development": false,
+      "replication": false,
+      "external": false
+    }
+  },
+  "results": {
+    "development": {
+      "base0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0701553096005,
+              "after": 95.14148712099905
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.5562391993999,
+              "after": 89.22002248539957
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 266.7287394902014,
+              "after": 65.10772934059878
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 554.9432185161986,
+              "after": 148.77829714159998
+            }
+          ],
+          "count": 42,
+          "net": 111.44830442383086,
+          "annual": {
+            "2024": 80.22353064554227,
+            "2025": 22.283871261388413,
+            "2026": 8.94090251689886
+          },
+          "peak_active": 8,
+          "pf": 114.66045788467203,
+          "halt": null,
+          "drawdown": 3.5653288513334567,
+          "daily": 1.7487011704011404,
+          "excluding_top_two": 85.61328935372448,
+          "costs": 12.254486672,
+          "funding": 123.8921250958309,
+          "basis": -0.18933400000003767,
+          "components": {
+            "2024": {
+              "basis": -0.22347300000005893,
+              "funding": 87.35698851314426,
+              "extra_debit": 0.0,
+              "fees": -5.455241593000001,
+              "slippage": -1.4547432745999997
+            },
+            "2025": {
+              "basis": 0.10965200000004457,
+              "funding": 24.841067522787984,
+              "extra_debit": 0.0,
+              "fees": -2.105438467,
+              "slippage": -0.5614097944
+            },
+            "2026": {
+              "basis": -0.0755130000000232,
+              "funding": 11.694069059898656,
+              "extra_debit": 0.0,
+              "fees": -2.11397858,
+              "slippage": -0.5636749629999999
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0701553096005,
+              "after": 95.14148712099905
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.5562391993999,
+              "after": 89.22002248539957
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 277.79487018000054,
+              "after": 67.27974396199988
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 538.0396159460015,
+              "after": 148.14472745400053
+            }
+          ],
+          "count": 30,
+          "net": 98.85268352465405,
+          "annual": {
+            "2024": 77.79823852881509,
+            "2025": 18.94645002544803,
+            "2026": 2.107994970386244
+          },
+          "peak_active": 8,
+          "pf": 8047.545661073212,
+          "halt": null,
+          "drawdown": 3.537310332099408,
+          "daily": 1.7487011704011404,
+          "excluding_top_two": 73.01766845454767,
+          "costs": 8.9990636374,
+          "funding": 107.96601916205411,
+          "basis": -0.11427200000005197,
+          "components": {
+            "2024": {
+              "basis": -0.22236000000004583,
+              "funding": 84.62547352581879,
+              "extra_debit": 0.0,
+              "fees": -5.2143547450000005,
+              "slippage": -1.3905202519999997
+            },
+            "2025": {
+              "basis": 0.13319000000001074,
+              "funding": 20.810027204448154,
+              "extra_debit": 0.0,
+              "fees": -1.5764141450000002,
+              "slippage": -0.420353034
+            },
+            "2026": {
+              "basis": -0.025102000000016944,
+              "funding": 2.53051843178718,
+              "extra_debit": 0.0,
+              "fees": -0.3137600769999999,
+              "slippage": -0.08366138439999998
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0701553096005,
+              "after": 95.14148712099905
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.5562391993999,
+              "after": 89.22002248539957
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 263.27008872580063,
+              "after": 64.61721442339967
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 599.7013865648014,
+              "after": 165.18442201939888
+            }
+          ],
+          "count": 27,
+          "net": 95.83390486523254,
+          "annual": {
+            "2024": 76.79403979285689,
+            "2025": 18.067632583325576,
+            "2026": 0.9722324890472009
+          },
+          "peak_active": 8,
+          "pf": 310.3940656168546,
+          "halt": null,
+          "drawdown": 3.537310332099408,
+          "daily": 1.7487011704011404,
+          "excluding_top_two": 69.99888979512616,
+          "costs": 8.121492787800001,
+          "funding": 104.32118265303254,
+          "basis": -0.3657850000000093,
+          "components": {
+            "2024": {
+              "basis": -0.22699199999999048,
+              "funding": 83.18884712025958,
+              "extra_debit": 0.0,
+              "fees": -4.869318457,
+              "slippage": -1.2984968704
+            },
+            "2025": {
+              "basis": -0.1326220000000024,
+              "funding": 20.240428588925216,
+              "extra_debit": 0.0,
+              "fees": -1.6106915380000002,
+              "slippage": -0.42948246760000003
+            },
+            "2026": {
+              "basis": -0.006171000000016283,
+              "funding": 0.8919069438477578,
+              "extra_debit": 0.0,
+              "fees": 0.068287071,
+              "slippage": 0.0182094742
+            }
+          }
+        },
+        "passive_net": 63.40540388771638
+      },
+      "base1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.27653498159816,
+              "after": 96.57073801599927
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.6972076293996,
+              "after": 89.64065584540094
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 273.9841635561979,
+              "after": 66.73103378059932
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 576.0253034961988,
+              "after": 151.89044403060052
+            }
+          ],
+          "count": 42,
+          "net": 112.32664948262762,
+          "annual": {
+            "2024": 81.59441881797738,
+            "2025": 22.16644733610883,
+            "2026": 8.56578332854042
+          },
+          "peak_active": 8,
+          "pf": 84.6350879331533,
+          "halt": null,
+          "drawdown": 3.7832839701466567,
+          "daily": 1.8285033964491373,
+          "excluding_top_two": 85.96051988215036,
+          "costs": 12.299603331,
+          "funding": 124.68783181362772,
+          "basis": -0.061579000000103204,
+          "components": {
+            "2024": {
+              "basis": -0.0536560000000893,
+              "funding": 88.53126806817797,
+              "extra_debit": 0.0,
+              "fees": -5.434066131,
+              "slippage": -1.4491271192000001
+            },
+            "2025": {
+              "basis": 0.13930100000000073,
+              "funding": 24.730033753908412,
+              "extra_debit": 0.0,
+              "fees": -2.1338920640000003,
+              "slippage": -0.5689953538
+            },
+            "2026": {
+              "basis": -0.1472240000000146,
+              "funding": 11.426529991541317,
+              "extra_debit": 0.0,
+              "fees": -2.142288835,
+              "slippage": -0.571233828
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.27653498159816,
+              "after": 96.57073801599927
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.6972076293996,
+              "after": 89.64065584540094
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 277.93191334999847,
+              "after": 67.57556602000022
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 540.0113218530005,
+              "after": 148.3310095350007
+            }
+          ],
+          "count": 30,
+          "net": 100.14197213407603,
+          "annual": {
+            "2024": 78.90664304521488,
+            "2025": 19.138715634099754,
+            "2026": 2.096613454762519
+          },
+          "peak_active": 8,
+          "pf": null,
+          "halt": null,
+          "drawdown": 3.5856086016753537,
+          "daily": 1.7730536439048874,
+          "excluding_top_two": 73.77584253359876,
+          "costs": 8.994315372,
+          "funding": 108.92352250607615,
+          "basis": 0.21276499999987342,
+          "components": {
+            "2024": {
+              "basis": 0.13713499999992476,
+              "funding": 85.3679502632137,
+              "extra_debit": 0.0,
+              "fees": -5.209256005,
+              "slippage": -1.3891862130000001
+            },
+            "2025": {
+              "basis": 0.12508999999997017,
+              "funding": 21.013979830099682,
+              "extra_debit": 0.0,
+              "fees": -1.57925041,
+              "slippage": -0.42110378600000004
+            },
+            "2026": {
+              "basis": -0.04946000000002147,
+              "funding": 2.5415924127627645,
+              "extra_debit": 0.0,
+              "fees": -0.31225806999999994,
+              "slippage": -0.08326088799999998
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.27653498159816,
+              "after": 96.57073801599927
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.6972076293996,
+              "after": 89.64065584540094
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 267.76055862979865,
+              "after": 65.80834579440125
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 593.9518977748003,
+              "after": 163.5768853933978
+            }
+          ],
+          "count": 27,
+          "net": 96.84713098792099,
+          "annual": {
+            "2024": 77.70717529355807,
+            "2025": 18.190745964421694,
+            "2026": 0.9492097299416855
+          },
+          "peak_active": 8,
+          "pf": 319.248615401667,
+          "halt": null,
+          "drawdown": 3.5983918785605185,
+          "daily": 1.7730536439048874,
+          "excluding_top_two": 70.48100138744374,
+          "costs": 8.1433408366,
+          "funding": 105.30244982452109,
+          "basis": -0.3119780000001035,
+          "components": {
+            "2024": {
+              "basis": -0.17753800000004422,
+              "funding": 84.08730582815723,
+              "extra_debit": 0.0,
+              "fees": -4.896754043,
+              "slippage": -1.3058384916
+            },
+            "2025": {
+              "basis": -0.11303200000003658,
+              "funding": 20.330324834022388,
+              "extra_debit": 0.0,
+              "fees": -1.5999363679999998,
+              "slippage": -0.42661050159999997
+            },
+            "2026": {
+              "basis": -0.02140800000002269,
+              "funding": 0.8848191623414452,
+              "extra_debit": 0.0,
+              "fees": 0.067736838,
+              "slippage": 0.018061729600000007
+            }
+          }
+        },
+        "passive_net": 63.894429450299334
+      },
+      "stress0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0775163051994,
+              "after": 95.14507717950073
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.56414021279852,
+              "after": 89.2290797448004
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 266.7295493348993,
+              "after": 65.10895097220055
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 554.9446218594003,
+              "after": 148.83503749169995
+            }
+          ],
+          "count": 42,
+          "net": 94.58982257296283,
+          "annual": {
+            "2024": 73.02761308490335,
+            "2025": 16.648897475879494,
+            "2026": 4.913312012177812
+          },
+          "peak_active": 8,
+          "pf": 33.591446864619705,
+          "halt": null,
+          "drawdown": 3.5702144616409064,
+          "daily": 1.7487223111077679,
+          "excluding_top_two": 69.81063329461756,
+          "costs": 21.283884784,
+          "funding": 116.06304135696287,
+          "basis": -0.18933400000003767,
+          "components": {
+            "2024": {
+              "basis": -0.22347300000005893,
+              "funding": 87.35698851314426,
+              "extra_debit": -2.104316099542002,
+              "fees": -5.455241593000001,
+              "slippage": -6.5463447357
+            },
+            "2025": {
+              "basis": 0.10965200000004457,
+              "funding": 24.841067522787984,
+              "extra_debit": -3.6700395051059025,
+              "fees": -2.105438467,
+              "slippage": -2.5263440748
+            },
+            "2026": {
+              "basis": -0.0755130000000232,
+              "funding": 11.694069059898656,
+              "extra_debit": -2.054728134220134,
+              "fees": -2.11397858,
+              "slippage": -2.5365373335
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0775163051994,
+              "after": 95.14507717950073
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.56414021279852,
+              "after": 89.2290797448004
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 277.79567038499954,
+              "after": 67.28097278400037
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 538.0369783320002,
+              "after": 148.1954190180004
+            }
+          ],
+          "count": 30,
+          "net": 86.99129868055026,
+          "annual": {
+            "2024": 71.06660445088892,
+            "2025": 14.514473278833066,
+            "2026": 1.4102209508282613
+          },
+          "peak_active": 8,
+          "pf": 108.54236393282537,
+          "halt": null,
+          "drawdown": 3.538825221203011,
+          "daily": 1.7487223111077679,
+          "excluding_top_two": 62.21210940220497,
+          "costs": 15.6299349838,
+          "funding": 102.7355056643503,
+          "basis": -0.11427200000005197,
+          "components": {
+            "2024": {
+              "basis": -0.22236000000004583,
+              "funding": 84.62547352581879,
+              "extra_debit": -1.8648131959306555,
+              "fees": -5.2143547450000005,
+              "slippage": -6.257341134
+            },
+            "2025": {
+              "basis": 0.13319000000001074,
+              "funding": 20.810027204448154,
+              "extra_debit": -2.9607411276146927,
+              "fees": -1.5764141450000002,
+              "slippage": -1.8915886529999995
+            },
+            "2026": {
+              "basis": -0.025102000000016944,
+              "funding": 2.53051843178718,
+              "extra_debit": -0.40495917415846855,
+              "fees": -0.3137600769999999,
+              "slippage": -0.37647622980000006
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 345.0775163051994,
+              "after": 95.14507717950073
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 243.56414021279852,
+              "after": 89.2290797448004
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 263.27085610709946,
+              "after": 64.61838922080005
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 599.6978973125997,
+              "after": 165.23999214030118
+            }
+          ],
+          "count": 27,
+          "net": 84.68844819931928,
+          "annual": {
+            "2024": 70.41287554539122,
+            "2025": 13.54585921002763,
+            "2026": 0.7297134439004367
+          },
+          "peak_active": 8,
+          "pf": 67.25590559294636,
+          "halt": null,
+          "drawdown": 3.538825221203011,
+          "daily": 1.7487223111077679,
+          "excluding_top_two": 59.909258920974,
+          "costs": 14.105687311099999,
+          "funding": 99.15992051041928,
+          "basis": -0.3657850000000093,
+          "components": {
+            "2024": {
+              "basis": -0.22699199999999048,
+              "funding": 83.18884712025958,
+              "extra_debit": -1.8364252010681104,
+              "fees": -4.869318457,
+              "slippage": -5.843235916799999
+            },
+            "2025": {
+              "basis": -0.1326220000000024,
+              "funding": 20.240428588925216,
+              "extra_debit": -3.018584736698859,
+              "fees": -1.6106915380000002,
+              "slippage": -1.9326711041999998
+            },
+            "2026": {
+              "basis": -0.006171000000016283,
+              "funding": 0.8919069438477578,
+              "extra_debit": -0.30625220484629634,
+              "fees": 0.068287071,
+              "slippage": 0.0819426339
+            }
+          }
+        },
+        "passive_net": 54.14370645146451
+      },
+      "stress1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.28398554920113,
+              "after": 96.57437101949836
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.7051924328016,
+              "after": 89.6498151648002
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 273.98503113690003,
+              "after": 66.73232198219921
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 576.0230801393991,
+              "after": 151.94820105719919
+            }
+          ],
+          "count": 42,
+          "net": 95.61437006595173,
+          "annual": {
+            "2024": 74.5054323750428,
+            "2025": 16.520105611809413,
+            "2026": 4.588832079100939
+          },
+          "peak_active": 8,
+          "pf": 27.76377708460902,
+          "halt": null,
+          "drawdown": 3.788455844437031,
+          "daily": 1.8284218905350023,
+          "excluding_top_two": 70.31933640975764,
+          "costs": 21.3623503845,
+          "funding": 117.03829945045183,
+          "basis": -0.061579000000103204,
+          "components": {
+            "2024": {
+              "basis": -0.0536560000000893,
+              "funding": 88.53126806817797,
+              "extra_debit": -2.0170415257361345,
+              "fees": -5.434066131,
+              "slippage": -6.5210720364000005
+            },
+            "2025": {
+              "basis": 0.13930100000000073,
+              "funding": 24.730033753908412,
+              "extra_debit": -3.654857985997075,
+              "fees": -2.1338920640000003,
+              "slippage": -2.5604790920999996
+            },
+            "2026": {
+              "basis": -0.1472240000000146,
+              "funding": 11.426529991541317,
+              "extra_debit": -1.9776328514426695,
+              "fees": -2.142288835,
+              "slippage": -2.570552226
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.28398554920113,
+              "after": 96.57437101949836
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.7051924328016,
+              "after": 89.6498151648002
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 277.93274113499956,
+              "after": 67.57684348500061
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 540.0084993059991,
+              "after": 148.38219367500005
+            }
+          ],
+          "count": 30,
+          "net": 88.25769532264499,
+          "annual": {
+            "2024": 72.17365925188278,
+            "2025": 14.688872664517476,
+            "2026": 1.3951634062450466
+          },
+          "peak_active": 8,
+          "pf": 131.87803860282253,
+          "halt": null,
+          "drawdown": 3.5871572585779843,
+          "daily": 1.7730862971490966,
+          "excluding_top_two": 62.962661666450906,
+          "costs": 15.621743476499999,
+          "funding": 103.66667379914512,
+          "basis": 0.21276499999987342,
+          "components": {
+            "2024": {
+              "basis": 0.13713499999992476,
+              "funding": 85.3679502632137,
+              "extra_debit": -1.8708320478318605,
+              "fees": -5.209256005,
+              "slippage": -6.251337958499999
+            },
+            "2025": {
+              "basis": 0.12508999999997017,
+              "funding": 21.013979830099682,
+              "extra_debit": -2.975979718582279,
+              "fees": -1.57925041,
+              "slippage": -1.894967037
+            },
+            "2026": {
+              "basis": -0.04946000000002147,
+              "funding": 2.5415924127627645,
+              "extra_debit": -0.4100369405168767,
+              "fees": -0.31225806999999994,
+              "slippage": -0.37467399599999995
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 350.28398554920113,
+              "after": 96.57437101949836
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "ADAUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "SOLUSDT",
+                "XRPUSDT"
+              ],
+              "before": 244.7051924328016,
+              "after": 89.6498151648002
+            },
+            {
+              "bar": 2394,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 267.7613501750993,
+              "after": 65.80956422280178
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "ADAUSDT",
+                "BCHUSDT",
+                "BTCUSDT",
+                "DOTUSDT",
+                "ETHUSDT",
+                "LINKUSDT",
+                "LTCUSDT",
+                "XRPUSDT"
+              ],
+              "before": 593.9484700176008,
+              "after": 163.6321324083001
+            }
+          ],
+          "count": 27,
+          "net": 85.67159295376166,
+          "annual": {
+            "2024": 71.29108526181608,
+            "2025": 13.671780813524492,
+            "2026": 0.7087268784225671
+          },
+          "peak_active": 8,
+          "pf": 63.52616972279375,
+          "halt": null,
+          "drawdown": 3.6028218430995547,
+          "daily": 1.7730862971490966,
+          "excluding_top_two": 60.376559297567574,
+          "costs": 14.1436962592,
+          "funding": 100.12726721296175,
+          "basis": -0.3119780000001035,
+          "components": {
+            "2024": {
+              "basis": -0.17753800000004422,
+              "funding": 84.08730582815723,
+              "extra_debit": -1.8456553111424001,
+              "fees": -4.896754043,
+              "slippage": -5.876273212200001
+            },
+            "2025": {
+              "basis": -0.11303200000003658,
+              "funding": 20.330324834022388,
+              "extra_debit": -3.025828395298092,
+              "fees": -1.5999363679999998,
+              "slippage": -1.9197472571999998
+            },
+            "2026": {
+              "basis": -0.02140800000002269,
+              "funding": 0.8848191623414452,
+              "extra_debit": -0.30369890511881137,
+              "fees": 0.067736838,
+              "slippage": 0.08127778319999998
+            }
+          }
+        },
+        "passive_net": 54.5339981744635
+      }
+    },
+    "replication": {
+      "base0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 300.42735859999993,
+              "after": 82.7413547770011
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 250.61726547699982,
+              "after": 97.56948380700032
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 221.75798097499955,
+              "after": 68.72491051899942
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 495.4724501640012,
+              "after": 177.48102362499958
+            }
+          ],
+          "count": 45,
+          "net": 75.57735427229295,
+          "annual": {
+            "2024": 58.253175969135555,
+            "2025": 11.722001110346355,
+            "2026": 5.602177192810814
+          },
+          "peak_active": 8,
+          "pf": 43.2566553764896,
+          "halt": null,
+          "drawdown": 3.810696649243237,
+          "daily": 1.8157361941557126,
+          "excluding_top_two": 51.353643954138946,
+          "costs": 12.676086662000001,
+          "funding": 88.24350093429292,
+          "basis": 0.009940000000033436,
+          "components": {
+            "2024": {
+              "basis": 0.039940000000047014,
+              "funding": 65.71618443213409,
+              "extra_debit": 0.0,
+              "fees": -5.923356975,
+              "slippage": -1.579591488
+            },
+            "2025": {
+              "basis": 0.12359999999999546,
+              "funding": 13.748208590347131,
+              "extra_debit": 0.0,
+              "fees": -1.6972518000000003,
+              "slippage": -0.45255568
+            },
+            "2026": {
+              "basis": -0.15360000000000906,
+              "funding": 8.779107911811712,
+              "extra_debit": 0.0,
+              "fees": -2.386893635,
+              "slippage": -0.636437084
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 300.32919996000146,
+              "after": 82.70622980100052
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 250.6172654769989,
+              "after": 97.56948380699941
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 246.22921461299939,
+              "after": 82.74522310300199
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 492.56511545800095,
+              "after": 175.55507239399867
+            }
+          ],
+          "count": 31,
+          "net": 68.09737073652903,
+          "annual": {
+            "2024": 56.22279844979403,
+            "2025": 9.319661568638367,
+            "2026": 2.554910718095016
+          },
+          "peak_active": 8,
+          "pf": 134.11608292529093,
+          "halt": null,
+          "drawdown": 3.3909973581358916,
+          "daily": 1.6345403286339755,
+          "excluding_top_two": 43.87366041837503,
+          "costs": 8.283118045,
+          "funding": 75.96567878152906,
+          "basis": 0.4148099999999635,
+          "components": {
+            "2024": {
+              "basis": 0.2779799999999625,
+              "funding": 62.08652056779492,
+              "extra_debit": 0.0,
+              "fees": -4.84869299,
+              "slippage": -1.2930091279999998
+            },
+            "2025": {
+              "basis": 0.12859999999999164,
+              "funding": 10.412957370638589,
+              "extra_debit": 0.0,
+              "fees": -0.9646750099999999,
+              "slippage": -0.25722079200000003
+            },
+            "2026": {
+              "basis": 0.008230000000009365,
+              "funding": 3.466200843095568,
+              "extra_debit": 0.0,
+              "fees": -0.7259454350000001,
+              "slippage": -0.19357469
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 246.1251408140006,
+              "after": 68.42502211200008
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 251.6474040459998,
+              "after": 97.57057752199944
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "UNIUSDT"
+              ],
+              "before": 445.42217993100076,
+              "after": 170.92943856700094
+            }
+          ],
+          "count": 27,
+          "net": 65.31938999695133,
+          "annual": {
+            "2024": 53.6729547457353,
+            "2025": 9.668415054768957,
+            "2026": 1.9780201964440494
+          },
+          "peak_active": 8,
+          "pf": 88.21529816870894,
+          "halt": null,
+          "drawdown": 3.472604610817963,
+          "daily": 1.6615605952603503,
+          "excluding_top_two": 41.13568473853579,
+          "costs": 7.162026075,
+          "funding": 72.53318607195132,
+          "basis": -0.05176999999999279,
+          "components": {
+            "2024": {
+              "basis": 0.12743000000001786,
+              "funding": 58.84130429773643,
+              "extra_debit": 0.0,
+              "fees": -4.180865390000001,
+              "slippage": -1.1149141619999998
+            },
+            "2025": {
+              "basis": -0.014160000000022014,
+              "funding": 10.631924199770403,
+              "extra_debit": 0.0,
+              "fees": -0.7495112450000001,
+              "slippage": -0.19983790000000004
+            },
+            "2026": {
+              "basis": -0.1650399999999886,
+              "funding": 3.059957574444509,
+              "extra_debit": 0.0,
+              "fees": -0.72388317,
+              "slippage": -0.19301420800000002
+            }
+          }
+        },
+        "passive_net": 38.64297784464782
+      },
+      "base1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 304.34591804299816,
+              "after": 84.6321139619995
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 254.89227244500125,
+              "after": 99.59867608199966
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 230.40043458200034,
+              "after": 75.29381607400046
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 494.12225014100113,
+              "after": 176.61736449300042
+            }
+          ],
+          "count": 45,
+          "net": 77.76120179388192,
+          "annual": {
+            "2024": 59.812869488759134,
+            "2025": 12.20919137337114,
+            "2026": 5.739140931750626
+          },
+          "peak_active": 8,
+          "pf": 49.02199142750598,
+          "halt": null,
+          "drawdown": 3.8773078967282215,
+          "daily": 1.8481443745732271,
+          "excluding_top_two": 53.0815228553649,
+          "costs": 12.856559992000001,
+          "funding": 89.875761785882,
+          "basis": 0.7419999999999232,
+          "components": {
+            "2024": {
+              "basis": 0.5507199999999993,
+              "funding": 66.93486297675928,
+              "extra_debit": 0.0,
+              "fees": -6.05736538,
+              "slippage": -1.615348108
+            },
+            "2025": {
+              "basis": 0.2517599999999619,
+              "funding": 14.099821166371084,
+              "extra_debit": 0.0,
+              "fees": -1.691390365,
+              "slippage": -0.450999428
+            },
+            "2026": {
+              "basis": -0.060480000000038,
+              "funding": 8.841077642751635,
+              "extra_debit": 0.0,
+              "fees": -2.4011986149999998,
+              "slippage": -0.640258096
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 299.16749860299933,
+              "after": 82.51130718599961
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 249.85049234500184,
+              "after": 97.20728548199986
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 249.36986955799966,
+              "after": 83.6621029300004
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 490.8934073270002,
+              "after": 174.9368571750001
+            }
+          ],
+          "count": 31,
+          "net": 68.34912782115333,
+          "annual": {
+            "2024": 56.905510555702676,
+            "2025": 8.956464276703628,
+            "2026": 2.4871529887441284
+          },
+          "peak_active": 8,
+          "pf": 143.028104566202,
+          "halt": null,
+          "drawdown": 3.3901017807368636,
+          "daily": 1.6313657198351073,
+          "excluding_top_two": 43.66944888263631,
+          "costs": 8.201743143,
+          "funding": 75.80107096415337,
+          "basis": 0.7497999999999734,
+          "components": {
+            "2024": {
+              "basis": 0.7064899999999953,
+              "funding": 62.229014833703566,
+              "extra_debit": 0.0,
+              "fees": -4.760482860000001,
+              "slippage": -1.269511418
+            },
+            "2025": {
+              "basis": 0.08504999999997397,
+              "funding": 10.123232779705013,
+              "extra_debit": 0.0,
+              "fees": -0.9883080450000002,
+              "slippage": -0.26351045800000006
+            },
+            "2026": {
+              "basis": -0.04173999999999587,
+              "funding": 3.4488233507447816,
+              "extra_debit": 0.0,
+              "fees": -0.72627673,
+              "slippage": -0.19365363200000002
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 253.80561182099973,
+              "after": 70.23281793700062
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 257.9600991770012,
+              "after": 100.19385414299904
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "UNIUSDT"
+              ],
+              "before": 453.67857202600044,
+              "after": 172.6425321430006
+            }
+          ],
+          "count": 27,
+          "net": 68.9964728974303,
+          "annual": {
+            "2024": 56.548976817995936,
+            "2025": 10.32094227165453,
+            "2026": 2.1265538077786914
+          },
+          "peak_active": 8,
+          "pf": 202.21329613654868,
+          "halt": null,
+          "drawdown": 3.5481998222692046,
+          "daily": 1.6996013523450844,
+          "excluding_top_two": 42.58461564306035,
+          "costs": 7.212585354000001,
+          "funding": 75.67227825143027,
+          "basis": 0.5367800000000242,
+          "components": {
+            "2024": {
+              "basis": 0.4905000000000282,
+              "funding": 61.41713472399644,
+              "extra_debit": 0.0,
+              "fees": -4.230486750000001,
+              "slippage": -1.1281711559999998
+            },
+            "2025": {
+              "basis": 0.07413999999998191,
+              "funding": 11.179111013654914,
+              "extra_debit": 0.0,
+              "fees": -0.73606309,
+              "slippage": -0.196245652
+            },
+            "2026": {
+              "basis": -0.0278599999999858,
+              "funding": 3.0760325137789026,
+              "extra_debit": 0.0,
+              "fees": -0.7276088300000001,
+              "slippage": -0.19400987600000003
+            }
+          }
+        },
+        "passive_net": 40.01177109272482
+      },
+      "stress0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 300.43921453499934,
+              "after": 82.7621029589991
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 250.63133229899995,
+              "after": 97.58466800400038
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 221.7651813149996,
+              "after": 68.74515096300092
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 495.4676466029996,
+              "after": 177.5165047349983
+            }
+          ],
+          "count": 45,
+          "net": 58.26140921108789,
+          "annual": {
+            "2024": 49.41966405747644,
+            "2025": 6.9803737073361845,
+            "2026": 1.8613714462771895
+          },
+          "peak_active": 8,
+          "pf": 10.26013446572654,
+          "halt": null,
+          "drawdown": 3.8126957252340743,
+          "daily": 1.8168210747269462,
+          "excluding_top_two": 35.61435777775149,
+          "costs": 22.016131544,
+          "funding": 80.26760075508786,
+          "basis": 0.009940000000033436,
+          "components": {
+            "2024": {
+              "basis": 0.039940000000047014,
+              "funding": 65.71618443213409,
+              "extra_debit": -3.304941703658963,
+              "fees": -5.923356975,
+              "slippage": -7.108161695999999
+            },
+            "2025": {
+              "basis": 0.12359999999999546,
+              "funding": 13.748208590347131,
+              "extra_debit": -3.1576825230105268,
+              "fees": -1.6972518000000003,
+              "slippage": -2.03650056
+            },
+            "2026": {
+              "basis": -0.15360000000000906,
+              "funding": 8.779107911811712,
+              "extra_debit": -1.5132759525355564,
+              "fees": -2.386893635,
+              "slippage": -2.8639668780000003
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 300.3410388149996,
+              "after": 82.7269678470011
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 250.63133229899995,
+              "after": 97.58466800400129
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 246.23651291100032,
+              "after": 82.76149925100071
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 492.5599938660007,
+              "after": 175.5928866180002
+            }
+          ],
+          "count": 31,
+          "net": 56.21298842352567,
+          "annual": {
+            "2024": 48.91615373120385,
+            "2025": 5.895132639293479,
+            "2026": 1.401702053029112
+          },
+          "peak_active": 8,
+          "pf": 24.741430116117918,
+          "halt": null,
+          "drawdown": 3.3982920120254643,
+          "daily": 1.6348472997463444,
+          "excluding_top_two": 33.56593699018928,
+          "costs": 14.38643418,
+          "funding": 70.18461260352571,
+          "basis": 0.4148099999999635,
+          "components": {
+            "2024": {
+              "basis": 0.2779799999999625,
+              "funding": 62.08652056779492,
+              "extra_debit": -2.7811127705917005,
+              "fees": -4.84869299,
+              "slippage": -5.818541076
+            },
+            "2025": {
+              "basis": 0.12859999999999164,
+              "funding": 10.412957370638589,
+              "extra_debit": -2.524256157346027,
+              "fees": -0.9646750099999999,
+              "slippage": -1.157493564
+            },
+            "2026": {
+              "basis": 0.008230000000009365,
+              "funding": 3.466200843095568,
+              "extra_debit": -0.4756972500656152,
+              "fees": -0.7259454350000001,
+              "slippage": -0.8710861049999999
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 246.13372839299882,
+              "after": 68.43089522399896
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 251.6618732070001,
+              "after": 97.58616981900104
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "UNIUSDT"
+              ],
+              "before": 445.41723203700076,
+              "after": 170.9623978290001
+            }
+          ],
+          "count": 27,
+          "net": 54.492720965022144,
+          "annual": {
+            "2024": 47.16647991330319,
+            "2025": 6.483474119450875,
+            "2026": 0.8427669322672955
+          },
+          "peak_active": 8,
+          "pf": 24.00113477363657,
+          "halt": null,
+          "drawdown": 3.4768243138031507,
+          "daily": 1.6611315744489095,
+          "excluding_top_two": 31.88453639142421,
+          "costs": 12.43920802,
+          "funding": 66.98369898502213,
+          "basis": -0.05176999999999279,
+          "components": {
+            "2024": {
+              "basis": 0.12743000000001786,
+              "funding": 58.84130429773643,
+              "extra_debit": -2.604275265434397,
+              "fees": -4.180865390000001,
+              "slippage": -5.017113729000001
+            },
+            "2025": {
+              "basis": -0.014160000000022014,
+              "funding": 10.631924199770403,
+              "extra_debit": -2.485508285318426,
+              "fees": -0.7495112450000001,
+              "slippage": -0.8992705499999999
+            },
+            "2026": {
+              "basis": -0.1650399999999886,
+              "funding": 3.059957574444509,
+              "extra_debit": -0.45970353617635484,
+              "fees": -0.72388317,
+              "slippage": -0.8685639359999999
+            }
+          }
+        },
+        "passive_net": 17.960409329009725
+      },
+      "stress1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 304.3580681459998,
+              "after": 84.6529888440009
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 254.90626264500042,
+              "after": 99.61377165900012
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 230.40763842899923,
+              "after": 75.31208094300109
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 494.1173378069998,
+              "after": 176.65349747099754
+            }
+          ],
+          "count": 45,
+          "net": 60.214122240876584,
+          "annual": {
+            "2024": 50.814373318395155,
+            "2025": 7.422923145450113,
+            "2026": 1.9768257770319906
+          },
+          "peak_active": 8,
+          "pf": 10.864287169532156,
+          "halt": null,
+          "drawdown": 3.8793681954994303,
+          "daily": 1.8492561912432322,
+          "excluding_top_two": 37.14143488173117,
+          "costs": 22.329679704,
+          "funding": 81.80180194487666,
+          "basis": 0.7419999999999232,
+          "components": {
+            "2024": {
+              "basis": 0.5507199999999993,
+              "funding": 66.93486297675928,
+              "extra_debit": -3.3447777923647557,
+              "fees": -6.05736538,
+              "slippage": -7.269066486
+            },
+            "2025": {
+              "basis": 0.2517599999999619,
+              "funding": 14.099821166371084,
+              "extra_debit": -3.2077702299214104,
+              "fees": -1.691390365,
+              "slippage": -2.029497426
+            },
+            "2026": {
+              "basis": -0.060480000000038,
+              "funding": 8.841077642751635,
+              "extra_debit": -1.5214118187191492,
+              "fees": -2.4011986149999998,
+              "slippage": -2.8811614320000003
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 299.1792403259997,
+              "after": 82.53202213200075
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 249.8644524450001,
+              "after": 97.22238945899971
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 249.37728594599866,
+              "after": 83.67878358000053
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 490.8882517289985,
+              "after": 174.97463470499952
+            }
+          ],
+          "count": 31,
+          "net": 56.55599846758724,
+          "annual": {
+            "2024": 49.67372222948961,
+            "2025": 5.545861450761549,
+            "2026": 1.3364147873353431
+          },
+          "peak_active": 8,
+          "pf": 25.262850274947503,
+          "halt": null,
+          "drawdown": 3.391373957158251,
+          "daily": 1.631673880887593,
+          "excluding_top_two": 33.48331110844182,
+          "costs": 14.245107421,
+          "funding": 70.05130588858727,
+          "basis": 0.7497999999999734,
+          "components": {
+            "2024": {
+              "basis": 0.7064899999999953,
+              "funding": 62.229014833703566,
+              "extra_debit": -2.7884983632121725,
+              "fees": -4.760482860000001,
+              "slippage": -5.712801381000001
+            },
+            "2025": {
+              "basis": 0.08504999999997397,
+              "funding": 10.123232779705013,
+              "extra_debit": -2.4883162229448197,
+              "fees": -0.9883080450000002,
+              "slippage": -1.185797061
+            },
+            "2026": {
+              "basis": -0.04173999999999587,
+              "funding": 3.4488233507447816,
+              "extra_debit": -0.4729504894090765,
+              "fees": -0.72627673,
+              "slippage": -0.8714413440000001
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 388,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "UNIUSDT"
+              ],
+              "before": 253.81436264700005,
+              "after": 70.23883682400083
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "AAVEUSDT",
+                "ATOMUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "NEARUSDT",
+                "TRXUSDT",
+                "UNIUSDT"
+              ],
+              "before": 257.97492465899904,
+              "after": 100.20978722099971
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "AAVEUSDT",
+                "AVAXUSDT",
+                "DOGEUSDT",
+                "ETCUSDT",
+                "UNIUSDT"
+              ],
+              "before": 453.6734080770002,
+              "after": 172.67761442099982
+            }
+          ],
+          "count": 27,
+          "net": 58.02941098294744,
+          "annual": {
+            "2024": 49.96368863840053,
+            "2025": 7.089519261391615,
+            "2026": 0.9762030831561788
+          },
+          "peak_active": 8,
+          "pf": 38.53768608556805,
+          "halt": null,
+          "drawdown": 3.552562076721995,
+          "daily": 1.6991853360539086,
+          "excluding_top_two": 33.31931826744419,
+          "costs": 12.527078748,
+          "funding": 70.01970973094741,
+          "basis": 0.5367800000000242,
+          "components": {
+            "2024": {
+              "basis": 0.4905000000000282,
+              "funding": 61.41713472399644,
+              "extra_debit": -2.636689133596354,
+              "fees": -4.230486750000001,
+              "slippage": -5.076770202000001
+            },
+            "2025": {
+              "basis": 0.07413999999998191,
+              "funding": 11.179111013654914,
+              "extra_debit": -2.5445632282637467,
+              "fees": -0.73606309,
+              "slippage": -0.8831054339999997
+            },
+            "2026": {
+              "basis": -0.0278599999999858,
+              "funding": 3.0760325137789026,
+              "extra_debit": -0.4713161586227231,
+              "fees": -0.7276088300000001,
+              "slippage": -0.8730444419999999
+            }
+          }
+        },
+        "passive_net": 19.23362218205348
+      }
+    },
+    "external": {
+      "base0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.70758213300087,
+              "after": 129.89312028199947
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.91994846399848,
+              "after": 83.28960566400019
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 324.5150893070004,
+              "after": 100.52652412699808
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.34464387100252,
+              "after": 37.29006089400082
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.01326251500177,
+              "after": 108.9518225869997
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 209.15248269700078,
+              "after": 84.70620531700115
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 305.67543405799915,
+              "after": 96.4939991400015
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 649.2628302385983,
+              "after": 178.5335546406004
+            }
+          ],
+          "count": 133,
+          "net": 95.13802992428279,
+          "annual": {
+            "2024": 75.51766133329875,
+            "2025": 15.558604377840311,
+            "2026": 4.061764213141942
+          },
+          "peak_active": 8,
+          "pf": 6.639953466507214,
+          "halt": null,
+          "drawdown": 3.5831643959589887,
+          "daily": 1.7975829896468307,
+          "excluding_top_two": 73.24964913498287,
+          "costs": 36.8146041798,
+          "funding": 126.65079210408274,
+          "basis": 5.301842000000055,
+          "components": {
+            "2024": {
+              "basis": -0.1270699999999823,
+              "funding": 82.60609988829988,
+              "extra_debit": 0.0,
+              "fees": -5.495766485,
+              "slippage": -1.46560207
+            },
+            "2025": {
+              "basis": 0.39836999999993117,
+              "funding": 25.039642620837917,
+              "extra_debit": 0.0,
+              "fees": -7.799895505,
+              "slippage": -2.079512738
+            },
+            "2026": {
+              "basis": 5.030542000000105,
+              "funding": 19.005049594944907,
+              "extra_debit": 0.0,
+              "fees": -15.769830571000004,
+              "slippage": -4.2039968108000005
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.70758213300087,
+              "after": 129.89312028199947
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.91994846399848,
+              "after": 83.28960566400019
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 324.5150893070004,
+              "after": 100.52652412699808
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.34464387100252,
+              "after": 37.29006089400082
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.01326251500177,
+              "after": 108.9518225869997
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 209.96368374000122,
+              "after": 86.99501446900103
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 319.3064954340007,
+              "after": 103.16054919999988
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 628.5158335896012,
+              "after": 175.94749613959993
+            }
+          ],
+          "count": 117,
+          "net": 92.71613649350206,
+          "annual": {
+            "2024": 75.79143982589721,
+            "2025": 12.542177210136288,
+            "2026": 4.382519457466515
+          },
+          "peak_active": 8,
+          "pf": 7.282633456537431,
+          "halt": null,
+          "drawdown": 3.5831643959589887,
+          "daily": 1.864676172456306,
+          "excluding_top_two": 70.82775570420213,
+          "costs": 32.3186132991,
+          "funding": 119.49921179260215,
+          "basis": 5.535537999999912,
+          "components": {
+            "2024": {
+              "basis": -0.03484000000007212,
+              "funding": 82.85253026489912,
+              "extra_debit": 0.0,
+              "fees": -5.547034235,
+              "slippage": -1.4792162039999999
+            },
+            "2025": {
+              "basis": 0.9090099999999638,
+              "funding": 20.612705258132785,
+              "extra_debit": 0.0,
+              "fees": -7.08939141,
+              "slippage": -1.8901466379999996
+            },
+            "2026": {
+              "basis": 4.66136800000002,
+              "funding": 16.03397626957023,
+              "extra_debit": 0.0,
+              "fees": -12.879470138500002,
+              "slippage": -3.4333546736000002
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.37842833299874,
+              "after": 129.72592788199836
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.60640482399958,
+              "after": 83.24639974400088
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 339.81747990700023,
+              "after": 100.48699577700063
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 205.30263736100096,
+              "after": 38.14651899399905
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 268.42452824500197,
+              "after": 105.15574355700028
+            },
+            {
+              "bar": 2027,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 213.17907217099946,
+              "after": 21.358396266000454
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 284.17026357399936,
+              "after": 91.53163419200155
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 636.4760867865998,
+              "after": 178.98484498159996
+            }
+          ],
+          "count": 96,
+          "net": 88.96135067732023,
+          "annual": {
+            "2024": 73.41175950462002,
+            "2025": 10.82419096826743,
+            "2026": 4.7254002044346635
+          },
+          "peak_active": 8,
+          "pf": 8.685627008635418,
+          "halt": null,
+          "drawdown": 3.6193343277802916,
+          "daily": 1.8682794693032527,
+          "excluding_top_two": 67.07296988802031,
+          "costs": 26.4046860993,
+          "funding": 112.61197177662024,
+          "basis": 2.7540649999999927,
+          "components": {
+            "2024": {
+              "basis": 0.08843999999994165,
+              "funding": 80.67275412262026,
+              "extra_debit": 0.0,
+              "fees": -5.80215365,
+              "slippage": -1.5472809680000001
+            },
+            "2025": {
+              "basis": 1.2836739999999724,
+              "funding": 17.775657334664874,
+              "extra_debit": 0.0,
+              "fees": -6.501721662000001,
+              "slippage": -1.7334187044
+            },
+            "2026": {
+              "basis": 1.3819510000000785,
+              "funding": 14.163560319335069,
+              "extra_debit": 0.0,
+              "fees": -8.542742907500003,
+              "slippage": -2.2773682074000012
+            }
+          }
+        },
+        "passive_net": 41.941206222175545
+      },
+      "base1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.74738765299935,
+              "after": 129.86846214199977
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.49745185399934,
+              "after": 83.25072991899924
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 314.0579846569999,
+              "after": 97.82055423599923
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.31674705899968,
+              "after": 35.920217622000564
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 271.55158103099984,
+              "after": 105.89956283100037
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.07783919200028,
+              "after": 84.18711697799972
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 308.4658937080021,
+              "after": 97.54566549000174
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 651.8549968316001,
+              "after": 178.8784409425998
+            }
+          ],
+          "count": 133,
+          "net": 95.85219659070435,
+          "annual": {
+            "2024": 75.25686138484343,
+            "2025": 16.957938876075787,
+            "2026": 3.6373963297846785
+          },
+          "peak_active": 8,
+          "pf": 6.694825157840623,
+          "halt": null,
+          "drawdown": 3.500490856652076,
+          "daily": 1.7554169019027666,
+          "excluding_top_two": 73.90273357130947,
+          "costs": 36.710154045100005,
+          "funding": 126.24953163580423,
+          "basis": 6.312819000000112,
+          "components": {
+            "2024": {
+              "basis": 0.2031100000000331,
+              "funding": 81.98235558684391,
+              "extra_debit": 0.0,
+              "fees": -5.46991024,
+              "slippage": -1.458693962
+            },
+            "2025": {
+              "basis": 1.5975940000000493,
+              "funding": 25.205367519476603,
+              "extra_debit": 0.0,
+              "fees": -7.772699286999999,
+              "slippage": -2.0723233564
+            },
+            "2026": {
+              "basis": 4.512115000000031,
+              "funding": 19.061808529483717,
+              "extra_debit": 0.0,
+              "fees": -15.740391919499999,
+              "slippage": -4.196135280200001
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.74738765299935,
+              "after": 129.86846214199977
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.49745185399934,
+              "after": 83.25072991899924
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 314.0579846569999,
+              "after": 97.82055423599923
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.31674705899968,
+              "after": 35.920217622000564
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 271.55158103099984,
+              "after": 105.89956283100037
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.74784695800008,
+              "after": 86.42756952400032
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 322.4008776420005,
+              "after": 104.43502059000093
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 633.7231722996003,
+              "after": 176.9497381065985
+            }
+          ],
+          "count": 117,
+          "net": 93.16186783262744,
+          "annual": {
+            "2024": 75.60282325397384,
+            "2025": 13.327516028169157,
+            "2026": 4.231528550481016
+          },
+          "peak_active": 8,
+          "pf": 7.327291826113074,
+          "halt": null,
+          "drawdown": 3.500490856652076,
+          "daily": 1.872221086757141,
+          "excluding_top_two": 71.21240481323257,
+          "costs": 32.2600193459,
+          "funding": 119.05224617852735,
+          "basis": 6.369641000000081,
+          "components": {
+            "2024": {
+              "basis": 0.3501299999999726,
+              "funding": 82.25237101197416,
+              "extra_debit": 0.0,
+              "fees": -5.526065760000001,
+              "slippage": -1.4736119980000002
+            },
+            "2025": {
+              "basis": 1.6149110000000395,
+              "funding": 20.712191723971483,
+              "extra_debit": 0.0,
+              "fees": -7.105194314000001,
+              "slippage": -1.8943923818
+            },
+            "2026": {
+              "basis": 4.40460000000007,
+              "funding": 16.087683442581714,
+              "extra_debit": 0.0,
+              "fees": -12.838292370500003,
+              "slippage": -3.4224625216000004
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.50052230299843,
+              "after": 129.74306784200053
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.2622941239997,
+              "after": 83.21832547899976
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 326.7935743070011,
+              "after": 96.9923838270006
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 258.47503541399965,
+              "after": 100.8725333400007
+            },
+            {
+              "bar": 2027,
+              "markets": [
+                "CHRUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 205.85715555099887,
+              "after": 20.894605489999776
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.7819374460023,
+              "after": 90.25612071199885
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 637.4025062306,
+              "after": 178.83773685259803
+            }
+          ],
+          "count": 96,
+          "net": 90.39122446239386,
+          "annual": {
+            "2024": 72.71961426334656,
+            "2025": 12.47702870165358,
+            "2026": 5.194581497392392
+          },
+          "peak_active": 8,
+          "pf": 9.153341184731698,
+          "halt": null,
+          "drawdown": 3.8373274755840168,
+          "daily": 1.9198737201486358,
+          "excluding_top_two": 68.441761442999,
+          "costs": 26.3038774997,
+          "funding": 111.69633296209379,
+          "basis": 4.998769000000076,
+          "components": {
+            "2024": {
+              "basis": 0.23834000000000388,
+              "funding": 79.77503055634642,
+              "extra_debit": 0.0,
+              "fees": -5.758216025,
+              "slippage": -1.535540268
+            },
+            "2025": {
+              "basis": 2.963661000000014,
+              "funding": 17.751213192053655,
+              "extra_debit": 0.0,
+              "fees": -6.503962297,
+              "slippage": -1.7338831934
+            },
+            "2026": {
+              "basis": 1.7967680000000579,
+              "funding": 14.17008921369374,
+              "extra_debit": 0.0,
+              "fees": -8.504847805499999,
+              "slippage": -2.2674279108000004
+            }
+          }
+        },
+        "passive_net": 42.005311536590966
+      },
+      "stress0": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.7108343960017,
+              "after": 129.90059859900066
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.92476699800045,
+              "after": 83.29351972799941
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 324.52220421900074,
+              "after": 100.53696407400002
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.34639200200036,
+              "after": 37.291582637999454
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.02527244999965,
+              "after": 108.96724625399929
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 209.15311172400106,
+              "after": 84.70875206399978
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 305.67427163100183,
+              "after": 96.49471272000028
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 649.2383102381982,
+              "after": 178.43406692220015
+            }
+          ],
+          "count": 133,
+          "net": 44.076647168924715,
+          "annual": {
+            "2024": 67.03777286655622,
+            "2025": -0.4283021443416146,
+            "2026": -22.532823553286107
+          },
+          "peak_active": 8,
+          "pf": 2.0005226685023865,
+          "halt": null,
+          "drawdown": 3.790082593120258,
+          "daily": 1.7970988976607747,
+          "excluding_top_two": 23.108639844092867,
+          "costs": 63.9364948456,
+          "funding": 102.71130001452467,
+          "basis": 5.301842000000055,
+          "components": {
+            "2024": {
+              "basis": -0.1270699999999823,
+              "funding": 82.60609988829988,
+              "extra_debit": -3.3502812217433937,
+              "fees": -5.495766485,
+              "slippage": -6.595209315
+            },
+            "2025": {
+              "basis": 0.39836999999993117,
+              "funding": 25.039642620837917,
+              "extra_debit": -8.7086119391813,
+              "fees": -7.799895505,
+              "slippage": -9.357807321000001
+            },
+            "2026": {
+              "basis": 5.030542000000105,
+              "funding": 19.005049594944907,
+              "extra_debit": -11.880598928633392,
+              "fees": -15.769830571000004,
+              "slippage": -18.9179856486
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.7108343960017,
+              "after": 129.90059859900066
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.92476699800045,
+              "after": 83.29351972799941
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 324.52220421900074,
+              "after": 100.53696407400002
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.34639200200036,
+              "after": 37.291582637999454
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.02527244999965,
+              "after": 108.96724625399929
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 209.96533959000044,
+              "after": 86.99751075300082
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 319.31002551300026,
+              "after": 103.16189417999885
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 628.4913322302,
+              "after": 175.8490211952003
+            }
+          ],
+          "count": 117,
+          "net": 45.69905541129018,
+          "annual": {
+            "2024": 67.28362714086325,
+            "2025": -2.08550761764036,
+            "2026": -19.499064111931148
+          },
+          "peak_active": 8,
+          "pf": 2.1679409422387073,
+          "halt": null,
+          "drawdown": 3.614653204093463,
+          "daily": 1.8634374375039866,
+          "excluding_top_two": 24.731048086458337,
+          "costs": 56.1281246037,
+          "funding": 96.29164201499027,
+          "basis": 5.535537999999912,
+          "components": {
+            "2024": {
+              "basis": -0.03484000000007212,
+              "funding": 82.85253026489912,
+              "extra_debit": -3.3305559710348405,
+              "fees": -5.547034235,
+              "slippage": -6.6564729179999995
+            },
+            "2025": {
+              "basis": 0.9090099999999638,
+              "funding": 20.612705258132785,
+              "extra_debit": -8.01217159477629,
+              "fees": -7.08939141,
+              "slippage": -8.505659871
+            },
+            "2026": {
+              "basis": 4.66136800000002,
+              "funding": 16.03397626957023,
+              "extra_debit": -11.864842211800752,
+              "fees": -12.879470138500002,
+              "slippage": -15.450096031200003
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.38165399600075,
+              "after": 129.73338099900047
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.6112071180005,
+              "after": 83.25030148800033
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 339.8249021189995,
+              "after": 100.4974812240007
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 205.3047779819999,
+              "after": 38.14838863800105
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 268.43610935999914,
+              "after": 105.16908374399918
+            },
+            {
+              "bar": 2027,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 213.17907236700103,
+              "after": 21.358526801998778
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 284.17314678300045,
+              "after": 91.53253499399761
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 636.4505789742007,
+              "after": 178.88496181920073
+            }
+          ],
+          "count": 96,
+          "net": 49.09105460304269,
+          "annual": {
+            "2024": 64.50632009163019,
+            "2025": -3.929309976228069,
+            "2026": -11.485955512358487
+          },
+          "peak_active": 8,
+          "pf": 2.5930820729738926,
+          "halt": null,
+          "drawdown": 3.6225048580357653,
+          "daily": 1.8675457279846803,
+          "excluding_top_two": 28.123047278210844,
+          "costs": 45.8579236786,
+          "funding": 92.1949132816427,
+          "basis": 2.7540649999999927,
+          "components": {
+            "2024": {
+              "basis": 0.08843999999994165,
+              "funding": 80.67275412262026,
+              "extra_debit": -3.489956024987408,
+              "fees": -5.80215365,
+              "slippage": -6.962764355999999
+            },
+            "2025": {
+              "basis": 1.2836739999999724,
+              "funding": 17.775657334664874,
+              "extra_debit": -8.68653547909365,
+              "fees": -6.501721662000001,
+              "slippage": -7.800384169799999
+            },
+            "2026": {
+              "basis": 1.3819510000000785,
+              "funding": 14.163560319335069,
+              "extra_debit": -8.240566990896479,
+              "fees": -8.542742907500003,
+              "slippage": -10.248156933300002
+            }
+          }
+        },
+        "passive_net": 9.885978386569125
+      },
+      "stress1": {
+        "baseline": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.75056291599958,
+              "after": 129.87590045399975
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.50224662299934,
+              "after": 83.25462522300131
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 314.06491571400056,
+              "after": 97.83062102700023
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.31842577799853,
+              "after": 35.92166141399957
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 271.56351923700095,
+              "after": 105.91490324700044
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.0784665739984,
+              "after": 84.1896577259995
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 308.4647588609996,
+              "after": 97.5463638450019
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 651.8303146166991,
+              "after": 178.77884828370134
+            }
+          ],
+          "count": 133,
+          "net": 44.91260458943576,
+          "annual": {
+            "2024": 66.82534912225947,
+            "2025": 1.0049038930583265,
+            "2026": -22.917648425881453
+          },
+          "peak_active": 8,
+          "pf": 2.036808382851476,
+          "halt": null,
+          "drawdown": 3.786822207825118,
+          "daily": 1.7549383365065496,
+          "excluding_top_two": 23.88195635674112,
+          "costs": 63.7551881402,
+          "funding": 102.35497372963565,
+          "basis": 6.312819000000112,
+          "components": {
+            "2024": {
+              "basis": 0.2031100000000331,
+              "funding": 81.98235558684391,
+              "extra_debit": -3.3260833955853104,
+              "fees": -5.46991024,
+              "slippage": -6.5641228289999995
+            },
+            "2025": {
+              "basis": 1.5975940000000493,
+              "funding": 25.205367519476603,
+              "extra_debit": -8.699903235617974,
+              "fees": -7.772699286999999,
+              "slippage": -9.3254551038
+            },
+            "2026": {
+              "basis": 4.512115000000031,
+              "funding": 19.061808529483717,
+              "extra_debit": -11.868571274965312,
+              "fees": -15.740391919499999,
+              "slippage": -18.882608760900002
+            }
+          }
+        },
+        "month": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.75056291599958,
+              "after": 129.87590045399975
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.50224662299934,
+              "after": 83.25462522300131
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 314.06491571400056,
+              "after": 97.83062102700023
+            },
+            {
+              "bar": 444,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.31842577799853,
+              "after": 35.92166141399957
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 271.56351923700095,
+              "after": 105.91490324700044
+            },
+            {
+              "bar": 952,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "IOTAUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 208.7495022059993,
+              "after": 86.43006076800066
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 322.40439003900065,
+              "after": 104.43632143499963
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 633.6982701026991,
+              "after": 176.85086359169782
+            }
+          ],
+          "count": 117,
+          "net": 46.26437219744531,
+          "annual": {
+            "2024": 67.13417056741218,
+            "2025": -1.3698630041744764,
+            "2026": -19.499935365788588
+          },
+          "peak_active": 8,
+          "pf": 2.188673925435784,
+          "halt": null,
+          "drawdown": 3.608895007250155,
+          "daily": 1.8709410011961667,
+          "excluding_top_two": 25.23372396475067,
+          "costs": 56.0266535008,
+          "funding": 95.92138469824523,
+          "basis": 6.369641000000081,
+          "components": {
+            "2024": {
+              "basis": 0.3501299999999726,
+              "funding": 82.25237101197416,
+              "extra_debit": -3.3110106935634382,
+              "fees": -5.526065760000001,
+              "slippage": -6.6312539909999995
+            },
+            "2025": {
+              "basis": 1.6149110000000395,
+              "funding": 20.712191723971483,
+              "extra_debit": -8.067005696045635,
+              "fees": -7.105194314000001,
+              "slippage": -8.524765718099998
+            },
+            "2026": {
+              "basis": 4.40460000000007,
+              "funding": 16.087683442581714,
+              "extra_debit": -11.752845090673059,
+              "fees": -12.838292370500003,
+              "slippage": -15.401081347200003
+            }
+          }
+        },
+        "halves": {
+          "refined": [
+            {
+              "bar": 352,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 253.50367761599955,
+              "after": 129.7504872540003
+            },
+            {
+              "bar": 373,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 201.26707671299937,
+              "after": 83.22221154300041
+            },
+            {
+              "bar": 388,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 326.8007663940007,
+              "after": 97.00243772399972
+            },
+            {
+              "bar": 616,
+              "markets": [
+                "CHRUSDT",
+                "CHZUSDT",
+                "CTSIUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 258.4865348880003,
+              "after": 100.88576208000086
+            },
+            {
+              "bar": 2027,
+              "markets": [
+                "CHRUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "QTUMUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 205.85713544700047,
+              "after": 20.895143580000877
+            },
+            {
+              "bar": 2063,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "CTSIUSDT",
+                "IOTXUSDT",
+                "NEOUSDT",
+                "PEOPLEUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 279.7846707569979,
+              "after": 90.25693131900152
+            },
+            {
+              "bar": 3893,
+              "markets": [
+                "CELRUSDT",
+                "CHRUSDT",
+                "IOTAUSDT",
+                "IOTXUSDT",
+                "KNCUSDT",
+                "KSMUSDT",
+                "NEOUSDT",
+                "ROSEUSDT"
+              ],
+              "before": 637.3771797147001,
+              "after": 178.7377653536978
+            }
+          ],
+          "count": 96,
+          "net": 50.71337924159944,
+          "annual": {
+            "2024": 63.897353122070854,
+            "2025": -2.2541079708880716,
+            "2026": -10.929865909582986
+          },
+          "peak_active": 8,
+          "pf": 2.746154821532061,
+          "halt": null,
+          "drawdown": 3.8396807034404197,
+          "daily": 1.9201488513866967,
+          "excluding_top_two": 29.6827310089048,
+          "costs": 45.6828573024,
+          "funding": 91.39746754399937,
+          "basis": 4.998769000000076,
+          "components": {
+            "2024": {
+              "basis": 0.23834000000000388,
+              "funding": 79.77503055634642,
+              "extra_debit": -3.447870203276207,
+              "fees": -5.758216025,
+              "slippage": -6.909931206
+            },
+            "2025": {
+              "basis": 2.963661000000014,
+              "funding": 17.751213192053655,
+              "extra_debit": -8.66254549563971,
+              "fees": -6.503962297,
+              "slippage": -7.802474370300001
+            },
+            "2026": {
+              "basis": 1.7967680000000579,
+              "funding": 14.17008921369374,
+              "extra_debit": -8.188449719178525,
+              "fees": -8.504847805499999,
+              "slippage": -10.203425598599997
+            }
+          }
+        },
+        "passive_net": 9.974484493870671
+      }
+    }
+  }
+}

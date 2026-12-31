@@ -73,9 +73,9 @@ def forecast(rate, i, premium, *, small=False):
     return scores
 
 
-def amount(s, spot, future, *, cap=175):
-    f = rules(FUT[s])
-    info = SPOT[s]
+def amount(s, spot, future, *, cap=175, catalog=None):
+    f = rules(FUT[s] if catalog is None else catalog[s]["perp"])
+    info = SPOT[s] if catalog is None else catalog[s]["spot"]
     spec = {r["filterType"]: r for r in info["filters"]}
     if info["status"] != "TRADING" or len(spec) != 3:
         raise ValueError("spot unavailable")
@@ -111,7 +111,9 @@ def funding_exit(scores, cost_aware):
     return scores["week"] <= 0
 
 
-def replay(frames, policy, stress, delay, *, source=None, small=False, cost_aware=False):
+def replay(
+    frames, policy, stress, delay, *, source=None, small=False, cost_aware=False, catalog=None, entry_gate=None
+):
     if cost_aware and not small:
         raise ValueError("cost-aware exits require the smaller book")
     slots, budget, cap = (8, 550, 75) if small else (6, 700, 175)
@@ -205,8 +207,10 @@ def replay(frames, policy, stress, delay, *, source=None, small=False, cost_awar
                     continue
                 if policy != "passive" and (scores[s][policy] <= 0.0066 or scores[s]["week"] <= 0):
                     continue
+                if entry_gate is not None and not entry_gate(bars[s][i - 181 : i - 1]):
+                    continue
                 bar = bars[s][j]
-                q = amount(s, bar.spot_open, bar.open, cap=cap)
+                q = amount(s, bar.spot_open, bar.open, cap=cap, catalog=catalog)
                 if not q:
                     continue
                 held[s] = dict(
