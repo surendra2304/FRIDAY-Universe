@@ -649,7 +649,7 @@ async def test_agent_assist_returns_degraded_result_without_caching(monkeypatch)
     monkeypatch.setattr(unified_provider_manager, "execute", mock_execute)
 
     response = await agent_assist_endpoint(
-        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Degraded cache regression")
+        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Degraded cache regression", cache_scope="public")
     )
 
     assert response.status == "degraded"
@@ -674,18 +674,19 @@ async def test_agent_assist_cache_hit_skips_provider_and_cache_write(monkeypatch
     monkeypatch.setattr(
         perf_cache,
         "get_query",
-        lambda *args, **kwargs: ("Cached answer", {"tokens": 37}),
+        lambda *args, **kwargs: ("Cached answer", {"schema":"agent-assist-completed-v2", "original_status":"success", "provider":"groq", "model":"fixture-model", "finish_reason":"stop", "served_by_policy":False, "token_usage":{"total_tokens":37}}),
     )
     monkeypatch.setattr(perf_cache, "set_query", lambda **kwargs: cache_writes.append(kwargs))
     monkeypatch.setattr(unified_provider_manager, "execute", mock_execute)
 
     response = await agent_assist_endpoint(
-        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Cached answer regression")
+        AgentAssistRequest(caller_agent="forge", task_type="code", prompt="Cached answer regression", cache_scope="public")
     )
 
     assert response.status == "cache_hit"
     assert response.response == "Cached answer"
     assert response.cache_hit is True
+    assert response.provider_used == "groq" and response.model_used == "fixture-model"
     assert response.token_usage == {"total_tokens": 37}
     assert provider_executions == []
     assert cache_writes == []
@@ -700,10 +701,14 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
     cache_reads = []
     cache_writes = []
     provider_executions = []
+    import hashlib
     expected_cache_extra = {
+        "schema": "agent-assist-completed-v2",
         "caller_agent": "forge",
         "task_type": "code",
-        "context": {},
+        "exact_prompt_sha256": hashlib.sha256(b"Scoped cache lookup regression").hexdigest(),
+        "role": "code_generator",
+        "fast_lane": True,
         "max_tokens": 75,
         "temperature": 0.2,
         "speculative": False,
@@ -725,7 +730,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
             agent_role="code_generator",
             latency_ms=25.0,
             timestamp=1729000000.0,
-            status="success",
+            status="success", finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", mock_get_query)
@@ -736,7 +741,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Scoped cache lookup regression",
+            prompt="Scoped cache lookup regression", cache_scope="public",
         )
     )
 
@@ -749,7 +754,7 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
                 "mode": "agent_assist_forge_code",
                 "caller_id": "forge",
                 "extra": expected_cache_extra,
-                "namespace": "agent.assist",
+                "namespace": "agent.assist.v2",
             },
         )
     ]
@@ -758,8 +763,8 @@ async def test_agent_assist_cache_read_is_scoped_to_caller_and_task(monkeypatch)
     assert cache_writes[0]["mode"] == "agent_assist_forge_code"
     assert cache_writes[0]["caller_id"] == "forge"
     assert cache_writes[0]["extra"] == expected_cache_extra
-    assert cache_writes[0]["namespace"] == "agent.assist"
-    assert cache_writes[0]["ttl"] == 600.0
+    assert cache_writes[0]["namespace"] == "agent.assist.v2"
+    assert cache_writes[0]["ttl"] == 300.0
 
 
 @pytest.mark.asyncio
@@ -779,7 +784,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
             model_used="openai/gpt-oss-120b",
             agent_role=req.agent_role,
             latency_ms=25.0,
-            timestamp=1729000000.0,
+            timestamp=1729000000.0, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", isolated_cache.get_query)
@@ -789,7 +794,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
     forge_alpha = AgentAssistRequest(
         caller_agent="forge",
         task_type="code",
-        prompt="Cache isolation regression",
+        prompt="Cache isolation regression", cache_scope="public",
         context={"repository": "alpha"},
         max_tokens=60,
     )
@@ -799,7 +804,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="review",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
         )
@@ -808,7 +813,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
             temperature=0.7,
@@ -818,7 +823,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=75,
         )
@@ -827,7 +832,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
             max_tokens=60,
             speculative=True,
@@ -837,7 +842,7 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "beta"},
         )
     )
@@ -845,30 +850,32 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
         AgentAssistRequest(
             caller_agent="friday",
             task_type="code",
-            prompt="Cache isolation regression",
+            prompt="Cache isolation regression", cache_scope="public",
             context={"repository": "alpha"},
         )
     )
 
     assert first.status == "success"
     assert first.response == "Provider response 1"
-    assert repeated.status == "cache_hit"
-    assert repeated.response == first.response
+    assert repeated.status == "success"
+    assert repeated.response == "Provider response 2"
     assert forge_review.status == "success"
-    assert forge_review.response == "Provider response 2"
+    assert forge_review.response == "Provider response 3"
     assert forge_review.agent_role == "code_reviewer"
     assert different_temperature.status == "success"
-    assert different_temperature.response == "Provider response 3"
+    assert different_temperature.response == "Provider response 4"
     assert different_max_tokens.status == "success"
-    assert different_max_tokens.response == "Provider response 4"
+    assert different_max_tokens.response == "Provider response 5"
     assert speculative.status == "success"
-    assert speculative.response == "Provider response 5"
+    assert speculative.response == "Provider response 6"
     assert forge_beta.status == "success"
-    assert forge_beta.response == "Provider response 6"
+    assert forge_beta.response == "Provider response 7"
     assert friday_alpha.status == "success"
-    assert friday_alpha.response == "Provider response 7"
-    assert len(provider_executions) == 7
+    assert friday_alpha.response == "Provider response 8"
+    assert len(provider_executions) == 8
+    assert isolated_cache.stats["entries_count"] == 0
     assert [execution.agent_role for execution in provider_executions] == [
+        "code_generator",
         "code_generator",
         "code_reviewer",
         "code_generator",
@@ -879,12 +886,12 @@ async def test_agent_assist_cache_does_not_cross_callers_or_contexts(monkeypatch
     ]
     assert provider_executions[1].prompt == "Cache isolation regression"
     assert provider_executions[1].context == {"repository": "alpha"}
-    assert [execution.max_tokens for execution in provider_executions] == [60, 60, 60, 75, 60, 75, 75]
+    assert [execution.max_tokens for execution in provider_executions] == [60, 60, 60, 60, 75, 60, 75, 75]
     assert [execution.temperature for execution in provider_executions] == [
-        0.2, 0.2, 0.7, 0.2, 0.2, 0.2, 0.2
+        0.2, 0.2, 0.2, 0.7, 0.2, 0.2, 0.2, 0.2
     ]
     assert [execution.speculative for execution in provider_executions] == [
-        False, False, False, False, True, False, False
+        False, False, False, False, False, True, False, False
     ]
 
 
@@ -1127,7 +1134,7 @@ async def test_agent_stream_does_not_restart_fallback_after_partial_primary_outp
 
 
 @pytest.mark.asyncio
-async def test_agent_assist_cache_key_includes_prompt_context_and_generation_options(monkeypatch):
+async def test_agent_assist_contextual_input_is_not_cached_even_with_public_opt_in(monkeypatch):
     from app.api.agent_routes import AgentAssistRequest, agent_assist_endpoint
     from app.performance_cache import perf_cache
     from app.providers.unified_manager import UnifiedExecutionResponse, unified_provider_manager
@@ -1152,7 +1159,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
             latency_ms=15.0,
             timestamp=1729000000.0,
             status="success",
-            degraded=False,
+            degraded=False, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "set_query", capture_set_query)
@@ -1162,7 +1169,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Review this function",
+            prompt="Review this function", cache_scope="public",
             context={"tenant": "alpha", "files": ["a.py"]},
             temperature=0.1,
             max_tokens=256,
@@ -1172,7 +1179,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
         AgentAssistRequest(
             caller_agent="forge",
             task_type="code",
-            prompt="Review this function",
+            prompt="Review this function", cache_scope="public",
             context={"tenant": "beta", "files": ["b.py"]},
             temperature=0.8,
             max_tokens=512,
@@ -1182,16 +1189,7 @@ async def test_agent_assist_cache_key_includes_prompt_context_and_generation_opt
     assert response_a.response == "answer-1"
     assert response_b.response == "answer-2"
     assert len(executions) == 2
-    assert len(observed_cache_writes) == 2
-    extras = [kwargs["extra"] for kwargs in observed_cache_writes]
-    assert extras[0] != extras[1]
-    assert extras[0]["context"] == {"tenant": "alpha", "files": ["a.py"]}
-    assert extras[1]["context"] == {"tenant": "beta", "files": ["b.py"]}
-    assert extras[0]["temperature"] == 0.1
-    assert extras[1]["temperature"] == 0.8
-    assert extras[0]["max_tokens"] == 75
-    assert extras[1]["max_tokens"] == 75
-
+    assert observed_cache_writes == []
     perf_cache.clear()
 
 
@@ -1222,7 +1220,7 @@ async def test_agent_assist_no_cache_bypasses_cache_reads_and_writes(monkeypatch
             latency_ms=25.0,
             timestamp=1729000000.0,
             status="success",
-            degraded=False,
+            degraded=False, finish_reason="stop",
         )
 
     monkeypatch.setattr(perf_cache, "get_query", mock_get_query)
@@ -1234,7 +1232,7 @@ async def test_agent_assist_no_cache_bypasses_cache_reads_and_writes(monkeypatch
             caller_agent="forge",
             task_type="code",
             prompt="No-cache behavior regression",
-            no_cache=True,
+            no_cache=True, cache_scope="public",
         )
     )
 
