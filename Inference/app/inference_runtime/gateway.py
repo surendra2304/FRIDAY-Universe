@@ -76,8 +76,19 @@ class HardenedGateway:
         streaming). The plan carries the context classification and
         fingerprint that bind a cached answer to the context it was
         produced under (TASK-INF-006)."""
-        if not request.cacheable or request.stream:
+        if request.cacheable is not True or request.stream:
             return None
+        if not isinstance(request.tenant_id, str) \
+                or not request.tenant_id.strip() \
+                or request.tenant_id.strip().casefold() in ("default", "system"):
+            # UTP-025: missing tenant context fails closed. Without this,
+            # cacheable requests with no tenant identity would share one
+            # cache namespace and could be served another caller's entry.
+            raise ValueError(
+                "tenant_id is required for cacheable requests: "
+                "missing tenant context fails closed instead of "
+                "selecting a shared cache entry"
+            )
         prompt_text = " ".join(
             m.content for m in request.messages if isinstance(m.content, str)
         )
