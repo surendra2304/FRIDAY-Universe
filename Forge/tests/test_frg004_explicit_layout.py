@@ -141,3 +141,16 @@ def test_min_paths_override_returns_small_layouts_for_the_gate():
         "main.py",
     ]
     assert explicit_layout_from_goal(package_goal) == []
+
+
+def test_pytest_xdist_floor_in_pyproject_dev_dependencies():
+    """Dependabot bump regression: dev pytest-xdist floor must stay >=3.9.0."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    dev_xdist = [item for item in project["optional-dependencies"]["dev"]
+                 if item.lower().startswith("pytest-xdist>=")]
+
+    assert dev_xdist == ["pytest-xdist>=3.9.0"]
