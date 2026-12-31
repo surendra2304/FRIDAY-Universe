@@ -114,6 +114,7 @@ class TestNeuralNetwork:
 
     def test_training_linear_data(self):
         """NN should learn linear data well."""
+        random.seed(42)  # deterministic weight init/training
         nn = NeuralNetworkEngine().build([1, 4, 1], ["relu", "sigmoid"])
         X = [[i * 0.1] for i in range(50)]
         y = [[min(1.0, i * 0.02)] for i in range(50)]
@@ -151,6 +152,7 @@ class TestNeuralNetwork:
 
     def test_optimization_genetic_algorithm(self):
         """Genetic algorithm finds optimum."""
+        random.seed(42)  # deterministic population/mutation
         opt = OptimizationEngine()
         # Minimize x^2 + y^2
         result = opt.genetic_algorithm(
