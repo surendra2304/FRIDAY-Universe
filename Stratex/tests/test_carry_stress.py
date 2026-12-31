@@ -2344,6 +2344,7 @@ def _hourly_path():
     for k in ("open", "high", "low", "close"):
         d[k] = 100.
     d["funding_per_unit"] = 0.
+    d["volume"]=1.
     d.loc[[0, 8, 16, 24, 32, 40], "funding_per_unit"] = [100., .1, -.2, .1, .1, .1]
     return d
 
@@ -2371,3 +2372,16 @@ def test_hourly_bracket_gaps_and_ambiguous_price_paths():
     d.loc[1, "open"] = 89.
     assert settle(list(d.itertuples()), 1., 5., "clock", False, Risk())["gross"] == -11
     assert settle(list(d.itertuples()), -1., 5., "clock", False, Risk())["gross"] == 10
+
+
+def test_payment_exit_waits_for_reopening_including_at_cap():
+    from ha_payment_exits import settle
+    from funding_pressure import Risk
+    for rule,deadline in [("bracket",72), ("day",24), ("clock",25)]:
+        d = _hourly_path()
+        d.loc[73] = d.loc[1]
+        d.loc[73,"timestamp"] = d.timestamp.iloc[72] + pd.Timedelta(hours=1)
+        d.loc[deadline,"volume"] = 0
+        d.loc[deadline+1,["open","high","low","close"]] = 98.
+        r = settle(list(d.itertuples()), 1., 5., rule, False, Risk())
+        assert r["hours"] == deadline + 1 and r["gross"] == -2
