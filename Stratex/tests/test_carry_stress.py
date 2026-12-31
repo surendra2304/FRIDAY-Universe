@@ -2658,3 +2658,26 @@ def test_filtered_demo_books_omit_rejections_without_replacing_or_changing_cash(
     yes[1][0]["end"] += 1
     with pytest.raises(ValueError):
         check(full[1],yes[1],no[1])
+
+
+def test_inverse_raw_uses_wider_stop_budget_on_every_arm():
+    from demo_cross_fade import resize
+    from decimal import Decimal
+
+    spec = dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("100"),floor=Decimal("5"))
+    offer = dict(sym="A",entry=100.,dist=5.,qty=1.,confirmed=True)
+    matched = resize(offer,spec)
+    assert matched["raw"]["qty"] == .47
+    assert matched["mirror"]["qty"] == matched["opposite"]["qty"] == -.47
+    assert matched["mirror"]["dist"] == 10. and matched["raw"]["dist"] == 5.
+    assert resize(offer,dict(spec,floor=Decimal("50"))) is None
+
+
+def test_inverse_raw_uses_original_stop_as_target_even_on_gap():
+    from demo_agreement import step
+    from types import SimpleNamespace
+
+    pos = dict(entry=100.,qty=-.47,dist=10.,funding=0.,reward=.5)
+    b = SimpleNamespace(open=93.,low=90.,high=102.,close=102.,funding=0.)
+    r = step(pos,1,b,True)[2]
+    assert r["reason"]=="target" and r["gross"]==pytest.approx(.47*5)

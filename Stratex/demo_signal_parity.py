@@ -83,10 +83,10 @@ def counts(demo, reference):
     return n
 
 
-def frame(payload):
+def frame(payload, *, start=START):
     a = json.loads(payload)
     if len(a) != 934 or any(
-        len(r) != 12 or r[0] != START + i * FOUR or r[6] != r[0] + FOUR - 1 for i, r in enumerate(a)
+        len(r) != 12 or r[0] != start + i * FOUR or r[6] != r[0] + FOUR - 1 for i, r in enumerate(a)
     ):
         raise ValueError("invalid time or row")
     x = np.array([r[1:6] for r in a], float)
@@ -100,7 +100,7 @@ def frame(payload):
     ):
         raise ValueError("invalid OHLCV")
     return pd.DataFrame(
-        dict(timestamp=np.arange(START, END, FOUR) // 1000, open=o, high=h, low=l, close=c, volume=v)
+        dict(timestamp=np.arange(start, start + 934 * FOUR, FOUR) // 1000, open=o, high=h, low=l, close=c, volume=v)
     )
 
 
