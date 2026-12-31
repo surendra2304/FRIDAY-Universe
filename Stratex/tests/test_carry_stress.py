@@ -2202,3 +2202,33 @@ def test_pinned_paper_controls_cannot_relabel_or_backdate_previous_windows(tmp_p
     bad.write_text(json.dumps(doc))
     with pytest.raises(ValueError):
         run(replay=bad, window="dec30")
+
+
+def test_external_panel_uses_timing_only_and_stops_after_twelfth_market():
+    from carry_external import cohort
+    universe=[f"C{i:02d}" for i in range(16)]
+    expected=(0,28800000)
+    calls=[]
+    def read(s):
+        calls.append(s)
+        return [0,1] if s==universe[1] else [0,28800999]
+    picked,exclusions=cohort(reversed(universe),read,expected)
+    assert picked==universe[:1]+universe[2:13] and calls==universe[:13]
+    assert list(exclusions)==[universe[1]]
+    for bad in [[0], [0,28801000], [0,28800000,28800000], [28800000,0]]:
+        assert not cohort(["S"],lambda s:bad,expected)[0]
+    with pytest.raises(OSError):
+        cohort(["A","B"],lambda s: (_ for _ in ()).throw(OSError()),expected)
+
+
+def test_external_panel_must_clear_both_controls_and_both_delays():
+    from carry_external import accepted
+    control=dict(net=30,halt=None)
+    metrics=dict(halt=None,net=40,annual={"2024":10,"2025":20,"2026":10},count=100,
+                 pf=1.2,drawdown=4.99,daily=2.99,excluding_top_two=10)
+    cases={k:dict(reduced=metrics,original=control,passive=control) for k in ("stress0","stress1")}
+    assert accepted(cases,8)
+    assert not accepted(cases,7)
+    for key,value in [("reduced",dict(metrics,count=99)),("original",dict(control,net=41)),
+                      ("passive",dict(control,net=40)),("original",dict(control,halt="daily"))]:
+        assert not accepted(dict(cases,stress1=dict(cases["stress1"],**{key:value})),8)
