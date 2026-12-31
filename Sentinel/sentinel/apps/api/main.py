@@ -1029,20 +1029,40 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
             ),
         )
 
+    started_at = asyncio.get_running_loop().time()
     health = await health_check()
-    result = dict(health)
-    return {
+    http_status = health.status_code if isinstance(health, JSONResponse) else 200
+    # The health entry point returns JSONResponse on a bounded audit failure.
+    # Preserve its structured degraded evidence and original HTTP status;
+    # dict(JSONResponse) raises and erases the actual capability result.
+    result = json.loads(health.body) if isinstance(health, JSONResponse) else dict(health)
+    healthy = (
+        http_status == 200 and result.get("status") == "ok"
+        and result.get("audit_chain_valid") is True
+        and result.get("audit_durable") is True
+    )
+    if healthy:
+        failure_reason = None
+    elif result.get("error") == "TimeoutError":
+        failure_reason = "AUDIT_CHECK_TIMEOUT"
+    elif result.get("audit_chain_valid") is not True:
+        failure_reason = "AUDIT_INTEGRITY_UNAVAILABLE"
+    elif result.get("audit_durable") is not True:
+        failure_reason = "AUDIT_STORAGE_NOT_DURABLE"
+    else:
+        failure_reason = "HEALTH_DEGRADED"
+    payload = {
         "task_id": task_id,
         "target_agent": "sentinel",
-        "status": "SUCCESS",
+        "status": "SUCCESS" if healthy else "DEGRADED",
         "result": result,
         "summary": (
-            f"Sentinel online ({result.get('environment')}): audit chain "
-            f"{'valid' if result.get('audit_chain_valid') else 'INVALID'}, "
+            f"Sentinel {'online' if healthy else 'degraded'} ({result.get('environment')}): audit chain "
+            f"{'empty (vacuous check)' if result.get('audit_chain_vacuous') else ('valid' if result.get('audit_chain_valid') else 'INVALID or unavailable')}, "
             f"{result.get('audit_chain_entries', 0)} entries, "
             f"kill switch {'ENGAGED' if result.get('kill_switch_active') else 'clear'}."
         ),
-        "execution_time_ms": 0,
+        "execution_time_ms": round((asyncio.get_running_loop().time() - started_at) * 1000, 3),
         "receipt": {
             "requested_action": action,
             "target": "sentinel",
@@ -1059,11 +1079,18 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
                 "audit_chain_valid": result.get("audit_chain_valid"),
                 "audit_chain_entries": result.get("audit_chain_entries"),
                 "audit_durable": result.get("audit_durable"),
+                "audit_chain_vacuous": result.get("audit_chain_vacuous"),
+                "audit_checked_at": result.get("audit_checked_at"),
+                "audit_verification_cached": result.get("audit_verification_cached"),
+                "assessment_run": False,
                 "observed_at": result.get("observed_at"),
             },
-            "failure_reason": None,
+            "failure_reason": failure_reason,
         },
     }
+    if http_status != 200:
+        return JSONResponse(status_code=http_status, content=payload)
+    return payload
 
 
 @app.post(f"{settings.api_prefix}/friday/delegate", response_model=FridayDelegationResponse, tags=["FRIDAY Integration"])
