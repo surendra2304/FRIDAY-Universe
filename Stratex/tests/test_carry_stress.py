@@ -2171,3 +2171,34 @@ def test_paper_funding_pinned_quotes_and_no_early_or_substituted_followup(monkey
         w.follow(raw + b" ")
     with pytest.raises(ValueError, match="not mature"):
         w.follow(raw)
+
+
+def test_pinned_paper_controls_cannot_relabel_or_backdate_previous_windows(tmp_path, monkeypatch):
+    from prospective_control import run, source
+    from matched_control import replay
+    import json
+
+    path, digest = source("dec30")
+    saved = path.with_name("control.json")
+    now = pd.Timestamp("2026-12-31T12:00:00Z")
+    monkeypatch.setattr("prospective_control._now", lambda: now)
+    result = run(replay=saved, window="dec30")
+    assert result["source_sha256"] == digest
+    assert result["means"]["countertrend"] == result["means"]["long_only"]
+    assert result["above_all_controls"] is False
+    check = replay(saved, window="dec30")
+    assert check["assignments"] == 1 and not check["robust_excess"]
+    assert check["excess_pct"] == 0 and check["longs"] == 12
+    assert run(window="dec31")["ready_at"] == "2027-01-01T07:33:00+00:00"
+    with pytest.raises(ValueError):
+        run(replay=saved, window="dec29")
+    with pytest.raises(ValueError, match="pending"):
+        run(output=tmp_path / "early", window="dec31")
+    with pytest.raises(ValueError):
+        source("../dec31")
+    doc = json.loads(saved.read_text())
+    doc["result"]["source_sha256"] = source("dec29")[1]
+    bad = tmp_path / "altered.json"
+    bad.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        run(replay=bad, window="dec30")
