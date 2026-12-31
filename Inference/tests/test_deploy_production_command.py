@@ -86,3 +86,22 @@ def test_run_command_returns_false_when_executable_cannot_start(monkeypatch, cap
     output = capsys.readouterr().out
     assert "Command could not be started" in output
     assert "FileNotFoundError" in output
+
+
+def test_pydantic_settings_floor_matches_between_pyproject_and_requirements():
+    """Dependabot bump regression: both declarations must move together."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject_settings = [item for item in project["dependencies"]
+                          if item.lower().startswith("pydantic-settings>=")]
+    requirements = [
+        line.strip()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("pydantic-settings>=")
+    ]
+
+    assert pyproject_settings == ["pydantic-settings>=2.16.4"]
+    assert requirements == pyproject_settings
