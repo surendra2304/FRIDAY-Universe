@@ -650,3 +650,61 @@ def test_bracket_history_has_bounded_windows_and_rejects_truncated_pages():
     r.base_url = "https://fapi.binance.com"
     with pytest.raises(ValueError, match="demo reader"):
         fetch_brackets(r, samples, 1000)
+
+
+def _funding_book():
+    from measurement.demo_funding_exit import HOUR
+    data, _ = _gap_case()
+    stamp={1:1,2:2,3:3,4:5,5:6,6:7,7:8}
+    data["start"]=HOUR
+    for t in data["trades"]:
+        t["time"]=stamp[t["id"]]*HOUR+200
+    for t in data["income"]:
+        t["time"]=stamp[t["time"]//1000]*HOUR
+    for t in data["tags"]:
+        t["ts"]=stamp[int(t["ts"])]*3600+.3
+    data["income"][1]["income"]="-.5"
+    rate=data["income"][4]
+    rate["income"]="-.01"
+    for n,fee in ((9,"-.02"),(10,"-.03")):
+        data["income"].append(dict(rate,time=n*HOUR,tranId=200+n,income=fee))
+    data["wallet"]="5001.40"
+    data["positions"][0].update(entryPrice="102",notional="-200",unrealizedProfit="4")
+    data["observed"]=13*HOUR
+    data["floating"]="4"
+    data["quotes"]={("BTCUSDT",i*HOUR):[i*HOUR,p,i*HOUR+59999] for i,p in ((4,"101"),(11,"100"),(12,"101"))}
+    return data
+
+
+def test_demo_funding_exit_preserves_cash_does_not_skip_open_or_race_an_order():
+    from measurement.demo_funding_exit import compare
+    data=_funding_book()
+    r=compare(**data)
+    assert r["entries_authorized"] is False and r["episodes"]==2
+    assert float(r["actual"])==5.4 and float(r["open_net"])==3.93
+    budget=r["results"]["budget"]["first20"]
+    assert budget["closed"]==1 and budget["open"]==0
+    assert float(budget["delta"])==pytest.approx(1.086-1.47)
+    second=r["results"]["budget"]["later20"]
+    assert second["superseded"]==1 and float(second["delta"])==0
+    streak=r["results"]["streak"]["first20"]
+    assert streak["open"]==1 and float(streak["delta"])==pytest.approx(-.4)
+    union=r["results"]["either"]["first40"]
+    assert union["closed"]==union["open"]==1 and float(union["open_effect"])==pytest.approx(-.8)
+    assert not any(r["robust"].values())
+
+
+def test_demo_funding_exit_rejects_unreconciled_marks_wrong_candles_or_fee_inputs():
+    from measurement.demo_funding_exit import compare
+    for i in range(7):
+        data=_funding_book()
+        candle=next(iter(data["quotes"].values()))
+        if i==0: data["wallet"]="5001.41"
+        if i==1: data["positions"][0]["notional"]="-199"
+        if i==2: data["floating"]="0"
+        if i==3: candle[0]+=1
+        if i==4: candle[1]="NaN"
+        if i==5: candle[2]+=10
+        if i==6: data["quotes"]={}
+        with pytest.raises(ValueError):
+            compare(**data)

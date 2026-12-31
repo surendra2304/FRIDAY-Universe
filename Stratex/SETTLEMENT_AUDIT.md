@@ -35,3 +35,14 @@ The diagnostic first requires the complete exchange cash and inventory reconcili
 Positive gap is adverse for either side. For a sell, the gap is the sum of quantity times trigger minus execution price. Reverse the sign for a buy. Actual plus signed gaps is a sensitivity calculation holding commissions, funding, order sizes, entry prices and unmatched execution prices fixed. Mark versus contract basis, price movement through the threshold and execution all contribute. A market order does not guarantee the trigger price. Incomplete coverage remains explicit and cannot establish the effect across all orders.
 
 Run `python -m pytest -q tests/test_demo_reconciliation.py -k bracket`. The fixtures include a split short exit, partial matches, other markets reusing order IDs, duplicate claims, inconsistent terms, a saturated page and a non-demo reader.
+
+## FU-X166 · Does an earlier funding exit improve actual demo entries?
+
+Freeze a read-only historical sensitivity study on the same reconciled grant before pricing. Use every flat-to-flat episode and each position still open, retaining the two gate probes separately in the accounting total. Do not use a closed-trades-only subset to select a rule. Compare two independent triggers and their union.
+
+* Cumulative net funding cost reaches 20 basis points of outstanding entry notional.
+* Three consecutive settlement debits, reset by a zero or a credit.
+
+Apply only the first trigger in each episode. Price the outstanding quantity at the first whole-hour contract opening strictly after the trigger, and again in a separate scenario one hour later. Require an available, completed demo minute candle at the exact instant. If the original position was already closed, changed quantity, or had another payment before or in the execution second, keep actual results unchanged and count it as superseded. Treat an unobserved future execution as pending. Keep all realized receipts, commissions and funding to that point. Apply a new all-in exit allowance of 20 basis points, repeated at 40 basis points. No replacement positions.
+
+Reconcile actual cash and marked equity first. Other than hypothetical exits, value the original open positions at their observed unrealized profit with no added closing cost. Keep closed and open effects separate. Require an improvement even without the best intervention, at both delays and both costs, before considering a prospective test. This is an exploratory diagnosis of known orders. It cannot establish drawdown safety, alter a position, reset alerts or certify profitability.
