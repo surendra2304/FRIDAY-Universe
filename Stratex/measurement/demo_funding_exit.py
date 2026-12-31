@@ -10,7 +10,7 @@ ZERO = Decimal(0)
 RULES = ("budget", "streak", "either")
 
 
-def _episodes(income, trades, positions):
+def _episodes(income, trades, positions, timing_control=False):
     marks = {}
     for p in positions:
         q = money(p["positionAmt"])
@@ -35,15 +35,19 @@ def _episodes(income, trades, positions):
         for i, (stamp, kind, t) in enumerate(rows):
             if not qty:
                 cash = paid = avg = ZERO
-                streak = 0
+                streak = count = 0
                 triggers = {}
             if kind < 0:
                 fee = money(t["income"])
                 cash += fee
                 paid += fee
+                count += 1
                 streak = streak + 1 if fee < 0 else 0
                 budget = -paid >= abs(qty) * avg * Decimal(".002")
-                for rule, hit in zip(RULES, [budget, streak >= 3, budget or streak >= 3]):
+                fired = dict(budget=budget, streak=streak >= 3, either=budget or streak >= 3)
+                if timing_control:
+                    fired["third"] = count == 3
+                for rule, hit in fired.items():
                     if hit and rule not in triggers:
                         next_event = rows[i + 1][0] if i + 1 < len(rows) else None
                         triggers[rule] = (stamp, qty, avg, cash, next_event)
@@ -72,10 +76,10 @@ def _target(trigger, delay, observed):
     return when
 
 
-def needed(income, trades, positions, observed):
+def needed(income, trades, positions, observed, *, timing_control=False):
     """Return only completed minute opens, irrespective of their price."""
     result = set()
-    for s, _, _, triggers in _episodes(income, trades, positions):
+    for s, _, _, triggers in _episodes(income, trades, positions, timing_control):
         for item in triggers.values():
             for lag in (0, 1):
                 t = _target(item, lag, observed)
@@ -119,13 +123,39 @@ def _scenario(episodes, rule, delay, allowance, observed, quotes):
     )
 
 
-def compare(income, trades, positions, tags, wallet, start, observed, floating, quotes):
+def _timing(episodes, observed, quotes, results, robust):
+    paired = {}
+    for label, lag in (("first", 0), ("later", 1)):
+        for cost in (20, 40):
+            key = label + str(cost)
+            deltas = []
+            for ep in episodes:
+                row = [
+                    money(_scenario([ep], rule, lag, cost, observed, quotes)["delta"])
+                    for rule in ("streak", "third")
+                ]
+                deltas.append(row[0] - row[1])
+            delta = sum(deltas, ZERO)
+            check = money(results["streak"][key]["delta"]) - money(results["third"][key]["delta"])
+            require(abs(delta - check) < Decimal(".00000001"), "paired delta mismatch")
+            paired[key] = dict(
+                differences=sum(v != 0 for v in deltas),
+                delta=str(delta),
+                without_best=str(delta - max([ZERO] + deltas)),
+            )
+    supported = robust["streak"] and all(
+        money(row["without_best"]) > 0 and not results["third"][key]["pending"] for key, row in paired.items()
+    )
+    return dict(paired=paired, direction_supported=supported)
+
+
+def compare(income, trades, positions, tags, wallet, start, observed, floating, quotes, *, timing_control=False):
     require(
         type(observed) is int and observed > start and all(t["time"] <= observed for t in income + trades),
         "unsynchronized observation",
     )
     book = reconcile(income, trades, positions, tags, wallet, start)
-    episodes = _episodes(income, trades, positions)
+    episodes = _episodes(income, trades, positions, timing_control)
     actual = money(wallet) + money(floating) - 5000
     open_net = sum((value for _, active, value, _ in episodes if active), ZERO)
     require(abs(sum((v for _, _, v, _ in episodes), ZERO) - actual) < Decimal(".00001"), "equity mismatch")
@@ -137,7 +167,7 @@ def compare(income, trades, positions, tags, wallet, start, observed, floating, 
     )
     results = {}
     robust = {}
-    for rule in RULES:
+    for rule in RULES + (("third",) if timing_control else ()):
         cases = results[rule] = {}
         for label, delay in (("first", 0), ("later", 1)):
             for cost in (20, 40):
@@ -152,4 +182,5 @@ def compare(income, trades, positions, tags, wallet, start, observed, floating, 
         proof_net=str(proof),
         results=results,
         robust=robust,
+        **(_timing(episodes, observed, quotes, results, robust) if timing_control else {}),
     )
