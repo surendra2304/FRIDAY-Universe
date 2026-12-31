@@ -614,3 +614,22 @@ PR #5294. Four offline checks passed. Both directions failed the prespecified al
 The bridge recovered. The reconciled account remained below the grant equity by more than the permitted peak-to-trough limit at observation time. The wallet cash reconstruction balanced, but this cannot certify the entire intraday equity path or resolve the separate local ledger alerts. The entry pause, exclusions and protective exits were left in place. No paper return counts as a demo gain.
 
 [Earlier combined Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678794743/job/163033310637) passed 1,050 tests. The [main-based #5268 job](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52678772144/job/163028700139) selected 25 tests and excluded 416 using testmon. The later combined research revision 0757ba95f through #5292 passed 1,057 locally. The separate #5293 head 1a8faf420 passed 444 locally with the existing workflow deselection. These are separate revisions and the counts must not be added together. Independent re-review requested on [the collaboration hub](https://github.com/surendra2304/FRIDAY-Universe/issues/5286#issuecomment-8219969528).
+
+### FU-X159 — Replicate holding time and reversal effects on separate historical markets
+PR #5295. None of the five variants passed. The independent offline run reproduced both the complete summary and all 22,223 overlapping scenario rows. Three missing scheduled payments corroborated from a second exchange endpoint. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X160 — Stress lower carry exposure and four-week consistency
+PR #5296. The smaller book survived the conservative crash replay. All five active variants failed the 100-trade requirement and the stressed annual test. The default four-hour and minute results were unchanged. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X161 — Reconcile hedge turnover and the cost of premature exits
+PR #5297. Three variants had positive stressed net in each historical year and panel at both delays. None reached 100 episodes in a panel. Isolated replay verified 3,622 scenario rows. No qualification or order permission. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X162 — Measure a prospective funding control with full public demo book depth
+PR #5304. Opening snapshot only. Eighteen quoted pairs, ten funding signals, nine projected to cover stressed round-trip costs. Earliest seven-day mark January 6, 2027 at 12:10:13.145 UTC. Pending, no return measured. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X163 — Bind every public direction control to its own entry digest
+PR #5305. The December 30 opposite-momentum control exactly tied long-only across twelve markets. No selection advantage. The next source is pinned for January 1 at 07:33 UTC. All 152 targeted tests passed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### December 31 verification
+
+The [combined Stratex job through FU-X156](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52743937097/job/163361923247) and the [separate main-based FU-X157 job](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52744246761/job/163365771958) finished successfully. The later research combination through FU-X160 at 196866b61 passed 1,068 checks locally. A later read-only observation again reconciled the venue cash with the original grant. The current drawdown remains over the limit, the trading pause and measurement alerts remain active, and each open exposure had a matching stop. No real-money operation, demo entry, deployment, risk reset or alert clearance occurred. The forward objective remains open. These simulation tests provide no trade credit.

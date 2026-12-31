@@ -3173,3 +3173,8 @@ expansion,redesign/expansion.md#FU-X155,FU-X155,Bound the risk of simultaneous s
 expansion,redesign/expansion.md#FU-X156,FU-X156,Validate flagged carry intervals with minute-level archives,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X157,FU-X157,Separate the mark trigger gap from demo signal losses,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X158,FU-X158,Measure entry direction at identical holding times,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X159,FU-X159,Replicate holding time and reversal effects on separate historical markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X160,FU-X160,Stress lower carry exposure and four-week consistency,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X161,FU-X161,Reconcile hedge turnover and the cost of premature exits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X162,FU-X162,Measure a prospective funding control with full public demo book depth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X163,FU-X163,Bind every public direction control to its own entry digest,new scoped integration task,claimed,,,verify independently

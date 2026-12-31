@@ -140,3 +140,8 @@
 - **[FU-X156](redesign/expansion.md#FU-X156)** · Validate flagged carry intervals with minute-level archives.
 - **[FU-X157](redesign/expansion.md#FU-X157)** · Separate the mark trigger gap from demo signal losses.
 - **[FU-X158](redesign/expansion.md#FU-X158)** · Measure entry direction at identical holding times.
+- **[FU-X159](redesign/expansion.md#FU-X159)** · Replicate holding time and reversal effects on separate historical markets.
+- **[FU-X160](redesign/expansion.md#FU-X160)** · Stress lower carry exposure and four-week consistency.
+- **[FU-X161](redesign/expansion.md#FU-X161)** · Reconcile hedge turnover and the cost of premature exits.
+- **[FU-X162](redesign/expansion.md#FU-X162)** · Measure a prospective funding control with full public demo book depth.
+- **[FU-X163](redesign/expansion.md#FU-X163)** · Bind every public direction control to its own entry digest.
