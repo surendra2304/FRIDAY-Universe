@@ -317,7 +317,14 @@ class MemorySpikeRecorder:
         sample_interval_s: float | None = None,
         threshold_pct: float | None = None,
         keep_s: float | None = None,
+        reader=None,
     ) -> None:
+        # Injectable cgroup reader for deterministic tests; production
+        # leaves this None and samples read_cgroup_memory() directly.
+        # Tests must not monkeypatch the module global: a background
+        # recorder thread from another test would consume the scripted
+        # series and close the spike early (shared flake).
+        self._reader = reader
         self._interval = (
             sample_interval_s if sample_interval_s is not None
             else _spike_sample_interval_s()
@@ -385,7 +392,7 @@ class MemorySpikeRecorder:
 
     def _sample_once(self) -> SpikeSample | None:
         """Take one sample and track threshold crossings; None with no cgroup data."""
-        cg = read_cgroup_memory()
+        cg = self._reader() if self._reader is not None else read_cgroup_memory()
         if cg is None or cg.percent is None:
             return None
         sample = SpikeSample(
