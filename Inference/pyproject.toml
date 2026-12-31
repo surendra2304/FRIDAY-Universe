@@ -30,7 +30,7 @@ dependencies = [
 dev = [
     "pytest>=9.0.3",
     "pytest-asyncio>=0.23.0",
-    "mypy>=1.10,<2.0",
+    "mypy>=2.5.0,<3.0",
     # Test-only: SQLiteMemory is never selected by the runtime factory.
     "aiosqlite>=0.20.0"
 ]

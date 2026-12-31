@@ -86,3 +86,16 @@ def test_run_command_returns_false_when_executable_cannot_start(monkeypatch, cap
     output = capsys.readouterr().out
     assert "Command could not be started" in output
     assert "FileNotFoundError" in output
+
+
+def test_mypy_range_in_pyproject_dev_dependencies():
+    """Dependabot bump regression: dev mypy range must stay >=2.5.0,<3.0."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    dev_mypy = [item for item in project["optional-dependencies"]["dev"]
+                if item.lower().startswith("mypy>=")]
+
+    assert dev_mypy == ["mypy>=2.5.0,<3.0"]
