@@ -114,6 +114,10 @@ class TestNeuralNetwork:
 
     def test_training_linear_data(self):
         """NN should learn linear data well."""
+        # Seed: weight init/shuffle use unseeded random; without this the
+        # final_loss assertion flakes (validate-monorepo job 160578375300,
+        # final_loss 0.3234 on PR #4967, hub 8091782473).
+        random.seed(20261226)
         nn = NeuralNetworkEngine().build([1, 4, 1], ["relu", "sigmoid"])
         X = [[i * 0.1] for i in range(50)]
         y = [[min(1.0, i * 0.02)] for i in range(50)]
