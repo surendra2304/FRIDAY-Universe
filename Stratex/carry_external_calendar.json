@@ -1,0 +1,102 @@
+{
+  "picked": [
+    "CELRUSDT",
+    "CHRUSDT",
+    "CHZUSDT",
+    "CTSIUSDT",
+    "IOTAUSDT",
+    "IOTXUSDT",
+    "KNCUSDT",
+    "KSMUSDT",
+    "NEOUSDT",
+    "PEOPLEUSDT",
+    "QTUMUSDT",
+    "ROSEUSDT"
+  ],
+  "excluded": {
+    "COTIUSDT": {
+      "index": 2818,
+      "expected": 1785225600000,
+      "observed": 1785200400000,
+      "total": 4200
+    },
+    "GTCUSDT": {
+      "index": 3048,
+      "expected": 1791849600000,
+      "observed": 1791824400011,
+      "total": 3370
+    },
+    "HOTUSDT": {
+      "index": 3112,
+      "expected": 1793692800000,
+      "observed": 1793667600000,
+      "total": 3414
+    },
+    "IOSTUSDT": {
+      "index": 2950,
+      "expected": 1789027200000,
+      "observed": 1789002000004,
+      "total": 3669
+    },
+    "LPTUSDT": {
+      "index": 1,
+      "expected": 1704096000000,
+      "observed": 1704081600000,
+      "total": 7277
+    },
+    "MTLUSDT": {
+      "index": 2960,
+      "expected": 1789315200000,
+      "observed": 1789290000000,
+      "total": 3541
+    },
+    "OGNUSDT": {
+      "index": 2404,
+      "expected": 1773302400000,
+      "observed": 1773277200000,
+      "total": 4031
+    },
+    "ONEUSDT": {
+      "index": 2974,
+      "expected": 1789718400000,
+      "observed": 1789693200000,
+      "total": 3634
+    },
+    "ONTUSDT": {
+      "index": 2181,
+      "expected": 1766880000000,
+      "observed": 1766854800001,
+      "total": 4681
+    },
+    "RLCUSDT": {
+      "index": 3027,
+      "expected": 1791244800000,
+      "observed": 1791219600000,
+      "total": 3424
+    }
+  },
+  "files": {
+    "CELRUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "CHRUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "CHZUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "COTIUSDT.json.gz": "5edb7b69a1ae63c9cb47e69adfc033bfffe2c3d66983009e9765c050711eca89",
+    "CTSIUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "GTCUSDT.json.gz": "aeb7b9b71a0894546564752b9d1af733721b1559040bb9f6ae0e5246a07a3d3a",
+    "HOTUSDT.json.gz": "22eae81e7f0e2cd2a1f074ef42f16d7d48fd058275a09cc7a399b2da547d3dcb",
+    "IOSTUSDT.json.gz": "1bdfc9b723d5b0dbefd940aa54b7b3be0b24c8c24a04199d337ebcddfb5ed569",
+    "IOTAUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "IOTXUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "KNCUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "KSMUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "LPTUSDT.json.gz": "4558963fc7ea294a433ffda8d6886ac25d0a7075ad4ec0aa4927e18d49cedc89",
+    "MTLUSDT.json.gz": "a2eb59a90475144636ce8112c6e8703e74a9bf84bdb4f50426b8e7d767023feb",
+    "NEOUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "OGNUSDT.json.gz": "8f2e1cc3f83e539aa04d871a2073620316f60f6bda1bd7f0749f9b7dc38ef234",
+    "ONEUSDT.json.gz": "1edc7aae477990732878b5aff3c05201dc278b2522c23788d78b947f3a315264",
+    "ONTUSDT.json.gz": "15b21db49afdc7ecbceff9a23b6c0c13ac227ca071e975a08f54a9f4550c31fe",
+    "PEOPLEUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "QTUMUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8",
+    "RLCUSDT.json.gz": "963e549f8522bb3500a7324113581153d1679c0e37a716c4e6414a91f8d76404",
+    "ROSEUSDT.json.gz": "107f47320a6664ec4a2a893486a80ce7bfe039acadc7f02e84316b4ea26bbad8"
+  }
+}
