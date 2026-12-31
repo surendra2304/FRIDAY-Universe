@@ -2512,3 +2512,28 @@ def test_overlap_in_reversed_control_and_reopening_too_early_are_rejected():
     assert rows[0]["reason"] == "guard"
     with pytest.raises(ValueError, match="exposure"):
         audit(*args, r, rows)
+
+
+def test_ichimoku_replay_keeps_stop_gaps_and_both_signs_of_funding():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d["funding_per_unit"] = 0.
+    d.loc[[0,1,2,3],"funding_per_unit"] = [15., .2, -.3, .1]
+    d.loc[3,["open","low"]] = 93.
+    row = bracket(list(d.itertuples()), 1., 5., True, Risk())
+    assert row["funding"] == pytest.approx(-.3)
+    assert row["gross"] == -7 and row["reason"] == "stop"
+    assert row["net"] == pytest.approx(-7 - .3 - .002*193)
+
+
+def test_ichimoku_replay_cannot_award_ambiguous_target_or_exit_bar_extreme():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d.loc[18,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["reason"] == "cap"
+    d.loc[17,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["gross"] == -5
