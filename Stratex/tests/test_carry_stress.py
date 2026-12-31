@@ -2206,29 +2206,92 @@ def test_pinned_paper_controls_cannot_relabel_or_backdate_previous_windows(tmp_p
 
 def test_external_panel_uses_timing_only_and_stops_after_twelfth_market():
     from carry_external import cohort
-    universe=[f"C{i:02d}" for i in range(16)]
-    expected=(0,28800000)
-    calls=[]
+
+    universe = [f"C{i:02d}" for i in range(16)]
+    expected = (0, 28800000)
+    calls = []
+
     def read(s):
         calls.append(s)
-        return [0,1] if s==universe[1] else [0,28800999]
-    picked,exclusions=cohort(reversed(universe),read,expected)
-    assert picked==universe[:1]+universe[2:13] and calls==universe[:13]
-    assert list(exclusions)==[universe[1]]
-    for bad in [[0], [0,28801000], [0,28800000,28800000], [28800000,0]]:
-        assert not cohort(["S"],lambda s:bad,expected)[0]
+        return [0, 1] if s == universe[1] else [0, 28800999]
+
+    picked, exclusions = cohort(reversed(universe), read, expected)
+    assert picked == universe[:1] + universe[2:13] and calls == universe[:13]
+    assert list(exclusions) == [universe[1]]
+    for bad in [[0], [0, 28801000], [0, 28800000, 28800000], [28800000, 0]]:
+        assert not cohort(["S"], lambda s: bad, expected)[0]
     with pytest.raises(OSError):
-        cohort(["A","B"],lambda s: (_ for _ in ()).throw(OSError()),expected)
+        cohort(["A", "B"], lambda s: (_ for _ in ()).throw(OSError()), expected)
 
 
 def test_external_panel_must_clear_both_controls_and_both_delays():
     from carry_external import accepted
-    control=dict(net=30,halt=None)
-    metrics=dict(halt=None,net=40,annual={"2024":10,"2025":20,"2026":10},count=100,
-                 pf=1.2,drawdown=4.99,daily=2.99,excluding_top_two=10)
-    cases={k:dict(reduced=metrics,original=control,passive=control) for k in ("stress0","stress1")}
-    assert accepted(cases,8)
-    assert not accepted(cases,7)
-    for key,value in [("reduced",dict(metrics,count=99)),("original",dict(control,net=41)),
-                      ("passive",dict(control,net=40)),("original",dict(control,halt="daily"))]:
-        assert not accepted(dict(cases,stress1=dict(cases["stress1"],**{key:value})),8)
+
+    control = dict(net=30, halt=None)
+    metrics = dict(
+        halt=None,
+        net=40,
+        annual={"2024": 10, "2025": 20, "2026": 10},
+        count=100,
+        pf=1.2,
+        drawdown=4.99,
+        daily=2.99,
+        excluding_top_two=10,
+    )
+    cases = {k: dict(reduced=metrics, original=control, passive=control) for k in ("stress0", "stress1")}
+    assert accepted(cases, 8)
+    assert not accepted(cases, 7)
+    for key, value in [
+        ("reduced", dict(metrics, count=99)),
+        ("original", dict(control, net=41)),
+        ("passive", dict(control, net=40)),
+        ("original", dict(control, halt="daily")),
+    ]:
+        assert not accepted(dict(cases, stress1=dict(cases["stress1"], **{key: value})), 8)
+
+
+def test_external_panel_checks_explicit_lot_constraints_and_raw_digests(tmp_path):
+    import copy
+    import json
+    from pathlib import Path
+    from concurrent_carry import amount
+    import carry_external as mod
+
+    meta = json.loads((Path(mod.__file__).parent / "carry_external_filters.json").read_text())
+    q = amount("CELRUSDT", 0.1, 0.1002, cap=75, catalog=meta)
+    assert 5 <= q * 0.1 <= q * 0.1002 <= 75
+    invalid = copy.deepcopy(meta)
+    invalid["CELRUSDT"]["perp"]["status"] = "SETTLING"
+    with pytest.raises(ValueError):
+        amount("CELRUSDT", 0.1, 0.1002, cap=75, catalog=invalid)
+    bad = tmp_path / "invalid"
+    bad.write_bytes(b"x")
+    with pytest.raises(ValueError, match="digest"):
+        mod.checked(bad, "0" * 64)
+
+
+def test_external_cash_independent_decimal_check_rejects_reuse_and_boundary_errors():
+    from carry_external import verify_cash
+
+    d = pd.DataFrame(dict(spot_open=[100, 100, 102], open=[100, 100, 101], funding_per_unit=[10, 0.05, -0.01]))
+    t = dict(
+        symbol="S",
+        start=0,
+        end=2,
+        units=0.5,
+        spot=100,
+        future=100,
+        funding=0.015,
+        basis=0.5,
+        costs=0.3326,
+        net=0.1824,
+    )
+    frames = {"S": d}
+    verify_cash(frames, [t], True, 0.1824)
+    for change in (dict(funding=0.02), dict(spot=98), dict(net=0.2), dict(end=3), dict(units=0)):
+        with pytest.raises(ValueError):
+            verify_cash(frames, [dict(t, **change)], True, 0.1824)
+    with pytest.raises(ValueError, match="overlap"):
+        verify_cash(frames, [t, t], True, 0.3648)
+    with pytest.raises(ValueError, match="total"):
+        verify_cash(frames, [t], True, 0.3)
