@@ -851,3 +851,32 @@ def test_forward_funding_rejects_after_the_fact_and_unreconciled_data():
                 freeze(**raw)
             else:
                 compare(raw, digest, **later)
+
+
+def test_delayed_funding_receipts_are_pending_until_cash_and_all_positions_match():
+    from copy import deepcopy
+    from measurement.funding_observation import progression
+
+    raw, digest, last = _settlement_watch()
+    first = dict(last, observed=last["observed"] - 2000, income=[])
+    second = dict(last, observed=last["observed"] - 1000, income=last["income"][:1])
+    assert progression(raw, digest, [first, second])["score"] is None
+    replay = progression(raw, digest, [first, second, last])
+    assert replay["score"]["complete"] and replay["score"]["receipts"] == 2
+    assert [s["count"] for s in replay["samples"]] == [0, 1, 2]
+    assert replay["samples"][1]["residual"] == "0.32"
+    for i in range(5):
+        path = [deepcopy(sample) for sample in (first, second, last)]
+        if i == 0:
+            path[1]["income"][0]["income"] = "-.60"
+            path[2]["income"][0]["income"] = "-.61"
+        if i == 1:
+            path[1]["positions"]["AAAUSDT"] = "1"
+        if i == 2:
+            path[2]["income"] = path[2]["income"][1:]
+        if i == 3:
+            path[2]["wallet"] = "5010"
+        if i == 4:
+            path.reverse()
+        with pytest.raises(ValueError):
+            progression(raw, digest, path)

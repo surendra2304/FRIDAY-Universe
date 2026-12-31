@@ -31,7 +31,9 @@ def _estimates(positions, quotes, asof, wallet, target):
         sym = row["symbol"]
         require(sym not in values and sym in amounts, "unexpected quote")
         require(
-            row["nextFundingTime"] == target and type(row["time"]) is int and 0 <= asof - row["time"] <= 20000,
+            row["nextFundingTime"] == target
+            and type(row["time"]) is int
+            and 0 <= asof - row["time"] <= 20000,
             "stale or mistimed quote",
         )
         mark = money(row["markPrice"])
@@ -49,7 +51,7 @@ def freeze(**raw):
     return hashlib.sha256(material).hexdigest()
 
 
-def compare(raw, digest, *, positions, observed, wallet, income):
+def _snapshot(raw, digest, *, positions, observed, wallet, income):
     require(freeze(**raw) == digest, "changed projection")
     require(_quantities(positions) == _quantities(raw["positions"]), "position change")
     target = raw["target"]
@@ -73,8 +75,36 @@ def compare(raw, digest, *, positions, observed, wallet, income):
         require(type(ts) is int and target <= ts <= observed and ts < target + 60000, "outside settlement")
         seen.add(ref)
         posted[sym] = money(row["income"])
+    residual = money(wallet) - money(raw["wallet"]) - sum(posted.values(), ZERO)
+    return values, posted, residual
+
+
+def progression(raw, digest, snapshots):
+    """Offline, post-settlement diagnostic. Missing receipts never authorize a score."""
+    require(bool(snapshots), "missing observations")
+    previous = raw["target"]
+    known = {}
+    samples = []
+    score = None
+    for snap in snapshots:
+        values, posted, residual = _snapshot(raw, digest, **snap)
+        observed = snap["observed"]
+        require(observed > previous, "unordered observations")
+        current = {str(r["tranId"]): (r["symbol"], r["time"], money(r["income"])) for r in snap["income"]}
+        require(known.items() <= current.items(), "missing or changed receipt")
+        samples.append(dict(elapsed_ms=observed - raw["target"], count=len(posted), residual=str(residual)))
+        if len(posted) == len(values):
+            score = compare(raw, digest, **snap)
+        known, previous = current, observed
+    return dict(entries_authorized=False, samples=samples, score=score)
+
+
+def compare(raw, digest, *, positions, observed, wallet, income):
+    values, posted, residual = _snapshot(
+        raw, digest, positions=positions, observed=observed, wallet=wallet, income=income
+    )
     total = sum(posted.values(), ZERO)
-    require(money(wallet) - money(raw["wallet"]) == total, "wallet mismatch")
+    require(residual == 0, "wallet mismatch")
     missing = sorted(values.keys() - posted.keys())
     errors = {s: paid - values[s][0] for s, paid in posted.items()}
 
