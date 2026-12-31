@@ -2055,3 +2055,150 @@ def test_small_book_cash_cap_filters_and_smaller_isolated_reserve():
     check_buffer(600, h, 0.0014)
     with pytest.raises(ValueError, match="margin"):
         check_buffer(600, h, 0.0014, budget=550)
+
+
+def test_turnover_holds_only_small_debits_until_month_or_exit_cost_breached():
+    from concurrent_carry import funding_exit
+
+    assert funding_exit({"week": -0.0004, "funding": 0.001}, False)
+    assert not funding_exit({"week": -0.0004, "funding": 0.001}, True)
+    assert funding_exit({"week": 0.0002, "funding": 0}, True)
+    assert funding_exit({"week": -0.0033, "funding": 0.003}, True)
+
+
+def test_turnover_reverses_provisional_exit_cost_and_splits_year_boundary_funding():
+    from carry_turnover import attribute
+
+    d = pd.DataFrame(
+        dict(
+            timestamp=pd.date_range("2025-12-31 16:00", periods=4, freq="4h", tz="UTC"),
+            spot_open=[100, 101, 101, 105],
+            open=[100, 100, 102, 103],
+            spot_close=[101, 102, 105, 99],
+            close=[100, 101, 103, 200],
+            funding_per_unit=[500, 0.1, -0.2, 0.1],
+        )
+    )
+    row = dict(symbol="S", start=0, end=3, units=1, spot=100, future=100)
+    y1 = 1 + 0.1 - (200 + 102 + 101) * 0.0009 - 0.202 - 0.1005
+    total = 2 - 0.2 - (200 + 105 + 103) * 0.0009 - 0.205 - 0.1015
+    row.update(net=total)
+    annual = {"2025": y1, "2026": total - y1}
+    r = attribute({"S": d}, [row], annual, True)
+    assert r["2025"]["funding"] == pytest.approx(0.1)
+    assert r["2026"]["funding"] == pytest.approx(-0.1)
+    assert r["2026"]["extra_debit"] == pytest.approx(-0.2)
+    assert r["2026"]["fees"] == pytest.approx(-0.004)
+    assert r["2026"]["basis"] == pytest.approx(1)
+    with pytest.raises(ValueError):
+        attribute({"S": d}, [dict(row, net=0)], annual, True)
+    with pytest.raises(ValueError):
+        attribute({"S": d}, [row], dict(annual, **{"2025": 0}), True)
+
+
+def test_paper_funding_lagged_receipts_reject_gaps_and_after_cutoff():
+    from paper_funding import projection, history_window
+
+    day = 20000 * 86400000
+    lo, hi = history_window(day)
+    payment = lambda t: dict(symbol="ADAUSDT", fundingTime=t + 1, fundingRate=".0001", markPrice="1")
+    rows = [payment(i) for i in range(lo + 4 * 3600000, hi + 1, 8 * 3600000)]
+    assert len(rows) == 90
+    score = projection("ADAUSDT", day, rows)
+    assert score["eligible"] and score["funding_bps"] == pytest.approx(180)
+    assert score["week_bps"] == pytest.approx(21)
+    for invalid in [
+        rows[:-1],
+        rows + rows[-1:],
+        rows[:-1] + [payment(day)],
+        rows[::-1],
+        [dict(rows[0], symbol="XRPUSDT")] + rows[1:],
+    ]:
+        with pytest.raises(ValueError):
+            projection("ADAUSDT", day, invalid)
+    rows[-1] = dict(rows[-1], fundingRate="-.002")
+    assert not projection("ADAUSDT", day, rows)["eligible"]
+
+
+def test_paper_funding_depth_and_mark_keep_original_quantity_and_all_debits():
+    from paper_funding import value
+
+    def pair(t):
+        return {
+            k: dict(
+                started_ms=t,
+                received_ms=t + 300,
+                server_ms=t,
+                book=dict(
+                    T=t, lastUpdateId=12, bids=[["99", "1"], ["98", "20"]], asks=[["101", "1"], ["102", "20"]]
+                ),
+            )
+            for k in ("spot", "futures")
+        }
+
+    day = 20000 * 86400000
+    t = day + 20000
+    first = pair(t)
+    later = pair(t + 7 * 86400000 + 1000)
+    rows = [
+        dict(fundingTime=day + i * 8 * 3600000 + 2, markPrice=100, fundingRate=-0.001, symbol="ADAUSDT")
+        for i in range(1, 22)
+    ]
+    r = value("ADAUSDT", first, later, rows, 0.5)
+    assert r["gross"] == pytest.approx(-2)
+    assert r["funding"] == pytest.approx(-1.05)
+    assert r["stress_net"] == pytest.approx(-2 - 2.1 - 0.15 - 0.18)
+    for other, bad in [(later, rows[:-1]), (pair(t + 1000), []), (first, [])]:
+        with pytest.raises(ValueError):
+            value("ADAUSDT", first, other, bad, 0.5)
+
+
+def test_paper_funding_pinned_quotes_and_no_early_or_substituted_followup(monkeypatch):
+    import json
+    from pathlib import Path
+    import paper_funding as w
+
+    raw = (Path(w.__file__).parent / "research/small_funding/dec30.json").read_bytes()
+    summary = w.assess(json.loads(raw))
+    assert summary["entries_authorized"] is False and summary["orders"] == 0
+    rows = summary["records"]
+    assert len(rows) == 18 and all("roundtrip" in r for r in rows.values())
+    assert sum(r["eligible"] for r in rows.values()) == 10 and sum(r["covered"] for r in rows.values()) == 9
+    assert not rows["NEARUSDT"]["covered"] and rows["NEARUSDT"]["eligible"]
+    monkeypatch.setattr(w, "capture", lambda s: pytest.fail("premature quote"))
+    monkeypatch.setattr(w.time, "time", lambda: 1798632600)
+    with pytest.raises(ValueError, match="changed source"):
+        w.follow(raw + b" ")
+    with pytest.raises(ValueError, match="not mature"):
+        w.follow(raw)
+
+
+def test_pinned_paper_controls_cannot_relabel_or_backdate_previous_windows(tmp_path, monkeypatch):
+    from prospective_control import run, source
+    from matched_control import replay
+    import json
+
+    path, digest = source("dec30")
+    saved = path.with_name("control.json")
+    now = pd.Timestamp("2026-12-31T12:00:00Z")
+    monkeypatch.setattr("prospective_control._now", lambda: now)
+    result = run(replay=saved, window="dec30")
+    assert result["source_sha256"] == digest
+    assert result["means"]["countertrend"] == result["means"]["long_only"]
+    assert result["above_all_controls"] is False
+    check = replay(saved, window="dec30")
+    assert check["assignments"] == 1 and not check["robust_excess"]
+    assert check["excess_pct"] == 0 and check["longs"] == 12
+    assert run(window="dec31")["ready_at"] == "2027-01-01T07:33:00+00:00"
+    with pytest.raises(ValueError):
+        run(replay=saved, window="dec29")
+    with pytest.raises(ValueError, match="pending"):
+        run(output=tmp_path / "early", window="dec31")
+    with pytest.raises(ValueError):
+        source("../dec31")
+    doc = json.loads(saved.read_text())
+    doc["result"]["source_sha256"] = source("dec29")[1]
+    bad = tmp_path / "altered.json"
+    bad.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        run(replay=bad, window="dec30")
