@@ -2604,3 +2604,29 @@ def test_demo_signal_parity_excludes_open_episodes_and_requires_closed_totals(mo
                       "same_count":1,"reference_mismatch_count":1}
     with pytest.raises(ValueError):
         feed.attribute(None, test, {key:(2,-18)})
+
+
+def test_demo_agreement_requires_observed_funding_on_every_eight_hour_boundary():
+    from demo_agreement import payments
+
+    hours = 3600000
+    rows = [dict(symbol="BTCUSDT", fundingTime=n * hours, fundingRate=".0005",
+                 markPrice="100") for n in (0,4,8)]
+    assert payments("BTCUSDT",rows,{},0,12*hours) == {0:.05,4*hours:.05,8*hours:.05}
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows[:-1],{},0,12*hours)
+    with pytest.raises(ValueError):
+        payments("ETHUSDT",rows,{},0,12*hours)
+    rows[1]["markPrice"] = None
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows,{},0,12*hours)
+    assert payments("BTCUSDT",rows,{4*hours:90.},0,12*hours)[4*hours] == pytest.approx(.045)
+
+
+def test_demo_agreement_cannot_replace_a_rejected_trade():
+    from demo_agreement import offer
+
+    choices = [("AAA", 1, 0, .08), ("BBB", -1, -1, .05)]
+    assert offer(choices, set()) == ("AAA",1,False)
+    assert offer(choices, {"AAA"}) == ("BBB",-1,True)
+    assert offer(choices, {"AAA","BBB"}) is None
