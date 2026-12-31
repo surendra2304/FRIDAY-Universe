@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
+from intelx.core.citation_integrity import explicit_negation_matches
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
 from intelx.core.owner_briefing import (
     assess_stored_briefing,
@@ -171,6 +172,22 @@ def filter_and_ground_findings(
             status = _get_val(claim, "status", ClaimStatus.ACTIVE)
             if status == ClaimStatus.ACTIVE or str(status).upper() in ("ACTIVE", "VERIFIED"):
                 valid_supporting_claims.append(claim)
+
+        if valid_supporting_claims and integrity_by_claim is not None:
+            finding_text = f.get("statement") or f.get("conclusion") or ""
+            if isinstance(finding_text, str) and finding_text.strip():
+                polarity_support = [
+                    claim
+                    for claim in valid_supporting_claims
+                    if explicit_negation_matches(finding_text, _get_val(claim, "text", ""))
+                    and explicit_negation_matches(finding_text, _get_val(claim, "quote", ""))
+                ]
+                if not polarity_support:
+                    integrity_reason = (
+                        "Citation integrity check failed: finding changes explicit negation "
+                        "in verified claim wording or quote"
+                    )
+                valid_supporting_claims = polarity_support
 
         if valid_supporting_claims:
             grounded.append(f)
