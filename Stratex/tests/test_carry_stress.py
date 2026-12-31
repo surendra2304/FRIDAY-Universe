@@ -2512,3 +2512,47 @@ def test_overlap_in_reversed_control_and_reopening_too_early_are_rejected():
     assert rows[0]["reason"] == "guard"
     with pytest.raises(ValueError, match="exposure"):
         audit(*args, r, rows)
+
+
+def test_ichimoku_replay_keeps_stop_gaps_and_both_signs_of_funding():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d["funding_per_unit"] = 0.
+    d.loc[[0,1,2,3],"funding_per_unit"] = [15., .2, -.3, .1]
+    d.loc[3,["open","low"]] = 93.
+    row = bracket(list(d.itertuples()), 1., 5., True, Risk())
+    assert row["funding"] == pytest.approx(-.3)
+    assert row["gross"] == -7 and row["reason"] == "stop"
+    assert row["net"] == pytest.approx(-7 - .3 - .002*193)
+
+
+def test_ichimoku_replay_cannot_award_ambiguous_target_or_exit_bar_extreme():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d.loc[18,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["reason"] == "cap"
+    d.loc[17,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["gross"] == -5
+
+
+def test_registered_ichimoku_masks_do_not_depend_on_future_bars(monkeypatch):
+    import numpy as np
+    from cloud_transfer import cloud, signals
+
+    close = 100. + np.sin(np.arange(400) / 8)
+    d = pd.DataFrame(dict(high=close + 1, low=close - 1, close=close))
+    original = signals(d)
+    assert np.any(original[0][260:])
+    for item in original[:2]:
+        assert not np.any(item[:260])
+    d.iloc[320:] += 45
+    revised = signals(d)
+    for before, after in zip(original, revised, strict=True):
+        np.testing.assert_array_equal(before[:320], after[:320])
+    monkeypatch.setattr(cloud, "signal_masks", lambda df: (df.close > 0, df.close < 0))
+    with pytest.raises(ValueError, match="disagreement"):
+        signals(d)
