@@ -111,7 +111,9 @@ def funding_exit(scores, cost_aware):
     return scores["week"] <= 0
 
 
-def replay(frames, policy, stress, delay, *, source=None, small=False, cost_aware=False, catalog=None):
+def replay(
+    frames, policy, stress, delay, *, source=None, small=False, cost_aware=False, catalog=None, entry_gate=None
+):
     if cost_aware and not small:
         raise ValueError("cost-aware exits require the smaller book")
     slots, budget, cap = (8, 550, 75) if small else (6, 700, 175)
@@ -204,6 +206,8 @@ def replay(frames, policy, stress, delay, *, source=None, small=False, cost_awar
                 if s in held or s in departed:
                     continue
                 if policy != "passive" and (scores[s][policy] <= 0.0066 or scores[s]["week"] <= 0):
+                    continue
+                if entry_gate is not None and not entry_gate(bars[s][i - 181 : i - 1]):
                     continue
                 bar = bars[s][j]
                 q = amount(s, bar.spot_open, bar.open, cap=cap, catalog=catalog)

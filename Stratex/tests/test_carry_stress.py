@@ -2300,34 +2300,40 @@ def test_external_cash_independent_decimal_check_rejects_reuse_and_boundary_erro
 def test_rolling_payback_excludes_entry_includes_midpoint_and_blocks_lookahead():
     from types import SimpleNamespace
     from carry_payback import gate
-    rows=[SimpleNamespace(spot_open=100,open=100,spot_close=100,close=100,funding_per_unit=0) for i in range(183)]
-    rows[0].funding_per_unit=20
-    rows[180].funding_per_unit=20
-    rows[181].spot_close=1000
-    assert not gate(rows,181,"month")
-    rows[89].funding_per_unit=.85
-    rows[90].funding_per_unit=-.05
-    assert gate(rows,181,"month")
-    assert not gate(rows,181,"halves")
-    rows[90].funding_per_unit=.34
-    assert gate(rows,181,"halves")
-    rows[89].spot_close=99
-    assert not gate(rows,181,"halves")
-    assert gate(rows,181,"month")
+
+    rows = [
+        SimpleNamespace(spot_open=100, open=100, spot_close=100, close=100, funding_per_unit=0) for i in range(183)
+    ]
+    rows[0].funding_per_unit = 20
+    rows[180].funding_per_unit = 20
+    rows[181].spot_close = 1000
+    assert not gate(rows, 181, "month")
+    rows[89].funding_per_unit = 0.85
+    rows[90].funding_per_unit = -0.05
+    assert gate(rows, 181, "month")
+    assert not gate(rows, 181, "halves")
+    rows[90].funding_per_unit = 0.34
+    assert gate(rows, 181, "halves")
+    rows[89].spot_close = 99
+    assert not gate(rows, 181, "halves")
+    assert gate(rows, 181, "month")
     with pytest.raises(ValueError):
-        gate(rows,180,"month")
+        gate(rows, 180, "month")
     with pytest.raises(ValueError):
-        gate(rows,181,"other")
+        gate(rows, 181, "other")
 
 
 def test_rolling_payback_does_not_double_count_shock_or_ignore_exit_prices():
     from types import SimpleNamespace
     from carry_payback import gate
-    rows=[SimpleNamespace(spot_open=100,open=100,spot_close=100,close=100,funding_per_unit=0) for i in range(181)]
-    rows[88].funding_per_unit=.81
-    rows[179].funding_per_unit=-.08
-    assert not gate(rows,181,"month")
-    rows[179].funding_per_unit=0
-    assert gate(rows,181,"month")
-    rows[179].spot_close=rows[179].close=200
-    assert not gate(rows,181,"month")
+
+    rows = [
+        SimpleNamespace(spot_open=100, open=100, spot_close=100, close=100, funding_per_unit=0) for i in range(181)
+    ]
+    rows[88].funding_per_unit = 0.81
+    rows[179].funding_per_unit = -0.08
+    assert not gate(rows, 181, "month")
+    rows[179].funding_per_unit = 0
+    assert gate(rows, 181, "month")
+    rows[179].spot_close = rows[179].close = 200
+    assert not gate(rows, 181, "month")
