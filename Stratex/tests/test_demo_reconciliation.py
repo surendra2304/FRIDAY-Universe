@@ -784,3 +784,99 @@ def test_funding_exit_third_payment_uses_credits_and_keeps_untraded_counterpart(
     assert float(pair["without_best"]) == 0
     assert not result["direction_supported"]
     assert "paired" not in compare(**data)
+
+
+def _settlement_watch():
+    from measurement.funding_observation import freeze
+
+    target = 1798704000000
+    p = {"AAAUSDT": "2", "BBBUSDT": "-1"}
+    quotes = [
+        dict(symbol=s, time=target - 301000, markPrice="100", lastFundingRate=".003", nextFundingTime=target)
+        for s in p
+    ]
+    raw = dict(positions=p, quotes=quotes, asof=target - 300000, wallet="5010", target=target)
+    digest = freeze(**raw)
+    pay = [
+        dict(symbol=s, tranId=i + 1, asset="USDT", incomeType="FUNDING_FEE", income=v, time=target + 1)
+        for i, (s, v) in enumerate([("AAAUSDT", "-.61"), ("BBBUSDT", ".32")])
+    ]
+    return raw, digest, dict(positions=p.copy(), observed=target + 10000, wallet="5009.71", income=pay)
+
+
+def test_forward_funding_freeze_sign_and_wallet_cash_against_receipts():
+    from measurement.funding_observation import compare
+
+    raw, digest, later = _settlement_watch()
+    r = compare(raw, digest, **later)
+    assert not r["entries_authorized"] and r["complete"] and not r["missing"]
+    assert float(r["projected"]) == -0.3 and float(r["actual"]) == -0.29
+    assert float(r["signed_error"]) == 0.01 and float(r["absolute_error"]) == 0.03
+    assert r["projected_over_20"] == 1 and r["projected_over_40"] == 0
+    assert r["wrong_sign"] == 0
+    later["income"].pop()
+    later["wallet"] = "5009.39"
+    partial = compare(raw, digest, **later)
+    assert not partial["complete"] and partial["missing"] == ["BBBUSDT"]
+    assert partial["signed_error"] is None
+
+
+def test_forward_funding_rejects_after_the_fact_and_unreconciled_data():
+    from measurement.funding_observation import compare, freeze
+
+    for i in range(10):
+        raw, digest, later = _settlement_watch()
+        if i == 0:
+            raw["quotes"][0]["lastFundingRate"] = "-.03"
+        if i == 1:
+            later["positions"]["AAAUSDT"] = "-2"
+        if i == 2:
+            later["wallet"] = "5009.72"
+        if i == 3:
+            later["income"].append(later["income"][0])
+        if i == 4:
+            later["income"][1]["incomeType"] = "TRANSFER"
+        if i == 5:
+            later["income"][0]["time"] -= 10000
+        if i == 6:
+            later["observed"] = raw["target"] - 100
+        if i == 7:
+            raw["quotes"][0]["time"] -= 60000
+        if i == 8:
+            raw["quotes"][1]["nextFundingTime"] += 28800000
+        if i == 9:
+            raw["asof"] = raw["target"]
+        with pytest.raises(ValueError):
+            if i >= 7:
+                freeze(**raw)
+            else:
+                compare(raw, digest, **later)
+
+
+def test_delayed_funding_receipts_are_pending_until_cash_and_all_positions_match():
+    from copy import deepcopy
+    from measurement.funding_observation import progression
+
+    raw, digest, last = _settlement_watch()
+    first = dict(last, observed=last["observed"] - 2000, income=[])
+    second = dict(last, observed=last["observed"] - 1000, income=last["income"][:1])
+    assert progression(raw, digest, [first, second])["score"] is None
+    replay = progression(raw, digest, [first, second, last])
+    assert replay["score"]["complete"] and replay["score"]["receipts"] == 2
+    assert [s["count"] for s in replay["samples"]] == [0, 1, 2]
+    assert replay["samples"][1]["residual"] == "0.32"
+    for i in range(5):
+        path = [deepcopy(sample) for sample in (first, second, last)]
+        if i == 0:
+            path[1]["income"][0]["income"] = "-.60"
+            path[2]["income"][0]["income"] = "-.61"
+        if i == 1:
+            path[1]["positions"]["AAAUSDT"] = "1"
+        if i == 2:
+            path[2]["income"] = path[2]["income"][1:]
+        if i == 3:
+            path[2]["wallet"] = "5010"
+        if i == 4:
+            path.reverse()
+        with pytest.raises(ValueError):
+            progression(raw, digest, path)
