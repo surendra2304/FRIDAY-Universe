@@ -2556,3 +2556,24 @@ def test_registered_ichimoku_masks_do_not_depend_on_future_bars(monkeypatch):
     monkeypatch.setattr(cloud, "signal_masks", lambda df: (df.close > 0, df.close < 0))
     with pytest.raises(ValueError, match="disagreement"):
         signals(d)
+
+
+def test_demo_signal_union_does_not_inflate_agreement_by_flat_rows():
+    from demo_signal_parity import counts
+
+    r = counts([0, 1, 0, -1, 1], [0, 0, 1, -1, -1])
+    assert r == dict(active=4, same=1, demo_only=1, reference_only=1, opposite=1)
+    with pytest.raises(ValueError):
+        counts([0, 1], [1])
+    with pytest.raises(ValueError):
+        counts([2], [0])
+
+
+def test_demo_signal_parity_uses_only_the_preceding_closed_candle():
+    from demo_signal_parity import prior, END, FOUR
+
+    assert prior(END) == 335 and prior(END - 1) == 334
+    assert prior(END - 335 * FOUR) == 0
+    for fill in (END - 335 * FOUR - 1, END + FOUR):
+        with pytest.raises(ValueError):
+            prior(fill)
