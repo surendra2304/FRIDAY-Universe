@@ -2556,3 +2556,159 @@ def test_registered_ichimoku_masks_do_not_depend_on_future_bars(monkeypatch):
     monkeypatch.setattr(cloud, "signal_masks", lambda df: (df.close > 0, df.close < 0))
     with pytest.raises(ValueError, match="disagreement"):
         signals(d)
+
+
+def test_demo_signal_union_does_not_inflate_agreement_by_flat_rows():
+    from demo_signal_parity import counts
+
+    r = counts([0, 1, 0, -1, 1], [0, 0, 1, -1, -1])
+    assert r == dict(active=4, same=1, demo_only=1, reference_only=1, opposite=1)
+    with pytest.raises(ValueError):
+        counts([0, 1], [1])
+    with pytest.raises(ValueError):
+        counts([2], [0])
+
+
+def test_demo_signal_parity_uses_only_the_preceding_closed_candle():
+    from demo_signal_parity import prior, END, FOUR
+
+    assert prior(END) == 335 and prior(END - 1) == 334
+    assert prior(END - 335 * FOUR) == 0
+    for fill in (END - 335 * FOUR - 1, END + FOUR):
+        with pytest.raises(ValueError):
+            prior(fill)
+
+
+def test_demo_signal_parity_rejects_bad_source_clocks_and_prices():
+    import json
+    from demo_signal_parity import FOUR, START, frame
+
+    rows = [[START+i*FOUR, 1, 2, 1, 2, 0, START+(i+1)*FOUR-1, 0, 0, 0, 0, 0] for i in range(934)]
+    assert len(frame(json.dumps(rows))) == 934
+    for j, value in ((0, START), (6, START), (2, .5), (4, "nan"), (5, -1)):
+        bad = [row[:] for row in rows]
+        bad[-1][j] = value
+        with pytest.raises(ValueError):
+            frame(json.dumps(bad))
+
+
+def test_demo_signal_parity_excludes_open_episodes_and_requires_closed_totals(monkeypatch):
+    import demo_signal_parity as feed
+
+    key = "ichimoku_trend_raw"
+    test = [dict(owner=key, time=i, side=1, demo=1, reference=i%2, symbol="A",
+                 open=(i==2), net=i-10) for i in range(3)]
+    monkeypatch.setattr(feed, "private_directions", lambda _, entries: entries)
+    result = feed.attribute(None, test, {key:(2,-19)})
+    assert result == {"same_net":-9, "reference_mismatch_net":-10,
+                      "same_count":1,"reference_mismatch_count":1}
+    with pytest.raises(ValueError):
+        feed.attribute(None, test, {key:(2,-18)})
+
+
+def test_demo_agreement_requires_observed_funding_on_every_eight_hour_boundary():
+    from demo_agreement import payments
+
+    hours = 3600000
+    rows = [dict(symbol="BTCUSDT", fundingTime=n * hours, fundingRate=".0005",
+                 markPrice="100") for n in (0,4,8)]
+    assert payments("BTCUSDT",rows,{},0,12*hours) == {0:.05,4*hours:.05,8*hours:.05}
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows[:-1],{},0,12*hours)
+    with pytest.raises(ValueError):
+        payments("ETHUSDT",rows,{},0,12*hours)
+    rows[1]["markPrice"] = None
+    with pytest.raises(ValueError):
+        payments("BTCUSDT",rows,{},0,12*hours)
+    assert payments("BTCUSDT",rows,{4*hours:90.},0,12*hours)[4*hours] == pytest.approx(.045)
+
+
+def test_demo_agreement_cannot_replace_a_rejected_trade():
+    from demo_agreement import offer
+
+    choices = [("AAA", 1, 0, .08), ("BBB", -1, -1, .05)]
+    assert offer(choices, set()) == ("AAA",1,False)
+    assert offer(choices, {"AAA"}) == ("BBB",-1,True)
+    assert offer(choices, {"AAA","BBB"}) is None
+
+
+def test_demo_agreement_utc_settlements_not_relative_to_the_window_start():
+    from demo_agreement import payments, HOUR
+
+    x = dict(symbol="AAA", fundingTime=8*HOUR, fundingRate="-.002", markPrice="50")
+    assert payments("AAA", [x], {}, 4*HOUR, 16*HOUR) == {8*HOUR: -.1}
+    with pytest.raises(ValueError):
+        payments("AAA", [x,x], {}, 4*HOUR, 16*HOUR)
+
+
+def test_filtered_demo_books_omit_rejections_without_replacing_or_changing_cash():
+    from demo_agreement import simulate, check
+    from types import SimpleNamespace
+
+    bars = [SimpleNamespace(low=99.,high=101.,open=100.,close=100.,funding=.1 if i==8 else 0.)
+            for i in range(336)]
+    panel = {"AAA":dict(bars=bars),"BBB":dict(bars=bars)}
+    orders = {8:dict(sym="AAA",entry=100.,qty=1.,dist=3.,confirmed=True),
+              7:dict(sym="BBB",entry=100.,qty=-1.,dist=3.,confirmed=False)}
+    full, yes, no = [simulate(panel,orders,kind,True) for kind in ("all","confirmed","discarded")]
+    check(full[1],yes[1],no[1])
+    assert full[0]["net"] == pytest.approx(-.7)
+    assert yes[0]["net"] == pytest.approx(-.4)
+    assert no[0]["net"] == pytest.approx(-.3)
+    yes[1][0]["end"] += 1
+    with pytest.raises(ValueError):
+        check(full[1],yes[1],no[1])
+
+
+def test_inverse_raw_uses_wider_stop_budget_on_every_arm():
+    from demo_cross_fade import resize
+    from decimal import Decimal
+
+    spec = dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("100"),floor=Decimal("5"))
+    offer = dict(sym="A",entry=100.,dist=5.,qty=1.,confirmed=True)
+    matched = resize(offer,spec)
+    assert matched["raw"]["qty"] == .47
+    assert matched["mirror"]["qty"] == matched["opposite"]["qty"] == -.47
+    assert matched["mirror"]["dist"] == 10. and matched["raw"]["dist"] == 5.
+    assert resize(offer,dict(spec,floor=Decimal("50"))) is None
+
+
+def test_inverse_raw_uses_original_stop_as_target_even_on_gap():
+    from demo_agreement import step
+    from types import SimpleNamespace
+
+    pos = dict(entry=100.,qty=-.47,dist=10.,funding=0.,reward=.5)
+    b = SimpleNamespace(open=93.,low=90.,high=102.,close=102.,funding=0.)
+    r = step(pos,1,b,True)[2]
+    assert r["reason"]=="target" and r["gross"]==pytest.approx(.47*5)
+
+
+def test_demo_fade_validation_distinguishes_freeze_from_scoring():
+    from demo_fade_validation import timing, FIRST, ASOF, FINAL, HISTORY, WINDOW
+
+    assert timing(ASOF+1, "freeze") is True
+    assert timing(FINAL, "score") is True
+    for t,phase in ((ASOF-1,"freeze"),(FIRST,"freeze"),(FINAL-1,"score"),(FINAL,"other")):
+        with pytest.raises(ValueError):
+            timing(t,phase)
+    ends=sorted(HISTORY.values())
+    assert len(ends)==4 and all(b-a==WINDOW for a,b in zip(ends,ends[1:]))
+    assert ends[-1]+2*WINDOW == ASOF
+
+
+def test_paper_seal_rejects_replacement_and_early_read(tmp_path, monkeypatch):
+    import demo_fade_validation as protocol
+    import json
+
+    base = protocol.original()
+    assert base["record"]["entries_authorized"] is False
+    monkeypatch.setattr(protocol.time, "time", lambda: (protocol.FINAL-1)/1000)
+    with pytest.raises(ValueError, match="window"):
+        protocol.score(tmp_path)
+    base["record"]["first"] = "CHANGED"
+    base["commitment"] = protocol.digest(base["record"])
+    fake = tmp_path / "changed.json"
+    fake.write_text(json.dumps(base))
+    monkeypatch.setattr(protocol, "SEAL", fake)
+    with pytest.raises(ValueError, match="published seal"):
+        protocol.original()
