@@ -1,0 +1,544 @@
+{
+  "earlier_2": {
+    "status": "incomplete",
+    "markets": 0,
+    "unavailable": {
+      "BTCUSDT": "incomplete settlement history",
+      "ETHUSDT": "incomplete settlement history",
+      "SOLUSDT": "incomplete settlement history",
+      "BNBUSDT": "incomplete settlement history",
+      "XRPUSDT": "incomplete settlement history",
+      "DOGEUSDT": "incomplete settlement history",
+      "ADAUSDT": "incomplete settlement history",
+      "LTCUSDT": "incomplete settlement history",
+      "LINKUSDT": "incomplete settlement history",
+      "DOTUSDT": "incomplete settlement history",
+      "TRXUSDT": "incomplete settlement history",
+      "AVAXUSDT": "incomplete settlement history",
+      "NEARUSDT": "incomplete settlement history",
+      "ATOMUSDT": "incomplete settlement history",
+      "UNIUSDT": "incomplete settlement history",
+      "ETCUSDT": "incomplete settlement history",
+      "BCHUSDT": "incomplete settlement history",
+      "FILUSDT": "incomplete settlement history",
+      "APTUSDT": "incomplete settlement history",
+      "ARBUSDT": "incomplete settlement history",
+      "OPUSDT": "incomplete settlement history",
+      "INJUSDT": "incomplete settlement history",
+      "SUIUSDT": "incomplete settlement history",
+      "XLMUSDT": "incomplete settlement history",
+      "HBARUSDT": "incomplete settlement history",
+      "ALGOUSDT": "incomplete settlement history",
+      "VETUSDT": "incomplete settlement history",
+      "SANDUSDT": "incomplete settlement history",
+      "MANAUSDT": "incomplete settlement history",
+      "AAVEUSDT": "incomplete settlement history"
+    },
+    "qualified": false
+  },
+  "earlier_3": {
+    "status": "incomplete",
+    "markets": 0,
+    "unavailable": {
+      "BTCUSDT": "incomplete settlement history",
+      "ETHUSDT": "incomplete settlement history",
+      "SOLUSDT": "incomplete settlement history",
+      "BNBUSDT": "incomplete settlement history",
+      "XRPUSDT": "incomplete settlement history",
+      "DOGEUSDT": "incomplete settlement history",
+      "ADAUSDT": "incomplete settlement history",
+      "LTCUSDT": "incomplete settlement history",
+      "LINKUSDT": "incomplete settlement history",
+      "DOTUSDT": "incomplete settlement history",
+      "TRXUSDT": "incomplete settlement history",
+      "AVAXUSDT": "incomplete settlement history",
+      "NEARUSDT": "incomplete settlement history",
+      "ATOMUSDT": "incomplete settlement history",
+      "UNIUSDT": "incomplete settlement history",
+      "ETCUSDT": "incomplete settlement history",
+      "BCHUSDT": "incomplete settlement history",
+      "FILUSDT": "incomplete settlement history",
+      "APTUSDT": "incomplete settlement history",
+      "ARBUSDT": "incomplete settlement history",
+      "OPUSDT": "incomplete settlement history",
+      "INJUSDT": "incomplete settlement history",
+      "SUIUSDT": "incomplete settlement history",
+      "XLMUSDT": "incomplete settlement history",
+      "HBARUSDT": "incomplete settlement history",
+      "ALGOUSDT": "incomplete settlement history",
+      "VETUSDT": "incomplete settlement history",
+      "SANDUSDT": "incomplete settlement history",
+      "MANAUSDT": "incomplete settlement history",
+      "AAVEUSDT": "incomplete settlement history"
+    },
+    "qualified": false
+  },
+  "earlier_4": {
+    "markets": 30,
+    "unavailable": {},
+    "cases": {
+      "lag0_base": {
+        "raw": {
+          "count": 164,
+          "net": 88.1652519174651,
+          "pf": 1.5435661049191804,
+          "halt": null,
+          "dd": 0.9987132707293345,
+          "daily": 0.3441701871330971,
+          "minus_two": 78.7341698688402,
+          "halves": [
+            -0.3846498190340744,
+            88.54990173649918
+          ],
+          "gross": 110.03257540757456,
+          "funding": -1.2338377300036123,
+          "cost": 20.63348576010584,
+          "without_one": 71.22572917578852,
+          "too_small": 0
+        },
+        "opposite": {
+          "count": 164,
+          "net": -124.08751588295776,
+          "pf": 0.48604788815640715,
+          "halt": null,
+          "dd": 2.615527890164604,
+          "daily": 0.39325936524741145,
+          "minus_two": -133.43813114348595,
+          "halves": [
+            -50.5714598394807,
+            -73.51605604347705
+          ],
+          "gross": -104.73688505571333,
+          "funding": 1.2621332051830574,
+          "cost": 20.612764032427485,
+          "without_one": -133.3620344511638,
+          "too_small": 0
+        },
+        "mirror": {
+          "count": 164,
+          "net": -129.43222343767678,
+          "pf": 0.5245759198524105,
+          "halt": null,
+          "dd": 3.0827528939072812,
+          "daily": 0.5038743905229959,
+          "minus_two": -134.078886368198,
+          "halves": [
+            -20.051633450735157,
+            -109.38058998694163
+          ],
+          "gross": -110.03257540757456,
+          "funding": 1.2338377300036123,
+          "cost": 20.63348576010584,
+          "without_one": -138.40212755192792,
+          "too_small": 0
+        }
+      },
+      "lag0_stress": {
+        "raw": {
+          "count": 164,
+          "net": 63.33801572933007,
+          "pf": 1.3645258526333015,
+          "halt": null,
+          "dd": 1.0709652514975465,
+          "daily": 0.3552920253737879,
+          "minus_two": 54.13548686361226,
+          "halves": [
+            -12.601519523371229,
+            75.93953525270129
+          ],
+          "gross": 110.03257540757456,
+          "funding": -5.4275881580328,
+          "cost": 41.26697152021168,
+          "without_one": 47.41624417665419,
+          "too_small": 0
+        },
+        "opposite": {
+          "count": 164,
+          "net": -147.4063209736212,
+          "pf": 0.4255400098421091,
+          "halt": null,
+          "dd": 3.035193939830194,
+          "daily": 0.4029998982680527,
+          "minus_two": -156.51489095708106,
+          "halves": [
+            -62.01995277112982,
+            -85.38636820249138
+          ],
+          "gross": -104.73688505571333,
+          "funding": -1.4439078530529073,
+          "cost": 41.22552806485497,
+          "without_one": -156.08879156593645,
+          "too_small": 0
+        },
+        "mirror": {
+          "count": 164,
+          "net": -153.0256218958082,
+          "pf": 0.46302144211602037,
+          "halt": null,
+          "dd": 3.4543939678478686,
+          "daily": 0.5092578339300102,
+          "minus_two": -157.482992676916,
+          "halves": [
+            -31.52340330047131,
+            -121.50221859533688
+          ],
+          "gross": -110.03257540757456,
+          "funding": -1.7260749680219631,
+          "cost": 41.26697152021168,
+          "without_one": -161.4326421446854,
+          "too_small": 0
+        }
+      },
+      "lag1_base": {
+        "raw": {
+          "count": 164,
+          "net": 68.3091798914746,
+          "pf": 1.4240386955212518,
+          "halt": null,
+          "dd": 1.1766211011146277,
+          "daily": 0.3515070814751331,
+          "minus_two": 58.88766772695714,
+          "halves": [
+            0.5275101248926773,
+            67.78166976658191
+          ],
+          "gross": 90.64057941704975,
+          "funding": -1.7008556266703054,
+          "cost": 20.630543898904847,
+          "without_one": 55.907273482255256,
+          "too_small": 0
+        },
+        "opposite": {
+          "count": 164,
+          "net": -100.07736574676366,
+          "pf": 0.5786200676066602,
+          "halt": null,
+          "dd": 2.2718066457839026,
+          "daily": 0.3560763339616635,
+          "minus_two": -109.43842153428365,
+          "halves": [
+            -40.900756122519354,
+            -59.176609624244314
+          ],
+          "gross": -80.88364065541394,
+          "funding": 1.4382637593616563,
+          "cost": 20.631988850711384,
+          "without_one": -110.2145322395612,
+          "too_small": 0
+        },
+        "mirror": {
+          "count": 164,
+          "net": -109.5702676892843,
+          "pf": 0.5621557050981313,
+          "halt": null,
+          "dd": 2.886426777762341,
+          "daily": 0.4260377091509726,
+          "minus_two": -114.31506278317451,
+          "halves": [
+            -20.75094065257137,
+            -88.81932703671292
+          ],
+          "gross": -90.64057941704975,
+          "funding": 1.7008556266703054,
+          "cost": 20.630543898904847,
+          "without_one": -116.29360751601466,
+          "too_small": 0
+        }
+      },
+      "lag1_stress": {
+        "raw": {
+          "count": 164,
+          "net": 43.07181313023532,
+          "pf": 1.2478496135033141,
+          "halt": null,
+          "dd": 1.26489043653093,
+          "daily": 0.3612222205341742,
+          "minus_two": 33.87643457961216,
+          "halves": [
+            -11.674024020274924,
+            54.74583715051024
+          ],
+          "gross": 90.64057941704975,
+          "funding": -6.307678489004739,
+          "cost": 41.261087797809694,
+          "without_one": 32.13906670705425,
+          "too_small": 0
+        },
+        "opposite": {
+          "count": 164,
+          "net": -123.25617894605986,
+          "pf": 0.5118142729809543,
+          "halt": null,
+          "dd": 2.6919174559679626,
+          "daily": 0.3691063570406272,
+          "minus_two": -132.37777342176557,
+          "halves": [
+            -52.22104030270582,
+            -71.03513864335403
+          ],
+          "gross": -80.88364065541394,
+          "funding": -1.1085605892231534,
+          "cost": 41.26397770142277,
+          "without_one": -132.80952881072534,
+          "too_small": 0
+        },
+        "mirror": {
+          "count": 164,
+          "net": -133.10677882385326,
+          "pf": 0.493718395801571,
+          "halt": null,
+          "dd": 3.2564982681074106,
+          "daily": 0.4391317969664188,
+          "minus_two": -137.64631722255177,
+          "halves": [
+            -32.19425724488013,
+            -100.91252157897314
+          ],
+          "gross": -90.64057941704975,
+          "funding": -1.2051116089938223,
+          "cost": 41.261087797809694,
+          "without_one": -139.39188434144293,
+          "too_small": 0
+        }
+      }
+    },
+    "passed": {
+      "opposite": false,
+      "mirror": false
+    }
+  },
+  "earlier_5": {
+    "markets": 30,
+    "unavailable": {},
+    "cases": {
+      "lag0_base": {
+        "raw": {
+          "count": 154,
+          "net": -38.50903552711151,
+          "pf": 0.7975537069752586,
+          "halt": null,
+          "dd": 1.3608183436149224,
+          "daily": 0.2532012302542519,
+          "minus_two": -48.11342536809305,
+          "halves": [
+            -9.056041718101381,
+            -29.452993809010124
+          ],
+          "gross": -25.383128691778847,
+          "funding": 0.8766715236650197,
+          "cost": 14.002578358997683,
+          "without_one": -52.84162367154575,
+          "too_small": 6
+        },
+        "opposite": {
+          "count": 154,
+          "net": -14.153452395477412,
+          "pf": 0.9226232260004884,
+          "halt": null,
+          "dd": 1.2427754033205174,
+          "daily": 0.39189424987923216,
+          "minus_two": -23.77786528909764,
+          "halves": [
+            -0.9263453764365724,
+            -13.22710701904084
+          ],
+          "gross": 1.2563581772885062,
+          "funding": -1.400327460206997,
+          "cost": 14.009483112558922,
+          "without_one": -27.05091297840469,
+          "too_small": 6
+        },
+        "mirror": {
+          "count": 154,
+          "net": 3.8707716673598087,
+          "pf": 1.0232383978178252,
+          "halt": null,
+          "dd": 0.7014713100977676,
+          "daily": 0.46610319508617604,
+          "minus_two": -0.9258010216193616,
+          "halves": [
+            -4.673909218762103,
+            8.544680886121911
+          ],
+          "gross": 18.756648030683607,
+          "funding": -0.8766715236650197,
+          "cost": 14.009204839658777,
+          "without_one": -7.680261086776138,
+          "too_small": 6
+        }
+      },
+      "lag0_stress": {
+        "raw": {
+          "count": 154,
+          "net": -55.849718029277916,
+          "pf": 0.722053200075086,
+          "halt": null,
+          "dd": 1.6634048909928478,
+          "daily": 0.25970024270774994,
+          "minus_two": -65.3268273732627,
+          "halves": [
+            -17.80270952681431,
+            -38.047008502463605
+          ],
+          "gross": -25.383128691778847,
+          "funding": -2.4614326195037077,
+          "cost": 28.005156717995366,
+          "without_one": -69.66738057197153,
+          "too_small": 6
+        },
+        "opposite": {
+          "count": 154,
+          "net": -32.3793661228496,
+          "pf": 0.8319576100225529,
+          "halt": null,
+          "dd": 1.5002749235668467,
+          "daily": 0.40359721749479993,
+          "minus_two": -41.90841656829449,
+          "halves": [
+            -10.64972704703376,
+            -21.729639075815843
+          ],
+          "gross": 1.2563581772885062,
+          "funding": -5.616758075020262,
+          "cost": 28.018966225117843,
+          "without_one": -44.3267856886576,
+          "too_small": 6
+        },
+        "mirror": {
+          "count": 154,
+          "net": -14.353208839132716,
+          "pf": 0.9175629768799208,
+          "halt": null,
+          "dd": 0.8311430581812607,
+          "daily": 0.4726041594342756,
+          "minus_two": -19.038542939614146,
+          "halves": [
+            -14.170328938760278,
+            -0.18287990037243673
+          ],
+          "gross": 18.756648030683607,
+          "funding": -5.091447190498767,
+          "cost": 28.018409679317553,
+          "without_one": -25.375388140169843,
+          "too_small": 6
+        }
+      },
+      "lag1_base": {
+        "raw": {
+          "count": 154,
+          "net": -38.45618519131539,
+          "pf": 0.795782836190626,
+          "halt": null,
+          "dd": 1.4439124600250985,
+          "daily": 0.29869953786351156,
+          "minus_two": -48.072088661485054,
+          "halves": [
+            -6.044766425229601,
+            -32.41141876608579
+          ],
+          "gross": -25.48134856306183,
+          "funding": 1.0040816861878352,
+          "cost": 13.978918314441392,
+          "without_one": -52.10210482267673,
+          "too_small": 6
+        },
+        "opposite": {
+          "count": 154,
+          "net": -11.296354141823834,
+          "pf": 0.9380638678821196,
+          "halt": null,
+          "dd": 1.0946818138462655,
+          "daily": 0.35742900748383377,
+          "minus_two": -20.920277435444063,
+          "halves": [
+            6.181750022753947,
+            -17.47810416457778
+          ],
+          "gross": 4.329390997515796,
+          "funding": -1.6453453577904331,
+          "cost": 13.980399781549199,
+          "without_one": -23.747111516974464,
+          "too_small": 6
+        },
+        "mirror": {
+          "count": 154,
+          "net": 10.498348562432602,
+          "pf": 1.0655646659112081,
+          "halt": null,
+          "dd": 0.9024464228501783,
+          "daily": 0.6256962991184056,
+          "minus_two": 5.646057737336093,
+          "halves": [
+            -7.508712904030392,
+            18.007061466462993
+          ],
+          "gross": 25.48134856306183,
+          "funding": -1.0040816861878352,
+          "cost": 13.978918314441392,
+          "without_one": -1.830716739319205,
+          "too_small": 6
+        }
+      },
+      "lag1_stress": {
+        "raw": {
+          "count": 154,
+          "net": -55.57890964408427,
+          "pf": 0.7213398611914421,
+          "halt": null,
+          "dd": 1.7528247825794652,
+          "daily": 0.30514494256436153,
+          "minus_two": -65.08161648043792,
+          "halves": [
+            -14.490365432994436,
+            -41.08854421108984
+          ],
+          "gross": -25.48134856306183,
+          "funding": -2.1397244521396606,
+          "cost": 27.957836628882784,
+          "without_one": -68.75484182857168,
+          "too_small": 6
+        },
+        "opposite": {
+          "count": 154,
+          "net": -29.516925200511242,
+          "pf": 0.8462676605756592,
+          "halt": null,
+          "dd": 1.3417745657664515,
+          "daily": 0.36667972102548685,
+          "minus_two": -39.04499644595613,
+          "halves": [
+            -3.294507074461788,
+            -26.222418126049455
+          ],
+          "gross": 4.329390997515796,
+          "funding": -5.885516634928641,
+          "cost": 27.960799563098398,
+          "without_one": -41.32522265601823,
+          "too_small": 6
+        },
+        "mirror": {
+          "count": 154,
+          "net": -7.62845757652412,
+          "pf": 0.9544259333984034,
+          "halt": null,
+          "dd": 1.0310673499763001,
+          "daily": 0.6335634482492414,
+          "minus_two": -12.31168303700555,
+          "halves": [
+            -16.83493130278975,
+            9.206473726265632
+          ],
+          "gross": 25.48134856306183,
+          "funding": -5.151969510703166,
+          "cost": 27.957836628882784,
+          "without_one": -19.112771671003,
+          "too_small": 6
+        }
+      }
+    },
+    "passed": {
+      "opposite": false,
+      "mirror": false
+    }
+  }
+}

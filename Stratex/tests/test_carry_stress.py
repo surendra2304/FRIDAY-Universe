@@ -2681,3 +2681,34 @@ def test_inverse_raw_uses_original_stop_as_target_even_on_gap():
     b = SimpleNamespace(open=93.,low=90.,high=102.,close=102.,funding=0.)
     r = step(pos,1,b,True)[2]
     assert r["reason"]=="target" and r["gross"]==pytest.approx(.47*5)
+
+
+def test_demo_fade_validation_distinguishes_freeze_from_scoring():
+    from demo_fade_validation import timing, FIRST, ASOF, FINAL, HISTORY, WINDOW
+
+    assert timing(ASOF+1, "freeze") is True
+    assert timing(FINAL, "score") is True
+    for t,phase in ((ASOF-1,"freeze"),(FIRST,"freeze"),(FINAL-1,"score"),(FINAL,"other")):
+        with pytest.raises(ValueError):
+            timing(t,phase)
+    ends=sorted(HISTORY.values())
+    assert len(ends)==4 and all(b-a==WINDOW for a,b in zip(ends,ends[1:]))
+    assert ends[-1]+2*WINDOW == ASOF
+
+
+def test_paper_seal_rejects_replacement_and_early_read(tmp_path, monkeypatch):
+    import demo_fade_validation as protocol
+    import json
+
+    base = protocol.original()
+    assert base["record"]["entries_authorized"] is False
+    monkeypatch.setattr(protocol.time, "time", lambda: (protocol.FINAL-1)/1000)
+    with pytest.raises(ValueError, match="window"):
+        protocol.score(tmp_path)
+    base["record"]["first"] = "CHANGED"
+    base["commitment"] = protocol.digest(base["record"])
+    fake = tmp_path / "changed.json"
+    fake.write_text(json.dumps(base))
+    monkeypatch.setattr(protocol, "SEAL", fake)
+    with pytest.raises(ValueError, match="published seal"):
+        protocol.original()

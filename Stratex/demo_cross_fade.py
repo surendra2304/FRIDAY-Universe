@@ -40,7 +40,8 @@ def members(label):
     raise ValueError("unknown check")
 
 
-def capture(root):
+def capture(root, *, windows=None):
+    windows = PANELS if windows is None else windows
     root.mkdir(parents=True, exist_ok=True)
 
     def read(kind, **params):
@@ -63,7 +64,7 @@ def capture(root):
         name = label + "-" + s + ".json.gz"
         path = root / name
         if not path.exists():
-            end = PANELS[label]
+            end = windows[label]
             bars = read(
                 "klines", symbol=s, startTime=end - 934 * FOUR, endTime=end - 1, interval="4h", limit=934
             )
@@ -73,7 +74,7 @@ def capture(root):
                 f.write(gzip.compress(payload, mtime=0))
         return name, hashlib.sha256(gzip.decompress(path.read_bytes())).hexdigest()
 
-    jobs = [(label, s) for label in PANELS for s in members(label)]
+    jobs = [(label, s) for label in windows for s in (members(label) if label in PANELS else PANEL)]
     names = {s for label, s in jobs}
     info = read("exchangeInfo")["symbols"]
     filters = {
@@ -93,13 +94,15 @@ def capture(root):
         f.write("\n")
 
 
-def load(root, label):
-    meta = json.loads((HERE / "cross_fade_files.json").read_text())
+def load(root, label, *, meta=None, end=None):
+    if meta is None:
+        meta = json.loads((HERE / "cross_fade_files.json").read_text())
     panel = {}
     unavailable = {}
-    end = PANELS[label]
+    if end is None:
+        end = PANELS[label]
     start = end - 336 * FOUR
-    for s in members(label):
+    for s in (members(label) if label in PANELS else PANEL):
         name = label + "-" + s + ".json.gz"
         payload = gzip.decompress((root / name).read_bytes())
         if hashlib.sha256(payload).hexdigest() != meta["hashes"][name]:
