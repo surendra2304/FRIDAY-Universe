@@ -122,11 +122,8 @@ def test_read_smaps_rollup_missing_file():
 # -- crossing logic (deterministic, no thread) ------------------------------
 
 
-def test_spike_recorded_across_threshold(monkeypatch):
-    monkeypatch.setattr(
-        engine_module, "read_cgroup_memory", _ScriptedCgroup([50.0, 80.0, 95.0, 60.0])
-    )
-    recorder = _recorder()
+def test_spike_recorded_across_threshold():
+    recorder = _recorder(reader=_ScriptedCgroup([50.0, 80.0, 95.0, 60.0]))
     for _ in range(4):
         recorder._sample_once()
     assert len(recorder.spikes) == 1
@@ -141,22 +138,16 @@ def test_spike_recorded_across_threshold(monkeypatch):
     assert spike.smaps_rollup is None or "Rss" in spike.smaps_rollup
 
 
-def test_no_spike_below_threshold(monkeypatch):
-    monkeypatch.setattr(
-        engine_module, "read_cgroup_memory", _ScriptedCgroup([50.0, 70.0, 74.9])
-    )
-    recorder = _recorder()
+def test_no_spike_below_threshold():
+    recorder = _recorder(reader=_ScriptedCgroup([50.0, 70.0, 74.9]))
     for _ in range(3):
         recorder._sample_once()
     assert recorder.spikes == []
     assert len(recorder.recent_samples()) == 3
 
 
-def test_spike_stays_open_until_below_threshold(monkeypatch):
-    monkeypatch.setattr(
-        engine_module, "read_cgroup_memory", _ScriptedCgroup([80.0, 90.0, 85.0, 40.0])
-    )
-    recorder = _recorder()
+def test_spike_stays_open_until_below_threshold():
+    recorder = _recorder(reader=_ScriptedCgroup([80.0, 90.0, 85.0, 40.0]))
     for _ in range(3):
         recorder._sample_once()
     assert recorder.spikes == []
@@ -167,9 +158,8 @@ def test_spike_stays_open_until_below_threshold(monkeypatch):
     assert recorder._in_spike is False
 
 
-def test_sample_none_without_cgroup(monkeypatch):
-    monkeypatch.setattr(engine_module, "read_cgroup_memory", lambda: None)
-    recorder = _recorder()
+def test_sample_none_without_cgroup():
+    recorder = _recorder(reader=lambda: None)
     assert recorder._sample_once() is None
     assert recorder.recent_samples() == []
     assert recorder.spikes == []
@@ -178,14 +168,10 @@ def test_sample_none_without_cgroup(monkeypatch):
 # -- background thread ------------------------------------------------------
 
 
-def test_recorder_thread_records_spike(monkeypatch):
-    monkeypatch.setattr(
-        engine_module,
-        "read_cgroup_memory",
-        _ScriptedCgroup([10.0] * 4 + [90.0] * 4 + [10.0] * 40),
-    )
+def test_recorder_thread_records_spike():
     recorder = MemorySpikeRecorder(
-        sample_interval_s=0.05, threshold_pct=75.0, keep_s=600.0
+        sample_interval_s=0.05, threshold_pct=75.0, keep_s=600.0,
+        reader=_ScriptedCgroup([10.0] * 4 + [90.0] * 4 + [10.0] * 40),
     )
     recorder.start()
     try:
