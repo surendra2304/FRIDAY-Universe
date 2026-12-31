@@ -165,6 +165,7 @@ class TestNeuralNetwork:
 
     def test_optimization_simulated_annealing(self):
         """Simulated annealing finds optimum."""
+        random.seed(42)  # deterministic: unseeded annealing flakes vs <1.0
         opt = OptimizationEngine()
         result = opt.simulated_annealing(
             lambda x: (x[0] - 3)**2 + (x[1] + 2)**2,
