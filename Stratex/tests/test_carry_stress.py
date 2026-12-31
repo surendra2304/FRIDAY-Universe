@@ -2385,3 +2385,31 @@ def test_payment_exit_waits_for_reopening_including_at_cap():
         d.loc[deadline+1,["open","high","low","close"]] = 98.
         r = settle(list(d.itertuples()), 1., 5., rule, False, Risk())
         assert r["hours"] == deadline + 1 and r["gross"] == -2
+
+
+def test_pair_differential_uses_only_prior_prices_and_both_subwindows():
+    import numpy as np
+    from funding_difference import picks
+    prices = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 3, axis=1)
+    flows = np.zeros_like(prices)
+    flows[[156, 178], 2] = .25
+    flows[[156, 178], 1] = .1
+    assert picks(prices, flows, 186) == {"rank": (0, 2), "covered": (0, 2)}
+    prices[186:] = np.nan
+    flows[186:] = np.nan
+    assert picks(prices, flows, 186)["covered"] == (0, 2)
+    flows[156] = 0
+    assert not picks(prices, flows, 186)
+    with pytest.raises(ValueError):
+        picks(prices, flows, 180)
+
+
+def test_pair_differential_rejects_ties_and_unrelated_markets():
+    import numpy as np
+    from funding_difference import picks
+    prices = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 3, axis=1)
+    cash = np.zeros_like(prices)
+    cash[[156, 178], 2] = .1
+    assert not picks(prices, cash, 186)
+    prices[:, 1] = 200 - prices[:, 0]
+    assert picks(prices, cash, 186) == {"rank": (0, 2)}
