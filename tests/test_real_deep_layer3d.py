@@ -361,6 +361,7 @@ class TestBayesianEngine:
 
     def test_normal_sample(self):
         """Normal distribution samples correctly."""
+        random.seed(42)  # deterministic: unseeded mean flakes vs <0.1
         n = Normal(mean=0, std=1)
         samples = [n.sample() for _ in range(1000)]
         mean = sum(samples) / len(samples)
@@ -379,6 +380,7 @@ class TestBayesianEngine:
 
     def test_beta_sample(self):
         """Beta distribution samples correctly."""
+        random.seed(42)  # deterministic sampling
         b = Beta(alpha=2, beta=5)
         samples = [b.sample() for _ in range(1000)]
         mean = sum(samples) / len(samples)
@@ -406,6 +408,7 @@ class TestBayesianEngine:
         def log_pdf(x):
             return -0.5 * x ** 2
 
+        random.seed(42)  # deterministic sampling
         mh = MetropolisHastings(target_log_pdf=log_pdf, n_samples=500, burn_in=100)
         samples = mh.sample(initial=0.0)
         assert len(samples) == 500
