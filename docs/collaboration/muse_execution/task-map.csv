@@ -3178,3 +3178,10 @@ expansion,redesign/expansion.md#FU-X160,FU-X160,Stress lower carry exposure and 
 expansion,redesign/expansion.md#FU-X161,FU-X161,Reconcile hedge turnover and the cost of premature exits,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X162,FU-X162,Measure a prospective funding control with full public demo book depth,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X163,FU-X163,Bind every public direction control to its own entry digest,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X164,FU-X164,Transfer lower-turnover carry to markets selected by settlement timing,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X165,FU-X165,Test cost recovery over the prior month before entering a hedge,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X166,FU-X166,Measure earlier funding-sensitive exits against reconciled cash and inventory,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X167,FU-X167,Compare three funding debits with an equal payment clock,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X168,FU-X168,Freeze a demo funding projection and compare it with later receipts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X169,FU-X169,Check payment-based exits on twelve separate historical markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X170,FU-X170,Test cross-market funding differences against opposite trades and cash,new scoped integration task,claimed,,,verify independently

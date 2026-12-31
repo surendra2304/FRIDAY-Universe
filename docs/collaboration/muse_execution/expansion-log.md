@@ -145,3 +145,10 @@
 - **[FU-X161](redesign/expansion.md#FU-X161)** · Reconcile hedge turnover and the cost of premature exits.
 - **[FU-X162](redesign/expansion.md#FU-X162)** · Measure a prospective funding control with full public demo book depth.
 - **[FU-X163](redesign/expansion.md#FU-X163)** · Bind every public direction control to its own entry digest.
+- **[FU-X164](redesign/expansion.md#FU-X164)** · Transfer lower-turnover carry to markets selected by settlement timing.
+- **[FU-X165](redesign/expansion.md#FU-X165)** · Test cost recovery over the prior month before entering a hedge.
+- **[FU-X166](redesign/expansion.md#FU-X166)** · Measure earlier funding-sensitive exits against reconciled cash and inventory.
+- **[FU-X167](redesign/expansion.md#FU-X167)** · Compare three funding debits with an equal payment clock.
+- **[FU-X168](redesign/expansion.md#FU-X168)** · Freeze a demo funding projection and compare it with later receipts.
+- **[FU-X169](redesign/expansion.md#FU-X169)** · Check payment-based exits on twelve separate historical markets.
+- **[FU-X170](redesign/expansion.md#FU-X170)** · Test cross-market funding differences against opposite trades and cash.

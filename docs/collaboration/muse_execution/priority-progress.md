@@ -633,3 +633,30 @@ PR #5305. The December 30 opposite-momentum control exactly tied long-only acros
 #### December 31 verification
 
 The [combined Stratex job through FU-X156](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52743937097/job/163361923247) and the [separate main-based FU-X157 job](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52744246761/job/163365771958) finished successfully. The later research combination through FU-X160 at 196866b61 passed 1,068 checks locally. A later read-only observation again reconciled the venue cash with the original grant. The current drawdown remains over the limit, the trading pause and measurement alerts remain active, and each open exposure had a matching stop. No real-money operation, demo entry, deployment, risk reset or alert clearance occurred. The forward objective remains open. These simulation tests provide no trade credit.
+
+### FU-X164 — Transfer lower-turnover carry to markets selected by settlement timing
+PR #5306. Twelve markets chosen after checking 22 calendars. All 1,372 scenario rows and summaries reproduced independently offline. The reduced-turnover path had 133 trades but the 2026 stress period was negative at both delays. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X165 — Test cost recovery over the prior month before entering a hedge
+PR #5307. Neither rule passed. Stricter filtering reduced part of the recent external loss but lowered total gains in two groups. The offline replay reproduced all 2,192 scenario rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X166 — Measure earlier funding-sensitive exits against reconciled cash and inventory
+PR #5308. The debit streak reduced hypothetical losses while hurting the still-open group. The cumulative funding threshold depended on its largest gain. Thirty-three focused checks passed. No real positions changed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X167 — Compare three funding debits with an equal payment clock
+PR #5309. The simple third payment reduced hypothetical losses by more than the debit streak in every scenario. Both retained losses. The accounting CI job passed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X168 — Freeze a demo funding projection and compare it with later receipts
+PR #5312. The demo wallet changed before all receipts appeared. The full payment eventually reconciled exactly with all estimated signs correct. No debit covered either allowance. Thirty-eight focused tests and 453 accounting-branch tests passed with one deselection in the larger run. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X169 — Check payment-based exits on twelve separate historical markets
+PR #5310. Neither rule passed. The strongest two-candle result weakened to PF 1.01 with stress and reversed under earlier entry. Verified all 9,828 overlapping scenario results and the full summary by offline reproduction. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X170 — Test cross-market funding differences against opposite trades and cash
+PR #5313. The filtered variant fell short on recent count, transfer and concentration. The unfiltered variant lost on all three recent stress panels. Decimal verification reconciled 4,974 scenario rows and 165 focused tests passed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### December 31 follow-up verification
+
+The [FU-X163 research integration](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52924458736) and [FU-X167 accounting check](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52926372415) succeeded. Research integration through FU-X169 at 8448f70cb passed 1,083 local tests. Through FU-X170 at 15ce5026e it passed 1,087. [Current research CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980491036) and [updated accounting CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980467469) were requested separately. Prior CI results cannot verify these later heads.
+
+The latest read-only check matched demo fills and income exactly to wallet cash, including the previously incomplete funding batch. A protective exit matched its trigger. Every remaining exposure had a protective stop. Observed drawdown exceeded the limit. New entries remained paused and the measurement alerts remained active. Neither a successful accounting check nor simulated returns establish forward profitability. No trading actions or deployment.
