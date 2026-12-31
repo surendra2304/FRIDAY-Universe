@@ -2577,3 +2577,30 @@ def test_demo_signal_parity_uses_only_the_preceding_closed_candle():
     for fill in (END - 335 * FOUR - 1, END + FOUR):
         with pytest.raises(ValueError):
             prior(fill)
+
+
+def test_demo_signal_parity_rejects_bad_source_clocks_and_prices():
+    import json
+    from demo_signal_parity import FOUR, START, frame
+
+    rows = [[START+i*FOUR, 1, 2, 1, 2, 0, START+(i+1)*FOUR-1, 0, 0, 0, 0, 0] for i in range(934)]
+    assert len(frame(json.dumps(rows))) == 934
+    for j, value in ((0, START), (6, START), (2, .5), (4, "nan"), (5, -1)):
+        bad = [row[:] for row in rows]
+        bad[-1][j] = value
+        with pytest.raises(ValueError):
+            frame(json.dumps(bad))
+
+
+def test_demo_signal_parity_excludes_open_episodes_and_requires_closed_totals(monkeypatch):
+    import demo_signal_parity as feed
+
+    key = "ichimoku_trend_raw"
+    test = [dict(owner=key, time=i, side=1, demo=1, reference=i%2, symbol="A",
+                 open=(i==2), net=i-10) for i in range(3)]
+    monkeypatch.setattr(feed, "private_directions", lambda _, entries: entries)
+    result = feed.attribute(None, test, {key:(2,-19)})
+    assert result == {"same_net":-9, "reference_mismatch_net":-10,
+                      "same_count":1,"reference_mismatch_count":1}
+    with pytest.raises(ValueError):
+        feed.attribute(None, test, {key:(2,-18)})
