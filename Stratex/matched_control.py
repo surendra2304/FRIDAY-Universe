@@ -1,4 +1,4 @@
-"""Exact fixed-direction label comparisons for the Dec 29 public sample."""
+"""Exact fixed-direction label comparisons for pinned public samples."""
 
 import argparse
 from itertools import combinations
@@ -10,7 +10,7 @@ from statistics import mean
 import pandas as pd
 
 from forward_cash_check import calculate
-from prospective_control import run
+from prospective_control import WINDOWS, run, source
 
 
 def compare(sample):
@@ -52,12 +52,12 @@ def compare(sample):
     )
 
 
-def replay(path):
-    checked = run(replay=path)
-    source = Path(__file__).parent / "research" / "dec29_forward" / "watch.json"
+def replay(path, window="dec29"):
+    checked = run(replay=path, window=window)
+    watch, _ = source(window)
     saved = json.loads(path.read_text())
     pairs = {}
-    for sym, row in json.loads(source.read_text()).items():
+    for sym, row in json.loads(watch.read_text()).items():
         side = -row["signals"]["momentum"]
         quote = calculate(
             sym, dict(row, signals=dict(buy=1, sell=-1)), saved["receipts"][sym], pd.Timestamp(saved["observed"])
@@ -71,4 +71,6 @@ def replay(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("saved", type=Path)
-    print(json.dumps(replay(parser.parse_args().saved), indent=2, allow_nan=False))
+    parser.add_argument("--window", choices=WINDOWS, default="dec29")
+    args = parser.parse_args()
+    print(json.dumps(replay(args.saved, args.window), indent=2, allow_nan=False))
