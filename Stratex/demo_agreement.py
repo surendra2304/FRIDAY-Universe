@@ -171,7 +171,7 @@ def step(pos, age, b, stress):
         pos["funding"] += f * (2 if stress and f < 0 else 1)
     side = 1 if qty > 0 else -1
     stop = entry - side * dist
-    target = entry + side * 2 * dist
+    target = entry + side * pos.get("reward", 2) * dist
     bad, good = (b.low, b.high) if side == 1 else (b.high, b.low)
     why = None
     price = b.close
@@ -203,7 +203,7 @@ def step(pos, age, b, stress):
     )
 
 
-def simulate(panel, orders, kind, stress):
+def simulate(panel, orders, kind, stress, *, begin=BEGIN):
     from funding_pressure import Risk
     import datetime
 
@@ -226,7 +226,7 @@ def simulate(panel, orders, kind, stress):
             best += high
             close += r["net"]
             tmp[a] = r
-        day = datetime.datetime.fromtimestamp((BEGIN + t * FOUR) / 1000, datetime.UTC).date()
+        day = datetime.datetime.fromtimestamp((begin + t * FOUR) / 1000, datetime.UTC).date()
         halt = risk.update(day, close, best, worst)
         for a, r in tmp.items():
             if r["reason"] or halt:
