@@ -2385,3 +2385,57 @@ def test_payment_exit_waits_for_reopening_including_at_cap():
         d.loc[deadline+1,["open","high","low","close"]] = 98.
         r = settle(list(d.itertuples()), 1., 5., rule, False, Risk())
         assert r["hours"] == deadline + 1 and r["gross"] == -2
+
+
+def test_pair_differential_uses_only_prior_prices_and_both_subwindows():
+    import numpy as np
+    from funding_difference import picks
+    prices = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 3, axis=1)
+    flows = np.zeros_like(prices)
+    flows[[156, 178], 2] = .25
+    flows[[156, 178], 1] = .1
+    assert picks(prices, flows, 186) == {"rank": (0, 2), "covered": (0, 2)}
+    prices[186:] = np.nan
+    flows[186:] = np.nan
+    assert picks(prices, flows, 186)["covered"] == (0, 2)
+    flows[156] = 0
+    assert not picks(prices, flows, 186)
+    with pytest.raises(ValueError):
+        picks(prices, flows, 180)
+
+
+def test_pair_differential_rejects_ties_and_unrelated_markets():
+    import numpy as np
+    from funding_difference import picks
+    prices = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 3, axis=1)
+    cash = np.zeros_like(prices)
+    cash[[156, 178], 2] = .1
+    assert not picks(prices, cash, 186)
+    prices[:, 1] = 200 - prices[:, 0]
+    assert picks(prices, cash, 186) == {"rank": (0, 2)}
+
+
+def test_differential_decision_requires_full_comparison_and_year_by_year_stress():
+    from copy import deepcopy
+    from funding_difference import qualifies
+
+    clean = {label: dict(halt=None, count=100, matched=100, pf=1.2, minus_two=1,
+                         paired_advantage=2, annual={"2025": 2, "2026": 3})
+             for label in ("base", "stress", "delay")}
+    assert qualifies(clean, 100)
+    for field, value in (("count", 99), ("matched", 98), ("halt", "daily_bound"),
+                         ("pf", 1.19), ("paired_advantage", 0), ("minus_two", 0),
+                         ("annual", {"2025": -1, "2026": 3})):
+        changed = deepcopy(clean)
+        changed["delay"][field] = value
+        assert not qualifies(changed, 100)
+
+
+def test_differential_controls_must_reverse_the_same_quantities():
+    from funding_difference import compare
+
+    original = dict(start="2025-01-02", markets=["A", "B"], qty=[1.0, -2.0], net=1.)
+    control = dict(start="2025-01-02", markets=["B", "A"], qty=[2.0, -1.0], net=-2.)
+    assert compare([original], [control]) == 3.
+    with pytest.raises(ValueError):
+        compare([original], [dict(control, qty=[2.1, -1.0])])
