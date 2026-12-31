@@ -361,6 +361,7 @@ class TestBayesianEngine:
 
     def test_normal_sample(self):
         """Normal distribution samples correctly."""
+        random.seed(42)  # deterministic: unseeded mean flakes vs <0.1
         n = Normal(mean=0, std=1)
         samples = [n.sample() for _ in range(1000)]
         mean = sum(samples) / len(samples)
