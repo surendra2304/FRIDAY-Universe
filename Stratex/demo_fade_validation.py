@@ -82,9 +82,7 @@ def initial(inputs, filters):
     )
 
 
-def freeze(root):
-    issued = int(time.time() * 1000)
-    timing(issued, "freeze")
+def prepare_inputs(root):
     pins = json.loads((HERE / "demo_parity_files.json").read_text())
     filters = json.loads((HERE / "agreement_files.json").read_text())["filters"]
     candles = {}
@@ -95,19 +93,38 @@ def freeze(root):
             raise ValueError("wrong demo capture")
         frame(payload)
         candles[s] = json.loads(payload)[-599:]
-    record = initial(candles, filters)
+    return initial(candles, filters)
+
+
+def freeze(root):
+    issued = int(time.time() * 1000)
+    timing(issued, "freeze")
+    record = prepare_inputs(root)
     now = int(time.time() * 1000)
     timing(now, "freeze")
     return dict(prepared=issued, sealed=now, commitment=digest(record), record=record)
 
 
-def score(root):
-    timing(int(time.time() * 1000), "score")
-    base = json.loads(SEAL.read_text())
+def original():
+    contents = SEAL.read_bytes()
+    if (
+        hashlib.sha256(contents).hexdigest()
+        != "f48cb7573939aafd4ee49ec8c5f6e23aac6f78f5f995f5174ce301534e61486b"
+    ):
+        raise ValueError("changed published seal")
+    base = json.loads(contents)
     timing(base["prepared"], "freeze")
     timing(base["sealed"], "freeze")
     if base["prepared"] > base["sealed"] or digest(base["record"]) != base["commitment"]:
         raise ValueError("invalid original commitment")
+    if base["record"]["rule_files"] != rules_digest():
+        raise ValueError("changed rules")
+    return base
+
+
+def score(root):
+    timing(int(time.time() * 1000), "score")
+    base = original()
     pins = json.loads((root / "pins.json").read_text())
     panel, missing = load(root, "forward", meta=pins, end=FINAL)
     if missing or set(panel) != set(PANEL):
@@ -129,13 +146,19 @@ def history(root):
     ledger = {}
     for label, end in HISTORY.items():
         panel, missing = load(root, label, meta=pins, end=end)
-        out[label], ledger[label] = study(panel, missing, end)
+        if missing:
+            out[label] = dict(status="incomplete", markets=len(panel), unavailable=missing, qualified=False)
+            ledger[label] = {}
+        else:
+            out[label], ledger[label] = study(panel, missing, end)
     return out, ledger
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("command", choices=("freeze", "collect-history", "history", "collect-forward", "score"))
+    cli.add_argument(
+        "command", choices=("freeze", "verify", "collect-history", "history", "collect-forward", "score")
+    )
     cli.add_argument("root", type=Path)
     cli.add_argument("--ledger", type=Path)
     args = cli.parse_args()
@@ -144,6 +167,11 @@ if __name__ == "__main__":
         with SEAL.open("x") as f:
             json.dump(sealed, f, indent=2, allow_nan=False)
             f.write("\n")
+    elif args.command == "verify":
+        original_record = original()
+        if digest(prepare_inputs(args.root)) != original_record["commitment"]:
+            raise ValueError("changed input")
+        print("Verified initial paper evidence. No outcome scored.")
     elif args.command == "collect-history":
         capture(args.root, windows=HISTORY)
     elif args.command == "collect-forward":

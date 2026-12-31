@@ -1,0 +1,756 @@
+{
+  "filters": {
+    "AAVEUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ADAUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ALGOUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "APTUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ARBUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ATOMUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "AVAXUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BCHUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BNBUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "BTCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000",
+          "minQty": "0.0001",
+          "stepSize": "0.0001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "120",
+          "minQty": "0.0001",
+          "stepSize": "0.0001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "50"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "DOGEUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "DOTUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ETCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "ETHUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "20"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "FILUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "HBARUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "INJUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "LINKUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "100000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "LTCUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000",
+          "minQty": "0.001",
+          "stepSize": "0.001"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "MANAUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "NEARUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "OPUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SANDUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SOLUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "6000",
+          "minQty": "0.01",
+          "stepSize": "0.01"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "SUIUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "TRXUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "UNIUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "VETUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "XLMUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "10000000",
+          "minQty": "1",
+          "stepSize": "1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    },
+    "XRPUSDT": {
+      "filters": [
+        {
+          "filterType": "LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MARKET_LOT_SIZE",
+          "maxQty": "1000000",
+          "minQty": "0.1",
+          "stepSize": "0.1"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        }
+      ],
+      "status": "TRADING"
+    }
+  },
+  "hashes": {
+    "earlier_2-AAVEUSDT.json.gz": "af3c60d1e2df8f4188907c6a4ebe9f70e6d99ac2badf3f5b313189030ba1ef63",
+    "earlier_2-ADAUSDT.json.gz": "3873bd5b747c6dcc4772aac741c3a2c938f0736d90b69f647c6cf44305716bcf",
+    "earlier_2-ALGOUSDT.json.gz": "cb6ee61491da1e83dba61db479b8a4f28d03bdcf057d29070e0f48aadd99d05c",
+    "earlier_2-APTUSDT.json.gz": "f5545069d5b6207bd4dc3b28e4c527a42e085263df479b87c1fc505b7332f4c2",
+    "earlier_2-ARBUSDT.json.gz": "fffa5129de3cea9635c482f49dfc8dd0c88758d74de3b344dd4b2a556ff6aeb9",
+    "earlier_2-ATOMUSDT.json.gz": "64d83f0bfc31a5f2b4a43de8be092e81d0f182cad7b6601e4ee31a23fa029dfb",
+    "earlier_2-AVAXUSDT.json.gz": "25c4428bb71bfe8cf4d45607b0e4a565b8f31b26f0dd9b90f53ca445ddf9c4b2",
+    "earlier_2-BCHUSDT.json.gz": "866dc8cd4f5b8c4be5d1dd985ff63db66614920ea10de0ddd1b88d968d629f7c",
+    "earlier_2-BNBUSDT.json.gz": "1403384b6470dc7674d371ea9ec566f07c25f07dc6fab7e78aa002fd82a56590",
+    "earlier_2-BTCUSDT.json.gz": "277d975ac8c79fb2151d20bebc4fd0b0b70e55d25ff2bed0bd0f0a24c01d0bda",
+    "earlier_2-DOGEUSDT.json.gz": "50d9442e74ef479e3a01de4c15b0527c4dca010a6c12235f2cd59957c9f3b261",
+    "earlier_2-DOTUSDT.json.gz": "8c5dff446362516a0f50c6af03e8b7f044c2d9a73e0285e132bf89a04356028c",
+    "earlier_2-ETCUSDT.json.gz": "927a72729e98eaddb95eb8f8fd4874a57ae6e5f897dd631e47580edaf0840596",
+    "earlier_2-ETHUSDT.json.gz": "1a6bb6b7647cbf04de4360dd57da887b6ab66c1ea4c10b205654cd41a20ee81f",
+    "earlier_2-FILUSDT.json.gz": "f91ebefd976e25a97219643eedbccb198357f8a99f5be9ce4299a24d29178aeb",
+    "earlier_2-HBARUSDT.json.gz": "6a6fc23d1c11c5b7eff7d015315742a0d55d2df58ecad310a3bad4efa8c91788",
+    "earlier_2-INJUSDT.json.gz": "cadbb30966ab4f644ca24930733b498a74522794d78fc0bde33ccaff7585e1af",
+    "earlier_2-LINKUSDT.json.gz": "c8fff743bc6cc357434e61b49d24bc3b06daa00caa2cd7e46b2746b24a54d5e2",
+    "earlier_2-LTCUSDT.json.gz": "16dfb7ed013d7e339b128550a4d63e90b4297891801a6a1ce2381216ffdea6a8",
+    "earlier_2-MANAUSDT.json.gz": "16e7584e70a8978291f079e18bc439683a77bd8e5105b4ae706679b223e7a36d",
+    "earlier_2-NEARUSDT.json.gz": "0bfc26ed6b30657b2f4910112850e03e09f81d2d828fe2a3f27f8a8c66e32542",
+    "earlier_2-OPUSDT.json.gz": "9c8804fc485f445674823161efc2879b19f8ce8546f14b8bbc917dbd9215c0d9",
+    "earlier_2-SANDUSDT.json.gz": "f378d4e3ea10b351cb0e496bdbd69adda9371621480646e75313cad21120eb47",
+    "earlier_2-SOLUSDT.json.gz": "d4563ad51d6f333310196b03a6a7c478b5d1c1b7c687dcb9f533f2a5307acb8d",
+    "earlier_2-SUIUSDT.json.gz": "d659dd9d443a96ae928b6c1a3c3e56157bd0d8bd32a95cba120664974995a7cd",
+    "earlier_2-TRXUSDT.json.gz": "01124191907ee19341e26df6240a3d849ae66d0670b47ee618f1b14a722d0944",
+    "earlier_2-UNIUSDT.json.gz": "aa069d51add9b08cfa15a3307f32bd59a3e21995f0d5e4db550179d0ccdf39e2",
+    "earlier_2-VETUSDT.json.gz": "cb6e252bde79a7a24e9ec76a277fca05debb392885012b73438b1041e549a4fb",
+    "earlier_2-XLMUSDT.json.gz": "cc2464f3a549c44a9af799203ad0fb8688083ed0aebfe69beab98493ef6e7010",
+    "earlier_2-XRPUSDT.json.gz": "82c679f4b54d196701b5e36694b8aa48c3f2bd98540a5a238ecdd1c1d6a9e8d9",
+    "earlier_3-AAVEUSDT.json.gz": "cca7f705ffd612e37eadeb2624a4460ceae61a4407023d7928658ad50572e70c",
+    "earlier_3-ADAUSDT.json.gz": "eeabc13cfb56a52d581b6397bd0f2706f1fa76d863958d51e92c45d7b3d76ab7",
+    "earlier_3-ALGOUSDT.json.gz": "6dbd8154d9d9a3767a89cd77bec6632e26f174f5aeaa3eb3f1f15e1650329e28",
+    "earlier_3-APTUSDT.json.gz": "bf48fb2dfeefba20c4f1bc4fc36a21ceeb406416c36b18dbdfb016ab75aed075",
+    "earlier_3-ARBUSDT.json.gz": "1e4678d0c25e5e41a7bdf3719bb67f9672daf9fbf1790642f0a2db6f1ec210f8",
+    "earlier_3-ATOMUSDT.json.gz": "2015032f38cf1dff0c3150202e256eaaa4ef3b46113e74d6716bbb2062078e16",
+    "earlier_3-AVAXUSDT.json.gz": "d17e0b395d04e434120de681291e99178146e77fd8d33c4e1b1c27bd97c3b4c7",
+    "earlier_3-BCHUSDT.json.gz": "cd0a6b7dd776ef5124ad2c9457137efec08ffe85e52308c63dc0c2b7da7f30c9",
+    "earlier_3-BNBUSDT.json.gz": "3a83f7a0d8813cb9466ca59041751e5d21612a44343511543e965bf36eed47d9",
+    "earlier_3-BTCUSDT.json.gz": "9dabfe98c2cdf1350ab65bb4fe97f6ebe1792ee562fbc4f8d00f5993295a6deb",
+    "earlier_3-DOGEUSDT.json.gz": "a00f89a78e6967f777311e773c65f7fd553665b332521ad3872d227c7d210f3c",
+    "earlier_3-DOTUSDT.json.gz": "dfbc7e63ce2291cd80a83e980108406173bf895ca03035a21da443d85f9c1064",
+    "earlier_3-ETCUSDT.json.gz": "9fa24e7949f73d27b1a0043ac5218664b64f9974db6cc0463632ab5bda4952f0",
+    "earlier_3-ETHUSDT.json.gz": "eb993f3e6e1b31e673487585fb02fb42503e6ad18796b7f426a2f3426d4d95ec",
+    "earlier_3-FILUSDT.json.gz": "53f3b044993e72538a166193604f14a7fe8e70ff30d0825aa62a0d6cc9b0f6a5",
+    "earlier_3-HBARUSDT.json.gz": "ace6fe6f52683368bf9a1726d2b09a91a64742e9c736c221ce1ca8ead9d1f8aa",
+    "earlier_3-INJUSDT.json.gz": "32e21bc25d7bd4708e16dd9aa6f9186ca9eb2d7cdddb3940381a774214b5be07",
+    "earlier_3-LINKUSDT.json.gz": "a09a99207d8a11e5eb5723e89f721d5e3758d5bbffb4c90f66ed5dfdeb152f66",
+    "earlier_3-LTCUSDT.json.gz": "f25a1d9a5e18f16fce476b979c21e752283a5328679d2f6c17b5ef4f1f6a2315",
+    "earlier_3-MANAUSDT.json.gz": "d06f7086517a485f751c84ad5d3e2c339f6ab0f655199a075c83993da42adecc",
+    "earlier_3-NEARUSDT.json.gz": "4d9d9d734b77b3586b6c50d1f97a44e34fb54eba9ad62c5de45cd4ea1cbdfdb0",
+    "earlier_3-OPUSDT.json.gz": "939fde59785a6025650675683d4cb2004fb566a07e7bf164a1dd0fd6380d55d8",
+    "earlier_3-SANDUSDT.json.gz": "90c42f26eb9883b09074189c5cf63ad2f1b7b454ef5261a052bcff8a5e13fe03",
+    "earlier_3-SOLUSDT.json.gz": "04c162abc4f631c6727783354553d82a9e09fa009732151c6644fb0b3b080882",
+    "earlier_3-SUIUSDT.json.gz": "157357d87040fcf0f11f87dbad8e9ffe26077a3c7a49023eff556db3fbecaf25",
+    "earlier_3-TRXUSDT.json.gz": "673e30a8c75cbb15e304287d4a294a65d3429df42d233131b8311115156a4a83",
+    "earlier_3-UNIUSDT.json.gz": "b35baef18d61614434d7d4998b915a8ca054b9afe9467a27fad4ffbaa41bd426",
+    "earlier_3-VETUSDT.json.gz": "a6d8d33cf75b5c8202358369236391f13b54859d1225e6b02f175d9529dd3e02",
+    "earlier_3-XLMUSDT.json.gz": "d13fce0ea9e545d9675c591207eca57a043a56cf5b48f7796998694de636588a",
+    "earlier_3-XRPUSDT.json.gz": "4db7016218db8b434c7e84f0cdbe8a868cc33db2379878d244b96e0181e50ab2",
+    "earlier_4-AAVEUSDT.json.gz": "d51522bdd98deec2e99a6ac3f4d74975bec74444ce6ef54ea94130b722d306d3",
+    "earlier_4-ADAUSDT.json.gz": "9a634295f0df0851c76ddb9d3eab822703bc30e682443a53ec47acc8388aad2d",
+    "earlier_4-ALGOUSDT.json.gz": "3fd813c9a2a59fda90fb7be7e477c57bbf24d399b0c897720bcf45d2ac2a8a61",
+    "earlier_4-APTUSDT.json.gz": "8dd5a22ab47a176b81f8ae02927f0ed4fe4098240a192714076001e9e55c5049",
+    "earlier_4-ARBUSDT.json.gz": "b91955955e606adc24aa47c87ff55a1fba3755b452cf88913555529964b43b60",
+    "earlier_4-ATOMUSDT.json.gz": "c8a654c39f1a27a4bfe874737ae8dab63cac167eaf0d2e6d9fbcc4e6e51026f2",
+    "earlier_4-AVAXUSDT.json.gz": "e9f57fb1e12de21a975539ae560a7155bde67175e432502f6ddbee1d714c2fd7",
+    "earlier_4-BCHUSDT.json.gz": "e83aa90edbd98bcbd454890550879f60d485fe7b138005720e320039dd9b2615",
+    "earlier_4-BNBUSDT.json.gz": "b1ae26afb2d86295ae7ed73f331afcf493b6aa9867d2466648f2b90ef4130746",
+    "earlier_4-BTCUSDT.json.gz": "2c888a5748a68fa91c76db75f07f015b76172a6d297a57300edc65cedeb49d80",
+    "earlier_4-DOGEUSDT.json.gz": "ff26e9a8d388556d42a960e13cbea0a7926413e9a729b65d063ccc7e2235dca8",
+    "earlier_4-DOTUSDT.json.gz": "310aaf589934b250593823c770f4d25b16a218ee092ff6230ee107345d6a18fa",
+    "earlier_4-ETCUSDT.json.gz": "fbe5f83cf7cb2c0e11e3b43b1a03404e310b9f1bfb0a4c65768f2d4ff4e70eea",
+    "earlier_4-ETHUSDT.json.gz": "fae1f54d4fb64e33ca769ea4baa26663dbc06eb8ec1df416e466af06d56afaaf",
+    "earlier_4-FILUSDT.json.gz": "b9d69aa7b6adce26f1e1a382800e78e911d021e28f58ef6befebd3e2e69f7f61",
+    "earlier_4-HBARUSDT.json.gz": "1d303cc4b0d966c7b244aace5df945632f9114ef9bf7d97ec323cdeae17473c7",
+    "earlier_4-INJUSDT.json.gz": "42777704a3995da90a555d41350fbcd232e67ae3301c1e33acf49c0e743a9364",
+    "earlier_4-LINKUSDT.json.gz": "31de1e91685fd72dad9fec7a10ec94952ae9dcca3abb5dbdad59162dd57f3506",
+    "earlier_4-LTCUSDT.json.gz": "c73690604fc5d8b1d38ca408c82ecf183c470654f711c5a7e706edd56930f719",
+    "earlier_4-MANAUSDT.json.gz": "89e0770ea7cc59102f698c46e66f47ad433b9cdaff093892c863a54d21892bfd",
+    "earlier_4-NEARUSDT.json.gz": "04a2f93a25129d67865cdb3ea280dc0fe6b9860b26b04be47da420051ed3266c",
+    "earlier_4-OPUSDT.json.gz": "df889539b3d81b0b7379b1d5988725ef1c7057ac77fd0ef31d89f664f31f505c",
+    "earlier_4-SANDUSDT.json.gz": "93b096c4cace7ab313e097e58a4715728ba1afe5f9e74dcc34e4d6caaecfd258",
+    "earlier_4-SOLUSDT.json.gz": "060387e67ce18ba46bcd4fa34da9c60913a859ba3e121e6a87ef3bcc47f6d2b3",
+    "earlier_4-SUIUSDT.json.gz": "1a9b3cebdebde141dde42580a64e05350eaca8776f4fd33c349cc1c1d658c78c",
+    "earlier_4-TRXUSDT.json.gz": "c3a491d57a9734cd5cc48385dca65c83c336ed652f17ce20b425d496c7619ad7",
+    "earlier_4-UNIUSDT.json.gz": "6d3d7809bf17666426bc7621fa6dab99688b96ca0d4ac3f32820f68d4e9a51d9",
+    "earlier_4-VETUSDT.json.gz": "12fde5070b495cce727d84bfc168c45aea29b3e54bd052272622b8ec1287e1c8",
+    "earlier_4-XLMUSDT.json.gz": "a0efecfb881f80772d37fcfc1475f71793ac1b5c284a8a89df26db01898485df",
+    "earlier_4-XRPUSDT.json.gz": "558da57403a4b3e9e667374beda089086a892a2d7a8e99e45bba404d8e1fa664",
+    "earlier_5-AAVEUSDT.json.gz": "e9ac683118b13355468277e97676132dcef420e6b790a24e14f2eb828c4eb488",
+    "earlier_5-ADAUSDT.json.gz": "f63027d0465135974a6894d110dad29c17a8f136e466a47b89f8768698f2fe9e",
+    "earlier_5-ALGOUSDT.json.gz": "34396db3082a14e87e9eff54e9067645b9f2b3acfcc69384cb42394f3d5e5bb5",
+    "earlier_5-APTUSDT.json.gz": "a14d96f84fb00943041ade48489592183f4c9f9cf0e1693842c5a94dfbdeea3c",
+    "earlier_5-ARBUSDT.json.gz": "65df519963d8ab750841f15b0fbda642a26ada3e8e1adfa958a5390e7c154dc3",
+    "earlier_5-ATOMUSDT.json.gz": "608ad3b9c0dc32058a79fa6106954f278fc8231f3a2ef2462f9f9725afd8326a",
+    "earlier_5-AVAXUSDT.json.gz": "f019f02bc31f086b95d3f150d8f0302009db348891715c1ad54d5737ad07d7fd",
+    "earlier_5-BCHUSDT.json.gz": "be28de2653275489613b3dc3254cc49e03ee519e5dcfad2135ccce2819fbf5ab",
+    "earlier_5-BNBUSDT.json.gz": "2a890932cb6661e8ff28b94a4f47f93c8c94768f013e250748b7c848db332ab2",
+    "earlier_5-BTCUSDT.json.gz": "9888e883f4297b7410063ff6e6d4e48fd0b017cb728244d0f3926b4e0786d0fb",
+    "earlier_5-DOGEUSDT.json.gz": "26f9a89388785c6cc05995375bff2bfeb8ca2b1e4331d21d683385c722c8d449",
+    "earlier_5-DOTUSDT.json.gz": "1ad801049fb96d09b251f1a6f16c4c3655b185cd119c0c15fdd93c34fb3ef8e9",
+    "earlier_5-ETCUSDT.json.gz": "e18f40da5b8c88e649cdaebc0063a8be72f49d721762c83aa55b7614142c7700",
+    "earlier_5-ETHUSDT.json.gz": "8529a0c968a085c47461a2748bfb57b9fd7145c8a06b0ad00cdace1914e01479",
+    "earlier_5-FILUSDT.json.gz": "cb7a3618fd5bbd87244280200803884ba5a8a0f26fe2116d4293ee2e64a7ff32",
+    "earlier_5-HBARUSDT.json.gz": "0fc09e04d243886a7fa6cedcec9c98332c87e846f32af243e90bccc2894e88f2",
+    "earlier_5-INJUSDT.json.gz": "2efded0a8843dc31ea0e494ecb43a92977acc2007a1b09b623127ddacac12e3a",
+    "earlier_5-LINKUSDT.json.gz": "d4478f64403fb04bd9fa2d11b7dc709135d9e110aaf33510ccbcf807a109cbe0",
+    "earlier_5-LTCUSDT.json.gz": "76e10eca9fedaab7531991f10b3aef5636adc5266a107bc2eab2d77f7a51e0db",
+    "earlier_5-MANAUSDT.json.gz": "91fb0ce27fac3c5b95c68f42182460dca133805399beb52ed2d0167f893a675e",
+    "earlier_5-NEARUSDT.json.gz": "7b7e9acd2fdc804bc6d446839109e4abccb9c887f05a2c095436256c139009ba",
+    "earlier_5-OPUSDT.json.gz": "40f55de4c9e20e63ba843468c17ee3ded5ac5db879bc48c89623b8641694774a",
+    "earlier_5-SANDUSDT.json.gz": "f01be90e2bf5435b030968950c14ab18fc264242db6d5955a3a8c5505eba7ed6",
+    "earlier_5-SOLUSDT.json.gz": "d45ac1a8527dc04669427d90d7ce387f48770f78efe4c979ecff66b1344bdf4d",
+    "earlier_5-SUIUSDT.json.gz": "a0614e386683c433ed09bae44d9af8698110247e7a5a0a118d85af66652cda89",
+    "earlier_5-TRXUSDT.json.gz": "8fc07e5b778c644a44043dbf9379486ab81405fa85ada19b8d284c564fbf47a1",
+    "earlier_5-UNIUSDT.json.gz": "99456fcda12dcea2d42ed038548071e858cf30e552bafba382567214d5562976",
+    "earlier_5-VETUSDT.json.gz": "7491e1e31930ff20ca6a1955bab89a3f263d56de5136d09ca1db96f767b0c6eb",
+    "earlier_5-XLMUSDT.json.gz": "f59376cab07f8296d22f82a33187b5229819aabb49d1a307d40fc9183a80a03c",
+    "earlier_5-XRPUSDT.json.gz": "7955b18f25ee1052934d5681f5da6f76b57d521bcb4d50c303de305e37a2caa5"
+  }
+}

@@ -2694,3 +2694,21 @@ def test_demo_fade_validation_distinguishes_freeze_from_scoring():
     ends=sorted(HISTORY.values())
     assert len(ends)==4 and all(b-a==WINDOW for a,b in zip(ends,ends[1:]))
     assert ends[-1]+2*WINDOW == ASOF
+
+
+def test_paper_seal_rejects_replacement_and_early_read(tmp_path, monkeypatch):
+    import demo_fade_validation as protocol
+    import json
+
+    base = protocol.original()
+    assert base["record"]["entries_authorized"] is False
+    monkeypatch.setattr(protocol.time, "time", lambda: (protocol.FINAL-1)/1000)
+    with pytest.raises(ValueError, match="window"):
+        protocol.score(tmp_path)
+    base["record"]["first"] = "CHANGED"
+    base["commitment"] = protocol.digest(base["record"])
+    fake = tmp_path / "changed.json"
+    fake.write_text(json.dumps(base))
+    monkeypatch.setattr(protocol, "SEAL", fake)
+    with pytest.raises(ValueError, match="published seal"):
+        protocol.original()
