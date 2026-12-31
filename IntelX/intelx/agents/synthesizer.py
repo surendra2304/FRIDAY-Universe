@@ -2,10 +2,13 @@
 
 import json
 import logging
+import math
 import re
+import unicodedata
+import urllib.parse
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +32,62 @@ from intelx.models.gateway import ModelGateway
 logger = logging.getLogger(__name__)
 
 
+
+def _safe_confidence(v) -> float:
+    if type(v) not in (int, float):
+        return 0.05
+    try:
+        fv = float(v)
+    except (ValueError, TypeError, OverflowError):
+        return 0.05
+    return max(0.05, min(0.95, fv)) if math.isfinite(fv) else 0.05
+
+def _normalize_claim_ids(value):
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple, set)):
+        return []
+    out = []
+    for x in value:
+        if isinstance(x, str) and x.strip() and x == x.strip() and x.isascii():
+            c = x
+            try:
+                c.encode("utf-8")
+            except UnicodeEncodeError:
+                continue
+            _low = c.lower().replace(" ", "").replace("_", "").replace("-", "")
+            if any(t in _low for t in ("apikey", "password", "secret", "token", "sk", "ghp", "bearer", "akia", "xoxb")):
+                continue
+            if c not in out:
+                out.append(c)
+    return out
+
+def _statement_safe(value) -> bool:
+    if type(value) is not str or not value.strip() or len(value) > 10000:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    if all(unicodedata.category(ch).startswith("M")
+           for ch in value.strip()):
+        return False
+    folded = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    compact = re.sub(r"[^a-z0-9]+", "", folded.lower())
+    if any(w in compact for w in ("apikey", "accesstoken", "password",
+                                  "privatekey", "secretkey", "clientsecret")):
+        return False
+    if re.search(r"(?:sk|ghp|gho|github_pat|xox[baprs]|akia)[-_]", folded.lower()):
+        return False
+    if re.search(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", folded):
+        return False
+    return True
+
 class DraftFinding(BaseModel):
     """Draft finding proposition backed by claim IDs."""
 
@@ -40,29 +99,38 @@ class DraftFinding(BaseModel):
     @classmethod
     def _validate_raw(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            if "statement" not in data or not data["statement"]:
-                data["statement"] = (
-                    data.get("conclusion")
-                    or data.get("finding")
-                    or data.get("text")
-                    or data.get("claim")
-                    or "Verified analytical finding."
-                )
-            if "claim_ids" not in data or not data["claim_ids"]:
+            statement = data.get("statement")
+            if not _statement_safe(statement):
+                fallback = next((data.get(k) for k in ("conclusion", "finding", "text", "claim")
+                                 if _statement_safe(data.get(k))), None)
+                data["statement"] = fallback.strip() if fallback else "Verified analytical finding."
+            else:
+                data["statement"] = statement.strip()
+            cids = data.get("claim_ids")
+            if cids is None or cids == []:
                 cids = data.get("claims") or data.get("citations") or data.get("claim_id") or []
-                if isinstance(cids, str):
-                    cids = [cids]
-                data["claim_ids"] = list(cids)
+            if isinstance(cids, str):
+                cids = [cids]
+            elif isinstance(cids, (list, tuple, set)):
+                cids = list(cids)
+            else:
+                cids = []
+            data["claim_ids"] = _normalize_claim_ids(cids)
             raw_conf = data.get("confidence")
-            if raw_conf is not None:
+            if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
+                data["confidence"] = 0.05
+            else:
                 try:
                     conf = float(raw_conf)
-                    data["confidence"] = max(0.05, min(0.95, conf))
-                except (ValueError, TypeError):
-                    data["confidence"] = 0.80
-            else:
-                data["confidence"] = 0.80
+                    data["confidence"] = max(0.05, min(0.95, conf)) if math.isfinite(conf) else 0.05
+                except (ValueError, TypeError, OverflowError):
+                    data["confidence"] = 0.05
         return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _before_validate(cls, data: Any) -> Any:
+        return cls._validate_raw(data) if isinstance(data, dict) else data
 
     @classmethod
     def model_validate(cls, obj: Any, *args: Any, **kwargs: Any) -> "DraftFinding":
@@ -107,13 +175,26 @@ class DraftReport(BaseModel):
 
 
 class SynthesisResult(BaseModel):
-    """Complete synthesized research outcome with rendered report and artifact records."""
+    """Complete synthesized research outcome with rendered report and artifact records.
+
+    UTP-036 receipt fields: ``synthesis_state`` is "synthesized",
+    "unsynthesized" (provider failed; findings are extractive excerpts,
+    not a verified answer), or "insufficient_evidence".
+    ``verified_claim_ids`` is what downstream may treat as newly verified
+    — always empty unless synthesis actually ran. ``raw_findings``
+    retains every draft/excerpt finding with its original source IDs,
+    and ``unverified_findings`` the partition excluded from ``findings``.
+    """
 
     executive_summary: str
     findings: list[DraftFinding] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
     report_markdown: str = ""
     overall_confidence_label: str = "Moderate"
+    synthesis_state: str = "synthesized"
+    verified_claim_ids: list[str] = Field(default_factory=list)
+    raw_findings: list[dict[str, Any]] = Field(default_factory=list)
+    unverified_findings: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class SynthesizerAgent(BaseAgent):
@@ -414,9 +495,11 @@ class SynthesizerAgent(BaseAgent):
                         or 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
                     conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         excerpt_findings.append(
@@ -460,9 +543,12 @@ class SynthesizerAgent(BaseAgent):
                         c.get("confidence", 0.85) if isinstance(c, dict) else 0.85
                     )
                     try:
-                        conf_val = float(cconf)
-                    except (ValueError, TypeError):
-                        conf_val = 0.85
+                        conf_val = float(cconf) if type(cconf) in (int, float) else 0.05
+                        if not math.isfinite(conf_val):
+                            conf_val = 0.05
+                    except (ValueError, TypeError, OverflowError):
+                        conf_val = 0.05
+                    conf_val = max(0.05, min(0.95, conf_val))
                     if ctext:
                         grounded_findings.append(
                             {
@@ -571,7 +657,7 @@ class SynthesizerAgent(BaseAgent):
                 if getattr(c, "status", None) == ClaimStatus.DISPUTED
             }
             for gf in grounded_findings:
-                gf_claim_ids = gf.get("claim_ids") or []
+                gf_claim_ids = _normalize_claim_ids(gf.get("claim_ids"))
                 gf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in gf_claim_ids
@@ -590,7 +676,7 @@ class SynthesizerAgent(BaseAgent):
                 session.add(finding_row)
 
             for uf in unverified_findings:
-                uf_claim_ids = uf.get("claim_ids") or []
+                uf_claim_ids = _normalize_claim_ids(uf.get("claim_ids"))
                 uf_contradictions = [
                     f"Contradicted claim {cid}: {disputed_map[cid]}"
                     for cid in uf_claim_ids
@@ -631,10 +717,62 @@ class SynthesizerAgent(BaseAgent):
                     )
                 await session.commit()
 
+        # UTP-036: downstream findings are the grounded partition only —
+        # an unsupported draft finding must not ride along as verified.
+        # On synthesis failure the excerpt findings are retained for the
+        # receipt, but the state is explicitly unsynthesized and no
+        # claim is newly verified downstream.
+        if synthesis_failed:
+            synthesis_state = "unsynthesized"
+        elif not claims:
+            synthesis_state = "insufficient_evidence"
+        else:
+            synthesis_state = "synthesized"
+        result_findings = [
+            DraftFinding(
+                statement=gf.get("statement") or gf.get("conclusion") or "",
+                confidence=_safe_confidence(gf.get("confidence", 0.8)),
+                confidence_label=gf.get("confidence_label") or "Moderate",
+                claim_ids=_normalize_claim_ids(gf.get("claim_ids")),
+            )
+            for gf in grounded_findings
+        ]
+        verified_claim_ids: list[str] = []
+        if synthesis_state == "synthesized":
+            for gf in grounded_findings:
+                for cid in _normalize_claim_ids(gf.get("claim_ids")):
+                    if cid in claims_by_id and cid not in verified_claim_ids:
+                        verified_claim_ids.append(cid)
+        raw_findings = []
+        for f in draft.key_findings:
+            source_ids = []
+            for cid in f.claim_ids:
+                claim = claims_by_id.get(cid)
+                sid = getattr(claim, "source_id", None) or (
+                    claim.get("source_id") if isinstance(claim, dict) else None
+                )
+                if sid and sid not in source_ids:
+                    source_ids.append(sid)
+            raw_findings.append(
+                {
+                    "statement": f.statement,
+                    "confidence": f.confidence,
+                    "claim_ids": list(f.claim_ids),
+                    "source_ids": source_ids,
+                }
+            )
+        normalized_unverified = [
+            {**uf, "statement": uf.get("statement") or uf.get("conclusion") or ""}
+            for uf in unverified_findings
+        ]
         return SynthesisResult(
-            executive_summary=draft.executive_answer,
-            findings=draft.key_findings,
+            executive_summary=clean_exec_answer,
+            findings=result_findings,
             gaps=draft.gaps,
             report_markdown=report_md,
             overall_confidence_label=overall_conf_label,
+            synthesis_state=synthesis_state,
+            verified_claim_ids=verified_claim_ids,
+            raw_findings=raw_findings,
+            unverified_findings=normalized_unverified,
         )
