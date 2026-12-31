@@ -141,3 +141,22 @@ def test_min_paths_override_returns_small_layouts_for_the_gate():
         "main.py",
     ]
     assert explicit_layout_from_goal(package_goal) == []
+
+
+def test_pydantic_floor_matches_between_pyproject_and_requirements():
+    """Dependabot bump regression: both declarations must move together."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject_pydantic = [item for item in project["dependencies"]
+                          if item.lower().startswith("pydantic>=")]
+    requirements = [
+        line.strip()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("pydantic>=")
+    ]
+
+    assert pyproject_pydantic == ["pydantic>=2.14.4"]
+    assert requirements == ["pydantic>=2.14.4,<3.0.0"]
