@@ -2097,37 +2097,77 @@ def test_turnover_reverses_provisional_exit_cost_and_splits_year_boundary_fundin
 
 
 def test_paper_funding_lagged_receipts_reject_gaps_and_after_cutoff():
-    from paper_funding import projection,history_window
-    day=20000*86400000
-    lo,hi=history_window(day)
-    payment=lambda t:dict(symbol="ADAUSDT",fundingTime=t+1,fundingRate=".0001",markPrice="1")
-    rows=[payment(i) for i in range(lo+4*3600000,hi+1,8*3600000)]
-    assert len(rows)==90
-    score=projection("ADAUSDT",day,rows)
-    assert score["eligible"] and score["funding_bps"]==pytest.approx(180)
-    assert score["week_bps"]==pytest.approx(21)
-    for invalid in [rows[:-1],rows+rows[-1:],rows[:-1]+[payment(day)],rows[::-1],
-                    [dict(rows[0],symbol="XRPUSDT")]+rows[1:]]:
+    from paper_funding import projection, history_window
+
+    day = 20000 * 86400000
+    lo, hi = history_window(day)
+    payment = lambda t: dict(symbol="ADAUSDT", fundingTime=t + 1, fundingRate=".0001", markPrice="1")
+    rows = [payment(i) for i in range(lo + 4 * 3600000, hi + 1, 8 * 3600000)]
+    assert len(rows) == 90
+    score = projection("ADAUSDT", day, rows)
+    assert score["eligible"] and score["funding_bps"] == pytest.approx(180)
+    assert score["week_bps"] == pytest.approx(21)
+    for invalid in [
+        rows[:-1],
+        rows + rows[-1:],
+        rows[:-1] + [payment(day)],
+        rows[::-1],
+        [dict(rows[0], symbol="XRPUSDT")] + rows[1:],
+    ]:
         with pytest.raises(ValueError):
-            projection("ADAUSDT",day,invalid)
-    rows[-1]=dict(rows[-1],fundingRate="-.002")
-    assert not projection("ADAUSDT",day,rows)["eligible"]
+            projection("ADAUSDT", day, invalid)
+    rows[-1] = dict(rows[-1], fundingRate="-.002")
+    assert not projection("ADAUSDT", day, rows)["eligible"]
 
 
 def test_paper_funding_depth_and_mark_keep_original_quantity_and_all_debits():
     from paper_funding import value
+
     def pair(t):
-        return {k:dict(started_ms=t,received_ms=t+300,server_ms=t,book=dict(T=t,lastUpdateId=12,
-            bids=[["99","1"],["98","20"]],asks=[["101","1"],["102","20"]])) for k in ("spot","futures")}
-    day=20000*86400000
-    t=day+20000
-    first=pair(t)
-    later=pair(t+7*86400000+1000)
-    rows=[dict(fundingTime=day+i*8*3600000+2,markPrice=100,fundingRate=-.001,symbol="ADAUSDT") for i in range(1,22)]
-    r=value("ADAUSDT",first,later,rows,.5)
-    assert r["gross"]==pytest.approx(-2)
-    assert r["funding"]==pytest.approx(-1.05)
-    assert r["stress_net"]==pytest.approx(-2-2.1-.15-.18)
-    for other,bad in [(later,rows[:-1]),(pair(t+1000),[]),(first,[])]:
+        return {
+            k: dict(
+                started_ms=t,
+                received_ms=t + 300,
+                server_ms=t,
+                book=dict(
+                    T=t, lastUpdateId=12, bids=[["99", "1"], ["98", "20"]], asks=[["101", "1"], ["102", "20"]]
+                ),
+            )
+            for k in ("spot", "futures")
+        }
+
+    day = 20000 * 86400000
+    t = day + 20000
+    first = pair(t)
+    later = pair(t + 7 * 86400000 + 1000)
+    rows = [
+        dict(fundingTime=day + i * 8 * 3600000 + 2, markPrice=100, fundingRate=-0.001, symbol="ADAUSDT")
+        for i in range(1, 22)
+    ]
+    r = value("ADAUSDT", first, later, rows, 0.5)
+    assert r["gross"] == pytest.approx(-2)
+    assert r["funding"] == pytest.approx(-1.05)
+    assert r["stress_net"] == pytest.approx(-2 - 2.1 - 0.15 - 0.18)
+    for other, bad in [(later, rows[:-1]), (pair(t + 1000), []), (first, [])]:
         with pytest.raises(ValueError):
-            value("ADAUSDT",first,other,bad,.5)
+            value("ADAUSDT", first, other, bad, 0.5)
+
+
+def test_paper_funding_pinned_quotes_and_no_early_or_substituted_followup(monkeypatch):
+    import json
+    from pathlib import Path
+    import paper_funding as w
+
+    raw = (Path(w.__file__).parent / "research/small_funding/dec30.json").read_bytes()
+    summary = w.assess(json.loads(raw))
+    assert summary["entries_authorized"] is False and summary["orders"] == 0
+    rows = summary["records"]
+    assert len(rows) == 18 and all("roundtrip" in r for r in rows.values())
+    assert sum(r["eligible"] for r in rows.values()) == 10 and sum(r["covered"] for r in rows.values()) == 9
+    assert not rows["NEARUSDT"]["covered"] and rows["NEARUSDT"]["eligible"]
+    monkeypatch.setattr(w, "capture", lambda s: pytest.fail("premature quote"))
+    monkeypatch.setattr(w.time, "time", lambda: 1798632600)
+    with pytest.raises(ValueError, match="changed source"):
+        w.follow(raw + b" ")
+    with pytest.raises(ValueError, match="not mature"):
+        w.follow(raw)
