@@ -2439,3 +2439,120 @@ def test_differential_controls_must_reverse_the_same_quantities():
     assert compare([original], [control]) == 3.
     with pytest.raises(ValueError):
         compare([original], [dict(control, qty=[2.1, -1.0])])
+
+
+def test_diversified_pair_cannot_reuse_a_reserved_asset():
+    import numpy as np
+    from funding_diversified import rank
+
+    p = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 4, axis=1)
+    f = np.zeros_like(p)
+    f[[156, 178]] = [0., .1, .5, .9]
+    assert rank(p, f, 186, set()) == (0, 3)
+    assert rank(p, f, 186, {0, 3}) == (1, 2)
+    assert rank(p, f, 186, {2, 3}) is None
+
+
+def test_diversification_rejects_holes_and_off_grid_settlements():
+    from funding_diversified import aligned_calendar
+    assert aligned_calendar([0, 14400001, 28800002], [0, 28800000])
+    assert not aligned_calendar([0, 14400001], [0, 28800000])
+    assert not aligned_calendar([0, 3600000, 28800000], [0, 28800000])
+    assert not aligned_calendar([0, 1, 28800000], [0, 28800000])
+
+
+def _matched_portfolio():
+    import numpy as np
+    from funding_diversified import portfolio, audit
+
+    grid = pd.date_range("2025-01-01", periods=60, freq="4h", tz="UTC")
+    p = np.full((len(grid), 6), 100.)
+    dataset = grid, list("ABCDEF"), [], (p, p.copy(), p.copy(), np.zeros_like(p))
+    orders = {i*6: ([i*2, i*2+1], np.array([.4, -.4])) for i in range(3)}
+    return portfolio, audit, dataset, orders
+
+
+def test_three_slots_pay_own_costs_and_exclude_entry_in_same_portfolio():
+    portfolio, audit, data, orders = _matched_portfolio()
+    charges = data[3][3]
+    charges[0, 0] = 50.
+    charges[30, 0] = 1.
+    charges[30, 5] = .5
+    args = data, orders, 3, True, False
+    r, rows = portfolio(*args)
+    assert r["cost"] == pytest.approx(.96)
+    assert r["funding"] == pytest.approx(-.6)
+    assert r["net"] == pytest.approx(-1.56)
+    assert r["count"] == 3 and r["halt"] is None
+    audit(*args, r, rows)
+    rows[1]["net"] += .01
+    with pytest.raises(ValueError):
+        audit(*args, r, rows)
+
+
+def test_combined_adverse_bound_halts_before_any_further_entry():
+    portfolio, audit, data, orders = _matched_portfolio()
+    data[3][2][7, 1] = 350.
+    data[3][2][7, 3] = 350.
+    args = data, orders, 3, True, False
+    r, rows = portfolio(*args)
+    assert r["count"] == 2 and r["halt"] == "daily"
+    assert all(x["end"] == 8 and x["reason"] == "halt" for x in rows)
+    audit(*args, r, rows)
+
+
+def test_overlap_in_reversed_control_and_reopening_too_early_are_rejected():
+    portfolio, audit, data, orders = _matched_portfolio()
+    orders[6] = orders[0]
+    with pytest.raises(ValueError):
+        portfolio(data, orders, 3, False, True)
+    data[3][2][1, 1] = 150.
+    args = data, orders, 3, False, False
+    r, rows = portfolio(*args)
+    assert rows[0]["reason"] == "guard"
+    with pytest.raises(ValueError, match="exposure"):
+        audit(*args, r, rows)
+
+
+def test_ichimoku_replay_keeps_stop_gaps_and_both_signs_of_funding():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d["funding_per_unit"] = 0.
+    d.loc[[0,1,2,3],"funding_per_unit"] = [15., .2, -.3, .1]
+    d.loc[3,["open","low"]] = 93.
+    row = bracket(list(d.itertuples()), 1., 5., True, Risk())
+    assert row["funding"] == pytest.approx(-.3)
+    assert row["gross"] == -7 and row["reason"] == "stop"
+    assert row["net"] == pytest.approx(-7 - .3 - .002*193)
+
+
+def test_ichimoku_replay_cannot_award_ambiguous_target_or_exit_bar_extreme():
+    from cloud_transfer import bracket
+    from funding_pressure import Risk
+    d = _hourly_path().iloc[:19].copy()
+    d["timestamp"] = pd.date_range("2024-01-01", periods=19, freq="4h", tz="UTC")
+    d.loc[18,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["reason"] == "cap"
+    d.loc[17,["low","high"]] = [85., 115.]
+    assert bracket(list(d.itertuples()), -1., 5., False, Risk())["gross"] == -5
+
+
+def test_registered_ichimoku_masks_do_not_depend_on_future_bars(monkeypatch):
+    import numpy as np
+    from cloud_transfer import cloud, signals
+
+    close = 100. + np.sin(np.arange(400) / 8)
+    d = pd.DataFrame(dict(high=close + 1, low=close - 1, close=close))
+    original = signals(d)
+    assert np.any(original[0][260:])
+    for item in original[:2]:
+        assert not np.any(item[:260])
+    d.iloc[320:] += 45
+    revised = signals(d)
+    for before, after in zip(original, revised, strict=True):
+        np.testing.assert_array_equal(before[:320], after[:320])
+    monkeypatch.setattr(cloud, "signal_masks", lambda df: (df.close > 0, df.close < 0))
+    with pytest.raises(ValueError, match="disagreement"):
+        signals(d)
