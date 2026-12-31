@@ -2459,3 +2459,56 @@ def test_diversification_rejects_holes_and_off_grid_settlements():
     assert not aligned_calendar([0, 14400001], [0, 28800000])
     assert not aligned_calendar([0, 3600000, 28800000], [0, 28800000])
     assert not aligned_calendar([0, 1, 28800000], [0, 28800000])
+
+
+def _matched_portfolio():
+    import numpy as np
+    from funding_diversified import portfolio, audit
+
+    grid = pd.date_range("2025-01-01", periods=60, freq="4h", tz="UTC")
+    p = np.full((len(grid), 6), 100.)
+    dataset = grid, list("ABCDEF"), [], (p, p.copy(), p.copy(), np.zeros_like(p))
+    orders = {i*6: ([i*2, i*2+1], np.array([.4, -.4])) for i in range(3)}
+    return portfolio, audit, dataset, orders
+
+
+def test_three_slots_pay_own_costs_and_exclude_entry_in_same_portfolio():
+    portfolio, audit, data, orders = _matched_portfolio()
+    charges = data[3][3]
+    charges[0, 0] = 50.
+    charges[30, 0] = 1.
+    charges[30, 5] = .5
+    args = data, orders, 3, True, False
+    r, rows = portfolio(*args)
+    assert r["cost"] == pytest.approx(.96)
+    assert r["funding"] == pytest.approx(-.6)
+    assert r["net"] == pytest.approx(-1.56)
+    assert r["count"] == 3 and r["halt"] is None
+    audit(*args, r, rows)
+    rows[1]["net"] += .01
+    with pytest.raises(ValueError):
+        audit(*args, r, rows)
+
+
+def test_combined_adverse_bound_halts_before_any_further_entry():
+    portfolio, audit, data, orders = _matched_portfolio()
+    data[3][2][7, 1] = 350.
+    data[3][2][7, 3] = 350.
+    args = data, orders, 3, True, False
+    r, rows = portfolio(*args)
+    assert r["count"] == 2 and r["halt"] == "daily"
+    assert all(x["end"] == 8 and x["reason"] == "halt" for x in rows)
+    audit(*args, r, rows)
+
+
+def test_overlap_in_reversed_control_and_reopening_too_early_are_rejected():
+    portfolio, audit, data, orders = _matched_portfolio()
+    orders[6] = orders[0]
+    with pytest.raises(ValueError):
+        portfolio(data, orders, 3, False, True)
+    data[3][2][1, 1] = 150.
+    args = data, orders, 3, False, False
+    r, rows = portfolio(*args)
+    assert rows[0]["reason"] == "guard"
+    with pytest.raises(ValueError, match="exposure"):
+        audit(*args, r, rows)
