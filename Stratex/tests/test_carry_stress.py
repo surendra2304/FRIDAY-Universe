@@ -2413,3 +2413,29 @@ def test_pair_differential_rejects_ties_and_unrelated_markets():
     assert not picks(prices, cash, 186)
     prices[:, 1] = 200 - prices[:, 0]
     assert picks(prices, cash, 186) == {"rank": (0, 2)}
+
+
+def test_differential_decision_requires_full_comparison_and_year_by_year_stress():
+    from copy import deepcopy
+    from funding_difference import qualifies
+
+    clean = {label: dict(halt=None, count=100, matched=100, pf=1.2, minus_two=1,
+                         paired_advantage=2, annual={"2025": 2, "2026": 3})
+             for label in ("base", "stress", "delay")}
+    assert qualifies(clean, 100)
+    for field, value in (("count", 99), ("matched", 98), ("halt", "daily_bound"),
+                         ("pf", 1.19), ("paired_advantage", 0), ("minus_two", 0),
+                         ("annual", {"2025": -1, "2026": 3})):
+        changed = deepcopy(clean)
+        changed["delay"][field] = value
+        assert not qualifies(changed, 100)
+
+
+def test_differential_controls_must_reverse_the_same_quantities():
+    from funding_difference import compare
+
+    original = dict(start="2025-01-02", markets=["A", "B"], qty=[1.0, -2.0], net=1.)
+    control = dict(start="2025-01-02", markets=["B", "A"], qty=[2.0, -1.0], net=-2.)
+    assert compare([original], [control]) == 3.
+    with pytest.raises(ValueError):
+        compare([original], [dict(control, qty=[2.1, -1.0])])
