@@ -505,7 +505,10 @@ class OrchestratorCore:
         }
         if tester_gate_ids:
             completeness = await self._module_completeness(task_id, task)
-            if completeness is not None and completeness.missing:
+            if completeness is not None and (
+                completeness.missing
+                or getattr(completeness, "manifest_overflow", False)
+            ):
                 dispatch_nodes = [
                     n for n in ready_nodes if n.id not in tester_gate_ids
                 ]
@@ -875,7 +878,10 @@ class OrchestratorCore:
             completeness = await self._module_completeness(
                 task_id, task, include_test_files=True
             )
-            if completeness is not None and completeness.missing:
+            if completeness is not None and (
+                completeness.missing
+                or getattr(completeness, "manifest_overflow", False)
+            ):
                 reason = completeness.failure_message()
                 if task.state == TaskState.FAILED:
                     logger.error(
@@ -889,6 +895,10 @@ class OrchestratorCore:
                             "reason": reason,
                             "module_completeness_gate": True,
                             "missing_modules": completeness.missing,
+                            "repair_rejections": completeness.repair_rejections,
+                            "declared_count": completeness.declared_count,
+                            "present_count": completeness.present_count,
+                            "manifest_overflow": completeness.manifest_overflow,
                             "task_state": task.state.value,
                         },
                     )
@@ -907,6 +917,10 @@ class OrchestratorCore:
                             "reason": reason,
                             "module_completeness_gate": True,
                             "missing_modules": completeness.missing,
+                            "repair_rejections": completeness.repair_rejections,
+                            "declared_count": completeness.declared_count,
+                            "present_count": completeness.present_count,
+                            "manifest_overflow": completeness.manifest_overflow,
                         },
                     )
                     production_monitor.record_task_event("failed")
