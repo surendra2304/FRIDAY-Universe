@@ -504,10 +504,11 @@ class TestAuthorizationScope:
 
     def test_tier_gate(self, catalog):
         scope = self._scope(allowed_tiers=["defensive"])
-        assert scope.check(catalog.get("phishing-simulation"), "10.10.5.7").allowed is False
-        decision = scope.check(catalog.get("ransomware-response"), "10.10.5.7")
+        when = datetime(2026, 6, 1, tzinfo=timezone.utc)
+        assert scope.check(catalog.get("phishing-simulation"), "10.10.5.7", when=when).allowed is False
+        decision = scope.check(catalog.get("ransomware-response"), "10.10.5.7", when=when)
         assert decision.allowed is True          # defensive skills pass the tier gate
-        assert "not approved" in scope.check(catalog.get("exploit-development"), "10.10.5.7").reason
+        assert "not approved" in scope.check(catalog.get("exploit-development"), "10.10.5.7", when=when).reason
 
     def test_requires_engagement(self, catalog):
         scope = AuthorizationScope()
@@ -530,7 +531,8 @@ class TestAuthorizationScope:
 
     def test_string_skill_reference(self):
         scope = self._scope()
-        decision = scope.check("some-offensive-skill", "10.10.5.7")
+        when = datetime(2026, 6, 1, tzinfo=timezone.utc)
+        decision = scope.check("some-offensive-skill", "10.10.5.7", when=when)
         assert decision.allowed is True
         assert decision.skill_id == "some-offensive-skill"
 
