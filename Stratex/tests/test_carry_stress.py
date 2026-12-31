@@ -2681,3 +2681,16 @@ def test_inverse_raw_uses_original_stop_as_target_even_on_gap():
     b = SimpleNamespace(open=93.,low=90.,high=102.,close=102.,funding=0.)
     r = step(pos,1,b,True)[2]
     assert r["reason"]=="target" and r["gross"]==pytest.approx(.47*5)
+
+
+def test_demo_fade_validation_distinguishes_freeze_from_scoring():
+    from demo_fade_validation import timing, FIRST, ASOF, FINAL, HISTORY, WINDOW
+
+    assert timing(ASOF+1, "freeze") is True
+    assert timing(FINAL, "score") is True
+    for t,phase in ((ASOF-1,"freeze"),(FIRST,"freeze"),(FINAL-1,"score"),(FINAL,"other")):
+        with pytest.raises(ValueError):
+            timing(t,phase)
+    ends=sorted(HISTORY.values())
+    assert len(ends)==4 and all(b-a==WINDOW for a,b in zip(ends,ends[1:]))
+    assert ends[-1]+2*WINDOW == ASOF
