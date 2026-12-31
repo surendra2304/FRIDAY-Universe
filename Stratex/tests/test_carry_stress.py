@@ -2337,3 +2337,37 @@ def test_rolling_payback_does_not_double_count_shock_or_ignore_exit_prices():
     assert gate(rows, 181, "month")
     rows[179].spot_close = rows[179].close = 200
     assert not gate(rows, 181, "month")
+
+
+def _hourly_path():
+    d = pd.DataFrame(dict(timestamp=pd.date_range("2024-01-01", periods=73, freq="h", tz="UTC")))
+    for k in ("open", "high", "low", "close"):
+        d[k] = 100.
+    d["funding_per_unit"] = 0.
+    d.loc[[0, 8, 16, 24, 32, 40], "funding_per_unit"] = [100., .1, -.2, .1, .1, .1]
+    return d
+
+
+def test_exit_after_payment_not_at_payment_and_no_entry_credit():
+    from ha_payment_exits import settle
+    from funding_pressure import Risk
+    d = _hourly_path()
+    for rule, hours, funding in (("clock", 25, 0), ("debits", 41, -.2), ("day", 24, 0)):
+        r = settle(list(d.itertuples()), 1., 5., rule, False, Risk())
+        assert r["hours"] == hours and r["funding"] == pytest.approx(funding)
+        assert r["net"] == pytest.approx(funding - .2)
+    d.loc[32, "funding_per_unit"] = 0.
+    assert settle(list(d.itertuples()), 1., 5., "debits", True, Risk())["hours"] == 72
+
+
+def test_hourly_bracket_gaps_and_ambiguous_price_paths():
+    from ha_payment_exits import settle
+    from funding_pressure import Risk
+    d = _hourly_path()
+    d.loc[1, ["high", "low"]] = [111., 89.]
+    for side in (1., -1.):
+        r = settle(list(d.itertuples()), side, 5., "clock", False, Risk())
+        assert r["gross"] == -5 and r["reason"] == "stop"
+    d.loc[1, "open"] = 89.
+    assert settle(list(d.itertuples()), 1., 5., "clock", False, Risk())["gross"] == -11
+    assert settle(list(d.itertuples()), -1., 5., "clock", False, Risk())["gross"] == 10
