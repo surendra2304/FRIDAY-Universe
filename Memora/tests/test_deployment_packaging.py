@@ -34,3 +34,18 @@ def test_docker_context_excludes_internal_reports_and_dev_files_but_keeps_readme
         "MEMORA_DIARY.md",
     } <= ignored
     assert "README.md" not in ignored  # pyproject.toml requires it during `pip install .`
+
+
+def test_redis_floor_matches_between_pyproject_and_requirements():
+    """Dependabot bump regression: both declarations must move together."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject_redis = [item for item in project["dependencies"]
+                       if item.lower().startswith("redis>=")]
+    requirements = [
+        line.strip()
+        for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("redis>=")
+    ]
+
+    assert pyproject_redis == ["redis>=8.2.1"]
+    assert requirements == pyproject_redis
