@@ -3185,3 +3185,9 @@ expansion,redesign/expansion.md#FU-X167,FU-X167,Compare three funding debits wit
 expansion,redesign/expansion.md#FU-X168,FU-X168,Freeze a demo funding projection and compare it with later receipts,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X169,FU-X169,Check payment-based exits on twelve separate historical markets,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X170,FU-X170,Test cross-market funding differences against opposite trades and cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X171,FU-X171,Test shared risk across diversified funding pairs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X172,FU-X172,Test both Ichimoku crossovers on two panels with identical control entries,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X173,FU-X173,Check whether historical reference signals match the public demo feed,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X174,FU-X174,Measure whether rejecting reference disagreement improves demo signals,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X175,FU-X175,Test two opposite-side crossover rules using matched reduced risk,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X176,FU-X176,Challenge crossover reversal on earlier dates and freeze a prospective paper test,new scoped integration task,claimed,,,verify independently

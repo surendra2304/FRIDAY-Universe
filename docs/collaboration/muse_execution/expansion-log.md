@@ -152,3 +152,9 @@
 - **[FU-X168](redesign/expansion.md#FU-X168)** · Freeze a demo funding projection and compare it with later receipts.
 - **[FU-X169](redesign/expansion.md#FU-X169)** · Check payment-based exits on twelve separate historical markets.
 - **[FU-X170](redesign/expansion.md#FU-X170)** · Test cross-market funding differences against opposite trades and cash.
+- **[FU-X171](redesign/expansion.md#FU-X171)** · Test shared risk across diversified funding pairs.
+- **[FU-X172](redesign/expansion.md#FU-X172)** · Test both Ichimoku crossovers on two panels with identical control entries.
+- **[FU-X173](redesign/expansion.md#FU-X173)** · Check whether historical reference signals match the public demo feed.
+- **[FU-X174](redesign/expansion.md#FU-X174)** · Measure whether rejecting reference disagreement improves demo signals.
+- **[FU-X175](redesign/expansion.md#FU-X175)** · Test two opposite-side crossover rules using matched reduced risk.
+- **[FU-X176](redesign/expansion.md#FU-X176)** · Challenge crossover reversal on earlier dates and freeze a prospective paper test.

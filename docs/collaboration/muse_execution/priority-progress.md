@@ -660,3 +660,27 @@ PR #5313. The filtered variant fell short on recent count, transfer and concentr
 The [FU-X163 research integration](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52924458736) and [FU-X167 accounting check](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52926372415) succeeded. Research integration through FU-X169 at 8448f70cb passed 1,083 local tests. Through FU-X170 at 15ce5026e it passed 1,087. [Current research CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980491036) and [updated accounting CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980467469) were requested separately. Prior CI results cannot verify these later heads.
 
 The latest read-only check matched demo fills and income exactly to wallet cash, including the previously incomplete funding batch. A protective exit matched its trigger. Every remaining exposure had a protective stop. Observed drawdown exceeded the limit. New entries remained paused and the measurement alerts remained active. Neither a successful accounting check nor simulated returns establish forward profitability. No trading actions or deployment.
+
+### FU-X171 — Test shared risk across diversified funding pairs
+PR #5314. Neither panel passed. The separate 24 markets lost under every tested cost and delay. Reproduced 3,873 scenario rows, including all controls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X172 — Test both Ichimoku crossovers on two panels with identical control entries
+PR #5315. The raw development run weakened with latency and failed on separate markets. Every direction failed at least one condition. An isolated replay reproduced 9,180 scenario rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X173 — Check whether historical reference signals match the public demo feed
+PR #5316. All five rules had disagreements. The stored entry-direction comparison and the 60 public source checks passed. Private per-episode amount attribution remains unverified because the later bridge request timed out. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X174 — Measure whether rejecting reference disagreement improves demo signals
+PR #5317. All 5,040 public funding observations included marks. All eight unhalted comparisons exactly partitioned their full ledger. No strategy cleared the filter. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X175 — Test two opposite-side crossover rules using matched reduced risk
+PR #5318. Both inversions failed. The wider stop had two positive historical windows but lost in every additional-market test. Matched-size controls and prior outputs reproduced. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X176 — Challenge crossover reversal on earlier dates and freeze a prospective paper test
+PR #5319. Both complete earlier periods failed stress. Separate queries confirmed all 120 missing settlements in the remaining periods. The 14:43 UTC initial paper evidence verified with no opening signal. No future outcome has been scored. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### December 31 public demo replication and transfer
+
+Both [FU-X168 accounting CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980467469) and [research CI through FU-X170](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980491036) passed. The [combined research head through FU-X172](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52982139267) passed with 1,095 checks locally. The later integration head e85cd30cc through FU-X176 passed 1,107 local checks. [Hosted run for that head](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52984319890) was dispatched separately.
+
+Isolated reproduction matched all four demo summaries from FU-X173 through FU-X176, the three corresponding ledgers and the initial paper evidence. The two complete older checks reject the apparent gain in more recent periods. The paper window has no initial signal and ends February 25, 2027 at 08:00 UTC. No paper or backtest observations are counted toward actual forward performance. An earlier read-only venue reconciliation succeeded. At the later attempt the bridge returned HTTP 503, so attribution of individual closed amounts to feed differences is still open. No trial was promoted. No order, risk reset, alert clearance, deployment or change to protective exits was made. Independent review remains outstanding.
