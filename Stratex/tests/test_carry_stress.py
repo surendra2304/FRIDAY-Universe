@@ -2537,3 +2537,22 @@ def test_ichimoku_replay_cannot_award_ambiguous_target_or_exit_bar_extreme():
     assert bracket(list(d.itertuples()), -1., 5., False, Risk())["reason"] == "cap"
     d.loc[17,["low","high"]] = [85., 115.]
     assert bracket(list(d.itertuples()), -1., 5., False, Risk())["gross"] == -5
+
+
+def test_registered_ichimoku_masks_do_not_depend_on_future_bars(monkeypatch):
+    import numpy as np
+    from cloud_transfer import cloud, signals
+
+    close = 100. + np.sin(np.arange(400) / 8)
+    d = pd.DataFrame(dict(high=close + 1, low=close - 1, close=close))
+    original = signals(d)
+    assert np.any(original[0][260:])
+    for item in original[:2]:
+        assert not np.any(item[:260])
+    d.iloc[320:] += 45
+    revised = signals(d)
+    for before, after in zip(original, revised, strict=True):
+        np.testing.assert_array_equal(before[:320], after[:320])
+    monkeypatch.setattr(cloud, "signal_masks", lambda df: (df.close > 0, df.close < 0))
+    with pytest.raises(ValueError, match="disagreement"):
+        signals(d)
