@@ -47,7 +47,7 @@ def limits():
     return out
 
 
-def amount(symbol, filters, pair):
+def amount(symbol, filters, pair, *, cap=1250):
     spot, perp = filters["spot"], filters["futures"]
     rule = rules(dict(status="TRADING", filters=[perp[k] for k in ("LOT_SIZE", "MARKET_LOT_SIZE", "MIN_NOTIONAL")]))
     lot = spot["LOT_SIZE"]
@@ -58,7 +58,9 @@ def amount(symbol, filters, pair):
         raise ValueError("incompatible increments")
     a = _book(pair["spot"], False)["asks"]
     b = _book(pair["futures"], True)["bids"]
-    budget = Decimal(1250)
+    if cap not in (75, 1250):
+        raise ValueError("unsupported simulation cap")
+    budget = Decimal(cap)
     q = budget / Decimal(str(max(a[0][0], b[0][0]))) // step * step
     while q > 0:
         av = _vwap(a, float(q))
