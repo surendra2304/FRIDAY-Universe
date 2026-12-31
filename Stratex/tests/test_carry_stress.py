@@ -2439,3 +2439,23 @@ def test_differential_controls_must_reverse_the_same_quantities():
     assert compare([original], [control]) == 3.
     with pytest.raises(ValueError):
         compare([original], [dict(control, qty=[2.1, -1.0])])
+
+
+def test_diversified_pair_cannot_reuse_a_reserved_asset():
+    import numpy as np
+    from funding_diversified import rank
+
+    p = np.repeat((100 + np.sin(np.arange(200) / 3))[:, None], 4, axis=1)
+    f = np.zeros_like(p)
+    f[[156, 178]] = [0., .1, .5, .9]
+    assert rank(p, f, 186, set()) == (0, 3)
+    assert rank(p, f, 186, {0, 3}) == (1, 2)
+    assert rank(p, f, 186, {2, 3}) is None
+
+
+def test_diversification_rejects_holes_and_off_grid_settlements():
+    from funding_diversified import aligned_calendar
+    assert aligned_calendar([0, 14400001, 28800002], [0, 28800000])
+    assert not aligned_calendar([0, 14400001], [0, 28800000])
+    assert not aligned_calendar([0, 3600000, 28800000], [0, 28800000])
+    assert not aligned_calendar([0, 1, 28800000], [0, 28800000])
