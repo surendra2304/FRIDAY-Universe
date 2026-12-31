@@ -1,0 +1,1333 @@
+{
+  "entries_authorized": false,
+  "observations": 10080,
+  "signals": {
+    "ha_trend_one_candle_4h": {
+      "active": 4848,
+      "same": 4210,
+      "demo_only": 456,
+      "reference_only": 179,
+      "opposite": 3
+    },
+    "ha_trend_two_candle_4h": {
+      "active": 2756,
+      "same": 2297,
+      "demo_only": 317,
+      "reference_only": 142,
+      "opposite": 0
+    },
+    "donchian_turtle_n20_b26_4h": {
+      "active": 1088,
+      "same": 841,
+      "demo_only": 118,
+      "reference_only": 129,
+      "opposite": 0
+    },
+    "ichimoku_trend_raw": {
+      "active": 752,
+      "same": 368,
+      "demo_only": 202,
+      "reference_only": 182,
+      "opposite": 0
+    },
+    "ichimoku_trend": {
+      "active": 368,
+      "same": 185,
+      "demo_only": 98,
+      "reference_only": 85,
+      "opposite": 0
+    }
+  },
+  "markets": {
+    "BTCUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 183,
+          "same": 150,
+          "demo_only": 28,
+          "reference_only": 5,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 116,
+          "same": 84,
+          "demo_only": 31,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 39,
+          "same": 27,
+          "demo_only": 9,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 21,
+          "same": 14,
+          "demo_only": 3,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 11,
+          "same": 4,
+          "demo_only": 2,
+          "reference_only": 5,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 58.36734693877466,
+      "median_close_bps": 2.462716700700751
+    },
+    "ETHUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 165,
+          "same": 147,
+          "demo_only": 17,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 99,
+          "same": 86,
+          "demo_only": 12,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 31,
+          "same": 24,
+          "demo_only": 4,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 24,
+          "same": 10,
+          "demo_only": 7,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 12,
+          "same": 3,
+          "demo_only": 5,
+          "reference_only": 4,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 37.68970148954609,
+      "median_close_bps": 1.746829238391534
+    },
+    "SOLUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 168,
+          "same": 140,
+          "demo_only": 19,
+          "reference_only": 9,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 100,
+          "same": 82,
+          "demo_only": 11,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 26,
+          "same": 15,
+          "demo_only": 2,
+          "reference_only": 9,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 33,
+          "same": 8,
+          "demo_only": 12,
+          "reference_only": 13,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 17,
+          "same": 4,
+          "demo_only": 6,
+          "reference_only": 7,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 58.643209382913675,
+      "median_close_bps": 1.7275648316572578
+    },
+    "BNBUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 161,
+          "same": 147,
+          "demo_only": 12,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 93,
+          "same": 80,
+          "demo_only": 12,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 30,
+          "same": 25,
+          "demo_only": 5,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 23,
+          "same": 15,
+          "demo_only": 4,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 10,
+          "same": 9,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 35.509917897451615,
+      "median_close_bps": 0.9103298564833162
+    },
+    "XRPUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 157,
+          "same": 147,
+          "demo_only": 10,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 93,
+          "same": 86,
+          "demo_only": 7,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 47,
+          "same": 46,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 18,
+          "same": 12,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 6,
+          "demo_only": 2,
+          "reference_only": 1,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 48.465266558965766,
+      "median_close_bps": 1.3116474517371746
+    },
+    "DOGEUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 151,
+          "same": 141,
+          "demo_only": 9,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 93,
+          "same": 85,
+          "demo_only": 6,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 41,
+          "same": 32,
+          "demo_only": 7,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 18,
+          "same": 18,
+          "demo_only": 0,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 9,
+          "demo_only": 0,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 30.99814011159441,
+      "median_close_bps": 1.7732075275689319
+    },
+    "ADAUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 157,
+          "same": 133,
+          "demo_only": 16,
+          "reference_only": 7,
+          "opposite": 1
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 83,
+          "same": 69,
+          "demo_only": 9,
+          "reference_only": 5,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 30,
+          "same": 23,
+          "demo_only": 3,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 23,
+          "same": 14,
+          "demo_only": 5,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 14,
+          "same": 10,
+          "demo_only": 2,
+          "reference_only": 2,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 50.17921146953208,
+      "median_close_bps": 5.421533407755086
+    },
+    "LTCUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 156,
+          "same": 140,
+          "demo_only": 12,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 84,
+          "same": 71,
+          "demo_only": 8,
+          "reference_only": 5,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 32,
+          "same": 24,
+          "demo_only": 4,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 23,
+          "same": 7,
+          "demo_only": 8,
+          "reference_only": 8,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 13,
+          "same": 3,
+          "demo_only": 5,
+          "reference_only": 5,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 42.49608588682619,
+      "median_close_bps": 2.1490431060311455
+    },
+    "LINKUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 160,
+          "same": 128,
+          "demo_only": 28,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 87,
+          "same": 66,
+          "demo_only": 20,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 33,
+          "same": 28,
+          "demo_only": 4,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 26,
+          "same": 16,
+          "demo_only": 5,
+          "reference_only": 5,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 13,
+          "same": 7,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 64.97341996455907,
+      "median_close_bps": 1.2858442306434847
+    },
+    "DOTUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 151,
+          "same": 135,
+          "demo_only": 9,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 84,
+          "same": 73,
+          "demo_only": 7,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 39,
+          "same": 32,
+          "demo_only": 7,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 18,
+          "same": 14,
+          "demo_only": 2,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 9,
+          "demo_only": 0,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 40.52489386337399,
+      "median_close_bps": 1.1962490837280626
+    },
+    "TRXUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 203,
+          "same": 120,
+          "demo_only": 39,
+          "reference_only": 42,
+          "opposite": 2
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 122,
+          "same": 65,
+          "demo_only": 21,
+          "reference_only": 36,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 53,
+          "same": 8,
+          "demo_only": 1,
+          "reference_only": 44,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 38,
+          "same": 2,
+          "demo_only": 22,
+          "reference_only": 14,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 19,
+          "same": 1,
+          "demo_only": 12,
+          "reference_only": 6,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 29.431113881097648,
+      "median_close_bps": 0.0
+    },
+    "AVAXUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 173,
+          "same": 135,
+          "demo_only": 24,
+          "reference_only": 14,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 95,
+          "same": 71,
+          "demo_only": 15,
+          "reference_only": 9,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 30,
+          "same": 13,
+          "demo_only": 1,
+          "reference_only": 16,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 38,
+          "same": 3,
+          "demo_only": 19,
+          "reference_only": 16,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 19,
+          "same": 2,
+          "demo_only": 10,
+          "reference_only": 7,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 35.778175313058156,
+      "median_close_bps": 1.653986151763931
+    },
+    "NEARUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 159,
+          "same": 142,
+          "demo_only": 13,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 87,
+          "same": 76,
+          "demo_only": 7,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 42,
+          "same": 27,
+          "demo_only": 5,
+          "reference_only": 10,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 30,
+          "same": 7,
+          "demo_only": 13,
+          "reference_only": 10,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 14,
+          "same": 7,
+          "demo_only": 4,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 55.42359461599422,
+      "median_close_bps": 2.933050067539522
+    },
+    "ATOMUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 165,
+          "same": 154,
+          "demo_only": 10,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 96,
+          "same": 88,
+          "demo_only": 8,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 33,
+          "same": 26,
+          "demo_only": 5,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 20,
+          "same": 16,
+          "demo_only": 2,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 7,
+          "demo_only": 0,
+          "reference_only": 2,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 20.12072434607548,
+      "median_close_bps": 0.0
+    },
+    "UNIUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 158,
+          "same": 138,
+          "demo_only": 12,
+          "reference_only": 8,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 95,
+          "same": 71,
+          "demo_only": 12,
+          "reference_only": 12,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 38,
+          "same": 31,
+          "demo_only": 1,
+          "reference_only": 6,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 30,
+          "same": 9,
+          "demo_only": 10,
+          "reference_only": 11,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 18,
+          "same": 4,
+          "demo_only": 7,
+          "reference_only": 7,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 46.74717569146836,
+      "median_close_bps": 1.5121576238252832
+    },
+    "ETCUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 166,
+          "same": 149,
+          "demo_only": 11,
+          "reference_only": 6,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 99,
+          "same": 84,
+          "demo_only": 11,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 31,
+          "same": 27,
+          "demo_only": 4,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 32,
+          "same": 14,
+          "demo_only": 8,
+          "reference_only": 10,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 15,
+          "same": 5,
+          "demo_only": 5,
+          "reference_only": 5,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 60.093896713615536,
+      "median_close_bps": 1.6843525576581975
+    },
+    "BCHUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 156,
+          "same": 140,
+          "demo_only": 15,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 85,
+          "same": 78,
+          "demo_only": 7,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 33,
+          "same": 26,
+          "demo_only": 7,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 26,
+          "same": 15,
+          "demo_only": 4,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 12,
+          "same": 7,
+          "demo_only": 2,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 63.54026090868214,
+      "median_close_bps": 1.6284905556984697
+    },
+    "FILUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 161,
+          "same": 138,
+          "demo_only": 12,
+          "reference_only": 11,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 85,
+          "same": 71,
+          "demo_only": 7,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 32,
+          "same": 23,
+          "demo_only": 2,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 33,
+          "same": 9,
+          "demo_only": 15,
+          "reference_only": 9,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 15,
+          "same": 4,
+          "demo_only": 7,
+          "reference_only": 4,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 23.297954957286482,
+      "median_close_bps": 1.9483713665296998
+    },
+    "APTUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 161,
+          "same": 145,
+          "demo_only": 13,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 90,
+          "same": 79,
+          "demo_only": 9,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 40,
+          "same": 36,
+          "demo_only": 3,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 15,
+          "same": 11,
+          "demo_only": 2,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 6,
+          "same": 5,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 27.372262773723843,
+      "median_close_bps": 2.5598875418769707
+    },
+    "ARBUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 177,
+          "same": 161,
+          "demo_only": 13,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 100,
+          "same": 89,
+          "demo_only": 8,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 42,
+          "same": 40,
+          "demo_only": 1,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 27,
+          "same": 20,
+          "demo_only": 6,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 10,
+          "same": 9,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 66.71608598962209,
+      "median_close_bps": 2.832874552405884
+    },
+    "OPUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 153,
+          "same": 141,
+          "demo_only": 8,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 84,
+          "same": 71,
+          "demo_only": 10,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 34,
+          "same": 29,
+          "demo_only": 1,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 25,
+          "same": 10,
+          "demo_only": 8,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 12,
+          "same": 6,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 46.037487668531,
+      "median_close_bps": 4.180311669794712
+    },
+    "INJUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 147,
+          "same": 127,
+          "demo_only": 16,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 80,
+          "same": 68,
+          "demo_only": 9,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 30,
+          "same": 26,
+          "demo_only": 4,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 32,
+          "same": 15,
+          "demo_only": 11,
+          "reference_only": 6,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 16,
+          "same": 7,
+          "demo_only": 6,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 56.204063986164954,
+      "median_close_bps": 1.675471418453034
+    },
+    "SUIUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 161,
+          "same": 140,
+          "demo_only": 16,
+          "reference_only": 5,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 88,
+          "same": 77,
+          "demo_only": 7,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 38,
+          "same": 34,
+          "demo_only": 3,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 20,
+          "same": 9,
+          "demo_only": 5,
+          "reference_only": 6,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 5,
+          "demo_only": 1,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 64.72111084961041,
+      "median_close_bps": 1.5547277210564703
+    },
+    "XLMUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 164,
+          "same": 133,
+          "demo_only": 22,
+          "reference_only": 9,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 87,
+          "same": 68,
+          "demo_only": 12,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 38,
+          "same": 32,
+          "demo_only": 4,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 26,
+          "same": 17,
+          "demo_only": 5,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 13,
+          "same": 9,
+          "demo_only": 3,
+          "reference_only": 1,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 32.479249368458916,
+      "median_close_bps": 0.7953753291001231
+    },
+    "HBARUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 163,
+          "same": 140,
+          "demo_only": 16,
+          "reference_only": 7,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 92,
+          "same": 75,
+          "demo_only": 14,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 39,
+          "same": 33,
+          "demo_only": 6,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 19,
+          "same": 16,
+          "demo_only": 1,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 10,
+          "same": 9,
+          "demo_only": 0,
+          "reference_only": 1,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 47.999999999999154,
+      "median_close_bps": 0.0
+    },
+    "ALGOUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 158,
+          "same": 144,
+          "demo_only": 10,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 84,
+          "same": 74,
+          "demo_only": 6,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 35,
+          "same": 30,
+          "demo_only": 5,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 22,
+          "same": 16,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 9,
+          "same": 7,
+          "demo_only": 1,
+          "reference_only": 1,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 34.007179293407134,
+      "median_close_bps": 1.03722251272087
+    },
+    "VETUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 162,
+          "same": 153,
+          "demo_only": 6,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 101,
+          "same": 95,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 45,
+          "same": 42,
+          "demo_only": 3,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 16,
+          "same": 15,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 8,
+          "same": 7,
+          "demo_only": 1,
+          "reference_only": 0,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 24.575056317837074,
+      "median_close_bps": 0.0
+    },
+    "SANDUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 154,
+          "same": 138,
+          "demo_only": 15,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 88,
+          "same": 74,
+          "demo_only": 12,
+          "reference_only": 2,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 37,
+          "same": 30,
+          "demo_only": 6,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 24,
+          "same": 13,
+          "demo_only": 5,
+          "reference_only": 6,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 13,
+          "same": 7,
+          "demo_only": 3,
+          "reference_only": 3,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 68.62475981334049,
+      "median_close_bps": 0.0
+    },
+    "MANAUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 142,
+          "same": 129,
+          "demo_only": 12,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 75,
+          "same": 66,
+          "demo_only": 8,
+          "reference_only": 1,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 33,
+          "same": 30,
+          "demo_only": 3,
+          "reference_only": 0,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 21,
+          "same": 13,
+          "demo_only": 4,
+          "reference_only": 4,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 10,
+          "same": 8,
+          "demo_only": 1,
+          "reference_only": 1,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 41.90780283376494,
+      "median_close_bps": 0.0
+    },
+    "AAVEUSDT": {
+      "comparisons": {
+        "ha_trend_one_candle_4h": {
+          "active": 156,
+          "same": 135,
+          "demo_only": 13,
+          "reference_only": 8,
+          "opposite": 0
+        },
+        "ha_trend_two_candle_4h": {
+          "active": 91,
+          "same": 75,
+          "demo_only": 8,
+          "reference_only": 8,
+          "opposite": 0
+        },
+        "donchian_turtle_n20_b26_4h": {
+          "active": 37,
+          "same": 22,
+          "demo_only": 7,
+          "reference_only": 8,
+          "opposite": 0
+        },
+        "ichimoku_trend_raw": {
+          "active": 31,
+          "same": 10,
+          "demo_only": 9,
+          "reference_only": 12,
+          "opposite": 0
+        },
+        "ichimoku_trend": {
+          "active": 14,
+          "same": 5,
+          "demo_only": 4,
+          "reference_only": 5,
+          "opposite": 0
+        }
+      },
+      "zero_demo": 0,
+      "zero_reference": 0,
+      "max_close_bps": 26.57689581856859,
+      "median_close_bps": 1.0706687208827947
+    }
+  }
+}
