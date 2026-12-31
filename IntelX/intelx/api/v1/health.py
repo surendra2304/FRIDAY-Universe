@@ -473,12 +473,18 @@ async def health() -> JSONResponse:
             _bounded_db_probe(), _probe_storage(settings)
         )
     else:
+        # Cache keys must not use id(settings): a freed Settings object can
+        # have its id reused by a later, different Settings instance, which
+        # would serve a stale cached ok verdict for changed config/data.
+        # Key on stable config values instead.
         provider_key = (
-            "provider", id(settings), id(_probe_model_provider),
+            "provider", id(_probe_model_provider),
             getattr(settings, "LLM_PROVIDER", None), getattr(settings, "INFERENCE_URL", None),
+            getattr(settings, "DATA_DIR", None), getattr(settings, "DB_URL", None),
         )
         research_key = (
-            "research", id(settings), id(_probe_research), id(get_sessionmaker),
+            "research", id(_probe_research), id(get_sessionmaker),
+            getattr(settings, "DATA_DIR", None), getattr(settings, "DB_URL", None),
         )
 
         async def _get_provider() -> dict[str, str]:
