@@ -3197,3 +3197,6 @@ expansion,redesign/expansion.md#FU-X179,FU-X179,Test spike rejection and downsid
 expansion,redesign/expansion.md#FU-X180,FU-X180,Reconcile funding and spread changes in the two paired observations,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X181,FU-X181,Check demo mark extremes during an account access gap,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X182,FU-X182,Test weekly BTC hedges against five laggards and matched controls,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X183,FU-X183,Measure weekly forecasts trained exclusively on mature observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X184,FU-X184,Test whether reducing larger legs can recover imbalanced baskets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X185,FU-X185,Collect six bounded demo checkpoints and one matured directional result,new scoped integration task,claimed,,,verify independently

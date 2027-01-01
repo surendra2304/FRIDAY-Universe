@@ -164,3 +164,6 @@
 - **[FU-X180](redesign/expansion.md#FU-X180)** · Reconcile funding and spread changes in the two paired observations.
 - **[FU-X181](redesign/expansion.md#FU-X181)** · Check demo mark extremes during an account access gap.
 - **[FU-X182](redesign/expansion.md#FU-X182)** · Test weekly BTC hedges against five laggards and matched controls.
+- **[FU-X183](redesign/expansion.md#FU-X183)** · Measure weekly forecasts trained exclusively on mature observations.
+- **[FU-X184](redesign/expansion.md#FU-X184)** · Test whether reducing larger legs can recover imbalanced baskets.
+- **[FU-X185](redesign/expansion.md#FU-X185)** · Collect six bounded demo checkpoints and one matured directional result.

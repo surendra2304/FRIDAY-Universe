@@ -710,3 +710,22 @@ The [combined Stratex job](https://github.com/surendra2304/FRIDAY-Universe/actio
 A clean offline replay reproduced all three simulation summaries and all 12,704 overlapping ledger entries byte for byte. That includes alternative costs, opposite directions, control baskets and repeated dates. It gives no additional independent sample. All three strategy candidates failed. The 24-hour directional window is pending until January 2 at 08:16 UTC. Crossover monitoring has no final score before February 25 at 08:00 UTC.
 
 The private account bridge timed out at initialization on January 1. Funding and risk checks against historical public marks cannot establish current inventory, wallet, protective coverage or fills. An actual settlement reconciliation and the four feed differences still require a new read-only venue check. No entry authorization, order, alert change, deployment or production verification occurred.
+
+### FU-X183 — Measure weekly forecasts trained exclusively on mature observations
+PR #5329. All 122 historical fits matched an augmented least squares calculation. Both market panels failed. The second group lost after costs even in the base case, and both higher-cost runs reached the drawdown limit. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X184 — Test whether reducing larger legs can recover imbalanced baskets
+PR #5330. Recovered 51 of 52 skipped development weeks without increasing quantities. The positive base case became negative after removing two winners and under cost stress. Both stressed transfers hit a drawdown halt. Rejected. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X185 — Collect six bounded demo checkpoints and one matured directional result
+PR #5331. Verified both public time endpoints, no-overwrite behavior, restart and late-start logic, and the offline initial evidence. The isolated observer reported a wait for 12:02 UTC. No later checkpoint or outcome has been verified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### January 1 · Weekly model and lot-size follow-up
+
+The original weekly model and its sizing sensitivity are both rejected. Excess-side reduction increased the number of eligible development weeks from 69 to 120. The base simulation returned 4.00 USDT and profit factor 1.01. Removing the two largest gains left −48.30. The stressed development case lost 70.81. The stressed second panel lost 179.29 and crossed the drawdown limit. Retain those rejections.
+
+Replaying in an isolated directory matched every historical summary and the 16,039 simulated ledger entries across the Jan 1 studies, including repeated cases and controls. A second public data pull matched all 32,580 demo mark candles and 90 funding records byte for byte for the market cohort. Neither comparison provides private venue evidence. At the morning checkpoint the private bridge had timed out.
+
+The one-time public-only collector logged a wait for January 1 at 12:02 UTC. The noon and 16:00 UTC checkpoints were collected and subsequently replayed offline. The runtime restarted before the 20:00 checkpoint. The resumed process verified both prior records and logged its next deadline at 20:02. Check the actual output files before counting any observations. Continue to require manual independent review and a fresh account reconciliation. No trading, reset, release or production verification.
+
+[Stratex integration tests](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53114897085/job/164476940413) passed at 673377199, including all the changes through FU-X185. The corresponding local suite passed 1,136 tests. The separate FRIDAY job failed the previously reported fixed-year assertion. The combined workflow is red.
