@@ -1,0 +1,13 @@
+{
+  "longs": 10,
+  "shorts": 2,
+  "assignments": 66,
+  "mean_pct": -2.1641143946984736,
+  "matched_mean_pct": -2.3638806860901043,
+  "excess_pct": 0.1997662913916307,
+  "at_least_as_good": 14,
+  "worst_mean_pct": -2.677434948140944,
+  "worst_excess_long_pct": 0.5710271104749267,
+  "robust_excess": true,
+  "orders": 0
+}

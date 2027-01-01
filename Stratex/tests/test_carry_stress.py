@@ -2712,3 +2712,142 @@ def test_paper_seal_rejects_replacement_and_early_read(tmp_path, monkeypatch):
     monkeypatch.setattr(protocol, "SEAL", fake)
     with pytest.raises(ValueError, match="published seal"):
         protocol.original()
+
+
+def test_year_boundary_controls_keep_the_losing_paper_day_and_next_pin(tmp_path, monkeypatch):
+    import json
+    from prospective_control import run, source
+    from matched_control import replay
+
+    monkeypatch.setattr("prospective_control._now", lambda: pd.Timestamp("2027-01-01T09:00:00Z"))
+    control = source("dec31")[0].with_name("control.json")
+    result = run(replay=control, window="dec31")
+    assert result["orders"] == 0 and result["above_all_controls"] is False
+    assert result["means"]["long_only"] < result["means"]["countertrend"] < 0 < result["means"]["momentum"]
+    matched = replay(control, window="dec31")
+    assert matched == json.loads(control.with_name("matched.json").read_text())
+    assert (matched["assignments"], matched["at_least_as_good"]) == (66, 14)
+    assert run(window="jan01")["ready_at"] == "2027-01-02T08:16:00+00:00"
+    with pytest.raises(ValueError, match="pending"):
+        run(output=tmp_path / "too_early", window="jan01")
+    assert not (tmp_path / "too_early").exists()
+    monkeypatch.setattr("prospective_control._now", lambda: pd.Timestamp("2027-01-03T01:00:00Z"))
+    with pytest.raises(ValueError):
+        run(replay=control, window="jan01")
+
+
+def test_closed_crossover_prefix_matches_full_immutable_scheduler():
+    from types import SimpleNamespace
+    from decimal import Decimal
+    from demo_agreement import schedule
+    from demo_cross_fade import KEY, resize
+    from demo_fade_checkpoint import decisions
+
+    spec = {k: Decimal(v) for k, v in (("step", ".01"), ("low", ".01"), ("high", "10"), ("floor", "5"))}
+    panel = {}
+    for j, s in enumerate(("A", "B", "C")):
+        bars = [SimpleNamespace(open=25 + i / 100, close=25.0, atr=1.0 + j / 4) for i in range(336)]
+        mask = [(-1 if i % 2 else 1) if (i + j) % 4 == 0 else 0 for i in range(336)]
+        panel[s] = dict(spec=spec, bars=bars, demo={KEY: mask}, reference={KEY: [0] * 336})
+    for lag in [0, 1]:
+        full = schedule(panel, KEY, lag)
+        for n in (1, 2, 3, 4, 10, 99, 314, 333, 336):
+            prefix = {s: dict(spec=spec, bars=p["bars"][:n], demo={KEY: p["demo"][KEY][:n]})
+                      for s, p in panel.items()}
+            result = decisions(prefix, lag)
+            expected = {t: resize(info, spec) for t, info in full.items() if t < n}
+            assert {r["bar"]: r["arms"] for r in result if r["state"] == "priced"} == expected
+            for r in result:
+                if r["bar"] >= n:
+                    assert r["state"] == "awaiting_open" and "arms" not in r
+                    assert r["bar"] < n + 2 + lag
+            assert all(x["bar"] <= 317 for x in result)
+
+
+def test_crossover_checkpoint_rejects_missing_or_revised_prefix_and_premature_receipts():
+    from demo_fade_checkpoint import extend, check_times
+    from demo_fade_validation import ASOF, FOUR, FINAL
+
+    assert extend({"A": [[1]]}, {"A": [[1], [2]]}) is None
+    for changed in ({"A": [[0], [2]]}, {"B": [[1], [2]]}, {"A": []}, {"A": [[1]]}):
+        with pytest.raises(ValueError):
+            extend({"A": [[1]]}, changed)
+    cut = ASOF + 5 * FOUR
+    assert check_times(cut + 1, cut + 2, cut + 3) == cut
+    for times in [(cut + 1, cut, cut + 2), (cut, cut + 2, cut + 1), (cut - 1, cut, cut),
+                  (FINAL, FINAL, FINAL), (ASOF, ASOF, ASOF)]:
+        with pytest.raises(ValueError):
+            check_times(*times)
+
+
+def test_pair_features_exclude_the_whole_decision_bar_and_match_regression():
+    import numpy as np
+    from pair_stress import features, choose
+
+    rng = np.random.default_rng(787)
+    r = rng.normal(0, .01, size=(180, 1)) + rng.normal(0, .002, size=(180, 4))
+    px = np.vstack([np.ones(4), np.exp(r.cumsum(axis=0)), np.ones((2, 4))])
+    hi = np.maximum(px, np.roll(px, -1, axis=0))
+    hi[179, 2] *= 1.3
+    a = features(px, hi, 181)
+    assert a["rejection"][2] < -10
+    assert choose(["D", "B", "C", "A"], a, "rejection", set()) == [3, 2]
+    assert choose(["D", "B", "C", "A"], a, "rejection", {2}) is None
+    med = np.median(r, axis=1)
+    X = np.column_stack([np.ones(len(r)), med])
+    residual = r - X @ np.linalg.lstsq(X, r, rcond=None)[0]
+    idx = med.argsort()
+    assert np.allclose(a["resilience"], residual[idx[:18]].mean(0) - residual[idx[-18:]].mean(0))
+    px[181:] = 1000
+    hi[180:] = 9000
+    b = features(px, hi, 181)
+    for k in a:
+        assert np.array_equal(a[k], b[k])
+    with pytest.raises(ValueError):
+        features(px, hi, 180)
+
+
+def test_pair_stress_vetoes_a_single_bad_panel_year_or_concentration():
+    from pair_stress import qualifies
+    from copy import deepcopy
+
+    candidate = dict(count=100, net=12, halt=None, pf=1.2, minus_two=1, without_worst_case=1,
+                     annual={"2024": 3, "2025": 5, "2026": 4}, dd=4.99, daily=2.99)
+    panel = {k: dict(test=candidate, reverse=dict(candidate, net=8)) for k in ["base", "stress", "delay"]}
+    assert qualifies(panel)
+    for bad in [dict(net=8), dict(pf=1.19), dict(daily=3), dict(dd=5), dict(halt="daily"), dict(count=99),
+                dict(without_worst_case=0), dict(minus_two=0), dict(annual={"2024": 0, "2025": 3, "2026": 9})]:
+        other = deepcopy(panel)
+        other["delay"]["test"] = dict(candidate, **bad)
+        assert not qualifies(other)
+    assert not qualifies({"base": panel["base"]})
+
+
+def test_extended_carry_requires_intact_receipts_and_strictly_later_marks():
+    from carry_progress import extension
+
+    old = [{"symbol": "B", "fundingTime": 123, "fundingRate": "0.1", "markPrice": "25.0"}]
+    extension(old, old + [dict(old[0], fundingTime=456)], 1, 2)
+    for changed in [[], [dict(old[0], markPrice="26")], [dict(old[0], fundingRate="-0.1")]]:
+        with pytest.raises(ValueError, match="revised"):
+            extension(old, changed, 1, 2)
+    with pytest.raises(ValueError, match="time"):
+        extension(old, old, 1, 1)
+
+
+def test_archived_paired_books_reconcile_all_cash_and_keep_marks_separate():
+    import json
+    from carry_progress import snapshot, ROOT
+
+    doc = snapshot()
+    assert doc == json.loads((ROOT / "jan01_forward" / "carry.json").read_text())
+    assert doc["status"] == "OBSERVATION_ONLY"
+    for venue, count, payments in (("reference", 6, 31), ("demo", 2, 13)):
+        rows = doc[venue]
+        assert len(rows) == count
+        for row in rows.values():
+            assert row["receipts"] == payments
+            assert row["net"] == pytest.approx(row["funding"] + row["gross"] - row["fees"])
+            assert row["stress_net"] < row["net"] < 0
+            assert row["funding_since_prior"] + row["basis_since_prior"] - row["fee_change"] == pytest.approx(
+                row["net"] - row["prior_net"])

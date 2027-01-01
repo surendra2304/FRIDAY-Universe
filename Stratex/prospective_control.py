@@ -19,6 +19,7 @@ WINDOWS = {
     "dec29": PIN,
     "dec30": "98ab4324f05d7d9c600a27b8601245e7b8edf3502606f686010179b1769fc27c",
     "dec31": "c26f4ebf8aabf3e064e6bb36836729ab5421d0d114d6a5583f656cbeab2a0fdc",
+    "jan01": "8e5371f51a5384a9d7a96bfd42491c6a5ad4ce414c40ddc0ea04c7be15db482d",
 }
 
 

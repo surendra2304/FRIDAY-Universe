@@ -39,3 +39,31 @@ python demo_fade_validation.py score paper176 --ledger paper-trades.json > paper
 ```
 
 This is a read-only scoring tool. It has no scheduled process and does not submit orders. No result is available yet. A paper observation, even when complete, does not qualify as actual forward demo trades.
+
+## FU-X178 · January 1 checkpoint
+
+At 08:15 UTC the demo market API reproduced the original 17,970 sealed candles
+and lot filters across 30 markets. The five additional complete four-hour
+candles per market run through 08:00 UTC exclusive. The two paper timelines
+both had observed entry opens for TRX and AAVE. MANA and APT had provisional
+selections. Their entry prices remain unset until the relevant bar has closed.
+Future reservations and lot checks can still disqualify a provisional selection.
+The normal and delayed timelines are alternatives. Do not pool them or count
+the three matched arms as separate signals. No profit was calculated.
+
+Reproduce using the original FU-X173 and FU-X176 public archives.
+
+    python demo_fade_checkpoint.py archive173 research/jan01_forward/fade.json
+    PYTHONPATH=. python research/checkpoints/compare.py archive176
+
+The first checkpoint digest is
+`a39c23ec97b6f9aa7f38c32845923bfedf7c8607f184ccd262ae80b5ba8ae276`.
+The second command compares eight prefix lengths at both execution delays
+for each complete historical period. All 32 matched the full scheduler.
+
+For each later observation, pass all prior files in chronological order
+followed by `--append NEW_FILE`. The capture checks the full original seal
+and every archived candle before extending the chain. Replaying checks
+for premature prices, revised candles, broken links and altered decisions.
+Compare the first file with this published digest. Each checkpoint adds
+evidence during the trial and leaves the February scoring gate intact.
