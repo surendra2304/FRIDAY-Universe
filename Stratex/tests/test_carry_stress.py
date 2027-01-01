@@ -3374,3 +3374,27 @@ def test_discount_witness_ignores_embargo_and_unavailable_execution_prices():
     assert excluded(frame, 182, 1, 7)
     assert not excluded(frame, 182, 0, 7)
     assert not excluded(frame, 183, 0, 1)
+
+
+def test_holdout_calendar_marks_the_first_divergence_and_rejects_foreign_symbols():
+    from holdout_source import mismatch, BEGIN, BAR, END
+    import pytest
+
+    events = [dict(symbol="TEST", fundingTime=t+999, fundingRate="0")for t in range(BEGIN,END,2*BAR)]
+    assert not mismatch("TEST",events)
+    assert mismatch("TEST",events[:-1])["observed"] is None
+    assert mismatch("TEST",events[:3]+events[2:])["index"] == 3
+    events[20]["fundingTime"]+=1
+    assert mismatch("TEST",events)["index"]==20
+    events[30]["symbol"]="OTHER"
+    with pytest.raises(ValueError):mismatch("TEST",events)
+
+
+def test_holdout_pins_exact_candle_coverage_without_silent_repair():
+    import pytest
+    from holdout_source import prices, BEGIN, END, BAR
+    rows = [[t,1,2,.5,1,0,t+BAR-1,0,0,0,0,0] for t in range(BEGIN,END,BAR)]
+    assert len(prices(rows))==6576
+    with pytest.raises(ValueError):prices(rows[:-1])
+    rows[10][6] -= 1
+    with pytest.raises(ValueError):prices(rows)
