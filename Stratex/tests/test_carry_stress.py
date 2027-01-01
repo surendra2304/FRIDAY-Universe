@@ -3398,3 +3398,31 @@ def test_holdout_pins_exact_candle_coverage_without_silent_repair():
     with pytest.raises(ValueError):prices(rows[:-1])
     rows[10][6] -= 1
     with pytest.raises(ValueError):prices(rows)
+
+
+def test_forward_reserve_refuses_missing_cash_and_caps_projection():
+    import pytest
+    from forward_reserve import DAY, history_window, forecast
+    day = 1798761600000
+    start, end = history_window(day)
+    rows=[dict(symbol="X",fundingTime=t,markPrice="1",fundingRate=".0002")
+          for t in range(day-30*DAY,end+1,DAY//3)]
+    result=forecast("X",day,rows)
+    assert result["forecast_bps"] == pytest.approx(180)
+    assert result["eligible"]
+    with pytest.raises(ValueError):forecast("X",day,rows[1:])
+    rows[-1]["fundingRate"]="-.004"
+    assert not forecast("X",day,rows)["eligible"]
+
+
+def test_forward_reserve_freezes_top_eight_after_depth_and_withholds_incomplete_basket():
+    import pytest
+    from forward_reserve import select, aggregate
+
+    records={s:dict(eligible=True,excess=10)for s in "JIHGFEDCBA"}
+    records["A"]["excess"]=0
+    records["B"]["eligible"]=False
+    assert select(records)==list("CDEFGHIJ")
+    assert aggregate(["C"],{"C":{"unavailable":"missing"}}) is None
+    assert aggregate([],{}) is None
+    with pytest.raises(ValueError):aggregate(["A"],{"B":{}})
