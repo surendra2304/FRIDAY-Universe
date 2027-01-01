@@ -2851,3 +2851,102 @@ def test_archived_paired_books_reconcile_all_cash_and_keep_marks_separate():
             assert row["stress_net"] < row["net"] < 0
             assert row["funding_since_prior"] + row["basis_since_prior"] - row["fee_change"] == pytest.approx(
                 row["net"] - row["prior_net"])
+
+
+def _protection_gap():
+    from protection_gap import DEMO
+    account = dict(t=28710, end=28711, heartbeat=28709, opening=5000, wallet=5000, floating=0,
+                   positions=[["AUSDT", "BOTH", "2", "100", "100"], ["BUSDT", "BOTH", "-1", "100", "100"]],
+                   stops=[[s, "BOTH", d, k, "MARK_PRICE", True, "NEW", "STOP_MARKET"]
+                          for s, d, k in [("AUSDT", "SELL", "95"), ("BUSDT", "BUY", "105")]],
+                   paused=True, breaker=False, alerts=[], count=2)
+    marks = {}
+    for s in ("AUSDT", "BUSDT"):
+        marks[s] = dict(bars=[[t, "100", "101", "99", "101", "0", t + 59999, 0, 0, 0, 0, 0]
+                              for t in range(28680000, 28860000, 60000)],
+                        rates=[dict(symbol=s, fundingTime=28800001, markPrice="100", fundingRate="0.001")])
+    return account, dict(start=28680000, cutoff=28860000, marks=marks, source=DEMO)
+
+
+def test_protection_gap_is_a_stale_scenario_never_verified_cash():
+    from protection_gap import review
+
+    account, history = _protection_gap()
+    doc = review(account, history)
+    assert doc["orders"] == 0 and doc["verified_balance"] is None
+    assert doc["scenario"]["estimated_equity"] == pytest.approx(5000.9)
+    assert doc["scenario"]["funding"] == pytest.approx(-0.1)
+    assert doc["scenario"]["receipts"] == 2
+    history["marks"]["AUSDT"]["bars"][0][3] = "95"
+    history["marks"]["BUSDT"]["bars"][1][2] = "105"
+    doc = review(account, history)
+    assert doc["scenario"] is None
+    assert doc["rows"]["AUSDT"]["first_touch_ms"] == 28680000
+    assert doc["rows"]["BUSDT"]["first_touch_ms"] == 28740000
+    assert doc["rows"]["AUSDT"]["initial_minute_ambiguous"]
+
+
+@pytest.mark.parametrize("defect", ["gap", "missing", "duplicate", "crossed", "wrong", "wrong_symbol",
+                                    "old", "funding_mark", "unpaused", "changed_anchor", "future"])
+def test_protection_gap_rejects_unreliable_inputs(defect):
+    from protection_gap import review
+
+    account, history = _protection_gap()
+    asset = history["marks"]["AUSDT"]
+    if defect == "gap":
+        asset["bars"].pop(1)
+    elif defect == "missing":
+        asset["rates"].clear()
+    elif defect == "duplicate":
+        asset["rates"] *= 2
+    elif defect == "crossed":
+        asset["bars"][1][3] = "110"
+    elif defect == "wrong":
+        history["source"] = "other"
+    elif defect == "wrong_symbol":
+        asset["rates"][0]["symbol"] = "BUSDT"
+    elif defect == "old":
+        history["start"] -= 60000
+    elif defect == "funding_mark":
+        asset["rates"][0]["markPrice"] = "150"
+    elif defect == "unpaused":
+        account["paused"] = False
+    elif defect == "changed_anchor":
+        asset["bars"][0][1:5] = ["110"] * 4
+    else:
+        history["cutoff"] = 60000000000000
+    with pytest.raises(ValueError):
+        review(account, history)
+
+
+def test_demo_mark_capture_pages_without_sending_private_positions(monkeypatch):
+    import protection_gap as gap
+
+    seen = []
+    monkeypatch.setattr("demo_signal_parity.PANEL", ["AUSDT"])
+
+    class Reply:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.rows
+
+    def get(url, *, params, allow_redirects, timeout):
+        assert url.startswith(gap.DEMO + "/fapi/v1/") and not allow_redirects and timeout > 0
+        assert set(params) <= {"symbol", "startTime", "endTime", "interval", "limit"}
+        if url.endswith("markPriceKlines"):
+            a, b = params["startTime"], params["endTime"] + 1
+            seen.append((a, b))
+            return Reply([[t] for t in range(a, b, gap.MINUTE)])
+        assert url.endswith("fundingRate")
+        return Reply([])
+
+    monkeypatch.setattr(gap.requests, "get", get)
+    m = gap.MINUTE
+    result = gap.capture(m, 1502*m)
+    assert seen == [(m, 1501*m), (1501*m, 1502*m)]
+    assert len(result["marks"]["AUSDT"]["bars"]) == 1501
