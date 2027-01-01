@@ -24,3 +24,29 @@ every intervening actual demo settlement, double negative payments in
 stress, and charge all costs on both sides. Withhold the aggregate on
 any invalid selected quote or missing transfer. No substitutions, no
 annualization, no claims of trading profit, risk path or qualification.
+
+## Opening evidence
+
+The 36 public demo quote pairs were usable on January 1. Of nine rate
+candidates, seven exceeded immediate modeled round-trip costs under stress.
+In descending projected excess they are SOL, UNI, LINK, AVAX, AAVE, ETH
+and TRX against USDT. Combined spot notional was 512.01 hypothetical USDT.
+An immediate reversal at those books would have cost 2.48 after fees or
+4.32 under the stress assumption. No position was opened on the exchange.
+The 60-day estimates are neither quotes for a future fill nor realized returns.
+
+The opening SHA-256 is pinned in forward_reserve.py. The valuation window
+opens January 8, 2027 at 19:57:18.199 UTC and permits a start within 30
+minutes. Reject a selected pair if its quotes are separated by more than
+seven days and one hour. Preserve missing or invalid results. The follow-up
+is a single observation of a fixed basket, without active rebalancing.
+A missed observation cannot be recreated retrospectively.
+
+```sh
+python forward_reserve.py research/jan01_forward/reserve.json
+python forward_reserve.py research/jan01_forward/reserve.json --follow later.json
+python forward_reserve.py research/jan01_forward/reserve.json --verify later.json
+```
+
+The second invocation alone requests the new public quote and settlement
+evidence. Verify the later record separately. Do not attach credentials.

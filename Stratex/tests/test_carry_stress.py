@@ -3426,3 +3426,44 @@ def test_forward_reserve_freezes_top_eight_after_depth_and_withholds_incomplete_
     assert aggregate(["C"],{"C":{"unavailable":"missing"}}) is None
     assert aggregate([],{}) is None
     with pytest.raises(ValueError):aggregate(["A"],{"B":{}})
+
+
+def test_forward_reserve_pinned_start_and_no_pre_maturity_requests(monkeypatch):
+    import pytest
+    import forward_reserve as study
+
+    raw = (study.HERE / "research/jan01_forward/reserve.json").read_bytes()
+    _, summary = study.opening(raw)
+    assert len(summary["records"]) == 36
+    assert len(summary["selected"]) == 7
+    assert summary["earliest_ms"] == 1799438238199
+    with pytest.raises(ValueError, match="changed initial"):study.opening(raw+b" ")
+    monkeypatch.setattr(study.time,"time_ns",lambda:(summary["earliest_ms"]-1)*1000000)
+    monkeypatch.setattr(study,"capture",lambda s:pytest.fail("early capture"))
+    with pytest.raises(ValueError,match="outside capture"):study.follow(raw)
+
+
+def test_forward_reserve_synthetic_followup_requires_all_clocks_symbols_and_transfers():
+    import copy
+    import pytest
+    import forward_reserve as study
+
+    raw = (study.HERE / "research/jan01_forward/reserve.json").read_bytes()
+    x,a=study.opening(raw)
+    sample=dict(source=study.OPEN_HASH,records={})
+    for s in a["selected"]:
+        pair=copy.deepcopy(x["records"][s]["pair"])
+        for leg,v in pair.items():
+            for k in ("started_ms","server_ms","received_ms"):
+                v[k]+=7*study.DAY+60000
+            if leg=="futures":v["book"]["T"]+=7*study.DAY+60000
+        rates=[dict(fundingTime=study.OPEN_DAY+study.DAY+i*study.DAY//3,
+                    markPrice="1",fundingRate="-.0001",symbol=s) for i in range(21)]
+        sample["records"][s]=dict(pair=pair,rates=rates)
+    r=study.outcome(raw,sample)["aggregate"]
+    assert r["stressed_funding"]==pytest.approx(2*r["funding"])
+    assert r["stress_net"]<r["net"]<0 and r["projected_7d"]>0
+    sample["records"][s]["rates"].pop()
+    assert study.outcome(raw,sample)["aggregate"] is None
+    del sample["records"][s]
+    with pytest.raises(ValueError):study.outcome(raw,sample)
