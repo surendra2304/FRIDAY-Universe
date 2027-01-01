@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
 """VyralX Master Benchmark Production Script.
 
-Renders and drafts authentic viral shorts matching the exact quality of Videos 1 & 2:
-- Genuine viral vertical video clip with real audio
-- en-US-GuyNeural voiceover narration
-- Anton Bold 96pt subtitles in the safe zone (MarginV=420)
-- Dual-layer audio: original audio ducked to 20% + loudnorm -14 LUFS
-- Strict private draft upload to YouTube Studio
+Legacy render-and-draft workflow is retired: a private draft upload still
+sends media externally, and the old hardcoded source/voice/audio workflow has
+no independently verified source grant. Retain catalogue and helper definitions
+for callers, but hold before rendering, provider calls or publication. Use the
+normal rights-reviewed render and exact-digest owner-approved publish workflow.
 """
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
-import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -27,10 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services.audience_reach_learner import calculate_optimal_post_time
-from app.services.youtube import upload_video
 
-sys.stdout.reconfigure(encoding="utf-8")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [VyralX-Master] %(message)s")
 log = logging.getLogger("vyralx.master")
 
@@ -221,141 +214,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def render_and_draft_video(vid: str, conf: dict[str, Any]) -> dict[str, Any]:
-    source_file = Path(f"media/viral_sources/{vid}.mp4").resolve()
-    if not source_file.exists():
-        raise FileNotFoundError(f"Source file not found: {source_file}")
-
-    dest_video = Path(f"media/edited_videos/vyralx-commentary-{vid}.mp4").resolve()
-    dest_video.parent.mkdir(parents=True, exist_ok=True)
-    audio_path = Path(f"media/voiceovers/voice_master_{vid}.mp3").resolve()
-    ass_path = Path(f"media/voiceovers/subs_master_{vid}.ass").resolve()
-
-    log.info("Processing viral masterpiece: %s ('%s')...", vid, conf["title"])
-
-    # 1. Synthesize audio with en-US-GuyNeural
-    cues = asyncio.run(generate_speech_cues(conf["script"], conf["voice"], audio_path))
-    log.info("Voice synthesized: %s (%d cues)", audio_path.name, len(cues))
-
-    # 2. Generate Anton Bold subtitles
-    create_anton_ass(cues, conf["cyan_keywords"], ass_path)
-    log.info("Subtitles built: %s (Anton Bold 96pt in safe zone)", ass_path.name)
-
-    # 3. Path escaping for libass
-    fonts_dir = str(Path("data/fonts").resolve()).replace("\\", "/")
-    fonts_dir_escaped = f"{fonts_dir.split(':', 1)[0]}\\:{fonts_dir.split(':', 1)[1]}" if ":" in fonts_dir else fonts_dir
-    ass_filter = str(ass_path).replace("\\", "/")
-    ass_filter_escaped = f"{ass_filter.split(':', 1)[0]}\\:{ass_filter.split(':', 1)[1]}" if ":" in ass_filter else ass_filter
-
-    # 4. Filter complex: 1080x1920 scale + crop + contrast boost + Anton subtitles
-    video_filter = (
-        f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-        f"crop=1080:1920,eq=contrast=1.06:saturation=1.12,"
-        f"subtitles='{ass_filter_escaped}':fontsdir='{fonts_dir_escaped}'[v]"
+    """Compatibility hold; no file, render, voice provider, or upload access."""
+    raise RuntimeError(
+        "HELD: legacy render-and-draft retired; verified source and "
+        "exact-digest owner review required"
     )
 
-    # 5. Dual-Layer Audio Mix: 20% original room audio + 100% voiceover at -14 LUFS loudnorm
-    audio_filter = (
-        "[0:a]volume=0.20[orig_a];"
-        "[1:a]volume=1.0[voice_a];"
-        "[orig_a][voice_a]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:LRA=9:TP=-1.5[a]"
+
+def main() -> int:
+    print(
+        "HELD: legacy render-and-draft retired; use the normal source-rights "
+        "and exact-digest owner-reviewed workflow; no upload or metadata write attempted.",
+        file=sys.stderr,
     )
-
-    cmd = [
-        "ffmpeg",
-        "-hide_banner",
-        "-nostdin",
-        "-y",
-        "-i", str(source_file),
-        "-i", str(audio_path),
-        "-filter_complex", f"{video_filter};{audio_filter}",
-        "-map", "[v]",
-        "-map", "[a]",
-        "-c:v", "libx264",
-        "-preset", "faster",
-        "-crf", "20",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-movflags", "+faststart",
-        str(dest_video),
-    ]
-
-    log.info("Rendering %s -> %s...", source_file.name, dest_video.name)
-    subprocess.run(cmd, check=True)
-
-    size_mb = dest_video.stat().st_size / (1024 * 1024)
-    log.info("Render complete: %s (%.2f MB)", dest_video.name, size_mb)
-
-    # 6. Upload strictly to DRAFTS (private)
-    description = (
-        f"{conf['script']}\n\n"
-        f"💬 QUESTION OF THE DAY: {conf['debate_question']}\n\n"
-        f"🔔 SUBSCRIBE to @VyralXAgent for daily unhinged comedy & viral moments!\n\n"
-        f"#Shorts #Comedy #Viral #Trending #Relatable #VyralX"
-    )
-
-    log.info("Uploading %s to DRAFTS (privacy: private)...", conf["title"])
-    yt_id = upload_video(
-        file_path=str(dest_video),
-        title=conf["title"],
-        description=description,
-        tags=conf["tags"],
-        privacy_status="private",
-        category_id=conf["category_id"]
-    )
-    watch_url = f"https://youtube.com/shorts/{yt_id}"
-    log.info("DRAFT SAVED TO YOUTUBE STUDIO! Watch URL: %s", watch_url)
-
-    # Calculate optimal post time
-    sched = calculate_optimal_post_time(conf["topic"])
-
-    # Update published manifest
-    manifest_path = Path("data/published_shorts_manifest.json")
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
-    except Exception:
-        manifest = []
-
-    manifest.append({
-        "video_id": vid,
-        "yt_id": yt_id,
-        "title": conf["title"],
-        "watch_url": watch_url,
-        "privacy": "private",
-        "published_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "status": "draft",
-        "audience_learning": sched
-    })
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-
-    return {
-        "video_id": vid,
-        "yt_id": yt_id,
-        "title": conf["title"],
-        "watch_url": watch_url,
-        "status": "draft",
-        "optimal_post_time": sched.get("optimal_post_time_ist")
-    }
-
-
-def main():
-    import argparse
-    parser = argparse.ArgumentParser(description="Render & Draft Master Viral Short")
-    parser.add_argument("--video", type=str, default="heI4DLab-l8", help="Video ID to produce")
-    args = parser.parse_args()
-
-    vid = args.video
-    if vid not in MASTER_CATALOG:
-        log.error("Video ID %s not found in master catalog. Available: %s", vid, list(MASTER_CATALOG.keys()))
-        sys.exit(1)
-
-    result = render_and_draft_video(vid, MASTER_CATALOG[vid])
-    log.info("==================================================================")
-    log.info("MASTER DRAFT PRODUCED & SCHEDULED")
-    log.info("Title: %s", result["title"])
-    log.info("Draft URL: %s", result["watch_url"])
-    log.info("Optimal Post: %s", result["optimal_post_time"])
-    log.info("==================================================================")
+    return 2
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
