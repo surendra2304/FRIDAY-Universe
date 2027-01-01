@@ -37,3 +37,36 @@ net in every entry year, no risk halt, positive net after deleting the two
 best weeks or every week involving any one peer. Beat both controls at the
 same observations. Halted control books cannot establish comparable results.
 Disclose dependence on the common BTC leg. Keep all failures.
+
+## Results
+
+Reproduce from Stratex using the original FU-X171 archives. The ledger is a
+new file. Compare the summary to research/pair_stress/weekly.json.
+
+    python relative_quality.py archive49 archive164 archive171 weekly-ledger.json
+
+Rules were fixed at b25f7ea1f. There were 139 weekly windows in each
+simulation. The table shows simulated USDT. All three strategies include
+the cost of buying back the shorts. The two control columns give terminal net
+including the effect of any protective exits and halts.
+
+| Peers | Case | Candidate baskets | Ineligible weeks | Candidate net | Profit factor | Drawdown | Winners | Reverse |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 41 | Base | 71 | 68 | −72.53 | 0.78 | 3.27% | −87.09 | −67.63 |
+| 41 | Stress | 71 | 68 | −119.90 | 0.66 | 4.04% | −139.30 | −115.42 |
+| 41 | Delay | 68 | 71 | −96.77 | 0.70 | 3.46% | −117.34 | −150.74 |
+| 24 | Base | 132 | 7 | −153.11 | 0.76 | 3.55% | −112.14 | −63.48 |
+| 24 | Stress | 132 | 7 | −233.17 | 0.66 | 5.14% | −208.38 | −186.82 |
+| 24 | Delay | 132 | 7 | −210.64 | 0.69 | 5.09% | −195.60 | −218.65 |
+
+Both panels fail. The first had too few eligible weeks. In the second, the
+candidate and reverse hit the drawdown breaker under both stress scenarios.
+The winners control also halted in the delayed case. Their different
+histories after halts cannot support a matched comparison. Decimal cash-flow
+checks passed on all 1,740 simulated baskets across arms, including controls
+and repeated weeks. No deployable result follows from this sample.
+
+The conservative sum of six unfavorable intrabar extremes can trigger a
+protective exit even if those extremes never occurred simultaneously. It is
+a stress bound, not proof of an executable exact trigger. Both BTC exposures
+and the study periods are shared across panels.
