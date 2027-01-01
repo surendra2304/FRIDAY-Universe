@@ -1,0 +1,1426 @@
+{
+  "orders": 0,
+  "qualified": {
+    "reserved": false,
+    "week": false
+  },
+  "names": [
+    "RSRUSDT",
+    "SFPUSDT",
+    "SNXUSDT",
+    "THETAUSDT",
+    "YFIUSDT",
+    "ZENUSDT"
+  ],
+  "excluded": {
+    "RVNUSDT": {
+      "index": 1566,
+      "expected": 1749168000000,
+      "observed": 1749142800003
+    },
+    "SKLUSDT": {
+      "index": 2097,
+      "expected": 1764460800000,
+      "observed": 1764435600005
+    },
+    "TRBUSDT": {
+      "index": 1,
+      "expected": 1704096000000,
+      "observed": 1704081600000
+    },
+    "ZILUSDT": {
+      "index": 2292,
+      "expected": 1770076800000,
+      "observed": 1770051600000
+    },
+    "ZRXUSDT": {
+      "index": 2189,
+      "expected": 1767110400000,
+      "observed": 1767085200000
+    }
+  },
+  "results": {
+    "base0": {
+      "passive": {
+        "refined": [],
+        "count": 6,
+        "net": 46.72458252301809,
+        "annual": {
+          "2024": 38.14174961425579,
+          "2025": 6.122396739738178,
+          "2026": 2.4604361690235237
+        },
+        "peak_active": 6,
+        "pf": null,
+        "halt": null,
+        "drawdown": 3.7842812518562288,
+        "daily": 1.833292460386377,
+        "excluding_top_two": 16.97777564103311,
+        "costs": 2.0186222192,
+        "funding": 50.1751067422181,
+        "basis": -1.4319020000000073,
+        "components": {
+          "2024": {
+            "basis": -1.4011020000000063,
+            "funding": 41.765806773456646,
+            "extra_debit": 0.0,
+            "fees": -1.7549115180000001,
+            "slippage": -0.4680436412
+          },
+          "2025": {
+            "basis": 0.009100000000006575,
+            "funding": 5.956827839737546,
+            "extra_debit": 0.0,
+            "fees": 0.12352760000000002,
+            "slippage": 0.0329413
+          },
+          "2026": {
+            "basis": -0.03990000000000765,
+            "funding": 2.4524721290239953,
+            "extra_debit": 0.0,
+            "fees": 0.03778949999999999,
+            "slippage": 0.010074540000000003
+          }
+        }
+      },
+      "funding": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1019554079994,
+            "after": 91.90089913920019
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.41618381440003,
+            "after": 103.12476077210067
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.41562161599904,
+            "after": 58.49878612480097
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.7867755667994,
+            "after": 59.02839060320093
+          }
+        ],
+        "count": 53,
+        "net": 77.30974145730869,
+        "annual": {
+          "2024": 55.80387719027385,
+          "2025": 13.9568713169092,
+          "2026": 7.5489929501254665
+        },
+        "peak_active": 6,
+        "pf": 14.086158583647181,
+        "halt": null,
+        "drawdown": 3.808854115014264,
+        "daily": 1.851257609834772,
+        "excluding_top_two": 54.30311342881638,
+        "costs": 14.8923565322,
+        "funding": 91.31147498950875,
+        "basis": 0.8906229999999387,
+        "components": {
+          "2024": {
+            "basis": -1.1822850000000407,
+            "funding": 62.968477265374666,
+            "extra_debit": 0.0,
+            "fees": -4.7227491225,
+            "slippage": -1.2595659526
+          },
+          "2025": {
+            "basis": 0.12479199999999094,
+            "funding": 16.64880094410818,
+            "extra_debit": 0.0,
+            "fees": -2.2237806079999998,
+            "slippage": -0.5929410192
+          },
+          "2026": {
+            "basis": 1.9481159999999884,
+            "funding": 11.694196780025948,
+            "extra_debit": 0.0,
+            "fees": -4.8108479775,
+            "slippage": -1.2824718524
+          }
+        }
+      },
+      "reserved": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1019554079994,
+            "after": 91.90089913920019
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.41618381440003,
+            "after": 103.12476077210067
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.41562161599904,
+            "after": 58.49878612480097
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.38637002180076,
+            "after": 58.816125148200626
+          }
+        ],
+        "count": 48,
+        "net": 77.26723086732873,
+        "annual": {
+          "2024": 55.489985680972495,
+          "2025": 13.81953313374106,
+          "2026": 7.9577120526146246
+        },
+        "peak_active": 6,
+        "pf": 16.63160837188439,
+        "halt": null,
+        "drawdown": 3.808854115014264,
+        "daily": 1.851257609834772,
+        "excluding_top_two": 54.26060283883642,
+        "costs": 13.647012919700002,
+        "funding": 93.22717578702873,
+        "basis": -2.3129319999999973,
+        "components": {
+          "2024": {
+            "basis": -1.0377299999999723,
+            "funding": 62.551318071973036,
+            "extra_debit": 0.0,
+            "fees": -4.755335833,
+            "slippage": -1.268266558
+          },
+          "2025": {
+            "basis": 0.05826399999999811,
+            "funding": 16.320157209740657,
+            "extra_debit": 0.0,
+            "fees": -2.020228648,
+            "slippage": -0.538659428
+          },
+          "2026": {
+            "basis": -1.3334660000000225,
+            "funding": 14.355700505315088,
+            "extra_debit": 0.0,
+            "fees": -3.9983953855000003,
+            "slippage": -1.0661270672
+          }
+        }
+      },
+      "week": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1019554079994,
+            "after": 91.90089913920019
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.41618381440003,
+            "after": 103.12476077210067
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.41562161599904,
+            "after": 58.49878612480097
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 217.19616752180173,
+            "after": 58.859550328201294
+          }
+        ],
+        "count": 45,
+        "net": 76.033917606745,
+        "annual": {
+          "2024": 55.489985680972495,
+          "2025": 13.712887797519215,
+          "2026": 6.8310441282519605
+        },
+        "peak_active": 6,
+        "pf": 17.4090791900954,
+        "halt": null,
+        "drawdown": 3.808854115014264,
+        "daily": 1.851257609834772,
+        "excluding_top_two": 53.02728957825269,
+        "costs": 12.816585278700002,
+        "funding": 91.49348488544499,
+        "basis": -2.6429819999999844,
+        "components": {
+          "2024": {
+            "basis": -1.0377299999999723,
+            "funding": 62.551318071973036,
+            "extra_debit": 0.0,
+            "fees": -4.755335833,
+            "slippage": -1.268266558
+          },
+          "2025": {
+            "basis": 0.16446399999999783,
+            "funding": 15.805778303520011,
+            "extra_debit": 0.0,
+            "fees": -1.782168398,
+            "slippage": -0.475186108
+          },
+          "2026": {
+            "basis": -1.7697160000000096,
+            "funding": 13.136388509951992,
+            "extra_debit": 0.0,
+            "fees": -3.5808643405000002,
+            "slippage": -0.9547640412
+          }
+        }
+      }
+    },
+    "base1": {
+      "passive": {
+        "refined": [],
+        "count": 6,
+        "net": 47.00151844429686,
+        "annual": {
+          "2024": 38.414026197001476,
+          "2025": 6.127923858867689,
+          "2026": 2.459568388427215
+        },
+        "peak_active": 6,
+        "pf": null,
+        "halt": null,
+        "drawdown": 3.787647737469596,
+        "daily": 1.8349207856354224,
+        "excluding_top_two": 17.190594073893042,
+        "costs": 2.0205157216000003,
+        "funding": 50.23542216589686,
+        "basis": -1.2133879999999986,
+        "components": {
+          "2024": {
+            "basis": -1.1825079999999975,
+            "funding": 41.821725638601905,
+            "extra_debit": 0.0,
+            "fees": -1.7566652400000002,
+            "slippage": -0.4685262016
+          },
+          "2025": {
+            "basis": 0.00900000000000659,
+            "funding": 5.962168698867844,
+            "extra_debit": 0.0,
+            "fees": 0.12375359999999999,
+            "slippage": 0.033001560000000006
+          },
+          "2026": {
+            "basis": -0.03988000000000766,
+            "funding": 2.451527828427171,
+            "extra_debit": 0.0,
+            "fees": 0.037834119999999985,
+            "slippage": 0.010086439999999999
+          }
+        }
+      },
+      "funding": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1175616804994,
+            "after": 90.90375583770037
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.1441950176004,
+            "after": 111.55885678539926
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1065424235003,
+            "after": 66.07463552580066
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95332838499962,
+            "after": 34.86031496029955
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 219.9096394611006,
+            "after": 60.34130368890146
+          }
+        ],
+        "count": 51,
+        "net": 80.17827600477966,
+        "annual": {
+          "2024": 59.53153707806723,
+          "2025": 13.95056686368298,
+          "2026": 6.696172063027916
+        },
+        "peak_active": 6,
+        "pf": 12.365173352848974,
+        "halt": null,
+        "drawdown": 3.7909159036457645,
+        "daily": 1.8423233401617707,
+        "excluding_top_two": 57.08183516125942,
+        "costs": 14.321881881400001,
+        "funding": 94.30058588617968,
+        "basis": 0.19957199999999298,
+        "components": {
+          "2024": {
+            "basis": -0.7565490000000361,
+            "funding": 65.69339809606802,
+            "extra_debit": 0.0,
+            "fees": -4.267244987000001,
+            "slippage": -1.1380670310000003
+          },
+          "2025": {
+            "basis": -0.09276799999996128,
+            "funding": 16.856988214082556,
+            "extra_debit": 0.0,
+            "fees": -2.2213665700000003,
+            "slippage": -0.5922867804
+          },
+          "2026": {
+            "basis": 1.0488889999999906,
+            "funding": 11.750199576029125,
+            "extra_debit": 0.0,
+            "fees": -4.818311545999999,
+            "slippage": -1.2846049670000002
+          }
+        }
+      },
+      "reserved": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1175616804994,
+            "after": 90.90375583770037
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.1441950176004,
+            "after": 111.55885678539926
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1065424235003,
+            "after": 66.07463552580066
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95332838499962,
+            "after": 34.86031496029955
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.81050054279967,
+            "after": 58.698369067200474
+          }
+        ],
+        "count": 46,
+        "net": 79.13307341842244,
+        "annual": {
+          "2024": 59.1442076078074,
+          "2025": 13.745440259680436,
+          "2026": 6.2434255509351715
+        },
+        "peak_active": 6,
+        "pf": 13.363096948688288,
+        "halt": null,
+        "drawdown": 3.7909159036457645,
+        "daily": 1.8423233401617707,
+        "excluding_top_two": 56.03663257490219,
+        "costs": 13.004374045,
+        "funding": 92.25661546342243,
+        "basis": -0.11916799999999274,
+        "components": {
+          "2024": {
+            "basis": -0.6374070000000178,
+            "funding": 65.21022627660804,
+            "extra_debit": 0.0,
+            "fees": -4.285633259000001,
+            "slippage": -1.1429784098000002
+          },
+          "2025": {
+            "basis": -0.16657899999998776,
+            "funding": 16.455689976278755,
+            "extra_debit": 0.0,
+            "fees": -2.00822511,
+            "slippage": -0.5354456066
+          },
+          "2026": {
+            "basis": 0.6848180000000132,
+            "funding": 10.590699210535663,
+            "extra_debit": 0.0,
+            "fees": -3.9728899880000004,
+            "slippage": -1.0592016716000003
+          }
+        }
+      },
+      "week": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1175616804994,
+            "after": 90.90375583770037
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.1441950176004,
+            "after": 111.55885678539926
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1065424235003,
+            "after": 66.07463552580066
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95332838499962,
+            "after": 34.86031496029955
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 217.89023054279915,
+            "after": 58.756269307199545
+          }
+        ],
+        "count": 43,
+        "net": 77.67569168275318,
+        "annual": {
+          "2024": 59.1442076078074,
+          "2025": 13.633691646298757,
+          "2026": 4.897792428647335
+        },
+        "peak_active": 6,
+        "pf": 13.228758410571169,
+        "halt": null,
+        "drawdown": 3.7909159036457645,
+        "daily": 1.8423233401617707,
+        "excluding_top_two": 54.579250839232934,
+        "costs": 12.170919313,
+        "funding": 90.52933899575315,
+        "basis": -0.6827279999999739,
+        "components": {
+          "2024": {
+            "basis": -0.6374070000000178,
+            "funding": 65.21022627660804,
+            "extra_debit": 0.0,
+            "fees": -4.285633259000001,
+            "slippage": -1.1429784098000002
+          },
+          "2025": {
+            "basis": -0.08477899999998793,
+            "funding": 15.959423172897608,
+            "extra_debit": 0.0,
+            "fees": -1.7692331599999997,
+            "slippage": -0.47171936659999997
+          },
+          "2026": {
+            "basis": 0.03945800000003209,
+            "funding": 9.359689546247525,
+            "extra_debit": 0.0,
+            "fees": -3.5538616380000003,
+            "slippage": -0.9474934796000003
+          }
+        }
+      }
+    },
+    "stress0": {
+      "passive": {
+        "refined": [],
+        "count": 6,
+        "net": 42.55747973380161,
+        "annual": {
+          "2024": 35.55950497558479,
+          "2025": 5.265426573016157,
+          "2026": 1.7325481852003577
+        },
+        "peak_active": 6,
+        "pf": 706.474541971316,
+        "halt": null,
+        "drawdown": 3.785538152347136,
+        "daily": 1.832949632721637,
+        "excluding_top_two": 15.52571582147374,
+        "costs": 3.5062195234,
+        "funding": 47.49560125720161,
+        "basis": -1.4319020000000073,
+        "components": {
+          "2024": {
+            "basis": -1.4011020000000063,
+            "funding": 41.765806773456646,
+            "extra_debit": -0.9440918944718544,
+            "fees": -1.7549115180000001,
+            "slippage": -2.1061963854
+          },
+          "2025": {
+            "basis": 0.009100000000006575,
+            "funding": 5.956827839737546,
+            "extra_debit": -0.9722647167213083,
+            "fees": 0.12352760000000002,
+            "slippage": 0.14823585000000003
+          },
+          "2026": {
+            "basis": -0.03990000000000765,
+            "funding": 2.4524721290239953,
+            "extra_debit": -0.763148873823311,
+            "fees": 0.03778949999999999,
+            "slippage": 0.04533542999999998
+          }
+        }
+      },
+      "funding": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1059078320013,
+            "after": 91.91858490240065
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.42395317179944,
+            "after": 103.13343964019987
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.42111136600033,
+            "after": 58.50362631960161
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.7826015255996,
+            "after": 59.012171894400126
+          }
+        ],
+        "count": 53,
+        "net": 52.8710402619613,
+        "annual": {
+          "2024": 49.53862090919847,
+          "2025": 8.938617298566896,
+          "2026": -5.606197945801796
+        },
+        "peak_active": 6,
+        "pf": 4.133933953341063,
+        "halt": null,
+        "drawdown": 3.810264433596305,
+        "daily": 1.8555057684027874,
+        "excluding_top_two": 31.324169252566055,
+        "costs": 25.8647824169,
+        "funding": 77.84519967886136,
+        "basis": 0.8906229999999387,
+        "components": {
+          "2024": {
+            "basis": -1.1822850000000407,
+            "funding": 62.968477265374666,
+            "extra_debit": -1.8567754469767352,
+            "fees": -4.7227491225,
+            "slippage": -5.6680467867000015
+          },
+          "2025": {
+            "basis": 0.12479199999999094,
+            "funding": 16.64880094410818,
+            "extra_debit": -2.9429604511427314,
+            "fees": -2.2237806079999998,
+            "slippage": -2.6682345863999997
+          },
+          "2026": {
+            "basis": 1.9481159999999884,
+            "funding": 11.694196780025948,
+            "extra_debit": -8.666539412527936,
+            "fees": -4.8108479775,
+            "slippage": -5.7711233358
+          }
+        }
+      },
+      "reserved": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1059078320013,
+            "after": 91.91858490240065
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.42395317179944,
+            "after": 103.13343964019987
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.42111136600033,
+            "after": 58.50362631960161
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.38222863559986,
+            "after": 58.80000328440201
+          }
+        ],
+        "count": 48,
+        "net": 57.75427715926619,
+        "annual": {
+          "2024": 49.22742630698667,
+          "2025": 9.007381162505226,
+          "2026": -0.48053031022391224
+        },
+        "peak_active": 6,
+        "pf": 6.208849130046033,
+        "halt": null,
+        "drawdown": 3.810264433596305,
+        "daily": 1.8555057684027874,
+        "excluding_top_two": 36.20740614987095,
+        "costs": 23.7026986059,
+        "funding": 83.76990776516618,
+        "basis": -2.3129319999999973,
+        "components": {
+          "2024": {
+            "basis": -1.0377299999999723,
+            "funding": 62.551318071973036,
+            "extra_debit": -1.8236264209874058,
+            "fees": -4.755335833,
+            "slippage": -5.707199511000001
+          },
+          "2025": {
+            "basis": 0.05826399999999811,
+            "funding": 16.320157209740657,
+            "extra_debit": -2.9268439732364326,
+            "fees": -2.020228648,
+            "slippage": -2.423967426
+          },
+          "2026": {
+            "basis": -1.3334660000000225,
+            "funding": 14.355700505315088,
+            "extra_debit": -4.706797627638717,
+            "fees": -3.9983953855000003,
+            "slippage": -4.7975718023999985
+          }
+        }
+      },
+      "week": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 295.1059078320013,
+            "after": 91.91858490240065
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 206.42395317179944,
+            "after": 103.13343964019987
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 203.42111136600033,
+            "after": 58.50362631960161
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 217.19202613559992,
+            "after": 58.843602344401916
+          }
+        ],
+        "count": 45,
+        "net": 57.31448282770132,
+        "annual": {
+          "2024": 49.22742630698667,
+          "2025": 9.200335197170716,
+          "2026": -1.1132786764546836
+        },
+        "peak_active": 6,
+        "pf": 6.321908177282297,
+        "halt": null,
+        "drawdown": 3.810264433596305,
+        "daily": 1.8555057684027874,
+        "excluding_top_two": 35.76761181830608,
+        "costs": 22.2603437539,
+        "funding": 82.2178085816013,
+        "basis": -2.6429819999999844,
+        "components": {
+          "2024": {
+            "basis": -1.0377299999999723,
+            "funding": 62.551318071973036,
+            "extra_debit": -1.8236264209874058,
+            "fees": -4.755335833,
+            "slippage": -5.707199511000001
+          },
+          "2025": {
+            "basis": 0.16446399999999783,
+            "funding": 15.805778303520011,
+            "extra_debit": -2.849401222349024,
+            "fees": -1.782168398,
+            "slippage": -2.138337486
+          },
+          "2026": {
+            "basis": -1.7697160000000096,
+            "funding": 13.136388509951992,
+            "extra_debit": -4.6026486605072625,
+            "fees": -3.5808643405000002,
+            "slippage": -4.2964381853999996
+          }
+        }
+      }
+    },
+    "stress1": {
+      "passive": {
+        "refined": [],
+        "count": 6,
+        "net": 42.827496479626966,
+        "annual": {
+          "2024": 35.82883884115472,
+          "2025": 5.269449762662589,
+          "2026": 1.7292078758100615
+        },
+        "peak_active": 6,
+        "pf": null,
+        "halt": null,
+        "drawdown": 3.7889072487022513,
+        "daily": 1.8345778930404202,
+        "excluding_top_two": 15.737046892933673,
+        "costs": 3.5095494272,
+        "funding": 47.55043390682697,
+        "basis": -1.2133879999999986,
+        "components": {
+          "2024": {
+            "basis": -1.1825079999999975,
+            "funding": 41.821725638601905,
+            "extra_debit": -0.9453456502472144,
+            "fees": -1.7566652400000002,
+            "slippage": -2.1083679072000003
+          },
+          "2025": {
+            "basis": 0.00900000000000659,
+            "funding": 5.962168698867844,
+            "extra_debit": -0.9739795562050405,
+            "fees": 0.12375359999999999,
+            "slippage": 0.14850702
+          },
+          "2026": {
+            "basis": -0.03988000000000766,
+            "funding": 2.451527828427171,
+            "extra_debit": -0.7656630526176188,
+            "fees": 0.037834119999999985,
+            "slippage": 0.04538898000000002
+          }
+        }
+      },
+      "funding": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1215803945006,
+            "after": 90.92112656940208
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.15264389720141,
+            "after": 111.56862153480051
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1130417309987,
+            "after": 66.08022257159973
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95098224400135,
+            "after": 34.85854198560082
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 219.90522070619863,
+            "after": 60.32464180380066
+          }
+        ],
+        "count": 51,
+        "net": 55.88400732374796,
+        "annual": {
+          "2024": 53.47284558194042,
+          "2025": 8.904244127783386,
+          "2026": -6.493082385973139
+        },
+        "peak_active": 6,
+        "pf": 4.240042442641459,
+        "halt": null,
+        "drawdown": 3.792316695445715,
+        "daily": 1.8464532695633236,
+        "excluding_top_two": 34.25001374387931,
+        "costs": 24.8742376058,
+        "funding": 80.55867292954797,
+        "basis": 0.19957199999999298,
+        "components": {
+          "2024": {
+            "basis": -0.7565490000000361,
+            "funding": 65.69339809606802,
+            "extra_debit": -2.075456887627386,
+            "fees": -4.267244987000001,
+            "slippage": -5.1213016394999995
+          },
+          "2025": {
+            "basis": -0.09276799999996128,
+            "funding": 16.856988214082556,
+            "extra_debit": -2.973319004499478,
+            "fees": -2.2213665700000003,
+            "slippage": -2.6652905117999994
+          },
+          "2026": {
+            "basis": 1.0488889999999906,
+            "funding": 11.750199576029125,
+            "extra_debit": -8.693137064504862,
+            "fees": -4.818311545999999,
+            "slippage": -5.7807223515
+          }
+        }
+      },
+      "reserved": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1215803945006,
+            "after": 90.92112656940208
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.15264389720141,
+            "after": 111.56862153480051
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1130417309987,
+            "after": 66.08022257159973
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95098224400135,
+            "after": 34.85854198560082
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 216.80633453759856,
+            "after": 58.68245676240076
+          }
+        ],
+        "count": 46,
+        "net": 56.22344542681302,
+        "annual": {
+          "2024": 53.10305033103032,
+          "2025": 8.92842972631479,
+          "2026": -5.808034630529619
+        },
+        "peak_active": 6,
+        "pf": 4.598156280543426,
+        "halt": null,
+        "drawdown": 3.792316695445715,
+        "daily": 1.8464532695633236,
+        "excluding_top_two": 34.58945184694437,
+        "costs": 22.586063953,
+        "funding": 78.92867737981301,
+        "basis": -0.11916799999999274,
+        "components": {
+          "2024": {
+            "basis": -0.6374070000000178,
+            "funding": 65.21022627660804,
+            "extra_debit": -2.040732842476669,
+            "fees": -4.285633259000001,
+            "slippage": -5.143402844099999
+          },
+          "2025": {
+            "basis": -0.16657899999998776,
+            "funding": 16.455689976278755,
+            "extra_debit": -2.942950910265499,
+            "fees": -2.00822511,
+            "slippage": -2.4095052297
+          },
+          "2026": {
+            "basis": 0.6848180000000132,
+            "funding": 10.590699210535663,
+            "extra_debit": -8.344254330867269,
+            "fees": -3.9728899880000004,
+            "slippage": -4.7664075222
+          }
+        }
+      },
+      "week": {
+        "refined": [
+          {
+            "bar": 388,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 292.1215803945006,
+            "after": 90.92112656940208
+          },
+          {
+            "bar": 616,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 226.15264389720141,
+            "after": 111.56862153480051
+          },
+          {
+            "bar": 2063,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 234.1130417309987,
+            "after": 66.08022257159973
+          },
+          {
+            "bar": 2127,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "SNXUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 230.95098224400135,
+            "after": 34.85854198560082
+          },
+          {
+            "bar": 3893,
+            "markets": [
+              "RSRUSDT",
+              "SFPUSDT",
+              "THETAUSDT",
+              "YFIUSDT",
+              "ZENUSDT"
+            ],
+            "before": 217.88606453759894,
+            "after": 58.74058884240003
+          }
+        ],
+        "count": 43,
+        "net": 55.55490952492734,
+        "annual": {
+          "2024": 53.10305033103032,
+          "2025": 9.115640374451687,
+          "2026": -6.663781180553087
+        },
+        "peak_active": 6,
+        "pf": 4.538713411700476,
+        "halt": null,
+        "drawdown": 3.792316695445715,
+        "daily": 1.8464532695633236,
+        "excluding_top_two": 33.92091594505869,
+        "costs": 21.138588709,
+        "funding": 77.37622623392731,
+        "basis": -0.6827279999999739,
+        "components": {
+          "2024": {
+            "basis": -0.6374070000000178,
+            "funding": 65.21022627660804,
+            "extra_debit": -2.040732842476669,
+            "fees": -4.285633259000001,
+            "slippage": -5.143402844099999
+          },
+          "2025": {
+            "basis": -0.08477899999998793,
+            "funding": 15.959423172897608,
+            "extra_debit": -2.8670334887472553,
+            "fees": -1.7692331599999997,
+            "slippage": -2.1227371497
+          },
+          "2026": {
+            "basis": 0.03945800000003209,
+            "funding": 9.359689546247525,
+            "extra_debit": -8.24534643060193,
+            "fees": -3.5538616380000003,
+            "slippage": -4.2637206582000005
+          }
+        }
+      }
+    }
+  }
+}

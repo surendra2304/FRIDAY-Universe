@@ -3313,3 +3313,88 @@ def test_mark_trigger_qualification_requires_every_panel_delay_and_execution_cas
     assert [k for k, v in checks.items() if v] == [("additional", "lag0_base")]
     assert data["qualified"] == all(checks.values()) is False
     assert all(data["groups"][group][key]["passed"] == ok for (group, key), ok in checks.items())
+
+
+def test_reserved_score_caps_spikes_doubles_debits_and_reserves_worst_cumulative_drop():
+    import numpy as np
+    import pytest
+    from reserved_funding import reserved
+
+    a = np.zeros(180)
+    a[:7] = [1., .0001, -.00015, .00005, -.0001, .00001, .00001]
+    assert reserved(a) == pytest.approx(2 * (.00027 - .0005) - .00045)
+    a[0] = .0001
+    assert reserved(a) == pytest.approx(-.00091)
+    with pytest.raises(ValueError): reserved(a[1:])
+    a[92] = float('inf')
+    with pytest.raises(ValueError): reserved(a)
+
+
+def test_reserved_ranking_leaves_uncapped_exit_signal_and_observation_embargo_unchanged():
+    import numpy as np
+    from concurrent_carry import forecast
+    from reserved_funding import reserved
+
+    rates = np.full(184, .0002)
+    rates[180:] = -.99
+    result = forecast(rates, 181, 0, small=True, reserve=reserved)
+    assert set(result) - {"reserved"} == set(forecast(rates, 181, 0, small=True))
+    assert abs(result.pop("reserved") - .036) < 1e-12
+    assert result == forecast(rates, 181, 0, small=True)
+    rates[:180] = 0
+    rates[179] = -.0002
+    assert abs(forecast(rates, 181, 0, small=True, reserve=reserved)["reserved"] + .0012) < 1e-12
+
+
+def test_discount_gate_uses_seven_distinct_daily_decisions_and_inclusive_boundary():
+    from types import SimpleNamespace as Row
+    import pytest
+    from discount_screen import eligible
+
+    a = [Row(close=100,spot_close=100)] * 180
+    bad = Row(close=99.6,spot_close=100)
+    for offset in range(43):
+        w = a.copy()
+        w[-1-offset] = bad
+        assert eligible(w, 1) == (offset != 0)
+        assert eligible(w, 7) == (offset % 6 != 0 or offset == 42)
+    with pytest.raises(ValueError): eligible(a[:-1], 7)
+    with pytest.raises(ValueError): eligible(a, 0)
+    a[-1] = Row(close=float("nan"),spot_close=100)
+    with pytest.raises(ValueError): eligible(a, 1)
+
+
+def test_discount_witness_ignores_embargo_and_unavailable_execution_prices():
+    import pandas as pd
+    from discount_screen import excluded
+
+    frame = pd.DataFrame(dict(close=[99.,100.,99.,100.]+[100.]*175+[99.,100.,100.,100.],
+                              spot_close=[100.]*183))
+    assert excluded(frame, 181, 0, 1)
+    assert excluded(frame, 182, 1, 7)
+    assert not excluded(frame, 182, 0, 7)
+    assert not excluded(frame, 183, 0, 1)
+
+
+def test_holdout_calendar_marks_the_first_divergence_and_rejects_foreign_symbols():
+    from holdout_source import mismatch, BEGIN, BAR, END
+    import pytest
+
+    events = [dict(symbol="TEST", fundingTime=t+999, fundingRate="0")for t in range(BEGIN,END,2*BAR)]
+    assert not mismatch("TEST",events)
+    assert mismatch("TEST",events[:-1])["observed"] is None
+    assert mismatch("TEST",events[:3]+events[2:])["index"] == 3
+    events[20]["fundingTime"]+=1
+    assert mismatch("TEST",events)["index"]==20
+    events[30]["symbol"]="OTHER"
+    with pytest.raises(ValueError):mismatch("TEST",events)
+
+
+def test_holdout_pins_exact_candle_coverage_without_silent_repair():
+    import pytest
+    from holdout_source import prices, BEGIN, END, BAR
+    rows = [[t,1,2,.5,1,0,t+BAR-1,0,0,0,0,0] for t in range(BEGIN,END,BAR)]
+    assert len(prices(rows))==6576
+    with pytest.raises(ValueError):prices(rows[:-1])
+    rows[10][6] -= 1
+    with pytest.raises(ValueError):prices(rows)
