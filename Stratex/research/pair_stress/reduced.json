@@ -1,0 +1,586 @@
+{
+  "development": {
+    "panel_pass": false,
+    "cases": {
+      "base": {
+        "skipped": {
+          "ties": 0,
+          "limits": 1
+        },
+        "model": {
+          "count": 120,
+          "net": 4.00474090587932,
+          "pf": 1.0089300499310718,
+          "minus_two": -48.29624329006402,
+          "without_one": -68.94207785715197,
+          "most_dependent": "CELRUSDT",
+          "annual": {
+            "2024": -34.6067437144289,
+            "2025": 11.272328539515918,
+            "2026": 27.3391560807923
+          },
+          "dd": 2.4708660052549347,
+          "daily": 0.6514327209514281,
+          "halt": null,
+          "gross": 61.377744000000156,
+          "funding": 12.478448645879164,
+          "cost": 69.85145174
+        },
+        "momentum": {
+          "count": 86,
+          "net": -93.758020950062,
+          "pf": 0.7855577105409679,
+          "minus_two": -219.56284461160143,
+          "without_one": -200.7222705046793,
+          "most_dependent": "HBARUSDT",
+          "annual": {
+            "2024": 66.23758188435008,
+            "2025": -144.02326277955623,
+            "2026": -15.972340054855799
+          },
+          "dd": 5.0009583776567945,
+          "daily": 1.0760945246129916,
+          "halt": "drawdown",
+          "gross": -45.20381200000001,
+          "funding": 1.5178145419380045,
+          "cost": 50.072023492
+        },
+        "reverse": {
+          "count": 48,
+          "net": -131.35156068591186,
+          "pf": 0.5413160317076845,
+          "minus_two": -191.31465459655277,
+          "without_one": -182.54706476412989,
+          "most_dependent": "SUIUSDT",
+          "annual": {
+            "2024": -20.644226779431243,
+            "2025": -110.70733390648061,
+            "2026": 0.0
+          },
+          "dd": 5.062515080426799,
+          "daily": 1.5462419879671896,
+          "halt": "drawdown",
+          "gross": -97.81324099999998,
+          "funding": -5.318090852911892,
+          "cost": 28.220228833
+        }
+      },
+      "stress": {
+        "skipped": {
+          "ties": 0,
+          "limits": 1
+        },
+        "model": {
+          "count": 120,
+          "net": -70.8140945618216,
+          "pf": 0.848539060762248,
+          "minus_two": -121.41623354939868,
+          "without_one": -130.88816339073023,
+          "most_dependent": "BNBUSDT",
+          "annual": {
+            "2024": -49.28494698744602,
+            "2025": -30.121769409659038,
+            "2026": 8.592621835283447
+          },
+          "dd": 3.506416315734451,
+          "daily": 0.6605697815793121,
+          "halt": null,
+          "gross": 75.84482900000015,
+          "funding": -7.0238256118217475,
+          "cost": 139.63509795000002
+        },
+        "momentum": {
+          "count": 65,
+          "net": -105.26902247243542,
+          "pf": 0.7023033014525326,
+          "minus_two": -228.9762128769258,
+          "without_one": -189.79891773627122,
+          "most_dependent": "HBARUSDT",
+          "annual": {
+            "2024": 48.274113213610185,
+            "2025": -153.54313568604562,
+            "2026": 0.0
+          },
+          "dd": 5.151409792443252,
+          "daily": 1.0824795178754898,
+          "halt": "drawdown",
+          "gross": -16.691962,
+          "funding": -13.299334068435426,
+          "cost": 75.277726404
+        },
+        "reverse": {
+          "count": 48,
+          "net": -166.35504443044437,
+          "pf": 0.4555299527648354,
+          "minus_two": -224.2386489907934,
+          "without_one": -206.87922344584615,
+          "most_dependent": "SUIUSDT",
+          "annual": {
+            "2024": -33.809233579382564,
+            "2025": -132.54581085106182,
+            "2026": 0.0
+          },
+          "dd": 5.530536653360951,
+          "daily": 1.5586009771584863,
+          "halt": "drawdown",
+          "gross": -92.21465099999999,
+          "funding": -17.68498646444439,
+          "cost": 56.455406966000005
+        }
+      },
+      "delay": {
+        "skipped": {
+          "ties": 0,
+          "limits": 1
+        },
+        "model": {
+          "count": 120,
+          "net": -71.24797465557553,
+          "pf": 0.8476090793268309,
+          "minus_two": -115.49307895159794,
+          "without_one": -120.79673671507122,
+          "most_dependent": "CELRUSDT",
+          "annual": {
+            "2024": -48.29143172280451,
+            "2025": -15.88440729758822,
+            "2026": -7.072135635182782
+          },
+          "dd": 3.19638446034074,
+          "daily": 0.6658089965322578,
+          "halt": null,
+          "gross": 74.01756600000004,
+          "funding": -5.919881491575561,
+          "cost": 139.345659164
+        },
+        "momentum": {
+          "count": 65,
+          "net": -111.66996888912723,
+          "pf": 0.6800388557528183,
+          "minus_two": -213.33439610104907,
+          "without_one": -187.82320883918473,
+          "most_dependent": "HBARUSDT",
+          "annual": {
+            "2024": 41.99935921900239,
+            "2025": -153.66932810812963,
+            "2026": 0.0
+          },
+          "dd": 5.239443684946721,
+          "daily": 1.0625406960782957,
+          "halt": "drawdown",
+          "gross": -24.492530000000006,
+          "funding": -11.926251669127224,
+          "cost": 75.25118722
+        },
+        "reverse": {
+          "count": 48,
+          "net": -167.25873274987106,
+          "pf": 0.45338479320481534,
+          "minus_two": -220.0591778225729,
+          "without_one": -202.20521120507652,
+          "most_dependent": "SUIUSDT",
+          "annual": {
+            "2024": -23.75372067563083,
+            "2025": -143.5050120742402,
+            "2026": 0.0
+          },
+          "dd": 5.706366774585259,
+          "daily": 1.542087178763074,
+          "halt": "drawdown",
+          "gross": -93.91156800000007,
+          "funding": -17.166016349870983,
+          "cost": 56.1811484
+        }
+      }
+    },
+    "plans": {
+      "1": {
+        "previous": 69,
+        "current": 120,
+        "added": 51
+      },
+      "2": {
+        "previous": 69,
+        "current": 120,
+        "added": 51
+      }
+    },
+    "contribution": {
+      "base_model": {
+        "added": 51,
+        "removed": 0,
+        "paired": 69,
+        "added_net": 89.18323331746234,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "base_momentum": {
+        "added": 39,
+        "removed": 22,
+        "paired": 46,
+        "added_net": -26.299859336342493,
+        "removed_net": -112.74131570324828,
+        "different_horizons": [
+          4915
+        ],
+        "halt_effect": -8.453437317669886
+      },
+      "base_reverse": {
+        "added": 22,
+        "removed": 43,
+        "paired": 26,
+        "added_net": -98.52039717197181,
+        "removed_net": -130.03668368827246,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_model": {
+        "added": 51,
+        "removed": 0,
+        "paired": 69,
+        "added_net": 43.5798969885872,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_momentum": {
+        "added": 31,
+        "removed": 31,
+        "paired": 34,
+        "added_net": -40.70770036080809,
+        "removed_net": -133.99619280654008,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_reverse": {
+        "added": 22,
+        "removed": 39,
+        "paired": 26,
+        "added_net": -113.39342328717142,
+        "removed_net": -124.3252777679997,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "delay_model": {
+        "added": 51,
+        "removed": 0,
+        "paired": 69,
+        "added_net": 44.19960815670765,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "delay_momentum": {
+        "added": 32,
+        "removed": 31,
+        "paired": 33,
+        "added_net": -42.9795483265965,
+        "removed_net": -129.36284615780426,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "delay_reverse": {
+        "added": 22,
+        "removed": 37,
+        "paired": 26,
+        "added_net": -139.2526787650295,
+        "removed_net": -124.74906281315138,
+        "different_horizons": [],
+        "halt_effect": 0
+      }
+    }
+  },
+  "replication": {
+    "panel_pass": false,
+    "cases": {
+      "base": {
+        "skipped": {
+          "ties": 0,
+          "limits": 0
+        },
+        "model": {
+          "count": 121,
+          "net": -16.861640861057566,
+          "pf": 0.9703049529841504,
+          "minus_two": -145.57712032726303,
+          "without_one": -141.65844064444266,
+          "most_dependent": "EDUUSDT",
+          "annual": {
+            "2024": 53.94200402527471,
+            "2025": -48.95333712290157,
+            "2026": -21.850307763430695
+          },
+          "dd": 3.921593616196639,
+          "daily": 1.9493038355791081,
+          "halt": null,
+          "gross": 33.00859889000003,
+          "funding": 22.243192746472413,
+          "cost": 72.11343249753
+        },
+        "momentum": {
+          "count": 106,
+          "net": -79.171545657487,
+          "pf": 0.849902100732192,
+          "minus_two": -215.79684633013184,
+          "without_one": -189.48758685221173,
+          "most_dependent": "1000FLOKIUSDT",
+          "annual": {
+            "2024": 68.99875633792954,
+            "2025": 25.206758646840814,
+            "2026": -173.37706064225733
+          },
+          "dd": 5.032492589898108,
+          "daily": 1.6576788809012255,
+          "halt": "drawdown",
+          "gross": -26.967949050000055,
+          "funding": 10.840268280463047,
+          "cost": 63.04386488795
+        },
+        "reverse": {
+          "count": 121,
+          "net": 4.305453842916891,
+          "pf": 1.0082630988226322,
+          "minus_two": -111.65235697548013,
+          "without_one": -125.1912213830975,
+          "most_dependent": "1000PEPEUSDT",
+          "annual": {
+            "2024": 14.489803470053252,
+            "2025": 28.89035610833099,
+            "2026": -39.07470573546736
+          },
+          "dd": 3.917728389158659,
+          "daily": 2.0440543488948193,
+          "halt": null,
+          "gross": 91.96228513000003,
+          "funding": -15.578968830133153,
+          "cost": 72.07786245695
+        }
+      },
+      "stress": {
+        "skipped": {
+          "ties": 0,
+          "limits": 0
+        },
+        "model": {
+          "count": 98,
+          "net": -179.29386519494446,
+          "pf": 0.6598370089336261,
+          "minus_two": -304.9518099485785,
+          "without_one": -279.43468918124876,
+          "most_dependent": "DODOXUSDT",
+          "annual": {
+            "2024": 39.000619592716326,
+            "2025": -117.2523702987018,
+            "2026": -101.04211448895902
+          },
+          "dd": 5.007692242539963,
+          "daily": 1.6935821578645482,
+          "halt": "drawdown",
+          "gross": -56.85310174000003,
+          "funding": -5.552655118104425,
+          "cost": 116.88810833684
+        },
+        "momentum": {
+          "count": 101,
+          "net": -132.0216973248398,
+          "pf": 0.7563304272653014,
+          "minus_two": -265.9646946234629,
+          "without_one": -210.3599130744719,
+          "most_dependent": "1000FLOKIUSDT",
+          "annual": {
+            "2024": 24.976741535762105,
+            "2025": -21.8889825785084,
+            "2026": -135.1094562820935
+          },
+          "dd": 5.020385120983207,
+          "daily": 1.6820555714060492,
+          "halt": "drawdown",
+          "gross": 8.157563079999953,
+          "funding": -20.04931897359976,
+          "cost": 120.12994143124
+        },
+        "reverse": {
+          "count": 121,
+          "net": -117.89318178536288,
+          "pf": 0.8002819078564959,
+          "minus_two": -231.27923143948263,
+          "without_one": -207.08455671254256,
+          "most_dependent": "1000PEPEUSDT",
+          "annual": {
+            "2024": -2.728734508724436,
+            "2025": -26.983510576247824,
+            "2026": -88.18093670039063
+          },
+          "dd": 4.029997623859039,
+          "daily": 2.0652323517959648,
+          "halt": null,
+          "gross": 91.85544863000007,
+          "funding": -65.71378670326294,
+          "cost": 144.0348437121
+        }
+      },
+      "delay": {
+        "skipped": {
+          "ties": 0,
+          "limits": 0
+        },
+        "model": {
+          "count": 120,
+          "net": -212.7812390636975,
+          "pf": 0.6715523070360847,
+          "minus_two": -322.48784960103046,
+          "without_one": -289.0793501687639,
+          "most_dependent": "1000FLOKIUSDT",
+          "annual": {
+            "2024": 5.127307740220685,
+            "2025": -101.0502989834062,
+            "2026": -116.85824782051195
+          },
+          "dd": 5.09837654468055,
+          "daily": 1.994688144178569,
+          "halt": "drawdown",
+          "gross": -66.2865902500001,
+          "funding": -3.549100416437391,
+          "cost": 142.94554839726
+        },
+        "momentum": {
+          "count": 101,
+          "net": -144.9756046859713,
+          "pf": 0.751595464459681,
+          "minus_two": -302.0756474179203,
+          "without_one": -233.63149257012057,
+          "most_dependent": "CAKEUSDT",
+          "annual": {
+            "2024": 39.92132399925303,
+            "2025": -19.386343069113195,
+            "2026": -165.51058561611117
+          },
+          "dd": 5.01493734751699,
+          "daily": 1.624385631776737,
+          "halt": "drawdown",
+          "gross": -3.51772216999985,
+          "funding": -20.620967597311473,
+          "cost": 120.83691491866
+        },
+        "reverse": {
+          "count": 121,
+          "net": -57.23576644476794,
+          "pf": 0.9016760345438724,
+          "minus_two": -188.1027468126316,
+          "without_one": -168.14973142510874,
+          "most_dependent": "1000PEPEUSDT",
+          "annual": {
+            "2024": 14.186402896253623,
+            "2025": -3.885783834890937,
+            "2026": -67.53638550613063
+          },
+          "dd": 3.925354898597322,
+          "daily": 2.0285137074397164,
+          "halt": null,
+          "gross": 153.43123036000014,
+          "funding": -66.3797778090881,
+          "cost": 144.28721899568
+        }
+      }
+    },
+    "plans": {
+      "1": {
+        "previous": 121,
+        "current": 121,
+        "added": 0
+      },
+      "2": {
+        "previous": 120,
+        "current": 121,
+        "added": 1
+      }
+    },
+    "contribution": {
+      "base_model": {
+        "added": 0,
+        "removed": 0,
+        "paired": 121,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "base_momentum": {
+        "added": 0,
+        "removed": 0,
+        "paired": 106,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "base_reverse": {
+        "added": 0,
+        "removed": 0,
+        "paired": 121,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_model": {
+        "added": 0,
+        "removed": 0,
+        "paired": 98,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_momentum": {
+        "added": 0,
+        "removed": 0,
+        "paired": 101,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "stress_reverse": {
+        "added": 0,
+        "removed": 0,
+        "paired": 121,
+        "added_net": 0,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "delay_model": {
+        "added": 2,
+        "removed": 0,
+        "paired": 118,
+        "added_net": 7.372556861291413,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      },
+      "delay_momentum": {
+        "added": 4,
+        "removed": 0,
+        "paired": 96,
+        "added_net": -10.628946259803577,
+        "removed_net": 0,
+        "different_horizons": [
+          5378
+        ],
+        "halt_effect": 8.426578536005064
+      },
+      "delay_reverse": {
+        "added": 1,
+        "removed": 0,
+        "paired": 120,
+        "added_net": -11.566565032170258,
+        "removed_net": 0,
+        "different_horizons": [],
+        "halt_effect": 0
+      }
+    }
+  },
+  "qualified": false,
+  "orders": 0
+}
