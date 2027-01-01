@@ -3074,3 +3074,43 @@ def test_recovered_week_accounting_keeps_missing_late_trades_and_blocks_changes(
         attribution([a,c], [dict(a, gross=-10),c])
     with pytest.raises(ValueError):
         attribution([a,c],[a])
+
+
+def test_bounded_observer_waits_for_settled_minutes_and_never_backfills():
+    from dated_public_observer import plan, FIRST, END, READY, EXPIRES
+    from demo_fade_validation import FOUR
+
+    assert pd.Timestamp(FIRST, unit="ms", tz="UTC") == pd.Timestamp("2027-01-01T12:00:00Z")
+    assert pd.Timestamp(READY, unit="ms", tz="UTC") == pd.Timestamp("2027-01-02T08:16:00Z")
+    assert plan(FIRST-1, set(), False) == ("wait", FIRST+120000)
+    assert plan(FIRST+119999, set(), False)[0] == "wait"
+    assert plan(FIRST+120000, set(), False) == ("capture", FIRST)
+    assert plan(FIRST+120000, {FIRST}, False) == ("wait", FIRST+FOUR+120000)
+    assert plan(FIRST+2*FOUR+120000, {FIRST}, False) == ("capture", FIRST+2*FOUR)
+    assert plan(END+120000, {END}, False) == ("wait", READY+60000)
+    assert plan(READY+60000, set(), False)[0] == "score"
+    assert plan(READY+60000, {END}, True)[0] == "done"
+    assert plan(EXPIRES, set(), False)[0] == "expired"
+    with pytest.raises(ValueError):
+        plan(FIRST,{END},False)
+    with pytest.raises(ValueError):
+        plan(FIRST,set(),True)
+
+
+def test_public_observer_output_is_exclusive_and_offline_before_deadline(tmp_path, monkeypatch):
+    import dated_public_observer as o
+    import json
+
+    dest = tmp_path / "sealed.json"
+    o.publish(dest, {"a": 1})
+    with pytest.raises(FileExistsError):
+        o.publish(dest, {"a": 2})
+    assert json.loads(dest.read_bytes()) == {"a": 1}
+    monkeypatch.setattr(o, "now", lambda: o.FIRST-1)
+    monkeypatch.setattr(o, "check_history", lambda *_: ({}, []))
+    monkeypatch.setattr(o, "capture", lambda *_: pytest.fail("premature capture"))
+    monkeypatch.setattr(o, "score", lambda *_: pytest.fail("premature score"))
+    assert o.step(tmp_path, tmp_path) == ("wait", o.FIRST+120000)
+    with pytest.raises(ValueError):
+        o.publish(tmp_path/"bad.json", {"x": float("nan")})
+    assert not (tmp_path/"bad.json").exists()
