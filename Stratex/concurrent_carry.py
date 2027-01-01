@@ -49,7 +49,7 @@ def frame(root, s):
     return d
 
 
-def forecast(rate, i, premium, *, small=False):
+def forecast(rate, i, premium, *, small=False, reserve=None):
     if i < 181 or i > len(rate) or not np.isfinite(premium):
         raise ValueError("invalid forecast window")
     past = rate[i - 181 : i - 1]
@@ -70,6 +70,8 @@ def forecast(rate, i, premium, *, small=False):
     if small:
         scores["weekly"] = float(adverse[-168:].reshape(4, 42).sum(axis=1).min()) * 60 / 7
         scores["premium"] = scores["persistence"] if premium >= 0.002 else 0.0
+    if reserve is not None:
+        scores["reserved"] = reserve(past.copy())
     return scores
 
 
@@ -112,12 +114,14 @@ def funding_exit(scores, cost_aware):
 
 
 def replay(
-    frames, policy, stress, delay, *, source=None, small=False, cost_aware=False, catalog=None, entry_gate=None
+    frames, policy, stress, delay, *, source=None, small=False, cost_aware=False, catalog=None, entry_gate=None,
+    reserve=None,
 ):
     if cost_aware and not small:
         raise ValueError("cost-aware exits require the smaller book")
     slots, budget, cap = (8, 550, 75) if small else (6, 700, 175)
-    if policy not in policies(small) or delay not in (0, 1):
+    extra = ("reserved",) if small and reserve is not None else ()
+    if policy not in (*policies(small), *extra) or delay not in (0, 1):
         raise ValueError("unknown simulation")
     times = pd.DatetimeIndex(next(iter(frames.values())).timestamp)
     if len(times) < 190 or not times.equals(pd.date_range(times[0], periods=len(times), freq="4h", tz="UTC")):
@@ -175,7 +179,7 @@ def replay(
         for s in frames if decision else ():
             last = bars[s][i - 2]
             premium = last.close / last.spot_close - 1
-            scores[s] = forecast(rates[s], i, premium, small=small)
+            scores[s] = forecast(rates[s], i, premium, small=small, reserve=reserve)
         departed = set()
         final = j == len(times) - 1
         for s, h in list(held.items()):

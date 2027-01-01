@@ -3313,3 +3313,34 @@ def test_mark_trigger_qualification_requires_every_panel_delay_and_execution_cas
     assert [k for k, v in checks.items() if v] == [("additional", "lag0_base")]
     assert data["qualified"] == all(checks.values()) is False
     assert all(data["groups"][group][key]["passed"] == ok for (group, key), ok in checks.items())
+
+
+def test_reserved_score_caps_spikes_doubles_debits_and_reserves_worst_cumulative_drop():
+    import numpy as np
+    import pytest
+    from reserved_funding import reserved
+
+    a = np.zeros(180)
+    a[:7] = [1., .0001, -.00015, .00005, -.0001, .00001, .00001]
+    assert reserved(a) == pytest.approx(2 * (.00027 - .0005) - .00045)
+    a[0] = .0001
+    assert reserved(a) == pytest.approx(-.00091)
+    with pytest.raises(ValueError): reserved(a[1:])
+    a[92] = float('inf')
+    with pytest.raises(ValueError): reserved(a)
+
+
+def test_reserved_ranking_leaves_uncapped_exit_signal_and_observation_embargo_unchanged():
+    import numpy as np
+    from concurrent_carry import forecast
+    from reserved_funding import reserved
+
+    rates = np.full(184, .0002)
+    rates[180:] = -.99
+    result = forecast(rates, 181, 0, small=True, reserve=reserved)
+    assert set(result) - {"reserved"} == set(forecast(rates, 181, 0, small=True))
+    assert abs(result.pop("reserved") - .036) < 1e-12
+    assert result == forecast(rates, 181, 0, small=True)
+    rates[:180] = 0
+    rates[179] = -.0002
+    assert abs(forecast(rates, 181, 0, small=True, reserve=reserved)["reserved"] + .0012) < 1e-12
