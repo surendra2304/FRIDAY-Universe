@@ -2992,3 +2992,50 @@ def test_relative_quality_basket_guard_includes_exit_funding_and_gaps():
     hi[2, 1] = 60
     y = episode(grid, (p, lo, hi, f), 1, q, True, 5000., 5000.)
     assert y["halt"] and y["dd"] >= 5 and y["daily"] >= 3
+
+
+def test_weekly_rank_training_embargo_and_funding_dates():
+    import numpy as np
+    from past_only_ranking import fit, label, ranks
+
+    assert np.allclose(ranks([4., 2., 1., 2., 5.]), [.5, -.25, -1, -.25, 1])
+    px = np.full((40, 3), 100.)
+    f = np.zeros_like(px)
+    f[1, 0], f[37, 1], f[38, 2] = 5., 3., 100.
+    px[37, 2] += 1.
+    assert np.array_equal(label(px, f, 0, 38), [0., -1., 1.])
+    with pytest.raises(ValueError):
+        label(px, f, 0, 37)
+    rng = np.random.default_rng(8183)
+    data = [(i * 42, rng.normal(size=(10, 8)), rng.normal(size=10)) for i in range(54)]
+    with pytest.raises(ValueError):
+        fit(data[:25], 26*42)
+    with pytest.raises(ValueError):
+        fit(data, data[-1][0])
+    x = np.vstack([row[1] for row in data[-52:]])
+    y = np.concatenate([row[2] for row in data[-52:]])
+    expected = np.linalg.lstsq(np.vstack([x, np.eye(8)*np.sqrt(.05*len(y))]),
+                               np.hstack([y, np.zeros(8)]), rcond=None)[0]
+    assert np.allclose(fit(data, 54*42), expected)
+
+
+def test_weekly_features_and_forecasts_cannot_use_future_or_peer_labels():
+    import numpy as np
+    from past_only_ranking import features, forecasts, choose
+
+    n = 1600
+    rng = np.random.default_rng(183)
+    p = np.exp(rng.normal(0,.01,size=(n,10)).cumsum(axis=0))
+    grid = pd.date_range("2024-01-01", periods=n, freq="4h", tz="UTC")
+    arrays = p.copy(), p*.98, p*1.02, p*.0001
+    predictions = forecasts(grid, arrays)
+    t = min(predictions)
+    assert t == 31*42
+    expected = features(arrays, t)
+    for a in arrays:
+        a[t:] *= 100
+    assert np.array_equal(features(arrays,t), expected)
+    assert np.array_equal(predictions[t], forecasts(grid,arrays)[t])
+    assert np.array_equal(predictions[t], forecasts(grid[:t+1],tuple(a[:t+1] for a in arrays))[t])
+    assert choose(list("abcdefgh"), [1,2,3,3,5,6,7,8]) is None
+    assert choose(list("abcdefgh"), [1,2,3,4,5,6,7,8]) == [7,6,5,0,1,2]
