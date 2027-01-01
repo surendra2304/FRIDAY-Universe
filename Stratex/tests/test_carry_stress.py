@@ -3039,3 +3039,38 @@ def test_weekly_features_and_forecasts_cannot_use_future_or_peer_labels():
     assert np.array_equal(predictions[t], forecasts(grid[:t+1],tuple(a[:t+1] for a in arrays))[t])
     assert choose(list("abcdefgh"), [1,2,3,3,5,6,7,8]) is None
     assert choose(list("abcdefgh"), [1,2,3,4,5,6,7,8]) == [7,6,5,0,1,2]
+
+
+def test_weekly_whole_lot_reduction_only_shrinks_the_heavier_side():
+    import numpy as np
+    from decimal import Decimal
+    from size_reduction import shrink
+
+    rule = dict(step=Decimal(1), low=Decimal(1), high=Decimal(100), floor=Decimal(5))
+    dataset = [None, None, [rule]*6, [np.ones((1, 6))]]
+    ids = list(range(6))
+    assert shrink(dataset, 0, ids).tolist() == [50, 50, 50, -50, -50, -50]
+    dataset[3][0][0, 0] = 30.
+    assert shrink(dataset, 0, ids).tolist() == [1, 50, 50, -43, -43, -43]
+    assert shrink(dataset, 0, ids[::-1]).tolist() == [43, 43, 43, -50, -50, -1]
+    dataset[2][4] = dict(rule, floor=Decimal("45"))
+    assert shrink(dataset, 0, ids) is None
+    dataset[2][4] = rule
+    dataset[3][0][0, 0] = 51.
+    assert shrink(dataset, 0, ids) is None
+
+
+def test_recovered_week_accounting_keeps_missing_late_trades_and_blocks_changes():
+    from size_reduction import attribution
+
+    def row(t, net):
+        return dict(start=t, end=t+1, exit="cap", qty=[1], markets=["A"],
+                    gross=net+1, net=net, cost=1., funding=0., halt=None)
+    a, b, c = row(1, -1.), row(3, 4.), row(6, 5.)
+    r = attribution([a,c], [a,dict(b,halt="drawdown")])
+    assert r["added"] == 1 and r["removed"] == 1 and r["paired"] == 1
+    assert r["added_net"] == 4 and r["removed_net"] == 5
+    with pytest.raises(ValueError):
+        attribution([a,c], [dict(a, gross=-10),c])
+    with pytest.raises(ValueError):
+        attribution([a,c],[a])

@@ -114,7 +114,7 @@ def size(dataset, start, indices):
     return np.array(units)
 
 
-def schedule(dataset, weights, lag):
+def schedule(dataset, weights, lag, *, sizing=size):
     grid, names, _, arrays = dataset
     orders = {}
     skips = {"ties": 0, "limits": 0}
@@ -128,8 +128,8 @@ def schedule(dataset, weights, lag):
         if alpha is None or momentum is None:
             skips["ties"] += 1
             continue
-        q = size(dataset, start, alpha)
-        c = size(dataset, start, momentum)
+        q = sizing(dataset, start, alpha)
+        c = sizing(dataset, start, momentum)
         if q is None or c is None:
             skips["limits"] += 1
             continue
@@ -137,10 +137,10 @@ def schedule(dataset, weights, lag):
     return orders, skips
 
 
-def study(dataset, weights):
+def study(dataset, weights, *, sizing=size):
     cases = {}
     ledger = {}
-    plans = {lag: schedule(dataset, weights, lag) for lag in (1, 2)}
+    plans = {lag: schedule(dataset, weights, lag, sizing=sizing) for lag in (1, 2)}
     for name, (lag, stress) in CASES.items():
         plan, skips = plans[lag]
         cases[name] = dict(skipped=skips)
