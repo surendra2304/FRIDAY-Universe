@@ -21,3 +21,15 @@ least 100 closed trades, and positive settled net without the two best.
 This replay alone cannot qualify any rule for trading. It preserves historical
 exits and costs but cannot reproduce feedback from capacity, risk halts or
 fill quality. It is not a chronological drawdown or execution simulator.
+
+## Offline checks
+
+Call `entry_concentration.review(entries, book, snapshot)` using the private
+settled signal review schema. Each episode also needs its exit time in ms
+or null if outstanding. Include exchange-reported unrealized profit per
+symbol under floating_by_symbol in the stop budget snapshot. Require the sum
+of the reported amounts to match account floating P&L exactly. The independent
+quantity and entry-price calculation is only a cross-check because the venue
+rounds individual mark prices. The private inputs and results stay out of Git.
+All amounts in the result except profit factor and counts use units of 1e-8 USDT.
+The minus_two diagnostic removes up to two positive outcomes only.

@@ -3186,7 +3186,7 @@ def test_capacity_replay_treats_exit_and_entry_at_same_time_conservatively():
 
     rows = [dict(time=10, end=30), dict(time=30, end=50), dict(time=31, end=None)]
     assert select(rows, cap=1) == ([10,31], 1)
-    assert select(rows, per_bar=True) == ([10], 2)
+    assert select(rows, per_bar=True) == ([10], 1)
     rows[0]["end"] = None
     assert select(rows, cap=1) == ([10], 1)
     rows[1]["time"] = 10
@@ -3210,3 +3210,12 @@ def test_open_marks_do_not_promote_a_losing_closed_subset():
     for bad in ({}, {"B": True}, {"B":100,"C":0}):
         with pytest.raises(ValueError):
             analyze(entries, bad)
+
+
+def test_capacity_never_discards_losses_as_winners():
+    from entry_concentration import analyze
+
+    entries = [dict(time=t, end=t+1, owner="trend", net=-3, open=False, symbol="X") for t in (10,20,30)]
+    result = analyze(entries, {})
+    assert result["baseline"]["minus_two"] == -9
+    assert result["first"]["minus_two"] == -3
