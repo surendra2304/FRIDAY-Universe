@@ -2821,3 +2821,33 @@ def test_pair_stress_vetoes_a_single_bad_panel_year_or_concentration():
         other["delay"]["test"] = dict(candidate, **bad)
         assert not qualifies(other)
     assert not qualifies({"base": panel["base"]})
+
+
+def test_extended_carry_requires_intact_receipts_and_strictly_later_marks():
+    from carry_progress import extension
+
+    old = [{"symbol": "B", "fundingTime": 123, "fundingRate": "0.1", "markPrice": "25.0"}]
+    extension(old, old + [dict(old[0], fundingTime=456)], 1, 2)
+    for changed in [[], [dict(old[0], markPrice="26")], [dict(old[0], fundingRate="-0.1")]]:
+        with pytest.raises(ValueError, match="revised"):
+            extension(old, changed, 1, 2)
+    with pytest.raises(ValueError, match="time"):
+        extension(old, old, 1, 1)
+
+
+def test_archived_paired_books_reconcile_all_cash_and_keep_marks_separate():
+    import json
+    from carry_progress import snapshot, ROOT
+
+    doc = snapshot()
+    assert doc == json.loads((ROOT / "jan01_forward" / "carry.json").read_text())
+    assert doc["status"] == "OBSERVATION_ONLY"
+    for venue, count, payments in (("reference", 6, 31), ("demo", 2, 13)):
+        rows = doc[venue]
+        assert len(rows) == count
+        for row in rows.values():
+            assert row["receipts"] == payments
+            assert row["net"] == pytest.approx(row["funding"] + row["gross"] - row["fees"])
+            assert row["stress_net"] < row["net"] < 0
+            assert row["funding_since_prior"] + row["basis_since_prior"] - row["fee_change"] == pytest.approx(
+                row["net"] - row["prior_net"])
