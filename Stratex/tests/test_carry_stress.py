@@ -3089,7 +3089,8 @@ def test_bounded_observer_waits_for_settled_minutes_and_never_backfills():
     assert plan(FIRST+2*FOUR+120000, {FIRST}, False) == ("capture", FIRST+2*FOUR)
     assert plan(END+120000, {END}, False) == ("wait", READY+60000)
     assert plan(READY+60000, set(), False)[0] == "score"
-    assert plan(READY+60000, {END}, True)[0] == "done"
+    assert plan(READY+60000, {END}, True)[0] == "incomplete"
+    assert plan(READY+60000, set(range(FIRST, END+1, FOUR)), True)[0] == "done"
     assert plan(EXPIRES, set(), False)[0] == "expired"
     with pytest.raises(ValueError):
         plan(FIRST,{END},False)
@@ -3114,3 +3115,23 @@ def test_public_observer_output_is_exclusive_and_offline_before_deadline(tmp_pat
     with pytest.raises(ValueError):
         o.publish(tmp_path/"bad.json", {"x": float("nan")})
     assert not (tmp_path/"bad.json").exists()
+
+
+def test_public_observer_restarts_do_not_capture_the_same_close(monkeypatch, tmp_path):
+    import dated_public_observer as o
+
+    initial = {"sealed": "initial"}
+    calls = []
+    def record(doc):
+        calls.append(1)
+        return dict(closed_through_exclusive=o.FIRST, started=o.FIRST + 120000, received=o.FIRST + 125000,
+                    previous=o.digest(doc), entries_authorized=False)
+    monkeypatch.setattr(o, "now", lambda: o.FIRST+126000)
+    monkeypatch.setattr(o, "capture", record)
+    monkeypatch.setattr(o, "verify", lambda _, paths: initial)
+    assert o.step(tmp_path, tmp_path) == ("capture", o.FIRST)
+    assert o.step(tmp_path, tmp_path) == ("wait", o.FIRST + o.FOUR + 120000)
+    assert calls == [1]
+    (tmp_path/"bar-123.json").write_text("{}")
+    with pytest.raises(ValueError, match="unexpected"):
+        o.step(tmp_path, tmp_path)
