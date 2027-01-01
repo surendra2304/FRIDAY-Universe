@@ -2734,3 +2734,47 @@ def test_year_boundary_controls_keep_the_losing_paper_day_and_next_pin(tmp_path,
     monkeypatch.setattr("prospective_control._now", lambda: pd.Timestamp("2027-01-03T01:00:00Z"))
     with pytest.raises(ValueError):
         run(replay=control, window="jan01")
+
+
+def test_closed_crossover_prefix_matches_full_immutable_scheduler():
+    from types import SimpleNamespace
+    from decimal import Decimal
+    from demo_agreement import schedule
+    from demo_cross_fade import KEY, resize
+    from demo_fade_checkpoint import decisions
+
+    spec = {k: Decimal(v) for k, v in (("step", ".01"), ("low", ".01"), ("high", "10"), ("floor", "5"))}
+    panel = {}
+    for j, s in enumerate(("A", "B", "C")):
+        bars = [SimpleNamespace(open=25 + i / 100, close=25.0, atr=1.0 + j / 4) for i in range(336)]
+        mask = [(-1 if i % 2 else 1) if (i + j) % 4 == 0 else 0 for i in range(336)]
+        panel[s] = dict(spec=spec, bars=bars, demo={KEY: mask}, reference={KEY: [0] * 336})
+    for lag in [0, 1]:
+        full = schedule(panel, KEY, lag)
+        for n in (1, 2, 3, 4, 10, 99, 314, 333, 336):
+            prefix = {s: dict(spec=spec, bars=p["bars"][:n], demo={KEY: p["demo"][KEY][:n]})
+                      for s, p in panel.items()}
+            result = decisions(prefix, lag)
+            expected = {t: resize(info, spec) for t, info in full.items() if t < n}
+            assert {r["bar"]: r["arms"] for r in result if r["state"] == "priced"} == expected
+            for r in result:
+                if r["bar"] >= n:
+                    assert r["state"] == "awaiting_open" and "arms" not in r
+                    assert r["bar"] < n + 2 + lag
+            assert all(x["bar"] <= 317 for x in result)
+
+
+def test_crossover_checkpoint_rejects_missing_or_revised_prefix_and_premature_receipts():
+    from demo_fade_checkpoint import extend, check_times
+    from demo_fade_validation import ASOF, FOUR, FINAL
+
+    assert extend({"A": [[1]]}, {"A": [[1], [2]]}) is None
+    for changed in ({"A": [[0], [2]]}, {"B": [[1], [2]]}, {"A": []}, {"A": [[1]]}):
+        with pytest.raises(ValueError):
+            extend({"A": [[1]]}, changed)
+    cut = ASOF + 5 * FOUR
+    assert check_times(cut + 1, cut + 2, cut + 3) == cut
+    for times in [(cut + 1, cut, cut + 2), (cut, cut + 2, cut + 1), (cut - 1, cut, cut),
+                  (FINAL, FINAL, FINAL), (ASOF, ASOF, ASOF)]:
+        with pytest.raises(ValueError):
+            check_times(*times)
