@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Metadata backfill for VyralX videos uploaded outside the autopilot lane.
+"""Read-only metadata review for VyralX videos uploaded outside the autopilot lane.
 
 The viral autopilot (PR #882) stamps per-clip tags, the correct YouTube
 category for the clip's editorial lane, an explicit language and the
@@ -9,7 +9,7 @@ carry whatever category/tags the one-off upload scripts of the day used,
 no explicit language fields, and no custom thumbnail even where a
 generated thumbnail file still exists on the server.
 
-This tool backfills exactly those fields for an explicit list of video
+This tool plans exactly those fields for an explicit list of video
 ids, reusing the autopilot's own derivation logic so old and new videos
 follow one rule:
 
@@ -21,13 +21,11 @@ follow one rule:
 * language  <- ``settings.youtube_default_language`` for both
   defaultLanguage and defaultAudioLanguage, exactly as the #882 upload
   body sends them,
-* thumbnail <- ``youtube.set_thumbnail`` when a generated thumbnail file
-  for the video is supplied AND still exists on disk. The tool never
-  fabricates a thumbnail: a missing file is reported, not replaced.
+* thumbnail <- a proposed local file when supplied and still present.
+  Presence is not approval and no thumbnail is sent to YouTube.
 
-Title and description are NEVER rewritten — they are read live and
-round-tripped verbatim into the videos.update body (YouTube replaces
-the whole snippet, so omitting them would erase them).
+Title and description are preserved verbatim in the review plan. No
+snippet, privacy, thumbnail, or other metadata write is performed.
 
 The lane is inferred from the video's own title/tags/description
 (``infer_lane``) and can be pinned per video with ``--lane VIDEO=LANE``.
@@ -38,8 +36,9 @@ The lane is inferred from the video's own title/tags/description
         --video-id A --video-id B --lane B=SPORTS \
         --thumbnail A=/path/to/thumb.jpg
 
-    # live apply (only on an explicit operator order)
-    python scripts/backfill_public_metadata.py --video-id VIDEO_ID --apply
+    # --apply is retired and fails closed before authentication.
+    # Use a separately reviewed, exact-digest owner-authorized workflow for
+    # any later metadata/thumbnail mutation; this script cannot perform it.
 """
 from __future__ import annotations
 
@@ -54,12 +53,28 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.config import get_settings  # noqa: E402
-from app.services.viral_remix import (  # noqa: E402
-    YOUTUBE_CATEGORY_BY_EDITORIAL,
-    _derive_tags,
-)
-from app.services.youtube import set_thumbnail, youtube_service  # noqa: E402
+# App imports are lazy (inside the helpers below) so that importing this
+# module or reaching the retired --apply HELD guard never tracebacks on
+# missing app dependencies (pydantic etc.) before failing closed.
+def get_settings():  # noqa: D103 - lazy wrapper, monkeypatchable in tests
+    from app.config import get_settings as _get_settings
+
+    return _get_settings()
+
+
+def youtube_service():  # noqa: D103 - lazy wrapper, monkeypatchable in tests
+    from app.services.youtube import youtube_service as _youtube_service
+
+    return _youtube_service()
+
+
+def _viral_remix_helpers():
+    from app.services.viral_remix import (
+        YOUTUBE_CATEGORY_BY_EDITORIAL,
+        _derive_tags,
+    )
+
+    return YOUTUBE_CATEGORY_BY_EDITORIAL, _derive_tags
 
 # Strong per-lane signals for videos that carry no stored lane (the
 # manual-era uploads). Weak/generic words ("relatable", "viral",
@@ -142,8 +157,9 @@ def build_plan(
     # chosen for this exact clip); _derive_tags re-anchors them with the
     # channel anchors + lane base set + title keywords, deduped/capped.
     candidate = SimpleNamespace(tags=list(current["tags"]))
-    new_tags = _derive_tags(candidate, current["title"], lane)
-    new_category = YOUTUBE_CATEGORY_BY_EDITORIAL.get(lane, "24")
+    category_by_editorial, derive_tags = _viral_remix_helpers()
+    new_tags = derive_tags(candidate, current["title"], lane)
+    new_category = category_by_editorial.get(lane, "24")
 
     if thumbnail_path is None:
         thumbnail = {"path": None, "status": "none_provided"}
@@ -154,6 +170,7 @@ def build_plan(
 
     return {
         "video_id": current["id"],
+        "metadata_apply_authorized": False,
         "privacy": current.get("privacy", ""),
         "lane": lane,
         "lane_source": "override" if lane_was_override else "inferred",
@@ -175,29 +192,12 @@ def build_plan(
 
 
 def apply_plan(service: Any, plan: dict[str, Any]) -> dict[str, Any]:
-    """Execute one plan against the live API. Only called with --apply."""
-    result: dict[str, Any] = {"video_id": plan["video_id"], "updated": False, "thumbnail_set": False}
-    if plan["metadata_changed"]:
-        body = {
-            "id": plan["video_id"],
-            "snippet": {
-                # Title/description round-trip verbatim: videos.update
-                # replaces the whole snippet.
-                "title": plan["title"],
-                "description": plan["description"],
-                "tags": plan["tags"]["after"],
-                "categoryId": plan["category"]["after"],
-                "defaultLanguage": plan["defaultLanguage"]["after"],
-                "defaultAudioLanguage": plan["defaultAudioLanguage"]["after"],
-            },
-        }
-        service.videos().update(part="snippet", body=body).execute()
-        result["updated"] = True
-    if plan["thumbnail"]["status"] == "ready":
-        result["thumbnail_set"] = bool(
-            set_thumbnail(plan["video_id"], plan["thumbnail"]["path"])
-        )
-    return result
+    """Retired direct mutation path, including thumbnail changes.
+
+    No plan or caller flag establishes exact owner approval. A separately
+    reviewed digest-bound workflow must authorize each future mutation.
+    """
+    raise RuntimeError("Direct metadata apply retired; exact owner-reviewed digest workflow required")
 
 
 def _parse_kv(pairs: list[str] | None) -> dict[str, str]:
@@ -219,8 +219,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--thumbnail", action="append", default=[],
                         help="generated thumbnail file: VIDEO=/path/to.jpg (repeatable)")
     parser.add_argument("--apply", action="store_true",
-                        help="perform the writes (default is a read-only dry-run)")
+                        help="retired; fails closed without provider or metadata writes")
     args = parser.parse_args(argv)
+    if args.apply:
+        print("HELD: direct metadata apply retired; exact owner-reviewed digest workflow required",
+              file=sys.stderr)
+        return 2
 
     lanes = _parse_kv(args.lane)
     thumbnails = _parse_kv(args.thumbnail)
@@ -240,12 +244,10 @@ def main(argv: list[str] | None = None) -> int:
             thumbnail_path=thumbnails.get(video_id),
             language=language,
         )
-        plan["mode"] = "apply" if args.apply else "dry-run"
-        if args.apply:
-            plan["result"] = apply_plan(service, plan)
+        plan["mode"] = "dry-run"
         print(json.dumps(plan, ensure_ascii=False))
-    if not args.apply:
-        print("DRY-RUN: no writes performed", file=sys.stderr)
+    print("DRY-RUN: no writes performed; metadata and thumbnail changes require exact owner review",
+          file=sys.stderr)
     return exit_code
 
 
