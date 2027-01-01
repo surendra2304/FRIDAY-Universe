@@ -729,3 +729,21 @@ Replaying in an isolated directory matched every historical summary and the 16,0
 The one-time public-only collector logged a wait for January 1 at 12:02 UTC. The noon and 16:00 UTC checkpoints were collected and subsequently replayed offline. The runtime restarted before the 20:00 checkpoint. The resumed process verified both prior records and logged its next deadline at 20:02. Check the actual output files before counting any observations. Continue to require manual independent review and a fresh account reconciliation. No trading, reset, release or production verification.
 
 [Stratex integration tests](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53114897085/job/164476940413) passed at 673377199, including all the changes through FU-X185. The corresponding local suite passed 1,136 tests. The separate FRIDAY job failed the previously reported fixed-year assertion. The combined workflow is red.
+
+### FU-X186 — Allocate settled entries to the two signal feeds and account for the funding gap
+PR #5332. Reproduced the private pairing and gap reconciliation with read-only inputs. No private rows published. Matching both feeds still leaves losses. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X187 — Compare simultaneous entries on reconciled episodes
+PR #5333. Both partitions lost money and no concentration rule qualified. These are retrospective subsets. No change to the account. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X188 — Compare crowded trend reversals on matched demo market events
+PR #5334. All ten stressed reversal comparisons lost. Two other periods lacked funding. A second offline run matched the report and all 8,192 overlapping simulation rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X189 — Distinguish mark triggers from traded prices and test quiet-range breakouts
+PR #5335. Of 613 first-delay controls, 37 changed exit bar or reason. One of 18 breakout cases passed individually. All stress and adverse cases failed. A separate replay reproduced the summary and all 8,093 overlapping simulated rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### January 1 · Private account access restored and exit checks
+
+A fresh read-only venue reconciliation matched the balance and the payments in the intervening gap. Rechecking order side, trigger type, open status and quantity coverage found a closing stop and target for each open position. This checks the observed orders only. The measurement warnings, aggregate risk and entry pause remain in force. There is no authority to restart entries from this analysis.
+
+[Stratex integration tests](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53189058589/job/164710084201) passed at 5da0edb70 through FU-X188. Local integration passed 1,144 tests at that revision and 1,148 at 93ddfde87 through FU-X189. The overall workflow on the first revision failed the separate FRIDAY fixed-year check. All four PRs remain subject to independent review.

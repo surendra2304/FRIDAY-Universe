@@ -3200,3 +3200,7 @@ expansion,redesign/expansion.md#FU-X182,FU-X182,Test weekly BTC hedges against f
 expansion,redesign/expansion.md#FU-X183,FU-X183,Measure weekly forecasts trained exclusively on mature observations,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X184,FU-X184,Test whether reducing larger legs can recover imbalanced baskets,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X185,FU-X185,Collect six bounded demo checkpoints and one matured directional result,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X186,FU-X186,Allocate settled entries to the two signal feeds and account for the funding gap,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X187,FU-X187,Compare simultaneous entries on reconciled episodes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X188,FU-X188,Compare crowded trend reversals on matched demo market events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X189,FU-X189,Distinguish mark triggers from traded prices and test quiet-range breakouts,new scoped integration task,claimed,,,verify independently

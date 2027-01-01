@@ -167,3 +167,7 @@
 - **[FU-X183](redesign/expansion.md#FU-X183)** · Measure weekly forecasts trained exclusively on mature observations.
 - **[FU-X184](redesign/expansion.md#FU-X184)** · Test whether reducing larger legs can recover imbalanced baskets.
 - **[FU-X185](redesign/expansion.md#FU-X185)** · Collect six bounded demo checkpoints and one matured directional result.
+- **[FU-X186](redesign/expansion.md#FU-X186)** · Allocate settled entries to the two signal feeds and account for the funding gap.
+- **[FU-X187](redesign/expansion.md#FU-X187)** · Compare simultaneous entries on reconciled episodes.
+- **[FU-X188](redesign/expansion.md#FU-X188)** · Compare crowded trend reversals on matched demo market events.
+- **[FU-X189](redesign/expansion.md#FU-X189)** · Distinguish mark triggers from traded prices and test quiet-range breakouts.
