@@ -61,7 +61,7 @@ def schedule(panel, lag):
     return orders
 
 
-def evaluate(panel, orders, end, against, stress):
+def evaluate(panel, orders, end, against, stress, *, execution=None):
     cash = 5000.0
     risk = Risk()
     active = {}
@@ -79,7 +79,10 @@ def evaluate(panel, orders, end, against, stress):
             age = t - start
             # Frozen FU-X174 uses 18 as its time-exit sentinel. It charges
             # the current bar once and checks gaps before the timed exit.
-            low, high, row = step(pos, 18 if age == HOLD else age, b, stress)
+            if execution is None:
+                low, high, row = step(pos, 18 if age == HOLD else age, b, stress)
+            else:
+                low, high, row = execution(pos, age, b, stress, t)
             worst += low
             best += high
             close += row["net"]

@@ -28,3 +28,46 @@ removing the top two trades, and after removing any single market,
 outperformance of the opposite direction, drawdown below 5% and daily
 loss below 3% in every panel, cost and delay. Report failures without
 refitting. This is historical research on reused periods. No orders.
+
+## Findings
+
+The exit comparison below uses the first delay under cost stress on the
+same trend entries. No market or position was dropped. A change means the
+exit bar, reason or both changed. P&L amounts are simulated USDT.
+
+| Panel | Changed | Trade trigger | Mark trigger | Breakout base | Stress | Stress PF | Adverse |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Recent | 26 / 206 | −132.47 | −73.92 | −14.72 | −46.82 | 0.80 | −131.16 |
+| Earlier | 7 / 205 | −87.45 | −77.68 | −0.18 | −31.98 | 0.88 | −150.02 |
+| Additional | 4 / 202 | +33.51 | +45.68 | +49.16 | +10.48 | 1.04 | −81.86 |
+
+Reject. In the recent panel, 149 exits returned 15.41 gross against
+54.96 in stressed execution costs and 7.27 in net funding debits. In the
+additional panel the stressed result with the longer delay fell to 3.44
+and PF 1.01. None of the 18 cases cleared all criteria. Do not combine
+overlapping windows or variants into a forward record.
+
+Mark bars measure trigger conditions. Their timestamps cannot identify
+the simultaneous traded quote. The base and stress models approximate
+an intrabar fill at the trigger with the specified cost. Adverse uses
+the worse of that and the whole traded bar's unfavorable extreme, even
+when that extreme may have preceded the trigger. Both use a conservative
+full mark range for risk if exposed intrabar. Opening gaps precede timed
+exits. Inside a bar with both levels crossed, assume the stop occurred first.
+The mark simulator leaves the original last-price comparison unchanged.
+
+## Offline reproduction
+
+Use FU-X173, FU-X174 and FU-X175 public archives. Collect the demo marks
+with python mark_source.py MARKS and compare MARKS/marks.json with
+mark_files.json. Each panel needs 336 mark bars plus exactly 21 prior
+bars for the first signal. Longer history is unnecessary and included
+gaps outside this range. No gaps are filled. With pinned files run
+
+```sh
+python mark_trigger.py CANDLES FUNDING TRANSFER MARKS new-ledger.json > summary.json
+cmp summary.json mark_trigger_results.json
+```
+
+The simulator requires exact reproduction of all six original stressed
+trend summaries. Each case includes funding and cash reconciliation.
