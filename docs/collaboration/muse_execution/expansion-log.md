@@ -158,3 +158,9 @@
 - **[FU-X174](redesign/expansion.md#FU-X174)** · Measure whether rejecting reference disagreement improves demo signals.
 - **[FU-X175](redesign/expansion.md#FU-X175)** · Test two opposite-side crossover rules using matched reduced risk.
 - **[FU-X176](redesign/expansion.md#FU-X176)** · Challenge crossover reversal on earlier dates and freeze a prospective paper test.
+- **[FU-X177](redesign/expansion.md#FU-X177)** · Reprice the third directional observation and freeze the January 1 control.
+- **[FU-X178](redesign/expansion.md#FU-X178)** · Verify the in-progress crossover observation using closed candles.
+- **[FU-X179](redesign/expansion.md#FU-X179)** · Test spike rejection and downside resilience with matched opposite positions.
+- **[FU-X180](redesign/expansion.md#FU-X180)** · Reconcile funding and spread changes in the two paired observations.
+- **[FU-X181](redesign/expansion.md#FU-X181)** · Check demo mark extremes during an account access gap.
+- **[FU-X182](redesign/expansion.md#FU-X182)** · Test weekly BTC hedges against five laggards and matched controls.

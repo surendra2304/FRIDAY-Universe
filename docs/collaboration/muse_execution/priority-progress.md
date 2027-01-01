@@ -684,3 +684,29 @@ PR #5319. Both complete earlier periods failed stress. Separate queries confirme
 Both [FU-X168 accounting CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980467469) and [research CI through FU-X170](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52980491036) passed. The [combined research head through FU-X172](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52982139267) passed with 1,095 checks locally. The later integration head e85cd30cc through FU-X176 passed 1,107 local checks. [Hosted run for that head](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/52984319890) was dispatched separately.
 
 Isolated reproduction matched all four demo summaries from FU-X173 through FU-X176, the three corresponding ledgers and the initial paper evidence. The two complete older checks reject the apparent gain in more recent periods. The paper window has no initial signal and ends February 25, 2027 at 08:00 UTC. No paper or backtest observations are counted toward actual forward performance. An earlier read-only venue reconciliation succeeded. At the later attempt the bridge returned HTTP 503, so attribution of individual closed amounts to feed differences is still open. No trial was promoted. No order, risk reset, alert clearance, deployment or change to protective exits was made. Independent review remains outstanding.
+
+### FU-X177 — Reprice the third directional observation and freeze the January 1 control
+PR #5323. The opposite rule lost 2.1641% in the paper observation. Fourteen of 66 direction assignments equalled or exceeded it. January 1 is pinned separately. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X178 — Verify the in-progress crossover observation using closed candles
+PR #5324. All original 30 inputs and the 150 additional candles were checked. Both timelines had two priced signals and two provisional ones. All 32 prefix comparisons matched. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X179 — Test spike rejection and downside resilience with matched opposite positions
+PR #5325. Both rules failed. Rebuilt 10,964 overlapping scenario rows including controls. Three candidates under stress or delay reached drawdown halts. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X180 — Reconcile funding and spread changes in the two paired observations
+PR #5326. All 212 public receipts and eight modeled exits checked. Every estimated exit remained negative after fees. No confirmed account result. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X181 — Check demo mark extremes during an account access gap
+PR #5327. All 13 new test cases passed, including an exact trigger touch, an incomplete calendar and a 1,501-minute fetch. Current account access remains unresolved. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X182 — Test weekly BTC hedges against five laggards and matched controls
+PR #5328. All 1,740 simulated baskets including controls passed a decimal cash check. Both peer sets failed. The second exceeded the drawdown limit at both stress delays. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### January 1 · Public research and paused demo checks
+
+The [combined Stratex job](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53113423776/job/164472341625) passed at ae0c4c0dc through FU-X182. The corresponding local run passed 1,129 tests. A separate FRIDAY test asserts a 2026 date and failed at the year boundary. The full workflow therefore cannot be called green. No FRIDAY code was changed in this batch.
+
+A clean offline replay reproduced all three simulation summaries and all 12,704 overlapping ledger entries byte for byte. That includes alternative costs, opposite directions, control baskets and repeated dates. It gives no additional independent sample. All three strategy candidates failed. The 24-hour directional window is pending until January 2 at 08:16 UTC. Crossover monitoring has no final score before February 25 at 08:00 UTC.
+
+The private account bridge timed out at initialization on January 1. Funding and risk checks against historical public marks cannot establish current inventory, wallet, protective coverage or fills. An actual settlement reconciliation and the four feed differences still require a new read-only venue check. No entry authorization, order, alert change, deployment or production verification occurred.

@@ -3191,3 +3191,9 @@ expansion,redesign/expansion.md#FU-X173,FU-X173,Check whether historical referen
 expansion,redesign/expansion.md#FU-X174,FU-X174,Measure whether rejecting reference disagreement improves demo signals,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X175,FU-X175,Test two opposite-side crossover rules using matched reduced risk,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X176,FU-X176,Challenge crossover reversal on earlier dates and freeze a prospective paper test,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X177,FU-X177,Reprice the third directional observation and freeze the January 1 control,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X178,FU-X178,Verify the in-progress crossover observation using closed candles,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X179,FU-X179,Test spike rejection and downside resilience with matched opposite positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X180,FU-X180,Reconcile funding and spread changes in the two paired observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X181,FU-X181,Check demo mark extremes during an account access gap,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X182,FU-X182,Test weekly BTC hedges against five laggards and matched controls,new scoped integration task,claimed,,,verify independently
