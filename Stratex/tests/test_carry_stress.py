@@ -3250,3 +3250,66 @@ def test_crowd_only_uses_completed_signals_and_reserves_six_slots_including_the_
         assert all(sum(t-8<=x<=t for x in orders)<=6 for t in orders)
     panel["A"]["spec"]["floor"] = Decimal(200)
     assert not schedule(panel,0)
+
+
+def test_mark_quiet_window_is_past_only_and_requires_trade_confirmation():
+    from mark_trigger import breakout
+    from types import SimpleNamespace as Bar
+
+    a = [Bar(low=99, high=101, close=100)] * 21
+    assert breakout(a, 101) is None
+    assert breakout(a+[Bar(low=100,high=150,close=102)], 101) is None
+    assert breakout(a+[Bar(low=100,high=150,close=102)], 103) is None
+    assert breakout(a+[Bar(low=100,high=150,close=102)], 102) == (0.5,1,2)
+    assert breakout(a+[Bar(low=90,high=100,close=98)], 98) == (0.5,-1,2)
+    a[-1]=Bar(low=94,high=101,close=100)
+    assert breakout(a+[Bar(low=100,high=150,close=102)],102) is None
+
+
+def test_mark_triggers_do_not_use_traded_wicks_and_charge_once():
+    from mark_trigger import step
+    from types import SimpleNamespace as Bar
+
+    p=dict(qty=2,entry=100,dist=5,funding=0)
+    b=Bar(open=100,high=130,low=70,close=101,funding=.25)
+    m=Bar(open=100,high=103,low=98,close=102)
+    row=step(p,0,b,m,True,False)[2]
+    assert row["reason"] is None and p["funding"]==0 and row["gross"]==4
+    row=step(p,1,b,m,True,False)[2]
+    assert p["funding"]==-1 and abs(row["net"]-2.192)<1e-8
+    m.low,m.high=93,112
+    assert step(p,0,b,m,False,False)[2]["gross"]==-10
+    assert step(p,0,b,m,False,True)[2]["gross"]==-60
+    m.open,b.open=94,92
+    assert step(p,1,b,m,False,False)[2]["gross"]==-16
+    p["qty"]=-2
+    m.open,b.open=100,100
+    assert step(p,0,b,m,False,False)[2]["gross"]==-10
+    assert step(p,0,b,m,False,True)[2]["gross"]==-60
+    assert step(p,8,b,m,False,True)[2]["reason"]=="cap"
+
+
+def test_mark_grids_reject_shifted_times_and_extremes():
+    import json
+    import pytest
+    from mark_source import parse,FOUR,END
+
+    rows=[[t,1,2,.5,1,0,t+FOUR-1,0,0,0,0,0]for t in range(END-357*FOUR,END,FOUR)]
+    assert len(parse(json.dumps(rows),END))==357
+    with pytest.raises(ValueError):parse(json.dumps(rows),END+FOUR)
+    rows[-1][2]="nan"
+    with pytest.raises(ValueError):parse(json.dumps(rows),END)
+
+
+def test_mark_trigger_qualification_requires_every_panel_delay_and_execution_case():
+    import json
+    from mark_trigger import HERE, passes
+
+    data = json.loads((HERE / "mark_trigger_results.json").read_text())
+    checks = {(group, key): passes(row["candidate"], row["reverse"])
+              for group, cases in data["groups"].items()
+              for key, row in cases.items() if "candidate" in row}
+    assert len(checks) == 18
+    assert [k for k, v in checks.items() if v] == [("additional", "lag0_base")]
+    assert data["qualified"] == all(checks.values()) is False
+    assert all(data["groups"][group][key]["passed"] == ok for (group, key), ok in checks.items())
