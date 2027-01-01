@@ -47,3 +47,39 @@ breach, positive net excluding the best two weeks or every week with any
 single asset, and higher net than both controls. A halted control vetoes
 the comparison. Report every failure. No order interface, approved trading
 rule or automatic rollout.
+
+## Results
+
+The protocol was published at 55bfd9e73. Use the FU-X171 inputs from the
+other historical panels. Compare stdout against research/pair_stress/rank.json.
+
+    python past_only_ranking.py archive49 archive164 archive171 rank-ledger.json
+
+The ledger records all 122 coefficient vectors and the last label timestamp
+used for each. Every fit was checked separately against an augmented least
+squares system with a square root penalty. All coefficients agreed to within
+1e-11. The first prediction on August 5, 2024 used data through August 4
+at 04:00 UTC for the latest training label. The last forecast on November 30,
+2026 lacked an exit inside the archive. Exactly 121 forecasts had a complete
+evaluation horizon. Every case uses its own 5,000 simulated USDT book.
+
+| Panel | Case | Closed baskets | Net | Profit factor | Drawdown | Without best two |
+|---|---|---:|---:|---:|---:|---:|
+| 41 | Base | 69 | −85.18 | 0.72 | 3.50% | −120.96 |
+| 41 | Stress | 69 | −114.39 | 0.63 | 3.94% | −148.55 |
+| 41 | Delay | 69 | −115.45 | 0.64 | 4.02% | −145.23 |
+| 24 | Base | 121 | −16.86 | 0.97 | 3.92% | −145.58 |
+| 24 | Stress | 98 | −179.29 | 0.66 | 5.01% | −304.95 |
+| 24 | Delay | 118 | −220.15 | 0.69 | 5.17% | −329.86 |
+
+Both panels fail. The transfer run had 33.01 of gross price profit and 22.24
+of funding, less 72.11 of modeled costs at base execution. Both higher-cost
+cases hit the drawdown limit. Control halts prevent matched comparisons in
+several cases. Alternative executions and directions overlap. All 1,605
+basket outcomes passed the six-leg decimal cash audit.
+
+On the 41-contract panel 52 primary weeks were ineligible because of the
+net exposure limit after lot rounding. The model failed the limit on 33
+weeks, momentum on 36, and both on 17. No invalid lot was accepted.
+The historical result remains rejected even if a different sizing plan
+could have traded more often. Nothing was deployed.
