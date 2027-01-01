@@ -2950,3 +2950,45 @@ def test_demo_mark_capture_pages_without_sending_private_positions(monkeypatch):
     result = gap.capture(m, 1502*m)
     assert seen == [(m, 1501*m), (1501*m, 1502*m)]
     assert len(result["marks"]["AUSDT"]["bars"]) == 1501
+
+
+def test_relative_quality_skips_recent_week_and_rounds_hedge_first():
+    import numpy as np
+    from decimal import Decimal
+    from relative_quality import sides, lots
+
+    names = ["BTCUSDT"] + [str(i) for i in range(12)]
+    p = np.ones((600, 13))
+    p[504, 1:] = np.arange(1, 13)
+    p[505:] *= 30
+    assert sides(p, names, 546) == ([0, 1, 2, 3, 4, 5], [0, 12, 11, 10, 9, 8])
+    p[504, 6] = 5
+    assert sides(p, names, 546) is None
+    spec = dict(step=Decimal("1"), high=Decimal("200"), low=Decimal("1"), floor=Decimal("5"))
+    levels = np.array([46.0] + [1.0] * 5)
+    q = lots(levels, [spec]*6)
+    assert q.tolist() == [3, -27, -27, -27, -27, -27]
+    assert lots(levels, [spec]*5 + [dict(spec, floor=Decimal("50"))]) is None
+
+
+def test_relative_quality_basket_guard_includes_exit_funding_and_gaps():
+    import numpy as np
+    from relative_quality import episode
+
+    grid = pd.date_range("2025-03-03", periods=40, freq="4h", tz="UTC")
+    p = np.full((40, 6), 10.)
+    hi, lo = p.copy(), p.copy()
+    q = np.array([15., -3., -3., -3., -3., -3.])
+    lo[2, 0] = 8
+    p[3, 0] = lo[3, 0] = 7
+    f = np.zeros_like(p)
+    f[1, 0], f[3, 0], f[3, 1] = 2., .1, .5
+    x = episode(grid, (p, lo, hi, f), 1, q, True, 5000., 5000.)
+    assert x["end"] == 3 and x["exit"] == "guard" and not x["halt"]
+    assert x["gross"] == -45 and x["funding"] == -1.5
+    assert x["net"] == pytest.approx(-45 - 1.5 - 555 * .002)
+    assert x["dd"] >= -100 * x["net"] / 5000 - 1e-10
+    lo[2, 0] = 1
+    hi[2, 1] = 60
+    y = episode(grid, (p, lo, hi, f), 1, q, True, 5000., 5000.)
+    assert y["halt"] and y["dd"] >= 5 and y["daily"] >= 3
