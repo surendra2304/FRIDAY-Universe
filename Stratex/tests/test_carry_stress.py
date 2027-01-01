@@ -3299,3 +3299,17 @@ def test_mark_grids_reject_shifted_times_and_extremes():
     with pytest.raises(ValueError):parse(json.dumps(rows),END+FOUR)
     rows[-1][2]="nan"
     with pytest.raises(ValueError):parse(json.dumps(rows),END)
+
+
+def test_mark_trigger_qualification_requires_every_panel_delay_and_execution_case():
+    import json
+    from mark_trigger import HERE, passes
+
+    data = json.loads((HERE / "mark_trigger_results.json").read_text())
+    checks = {(group, key): passes(row["candidate"], row["reverse"])
+              for group, cases in data["groups"].items()
+              for key, row in cases.items() if "candidate" in row}
+    assert len(checks) == 18
+    assert [k for k, v in checks.items() if v] == [("additional", "lag0_base")]
+    assert data["qualified"] == all(checks.values()) is False
+    assert all(data["groups"][group][key]["passed"] == ok for (group, key), ok in checks.items())

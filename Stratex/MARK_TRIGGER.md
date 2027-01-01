@@ -44,7 +44,8 @@ exit bar, reason or both changed. P&L amounts are simulated USDT.
 Reject. In the recent panel, 149 exits returned 15.41 gross against
 54.96 in stressed execution costs and 7.27 in net funding debits. In the
 additional panel the stressed result with the longer delay fell to 3.44
-and PF 1.01. None of the 18 cases cleared all criteria. Do not combine
+and PF 1.01. Only the additional panel at base cost and the first delay passed individually.
+The strategy failed the required cross-panel and stress tests. Do not combine
 overlapping windows or variants into a forward record.
 
 Mark bars measure trigger conditions. Their timestamps cannot identify
