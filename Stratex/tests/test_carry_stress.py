@@ -2712,3 +2712,25 @@ def test_paper_seal_rejects_replacement_and_early_read(tmp_path, monkeypatch):
     monkeypatch.setattr(protocol, "SEAL", fake)
     with pytest.raises(ValueError, match="published seal"):
         protocol.original()
+
+
+def test_year_boundary_controls_keep_the_losing_paper_day_and_next_pin(tmp_path, monkeypatch):
+    import json
+    from prospective_control import run, source
+    from matched_control import replay
+
+    monkeypatch.setattr("prospective_control._now", lambda: pd.Timestamp("2027-01-01T09:00:00Z"))
+    control = source("dec31")[0].with_name("control.json")
+    result = run(replay=control, window="dec31")
+    assert result["orders"] == 0 and result["above_all_controls"] is False
+    assert result["means"]["long_only"] < result["means"]["countertrend"] < 0 < result["means"]["momentum"]
+    matched = replay(control, window="dec31")
+    assert matched == json.loads(control.with_name("matched.json").read_text())
+    assert (matched["assignments"], matched["at_least_as_good"]) == (66, 14)
+    assert run(window="jan01")["ready_at"] == "2027-01-02T08:16:00+00:00"
+    with pytest.raises(ValueError, match="pending"):
+        run(output=tmp_path / "too_early", window="jan01")
+    assert not (tmp_path / "too_early").exists()
+    monkeypatch.setattr("prospective_control._now", lambda: pd.Timestamp("2027-01-03T01:00:00Z"))
+    with pytest.raises(ValueError):
+        run(replay=control, window="jan01")
