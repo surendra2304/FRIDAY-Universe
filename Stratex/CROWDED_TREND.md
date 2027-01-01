@@ -27,3 +27,28 @@ episodes, positive net above the matched control, PF at least 1.2, positive
 halves by entry, positive net after dropping the two best winners and after
 excluding any single market, and no risk halt. Missing histories withhold
 qualification. No deployment, order access or account data.
+
+## Evidence
+
+Protocol commit 367c72071 preceded scoring. Run from Stratex against the
+same digest-matching public demo inputs used in FU-X173 through FU-X176.
+
+    python crowded_trend.py archive173 archive174 archive175 archive176 trades.json
+
+Compare stdout to crowded_trend_results.json. Each comparison uses the
+same 5,000 simulated USDT starting balance. Net figures are after costs.
+
+| Group | Markets | Fade trades in first stressed run | Base fade | Stress fade | Stress PF | Delayed stress fade | Stress trend |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Recent | 30 | 206 | −93.02 | −124.79 | 0.68 | −133.01 | −132.47 |
+| Earlier | 30 | 205 | +0.13 | −28.92 | 0.91 | −56.85 | −87.45 |
+| Additional | 24 | 202 | −103.32 | −145.17 | 0.62 | −154.09 | +33.51 |
+| Earlier 4 | 30 | 209 | −90.48 | −133.20 | 0.66 | −236.45 | −63.44 |
+| Earlier 5 | 30 | 203 | −123.29 | −156.16 | 0.58 | −92.81 | −45.80 |
+
+The candidate lost in every stressed test. The additional markets had a
+profitable trend control, but that control lost on the recent original
+markets. Neither direction qualifies. The same missing funding histories
+as FU-X176 blocked periods 2 and 3. The 8,192 simulated rows include both
+directions, two costs and two delays. They are overlapping scenarios.
+No live or demo orders were submitted.
