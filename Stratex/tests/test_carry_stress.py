@@ -3135,3 +3135,118 @@ def test_public_observer_restarts_do_not_capture_the_same_close(monkeypatch, tmp
     (tmp_path/"bar-123.json").write_text("{}")
     with pytest.raises(ValueError, match="unexpected"):
         o.step(tmp_path, tmp_path)
+
+
+def test_settled_signal_groups_separate_losses_open_exposure_and_missing_reference():
+    from settled_signal_review import partition
+
+    entries = [
+        dict(symbol="A", owner="s", time=1, side=1, open=False, net=-100),
+        dict(symbol="B", owner="s", time=2, side=-1, open=False, net=25),
+        dict(symbol="C", owner="s", time=3, side=-1, open=True, net=50),
+    ]
+    rows = [dict(e, demo=e["side"], reference=e["side"] if i == 0 else 0) for i, e in enumerate(entries)]
+    result = partition(entries, rows)
+    assert result["same"]["net"] == -100 and result["same"]["losses"] == 1
+    assert result["reference_mismatch"]["net"] == 25
+    assert result["pending"] == 1
+    for invalid in (rows[:2], rows + [rows[0]], [*rows[:2], dict(rows[2], owner="unknown")]):
+        with pytest.raises(ValueError):
+            partition(entries, invalid)
+
+
+def test_settled_private_book_requires_full_cash_match_by_owner():
+    from settled_signal_review import validate
+
+    rows = [dict(owner="s", symbol="X", side=1, time=5, open=False, net=-100)]
+    totals = dict(residual="0", closed={"s": [1, "-0.000001", "0", "0.000001", "0", 0, 1]}, open={})
+    validate(rows, totals)
+    for bad in (dict(net=-99), dict(open=True), dict(side=True), dict(net=-100.0), dict(owner="x")):
+        with pytest.raises(ValueError):
+            validate([dict(rows[0], **bad)], totals)
+    with pytest.raises(ValueError):
+        validate(rows, dict(totals, residual="0.00000001"))
+
+
+def test_zero_rate_with_no_credit_is_distinct_from_missing_nonzero_receipt():
+    from settled_signal_review import reconcile_rates
+
+    evidence = {"A": [{"fundingTime": 0, "fundingRate": "0", "markPrice": "1", "symbol": "A"},
+                      {"fundingTime": 28800000, "fundingRate": "-0.100000009", "markPrice": "1", "symbol": "A"}]}
+    receipt = [28800000, "A", "0.10000000"]
+    result = reconcile_rates({"A": "1"}, evidence, [receipt], "0.10000000")
+    assert result["paid"] == 1 and result["zero"] == 1
+    for bad in ([], [receipt, receipt], [[0,"A","0.10000000"]], [[28800000,"A","0.10000001"]]):
+        with pytest.raises(ValueError):
+            reconcile_rates({"A": "1"}, evidence, bad, "0.10000000")
+
+
+def test_capacity_replay_treats_exit_and_entry_at_same_time_conservatively():
+    from entry_concentration import select
+
+    rows = [dict(time=10, end=30), dict(time=30, end=50), dict(time=31, end=None)]
+    assert select(rows, cap=1) == ([10,31], 1)
+    assert select(rows, per_bar=True) == ([10], 1)
+    rows[0]["end"] = None
+    assert select(rows, cap=1) == ([10], 1)
+    rows[1]["time"] = 10
+    with pytest.raises(ValueError):
+        select(rows)
+
+
+def test_open_marks_do_not_promote_a_losing_closed_subset():
+    from entry_concentration import analyze
+
+    entries = [dict(time=10, end=20, open=False, net=-5, symbol="A", owner="trend"),
+               dict(time=30, end=None, open=True, net=-1, symbol="B", owner="trend"),
+               dict(time=14400001, end=14400002, open=False, net=10, symbol="C", owner="trend"),
+               dict(time=14400003, end=14400004, open=False, net=-100, symbol="D", owner="V43_GATE2_PROOF")]
+    result = analyze(entries, {"B":100})
+    assert result["baseline"]["marked_net"] == 104 and result["baseline"]["count"] == 2
+    assert not result["baseline"]["passes"]
+    assert result["combined"]["marked_net"] == 5 and result["combined"]["outstanding"] == 0
+    assert result["later"]["marked_net"] == 99
+    assert result["baseline"]["peak"] == 2
+    for bad in ({}, {"B": True}, {"B":100,"C":0}):
+        with pytest.raises(ValueError):
+            analyze(entries, bad)
+
+
+def test_capacity_never_discards_losses_as_winners():
+    from entry_concentration import analyze
+
+    entries = [dict(time=t, end=t+1, owner="trend", net=-3, open=False, symbol="X") for t in (10,20,30)]
+    result = analyze(entries, {})
+    assert result["baseline"]["minus_two"] == -9
+    assert result["first"]["minus_two"] == -3
+
+
+def test_crowd_counts_reserved_signals_but_never_reuses_their_positions():
+    from crowded_trend import choose
+
+    obs = [("C", 1, .03), ("A", 1, .02), ("B", 1, .02), ("D", -1, .6)]
+    assert choose(obs, set()) == ("C", 1)
+    assert choose(obs, {"C"}) == ("A", 1)
+    assert choose(obs[1:], set()) is None
+    assert choose(obs+[("E", -1, .1)], set()) is None
+    assert choose([(s, -v, x) for s,v,x in obs], set()) == ("C", -1)
+    assert choose(obs, {"A", "B", "C"}) is None
+
+
+def test_crowd_only_uses_completed_signals_and_reserves_six_slots_including_the_exit():
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from crowded_trend import schedule
+
+    panel = {s:dict(bars=[SimpleNamespace(open=10.,close=10.,atr=.1)]*336, signals=[1]*336,
+                    spec=dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("200"),floor=Decimal(5)))
+             for s in "ABCDEFGH"}
+    for lag in (0, 1):
+        orders = schedule(panel,lag)
+        assert list(orders)[:7] == [2+lag,3+lag,4+lag,5+lag,6+lag,7+lag,11+lag]
+        assert orders[2+lag]["sym"] == orders[11+lag]["sym"] == "A"
+        assert orders[2+lag]["qty"] > 0
+        assert max(orders)+8<336
+        assert all(sum(t-8<=x<=t for x in orders)<=6 for t in orders)
+    panel["A"]["spec"]["floor"] = Decimal(200)
+    assert not schedule(panel,0)
