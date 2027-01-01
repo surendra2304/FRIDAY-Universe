@@ -1,4 +1,4 @@
-name: DNS Fix — repoint DuckDNS at Server 1 (emergency failover 2027-01-01: Server 2 Caddy down, bridge wedged, SSH banner timeout; backup bridge on Server 1 verified healthy)
+name: DNS Fix — repoint DuckDNS at Server 1
 
 # Owner directive (2026-11-13): the DuckDNS record for
 # friday-universe.duckdns.org drifted to the DuckDNS catch-all, killing every
