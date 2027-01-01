@@ -3204,3 +3204,7 @@ expansion,redesign/expansion.md#FU-X186,FU-X186,Allocate settled entries to the 
 expansion,redesign/expansion.md#FU-X187,FU-X187,Compare simultaneous entries on reconciled episodes,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X188,FU-X188,Compare crowded trend reversals on matched demo market events,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X189,FU-X189,Distinguish mark triggers from traded prices and test quiet-range breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X190,FU-X190,Test a funding debit reserve across one capital budget,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X191,FU-X191,Avoid admitting hedges when recent prices signal a discount exit,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X192,FU-X192,Transfer hedge rules to the remaining eleven symbols,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X193,FU-X193,Verify capped funding projections with a frozen public demo basket,new scoped integration task,claimed,,,verify independently

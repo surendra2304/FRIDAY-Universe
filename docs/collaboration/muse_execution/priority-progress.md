@@ -747,3 +747,25 @@ PR #5335. Of 613 first-delay controls, 37 changed exit bar or reason. One of 18 
 A fresh read-only venue reconciliation matched the balance and the payments in the intervening gap. Rechecking order side, trigger type, open status and quantity coverage found a closing stop and target for each open position. This checks the observed orders only. The measurement warnings, aggregate risk and entry pause remain in force. There is no authority to restart entries from this analysis.
 
 [Stratex integration tests](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53189058589/job/164710084201) passed at 5da0edb70 through FU-X188. Local integration passed 1,144 tests at that revision and 1,148 at 93ddfde87 through FU-X189. The overall workflow on the first revision failed the separate FRIDAY fixed-year check. All four PRs remain subject to independent review.
+
+### FU-X190 — Test a funding debit reserve across one capital budget
+PR #5336. All eight stressed checks failed. The full book gained over three years but lost during 2026. The prior 36 simulations reproduced unchanged. Offline replay matched all 3,284 scenario rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X191 — Avoid admitting hedges when recent prices signal a discount exit
+PR #5337. Both screens reduced recent losses without clearing the required conditions. All 4,180 historical rows matched in the isolated replay. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X192 — Transfer hedge rules to the remaining eleven symbols
+PR #5338. Six symbols qualified for analysis. Both rules failed annual stress and count tests. A separate offline replay matched the 596 overlapping simulation rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X193 — Verify capped funding projections with a frozen public demo basket
+PR #5339. All 36 quote pairs were measured and seven selected. The January 8 follow-up has not matured. Synthetic cash and incomplete evidence tests passed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+#### January 1 · Shared hedge and transfer checks
+
+Each simulated account had a single capital budget. The funding reserve earned 67.28 simulated USDT over the full history and lost 9.93 in January through November 2026 at the first stressed delay. The seven-day veto reduced that loss to 5.20 while reducing closes from 100 to 81. On six separate markets the longer delay still lost money in calendar 2026 even with the modeled slippage removed from that fixed path. All of these are failed historical studies. Separate offline runs reproduced all three summaries and 8,060 overlapping rows.
+
+The FU-X193 prospective opening evidence uses only public test order books and funding. A second calculation using decimal depth consumption and minimum contiguous funding sums checked all 3,240 receipts and reproduced the seven selections. A bounded local collector logged a wait for January 8 at 19:58:18 UTC. Runtime interruptions can prevent collection. Verify the actual follow-up file before reporting any outcome. A projection alone has no realized value.
+
+[Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53191120884/job/164716673918) passed at ce514943c through FU-X192. The corresponding local run passed 1,154 tests and the local integrated branch at 975629fee through FU-X193 passed 1,158. The overall workflow failed the unrelated FRIDAY year assertion again. No candidate has approval. No production change, account write or entry release.
+
+The resumed public-only observer captured the January 1 20:00 UTC boundary at 20:02:04 UTC. Offline replay verified the noon, 16:00 and 20:00 prefixes against the previous observations. Three of six checkpoints are present. No matured control is recorded. The next expected collection is January 2 at 00:02 UTC.

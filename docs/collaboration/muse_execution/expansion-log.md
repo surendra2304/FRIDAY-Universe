@@ -171,3 +171,7 @@
 - **[FU-X187](redesign/expansion.md#FU-X187)** · Compare simultaneous entries on reconciled episodes.
 - **[FU-X188](redesign/expansion.md#FU-X188)** · Compare crowded trend reversals on matched demo market events.
 - **[FU-X189](redesign/expansion.md#FU-X189)** · Distinguish mark triggers from traded prices and test quiet-range breakouts.
+- **[FU-X190](redesign/expansion.md#FU-X190)** · Test a funding debit reserve across one capital budget.
+- **[FU-X191](redesign/expansion.md#FU-X191)** · Avoid admitting hedges when recent prices signal a discount exit.
+- **[FU-X192](redesign/expansion.md#FU-X192)** · Transfer hedge rules to the remaining eleven symbols.
+- **[FU-X193](redesign/expansion.md#FU-X193)** · Verify capped funding projections with a frozen public demo basket.
