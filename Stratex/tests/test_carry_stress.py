@@ -3219,3 +3219,34 @@ def test_capacity_never_discards_losses_as_winners():
     result = analyze(entries, {})
     assert result["baseline"]["minus_two"] == -9
     assert result["first"]["minus_two"] == -3
+
+
+def test_crowd_counts_reserved_signals_but_never_reuses_their_positions():
+    from crowded_trend import choose
+
+    obs = [("C", 1, .03), ("A", 1, .02), ("B", 1, .02), ("D", -1, .6)]
+    assert choose(obs, set()) == ("C", 1)
+    assert choose(obs, {"C"}) == ("A", 1)
+    assert choose(obs[1:], set()) is None
+    assert choose(obs+[("E", -1, .1)], set()) is None
+    assert choose([(s, -v, x) for s,v,x in obs], set()) == ("C", -1)
+    assert choose(obs, {"A", "B", "C"}) is None
+
+
+def test_crowd_only_uses_completed_signals_and_reserves_six_slots_including_the_exit():
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from crowded_trend import schedule
+
+    panel = {s:dict(bars=[SimpleNamespace(open=10.,close=10.,atr=.1)]*336, signals=[1]*336,
+                    spec=dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("200"),floor=Decimal(5)))
+             for s in "ABCDEFGH"}
+    for lag in (0, 1):
+        orders = schedule(panel,lag)
+        assert list(orders)[:7] == [2+lag,3+lag,4+lag,5+lag,6+lag,7+lag,11+lag]
+        assert orders[2+lag]["sym"] == orders[11+lag]["sym"] == "A"
+        assert orders[2+lag]["qty"] > 0
+        assert max(orders)+8<336
+        assert all(sum(t-8<=x<=t for x in orders)<=6 for t in orders)
+    panel["A"]["spec"]["floor"] = Decimal(200)
+    assert not schedule(panel,0)

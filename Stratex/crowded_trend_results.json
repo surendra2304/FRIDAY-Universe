@@ -1,0 +1,826 @@
+{
+  "orders": 0,
+  "qualified": false,
+  "groups": {
+    "recent": {
+      "cases": {
+        "lag0_base": {
+          "fade": {
+            "count": 206,
+            "net": -93.01875055578495,
+            "pf": 0.7532395236783729,
+            "dd": 2.485388347614681,
+            "daily": 0.5125978388074048,
+            "halt": null,
+            "minus_two": -111.50841259413113,
+            "halves": [
+              -59.56049781956463,
+              -33.45825273622033
+            ],
+            "without_one": -125.86251745410696,
+            "cost": 29.127079081655847,
+            "gross": -63.66461139422383,
+            "funding": -0.22706007990527963
+          },
+          "trend": {
+            "count": 206,
+            "net": -100.97673244642107,
+            "pf": 0.7331027336026199,
+            "dd": 3.074911040453332,
+            "daily": 0.5800381004087196,
+            "halt": null,
+            "minus_two": -119.65141673082844,
+            "halves": [
+              -17.2817639889371,
+              -83.69496845748395
+            ],
+            "without_one": -115.20219694574729,
+            "cost": 29.129834784093372,
+            "gross": -72.11526988030239,
+            "funding": 0.268372217974717
+          }
+        },
+        "lag0_stress": {
+          "fade": {
+            "count": 206,
+            "net": -124.7892375315405,
+            "pf": 0.6847138955392825,
+            "dd": 3.079548384524866,
+            "daily": 0.5280819498625022,
+            "halt": null,
+            "minus_two": -143.03602589307096,
+            "halves": [
+              -76.40580968789588,
+              -48.383427843644625
+            ],
+            "without_one": -154.59521121147625,
+            "cost": 58.25415816331169,
+            "gross": -63.66461139422383,
+            "funding": -2.87046797400499
+          },
+          "trend": {
+            "count": 206,
+            "net": -132.47270232866333,
+            "pf": 0.6659160713476043,
+            "dd": 3.518912759271342,
+            "daily": 0.5965213455414897,
+            "halt": null,
+            "minus_two": -150.90522805430848,
+            "halves": [
+              -33.89635614870819,
+              -98.57634617995514
+            ],
+            "without_one": -143.61796178502374,
+            "cost": 58.259669568186744,
+            "gross": -72.11526988030239,
+            "funding": -2.0977628801741877
+          }
+        },
+        "lag1_base": {
+          "fade": {
+            "count": 206,
+            "net": -101.33732874849909,
+            "pf": 0.7221590288663102,
+            "dd": 2.489817003667172,
+            "daily": 0.5037569015442611,
+            "halt": null,
+            "minus_two": -120.42310444217435,
+            "halves": [
+              -68.61133537520988,
+              -32.72599337328917
+            ],
+            "without_one": -118.38583593674626,
+            "cost": 29.10754677788593,
+            "gross": -72.2056764715349,
+            "funding": -0.024105499078212373
+          },
+          "trend": {
+            "count": 206,
+            "net": -115.08516994766961,
+            "pf": 0.6916443124121595,
+            "dd": 3.563344347916164,
+            "daily": 0.4858224736837613,
+            "halt": null,
+            "minus_two": -133.74283449302123,
+            "halves": [
+              -15.962201016756792,
+              -99.1229689309128
+            ],
+            "without_one": -127.29658174475136,
+            "cost": 29.105388860914545,
+            "gross": -86.25523294567621,
+            "funding": 0.2754518589211551
+          }
+        },
+        "lag1_stress": {
+          "fade": {
+            "count": 206,
+            "net": -133.00503720114003,
+            "pf": 0.6526651442832094,
+            "dd": 3.085043056275172,
+            "daily": 0.5125866024529468,
+            "halt": null,
+            "minus_two": -151.90176301322197,
+            "halves": [
+              -85.19692538498842,
+              -47.80811181615163
+            ],
+            "without_one": -147.8698736450489,
+            "cost": 58.21509355577186,
+            "gross": -72.2056764715349,
+            "funding": -2.584267173833285
+          },
+          "trend": {
+            "count": 206,
+            "net": -146.58374198655474,
+            "pf": 0.6255941758950306,
+            "dd": 4.0117598113246995,
+            "daily": 0.4996683903264243,
+            "halt": null,
+            "minus_two": -165.00644806807009,
+            "halves": [
+              -32.31817005175627,
+              -114.26557193479846
+            ],
+            "without_one": -158.0445841074615,
+            "cost": 58.21077772182909,
+            "gross": -86.25523294567621,
+            "funding": -2.1177313190494336
+          }
+        }
+      },
+      "panel_pass": false,
+      "markets": 30
+    },
+    "earlier": {
+      "cases": {
+        "lag0_base": {
+          "fade": {
+            "count": 205,
+            "net": 0.1325060608276658,
+            "pf": 1.0004174025496089,
+            "dd": 1.4054428528539997,
+            "daily": 0.4269681433271999,
+            "halt": null,
+            "minus_two": -18.70583277890236,
+            "halves": [
+              -7.985330835440933,
+              8.117836896268605
+            ],
+            "without_one": -25.556147619244943,
+            "cost": 26.889688214565446,
+            "gross": 25.64406513322819,
+            "funding": 1.378129142164924
+          },
+          "trend": {
+            "count": 205,
+            "net": -56.96832869872537,
+            "pf": 0.8430892171288031,
+            "dd": 1.9720928549372019,
+            "daily": 0.6140053060980644,
+            "halt": null,
+            "minus_two": -75.88395554880104,
+            "halves": [
+              8.043207071845005,
+              -65.01153577057039
+            ],
+            "without_one": -68.98615686900534,
+            "cost": 26.89043991606888,
+            "gross": -28.724625861817973,
+            "funding": -1.3532629208385283
+          }
+        },
+        "lag0_stress": {
+          "fade": {
+            "count": 205,
+            "net": -28.922884920734077,
+            "pf": 0.9129328941389296,
+            "dd": 1.6608920334647004,
+            "daily": 0.43281414546683106,
+            "halt": null,
+            "minus_two": -47.53106306378874,
+            "halves": [
+              -21.84586983555289,
+              -7.077015085181218
+            ],
+            "without_one": -53.435782806863266,
+            "cost": 53.77937642913089,
+            "gross": 25.64406513322819,
+            "funding": -0.7875736248314045
+          },
+          "trend": {
+            "count": 205,
+            "net": -87.44843946147171,
+            "pf": 0.7699610056927021,
+            "dd": 2.3983818384167965,
+            "daily": 0.6355044017270273,
+            "halt": null,
+            "minus_two": -106.1273084171529,
+            "halves": [
+              -6.0313426039228,
+              -81.41709685754893
+            ],
+            "without_one": -96.43939899871043,
+            "cost": 53.78087983213776,
+            "gross": -28.724625861817973,
+            "funding": -4.942933767515991
+          }
+        },
+        "lag1_base": {
+          "fade": {
+            "count": 205,
+            "net": -27.73587798408954,
+            "pf": 0.9203067686461753,
+            "dd": 2.016077753942369,
+            "daily": 0.4782212038174971,
+            "halt": null,
+            "minus_two": -46.49027727063757,
+            "halves": [
+              10.667517590208643,
+              -38.40339557429818
+            ],
+            "without_one": -54.11353889642384,
+            "cost": 26.883487741144613,
+            "gross": -2.1490662601357573,
+            "funding": 1.2966760171908365
+          },
+          "trend": {
+            "count": 205,
+            "net": -42.52674160141913,
+            "pf": 0.8846920607280923,
+            "dd": 1.665026686225879,
+            "daily": 0.5696997425333694,
+            "halt": null,
+            "minus_two": -61.68223176021236,
+            "halves": [
+              -9.521682587484477,
+              -33.00505901393466
+            ],
+            "without_one": -78.96160916666948,
+            "cost": 26.898381317926738,
+            "gross": -14.744522669029587,
+            "funding": -0.8838376144628173
+          }
+        },
+        "lag1_stress": {
+          "fade": {
+            "count": 205,
+            "net": -56.85000475070143,
+            "pf": 0.8437850209659002,
+            "dd": 2.5164326935405823,
+            "daily": 0.4846406174479734,
+            "halt": null,
+            "minus_two": -75.37924332624146,
+            "halves": [
+              -3.257445649562756,
+              -53.59255910113868
+            ],
+            "without_one": -79.83892504299413,
+            "cost": 53.766975482289226,
+            "gross": -2.1490662601357573,
+            "funding": -0.9339630082764565
+          },
+          "trend": {
+            "count": 205,
+            "net": -72.88321595010785,
+            "pf": 0.8112039702627794,
+            "dd": 2.0620810997793226,
+            "daily": 0.5848754103530918,
+            "halt": null,
+            "minus_two": -91.76047249359212,
+            "halves": [
+              -23.540547524797645,
+              -49.3426684253102
+            ],
+            "without_one": -106.3283150776962,
+            "cost": 53.796762635853476,
+            "gross": -14.744522669029587,
+            "funding": -4.341930645224775
+          }
+        }
+      },
+      "panel_pass": false,
+      "markets": 30
+    },
+    "additional": {
+      "cases": {
+        "lag0_base": {
+          "fade": {
+            "count": 202,
+            "net": -103.32459782654081,
+            "pf": 0.7096231556124132,
+            "dd": 2.8447818858221785,
+            "daily": 0.5646474836102144,
+            "halt": null,
+            "minus_two": -121.7715087585222,
+            "halves": [
+              -35.79891364210624,
+              -67.52568418443452
+            ],
+            "without_one": -117.55943806517496,
+            "cost": 27.476838202401677,
+            "gross": -77.98469359286307,
+            "funding": 2.1369339687239792
+          },
+          "trend": {
+            "count": 202,
+            "net": 76.85020714744758,
+            "pf": 1.2758220195246184,
+            "dd": 0.8686428483311692,
+            "daily": 0.38443942960979527,
+            "halt": null,
+            "minus_two": 57.70200015748314,
+            "halves": [
+              27.695772949320467,
+              49.15443419812712
+            ],
+            "without_one": 44.7806984588211,
+            "cost": 27.43051437617212,
+            "gross": 106.07550756062174,
+            "funding": -1.7947860370020299
+          }
+        },
+        "lag0_stress": {
+          "fade": {
+            "count": 202,
+            "net": -145.17286136735444,
+            "pf": 0.6199656016433277,
+            "dd": 3.5490728768561297,
+            "daily": 0.5763519289814778,
+            "halt": null,
+            "minus_two": -163.22435021369807,
+            "halves": [
+              -55.58283716356329,
+              -89.59002420379117
+            ],
+            "without_one": -156.61013833581467,
+            "cost": 54.95367640480335,
+            "gross": -77.98469359286307,
+            "funding": -12.234491369688044
+          },
+          "trend": {
+            "count": 202,
+            "net": 33.50979201146413,
+            "pf": 1.1106474006984166,
+            "dd": 1.109349301447926,
+            "daily": 0.40014589796043554,
+            "halt": null,
+            "minus_two": 14.719355296542066,
+            "halves": [
+              8.493906028024908,
+              25.015885983439247
+            ],
+            "without_one": 4.772626604907099,
+            "cost": 54.86102875234424,
+            "gross": 106.07550756062174,
+            "funding": -17.704686796813345
+          }
+        },
+        "lag1_base": {
+          "fade": {
+            "count": 201,
+            "net": -113.55315603083082,
+            "pf": 0.6872945269231822,
+            "dd": 2.636092970427606,
+            "daily": 0.6143495746887662,
+            "halt": null,
+            "minus_two": -132.21498206622232,
+            "halves": [
+              -36.58689014685234,
+              -76.9662658839785
+            ],
+            "without_one": -131.25017498707248,
+            "cost": 27.28555123171598,
+            "gross": -89.14810328796825,
+            "funding": 2.8804984888533927
+          },
+          "trend": {
+            "count": 201,
+            "net": 70.69095302951484,
+            "pf": 1.2524671354995582,
+            "dd": 0.8871517422512465,
+            "daily": 0.4603185737213411,
+            "halt": null,
+            "minus_two": 51.45502188304978,
+            "halves": [
+              31.53759273106799,
+              39.15336029844688
+            ],
+            "without_one": 37.11637531465557,
+            "cost": 27.265016359121386,
+            "gross": 97.54264470901657,
+            "funding": 0.4133246796196728
+          }
+        },
+        "lag1_stress": {
+          "fade": {
+            "count": 201,
+            "net": -154.08878063777522,
+            "pf": 0.6014014983343787,
+            "dd": 3.4034489984448357,
+            "daily": 0.6307386302149331,
+            "halt": null,
+            "minus_two": -172.45221545075194,
+            "halves": [
+              -56.266665313182806,
+              -97.82211532459239
+            ],
+            "without_one": -169.44417542666037,
+            "cost": 54.57110246343196,
+            "gross": -89.14810328796825,
+            "funding": -10.36957488637498
+          },
+          "trend": {
+            "count": 201,
+            "net": 28.240395401307865,
+            "pf": 1.0930495307436547,
+            "dd": 1.05567185332055,
+            "daily": 0.47183217116456566,
+            "halt": null,
+            "minus_two": 9.190752661721852,
+            "halves": [
+              12.113212122290925,
+              16.127183279016936
+            ],
+            "without_one": 2.792056408575172,
+            "cost": 54.53003271824277,
+            "gross": 97.54264470901657,
+            "funding": -14.772216589465947
+          }
+        }
+      },
+      "panel_pass": false,
+      "markets": 24
+    },
+    "earlier_2": {
+      "missing": {
+        "BTCUSDT": "incomplete settlement history",
+        "ETHUSDT": "incomplete settlement history",
+        "SOLUSDT": "incomplete settlement history",
+        "BNBUSDT": "incomplete settlement history",
+        "XRPUSDT": "incomplete settlement history",
+        "DOGEUSDT": "incomplete settlement history",
+        "ADAUSDT": "incomplete settlement history",
+        "LTCUSDT": "incomplete settlement history",
+        "LINKUSDT": "incomplete settlement history",
+        "DOTUSDT": "incomplete settlement history",
+        "TRXUSDT": "incomplete settlement history",
+        "AVAXUSDT": "incomplete settlement history",
+        "NEARUSDT": "incomplete settlement history",
+        "ATOMUSDT": "incomplete settlement history",
+        "UNIUSDT": "incomplete settlement history",
+        "ETCUSDT": "incomplete settlement history",
+        "BCHUSDT": "incomplete settlement history",
+        "FILUSDT": "incomplete settlement history",
+        "APTUSDT": "incomplete settlement history",
+        "ARBUSDT": "incomplete settlement history",
+        "OPUSDT": "incomplete settlement history",
+        "INJUSDT": "incomplete settlement history",
+        "SUIUSDT": "incomplete settlement history",
+        "XLMUSDT": "incomplete settlement history",
+        "HBARUSDT": "incomplete settlement history",
+        "ALGOUSDT": "incomplete settlement history",
+        "VETUSDT": "incomplete settlement history",
+        "SANDUSDT": "incomplete settlement history",
+        "MANAUSDT": "incomplete settlement history",
+        "AAVEUSDT": "incomplete settlement history"
+      },
+      "panel_pass": false
+    },
+    "earlier_3": {
+      "missing": {
+        "BTCUSDT": "incomplete settlement history",
+        "ETHUSDT": "incomplete settlement history",
+        "SOLUSDT": "incomplete settlement history",
+        "BNBUSDT": "incomplete settlement history",
+        "XRPUSDT": "incomplete settlement history",
+        "DOGEUSDT": "incomplete settlement history",
+        "ADAUSDT": "incomplete settlement history",
+        "LTCUSDT": "incomplete settlement history",
+        "LINKUSDT": "incomplete settlement history",
+        "DOTUSDT": "incomplete settlement history",
+        "TRXUSDT": "incomplete settlement history",
+        "AVAXUSDT": "incomplete settlement history",
+        "NEARUSDT": "incomplete settlement history",
+        "ATOMUSDT": "incomplete settlement history",
+        "UNIUSDT": "incomplete settlement history",
+        "ETCUSDT": "incomplete settlement history",
+        "BCHUSDT": "incomplete settlement history",
+        "FILUSDT": "incomplete settlement history",
+        "APTUSDT": "incomplete settlement history",
+        "ARBUSDT": "incomplete settlement history",
+        "OPUSDT": "incomplete settlement history",
+        "INJUSDT": "incomplete settlement history",
+        "SUIUSDT": "incomplete settlement history",
+        "XLMUSDT": "incomplete settlement history",
+        "HBARUSDT": "incomplete settlement history",
+        "ALGOUSDT": "incomplete settlement history",
+        "VETUSDT": "incomplete settlement history",
+        "SANDUSDT": "incomplete settlement history",
+        "MANAUSDT": "incomplete settlement history",
+        "AAVEUSDT": "incomplete settlement history"
+      },
+      "panel_pass": false
+    },
+    "earlier_4": {
+      "cases": {
+        "lag0_base": {
+          "fade": {
+            "count": 209,
+            "net": -90.47659304108436,
+            "pf": 0.7559687729111729,
+            "dd": 2.4078428944452,
+            "daily": 0.5284228707907901,
+            "halt": null,
+            "minus_two": -108.47596876616475,
+            "halves": [
+              -45.910781719951636,
+              -44.56581132113272
+            ],
+            "without_one": -116.44526717111287,
+            "cost": 39.24626227023174,
+            "gross": -52.940469233697485,
+            "funding": 1.7101384628448733
+          },
+          "trend": {
+            "count": 209,
+            "net": -19.552639487910767,
+            "pf": 0.9428503649035191,
+            "dd": 2.0144986611407956,
+            "daily": 0.4106669638600513,
+            "halt": null,
+            "minus_two": -37.968721092922806,
+            "halves": [
+              -39.8567075373188,
+              20.304068049407995
+            ],
+            "without_one": -53.49084021019476,
+            "cost": 39.266734826663594,
+            "gross": 20.59421268527068,
+            "funding": -0.8801173465178879
+          }
+        },
+        "lag0_stress": {
+          "fade": {
+            "count": 209,
+            "net": -133.20312941186302,
+            "pf": 0.662263863520074,
+            "dd": 2.971833335000962,
+            "daily": 0.5524900008949563,
+            "halt": null,
+            "minus_two": -150.80260712542895,
+            "halves": [
+              -67.63751897367669,
+              -65.56561043818627
+            ],
+            "without_one": -157.5290312009654,
+            "cost": 78.49252454046348,
+            "gross": -52.940469233697485,
+            "funding": -1.7701356377020057
+          },
+          "trend": {
+            "count": 209,
+            "net": -63.43943832997445,
+            "pf": 0.82671731905334,
+            "dd": 2.237604350748823,
+            "daily": 0.4322710410049502,
+            "halt": null,
+            "minus_two": -81.51056428345603,
+            "halves": [
+              -61.8443425379797,
+              -1.5950957919947557
+            ],
+            "without_one": -93.11842761677362,
+            "cost": 78.53346965332719,
+            "gross": 20.59421268527068,
+            "funding": -5.500181361917948
+          }
+        },
+        "lag1_base": {
+          "fade": {
+            "count": 208,
+            "net": -193.62955609051988,
+            "pf": 0.5255517220823693,
+            "dd": 3.9998846927817078,
+            "daily": 0.5069499019122237,
+            "halt": null,
+            "minus_two": -211.7295378978599,
+            "halves": [
+              -104.31960729222888,
+              -89.30994879829105
+            ],
+            "without_one": -214.4531068557833,
+            "cost": 39.07910096520431,
+            "gross": -155.5687958561683,
+            "funding": 1.0183407308526944
+          },
+          "trend": {
+            "count": 208,
+            "net": 77.85336922174696,
+            "pf": 1.2727084348133437,
+            "dd": 1.1017545932184403,
+            "daily": 0.33465578975848675,
+            "halt": null,
+            "minus_two": 59.518367323300346,
+            "halves": [
+              11.229499642383372,
+              66.62386957936359
+            ],
+            "without_one": 47.95121277010862,
+            "cost": 39.13861248851149,
+            "gross": 117.994398157004,
+            "funding": -1.002416446745539
+          }
+        },
+        "lag1_stress": {
+          "fade": {
+            "count": 208,
+            "net": -236.445547739759,
+            "pf": 0.45639404422606206,
+            "dd": 4.85109585405853,
+            "daily": 0.5265851583801884,
+            "halt": null,
+            "minus_two": -254.15282620789333,
+            "halves": [
+              -126.1543229551942,
+              -110.2912247845648
+            ],
+            "without_one": -255.62673723084166,
+            "cost": 78.15820193040862,
+            "gross": -155.5687958561683,
+            "funding": -2.7185499531820847
+          },
+          "trend": {
+            "count": 208,
+            "net": 33.869256201950805,
+            "pf": 1.1106755979193441,
+            "dd": 1.3572939077285295,
+            "daily": 0.3516442369015049,
+            "halt": null,
+            "minus_two": 15.884832418054394,
+            "halves": [
+              -11.28951422508647,
+              45.15877042703728
+            ],
+            "without_one": 8.200827648581045,
+            "cost": 78.27722497702298,
+            "gross": 117.994398157004,
+            "funding": -5.847916978030196
+          }
+        }
+      },
+      "panel_pass": false,
+      "markets": 30
+    },
+    "earlier_5": {
+      "cases": {
+        "lag0_base": {
+          "fade": {
+            "count": 203,
+            "net": -123.29060653745299,
+            "pf": 0.6507255148047009,
+            "dd": 2.6336945202739104,
+            "daily": 0.5663217917249885,
+            "halt": null,
+            "minus_two": -141.9694967794283,
+            "halves": [
+              -77.94937588752634,
+              -45.34123064992666
+            ],
+            "without_one": -130.90605539280995,
+            "cost": 28.77964699933747,
+            "gross": -96.64641319287904,
+            "funding": 2.1354536547635052
+          },
+          "trend": {
+            "count": 203,
+            "net": -10.162599754057794,
+            "pf": 0.9656976331731013,
+            "dd": 1.8337743077513902,
+            "daily": 0.5203685672255598,
+            "halt": null,
+            "minus_two": -28.93418545183049,
+            "halves": [
+              18.89982135793374,
+              -29.062421111991508
+            ],
+            "without_one": -24.597169709743106,
+            "cost": 28.83037474083127,
+            "gross": 21.422191844319794,
+            "funding": -2.7544168575462895
+          }
+        },
+        "lag0_stress": {
+          "fade": {
+            "count": 203,
+            "net": -156.15579261291816,
+            "pf": 0.578871083769549,
+            "dd": 3.2543240529013695,
+            "daily": 0.5733818389434431,
+            "halt": null,
+            "minus_two": -174.57868552555817,
+            "halves": [
+              -93.15615916096951,
+              -62.999633451948625
+            ],
+            "without_one": -163.33711636827508,
+            "cost": 57.55929399867494,
+            "gross": -96.64641319287904,
+            "funding": -1.9500854213641603
+          },
+          "trend": {
+            "count": 203,
+            "net": -45.7968969138837,
+            "pf": 0.8552160675609036,
+            "dd": 2.3275125470179847,
+            "daily": 0.5318354312804474,
+            "halt": null,
+            "minus_two": -64.28950102409635,
+            "halves": [
+              1.9453352794599632,
+              -47.74223219334368
+            ],
+            "without_one": -58.43757678032402,
+            "cost": 57.66074948166254,
+            "gross": 21.422191844319794,
+            "funding": -9.55833927654098
+          }
+        },
+        "lag1_base": {
+          "fade": {
+            "count": 203,
+            "net": -59.52887679421758,
+            "pf": 0.8146489420530287,
+            "dd": 1.4952440957480495,
+            "daily": 0.557593917912147,
+            "halt": null,
+            "minus_two": -78.21339103219115,
+            "halves": [
+              -33.156231716215814,
+              -26.372645078001778
+            ],
+            "without_one": -73.52369141737529,
+            "cost": 28.75054212471941,
+            "gross": -32.37445148148017,
+            "funding": 1.5961168119819855
+          },
+          "trend": {
+            "count": 203,
+            "net": -81.18591602699686,
+            "pf": 0.7520040986050596,
+            "dd": 2.928731570076304,
+            "daily": 0.5539405041186662,
+            "halt": null,
+            "minus_two": -99.97882111023833,
+            "halves": [
+              -21.82613061594427,
+              -59.3597854110526
+            ],
+            "without_one": -95.69702918803256,
+            "cost": 28.771835678736288,
+            "gross": -50.599172496601305,
+            "funding": -1.8149078516592763
+          }
+        },
+        "lag1_stress": {
+          "fade": {
+            "count": 203,
+            "net": -92.81084461227715,
+            "pf": 0.7266250543007798,
+            "dd": 2.1237754364598183,
+            "daily": 0.5644557713534226,
+            "halt": null,
+            "minus_two": -111.24163543526927,
+            "halves": [
+              -48.739218558680236,
+              -44.07162605359689
+            ],
+            "without_one": -106.24977693067315,
+            "cost": 57.50108424943882,
+            "gross": -32.37445148148017,
+            "funding": -2.935308881358132
+          },
+          "trend": {
+            "count": 203,
+            "net": -116.32525188088559,
+            "pf": 0.665056206770368,
+            "dd": 3.557150754212546,
+            "daily": 0.5706040268175117,
+            "halt": null,
+            "minus_two": -134.8434405995663,
+            "halves": [
+              -38.40940944123412,
+              -77.91584243965146
+            ],
+            "without_one": -129.04458007188822,
+            "cost": 57.543671357472576,
+            "gross": -50.599172496601305,
+            "funding": -8.182408026811693
+          }
+        }
+      },
+      "panel_pass": false,
+      "markets": 30
+    }
+  }
+}
