@@ -2917,3 +2917,36 @@ def test_protection_gap_rejects_unreliable_inputs(defect):
         history["cutoff"] = 60000000000000
     with pytest.raises(ValueError):
         review(account, history)
+
+
+def test_demo_mark_capture_pages_without_sending_private_positions(monkeypatch):
+    import protection_gap as gap
+
+    seen = []
+    monkeypatch.setattr("demo_signal_parity.PANEL", ["AUSDT"])
+
+    class Reply:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.rows
+
+    def get(url, *, params, allow_redirects, timeout):
+        assert url.startswith(gap.DEMO + "/fapi/v1/") and not allow_redirects and timeout > 0
+        assert set(params) <= {"symbol", "startTime", "endTime", "interval", "limit"}
+        if url.endswith("markPriceKlines"):
+            a, b = params["startTime"], params["endTime"] + 1
+            seen.append((a, b))
+            return Reply([[t] for t in range(a, b, gap.MINUTE)])
+        assert url.endswith("fundingRate")
+        return Reply([])
+
+    monkeypatch.setattr(gap.requests, "get", get)
+    m = gap.MINUTE
+    result = gap.capture(m, 1502*m)
+    assert seen == [(m, 1501*m), (1501*m, 1502*m)]
+    assert len(result["marks"]["AUSDT"]["bars"]) == 1501
