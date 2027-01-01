@@ -2778,3 +2778,46 @@ def test_crossover_checkpoint_rejects_missing_or_revised_prefix_and_premature_re
                   (FINAL, FINAL, FINAL), (ASOF, ASOF, ASOF)]:
         with pytest.raises(ValueError):
             check_times(*times)
+
+
+def test_pair_features_exclude_the_whole_decision_bar_and_match_regression():
+    import numpy as np
+    from pair_stress import features, choose
+
+    rng = np.random.default_rng(787)
+    r = rng.normal(0, .01, size=(180, 1)) + rng.normal(0, .002, size=(180, 4))
+    px = np.vstack([np.ones(4), np.exp(r.cumsum(axis=0)), np.ones((2, 4))])
+    hi = np.maximum(px, np.roll(px, -1, axis=0))
+    hi[179, 2] *= 1.3
+    a = features(px, hi, 181)
+    assert a["rejection"][2] < -10
+    assert choose(["D", "B", "C", "A"], a, "rejection", set()) == [3, 2]
+    assert choose(["D", "B", "C", "A"], a, "rejection", {2}) is None
+    med = np.median(r, axis=1)
+    X = np.column_stack([np.ones(len(r)), med])
+    residual = r - X @ np.linalg.lstsq(X, r, rcond=None)[0]
+    idx = med.argsort()
+    assert np.allclose(a["resilience"], residual[idx[:18]].mean(0) - residual[idx[-18:]].mean(0))
+    px[181:] = 1000
+    hi[180:] = 9000
+    b = features(px, hi, 181)
+    for k in a:
+        assert np.array_equal(a[k], b[k])
+    with pytest.raises(ValueError):
+        features(px, hi, 180)
+
+
+def test_pair_stress_vetoes_a_single_bad_panel_year_or_concentration():
+    from pair_stress import qualifies
+    from copy import deepcopy
+
+    candidate = dict(count=100, net=12, halt=None, pf=1.2, minus_two=1, without_worst_case=1,
+                     annual={"2024": 3, "2025": 5, "2026": 4}, dd=4.99, daily=2.99)
+    panel = {k: dict(test=candidate, reverse=dict(candidate, net=8)) for k in ["base", "stress", "delay"]}
+    assert qualifies(panel)
+    for bad in [dict(net=8), dict(pf=1.19), dict(daily=3), dict(dd=5), dict(halt="daily"), dict(count=99),
+                dict(without_worst_case=0), dict(minus_two=0), dict(annual={"2024": 0, "2025": 3, "2026": 9})]:
+        other = deepcopy(panel)
+        other["delay"]["test"] = dict(candidate, **bad)
+        assert not qualifies(other)
+    assert not qualifies({"base": panel["base"]})
