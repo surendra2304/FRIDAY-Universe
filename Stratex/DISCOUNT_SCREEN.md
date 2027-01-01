@@ -22,3 +22,30 @@ higher net than the unchanged reserved strategy. Report any count reduction,
 the number of blocked baseline entry events, 2026 attribution, and the
 difference between completed trading episodes and repeated scenarios.
 No account writes. Do not select a threshold or duration based on outcome.
+
+## Results
+
+| Full book, first stressed delay | Baseline entries flagged | New closes | Discount exits | Net | 2026 to November |
+|---|---:|---:|---:|---:|---:|
+| Original | 0 | 100 | 46 | +67.28 | −9.93 |
+| Current | 7 | 97 | 42 | +69.98 | −7.23 |
+| Seven decisions | 34 | 81 | 26 | +73.44 | −5.20 |
+
+Counts of would-be vetoes use baseline entries. The new simulations allow
+other markets and later re-entry, so the counts do not subtract directly.
+The seven-day screen cut the full-book recent loss at both delays, yet
+returned −5.20 and −3.26 in January through November 2026. Without the
+external panel neither rule flagged an entry and the history had only
+43 closes. Both filters fail. Keep the demo pause unchanged.
+
+Reproduce offline with the same prior and external archives as FU-X190,
+plus public minutes in discount_minutes.json. Use an isolated copy without
+that manifest and --capture to recover missing minutes. Each reserved
+control must match its original statistics exactly before the vetoes are
+assessed. The JSONL file contains 4,180 historical rows including all
+controls, panels and repeated scenarios.
+
+```sh
+python discount_screen.py prior external minutes out.json
+cmp out.json discount_results.json
+```
