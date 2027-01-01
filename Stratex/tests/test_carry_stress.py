@@ -3135,3 +3135,47 @@ def test_public_observer_restarts_do_not_capture_the_same_close(monkeypatch, tmp
     (tmp_path/"bar-123.json").write_text("{}")
     with pytest.raises(ValueError, match="unexpected"):
         o.step(tmp_path, tmp_path)
+
+
+def test_settled_signal_groups_separate_losses_open_exposure_and_missing_reference():
+    from settled_signal_review import partition
+
+    entries = [
+        dict(symbol="A", owner="s", time=1, side=1, open=False, net=-100),
+        dict(symbol="B", owner="s", time=2, side=-1, open=False, net=25),
+        dict(symbol="C", owner="s", time=3, side=-1, open=True, net=50),
+    ]
+    rows = [dict(e, demo=e["side"], reference=e["side"] if i == 0 else 0) for i, e in enumerate(entries)]
+    result = partition(entries, rows)
+    assert result["same"]["net"] == -100 and result["same"]["losses"] == 1
+    assert result["reference_mismatch"]["net"] == 25
+    assert result["pending"] == 1
+    for invalid in (rows[:2], rows + [rows[0]], [*rows[:2], dict(rows[2], owner="unknown")]):
+        with pytest.raises(ValueError):
+            partition(entries, invalid)
+
+
+def test_settled_private_book_requires_full_cash_match_by_owner():
+    from settled_signal_review import validate
+
+    rows = [dict(owner="s", symbol="X", side=1, time=5, open=False, net=-100)]
+    totals = dict(residual="0", closed={"s": [1, "-0.000001", "0", "0.000001", "0", 0, 1]}, open={})
+    validate(rows, totals)
+    for bad in (dict(net=-99), dict(open=True), dict(side=True), dict(net=-100.0), dict(owner="x")):
+        with pytest.raises(ValueError):
+            validate([dict(rows[0], **bad)], totals)
+    with pytest.raises(ValueError):
+        validate(rows, dict(totals, residual="0.00000001"))
+
+
+def test_zero_rate_with_no_credit_is_distinct_from_missing_nonzero_receipt():
+    from settled_signal_review import reconcile_rates
+
+    evidence = {"A": [{"fundingTime": 0, "fundingRate": "0", "markPrice": "1", "symbol": "A"},
+                      {"fundingTime": 28800000, "fundingRate": "-0.100000009", "markPrice": "1", "symbol": "A"}]}
+    receipt = [28800000, "A", "0.10000000"]
+    result = reconcile_rates({"A": "1"}, evidence, [receipt], "0.10000000")
+    assert result["paid"] == 1 and result["zero"] == 1
+    for bad in ([], [receipt, receipt], [[0,"A","0.10000000"]], [[28800000,"A","0.10000001"]]):
+        with pytest.raises(ValueError):
+            reconcile_rates({"A": "1"}, evidence, bad, "0.10000000")
