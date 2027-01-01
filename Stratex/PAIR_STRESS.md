@@ -41,3 +41,38 @@ pairs per candidate, net above its reversed control, profit factor at least
 1.2, positive results in each entry year and after removing the two best trades
 or any one symbol. Reject any candidate with a breaker. Report every scenario
 and both controls. Do not promote the reverse side after seeing results.
+
+## Results
+
+Protocol commit 53036a002 preceded the runs. Replay from Stratex using the
+FU-X171 archives. Compare summaries to research/pair_stress/development.json
+and replication.json. Ledgers include all 10,964 scenario rows across both
+panels, including controls and overlapping exposures. They are not independent trades.
+
+    python pair_stress.py archive49 --external archive164 --ledger dev.json
+    python pair_stress.py archive171 --ledger extra.json
+
+All figures below are historical simulations in USDT on separate books.
+
+| Markets | Rule | Case | Pairs | Net | Opposite net | Profit factor | Drawdown | Halt |
+|---:|---|---|---:|---:|---:|---:|---:|---|
+| 42 | rejection | base | 446 | -140.90 | -11.09 | 0.74 | 3.931% | none |
+| 42 | rejection | stress | 334 | -228.86 | -95.97 | 0.49 | 5.011% | drawdown |
+| 42 | rejection | delay | 450 | -223.27 | -131.24 | 0.62 | 4.855% | none |
+| 42 | resilience | base | 459 | 18.62 | -157.62 | 1.04 | 1.267% | none |
+| 42 | resilience | stress | 459 | -89.38 | -216.98 | 0.82 | 2.460% | none |
+| 42 | resilience | delay | 463 | -79.59 | -246.53 | 0.84 | 2.729% | none |
+| 24 | rejection | base | 513 | -37.90 | -178.30 | 0.94 | 1.961% | none |
+| 24 | rejection | stress | 513 | -143.47 | -204.51 | 0.78 | 3.513% | none |
+| 24 | rejection | delay | 466 | -241.45 | -125.35 | 0.64 | 5.005% | drawdown |
+| 24 | resilience | base | 511 | -11.22 | -24.99 | 0.98 | 2.670% | none |
+| 24 | resilience | stress | 511 | -131.17 | -129.59 | 0.79 | 3.480% | none |
+| 24 | resilience | delay | 479 | -239.47 | -231.72 | 0.61 | 5.003% | drawdown |
+
+Both rules fail. Development resilience earned 18.62 in the base run. Removing
+its two best pairs leaves −29.51. It lost 25.92 in 2026 even at base costs
+and 89.38 across all years with adverse costs. The other 24 markets lost on
+every candidate run. Three scenarios triggered drawdown halts, so later
+hypothetical gains cannot be counted. No rule qualifies for a demo order.
+Prices at scheduled opens remain approximations. The intrabar risk envelope
+uses simultaneous adverse extremes and can stop earlier than an executable tape.
