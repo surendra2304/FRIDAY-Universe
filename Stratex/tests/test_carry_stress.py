@@ -3344,3 +3344,33 @@ def test_reserved_ranking_leaves_uncapped_exit_signal_and_observation_embargo_un
     rates[:180] = 0
     rates[179] = -.0002
     assert abs(forecast(rates, 181, 0, small=True, reserve=reserved)["reserved"] + .0012) < 1e-12
+
+
+def test_discount_gate_uses_seven_distinct_daily_decisions_and_inclusive_boundary():
+    from types import SimpleNamespace as Row
+    import pytest
+    from discount_screen import eligible
+
+    a = [Row(close=100,spot_close=100)] * 180
+    bad = Row(close=99.6,spot_close=100)
+    for offset in range(43):
+        w = a.copy()
+        w[-1-offset] = bad
+        assert eligible(w, 1) == (offset != 0)
+        assert eligible(w, 7) == (offset % 6 != 0 or offset == 42)
+    with pytest.raises(ValueError): eligible(a[:-1], 7)
+    with pytest.raises(ValueError): eligible(a, 0)
+    a[-1] = Row(close=float("nan"),spot_close=100)
+    with pytest.raises(ValueError): eligible(a, 1)
+
+
+def test_discount_witness_ignores_embargo_and_unavailable_execution_prices():
+    import pandas as pd
+    from discount_screen import excluded
+
+    frame = pd.DataFrame(dict(close=[99.,100.,99.,100.]+[100.]*175+[99.,100.,100.,100.],
+                              spot_close=[100.]*183))
+    assert excluded(frame, 181, 0, 1)
+    assert excluded(frame, 182, 1, 7)
+    assert not excluded(frame, 182, 0, 7)
+    assert not excluded(frame, 183, 0, 1)
