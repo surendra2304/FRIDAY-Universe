@@ -3179,3 +3179,43 @@ def test_zero_rate_with_no_credit_is_distinct_from_missing_nonzero_receipt():
     for bad in ([], [receipt, receipt], [[0,"A","0.10000000"]], [[28800000,"A","0.10000001"]]):
         with pytest.raises(ValueError):
             reconcile_rates({"A": "1"}, evidence, bad, "0.10000000")
+
+
+def test_capacity_replay_treats_exit_and_entry_at_same_time_conservatively():
+    from entry_concentration import select
+
+    rows = [dict(time=10, end=30), dict(time=30, end=50), dict(time=31, end=None)]
+    assert select(rows, cap=1) == ([10,31], 1)
+    assert select(rows, per_bar=True) == ([10], 1)
+    rows[0]["end"] = None
+    assert select(rows, cap=1) == ([10], 1)
+    rows[1]["time"] = 10
+    with pytest.raises(ValueError):
+        select(rows)
+
+
+def test_open_marks_do_not_promote_a_losing_closed_subset():
+    from entry_concentration import analyze
+
+    entries = [dict(time=10, end=20, open=False, net=-5, symbol="A", owner="trend"),
+               dict(time=30, end=None, open=True, net=-1, symbol="B", owner="trend"),
+               dict(time=14400001, end=14400002, open=False, net=10, symbol="C", owner="trend"),
+               dict(time=14400003, end=14400004, open=False, net=-100, symbol="D", owner="V43_GATE2_PROOF")]
+    result = analyze(entries, {"B":100})
+    assert result["baseline"]["marked_net"] == 104 and result["baseline"]["count"] == 2
+    assert not result["baseline"]["passes"]
+    assert result["combined"]["marked_net"] == 5 and result["combined"]["outstanding"] == 0
+    assert result["later"]["marked_net"] == 99
+    assert result["baseline"]["peak"] == 2
+    for bad in ({}, {"B": True}, {"B":100,"C":0}):
+        with pytest.raises(ValueError):
+            analyze(entries, bad)
+
+
+def test_capacity_never_discards_losses_as_winners():
+    from entry_concentration import analyze
+
+    entries = [dict(time=t, end=t+1, owner="trend", net=-3, open=False, symbol="X") for t in (10,20,30)]
+    result = analyze(entries, {})
+    assert result["baseline"]["minus_two"] == -9
+    assert result["first"]["minus_two"] == -3
