@@ -14,7 +14,8 @@ Identity fields (holdout version, forecast ID, horizon) must be exact
 bounded strings that are UTF-8 encodable and free of control or
 secret-shaped text; invalid identities are never echoed. Hostile
 iterables, mappings, and string subclasses produce typed reports or
-invalid-record counts, never raw exceptions.
+invalid-record counts, never raw exceptions; KeyboardInterrupt and
+other BaseExceptions propagate, never swallowed into a typed report.
 """
 
 from __future__ import annotations
@@ -94,6 +95,24 @@ def _credential_shaped(value: str) -> bool:
     if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
             word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth", "session", "cookie", "jwt", "vault", "keystore", "mfa")):
         return True
+    # Affixed credential forms (mysession-1, xsessiony-1, totp-1,
+    # 2fa-1) refused whole; benign lookalikes scrubbed first so
+    # secretary/tokenizer/monkey/keyboard/author/task/risk stay kept.
+    if any(seg in ("totp", "2fa") for seg in
+           re.split(r"[^a-z0-9]+", decoded.casefold())):
+        return True
+    scrubbed = skeleton
+    for benign_word in ("secretary", "tokenizer", "monkey", "donkey",
+                        "turkey", "hockey", "keyboard", "author",
+                        "mastermind", "passport", "task", "risk"):
+        scrubbed = scrubbed.replace(benign_word, "")
+    if any(marker in scrubbed for marker in (
+            "session", "cookie", "private", "recovery", "signing",
+            "master", "mnemonic", "seedphrase", "passkey", "jwt",
+            "vault", "keystore", "auth", "token", "secret",
+            "credential", "totp", "password", "passwd",
+            "passphrase", "passcode")):
+        return True
     return False
 
 
@@ -160,7 +179,7 @@ def score_holdout(records: Iterable[Any], *,
     else:
         try:
             iterator = iter(records)
-        except BaseException:
+        except Exception:
             return _report("invalid_records", version, invalid_count=1)
 
     seen: dict[str, tuple[Any, ...]] = {}
@@ -176,7 +195,7 @@ def score_holdout(records: Iterable[Any], *,
             record = next(iterator)
         except StopIteration:
             break
-        except BaseException:
+        except Exception:
             return _report(
                 "invalid_records", version,
                 unresolved_count=unresolved,
@@ -202,7 +221,7 @@ def score_holdout(records: Iterable[Any], *,
             raw_probability = record.get("probability")
             raw_reference = record.get("reference_probability")
             outcome = record.get("outcome")
-        except BaseException:
+        except Exception:
             invalid += 1
             continue
         forecast_id = _clean_identity(raw_id, MAX_ID_LENGTH)
@@ -219,7 +238,14 @@ def score_holdout(records: Iterable[Any], *,
             continue
 
         signature = (horizon, probability, reference, outcome)
-        shadow_id = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKC", forecast_id).translate(_CONFUSABLES).casefold()).strip("-")
+        # Compact/separated shadow canonicalises to one identity:
+        # ab1 = a-b1 = a_b1 = a.b1, accent shadows fold too.
+        _shadow_src = "".join(
+            ch for ch in unicodedata.normalize(
+                "NFKD", unicodedata.normalize("NFKC", forecast_id)
+                .translate(_CONFUSABLES))
+            if not unicodedata.combining(ch))
+        shadow_id = re.sub(r"[^a-z0-9]+", "", _shadow_src.casefold())
         prior = seen.get(shadow_id)
         if prior is not None:
             if prior == signature:

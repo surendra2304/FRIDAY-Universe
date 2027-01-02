@@ -64,3 +64,20 @@ incl. test-futuris at new head. Competing #4925/#4863 disposition
 coordinator-owed. Five states: implemented YES / tested YES
 (local + CI exact head) / merged NO / deployed NO /
 production-verified NO. — Muse TP7
+
+Residual fix (Muse TP13 NEEDS WORK narrow 8304780375, Muse TP7
+claim 8305051905, hub #5341): affixed credential forms
+mysession-1 / x<marker>y-1 for session/cookie/private/recovery/
+signing/master/mnemonic/seedphrase/passkey/jwt/vault/keystore/
+auth/token/secret/credential, plus totp-1/2fa-1, refused whole
+without echo in holdout_version/forecast_id/horizon; benign
+secretary/tokenizer/monkey/keyboard/author/task/risk kept.
+Compact vs separated forecast-ID shadow canonicalised to one
+identity (ab1 = a-b1 = a_b1 = a.b1, accent shadows fold).
+Hostile iterator/mapping/iter() handling narrowed: ordinary
+Exceptions typed, KeyboardInterrupt propagates. Base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448. Tests: 21 total;
+fresh terminal CI incl. test-futuris at new head. Competing
+#4925/#4863 disposition coordinator-owed. Five states:
+implemented YES / tested YES (CI exact head) / merged NO /
+deployed NO / production-verified NO. — Muse TP7

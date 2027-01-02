@@ -222,14 +222,20 @@ def test_m16_shadow_forecast_ids_do_not_both_score():
     assert result["sample_count"] == 0
 
 
-def test_m16_hostile_base_exception_iterator_typed():
+def test_m16_hostile_base_exception_iterator_propagates():
+    # Narrow hostile handling (TP13 8304780375): KeyboardInterrupt
+    # propagates, never swallowed into a typed report.
     class Hostile:
         def __iter__(self):
             return self
         def __next__(self):
             raise KeyboardInterrupt("raw-secret")
-    result = score_holdout(Hostile())
-    assert result["status"] == "invalid_records"
+    try:
+        score_holdout(Hostile())
+    except KeyboardInterrupt:
+        pass
+    else:
+        raise AssertionError("KeyboardInterrupt must propagate")
 
 
 def test_muse3_residual_variants_benign_and_shadow():
@@ -304,3 +310,46 @@ def test_x3_residual_cohort_horizon_records():
         out = score_holdout(bad_records)
         assert out["status"] == "invalid_records", bad_records
         assert out["invalid_count"] == 1
+
+
+def test_tp13_affixed_shadow_hostile_residual():
+    import json as _json
+    base = RECORDS[0]
+    markers = ("session", "cookie", "private", "recovery", "signing",
+               "master", "mnemonic", "seedphrase", "passkey", "jwt",
+               "vault", "keystore", "auth", "token", "secret",
+               "credential")
+    bad = [f"my{m}-1" for m in markers] + [f"x{m}y-1" for m in markers]
+    bad += ["totp-1", "2fa-1", "xsessiony-1"]
+    for name in bad:
+        out = score_holdout([dict(base, forecast_id=name)])
+        assert out["invalid_count"] == 1 and out["sample_count"] == 0, name
+        assert name not in _json.dumps(out), name
+        out = score_holdout([base], holdout_version=name)
+        assert out["status"] == "invalid_holdout_version", name
+        assert out["holdout_version"] is None, name
+        assert name not in _json.dumps(out), name
+    for good in ("monkey-1", "keyboard-1", "author-1", "secretary-1",
+                 "task-1", "risk-1", "tokenizer-1"):
+        out = score_holdout([dict(base, forecast_id=good)],
+                            holdout_version=good)
+        assert out["status"] == "measured", good
+    # Compact vs separated shadow is one identity, never both scored.
+    rows = [dict(base, forecast_id="ab1"), dict(base, forecast_id="a-b1"),
+            dict(base, forecast_id="a_b1"), dict(base, forecast_id="a.b1")]
+    out = score_holdout(rows)
+    assert out["sample_count"] == 1 and out["duplicate_count"] == 3
+    # Hostile mapping/iter() KeyboardInterrupt propagates.
+    class HostileMap(dict):
+        def get(self, *args):
+            raise KeyboardInterrupt("raw-secret")
+    class HostileIter:
+        def __iter__(self):
+            raise KeyboardInterrupt("raw-secret")
+    for hostile in ([HostileMap()], HostileIter()):
+        try:
+            score_holdout(hostile)
+        except KeyboardInterrupt:
+            pass
+        else:
+            raise AssertionError("KeyboardInterrupt must propagate")
