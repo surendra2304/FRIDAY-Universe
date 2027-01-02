@@ -122,3 +122,22 @@ async def test_scope_policy_engine_allowlist(tmp_path):
     dec3 = await engine.evaluate_action(action3, task)
     assert dec3.allowed is False
     assert "out of authorized scope" in dec3.reason
+
+
+def test_redis_range_matches_between_pyproject_and_requirements():
+    """Dependabot bump regression: both declarations must move together."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject_redis = [item for item in project["dependencies"]
+                       if item.lower().startswith("redis>=")]
+    requirements = [
+        line.strip()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("redis>=")
+    ]
+
+    assert pyproject_redis == ["redis>=8.2.1,<9.0"]
+    assert requirements == pyproject_redis
