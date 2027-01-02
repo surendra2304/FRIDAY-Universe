@@ -1061,6 +1061,7 @@ jobs:
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp278_artifact_manifest.py
+          .venv-forge-ci/bin/python -m pytest -q tests/test_utp073_hung_checker.py
           .venv-forge-ci/bin/python -m pytest -q tests/test_frg004_explicit_layout.py -k beautifulsoup4_floor
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp220_verifiable_artifact.py
           .venv-forge-ci/bin/python -m pytest -q tests/test_utp007_source_receipt_formatter.py
