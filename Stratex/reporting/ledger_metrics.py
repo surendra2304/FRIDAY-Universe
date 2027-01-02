@@ -115,7 +115,9 @@ def _is_closed_trade(row: dict[str, Any]) -> bool:
 
 
 def _trade_timestamp(row: dict[str, Any]) -> datetime | None:
-    for key in _TIME_FIELDS:
+    # A generic timestamp is a legacy fallback only when no explicit close time was recorded.
+    close_fields = [key for key in _TIME_FIELDS[:-1] if row.get(key) is not None]
+    for key in close_fields or ["timestamp"]:
         parsed = parse_timestamp(row.get(key))
         if parsed is not None:
             return parsed
@@ -230,10 +232,21 @@ def compute_period_metrics(
 
     closed_rows: list[tuple[datetime, float, dict[str, Any]]] = []
     invalid_closed = 0
+    closed_id_counts: dict[str, int] = {}
+    period_trade_ids: set[str] = set()
+    duplicate_closed = 0
     if ledger_status in {"COMPLETE", "EMPTY"}:
         for row in records:
             if not _is_closed_trade(row):
                 continue
+            # A stable explicit trade ID must identify one terminal row,
+            # even if a replay changes its close timestamp. Legacy rows
+            # without IDs remain measurable but cannot be deduplicated.
+            raw_id = row.get("trade_id")
+            trade_id = (str(raw_id).strip() if isinstance(raw_id, (str, int))
+                        and not isinstance(raw_id, bool) else "")
+            if trade_id:
+                closed_id_counts[trade_id] = closed_id_counts.get(trade_id, 0) + 1
             stamp = _trade_timestamp(row)
             if stamp is None:
                 # Without a close timestamp, the row cannot be assigned safely
@@ -245,13 +258,19 @@ def compute_period_metrics(
                 # poison every later report forever; only rows in this period
                 # contribute to or invalidate these aggregates.
                 continue
+            if trade_id:
+                period_trade_ids.add(trade_id)
             pnl = _trade_pnl(row)
             if pnl is None:
                 invalid_closed += 1
                 continue
             closed_rows.append((stamp, pnl, row))
+        duplicate_closed = sum(closed_id_counts[tid] - 1 for tid in period_trade_ids
+                               if closed_id_counts[tid] > 1)
         if invalid_closed:
             ledger_status = "INCOMPLETE_CLOSED_TRADES"
+        elif duplicate_closed:
+            ledger_status = "DUPLICATE_CLOSED_TRADES"
 
     usable_ledger = ledger_status in {"COMPLETE", "EMPTY"}
     if usable_ledger:
@@ -329,6 +348,7 @@ def compute_period_metrics(
         "ledger_status": ledger_status,
         "ledger_skipped_rows": skipped,
         "invalid_closed_trade_rows": invalid_closed,
+        "duplicate_closed_trade_rows": duplicate_closed,
         "equity_file": Path(actual_equity_path).name if actual_equity_path else None,
         "equity_status": equity_status,
         "invalid_equity_rows": equity_invalid,
@@ -343,12 +363,13 @@ def compute_period_metrics(
 
 def _notable_trade(item: tuple[float, dict[str, Any]]) -> dict[str, Any]:
     pnl, row = item
+    closed_at = _trade_timestamp(row)
     return {
         "symbol": row.get("symbol") if isinstance(row.get("symbol"), str) else None,
         "strategy": row.get("strategy") or row.get("strategy_name") or row.get("strategy_id"),
         "net_pnl_dollars": round(pnl, 8),
         "trade_id": row.get("trade_id") or row.get("order_id"),
-        "closed_at": next((row.get(key) for key in _TIME_FIELDS if row.get(key) is not None), None),
+        "closed_at": utc_iso(closed_at) if closed_at is not None else None,
     }
 
 

@@ -1,6 +1,7 @@
 import time
 import uuid
 
+from numeric_safety import require_finite, require_positive
 from paper_engine.market_data import MarketDataFeed
 from paper_engine.portfolio import PaperPortfolio
 from paper_engine.simulator import PaperSimulator
@@ -72,19 +73,29 @@ class FundingPaperSimulator(PaperSimulator):
         Calculates and applies funding payment to any open Perp Short positions.
         Short pays funding if rate < 0, receives if rate > 0.
         """
-        for trade_id, trade in self.funding_trades.items():
-            if trade['status'] == "OPEN" and trade['symbol'] == symbol:
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("funding event_id must be a non-empty string")
+        rate = require_finite("funding_rate", funding_rate)
+        price = require_positive("mark_price", mark_price)
+        # Consult durable idempotency keys before touching the trade accumulator.
+        with self.portfolio._lock:
+            for trade_id, trade in self.funding_trades.items():
+                if trade['status'] != "OPEN" or trade['symbol'] != symbol:
+                    continue
                 order_perp = self.orders.get(trade['order_perp_id'])
-                if order_perp and order_perp['status'] == "FILLED":
-                    qty = order_perp['quantity']
-                    notional = qty * mark_price
-                    # Short position receives positive funding
-                    payment = notional * funding_rate
-                    
-                    trade['accumulated_funding'] += payment
-                    
-                    # Update portfolio
-                    self.portfolio.add_realized_pnl(payment, f"fund_{event_id}_{trade_id}")
+                if not order_perp or order_perp['status'] != "FILLED":
+                    continue
+                booking_id = f"fund_{event_id}_{trade_id}"
+                if booking_id in self.portfolio.processed_event_ids:
+                    continue
+                qty = require_positive("perp_quantity", order_perp['quantity'])
+                payment = require_finite("funding_payment", qty * price * rate)
+                accumulated = require_finite(
+                    "accumulated_funding", trade['accumulated_funding'] + payment
+                )
+                self.portfolio.add_realized_pnl(payment, booking_id)
+                trade['accumulated_funding'] = accumulated
+
 
     def close_funding_arbitrage(self, trade_id: str, signal_time: float):
         if trade_id not in self.funding_trades:
