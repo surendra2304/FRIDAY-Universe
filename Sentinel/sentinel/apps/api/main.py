@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import html
 import json
+import math
 import os
 import uuid
 from collections.abc import AsyncGenerator
@@ -496,15 +497,57 @@ HEALTH_AUDIT_CACHE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_CACHE_SECOND
 
 
 def _audit_probe() -> tuple[bool, int, str | None, str | None, bool, float]:
+    def malformed():
+        return False, 0, "AuditSnapshotMalformed", datetime.now(UTC).isoformat(), False, 0.0
+
+    def valid_count(value):
+        return type(value) is int and 0 <= value <= 2**63 - 1
+
     try:
         snapshot_fn = getattr(audit_logger, "verify_integrity_snapshot", None)
         if callable(snapshot_fn):
             snap = snapshot_fn(max_age_seconds=HEALTH_AUDIT_CACHE_SECONDS)
-            return (bool(snap.get("valid")), int(snap.get("entries", 0)), None,
-                    str(snap.get("checked_at")), bool(snap.get("cached", False)),
-                    float(snap.get("cache_age_seconds", 0.0)))
-        return (bool(audit_logger.verify_integrity()), audit_logger.entry_count(), None,
-                datetime.now(UTC).isoformat(), False, 0.0)
+            if not isinstance(snap, dict):
+                return malformed()
+            valid = snap.get("valid")
+            entries = snap.get("entries")
+            cached = snap.get("cached")
+            age = snap.get("cache_age_seconds")
+            checked = snap.get("checked_at")
+            if (type(valid) is not bool
+                    or not (valid_count(entries) or (valid is False and type(entries) is int and entries == -1))
+                    or type(cached) is not bool or type(age) not in (int, float)
+                    or not math.isfinite(age) or age < 0):
+                return malformed()
+            try:
+                if isinstance(checked, str):
+                    checked = datetime.fromisoformat(checked.replace("Z", "+00:00"))
+                if not isinstance(checked, datetime) or checked.tzinfo is None or checked.utcoffset() is None:
+                    return malformed()
+                checked = checked.astimezone(UTC)
+                measured = (datetime.now(UTC) - checked).total_seconds()
+            except (TypeError, ValueError, OverflowError):
+                return malformed()
+            if measured < -2.0:
+                return malformed()
+            if not math.isfinite(HEALTH_AUDIT_CACHE_SECONDS) or HEALTH_AUDIT_CACHE_SECONDS < 0:
+                return malformed()
+            # Snapshot's own age must not override locally observed staleness.
+            # Small clock/processing tolerance avoids rejecting fresh snapshots.
+            effective_age = max(float(age), measured, 0.0)
+            if (age > HEALTH_AUDIT_CACHE_SECONDS
+                    or measured > HEALTH_AUDIT_CACHE_SECONDS + 2.0):
+                return False, entries, "AuditSnapshotStale", checked.isoformat(), cached, effective_age
+            if not cached and age != 0.0:
+                return malformed()
+            if entries == -1:
+                return False, entries, "AuditSnapshotUnavailable", checked.isoformat(), cached, effective_age
+            return valid, entries, None, checked.isoformat(), cached, effective_age
+        valid = audit_logger.verify_integrity()
+        entries = audit_logger.entry_count()
+        if type(valid) is not bool or not valid_count(entries):
+            return malformed()
+        return valid, entries, None, datetime.now(UTC).isoformat(), False, 0.0
     except Exception as exc:
         return False, 0, type(exc).__name__, datetime.now(UTC).isoformat(), False, 0.0
 
@@ -532,6 +575,12 @@ async def health_check():
     if probe_error == "TimeoutError":
         probe_detail = "AUDIT_CHECK_TIMEOUT"
         probe_evidence = f"audit check did not finish within {HEALTH_AUDIT_DEADLINE_SECONDS:.1f}s"
+    elif probe_error == "AuditSnapshotStale":
+        probe_detail = "AUDIT_SNAPSHOT_STALE"
+        probe_evidence = "audit snapshot is older than the configured verification window"
+    elif probe_error == "AuditSnapshotMalformed":
+        probe_detail = "AUDIT_SNAPSHOT_MALFORMED"
+        probe_evidence = "audit snapshot does not contain valid typed integrity evidence"
     elif probe_error is not None:
         probe_detail = "AUDIT_CHECK_FAILED"
         probe_evidence = f"audit check failed ({probe_error})"
@@ -1030,15 +1079,29 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
         )
 
     health = await health_check()
-    result = dict(health)
+    # The health route returns JSONResponse on audit failure/timeout, not
+    # a mapping. Preserve its structured evidence in the fleet envelope.
+    if isinstance(health, JSONResponse):
+        result = json.loads(health.body)
+        health_http_status = health.status_code
+    else:
+        result = dict(health)
+        health_http_status = 200
+    failed = health_http_status >= 400
+    audit_detail = result.get("capabilities", {}).get("audit_chain", {}).get("detail")
+    failure_reason = (audit_detail or "AUDIT_CHAIN_INVALID") if failed else None
+    audit_label = (
+        "unverified" if result.get("error") else
+        "valid" if result.get("audit_chain_valid") else "INVALID"
+    )
     return {
         "task_id": task_id,
         "target_agent": "sentinel",
-        "status": "SUCCESS",
+        "status": "FAILED" if failed else "SUCCESS",
         "result": result,
         "summary": (
-            f"Sentinel online ({result.get('environment')}): audit chain "
-            f"{'valid' if result.get('audit_chain_valid') else 'INVALID'}, "
+            f"Sentinel health {result.get('status', 'unknown')} ({result.get('environment')}): audit chain "
+            f"{audit_label}, "
             f"{result.get('audit_chain_entries', 0)} entries, "
             f"kill switch {'ENGAGED' if result.get('kill_switch_active') else 'clear'}."
         ),
@@ -1060,8 +1123,10 @@ async def friday_task_status(body: dict[str, Any] | None = None) -> dict[str, An
                 "audit_chain_entries": result.get("audit_chain_entries"),
                 "audit_durable": result.get("audit_durable"),
                 "observed_at": result.get("observed_at"),
+                "health_http_status": health_http_status,
+                "health_status": result.get("status"),
             },
-            "failure_reason": None,
+            "failure_reason": failure_reason,
         },
     }
 

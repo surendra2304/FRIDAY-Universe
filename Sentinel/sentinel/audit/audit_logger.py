@@ -346,12 +346,12 @@ class AuditLogger:
         """Return a cached integrity verdict with the time it was checked.
 
         A full scan runs on first use, when the file is replaced or shrinks,
-        or when an existing byte range is rewritten in place. Newly appended
-        entries are verified incrementally, so a quiet or growing ledger does
-        not re-read the whole chain on every health probe. A real chain failure
-        returns valid=False. Cached answers carry cached=True, the original
-        checked_at timestamp, and their real age. ``max_age_seconds`` is kept
-        for callers that choose their own freshness policy.
+        or when an existing byte range is rewritten in place, or when the
+        cached verification reaches its freshness limit. Fresh appended entries
+        are verified incrementally; a quiet expired ledger is fully rechecked.
+        A real chain failure returns valid=False. Cached answers retain the
+        original checked_at timestamp and actual age; an expired verdict is
+        never made fresh merely by resetting its timestamp.
         """
         now = time.monotonic()
         now_iso = datetime.now(UTC).isoformat()
@@ -369,14 +369,29 @@ class AuditLogger:
                         "cached": False, "cache_age_seconds": 0.0}
             cache = self._verify_cache
             same_file = bool(cache and cache.get("path") == path and cache.get("inode") == st.st_ino)
-            if (same_file and cache is not None and cache.get("valid")
+            # Decide age after acquiring the lock and observing the file.
+            # Missing/malformed age metadata cannot authorize reuse. A zero
+            # limit requests a full verification on every call.
+            cache_fresh = False
+            age = float("inf")
+            if same_file and cache is not None and cache.get("valid"):
+                try:
+                    age = time.monotonic() - float(cache["monotonic"])
+                    cache_fresh = (
+                        type(max_age_seconds) in (int, float)
+                        and 0.0 <= age < max_age_seconds < float("inf")
+                        and isinstance(cache.get("checked_at"), str)
+                        and bool(cache["checked_at"])
+                    )
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    cache_fresh = False
+            if (cache_fresh and cache is not None
                     and cache.get("size") == st.st_size
                     and cache.get("mtime_ns") == st.st_mtime_ns):
-                age = max(0.0, now - float(cache.get("monotonic", now)))
                 return {"valid": True, "entries": int(cache.get("seq", 0)),
-                        "checked_at": cache.get("checked_at", now_iso),
+                        "checked_at": cache["checked_at"],
                         "cached": True, "cache_age_seconds": round(age, 3)}
-            if (same_file and cache is not None and cache.get("valid")
+            if (cache_fresh and cache is not None
                     and st.st_size > int(cache.get("size", 0))):
                 try:
                     with open(path, "rb") as f:
@@ -387,6 +402,8 @@ class AuditLogger:
                         str(cache.get("last_hash", self.GENESIS)))
                 except Exception:
                     valid, seq, last_hash, consumed = False, int(cache.get("seq", 0)), self.GENESIS, 0
+                # Stamp only after the actual verification (not when it begins).
+                now, now_iso = time.monotonic(), datetime.now(UTC).isoformat()
                 if valid:
                     new_offset = int(cache.get("offset", 0)) + consumed
                     self._verify_cache = {"path": path, "inode": st.st_ino,
@@ -408,6 +425,9 @@ class AuditLogger:
                 valid, seq, last_hash, consumed = self._verify_bytes(raw, 0, self.GENESIS)
             except Exception:
                 valid, seq, last_hash, consumed = False, -1, self.GENESIS, 0
+            # An expired unchanged cache reaches this full scan. A failure
+            # invalidates the previous verdict rather than renewing it.
+            now, now_iso = time.monotonic(), datetime.now(UTC).isoformat()
             self._verify_cache = {"path": path, "inode": st.st_ino,
                 "size": consumed, "mtime_ns": st.st_mtime_ns, "offset": consumed,
                 "seq": seq if seq >= 0 else 0, "last_hash": last_hash,
