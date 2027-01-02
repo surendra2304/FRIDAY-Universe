@@ -1,67 +1,63 @@
-"""UTP-044 probe: typed fallback-reason cause discipline (Inference).
-
-Run from the repo root:  python3 docs/collaboration/UTP-044-PROBE.py
-Imports the route module with a placeholder database URL (no live
-database is contacted) and checks the typed-code helper directly:
-only an explicit, known ``selection_reason`` speaks for a selection
-record, and with no established cause the code is None — never a
-fabricated ``provider_fallback`` default.
-"""
-
-from __future__ import annotations
-
-import os
+"""UTP-044 probe: adaptive routing inside verified catalogue. Run from Inference/."""
 import sys
-from pathlib import Path
+sys.path.insert(0, ".")
+from app.inference_runtime.contracts import Capability, CompletionRequest, Message, ProviderEndpoint
+from app.inference_runtime.health import ProviderHealth
+from app.inference_runtime.adaptive_router import AdaptiveRouter
 
-os.environ.setdefault(
-    "DATABASE_URL",
-    "oracle+oracledb://INFERENCE:placeholder@adb.example.com:1522/?service_name=TEST",
-)
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Inference"))
+RESULTS=[]
+def check(name,ok,detail=""):
+    RESULTS.append(bool(ok)); print(("PASS " if ok else "FAIL ")+name+(f" :: {detail}" if detail else ""))
 
-from app.api.v1_core_routes import _fallback_reason_code as code  # noqa: E402
+CAPS=frozenset({Capability.CHAT})
+FAST=ProviderEndpoint("stub-fast","fast-v1",CAPS,base_latency_seconds=0.1)
+QUALITY=ProviderEndpoint("stub-quality","quality-v1",CAPS,base_latency_seconds=1.0)
+FAST2=ProviderEndpoint("stub-fast2","fast-v2",CAPS,base_latency_seconds=0.2)
+ROGUE=ProviderEndpoint("rogue","unverified-v9",CAPS,base_latency_seconds=0.01)
+ENDPOINTS=[FAST,QUALITY,FAST2,ROGUE]
 
-CHECKS = [
-    ("quarantined reason", code({"selection_reason": "model_quarantined"}), "model_quarantined"),
-    (
-        "not-in-catalogue reason",
-        code({"selection_reason": "requested_model_not_in_catalogue"}),
-        "requested_model_not_in_catalogue",
-    ),
-    ("degraded reason", code({"selection_reason": "provider_degraded"}), "provider_degraded"),
-    ("attempt-failed reason", code({"selection_reason": "attempt_failed"}), "attempt_failed"),
-    ("string substring establishes nothing", code("xx redirected_from_quarantined yy"), None),
-    (
-        "dict without reason establishes nothing",
-        code({"model": "x", "redirected_from_quarantined": {}}),
-        None,
-    ),
-    ("unknown reason", code({"selection_reason": "something_else"}), None),
-    ("none reason", code({"selection_reason": None}), None),
-    ("int reason", code({"selection_reason": 42}), None),
-    ("no selection no cause", code(None), None),
-    ("blank fallback reason", code(None, fallback_reason="   "), None),
-    ("degraded attempt", code(None, attempt_failed=True, degraded=True), "provider_degraded"),
-    ("outside attempt", code(None, attempt_failed=True, degraded=False), "attempt_failed"),
-    ("provider fallback", code(None, fallback_reason="primary down"), "provider_fallback"),
-    (
-        "selection cause preserved over attempt",
-        code({"selection_reason": "model_quarantined"}, attempt_failed=True, degraded=True),
-        "model_quarantined",
-    ),
-]
+try:
+    from app.inference_runtime.adaptive_router import VerifiedCatalogue, DegradedNoEligibleModel
+except ImportError:
+    VerifiedCatalogue=None
 
-
-def main() -> int:
-    failed = 0
-    for name, got, want in CHECKS:
-        ok = got == want
-        failed += 0 if ok else 1
-        print(f"{'PASS' if ok else 'FAIL'} {name}: {got!r} (want {want!r})")
-    print(f"{len(CHECKS) - failed}/{len(CHECKS)} checks passed")
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+check("verified catalogue API exists", VerifiedCatalogue is not None)
+if VerifiedCatalogue:
+    catalogue=VerifiedCatalogue(version="utp044-catalogue-v1",
+        tiers={"fast":{(FAST.provider,FAST.model),(FAST2.provider,FAST2.model)},
+               "quality":{(QUALITY.provider,QUALITY.model)}})
+    check("advertised models are catalogue only",
+          set(catalogue.advertised_models())=={"fast-v1","fast-v2","quality-v1"})
+    health=ProviderHealth(); router=AdaptiveRouter(health)
+    simple=CompletionRequest(model="auto",messages=(Message("user","hi"),))
+    complex_=CompletionRequest(model="auto",messages=(Message("user","prove theorem"),))
+    invocations=[]
+    def serve(req,complexity):
+        d=router.route_catalogued(req,ENDPOINTS,catalogue,complexity=complexity)
+        invocations.append((d.endpoint.provider,d.endpoint.model))
+        return d
+    d1=serve(simple,"simple"); d2=serve(simple,"simple"); d3=serve(complex_,"complex")
+    check("simple -> fast tier", d1.tier=="fast" and d1.endpoint.model in {"fast-v1","fast-v2"}, str(d1))
+    check("repetitions agree", (d1.endpoint.provider,d1.endpoint.model)==(d2.endpoint.provider,d2.endpoint.model))
+    check("complex -> quality tier", d3.tier=="quality" and d3.endpoint.model=="quality-v1")
+    check("rogue never invoked", all(m!="unverified-v9" for _,m in invocations))
+    check("receipt matches invocation + catalogue version",
+          d1.catalogue_version=="utp044-catalogue-v1" and invocations[0]==(d1.endpoint.provider,d1.endpoint.model))
+    # Preferred fast provider unavailable -> eligible fallback w/ typed reason
+    for _ in range(3): health.failure(d1.endpoint.provider,"down")
+    d4=serve(simple,"simple")
+    check("fallback advertised approved + typed reason",
+          d4.endpoint.model in {"fast-v1","fast-v2","quality-v1"} and d4.endpoint.provider!=d1.endpoint.provider
+          and d4.fallback_reason=="preferred_unavailable", str(d4))
+    # No eligible model -> degraded 503, no fabricated identity
+    for p in ["stub-fast","stub-fast2","stub-quality"]:
+        for _ in range(3): health.failure(p,"down")
+    try:
+        serve(simple,"simple"); raised=None
+    except DegradedNoEligibleModel as e:
+        raised=e
+    check("no eligible -> degraded 503 no fabricated model",
+          raised is not None and raised.status_code==503 and raised.model is None,
+          str(raised))
+print(f"\n{sum(RESULTS)}/{len(RESULTS)} PASS")
+sys.exit(0 if all(RESULTS) else 1)
