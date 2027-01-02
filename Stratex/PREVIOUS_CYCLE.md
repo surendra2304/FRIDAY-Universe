@@ -27,3 +27,34 @@ case and beat leaving it off. Compare the original short slots to the
 same criteria independently. Report annual results and exposure lost
 to the filter even when activity falls below 100 trades. Keep paper
 observations unchanged. No orders.
+
+## Findings
+
+The earlier data covered all eight tracked contracts, each with 6,570
+trade candles, 6,570 mark candles and 3,285 eight-hour settlements. The
+trend filter cut the earlier trade count from 247 to 188 and the more
+recent count from 265 to 177. The common 90-day warmup removes the
+first five trades of the original 270 before any veto.
+
+| Window and clock | Original mixed net | Veto mixed net | Original severe net | Veto severe net |
+|---|---:|---:|---:|---:|
+| 2021–23 midnight | −54.20 | −26.49 | −112.85 | −68.76 |
+| 2021–23 delayed | −29.98 | −13.36 | −88.63 | −55.98 |
+| 2024–Nov 2026 midnight | +145.99 | +61.76 | +78.80 | +16.65 |
+| 2024–Nov 2026 delayed | +123.36 | +56.21 | +56.25 | +11.39 |
+
+All four earlier mixed and severe comparisons remained negative with
+the veto. It also removed gains from the more recent period. Neither
+variant passes. Do not alter or retrospectively replace the January 2
+paper observation based on this result.
+
+Reproduce from FU-X190 prior and external inputs plus the previous
+directory pinned by previous_files.json. For recapture use python
+previous_source.py fresh and compare digests. The ledger contains
+40,452 rows across 192 paths. Compare decompressed ledgers because
+the gzip container can record the local creation time.
+
+```sh
+python previous_cycle.py previous prior external ledger.jsonl.gz > results.json
+cmp results.json previous_results.json
+```
