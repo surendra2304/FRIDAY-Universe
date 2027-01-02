@@ -510,6 +510,41 @@ class Finding(BaseModel):
     related_cwes: list[str] = Field(default_factory=list)
     remediation: str | None = None
     status: FindingStatus = FindingStatus.OPEN
+    # UTP-066: origin is explicit. Default is unclassified, never
+    # silently "observed"; simulated findings stay simulated and can
+    # never count as verified (see core.health.readiness).
+    evidence_origin: str = "unclassified"
+
+    @field_validator("evidence_origin", mode="before")
+    @classmethod
+    def normalize_evidence_origin(cls, v: object) -> str:
+        # Exact strings only, canonicalized like readiness classification
+        # (NFKC, zero-width/control stripped) so shadows cannot bypass.
+        if v is None or v == "":
+            return "unclassified"
+        if type(v) is not str or len(v) > 512:
+            raise ValueError(
+                "evidence_origin must be observed, simulated or unclassified"
+            )
+        import re as _re
+        import unicodedata as _ud
+
+        text = _ud.normalize("NFKC", v)
+        text = "".join(
+            ch for ch in text if _ud.category(ch) not in ("Cf", "Cc", "Cs")
+        )
+        origin = _re.sub(r"[\s\-]+", "_", text.strip().casefold())
+        if origin in {
+            "synthetic", "simulated_demo_dataset", "demo", "demo_dataset",
+            "simulation", "sim", "synthetic_data", "synthetic_dataset",
+            "mock", "fixture", "test", "sample", "seeded",
+        }:
+            return "simulated"
+        if origin not in {"observed", "simulated", "unclassified"}:
+            raise ValueError(
+                "evidence_origin must be observed, simulated or unclassified"
+            )
+        return origin
     first_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
     last_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
