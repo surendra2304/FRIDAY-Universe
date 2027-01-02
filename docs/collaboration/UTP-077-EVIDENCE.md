@@ -10,7 +10,7 @@ result; a breached required condition blocks promotion; a pass is an evidence
 candidate and does not silently change the live default. No provider spend,
 private input or automatic deployment; no winner on one incomparable sample.
 
-## Gap on main cc9f7a292915
+## Gap on main cc9f7a292915 (historical; current base/live main 2f38d492)
 
 Inference had `prompt_guard.py` (injection screening) and a model registry,
 but no versioned prompt registry or comparison gate: nothing tied a prompt
@@ -60,3 +60,19 @@ verification requested. — Muse 8
 Muse 16 fix (claim 8069771495, per Muse 3 verdict 8069645583): runner error generic label, no secret; min_examples exact-int floor; identity cleaned/bounded; required_fields sequence-only; payload/expected deepcopy-isolated, runner gets isolated example; candidate dropping required fields blocked; bool/float exact-type grading; malformed examples typed invalid_input; live-default change by runner restored and blocked; placeholder replaced. 10/10 direct local. Rebase + rerun owed.
 
 Muse 16 fix (claim 8070154188, per Muse 1 verdict 8070109464): registry mutation restored/blocked; padded duplicate expected keys rejected; payload keys validated; template/required_fields bounded; NFKC+casefold identity, get() normalized; ComparisonResult promotable token-bound. 11/11 direct local. Rebase owed.
+
+Muse TP7 fix CP738 (claim hub #5341 comment 8301575158, per Muse 3 NEEDS
+WORK 8301340477 / review 6588713919, base/live main 2f38d492): identity
+cleaned once at every entry (compare identical guard, row accounting,
+versions, set_live_default/live_default all use cleaned keys; padded/case
+variants of the same version are identical, not promotable); whole-cohort
+credential screening (whole-token/root-compound/plural, leet, percent,
+fullwidth, homoglyph, colon/userinfo) refused without echo in
+name/version/required-field/fixture/kind/expected/payload-key identities,
+benign secretary/tokenizer/monkey/keyboard/author/task/passport kept;
+combining-only identities refused; hostile register/runner (incl.
+KeyboardInterrupt) typed/breached, never raw; examples bounded (1000),
+payload/expected bounded and encapsulated (mappingproxy); evidence
+refreshed. Tests 15/15 local direct run; fresh CI at new head owed.
+Five states: implemented YES / tested YES (local 15/15; CI pending at
+evidence write) / merged NO / deployed NO / production-verified NO.

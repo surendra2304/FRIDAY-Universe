@@ -127,7 +127,9 @@ def test_m16_candidate_dropping_fields_and_mutation_blocked():
         return dict(example.expected)
 
     reg2 = registry()
-    assert reg2.compare("assistant", "v1", "v2", EXAMPLES, mutate).decision == "evidence_candidate"
+    # example payloads are encapsulated: runner mutation is refused (breached
+    # row) and the original example is unchanged
+    assert reg2.compare("assistant", "v1", "v2", EXAMPLES, mutate).decision == "blocked"
     assert EXAMPLES[0].payload["text"] == "secret-marker"
 
 
@@ -155,3 +157,54 @@ def test_m16_compare_never_changes_live_default():
     result = reg.compare("assistant", "v1", "v3", EXAMPLES, stub)
     assert result.decision == "blocked"
     assert reg.live_default("assistant") == "v1"
+
+
+def test_cp738_identity_normalized_everywhere():
+    reg = registry()
+    result = reg.compare(" Assistant ", " V1 ", "v1", EXAMPLES, stub)
+    assert result.decision == "invalid_input" and not result.promotable
+    result = reg.compare("ASSISTANT", " v1", "V2 ", EXAMPLES, stub)
+    assert result.decision == "evidence_candidate"
+    assert result.baseline_version == "v1" and result.candidate_version == "v2"
+    assert len([r for r in result.rows if r.prompt_version == "v2"]) == len(EXAMPLES)
+    assert reg.versions(" Assistant ") == ("v1", "v2", "v3")
+    reg.set_live_default(" Assistant ", " V2 ")
+    assert reg.live_default("assistant") == "v2"
+    assert reg.live_default(" ASSISTANT") == "v2"
+
+
+def test_cp738_credential_identities_refused_benign_kept():
+    bad = ["secret-1", "token-1", "password123", "apikey-1", "auth-1",
+           "bearer-1", "jwt-1", "key-1", "secretvalue", "tokenvalue",
+           "mysecret-1", "secrets-1", "tokens-1", "s3cr3t-1", "t0ken-1",
+           "user:pass@host", "admin:hunter2", "%73ecret-1", "ｓecret-1",
+           "otpcode", "sessionid", "thesecret", "pin-code", "credential-1"]
+    for value in bad:
+        with pytest.raises(PromptVersionError):
+            PromptVersion(value, "v1", "t")
+        with pytest.raises(PromptVersionError):
+            PromptVersion("a", value, "t")
+        with pytest.raises(PromptVersionError):
+            PromptExample(value, "fx-v1", "k", {}, {"summary": "x"})
+        with pytest.raises(PromptVersionError):
+            PromptExample("f", "fx-v1", "k", {}, {value: "x"})
+    for value in ["secretary-1", "tokenizer-1", "monkey-1", "keyboard-1",
+                  "author-1", "task-1", "passport-1"]:
+        assert PromptVersion(value, "v1", "t").name == value
+
+
+def test_cp738_hostile_bounds_encapsulation():
+    reg = registry()
+    with pytest.raises(PromptVersionError):
+        reg.register(object())
+    with pytest.raises(PromptVersionError):
+        PromptVersion("́", "v1", "t")  # combining-only
+    with pytest.raises(TypeError):
+        EXAMPLES[0].payload["text"] = "x"
+    assert reg.compare("assistant", "v1", "v2", EXAMPLES * 300, stub).decision == "invalid_input"
+
+    def interrupt(prompt, example):
+        raise KeyboardInterrupt
+
+    result = reg.compare("assistant", "v1", "v2", EXAMPLES, interrupt)
+    assert result.decision == "blocked" and not result.promotable
