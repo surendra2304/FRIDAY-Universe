@@ -377,3 +377,26 @@ def test_x3_distinct_malformed_identities_distinct_correlations():
     gate.run(identity="bad\ud800", credential_marker=None,
              request_id="req-mal", reason="denied", action=lambda: 1)
     assert len(gate.audit_events) == len(malformed)
+
+
+def test_userinfo_colon_credential_identities_refused_unechoed():
+    bad = ["https://user:pass123@host/x", "admin:hunter2",
+           "admin : hunter2", "admin%3Ahunter2", "admin\uff1ahunter2"]
+    for identity in bad:
+        gate = ScopedRefusalGate(allowed_identities={identity, "agent-a"})
+        calls = []
+        result = gate.run(identity=identity, credential_marker=None,
+                          request_id="req-ui", reason="denied",
+                          action=lambda: calls.append(1))
+        assert result["status"] == "refused" and calls == []
+        assert identity not in str(result)
+        assert identity not in str(gate.audit_events)
+
+
+def test_benign_identities_still_execute():
+    for identity in ("secretary-1", "task-1", "author-1"):
+        gate = ScopedRefusalGate(allowed_identities={identity})
+        result = gate.run(identity=identity, credential_marker=None,
+                          request_id="req-ok", reason="in scope 10:30",
+                          action=lambda: "done")
+        assert result["status"] == "completed" and result["executions"] == 1

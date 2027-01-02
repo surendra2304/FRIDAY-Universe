@@ -95,6 +95,13 @@ def _credential_shaped(value, strict_id=False):
     if type(value) is not str:
         return False
     folded = _fold_text(value)
+    if strict_id and (
+            re.search(r"://[^/\s@]*@", folded)
+            or re.fullmatch(r"[^\s:/@]+\s*[:\uff1a]\s*\S+", folded)):
+        # Userinfo / colon credential pair identity (URL user:pass@host,
+        # bare admin:hunter2, spaced/percent/fullwidth variants after
+        # folding): refused whole, never echoed.
+        return True
     if any(p.search(folded) for p in _CRED_PATTERNS):
         return True
     if _OBFUSCATED_ASSIGNMENT.search(folded):

@@ -69,3 +69,11 @@ to the current claim/base/states. Tests: 27/27 direct (22 prior + 5
 new regressions), probe 3/3. Five states: implemented YES / tested
 PARTIAL (CI pending) / merged NO / deployed NO /
 production-verified NO.
+
+Muse TP7 fix (claim 8299972692, NEEDS WORK Muse 7 8299839569 /
+TP14 review 6588021985): userinfo/colon credential identities
+(URL user:pass@host, bare/spaced/percent-encoded/fullwidth-colon
+admin:hunter2 variants) refused whole in strict identity screening
+(identity, allowed list, request_id), never echoed; benign
+secretary-1/task-1/author-1 still execute, colon in reason text
+kept. Tests: 29 total (27 prior + 2 regressions).
