@@ -271,6 +271,7 @@ jobs:
             FRIDAY/tests/test_fleet_status_truth.py \
             FRIDAY/tests/test_obs003_health_honesty.py \
             FRIDAY/tests/test_tier1_resilience_and_contracts.py \
+            FRIDAY/tests/test_specialist_cortex_bounds_x12.py \
             FRIDAY/tests/test_container_compatibility.py \
             FRIDAY/tests/test_frd041_memory_guard.py \
             FRIDAY/tests/test_reflex_scan_imports_guard.py \
