@@ -86,3 +86,16 @@ def test_run_command_returns_false_when_executable_cannot_start(monkeypatch, cap
     output = capsys.readouterr().out
     assert "Command could not be started" in output
     assert "FileNotFoundError" in output
+
+
+def test_pytest_floor_in_pyproject_dev_dependencies():
+    """Dependabot bump regression: dev pytest floor must stay at >=9.2.0."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    dev_pytest = [item for item in project["optional-dependencies"]["dev"]
+                  if item.lower().startswith("pytest>=")]
+
+    assert dev_pytest == ["pytest>=9.2.0"]
