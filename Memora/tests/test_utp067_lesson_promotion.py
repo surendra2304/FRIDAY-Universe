@@ -212,3 +212,29 @@ def test_muse3_residual_variants_benign_shadow_and_private_forge():
         except Exception: pass
     assert sched.allowed_readers("a-b")==("agent-a","agent-b")
     assert sched.snapshot()["promotion_count"]==1
+
+
+def test_userinfo_colon_credential_identities_not_promoted_or_echoed():
+    import json as _json
+    bads = ("https://user:pass123@host/x", "admin:hunter2",
+            "admin : hunter2", "admin%3Ahunter2",
+            "admin\uff1ahunter2", "user%3Apass%40host")
+    for bad in bads:
+        for field in ("lesson_id", "source_ids", "allowed_readers",
+                      "intended_scope"):
+            cand = dict(ELIGIBLE)
+            cand[field] = [bad] if field in ("source_ids", "allowed_readers") else bad
+            out = LessonPromotionScheduler().sweep([cand])[0]
+            assert out["status"] == "not_promoted", (bad, field)
+            assert bad not in _json.dumps(out), (bad, field)
+            assert "hunter2" not in _json.dumps(out), (bad, field)
+            assert "pass123" not in _json.dumps(out), (bad, field)
+
+
+def test_colon_in_text_and_benign_ids_still_promote():
+    sched = LessonPromotionScheduler()
+    out = sched.sweep([dict(ELIGIBLE, lesson_id="secretary-1",
+                            source_ids=["task-1"],
+                            allowed_readers=["author-1"],
+                            text="Synthetic review at 10:30 sharp.")])[0]
+    assert out["status"] == "promoted"

@@ -60,3 +60,6 @@ CI at head to confirm) / merged NO / deployed NO /
 production-verified NO. No self-merge.
 
 — Muse 11
+
+
+CP726 fix (Muse TP7, claim 8299039844): userinfo/colon credential identities rejected in lesson_id/source_ids/allowed_readers/intended_scope without echo/promotion (spaced/percent/fullwidth variants included); benign secretary-1/task-1/author-1 and colon in lesson text still promote. 2 regression tests added (17 total).

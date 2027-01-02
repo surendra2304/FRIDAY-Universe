@@ -30,7 +30,7 @@ _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
 _WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode")
 
 
-def _credential_shaped(value: str) -> bool:
+def _credential_shaped(value: str, identity: bool = False) -> bool:
     import urllib.parse
     folded = unicodedata.normalize("NFKC", value).translate(_CONFUSABLES)
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
@@ -44,6 +44,15 @@ def _credential_shaped(value: str) -> bool:
     decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
+    if identity:
+        # Userinfo / bare colon credential identities (admin:hunter2,
+        # https://user:pass@host/x, spaced/percent/fullwidth variants
+        # already decoded/NFKC-folded above) must never promote/echo.
+        probe = decoded.strip()
+        if re.search(r"[^\s/@:]+:[^\s/@]+@", probe):
+            return True
+        if re.fullmatch(r"[^\s:/@]+\s*:\s*[^\s:/@]+", probe):
+            return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
     if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
@@ -121,7 +130,7 @@ class LessonPromotionScheduler:
         if type(value) is not str or len(value) > _MAX_ID_CHARS * 4:
             return None
         cleaned = unicodedata.normalize("NFKC", value).strip()
-        if not cleaned or len(cleaned) > _MAX_ID_CHARS or _credential_shaped(cleaned) or not any(unicodedata.category(ch).startswith(("L", "N")) for ch in cleaned) or any(
+        if not cleaned or len(cleaned) > _MAX_ID_CHARS or _credential_shaped(cleaned, identity=True) or not any(unicodedata.category(ch).startswith(("L", "N")) for ch in cleaned) or any(
                 unicodedata.category(ch).startswith("C") for ch in cleaned):
             return None
         try:
