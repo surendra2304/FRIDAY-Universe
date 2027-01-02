@@ -17,7 +17,7 @@ adoption, or reported missing evidence after removal.
 owner record → adopted + value + receipt {memory_id, consumer, key,
 scope}; otherwise missing_evidence with value None. Private/unshared
 records invisible. Credential-shaped identities (synonym/leet/
-compound/userinfo/colon/encoded/homoglyph cohort) are refused in
+compound (incl. root compounds secretvalue/otpcode/sessionid/thesecret)/userinfo/colon/encoded/homoglyph cohort) are refused in
 memory_id/owner/key/allowed_agents/agent_id without echo, including
 missing_evidence receipts; benign lookalikes still adopt.
 
@@ -25,7 +25,7 @@ missing_evidence receipts; benign lookalikes still adopt.
 
 - Probe `docs/collaboration/UTP-068-PROBE.py`: **5/5**.
 - Regression tests `Memora/tests/test_utp068_memory_adoption.py`
-  (6 tests), unfiltered in `test-memora` CI; local run in PR.
+  (7 tests), unfiltered in `test-memora` CI; local run in PR.
 
 ## Five states
 

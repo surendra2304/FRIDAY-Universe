@@ -76,3 +76,22 @@ def test_benign_lookalikes_still_adopt():
               allowed_agents={"tokenizer", "monkey", "keyboard"})
     result = store.adopt(agent_id="tokenizer", key="secretary-notes")
     assert result["status"] == "adopted" and result["value"] == "teal"
+
+
+def test_credential_root_compounds_refused_without_echo():
+    import pytest
+    cohort = ["secretvalue", "tokenvalue", "passwordvalue", "apikeyvalue",
+              "keyvalue", "authvalue", "otpcode", "pincode", "sessionid",
+              "thesecret", "secretkey", "sessiontoken", "bearertoken",
+              "mysecretvalue", "thesecretvalue"]
+    for bad in cohort:
+        store = MemoryAdoptionStore()
+        with pytest.raises(ValueError) as exc:
+            store.put(bad, owner="agent-a", scope="SHARED",
+                      key="fixture_colour", value="teal",
+                      allowed_agents={"agent-b"})
+        assert bad not in str(exc.value)
+        result = _store().adopt(agent_id=bad, key="fixture_colour")
+        assert result["status"] == "missing_evidence" and bad not in str(result)
+        result = _store().adopt(agent_id="agent-b", key=bad)
+        assert result["status"] == "missing_evidence" and bad not in str(result)

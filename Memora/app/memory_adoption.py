@@ -25,6 +25,41 @@ _CRED_ROOTS = {
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
 
 
+_COMPOUND_SUFFIXES = {
+    "value", "values", "code", "codes", "id", "ids", "key", "keys",
+    "token", "tokens", "secret", "secrets", "password", "passwords",
+    "passwd", "pwd", "hash", "phrase", "word", "string", "text",
+    "data", "field", "name", "type", "x",
+}
+_COMPOUND_PREFIXES = ("the", "my", "your", "our", "a", "an", "api")
+
+
+def _root_compound(form: str) -> bool:
+    """Root compounds: secretvalue, otpcode, sessionid, thesecret.
+
+    Benign lookalikes stay clean: secretary (secret+ary), tokenizer
+    (token+izer), monkey/keyboard (no credential prefix/suffix pair),
+    author (auth+or).
+    """
+    if form in ("secretary", "tokenizer", "monkey", "keyboard", "author"):
+        return False
+    for prefix in _COMPOUND_PREFIXES:
+        if form.startswith(prefix) and len(form) > len(prefix):
+            rest = form[len(prefix):]
+            if rest in _CRED_ROOTS or _root_compound(rest):
+                return True
+    for root in _CRED_ROOTS:
+        if form.startswith(root) and len(form) > len(root):
+            remainder = form[len(root):].rstrip("0123456789")
+            if remainder in _COMPOUND_SUFFIXES or remainder in _CRED_ROOTS:
+                return True
+        if form.endswith(root) and len(form) > len(root):
+            prefix = form[:-len(root)]
+            if prefix in _CRED_ROOTS or prefix in _COMPOUND_PREFIXES:
+                return True
+    return False
+
+
 def _credential_shaped(value: str) -> bool:
     text = value
     for _ in range(3):
@@ -53,12 +88,8 @@ def _credential_shaped(value: str) -> bool:
                     return True
                 if form.startswith("my" + root):
                     return True
-                if form.endswith(root) and len(form) > len(root) and root in (
-                        "secret", "token", "password", "key"):
-                    # compound like secretvalue/tokenvalue, not secretary/tokenizer/monkey
-                    if form not in ("secretary", "tokenizer", "monkey", "keyboard"):
-                        if form.startswith(root):
-                            return True
+            if _root_compound(form):
+                return True
     # dotted/spaced single letters: s.e.c.r.e.t
     if joined.translate(_LEET) in _CRED_ROOTS:
         return True
