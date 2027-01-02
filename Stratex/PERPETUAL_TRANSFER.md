@@ -35,3 +35,38 @@ Require each stress and base run to beat zero and its opposite and have
 100 closes, PF at least 1.2, positive calendar-year P&L, gains after
 removing the two largest winners and after omitting any one market.
 No orders, accounts, live keys, deployments or promotions.
+
+## Findings
+
+All eighteen Bybit demo histories had 6,390 four-hour observations on
+each price series and 3,195 funding events each. The same Binance
+archive as FU-X160 provides the other side. At the first delay the
+results in simulated USDT were
+
+| Group | Cost | Closes | Net funding | Fees and slippage | Total net | Drawdown |
+|---|---|---:|---:|---:|---:|---:|
+| Development | Base | 30 | +11.19 | 14.67 | −2.79 | 4.32% |
+| Development | Stress | 30 | +1.48 | 22.01 | −19.84 | 4.32% |
+| Replication | Base | 41 | +12.80 | 20.17 | −6.38 | 4.64% |
+| Replication | Stress | 41 | −1.31 | 30.26 | −30.58 | 4.64% |
+
+The remaining contribution is the difference in leg price changes. All
+eight primary cases lost after modeled charges. All failed the sample
+threshold. The opposite side lost more. Never pool controls, delays or
+groups. Both venues use archived marks at the opening instant to value
+the funding rate, which is an approximation. All risk bounds use the
+wider of mark and traded extremes. The margin check uses an illustrative
+1% maintenance buffer. Current market filters are historical proxies.
+The study assumes immediate fills at the modeled costs and excludes
+transfers between venues. It cannot certify liquidation or execution.
+
+Use the frozen prior folder and public demo market data folder to run
+
+```sh
+python perpetual_transfer.py prior demo trades.jsonl > result.json
+cmp result.json perpetual_results.json
+```
+
+The 568 ledger records include the paired control and repeated scenarios.
+Use python perpetual_source.py fresh to request public demo data again.
+Instrument metadata may change. Compare the manifest before replaying.
