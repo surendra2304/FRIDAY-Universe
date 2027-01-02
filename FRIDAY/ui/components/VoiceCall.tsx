@@ -70,6 +70,9 @@ export function VoiceCall({
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [micPending, setMicPending] = useState(false);
+  const pendingMicRoom = useRef<Room | null>(null);
+  const mutedIntentRef = useRef(false);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
@@ -150,13 +153,27 @@ export function VoiceCall({
 
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
-    if (!room || status !== "connected") return;
-    const next = !muted;
-    setMuted(next);
-    void room.localParticipant.setMicrophoneEnabled(!next).catch(() => {
-      setMuted(!next);
+    if (!room || status !== "connected" || pendingMicRoom.current === room) return;
+    const next = !mutedIntentRef.current;
+    pendingMicRoom.current = room;
+    setMicPending(true);
+    // Reconnect silently during either transition. Only a successful,
+    // explicit unmute in the current room may clear this privacy latch.
+    mutedIntentRef.current = true;
+    void room.localParticipant.setMicrophoneEnabled(!next, {
+      noiseSuppression: true, echoCancellation: true, autoGainControl: true,
+    }).then(() => {
+      if (roomRef.current !== room) return;
+      mutedIntentRef.current = next;
+      setMuted(next);
+      setMessage(next ? "Your microphone is muted." : "Your microphone is on.");
+    }).catch(() => {
+      if (roomRef.current === room) endCall("Microphone change failed. Closing the call.");
+    }).finally(() => {
+      if (pendingMicRoom.current === room) pendingMicRoom.current = null;
+      if (roomRef.current === room) setMicPending(false);
     });
-  }, [muted, status]);
+  }, [endCall, status]);
 
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
@@ -194,7 +211,6 @@ export function VoiceCall({
     if (!linkRef) return;
     linkRef.current = {
       start: () => {
-        setMuted(false);
         void startCall();
       },
       end: () => endCall(),
@@ -233,6 +249,9 @@ export function VoiceCall({
     setMicSpeaking(false);
     setAudioBlocked(false);
     intentionalEndRef.current = false;
+    mutedIntentRef.current = false;
+    setMicPending(false);
+    setMuted(false);
 
     /* A fresh room for every call. The old shared room collected
        one agent per call and left them talking to nobody; a new
@@ -419,7 +438,9 @@ export function VoiceCall({
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
               }
-              await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              if (!mutedIntentRef.current) {
+                await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              }
               if (intentionalEndRef.current) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
@@ -433,7 +454,9 @@ export function VoiceCall({
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
               setStatus("connected");
-              setMessage("Back. Where were we?");
+              setMuted(mutedIntentRef.current);
+              setMicPending(false);
+              setMessage(mutedIntentRef.current ? "Back. Your microphone is muted." : "Back. Where were we?");
               return;
             }
           } catch {
@@ -528,7 +551,6 @@ export function VoiceCall({
             if (status === "connected") {
               endCall();
             } else {
-              setMuted(false);
               void startCall();
             }
           }}
@@ -555,11 +577,12 @@ export function VoiceCall({
             type="button"
             className={`voice-mute ${muted ? "is-muted" : ""}`}
             onClick={toggleMute}
+            disabled={micPending}
             aria-label={muted ? "Unmute the microphone" : "Mute the microphone"}
             aria-pressed={muted}
           >
             {muted ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-            {muted ? "Muted" : "Mute"}
+            {micPending ? "Updating…" : muted ? "Muted" : "Mute"}
           </button>
         )}
       </div>
