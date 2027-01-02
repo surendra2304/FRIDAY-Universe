@@ -17,7 +17,7 @@ from sqlalchemy.types import JSON
 # Install Oracle JSON defaults before constructing python-oracledb dialects.
 from intelx import oracle_dialect_compat as _oracle_dialect_compat  # noqa: F401
 from intelx.core.settings import get_settings
-from intelx.db.oracle_logon_gate import create_oracle_async_creator
+from intelx.db.oracle_logon_gate import aligned_pool_kwargs, create_oracle_async_creator
 
 
 @compiles(JSON, "oracle")
@@ -91,8 +91,10 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
         "echo": False,
         "future": True,
         "pool_pre_ping": True,
-        "pool_size": 10,
-        "max_overflow": 20,
+        # Aligned to the Oracle logon gate: total pool demand never
+        # exceeds host logon capacity (default 2), so DPY-6000 storms
+        # cannot queue a burst of fresh logons behind the gate.
+        **aligned_pool_kwargs(10, 20),
         # ADB closes idle sessions on its own schedule and the listener can
         # refuse bursty fresh logons. 30 minutes keeps the pool warm while
         # still replacing stale sessions (matches the other agents).
