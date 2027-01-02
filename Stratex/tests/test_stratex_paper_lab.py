@@ -87,9 +87,38 @@ def test_lab_output_path_is_isolated_and_forward_paths_are_rejected(tmp_path):
 
 
 def test_all_research_candidates_dispatch_without_promising_trades():
-    expected = {"donchian20", "adx_ema"}
+    expected = {"donchian20", "adx_ema", "efficiency_trend", "volume_rejection", "trend_reclaim"}
     assert set(STRATEGIES) == expected
     for strategy in sorted(expected):
         result = evaluate_candidate(candles(), strategy)
         assert result["evidence_status"] == "HISTORICAL_PAPER_RESEARCH_ONLY"
         assert result["trade_count"] == 0
+
+
+def test_research_signals_are_causal_and_directional():
+    from paper_signals import add_features, efficiency_trend, volume_rejection
+
+    close = [100 + i % 2 for i in range(24)] + [120, 1]
+    bars = pd.DataFrame(dict(close=close, open=close, high=[v + 1 for v in close],
+                             low=[v - 1 for v in close], volume=100))
+    prefix = add_features(bars.iloc[:-1])
+    pd.testing.assert_frame_equal(prefix, add_features(bars).iloc[:-1])
+    assert efficiency_trend(prefix).side == "BUY"
+    assert volume_rejection(prefix) is None
+    bars.loc[24, ["high", "volume"]] = [130, 220]
+    signal = volume_rejection(add_features(bars.iloc[:-1]))
+    assert signal.side == "SELL"
+    assert signal.stop > 120 > signal.tp
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_trend_reclaim_waits_for_recross(direction):
+    from paper_signals import add_features, trend_reclaim
+
+    close = pd.Series([500 + direction * i for i in [*range(130), 110, 131]])
+    bars = pd.DataFrame(dict(close=close, high=close+1, low=close-1, volume=100))
+    history = add_features(bars)
+    assert trend_reclaim(history.iloc[:-1]) is None
+    trade = trend_reclaim(history)
+    assert trade.side == ("BUY" if direction == 1 else "SELL")
+    assert (trade.tp - close.iloc[-1]) * direction == 6

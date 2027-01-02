@@ -84,3 +84,14 @@ class TestMonetizationAndGrowth(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_large_backlog_across_year_boundary():
+    from datetime import datetime, timezone, timedelta
+
+    start = datetime(2026, 12, 31, 19, tzinfo=timezone.utc)
+    slots = compute_next_drip_slots(1000, start.astimezone(timezone(timedelta(hours=5, minutes=30))))
+    assert len(slots) == 1000
+    assert slots == sorted(set(slots))
+    assert slots[0] == datetime(2027, 1, 1, 3, tzinfo=timezone.utc)
+    assert all(slot.hour in (3, 8, 14, 19) for slot in slots)

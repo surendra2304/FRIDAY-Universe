@@ -26,7 +26,7 @@ import logging
 from typing import Any
 
 from app.config import get_settings
-from app.services.viral_discovery import Candidate, score_candidate
+from app.services.viral_discovery import Candidate, rank_for_audition, score_candidate
 from app.services.viral_series import YOUTUBE_TRENDING_CATEGORIES
 
 log = logging.getLogger("vyralx.viral_trending")
@@ -63,6 +63,7 @@ def _candidate_from_chart_item(item: dict[str, Any], label: str) -> Candidate | 
         view_count=info["view_count"],
         like_count=info["like_count"],
         upload_date=info["upload_date"],
+        published_at=str(snippet.get("publishedAt") or ""),
         license="transformative_commentary",
         category=label,
         hook=_DEFAULT_HOOKS.get(label, "WAIT FOR IT"),
@@ -127,7 +128,7 @@ def trending_candidates(
             existing = found.get(candidate.video_id)
             if existing is None or candidate.score > existing.score:
                 found[candidate.video_id] = candidate
-    ranked = sorted(found.values(), key=lambda item: item.score, reverse=True)
+    ranked = rank_for_audition(found.values())
     log.info(
         "Trending sweep found %d candidates across %d categories",
         len(ranked), len(YOUTUBE_TRENDING_CATEGORIES),

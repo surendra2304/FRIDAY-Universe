@@ -68,7 +68,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import PublishJob, Source
 from app.services import scene_analysis, viral_bgm, viral_framing, viral_remix as vr
-from app.services.viral_discovery import Candidate, discover_candidates_api
+from app.services.viral_discovery import Candidate, discover_candidates_api, rank_for_audition
 from app.services.reddit_discovery import discover_reddit_candidates
 from app.services.viral_longform import append_manifest, produce_compilation
 from app.services.viral_series import SERIES_BY_LABEL, normalise_label
@@ -369,7 +369,7 @@ def run_viral_loop_cycle(
             pool.setdefault(candidate.video_id, candidate)
     except Exception as exc:
         log.info("Reddit discovery unavailable this cycle (%s)", type(exc).__name__)
-    ranked = sorted(pool.values(), key=lambda item: item.score, reverse=True)
+    ranked = rank_for_audition(pool.values())
 
     summary: dict[str, Any] = {
         "status": "COMPLETED",

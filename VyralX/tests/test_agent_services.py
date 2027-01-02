@@ -98,7 +98,58 @@ def test_worker_claims_render_queue_and_increments_attempts():
             db.commit()
 
 
-def test_worker_returns_publish_to_review_if_attribution_changes_after_approval(tmp_path, monkeypatch):
+@pytest.fixture
+def review_settings(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.database import Base
+    from app.services import youtube
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine)
+    monkeypatch.setattr("app.database.SessionLocal", sessions)
+    monkeypatch.setattr("app.worker.SessionLocal", sessions)
+    settings = SimpleNamespace(
+        youtube_upload_enabled=True,
+        youtube_token_file=tmp_path / "secrets" / "youtube-token.json",
+        youtube_owner_key="agent-services-test-only-owner-key-01",
+        api_key="mock-service-key",
+        youtube_category_id="28",
+    )
+    monkeypatch.setattr(youtube, "get_settings", lambda: settings)
+    yield settings
+    engine.dispose()
+
+
+def _approve_for_worker(db, settings, job, render):
+    from app.services.youtube import sign_review
+
+    db.add(job)
+    db.flush()
+    job.owner_signature = sign_review(settings, job, render)
+    job.approved_at = datetime.now(timezone.utc)
+    job.attempts += 1
+    job.status = "uploading"
+    return job.owner_signature
+
+
+def _review_upload(settings, video, job_id, attempt, title):
+    from app.database import SessionLocal
+
+    job = PublishJob(
+        id=job_id, asset_id=1, render_job_id=1, attempts=attempt - 1,
+        title=title, privacy_status="private", category_id="28",
+    )
+    with SessionLocal() as db:
+        signature = _approve_for_worker(db, settings, job, RenderJob(output_path=str(video)))
+        db.commit()
+        return signature
+
+
+def test_worker_returns_publish_to_review_if_attribution_changes_after_approval(tmp_path, monkeypatch, review_settings):
     import json
     from uuid import uuid4
 
@@ -146,11 +197,9 @@ def test_worker_returns_publish_to_review_if_attribution_changes_after_approval(
             render_job_id=render.id,
             title="Worker attribution review test",
             description="Original description without generated credits",
-            status="uploading",
-            approved_at=datetime.now(timezone.utc),
-            attempts=1,
+            attempts=0,
         )
-        db.add(job)
+        _approve_for_worker(db, review_settings, job, render)
         db.commit()
         source_id, asset_id, render_id, job_id = source.id, asset.id, render.id, job.id
 
@@ -374,18 +423,12 @@ def test_content_generation_uses_actual_inference_task_contract(monkeypatch):
     assert actual["requires_editor_review"] is True
 
 
-def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, monkeypatch):
-    from types import SimpleNamespace
-
+def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, monkeypatch, review_settings):
     from app.services import youtube as youtube_service
 
     video = tmp_path / "video.mp4"
     video.write_bytes(b"fake video bytes")
-    settings = SimpleNamespace(
-        youtube_upload_enabled=True,
-        youtube_token_file=tmp_path / "secrets" / "youtube-token.json",
-    )
-    monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
+    approval = _review_upload(review_settings, video, 41, 1, "Test")
     monkeypatch.setattr(youtube_service, "youtube_credentials", lambda: object())
 
     class FakeResponse:
@@ -420,7 +463,7 @@ def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, 
             privacy_status="private",
             category_id="28",
             publish_job_id=41,
-            upload_attempt=1,
+            upload_attempt=1, approval=approval,
         )
     checkpoint = youtube_service.load_upload_session_checkpoint(41, 1)
     assert checkpoint is not None
@@ -1025,18 +1068,12 @@ def test_worker_recovers_upload_only_from_matching_success_checkpoint(tmp_path, 
                 db.commit()
 
 
-def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
+def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypatch, review_settings):
     from app.services import youtube as youtube_service
 
     video = tmp_path / "video.mp4"
     video.write_bytes(b"0123456789")
-    settings = SimpleNamespace(
-        youtube_upload_enabled=True,
-        youtube_token_file=tmp_path / "secrets" / "youtube-token.json",
-    )
-    monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
+    approval = _review_upload(review_settings, video, 42, 3, "Resume test")
     monkeypatch.setattr(youtube_service, "youtube_credentials", lambda: object())
     monkeypatch.setattr(youtube_service, "UPLOAD_CHUNK_BYTES", 4)
     session_uri = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=resume-test"
@@ -1102,7 +1139,7 @@ def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypat
         youtube_service.upload_video(
             str(video), title="Resume test", description="", tags=[],
             privacy_status="private", category_id="28",
-            publish_job_id=42, upload_attempt=3,
+            publish_job_id=42, upload_attempt=3, approval=approval,
         )
 
     saved = youtube_service.load_upload_session_checkpoint(42, 3)
@@ -1112,7 +1149,7 @@ def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypat
     assert youtube_service.upload_video(
         str(video), title="Resume test", description="", tags=[],
         privacy_status="private", category_id="28",
-        publish_job_id=42, upload_attempt=3,
+        publish_job_id=42, upload_attempt=3, approval=approval,
     ) == "abcdefghijk"
 
     assert resumed_session.upload_ranges == ["bytes 4-7/10", "bytes 8-9/10"]
@@ -1220,8 +1257,8 @@ def test_worker_recovers_interrupted_upload_to_resumable_without_bumping_attempt
                 db.commit()
 
 
-def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transport_failure(tmp_path, monkeypatch):
-    from types import SimpleNamespace
+def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transport_failure(tmp_path, monkeypatch, review_settings):
+    from app.database import SessionLocal
 
     from app import worker
     from app.models import Asset, PublishJob, RenderJob, Source
@@ -1230,8 +1267,8 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
 
     video = tmp_path / "reviewed-render.mp4"
     video.write_bytes(b"resumable-upload-fixture")
-    settings = SimpleNamespace(youtube_token_file=tmp_path / "secrets" / "youtube-token.json")
-    monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(worker, "_heartbeat", lambda *_: None)
+    monkeypatch.setattr(worker, "probe_media", lambda _: {})
     monkeypatch.setattr(worker.settings, "sentinel_required_for_publish", True)
     monkeypatch.setattr(worker.settings, "sentinel_policy_path", "/api/v1/vyralx/publish-policy")
     policy_requests = []
@@ -1283,15 +1320,14 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
                 description="",
                 tags_json="[]",
                 privacy_status="private",
-                status="uploading",
-                attempts=4,
-                approved_at=datetime.now(timezone.utc),
+                attempts=3,
             )
-            db.add(job)
+            approval = _approve_for_worker(db, review_settings, job, render)
             db.commit()
             job_id, render_id, asset_id, source_id = job.id, render.id, asset.id, source.id
 
         def fake_upload_video(path, **kwargs):
+            assert kwargs["approval"] == approval
             assert kwargs["publish_job_id"] == job_id
             assert kwargs["upload_attempt"] == 4
             assert youtube_service.write_upload_session_checkpoint(
@@ -1351,7 +1387,7 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
                 db.commit()
 
 
-def test_worker_blocks_queued_publish_if_source_was_used_before_upload(tmp_path, monkeypatch):
+def test_worker_blocks_queued_publish_if_source_was_used_before_upload(tmp_path, monkeypatch, review_settings):
     from uuid import uuid4
 
     import pytest
@@ -1426,11 +1462,10 @@ def test_worker_blocks_queued_publish_if_source_was_used_before_upload(tmp_path,
             render_job_id=current_render.id,
             title="Current upload",
             description="Reviewed description",
-            status="uploading",
-            approved_at=datetime.now(timezone.utc),
-            attempts=1,
+            attempts=0,
         )
-        db.add_all([prior_job, current_job])
+        db.add(prior_job)
+        _approve_for_worker(db, review_settings, current_job, current_render)
         db.commit()
         source_ids = [prior_source.id, current_source.id]
         asset_ids = [prior_asset.id, current_asset.id]

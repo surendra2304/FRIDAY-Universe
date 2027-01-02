@@ -21,20 +21,18 @@ OPTIMAL_HOURS_UTC = [3, 8, 14, 19]  # 8:30 AM IST, 1:30 PM IST, 7:30 PM IST, 12:
 def compute_next_drip_slots(count: int = 5, start_time: datetime | None = None) -> list[datetime]:
     """Compute future spaced release timestamps aligned with optimal viral viewer spikes."""
     current = start_time or datetime.now(timezone.utc)
+    if current.utcoffset() is None:
+        raise ValueError("start_time must be timezone-aware")
+    day = current.astimezone(timezone.utc).date()
     slots: list[datetime] = []
-    
-    # Check next 7 days
-    day_offset = 0
-    while len(slots) < count and day_offset < 7:
-        target_day = (current + timedelta(days=day_offset)).date()
+    while len(slots) < count:
         for hour in OPTIMAL_HOURS_UTC:
-            candidate = datetime(target_day.year, target_day.month, target_day.day, hour, 0, tzinfo=timezone.utc)
-            if candidate > current and candidate not in slots:
+            candidate = datetime(day.year, day.month, day.day, hour, tzinfo=timezone.utc)
+            if candidate > current:
                 slots.append(candidate)
-                if len(slots) >= count:
-                    break
-        day_offset += 1
-
+                if len(slots) == count:
+                    return slots
+        day += timedelta(days=1)
     return slots
 
 

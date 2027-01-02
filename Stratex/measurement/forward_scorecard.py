@@ -915,6 +915,7 @@ def reconcile_venue(
     # --- baseline equity at window start ---
     baseline = None
     baseline_method = None
+    baseline_snapshot = None
     for b in sorted(boundaries, key=lambda b: _finite(b.get("ts"), 0.0)):
         if _finite(b.get("ts"), 0.0) <= window_start:
             post = b.get("venues_post") or {}
@@ -927,11 +928,13 @@ def reconcile_venue(
             s for s in snaps if _finite(s.get("ts"), 0.0) <= window_start and venue in (s.get("venues") or {})
         ]
         if at_or_before:
+            baseline_snapshot = at_or_before[-1]
             baseline = _finite(at_or_before[-1]["venues"].get(venue))
             baseline_method = f"snapshot_at_or_before_start @{at_or_before[-1].get('timestamp')}"
     if baseline is None:
         after = [s for s in snaps if venue in (s.get("venues") or {})]
         if after:
+            baseline_snapshot = after[0]
             baseline = _finite(after[0]["venues"].get(venue))
             baseline_method = f"first_snapshot_after_start @{after[0].get('timestamp')} (baseline uncertain)"
     # --- current equity: live probe first, snapshot stream second ---
@@ -943,24 +946,44 @@ def reconcile_venue(
         current = _finite(p.get("equity"))
         current_method = f"live_probe[{p.get('source') or 'runner'}]"
         current_ts = p.get("ts")
+    snapshot_mark = None
     if current is None:
         venue_snaps = [s for s in snaps if venue in (s.get("venues") or {})]
         if venue_snaps:
-            current = _finite(venue_snaps[-1]["venues"].get(venue))
+            snap = venue_snaps[-1]
+            raw_equity = _finite(snap["venues"].get(venue), math.nan)
+            current = raw_equity if math.isfinite(raw_equity) else None
+            marks = snap.get("venues_unrealized")
+            if current is not None and isinstance(marks, dict):
+                snapshot_mark = marks.get(venue)
             current_method = f"latest_snapshot @{venue_snaps[-1].get('timestamp')}"
             current_ts = venue_snaps[-1].get("timestamp")
+    # Never charge a close to an equity snapshot taken before that close.
+    cutoff = now
+    try:
+        observed = float(current_ts)
+    except (TypeError, ValueError):
+        try:
+            observed = datetime.datetime.fromisoformat(str(current_ts)).timestamp()
+        except (ValueError, OverflowError, OSError):
+            observed = now
+    if observed > 0:
+        cutoff = min(now, observed)
     # --- ledger net inside the window, this venue, ALL strategies ---
     window_fills = [
         r
         for r in fills
         if str(r.get("venue") or "") == venue
-        and _finite(r.get("exit_time"), 0.0) >= window_start
+        and window_start <= _finite(r.get("exit_time"), 0.0) <= cutoff
         and r.get("net_pnl") is not None
     ]
     ledger_net = sum(_finite(r.get("net_pnl")) for r in window_fills)
-    unrealized_now = None
-    if isinstance(p, dict) and p.get("unrealized") is not None:
-        unrealized_now = _finite(p.get("unrealized"))
+    # Only subtract marks captured with the selected equity observation.
+    mark = snapshot_mark
+    if isinstance(p, dict) and p.get("equity") is not None:
+        mark = p.get("unrealized")
+    parsed = _finite(mark, math.nan)
+    unrealized_now = parsed if math.isfinite(parsed) else None
     # 4dp in the reconciliation block: the audit identity must close
     # visibly (the OANDA reset anchor is NAV 10000.0033, not 10000.00).
     out: Dict[str, Any] = {
@@ -986,7 +1009,12 @@ def reconcile_venue(
     if unrealized_now is not None:
         # Baseline was taken at the (flat) forward start; the current
         # margin balance carries open-position unrealized P&L.
-        check_value = unexplained - unrealized_now
+        opening_mark = 0.0
+        if baseline_snapshot is not None:
+            opening = baseline_snapshot.get("venues_unrealized")
+            opening_mark = _finite(opening.get(venue), math.nan) if isinstance(opening, dict) else math.nan
+        if math.isfinite(opening_mark):
+            check_value = unexplained - (unrealized_now - opening_mark)
     tol = max(RECON_TOLERANCE_USD, RECON_TOLERANCE_FRAC * abs(baseline))
     out["expected_equity"] = round(expected, 4)
     out["unexplained"] = round(unexplained, 4)

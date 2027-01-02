@@ -22,17 +22,17 @@ ASS_STYLES: dict[str, dict] = {
         "highlight_color": "&H0000FFFF",  # Cyber Cyan accent for keywords
     },
     "CapCutViral": {
-        "font": "Arial Black",
-        "size": 78,
+        "font": "DejaVu Sans",
+        "size": 88,
         "primary": "&H00FFFFFF",  # Crisp Modern White
         "secondary": "&H00FFFFFF",
         "outline": "&H00000000",   # Solid black outline
         "back": "&HB0000000",      # Deep shadow
         "bold": -1,
-        "outline_width": 8,
+        "outline_width": 5,
         "shadow_depth": 4,
         "alignment": 2,            # Lower-third bottom-center
-        "margin_v": 640,
+        "margin_v": 470,
         "highlight_color": "&H0000FF00",  # Neon Green pop
     },
     "CyberNeon": {
@@ -202,6 +202,44 @@ def write_ass(
 
         previous_start_cs = start_cs
         previous_end_cs = end_cs
+
+        if style_name == "CapCutViral":
+            # Keep each phrase stable while the active word changes. Fall back to
+            # character-weighted timing when the transcript has no word offsets.
+            tokens = text.replace("\\", "").split()
+            if not tokens:
+                raise ValueError("Empty caption")
+            spans = cue.get("words") or []
+            aligned = len(spans) == len(tokens) and all(
+                str(item.get("word", "")).strip().casefold() == token.casefold()
+                for item, token in zip(spans, tokens)
+            )
+            weights = [max(2, len(token)) for token in tokens]
+            duration = end_cs - start_cs
+            edges = [start_cs]
+            elapsed = 0
+            for i in range(1, len(tokens)):
+                elapsed += weights[i - 1]
+                point = (round(float(spans[i]["start"]) * 100) if aligned
+                         else start_cs + round(duration * elapsed / sum(weights)))
+                if point <= edges[-1] or point >= end_cs:
+                    break
+                edges.append(point)
+            edges.append(end_cs)
+            if len(edges) == len(tokens) + 1 and min(
+                b - a for a, b in zip(edges, edges[1:])
+            ) >= 8:
+                for i, (a, b) in enumerate(zip(edges, edges[1:])):
+                    first = i // 3 * 3
+                    phrase = " ".join(
+                        r"{\c&H52F1BD&}" + word + r"{\r}" if j == i else word
+                        for j, word in enumerate(tokens[first:first + 3], first)
+                    )
+                    events.append(
+                        f"Dialogue: 0,{_ass_timestamp(a / 100)},{_ass_timestamp(b / 100)},"
+                        f"{style_name},,0,0,0,,{phrase}"
+                    )
+                continue
 
         if keywords_set:
             words = text.split()

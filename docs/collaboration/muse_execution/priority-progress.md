@@ -1,0 +1,105 @@
+# Three-agent verification record
+
+[Initial claims](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801588269) and [queue and scheduling claims](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801608435) start from 8ba695b2d. All five tasks remain open for independent review and live evidence.
+
+| Tasks | Local evidence | Remaining check |
+|---|---|---|
+| FU-X31 · 02934a901 | 15 tests passed. Both historical samples failed selection across the full run. | Evaluate longer unseen data including funding and impact before considering a frozen demo candidate. |
+| FU-X32 and FU-X35 · 3e576e354 and c1b50e025 | 218 tests passed with simulated uploads. A separate owner credential is required. One thousand scheduled slots crossed a year boundary. | Verify the migration and an isolated worker with uploads disabled. Review requires a separate random YOUTUBE_OWNER_KEY with at least 32 characters. Never include the key in evidence. No channel publication is authorized. |
+| FU-X33 and FU-X34 · 0eabafd2f and 6334723a6 | 109 tests passed including simulated reconnects, language and greeting recall. Twelve overlapping runners dispatched 100 distinct tasks once on a shared queue object. | Exercise real LiveKit and Gemini audio in a consented Telugu and English session. Check cross-process queue ownership separately. |
+
+## Paper research
+
+Use the two 1,100-row four-hour fixtures under Stratex/tests/fixtures/fwd002. Select on 450 initial candles, expand after each of three 150-bar evaluations, and reserve 200 bars. Round-trip assumptions are 32 and 56 basis points including fees, slippage and spread. The research drawdown cutoff is 5%. Five trades is a minimum sample filter only. No forward results are claimed.
+
+| Pair | Final selection | Trades | Net, base | Net, stress |
+|---|---|---:|---:|---:|
+| BTCUSDT | ADX EMA, 1% risk | 0 | 0 | 0 |
+| SOLUSDT | Donchian 20, 0.5% risk | 6 | -50.11 | -63.80 |
+
+Run from the repository root in the agent environments.
+
+```sh
+env PYTHONPATH=Stratex python - <<'PY'
+import pandas as pd
+from demo_validation import validate
+for pair in ['BTCUSDT', 'SOLUSDT']:
+    frame = pd.read_csv(f'Stratex/tests/fixtures/fwd002/{pair}_4h.csv', parse_dates=['ts']).rename(columns={'ts':'timestamp'})
+    print(pair, validate(frame, test_bars=150, holdout_bars=200))
+PY
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_{demo_validation,stratex_paper_lab}.py
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{batch5_autonomy,gemini_live_voice,voice_language_profiles,voice_greeting_recall}.py
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_approval,monetization_and_growth,resumable_youtube_upload,viral_framing,app,agent_services,autonomous_orchestrator,public_framed_qa_gate}.py --disable-warnings --tb=short -o addopts=""
+```
+
+FU-X36 through FU-X39 in [the expansion list](redesign/expansion.md#FU-X36) cover forward reconciliation, original drafts, analytics and bilingual follow-through. These are proposed follow-ups.
+
+## Extended regression evidence
+
+[Registry claim FU-X40](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801780185) follows two failures caused by omitted sleeve registrations. The exact sets now include both existing records and check v4.3 remains disabled without allocation. No trading settings changed. All 30 forward lane tests passed locally. The additional FRIDAY group passed 53 tests and the VyralX group passed 50. These disjoint groups bring the local count to 475.
+
+```sh
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{livekit_token,voice_livekit_health_route,voice_recovery_ladder,voice_session_pinning}.py
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_fwd003_forward_test_lane.py
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py
+```
+
+## Review follow-up
+
+On VyralX-Server the deployed uploader checked the upload switch but lacked the owner signature. Uploads were enabled. Turned the switch off, restarted VyralX.service and read back the disabled flag from the new process. Local /health returned HTTP 200 with service vyralx. This hold must stay in place until the approval path is deployed and verified. No real upload was attempted.
+
+GitHub contracts caught an obsolete Sentinel fixture. Reproduced the approved worker state with a signed fixture and retained the denial assertion. All 11 deep coverage tests passed locally. Voice regressions caught dropped speech after interruptions and a cleanup contract. The local personality, live features, instant routing and Gemini group passed 91 tests after repair. This group overlaps the initial count. The dedicated LiveKit worker still requires separate end-to-end proof.
+
+## Final local rerun
+
+After the review, transfers use a private temporary copy verified against the approved digest and size. The replacement and retry test covers mutation across a 1 MiB boundary. Allow free temporary storage for one full render per simultaneous upload. Legacy direct upload scripts stop or leave a local draft for review.
+
+The combined local groups passed 550 tests across the three agents. Run each group separately from the repository root.
+
+```sh
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_{demo_validation,stratex_paper_lab}.py Stratex/tests/test_fwd003_forward_test_lane.py --disable-warnings --tb=short
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{batch5_autonomy,gemini_live_voice,voice_language_profiles,voice_greeting_recall}.py FRIDAY/tests/test_{livekit_token,voice_livekit_health_route,voice_recovery_ladder,voice_session_pinning}.py FRIDAY/tests/test_{voice_personality,voice_live_features,voice_instant_routing}.py --disable-warnings --tb=short
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_approval,monetization_and_growth,resumable_youtube_upload,viral_framing,app,agent_services,autonomous_orchestrator,public_framed_qa_gate}.py --disable-warnings --tb=short -o addopts="" VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py VyralX/tests/test_deep_coverage_expansion.py --disable-warnings --tb=short
+```
+
+### FU-X42 — historical rejection, no promotion
+
+Binance public spot monthly klines, Jan–Dec 2025, 4h, 2,190 continuous bars per USDT pair. Run demo_validation.validate with test_bars=365, holdout_bars=365. First 730 train, then three rolling selections and final holdout. Net paper P&L pairs below use 32 / 56 bps round-trip friction. These spot simulations do not model futures funding or establish forward profit.
+
+|Pair|Fold 1|Fold 2|Fold 3|Holdout|
+|---|---|---|---|---|
+|BTC|Efficiency 224.44 / 34.55|Efficiency -405.94 / -678.32|Efficiency 674.40 / 522.17|Efficiency -289.17 / -380.82|
+|ETH|Rejection -13.43 / -58.69|Rejection -270.63 / -322.77|Donchian 66.76 / 45.08|Donchian -90.32 / -106.42|
+|SOL|Efficiency -449.44 / -553.83|ADX 47.31 / 45.28|ADX 47.21 / 45.12|ADX -9.52 / -15.91|
+
+Neither new signal approved. Freeze this result and require fresh independent data for future selections. 16 local paper-lab and validation tests passed.
+
+### FU-X41 and FU-X43 — awaiting independent verification
+
+- FU-X41: YouTube 4czjS9h4Fpg (18,003,373 views at lookup) matched to NASA/JPL-Caltech JPL-20210222-M2020f-0001. The archive was selected manually. The new API helper ranks matched sources in a channel by views and excludes supplied used IDs. It needs a curated catalog and scheduler integration. The separate offline review tool requires NumPy, SciPy, FFmpeg with libass and DejaVu Sans. Use the archive large MP4, not a YouTube download. Render SHA256 7a9f86573ab0fa8b0d2bf2b6093f90b70c0eaf1faa82fcbd2e86b5154bd7d291, 20 s, 720x1280, -16.2 LUFS, -2.3 dBTP. Sampled frames checked. 16 local ranking and approval tests passed. Full playback, speech clarity, rights review and owner approval outstanding. No upload.
+- FU-X43: 153 local tests across bilingual, integration, confirmation, language and recovery suites passed. Separate live-features run with bilingual tests passed 38 but two background tasks tried to await a MagicMock. Require a live mixed-language session; no production verdict.
+- FU-X43 follow-up: replaced the non-awaitable startup mock with an asyncio event. Combined six-suite rerun passed 189 tests, zero unhandled task exceptions.
+
+### FU-X44–46 — open for review
+- Queried IN and US mostPopular charts. The API discovery path prioritizes average views/hour on eligible uploads in the last 72h. Regional chart helper is separate and does not license sources. Shorts project ASS captions support three-word groups and active-word emphasis. 146 discovery and caption tests passed. A new approved end-to-end video is outstanding.
+- Demo snapshot 2026-12-18T02:53:47Z had a $95.0616 residual. Zero later fills at check. The cutoff fix prevents future timing errors but does not explain this residual. Unrealized unavailable at matching timestamp. Avoid promotion until explained.
+- Voice verbatim checks restrict skipped fillers. Combined voice and scorecard tests passed 46. Live speech test outstanding.
+
+### FU-X47 — rejected in historical simulation
+
+Frozen rule 702911a41. Binance spot 4h USDT monthly klines from January through November 2026. Per symbol prepend 150 December 2025 warmup bars and score 2,004 continuous bars using demo_validation._score(frame, 150, "trend_reclaim", 0.005, costs) for each _scenarios() cost engine. Initial paper capital $10,000. No funding modeled.
+
+|Pair|Trades|Net 32/56 bps USD|Profit factor 32/56|Max drawdown % 32/56|
+|---|---:|---:|---:|---:|
+|BTC|56|-864.28 / -1240.32|0.618 / 0.503|9.77 / 13.46|
+|ETH|54|-204.87 / -516.08|0.897 / 0.761|7.39 / 8.36|
+|SOL|59|-782.70 / -1066.92|0.652 / 0.561|12.07 / 14.13|
+
+No promotion. Do not reuse these dates as an untouched test for a revised rule. The new selection regression reproduced a training stress loser being selected before the fix. After filtering and ranking by stressed training scores, 80 local Stratex tests passed. Snapshot 2026-12-18T06:54:46Z still has a $98.3978 reconciliation gap with no matching unrealized value.
+
+FU-X44 source to ASS timing regression included in 210 passing local VyralX tests. FU-X46 failed-action paraphrase regression included in 52 passing FRIDAY tests. Independent live verification outstanding for both.
+
+### FU-X45 and FU-X46 — CI follow-up
+The voice job rejected two valid paraphrases of a persistent memory. The fix accepts “never fades” and still rejects “never sent.” Local CI voice list passed 832 with one skip and a pending Gemini session at shutdown. Stratex now carries the Binance USDT open P&L used in the equity calculation through the ledger into reconciliation. Tests cover positive and negative marks, changing open P&L and avoiding stale marks when a newer live probe has no P&L. Local scorecard and forward suites passed 115 tests. Existing snapshots cannot retrospectively explain the $98.40 residual. Await a new paired demo observation after reviewed deployment.
+
+FU-X44 ranking follow-up. Preserve publication timestamps through chart and API conversion and rank YouTube clips by recent average views/hour at final audition. Retain non-YouTube slots. 108 discovery, ranking and loop tests passed locally. This does not establish real audience retention or reuse rights.

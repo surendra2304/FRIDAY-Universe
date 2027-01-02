@@ -11,6 +11,17 @@ import pytest
 
 client = TestClient(app)
 
+
+@pytest.fixture
+def owner_headers(monkeypatch):
+    from app.main import settings
+    from secrets import token_hex
+
+    key = token_hex(32)
+    monkeypatch.setattr(settings, "youtube_owner_key", key)
+    return {"X-YouTube-Owner-Key": key}
+
+
 def test_health_and_dashboard():
     assert client.get("/health").json()["service"] == "vyralx"
     assert "VyralX Control Room" in client.get("/").text
@@ -134,7 +145,7 @@ def test_dashboard_requires_reviewing_final_publish_description():
     assert "Download MP4 for review" in html
 
 
-def test_publish_approval_refreshes_changed_attribution_before_queuing(tmp_path, monkeypatch):
+def test_publish_approval_refreshes_changed_attribution_before_queuing(owner_headers, tmp_path, monkeypatch):
     from uuid import uuid4
 
     from app import main as main_module
@@ -191,7 +202,7 @@ def test_publish_approval_refreshes_changed_attribution_before_queuing(tmp_path,
     try:
         response = client.post(
             f"/api/publish/{job_id}/execute",
-            json={"confirm_review": True},
+            headers=owner_headers, json={"confirm_review": True},
         )
         assert response.status_code == 409
         assert "review the refreshed description" in response.json()["detail"].lower()
@@ -209,8 +220,10 @@ def test_publish_approval_refreshes_changed_attribution_before_queuing(tmp_path,
             db.commit()
 
 
-def test_publish_approval_requires_explicit_server_side_review_acknowledgment():
-    false_ack = client.post("/api/publish/987654321/execute", json={"confirm_review": False})
+def test_publish_approval_requires_explicit_server_side_review_acknowledgment(owner_headers):
+    denied = client.post("/api/publish/987654321/execute", json={"confirm_review": True})
+    assert denied.status_code == 403
+    false_ack = client.post("/api/publish/987654321/execute", headers=owner_headers, json={"confirm_review": False})
     assert false_ack.status_code == 422
     assert "review acknowledgment" in false_ack.json()["detail"].lower()
 
@@ -692,7 +705,7 @@ def test_publish_queue_blocks_previously_uploaded_source_until_repeat_use_review
             db.commit()
 
 
-def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_path, monkeypatch):
+def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(owner_headers, tmp_path, monkeypatch):
     from datetime import datetime, timezone
     from uuid import uuid4
 
@@ -780,7 +793,7 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_pat
 
         approved = client.post(
             f"/api/publish/{job_id}/execute",
-            json={"confirm_review": True},
+            headers=owner_headers, json={"confirm_review": True},
         )
         assert approved.status_code == 202
         assert approved.json()["status"] == "queued"
@@ -800,6 +813,8 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(tmp_pat
             "upload_video",
             lambda *args, **kwargs: pytest.fail("Revoked repeat-use permission must prevent upload"),
         )
+        with SessionLocal() as db:
+            assert worker.claim_publish_job(db) == job_id
         process_publish_job(job_id)
         with SessionLocal() as db:
             saved = db.get(PublishJob, job_id)

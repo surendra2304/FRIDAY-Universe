@@ -12,3 +12,20 @@
 - **FU-X28** · Checks all ten agent clients for bounded, truthful behavior during a controlled inference delay.
 - **FU-X29** · Verifies tenant-scoped delivery and replay deduplication for CRM intelligence.
 - **FU-X30** · Connects Forge rollback behavior to Memora learning while protecting private test data.
+- **[FU-X31](redesign/expansion.md#FU-X31)** · Validate strategy selection after costs. Fit strategies and risk only on earlier candles.
+- **[FU-X32](redesign/expansion.md#FU-X32)** · Require owner approval at upload. Using a fake YouTube service, prove an owner-approved render and metadata can pass.
+- **[FU-X33](redesign/expansion.md#FU-X33)** · Discard stale speech after reconnect. Interrupt a synthetic voice turn, reconnect and inject delayed audio from the previous turn.
+- **[FU-X34](redesign/expansion.md#FU-X34)** · Claim overnight work once. Run twelve overlapping dispatchers on one queue with 100 pending missions.
+- **[FU-X35](redesign/expansion.md#FU-X35)** · Plan a full publication backlog. Request 1000 slots across the calendar year boundary from a non-UTC clock.
+- **[FU-X36](redesign/expansion.md#FU-X36)** · Reconcile demo research with forward observations. Freeze a qualifying strategy and configuration hash.
+- **[FU-X37](redesign/expansion.md#FU-X37)** · Build an original channel draft from a trend. Trace one trend to dated sources, create an original storyboard with owned visuals, edit a subtitle-only short with licensed matched music, and generate thumbnail and SEO metadata.
+- **[FU-X38](redesign/expansion.md#FU-X38)** · Evaluate thumbnail decisions against actual analytics. Join two approved historical posts by video ID to age-matched impressions, clicks and watch duration.
+- **[FU-X39](redesign/expansion.md#FU-X39)** · Resume a bilingual delegated reminder. In a consented session ask in mixed Telugu and English for a reminder based on a sourced IntelX item.
+- **FU-X40** · Two forward registry assertions missed registered sleeves. Check activation and risk independently of membership.
+- **[FU-X41](redesign/expansion.md#FU-X41)** · Rank popular YouTube sources for a captioned review cut. Exclude previously used IDs and unverified source matches. Produce a vertical excerpt from the matched archive with timed captions and original music. Check frame edges, intelligibility and true peak below -1 dBTP. Require owner approval before publication.
+- **[FU-X42](redesign/expansion.md#FU-X42)** · Test efficiency and wick signals after fees. Check prefix invariance and positive controls. Report three walk-forward folds plus untouched holdout under ordinary and stressed friction. Reject failures without changing the demo roster.
+- **[FU-X43](redesign/expansion.md#FU-X43)** · Verify Telugu delivery across mixed voice turns. Replay a Telugu value and an opposite outcome with identical English identifiers. Require the true value before dispatch and reject the opposite transcript. Confirm with consented LiveKit speech before closure.
+- **[FU-X44](redesign/expansion.md#FU-X44)** · Prioritize fresh trends and time active words. Rank an eligible fast 24h clip above a slower 48h clip and an old hit. Verify word transitions match supplied offsets within 10 ms. Review visual readability and rights before owner approval.
+- **[FU-X45](redesign/expansion.md#FU-X45)** · Align demo ledger with equity observation. Include a close at the observation and exclude a later close. Require ledger agreement within configured tolerance and separate verified exits before attributing returns.
+- **[FU-X46](redesign/expansion.md#FU-X46)** · Preserve negation during voice verification. Reject an inserted negation and a changed Telugu number while accepting a hesitation. Repeat on consented live audio and verify delivery state.
+- **[FU-X47](redesign/expansion.md#FU-X47)** · Measure whether trend pullbacks survive realistic execution and disqualify stress failures before strategy selection.
