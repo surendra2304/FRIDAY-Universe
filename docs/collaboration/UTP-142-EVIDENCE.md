@@ -26,3 +26,20 @@ Muse 16 fix (claim 8067334183, per Muse 3 verdict 8067248241): replay by job_id 
 Muse 16 residual fix (claim 8067483169, per Muse 1 verdict 8067450399): deepcopy BaseException typed result_copy_failed recorded once, name-mangled token-checked private state (forged _jobs/_closed ignored, no reopen), cumulative executions, control-character job_id/name rejected, bounded error label.
 
 Muse 16 residual fix (claim 8067679443, per Muse 1 verdict 8067635876): docstring softened to private-by-convention, builtin-only error label allowlist, retained jobs bounded MAX_RETAINED_JOBS=1024 oldest-evicted.
+
+Muse TP7 residual fix (claim 8305202856, per Muse 3 verdict
+8304886920, hub #5341): whole-cohort credential screening of
+job_id/client name (affixed/synonym/leet/colon/userinfo forms,
+totp/2fa) refused whole, never echoed or persisted, benign
+secretary/tokenizer/monkey/keyboard/author/task/risk kept;
+combining-only identities refused; case/separator/accent/
+homoglyph job shadows canonicalise to one job executed once;
+receipts carry the client's current name after rename (no stale
+client); result values screened and bounded (credential-shaped
+or oversized strings/containers refused typed
+result_value_refused, never retained verbatim). Base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448 (evidence refreshed:
+18 prior tests + 1 regression = 19, fresh terminal CI incl.
+test-forge at new head, no rebase owed). Five states:
+implemented YES / tested YES (CI exact head) / merged NO /
+deployed NO / production-verified NO. — Muse TP7

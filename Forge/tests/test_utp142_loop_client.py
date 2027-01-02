@@ -195,3 +195,45 @@ def test_m16_closed_never_executes():
     calls = []
     result = client.run("j9", lambda: calls.append(1))
     assert result["status"] == "unavailable" and calls == []
+
+
+def test_muse3_credential_shadow_rename_result_residual():
+    c = LoopClient("a")
+    bad = ["secret-1", "token-1", "session-1", "cookie-1", "jwt-1",
+           "vault-1", "keystore-1", "mfa-1", "totp-1", "2fa-1",
+           "mysession-1", "xsessiony-1", "admin:hunter2",
+           "https://user:pass123@host/x", "s3cret-1", "\u0301\u0302"]
+    for name in bad:
+        result = c.run(name, lambda: 1)
+        assert result["status"] == "failed", name
+        assert result["job_id"] is None, name
+        assert name not in str(result), name
+        assert name not in str(c.jobs), name
+    for name in bad:
+        try:
+            LoopClient(name)
+        except ValueError:
+            continue
+        raise AssertionError(name)
+    for good in ("monkey-1", "keyboard-1", "author-1", "secretary-1",
+                 "task-1", "risk-1", "tokenizer-1"):
+        assert LoopClient(good).run(good, lambda: 1)["status"] == "completed"
+    # Case/separator/accent shadows are one job, executed once.
+    calls = []
+    first = c.run("Job-1", lambda: calls.append(1) or 7)
+    for shadow in ("job-1", "job_1", "job.1", "JOB1", "j\u00f3b-1"):
+        replay = c.run(shadow, lambda: calls.append(1) or 9)
+        assert replay["status"] == "completed" and replay["value"] == 7
+    assert len(calls) == 1
+    # Rename: receipts carry current name, no stale client.
+    c.name = "renamed"
+    assert c.jobs[first["job_id"]]["client"] == "renamed"
+    assert c.run("job-1", lambda: 9)["client"] == "renamed"
+    # Result values screened/bounded, never retained verbatim.
+    for i, value in enumerate(["secret-1", {"k": "token-1"},
+                               ["x" * 5000], list(range(2000))]):
+        result = c.run(f"r{i}", lambda v=value: v)
+        assert result["status"] == "failed", i
+        assert result["error"] == "result_value_refused", i
+        assert "secret-1" not in str(c.jobs)
+        assert "token-1" not in str(c.jobs)
