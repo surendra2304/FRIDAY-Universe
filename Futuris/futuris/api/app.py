@@ -107,29 +107,33 @@ async def lifespan(_app: FastAPI):
     from futuris.storage.db import STARTUP_DB_BUDGET_SECONDS, warm_pool
 
     async def _startup_db_init() -> None:
-        async def _verify_schema_and_log() -> None:
-            try:
-                report = await ensure_schema()
-                if report["ready"]:
-                    logger.info("startup_db_tables_verified", tables=report["present"])
-                else:
-                    # Booting with an unusable schema must be loud: requests will be
-                    # refused with a storage error until it is fixed.
-                    logger.error(
-                        "startup_db_schema_incomplete",
-                        missing=report["missing"],
-                        error=report["error"],
-                    )
-            except Exception as exc:
-                logger.error("startup_init_failed", error=f"{type(exc).__name__}: {exc}")
-
-        schema_task = asyncio.create_task(_verify_schema_and_log())
+        # Serialize schema + prewarm: running both at once bursts fresh
+        # Oracle logons against a refusing ADB listener and starves
+        # /health. Prewarm only after schema verifies, with a short
+        # settle delay; on schema failure skip prewarm entirely.
+        schema_ready = False
+        try:
+            report = await ensure_schema()
+            schema_ready = bool(report["ready"])
+            if schema_ready:
+                logger.info("startup_db_tables_verified", tables=report["present"])
+            else:
+                logger.error(
+                    "startup_db_schema_incomplete",
+                    missing=report["missing"],
+                    error=report["error"],
+                )
+        except Exception as exc:
+            logger.error("startup_init_failed", error=type(exc).__name__)
+        if not schema_ready:
+            logger.warning("startup_pool_prewarm_skipped_schema_not_ready")
+            return
+        await asyncio.sleep(1.0)
         try:
             warm = await warm_pool()
             logger.info("startup_pool_prewarmed", **warm)
         except Exception as exc:
             logger.warning("startup_pool_prewarm_failed", error=type(exc).__name__)
-        await schema_task
 
     startup_db_task = asyncio.create_task(_startup_db_init())
 
@@ -759,14 +763,12 @@ async def health_check() -> JSONResponse:
 @app.get("/ready", tags=["Health"])
 async def readiness_check() -> JSONResponse:
     """Readiness probe: validates active database round-trip connectivity and schema readiness."""
-    from sqlalchemy import text
-
-    from futuris.storage.db import engine, verify_schema
+    from futuris.storage.db import engine, verify_schema_bounded
 
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1;"))
-        storage = await verify_schema()
+        # Bounded like /health: a slow/refused ADB must report not_ready
+        # within the health budget, never hang the readiness probe.
+        storage = await verify_schema_bounded()
         if storage.get("ready"):
             return JSONResponse(
                 status_code=200,
@@ -784,7 +786,7 @@ async def readiness_check() -> JSONResponse:
             content={
                 "status": "not_ready",
                 "service": "futuris",
-                "database": "schema_incomplete",
+                "database": "check_pending" if storage.get("pending") else "schema_incomplete",
                 "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
                 "missing": storage.get("missing", []),
                 "observed_at": datetime.now(UTC).isoformat(),
