@@ -3668,3 +3668,46 @@ def test_public_shadow_cannot_count_an_unfinished_trade_as_closed():
     import pytest
     from dated_short import finalize
     with pytest.raises(ValueError):finalize({},False)
+
+
+def test_dated_short_replays_sealed_decisions_and_rejects_resealed_anchor(tmp_path):
+    import gzip
+    import json
+    import pytest
+    import dated_short as w
+
+    root=w.HERE/"research/jan02_forward"
+    report=w.report(root)
+    assert report["through"]==w.OPEN-w.BAR and report["final"] is None
+    assert all(len(rows)==1 and rows[0]["status"]=="pending_price" for rows in report["decisions"].values())
+    assert w.next_boundary(w.OPEN-w.BAR)==w.OPEN+w.BAR
+    assert w.next_boundary(w.OPEN+w.BAR)==w.OPEN+5*w.BAR
+    p=next(root.glob('short-*.json.gz'))
+    a=json.loads(gzip.decompress(p.read_bytes()))
+    a.pop("sha")
+    a["received"]-=1
+    a["sha"]=w.digest(a)
+    (tmp_path/p.name).write_bytes(gzip.compress(json.dumps(a).encode()))
+    with pytest.raises(ValueError):w.history(tmp_path)
+
+
+def test_dated_short_full_synthetic_replay_has_no_early_exits_or_orders():
+    import dated_short as w
+    from types import SimpleNamespace as Bar
+    import numpy as np
+    from decimal import Decimal
+
+    n=(w.FINISH-w.BEGIN)//w.BAR
+    base=np.linspace(100.,70.,n)
+    bars=[Bar(open=x,high=x+1,low=x-1,close=x,funding=0.)for x in base]
+    spec=dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("50"),floor=Decimal(5))
+    panel={k:dict(bars=bars,marks=bars,a=np.column_stack((base,base+1,base-1)),spec=spec)
+           for k in "ABCDEF"}
+    signals,orders=w.decide(panel,[w.OPEN-1])
+    assert len(signals)==56 and signals[-1]["evidence"]=="reconstructed_later"
+    assert len(orders)>0 and max(orders)+42<n
+    result=w.finalize({"test":(panel,orders)},True)["test"]
+    assert not result["missing_controls"]
+    for k in ("mixed","severe"):
+        rows=result[k]["paper"]["trades"]
+        assert len(rows)==len(orders) and all(r["end"]-r["start"]==42 for r in rows)

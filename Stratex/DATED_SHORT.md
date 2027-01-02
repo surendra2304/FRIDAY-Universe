@@ -30,3 +30,33 @@ any entry first reconstructed after its decision explicitly. Break out
 signals captured before entry. A runtime gap can cost contemporaneous
 coverage. Projections, reconstructed historical prices and even observed
 paper signals never count as exchange fills. This test has no order path.
+
+## Evidence and replay
+
+The first public response set was collected January 2 at 07:17:33 UTC.
+It has 179 closed four-hour candles on each of 36 symbols through the
+04:00 UTC boundary. The four initial decisions still require opening
+prices for sizing. One panel reserved a long-side signal subject to the
+same eligibility checks. None of these is an executed order.
+
+The observer expects a writable copy of research/jan02_forward. The
+default invocation only validates the local chain. The monitor requests
+closed candles at 04:02 and 12:02 UTC and after the last exit window.
+It exits at the final observation. The host must be running for actual
+collection. When resuming from a gap use the existing evidence directory.
+The next observation rechecks the entire market history including funding
+before adding a compressed suffix. A revised prefix invalidates the
+extension. Keep earlier files. Missing observations cannot be relabeled
+as timely. A clock or data error stops collection.
+
+```sh
+python dated_short.py research/jan02_forward
+python dated_short.py /path/to/writable-copy --monitor
+```
+
+A signal is marked observed before the open only if the closed signal
+bar was actually present in an observation received before that open.
+The eventual simulated entry price is the archived trade open, first
+available here after that entire bar closes. It is never a firm quote.
+No final totals are calculated before the last seven-day exit window.
+The frozen protocol permits no automatic account actions.
