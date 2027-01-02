@@ -3467,3 +3467,20 @@ def test_forward_reserve_synthetic_followup_requires_all_clocks_symbols_and_tran
     assert study.outcome(raw,sample)["aggregate"] is None
     del sample["records"][s]
     with pytest.raises(ValueError):study.outcome(raw,sample)
+
+
+def test_exit_price_cost_signs_partial_fills_and_optimistic_accounting():
+    from exit_price_audit import summarize
+    import pytest
+
+    entries=[dict(symbol=s, side=d, end=2000, net=-200000000, open=False,owner="demo")
+             for s,d in [("A",-1),("B",1),("C",1)]]
+    events=[["A",0,1,1995,5,"10","2","20.2",".01",2],
+            ["B",1,-1,1980,20,"10","1","10.1",".01",1]]
+    r=summarize(entries,events)
+    assert r["target"]["over_20"]==1 and r["stop"]["over_20"]==0
+    assert r["matched"]==2 and r["unmatched"]==1
+    assert r["optimistic_net"]==pytest.approx(-5.78)
+    assert r["gap"]==pytest.approx(.1)
+    for bad in [events*2, [events[0][:2]+[-1]+events[0][3:]], [events[0][:4]+[6]+events[0][5:]]]:
+        with pytest.raises(ValueError):summarize(entries,bad)
