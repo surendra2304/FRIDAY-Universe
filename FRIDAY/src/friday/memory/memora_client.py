@@ -643,6 +643,24 @@ class MemoraClient:
                 # write budget, not the 3.5s generic one, and its failure is
                 # logged at WARNING (was DEBUG — invisible in production).
                 with urllib.request.urlopen(req, timeout=self.write_timeout) as resp:
+                    if resp.status == 207:
+                        # A partial response proves the server processed the turn.
+                        # Never retry the whole turn locally just because its
+                        # receipt is unknown, malformed or only partly successful.
+                        try:
+                            result = json.loads(resp.read().decode("utf-8"))
+                        except Exception:
+                            return {"status": "remote_partial_unverified"}
+                        if not isinstance(result, dict) or result.get("status") not in (
+                            "partial_failure", "partial_security_rejection"
+                        ):
+                            return {"status": "remote_partial_unverified"}
+                        if result["status"] == "partial_failure":
+                            try:
+                                self._capture_turn(agent_name, user_clean, agent_clean)
+                            except Exception:
+                                logger.warning("Best-effort capture failed after a partial Memora receipt.")
+                        return result
                     if resp.status in (200, 201):
                         result = json.loads(resp.read().decode("utf-8"))
                         self._capture_turn(agent_name, user_clean, agent_clean)
