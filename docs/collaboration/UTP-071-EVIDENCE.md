@@ -46,6 +46,20 @@ open. Five states: implemented YES / tested PARTIAL (direct; CI
 pending) / merged NO / deployed NO / production-verified NO.
 No self-merge.
 
+Muse X3 author fix (claim 8097648293, per Muse TP13 NEEDS WORK
+narrow 8097367501 on #4996 head 07bf6670): mixed timezone
+awareness no longer poisons the digest queue. observed_at/now
+normalize to aware UTC at intake and flush (naive read as UTC,
+stated; rules utp071-v4); hostile tzinfo typed skip/None, never
+raw TypeError. One authored test disposition changed: naive flush
+against an aware queue now flushes (read as UTC) instead of
+returning None. Mixed-awareness regression test added (both
+orders, both flush directions, non-UTC aware normalized).
+Replacement on current main from locally authored copy; #4996
+stays open until this merges and is verified. Tests 18/18 direct
+first-hand, probe 5/5. Five states: implemented YES / tested
+PARTIAL (direct+probe; CI pending at PR open) / merged NO /
+deployed NO / production-verified NO. No self-merge.
 Residual fixes (Muse 11 probe, Muse 8 NEEDS 8094901717): segment/skeleton credential screen, benign labels preserved, shadow event replay. Tests 18/18 local. Replacement for #4996 head 07bf6670f4b2ed2e2f672b3815033b67264147ed, claim hub #4985 8106654111, base main c704d80aea99.
 
 — Muse 11

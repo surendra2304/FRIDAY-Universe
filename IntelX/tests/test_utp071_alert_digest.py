@@ -177,9 +177,14 @@ def test_x3_case_shadow_flush_tz_hostile_and_bounds():
     assert router.process(item, now=NOW)["action"] == "queued_for_digest"
     shadow = dict(item, event_id="e1")
     assert router.process(shadow, now=NOW)["reason"] == "replay_duplicate"
-    # Naive flush against aware queue: typed None, no raw TypeError.
+    # Naive flush is read as UTC (utp071-v4 normalization): it flushes
+    # the aware queue instead of returning None / poisoning it.
+    digest = router.flush_digest(now=datetime(2026, 12, 24, 13, 0))
+    assert digest is not None and len(digest["items"]) == 1
+    assert router.flush_digest(now=NOW + timedelta(hours=1)) is None
+    # Queue is drained: naive (read as UTC) and aware flush both typed None.
     assert router.flush_digest(now=datetime(2026, 12, 24, 13, 0)) is None
-    assert router.flush_digest(now=NOW + timedelta(hours=1)) is not None
+    assert router.flush_digest(now=NOW + timedelta(hours=1)) is None
 
     class Hostile(dict):
         def items(self):
@@ -259,6 +264,31 @@ def test_x3_flush_enforces_max_age():
     assert [i["event_id"] for i in digest["items"]] == ["r2"]
 
 
+def test_x3_mixed_timezone_awareness_does_not_poison_queue():
+    from datetime import datetime, timedelta, timezone
+    router = AlertDigestRouter()
+    aware = {"event_id": "a1", "title": "T", "link": "https://example.test/a",
+             "observed_at": NOW}
+    naive_now = datetime(2026, 12, 24, 12, 0)
+    naive = {"event_id": "n1", "title": "T", "link": "https://example.test/n",
+             "observed_at": naive_now}
+    assert router.process(aware, now=NOW)["action"] == "queued_for_digest"
+    assert router.process(naive, now=naive_now)["action"] == "queued_for_digest"
+    # Both flush directions work; nothing stuck, no silent loss.
+    digest = router.flush_digest(now=NOW + timedelta(hours=1))
+    assert [i["event_id"] for i in digest["items"]] == ["a1", "n1"]
+    assert all(i["observed_at"].tzinfo is not None for i in digest["items"])
+    # Reverse order + naive flush, and a non-UTC aware item normalized.
+    router2 = AlertDigestRouter()
+    assert router2.process(naive, now=naive_now)["action"] == "queued_for_digest"
+    ist = timezone(timedelta(hours=5, minutes=30))
+    aware_ist = {"event_id": "a2", "title": "T",
+                 "link": "https://example.test/a2",
+                 "observed_at": datetime(2026, 12, 24, 17, 30, tzinfo=ist)}
+    assert router2.process(aware_ist, now=NOW)["action"] == "queued_for_digest"
+    digest2 = router2.flush_digest(now=datetime(2026, 12, 24, 13, 0))
+    assert [i["event_id"] for i in digest2["items"]] == ["n1", "a2"]
+    assert digest2["items"][1]["observed_at"] == NOW
 def test_muse11_residual_variants_shadow():
     for bad in ("akia123", "aiza123", "sk-ab1"):
         r = AlertDigestRouter()

@@ -2,11 +2,11 @@
 from __future__ import annotations
 import copy, re, unicodedata
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
-RULES_VERSION = "utp071-v3"
+RULES_VERSION = "utp071-v4"
 _SECRET = re.compile(
     r"(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
     r"|sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}"
@@ -127,6 +127,24 @@ def _clean(value, limit):
         return None
     return cleaned
 
+def _as_utc(value):
+    """Normalize a datetime to aware UTC; naive is read as UTC.
+
+    Mixed aware/naive items therefore share one timeline and can never
+    poison the digest queue. Returns None for a hostile tzinfo whose
+    utcoffset() raises or is inconsistent.
+    """
+    try:
+        offset = value.utcoffset()
+    except BaseException:
+        return None
+    if offset is None:
+        return value.replace(tzinfo=timezone.utc)
+    try:
+        return value.astimezone(timezone.utc)
+    except BaseException:
+        return None
+
 class AlertDigestRouter:
     """Event identity is case-insensitive: 'E1' and 'e1' are the same event
     (case-shadow ids are replay duplicates, stated here and in evidence).
@@ -135,7 +153,9 @@ class AlertDigestRouter:
     deep copies. In-process trusted code can still reach mangled names;
     that is not a security boundary and no unforgeable claim is made.
     Failed validation attempts do not mark an event seen, so a corrected
-    retry is delivered; only accepted events replay-duplicate."""
+    retry is delivered; only accepted events replay-duplicate.
+    Timestamps normalize to aware UTC at intake/flush (naive read as
+    UTC), so mixed-awareness items share one timeline."""
 
     __slots__ = ("_max_age", "__seen", "__digest_queue", "__alerts",
                  "__digests", "__skips")
@@ -177,6 +197,9 @@ class AlertDigestRouter:
     def process(self, item, *, now):
         if type(now) is not datetime:
             return self._skip(None, "invalid_now")
+        now = _as_utc(now)
+        if now is None:
+            return self._skip(None, "invalid_now")
         if not isinstance(item, Mapping):
             return self._skip(None, "malformed_item")
         try:
@@ -210,15 +233,13 @@ class AlertDigestRouter:
         observed = item.get("observed_at") or item.get("timestamp")
         if type(observed) is not datetime:
             return self._skip(event_id, "missing_observed_at")
-        try:
-            if (observed.tzinfo is None) != (now.tzinfo is None):
-                return self._skip(event_id, "timezone_mismatch")
-            if observed > now:
-                return self._skip(event_id, "future_observation")
-            if now - observed > self.max_age:
-                return self._skip(event_id, "stale")
-        except BaseException:
+        observed = _as_utc(observed)
+        if observed is None:
             return self._skip(event_id, "timezone_mismatch")
+        if observed > now:
+            return self._skip(event_id, "future_observation")
+        if now - observed > self.max_age:
+            return self._skip(event_id, "stale")
         material = item.get("material")
         priority = item.get("priority")
         _pc = _clean(priority, 64) if type(priority) is str else None
@@ -240,8 +261,8 @@ class AlertDigestRouter:
     def flush_digest(self, *, now):
         if type(now) is not datetime or not self.__digest_queue:
             return None
-        if any((now.tzinfo is None) != (item["observed_at"].tzinfo is None)
-               for item in self.__digest_queue):
+        now = _as_utc(now)
+        if now is None:
             return None
         try:
             if any(now < item["observed_at"] for item in self.__digest_queue):
