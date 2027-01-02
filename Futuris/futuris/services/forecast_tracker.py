@@ -573,6 +573,7 @@ def _group_metrics(rows: list[ForecastScoreModel]) -> dict[str, Any]:
         "mae": round(mae(actuals, preds), 6),
         "rmse": round(rmse(actuals, preds), 6),
         "nominal_level": dominant_level,
+        "nominal_level_n": len(at_level),
         _coverage_key(dominant_level): round(coverage, 6),
         "coverage_gap_vs_nominal": round(coverage - dominant_level, 6),
         "mean_interval_width": round(interval_width(lowers, uppers), 6),
@@ -602,8 +603,9 @@ def build_calibration_report(
 
     Below ``min_samples`` the headline is ``insufficient_data`` with null
     metrics and no verdict -- the count is the only claim. Per-group
-    breakdowns always carry their own ``n`` so a thin group is visible as
-    thin wherever its numbers appear.
+    breakdowns always carry their own ``n`` and dominant-level denominator.
+    A headline verdict also requires at least ``min_samples`` within the
+    nominal level actually used for coverage, not merely across levels.
     """
     report: dict[str, Any] = {
         "task": "TASK-FUT-006",
@@ -616,6 +618,7 @@ def build_calibration_report(
         "status": "insufficient_data",
         "metrics": None,
         "verdict": None,
+        "headline_coverage_sample": None,
         # TASK-FUT-017: the rolling hit-rate rides in every report, so the
         # status surface and the calibration report never disagree about
         # what "recent accuracy" means.
@@ -630,6 +633,8 @@ def build_calibration_report(
             "from numeric scoring; the sweep reports their count separately",
             "aggregates below min_samples report insufficient_data with "
             "null metrics; the scored count is always shown",
+            "headline coverage and verdict require min_samples at the same "
+            "nominal interval level, not just across mixed nominal levels",
             "evidence classes are reported separately; synthetic/demo "
             "scores never blend into a live-only report unless requested",
         ],
@@ -667,8 +672,16 @@ def build_calibration_report(
     report["by_target"] = _breakdown("target")
     report["by_evidence_class"] = _breakdown("evidence_class")
 
-    if len(rows) >= min_samples:
-        metrics = _group_metrics(rows)
+    metrics = _group_metrics(rows)
+    nominal_n = metrics["nominal_level_n"]
+    headline_ready = len(rows) >= min_samples and nominal_n >= min_samples
+    report["headline_coverage_sample"] = {
+        "nominal_level": metrics["nominal_level"],
+        "n": nominal_n,
+        "min_samples": min_samples,
+        "status": "measured" if headline_ready else "insufficient_data",
+    }
+    if headline_ready:
         report["status"] = "measured"
         report["metrics"] = metrics
         report["verdict"] = _verdict(metrics["coverage_gap_vs_nominal"])
