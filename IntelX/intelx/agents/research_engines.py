@@ -112,7 +112,7 @@ def _credential_shaped(text: str, *, strict: bool = True) -> bool:
         if not tok:
             continue
         t = tok.translate(_LEET)
-        if t in _CRED_ROOTS and t not in {"private", "key", "auth", "session", "pin"}:
+        if strict and t in _CRED_ROOTS and t not in {"private", "key", "auth", "session", "pin"}:
             return True
         for root in _CRED_ROOTS:
             if t.startswith(root) and t[len(root):] in _CRED_SUFFIX:
