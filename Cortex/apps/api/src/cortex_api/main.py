@@ -27,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── Structured, timestamped logging ──────────────────────────────────────────
@@ -591,26 +591,75 @@ async def list_api_keys(
     }
 
 
+
+def _env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if value == value and abs(value) != float("inf") else default
+
+
+_HEALTH_DB_TIMEOUT_SECONDS = max(0.1, _env_seconds("CORTEX_HEALTH_DB_TIMEOUT_SECONDS", 2.0))
+_HEALTH_DB_CACHE_SECONDS = max(0.0, _env_seconds("CORTEX_HEALTH_DB_CACHE_SECONDS", 5.0))
+_health_db_ok_at: float = float("-inf")
+
+
+async def _probe_database() -> bool:
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1 FROM DUAL"))
+    return True
+
+
+async def _bounded_db_probe() -> bool:
+    """Bounded DB probe; ok cached briefly, failures never cached."""
+    global _health_db_ok_at
+    import time as _time
+
+    if _HEALTH_DB_CACHE_SECONDS > 0 and (_time.monotonic() - _health_db_ok_at) < _HEALTH_DB_CACHE_SECONDS:
+        return True
+    try:
+        healthy = await asyncio.wait_for(_probe_database(), timeout=_HEALTH_DB_TIMEOUT_SECONDS)
+    except Exception:
+        return False
+    if healthy:
+        _health_db_ok_at = _time.monotonic()
+    return bool(healthy)
+
 @app.api_route("/v1/health", methods=["GET", "HEAD"], tags=["System"])
 async def health_check():
     """Versioned health check for probes, load balancers and orchestrators."""
     observed_at = datetime.now(UTC).isoformat()
+    db_healthy = await _bounded_db_probe()
     capabilities = {
         "process_liveness": {
             "state": "ok",
             "evidence": "process responding",
             "checked_at": observed_at,
         },
+        "database": (
+            {"state": "ok", "evidence": "bounded SELECT 1 probe", "checked_at": observed_at}
+            if db_healthy
+            else {
+                "state": "unavailable",
+                "detail": "DATABASE_UNREACHABLE",
+                "evidence": "bounded SELECT 1 probe failed or timed out",
+                "checked_at": observed_at,
+            }
+        ),
     }
-    return {
-        "status": "healthy",
+    return JSONResponse(
+        status_code=200 if db_healthy else 503,
+        content={
+        "status": "healthy" if db_healthy else "degraded",
         "service": "cortex",
         "version": "2.1.0",
         "evidence_class": "capability_report",
         "observed_at": observed_at,
         "environment": settings.app_env,
         "capabilities": capabilities,
-    }
+        },
+    )
 
 
 # ── Dashboard static export ──────────────────────────────────────────────────
