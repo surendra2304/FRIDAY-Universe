@@ -75,6 +75,50 @@ def _is_credential_shaped(text: str) -> bool:
     return bool(_CREDENTIAL_SHAPED.search(text))
 
 
+_CREDENTIAL_LABEL_TOKENS = {
+    "secret", "password", "passwd", "pwd", "token", "credential",
+    "credentials", "apikey", "privatekey", "passphrase", "passcode",
+    "mnemonic", "seedphrase", "bearer",
+}
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a",
+                       "5": "s", "7": "t", "$": "s", "@": "a"})
+
+
+def _path_credential_shaped(path: str) -> bool:
+    """Userinfo/colon credential identities and credential-label path
+    segments (secret-1, token.txt, leet/percent/fullwidth forms) are
+    refused whole. Benign lookalikes (secretary-1, tokenizer, task-1)
+    are whole-token distinct and stay allowed."""
+    from urllib.parse import unquote
+
+    screened = unicodedata.normalize("NFKC", path)
+    for _ in range(3):
+        decoded = unquote(screened)
+        if decoded == screened:
+            break
+        screened = unicodedata.normalize("NFKC", decoded)
+    if _is_credential_shaped(screened):
+        return True
+    # URL userinfo (scheme://user:pass@host) or bare user:pass@host.
+    if re.search(r"://[^/@\s]+@", screened) or re.search(
+        r"(?<![\w.-])[^/@\s:]+:[^/@\s]+@", screened
+    ):
+        return True
+    for segment in re.split(r"[/\\]", screened):
+        if not segment or re.fullmatch(r"[A-Za-z]:", segment):
+            continue  # Windows drive segment
+        # Bare colon credential identity (admin:hunter2, spaced or not).
+        if ":" in segment:
+            return True
+        tokens = [t for t in re.split(r"[^0-9A-Za-z$@]+", segment.lower()) if t]
+        # Join adjacent tokens so api-key / private-key screen as one label.
+        joined = ["".join(tokens[i:i + 2]) for i in range(len(tokens) - 1)]
+        for token in tokens + joined:
+            if token.translate(_LEET) in _CREDENTIAL_LABEL_TOKENS:
+                return True
+    return False
+
+
 def _validate_marker(marker):
     """Return (normalized_marker, error_reason). Exactly one is set."""
     if type(marker) is not str:
@@ -136,7 +180,7 @@ def _validate_path(raw_path, marker):
         return None, "invalid_path"
     if _has_forbidden_chars(path):
         return None, "invalid_path"
-    if _is_credential_shaped(path):
+    if _is_credential_shaped(path) or _path_credential_shaped(path):
         return None, "invalid_path"
     return path.replace(marker, REDACTED), None
 

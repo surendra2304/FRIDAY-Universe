@@ -160,3 +160,29 @@ def test_entries_container_and_hostile_types_typed():
     rep = classify_change_range(
         [{"path": "f.txt", "content": "x", "extra": 1}], MARKER)
     assert rep["status"] == "unavailable" and rep["clean"] is False
+
+
+def test_credential_bearing_path_refused_without_echo():
+    for bad in ("https://user:pass123@host/x", "admin:hunter2",
+                "admin : hunter2", "secret-1", "secret-1.txt",
+                "dir/token.txt", "api-key-1.txt", "passw0rd.txt",
+                "s3cret.txt", "admin%3Ahunter2", "admin\uff1ahunter2",
+                "user%3Apass%40host/x"):
+        rep = classify_change_range(
+            [{"path": bad, "content": MARKER}], MARKER)
+        assert rep["status"] == "unavailable" and rep["clean"] is False, bad
+        assert rep["finding_count"] == 0
+        assert rep["unavailable"][0] == {
+            "path": "[REDACTED]", "reason": "invalid_path"}
+        assert bad not in json.dumps(rep)
+        assert "pass123" not in json.dumps(rep)
+        assert "hunter2" not in json.dumps(rep)
+
+
+def test_benign_lookalike_paths_still_scan():
+    for good in ("secretary-1.txt", "task-1.txt", "tokenizer.txt",
+                 "monkey.txt", "keyboard.txt", "author-1.txt"):
+        rep = classify_change_range(
+            [{"path": good, "content": MARKER}], MARKER)
+        assert rep["status"] == "findings", good
+        assert rep["findings"][0]["path"] == good

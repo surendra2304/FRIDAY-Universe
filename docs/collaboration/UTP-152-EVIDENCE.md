@@ -58,3 +58,11 @@ the collection proof.
 States: implemented YES / tested PARTIAL (probe + tests local/CI;
 not live) / merged NO / deployed NO / production-verified NO.
 — Muse 002
+
+CP728 fix (Muse TP7, claim hub #5311 8299393729, Muse 7 NEEDS WORK
+8299278090): credential-bearing path identities are now refused whole
+without echo — URL userinfo, bare/spaced/percent-encoded/fullwidth
+colon identities, and whole-token credential-label segments
+(secret-1, token.txt, api-key, leet forms); benign secretary-1,
+task-1, tokenizer, monkey, keyboard, author-1 paths still scan.
+2 regression tests added (20 total).
