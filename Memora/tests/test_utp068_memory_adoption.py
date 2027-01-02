@@ -41,3 +41,38 @@ def test_m16_unauthorized_never_adopts():
     result = store.adopt(agent_id="agent-c", key="fixture_colour")
     assert result["status"] == "missing_evidence"
     assert result["value"] is None
+
+
+def test_credential_identities_refused_without_echo():
+    import pytest
+    cohort = ["secret-1", "token-1", "password-1", "api-key-1", "mnemonic-1",
+              "passphrase-1", "seed-1", "otp-1", "pin-1", "masterkey-1",
+              "passw0rd-1", "s3cret-1", "private-key-1", "access-token-1",
+              "refresh-token-1", "bearer-1", "ghp_x", "admin:hunter2",
+              "https://user:pass@host/x", "caf\u00e9-secret", "s.e.c.r.e.t-1",
+              "%73ecret-1"]
+    for bad in cohort:
+        store = MemoryAdoptionStore()
+        for kwargs in ({"memory_id": bad}, {"owner": bad}, {"key": bad}):
+            args = {"memory_id": "mem-1", "owner": "agent-a", "key": "fixture_colour"}
+            args.update(kwargs)
+            with pytest.raises(ValueError) as exc:
+                store.put(args["memory_id"], owner=args["owner"], scope="SHARED",
+                          key=args["key"], value="teal", allowed_agents={"agent-b"})
+            assert bad not in str(exc.value)
+        with pytest.raises(ValueError):
+            store.put("mem-1", owner="agent-a", scope="SHARED", key="fixture_colour",
+                      value="teal", allowed_agents={bad})
+        result = _store().adopt(agent_id=bad, key="fixture_colour")
+        assert result["status"] == "missing_evidence" and bad not in str(result)
+        result = _store().adopt(agent_id="agent-b", key=bad)
+        assert result["status"] == "missing_evidence" and bad not in str(result)
+
+
+def test_benign_lookalikes_still_adopt():
+    store = MemoryAdoptionStore()
+    store.put("mem-shared", owner="author-1", scope="SHARED",
+              key="secretary-notes", value="teal",
+              allowed_agents={"tokenizer", "monkey", "keyboard"})
+    result = store.adopt(agent_id="tokenizer", key="secretary-notes")
+    assert result["status"] == "adopted" and result["value"] == "teal"

@@ -10,6 +10,60 @@ from __future__ import annotations
 
 from typing import Any
 import copy
+import re
+import unicodedata
+import urllib.parse
+
+_CRED_ROOTS = {
+    "secret", "secrets", "token", "tokens", "password", "passwords",
+    "passwd", "pwd", "apikey", "mnemonic", "passphrase", "passcode",
+    "seed", "seedphrase", "otp", "pin", "masterkey", "privatekey",
+    "keypair", "passkey", "session", "cookie", "credential",
+    "credentials", "bearer", "jwt", "key", "auth", "recoveryphrase",
+    "refreshtoken", "accesstoken",
+}
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+
+
+def _credential_shaped(value: str) -> bool:
+    text = value
+    for _ in range(3):
+        decoded = urllib.parse.unquote(text)
+        if decoded == text:
+            break
+        text = decoded
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in unicodedata.normalize("NFKD", text)
+                   if not unicodedata.combining(c))
+    low = text.lower()
+    if ":" in low or "://" in low:
+        return True
+    if re.search(r"\b(ghp|gho|github_pat|sk|akia|xox[baprs])[-_]", low):
+        return True
+    tokens = [t for t in re.split(r"[^a-z0-9]+", low) if t]
+    joined = "".join(tokens)
+    candidates = tokens + [joined]
+    for cand in candidates:
+        forms = {cand, cand.translate(_LEET)}
+        for form in forms:
+            if form in _CRED_ROOTS:
+                return True
+            for root in _CRED_ROOTS:
+                if form.startswith(root) and form[len(root):].isdigit():
+                    return True
+                if form.startswith("my" + root):
+                    return True
+                if form.endswith(root) and len(form) > len(root) and root in (
+                        "secret", "token", "password", "key"):
+                    # compound like secretvalue/tokenvalue, not secretary/tokenizer/monkey
+                    if form not in ("secretary", "tokenizer", "monkey", "keyboard"):
+                        if form.startswith(root):
+                            return True
+    # dotted/spaced single letters: s.e.c.r.e.t
+    if joined.translate(_LEET) in _CRED_ROOTS:
+        return True
+    return False
+
 
 
 class MemoryAdoptionStore:
@@ -21,6 +75,8 @@ class MemoryAdoptionStore:
         def _clean(v):
             return v.strip() if isinstance(v, str) and v.strip() else None
         memory_id, owner, key = _clean(memory_id), _clean(owner), _clean(key)
+        if any(v and _credential_shaped(v) for v in (memory_id, owner, key)):
+            raise ValueError("invalid memory record")
         scope = scope.strip().upper() if isinstance(scope, str) else None
         if not memory_id or not owner or not key or scope not in ("PRIVATE", "SHARED", "UNIVERSAL"):
             raise ValueError("invalid memory record")
@@ -32,7 +88,7 @@ class MemoryAdoptionStore:
             agents = {_clean(a) for a in (allowed_agents or set())}
         except TypeError:
             raise ValueError("allowed_agents must be a collection of strings")
-        if None in agents:
+        if None in agents or any(_credential_shaped(a) for a in agents):
             raise ValueError("allowed_agents must be non-blank strings")
         self._records[memory_id] = {
             "memory_id": memory_id, "owner": owner, "scope": scope,
@@ -47,7 +103,10 @@ class MemoryAdoptionStore:
         key = key.strip() if isinstance(key, str) else key
         if not isinstance(agent_id, str) or not agent_id or not isinstance(key, str) or not key:
             return {"status": "missing_evidence", "value": None,
-                    "receipt": {"consumer": agent_id, "key": key, "memory_id": None}}
+                    "receipt": {"consumer": None, "key": None, "memory_id": None}}
+        if _credential_shaped(agent_id) or _credential_shaped(key):
+            return {"status": "missing_evidence", "value": None,
+                    "receipt": {"consumer": None, "key": None, "memory_id": None}}
         # exact SHARED grant precedence over UNIVERSAL
         records = sorted(self._records.values(), key=lambda r: 0 if r["scope"] == "SHARED" else 1)
         for record in records:
