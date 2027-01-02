@@ -47,7 +47,7 @@ client = _load_client()
 
 def test_allowlist_parity_between_client_and_server():
     assert set(client.ALLOWED_COMMANDS) == set(lb.ALLOWED_LAPTOP_COMMANDS)
-    for new_command in ("open_app", "type_text", "click", "screenshot_data", "media_key", "media_status"):
+    for new_command in ("open_app", "type_text", "click", "screenshot_data", "media_key", "media_status", "freefall_status"):
         assert new_command in lb.ALLOWED_LAPTOP_COMMANDS
 
 
@@ -295,9 +295,11 @@ def test_tool_run_command_surfaces_shell_gate_refusal(monkeypatch):
 def test_tools_are_registered_in_the_default_registry():
     from friday.tools.builtin import (
         LaptopClickTool,
+        LaptopFreefallStatusTool,
         LaptopListDevicesTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
+        LaptopSearchWebTool,
         LaptopRunCommandTool,
         LaptopScreenshotTool,
         LaptopTypeTextTool,
@@ -307,25 +309,31 @@ def test_tools_are_registered_in_the_default_registry():
         LaptopListDevicesTool().name,
         LaptopOpenAppTool().name,
         LaptopOpenUrlTool().name,
+        LaptopSearchWebTool().name,
         LaptopScreenshotTool().name,
         LaptopTypeTextTool().name,
         LaptopClickTool().name,
+        LaptopFreefallStatusTool().name,
         LaptopRunCommandTool().name,
     }
     assert names == {
         "laptop_list_devices",
         "laptop_open_app",
         "laptop_open_url",
+        "laptop_search_web",
         "laptop_screenshot",
         "laptop_type_text",
         "laptop_click",
+        "laptop_freefall_status",
         "laptop_run_command",
     }
     # Schemas must survive the Gemini strictness audit (no empty enum values).
     for tool_cls in (
         LaptopListDevicesTool,
+        LaptopFreefallStatusTool,
         LaptopOpenAppTool,
         LaptopOpenUrlTool,
+        LaptopSearchWebTool,
         LaptopScreenshotTool,
         LaptopTypeTextTool,
         LaptopClickTool,
@@ -333,3 +341,212 @@ def test_tools_are_registered_in_the_default_registry():
     ):
         schema = tool_cls().to_openai_schema()
         assert schema["function"]["name"].startswith("laptop_")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [
+    {"ok": "false"}, {"ok": 1}, {"ok": True, "error": "no browser"},
+    {"ok": True, "command": "open_app"}, {"ok": True, "laptop_id": "wrong"},
+])
+async def test_laptop_bridge_does_not_promote_malformed_action_receipt(payload):
+    evidence = await _execute_with_result(lb.LaptopBridge(), "open_url", payload)
+    assert evidence["ok"] is False
+    assert evidence["error"]
+
+
+@pytest.mark.parametrize("target", [
+    "javascript:alert(1)", "file:///tmp/file", "https://user:pass@example.com/",
+    "https://example.com/\nabc", "https://example.com\\evil", "https://example.com:99999/",
+])
+def test_laptop_url_rejects_untrusted_target_before_dispatch(monkeypatch, target):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge(_online_device())
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    assert laptop_control.LaptopOpenUrlTool().execute(url=target).is_error
+    assert stub.calls == []
+
+
+@pytest.mark.parametrize("search,accepted", [(False, True), (True, True), (False, False)])
+def test_laptop_browser_roundtrip_uses_actual_client_handler(monkeypatch, search, accepted):
+    from friday.tools.builtin import laptop_control
+    from urllib.parse import parse_qs, urlsplit
+
+    bridge = lb.LaptopBridge()
+    opened = []
+
+    def open_mock(url, new=2):
+        opened.append(url)
+        return accepted
+
+    monkeypatch.setattr(client.webbrowser, "open", open_mock)
+
+    class WS(FakeWebSocket):
+        async def send_json(self, frame):
+            await super().send_json(frame)
+            ok, output, error = client._cmd_open_url(frame["args"], frame["timeout"])
+            await bridge.resolve_result(frame["laptop_id"], {
+                "request_id": frame["request_id"], "laptop_id": frame["laptop_id"],
+                "command": frame["command"], "ok": ok, "output": output, "error": error,
+            })
+
+    ws = WS()
+    asyncio.run(bridge.register("lap-test", ws))
+    monkeypatch.setattr(laptop_control, "laptop_bridge", bridge)
+    if search:
+        result = laptop_control.LaptopSearchWebTool().execute(query="Python C++ & Fedora")
+        assert parse_qs(urlsplit(opened[0]).query) == {"q": ["Python C++ & Fedora"]}
+        assert "not been inspected" in result.content
+    else:
+        result = laptop_control.LaptopOpenUrlTool().execute(url="https://www.youtube.com/")
+        assert opened == ["https://www.youtube.com/"]
+        if accepted:
+            assert "rendering is not verified" in result.content
+    assert len(ws.sent) == 1
+    assert result.is_error is not accepted
+    if accepted:
+        assert result.metadata["request_id"] == ws.sent[0]["request_id"]
+        assert result.metadata["evidence_class"] == "laptop_client_ack"
+
+
+@pytest.mark.parametrize("devices,expected", [
+    ([], "disconnected"),
+    (_online_device(), "single_connected"),
+    (_online_device() + _online_device("lap-2"), "choose_device"),
+])
+def test_laptop_device_discovery_reports_honest_capabilities(monkeypatch, devices, expected):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge(devices)
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    result = laptop_control.LaptopListDevicesTool().execute()
+    record = json.JSONDecoder().raw_decode(result.content)[0]
+    assert record["bridge_state"] == expected
+    assert record["effect_verified"] is False
+    names = {item["tool"] for item in record["registered_local_actions"]}
+    assert {"laptop_open_url", "laptop_search_web", "laptop_open_app"} <= names
+    assert stub.calls == []
+
+
+def test_laptop_search_refuses_empty_or_disconnected_without_action(monkeypatch):
+    from friday.tools.builtin import laptop_control
+
+    stub = StubBridge([])
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    tool = laptop_control.LaptopSearchWebTool()
+    assert tool.execute(query=" ").is_error
+    assert tool.execute(query="Python").is_error
+    assert stub.calls == []
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Freefall v0.3.0 Linux AppImage adapter")
+@pytest.mark.parametrize("mode,expected", [
+    ("missing", "not_installed"), ("corrupt", "unverified_install"),
+    ("binary_symlink", "unverified_install"), ("no_exec", "unverified_install"),
+    ("no_socket", "no_session"), ("directory_perms", "control_unavailable"),
+    ("offline", "no_session"), ("attached", "session_attached"),
+    ("ambiguous", "session_ambiguous"), ("invalid", "control_unavailable"),
+    ("oversized", "control_unavailable"), ("socket_symlink", "control_unavailable"),
+    ("contradictory", "control_unavailable"), ("nonlist", "control_unavailable"),
+])
+def test_freefall_status_uses_only_verified_install_and_private_metadata_socket(
+    tmp_path, monkeypatch, mode, expected
+):
+    import hashlib
+    import socket
+    import threading
+
+    monkeypatch.setattr(client.Path, "home", staticmethod(lambda: tmp_path))
+    synthetic = b"fixture-freefall"
+    monkeypatch.setattr(client, "_FREEFALL_APPIMAGE_SHA256", hashlib.sha256(synthetic).hexdigest())
+    binary = tmp_path / ".local/bin/freefall"
+    binary.parent.mkdir(parents=True)
+    if mode != "missing":
+        binary.write_bytes(b"changed" if mode == "corrupt" else synthetic)
+        binary.chmod(0o755)
+    if mode == "binary_symlink":
+        moved = binary.with_name("original")
+        binary.rename(moved)
+        binary.symlink_to(moved)
+    if mode == "no_exec":
+        binary.chmod(0o644)
+    directory = tmp_path / ".freefall"
+    responses = {
+        "offline": b'{"offline":true}\n',
+        "attached": b'{"value":[{"text":"SYNTHETIC_PRIVATE_MARKER","id":77}]}\n',
+        "ambiguous": b'{"error":"connect only one app for MCP control"}\n',
+        "invalid": b'not-json\n',
+        "oversized": b"X" * 70000,
+        "contradictory": b'{"offline":true,"value":[]}\n',
+        "nonlist": b'{"value":true}\n',
+    }
+    if mode in responses or mode in {"directory_perms", "socket_symlink"}:
+        directory.mkdir(mode=0o700)
+    if mode == "directory_perms":
+        directory.chmod(0o755)
+    endpoint = directory / "control-8765.sock"
+    server = worker = None
+    requests = []
+    if mode == "socket_symlink":
+        endpoint.symlink_to(directory / "missing.sock")
+    elif mode in responses:
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(str(endpoint))
+        server.listen(1)
+
+        def serve():
+            try:
+                with server.accept()[0] as conn:
+                    requests.append(conn.recv(256))
+                    conn.sendall(responses[mode])
+            except OSError:
+                pass
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+    try:
+        ok, result, error = client._cmd_freefall_status({}, 0.5)
+        assert ok and error is None
+        assert result["status"] == expected
+        assert result["action_execution_verified"] is False
+        assert result["private_session_verified"] is False
+        assert "SYNTHETIC_PRIVATE_MARKER" not in json.dumps(result)
+        if mode in responses:
+            assert requests == [b'{"op":"tasks"}\n']
+    finally:
+        if server is not None:
+            server.close()
+        if worker is not None:
+            worker.join(timeout=1)
+
+
+def test_freefall_status_rejects_arbitrary_operations():
+    ok, _, error = client._cmd_freefall_status({"op": "act"}, 1)
+    assert not ok
+    assert "no arguments" in error
+
+
+def test_freefall_status_tool_redacts_and_does_not_claim_action(monkeypatch):
+    from friday.tools.builtin import laptop_control
+
+    receipt = {
+        "ok": True, "laptop_id": "lap-test", "command": "freefall_status",
+        "output": json.dumps({
+            "status": "session_attached", "installed_verified": True,
+            "session_attached": True, "private_session_verified": True,
+            "action_execution_verified": True, "screen": "SYNTHETIC_PRIVATE_MARKER",
+        }), "error": None,
+    }
+    stub = StubBridge(_online_device(), evidence=receipt)
+    monkeypatch.setattr(laptop_control, "laptop_bridge", stub)
+    result = laptop_control.LaptopFreefallStatusTool().execute()
+    assert not result.is_error
+    data = json.loads(result.content)
+    assert data["session_attached"] is True
+    assert data["action_execution_verified"] is False
+    assert data["private_session_verified"] is False
+    assert "SYNTHETIC_PRIVATE_MARKER" not in result.content
+    assert stub.calls == [("lap-test", "freefall_status", {})]
+    receipt["output"] = json.dumps({"status": "session_attached", "installed_verified": False,
+                                    "session_attached": True})
+    assert laptop_control.LaptopFreefallStatusTool().execute().is_error
