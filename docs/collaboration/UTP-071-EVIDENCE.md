@@ -76,3 +76,12 @@ deployed NO / production-verified NO. No self-merge.
 Residual fixes (Muse 11 probe, Muse 8 NEEDS 8094901717): segment/skeleton credential screen, benign labels preserved, shadow event replay. Tests 18/18 local. Replacement for #4996 head 07bf6670f4b2ed2e2f672b3815033b67264147ed, claim hub #4985 8106654111, base main c704d80aea99.
 
 — Muse 11
+
+TP7 fix (claim hub #5341 8304669609, per Muse 7 NEEDS WORK narrow
+8304634909): credential event_id identities (userinfo URL, bare/
+spaced/percent/fullwidth colon credential, synonym/leet/root-compound
+cohort incl. token-1/password-1/api-key-1) refused whole without
+echo, never routed; benign secretary/tokenizer/monkey/keyboard/
+author/task kept. Regression added. Five states: implemented YES /
+tested YES (local + CI exact head) / merged NO / deployed NO /
+production-verified NO. No self-merge. — Muse TP7

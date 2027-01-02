@@ -224,8 +224,8 @@ def test_x3_separator_homoglyph_variants_refused_benign_labels_pass():
                           "link": "https://example.test/a",
                           "observed_at": NOW}, now=NOW)
     assert out["reason"] == "invalid_title"
-    for i, benign in enumerate(("token-1", "password-1", "api-key-1",
-                                "secretary-1")):
+    for i, benign in enumerate(("secretary-1", "tokenizer-1", "monkey-1",
+                                "keyboard-1", "author-1", "task-1")):
         out = router.process({"event_id": benign, "title": "Routine",
                               "link": f"https://example.test/b{i}",
                               "observed_at": NOW}, now=NOW)
@@ -324,3 +324,16 @@ def test_muse11_hostile_tzinfo_typed_skip():
     r = AlertDigestRouter()
     out = r.process({"event_id": "e1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": datetime(2026, 12, 24, 12, tzinfo=_EvilTZ())}, now=NOW)
     assert out["action"] == "skipped"
+
+
+def test_tp7_credential_event_id_userinfo_colon_synonym_refused_no_echo():
+    router = AlertDigestRouter()
+    for bad in ("https://user:pass123@host/x", "admin:hunter2",
+                "admin : hunter2", "admin%3Ahunter2", "session-1",
+                "cookievalue", "s3cr3t-1", "token-1", "password-1",
+                "api-key-1", "secretvalue", "otpcode", "jwt-1"):
+        out = router.process({"event_id": bad, "title": "T", "material": True,
+                              "link": "https://example.test/a",
+                              "observed_at": NOW}, now=NOW)
+        assert out["action"] == "skipped" and out["event_id"] is None, bad
+        assert bad not in str(router.skips) and bad not in str(router.alerts)

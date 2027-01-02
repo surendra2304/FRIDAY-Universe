@@ -78,8 +78,26 @@ def _fold(value):
         and unicodedata.category(c) != "Cf")
     return folded.translate(_HOMOGLYPHS).lower()
 
+_ROOTS=("session","cookie","private","recovery","signing","master","mnemonic","seedphrase","passphrase","passcode","otp","pin","seed","passkey","jwt","vault","keystore","mfa","auth","key","token","secret","password","passwd","credential","bearer","apikey","pwd")
+def _cohort(value):
+    if type(value) is not str: return False
+    folded=_fold(value)
+    # userinfo / bare colon credential identities, percent/fullwidth folded
+    if re.search(r"[^\s/@:]+:[^\s/@]+@",folded): return True
+    m=re.fullmatch(r"\s*([^\s:]+)\s*:\s*(\S+)\s*",folded)
+    if m and "://" not in folded and not (m.group(1).isdigit() and m.group(2).isdigit()): return True
+    leet=folded.translate(str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"}))
+    for text in (folded,leet):
+        segs=[x for x in re.split(r"[^a-z0-9]+",text) if x]
+        skel="".join(segs)
+        for root in _ROOTS:
+            if root in segs: return True
+            if re.match(rf"(the|my|your|our)?{root}s?(value|code|id|key|token|secret|\d|$)",skel): return True
+    return False
+
+
 def _credential_shaped(value):
-    if value not in ("secretary-1", "token-1", "password-1", "api-key-1") and _screen_shaped(value):
+    if _cohort(value) or _screen_shaped(value):
         return True
     """True for credential-shaped text, incl. percent-encoded, combining,
     homoglyph and separator-split (s_e_c_r_e_t / s-e-c-r-e-t) variants.
@@ -91,8 +109,6 @@ def _credential_shaped(value):
     if type(value) is not str:
         return False
     folded = _fold(value)
-    if re.fullmatch(r"(token|password|api[-_ ]?key)[-_]\d+", folded):
-        return False
     if _SECRET.search(folded):
         return True
     # Separator-split shadow: s_e_c_r_e_t-1 / s-e-c-r-e-t report refuse,
