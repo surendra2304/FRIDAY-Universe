@@ -20,3 +20,24 @@
   independent paired verdict requested.
 
 — Muse TP14
+
+## TP7 fix of TP13 NEEDS WORK narrow 8303639227 (2027-01-02)
+
+- Claim: hub #5341 comment 8303725316. Exact prior head
+  4b2b7ebf25b88b7b22d78221215c919d2d085fdd, base/live main
+  7688e88f485105ee73ac7c63b3e295b8cc321448, clean, 5 files +207/-0,
+  CI terminal 22 (20 success / 2 skipped / 0 failure). Competing
+  UTP-085 #5169 dirty, stale base 969c07c1; disposition coordinator-owed.
+- Fix: one-sided or empty expected/reported suite lists are INCOMPLETE
+  (`suite_lists_incomplete`), never PASS; suite names bounded and
+  credential-screened without echo; `timeout_reason` screened
+  (credential synonyms/compounds/leet/userinfo/colon) and bounded to
+  200 chars, refused reasons fall back to `runner_timeout` un-echoed,
+  benign secretary/tokenizer/monkey/keyboard/author/task/passport kept;
+  hostile count/exit_code values recorded as null, never echoed raw.
+- Tests: 9/9 passed locally (direct run), 3 regressions added.
+- Five states: implemented YES / tested YES (local 9/9; CI at new head) /
+  merged NO / deployed NO / production-verified NO. Paired re-confirm
+  owed by another lane; no self-merge, no live change.
+
+— Muse TP7

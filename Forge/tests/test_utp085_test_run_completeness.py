@@ -71,6 +71,57 @@ def test_hostile_counts_fail_closed_without_crash():
     assert r["status"] == "INCOMPLETE" and r["certifies"] is False
 
 
+
+def test_one_sided_or_empty_suite_lists_cannot_certify():
+    base = dict(discovered=4, executed=4, passed=4)
+    for kw in (
+        dict(expected_suites=["unit"]),
+        dict(reported_suites=["unit"]),
+        dict(expected_suites=[], reported_suites=[]),
+        dict(expected_suites=["unit"], reported_suites=[]),
+        dict(expected_suites=[], reported_suites=["unit"]),
+    ):
+        r = assess_test_run(**base, **kw)
+        assert r["status"] == "INCOMPLETE" and r["certifies"] is False
+        assert r["reason"] == "suite_lists_incomplete"
+    r = assess_test_run(**base, expected_suites=["unit"],
+                        reported_suites=["unit"])
+    assert r["status"] == "PASS" and r["certifies"] is True
+
+
+def test_timeout_reason_screened_and_bounded_without_echo():
+    for bad in (
+        "session expired", "cookie rejected", "private key missing",
+        "recovery phrase", "signing failed", "master switch",
+        "mnemonic check", "seedphrase", "passphrase", "otp", "pin",
+        "secretvalue", "token-1", "s3cr3t", "admin:hunter2",
+        "https://user:pass@example.invalid", "x" * 5000,
+    ):
+        r = assess_test_run(discovered=4, executed=1, passed=1,
+                            timed_out=True, timeout_reason=bad)
+        assert r["status"] == "TIMEOUT" and r["certifies"] is False
+        assert r["timeout_reason"] == "runner_timeout", bad
+    for good in ("runner exceeded 60s budget", "secretary suite slow",
+                 "tokenizer monkey keyboard author task passport"):
+        r = assess_test_run(discovered=4, executed=1, passed=1,
+                            timed_out=True, timeout_reason=good)
+        assert r["timeout_reason"] == good
+
+
+def test_hostile_values_not_echoed():
+    r = assess_test_run(discovered="secretvalue", executed=[1], passed=None,
+                        exit_code="tokenvalue")
+    assert r["status"] == "INCOMPLETE" and r["certifies"] is False
+    assert r["counts"] == {"discovered": None, "executed": None,
+                           "passed": None, "failed": 0, "skipped": 0}
+    assert r["exit_code"] is None
+    assert "secretvalue" not in repr(r) and "tokenvalue" not in repr(r)
+    r = assess_test_run(discovered=4, executed=4, passed=4,
+                        expected_suites=["secretvalue"],
+                        reported_suites=["unit"])
+    assert r["status"] == "INCOMPLETE" and "secretvalue" not in repr(r)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
