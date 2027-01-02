@@ -91,7 +91,9 @@ def test_supervision_status_endpoint_carries_the_ledger_block(monkeypatch):
     assert res.status_code == 200
     data = res.get_json()["data"]
     assert data["engine"] == "Stratex"
-    block = data.get("ledger_scorecard")
-    assert block is not None, "supervision payload must carry the ledger scorecard"
+    assert data.get("ledger_scorecard") is None
+    assert data["ledger_evidence_status"] == "UNVERIFIED_SCOPE_OR_RECONCILIATION"
+    block = data.get("historical_ledger_diagnostic")
+    assert block is not None, "supervision payload must carry historical ledger diagnostics without certifying scope"
     assert block["totals"]["trades"] == 4
     assert block["totals"]["net_pnl"] == 196.25
