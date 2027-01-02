@@ -2,11 +2,11 @@
 from __future__ import annotations
 import copy, re, unicodedata
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
-RULES_VERSION = "utp071-v3"
+RULES_VERSION = "utp071-v4"
 _SECRET = re.compile(
     r"(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
     r"|sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}"
@@ -78,8 +78,26 @@ def _fold(value):
         and unicodedata.category(c) != "Cf")
     return folded.translate(_HOMOGLYPHS).lower()
 
+_ROOTS=("session","cookie","private","recovery","signing","master","mnemonic","seedphrase","passphrase","passcode","otp","pin","seed","passkey","jwt","vault","keystore","mfa","auth","key","token","secret","password","passwd","credential","bearer","apikey","pwd")
+def _cohort(value):
+    if type(value) is not str: return False
+    folded=_fold(value)
+    # userinfo / bare colon credential identities, percent/fullwidth folded
+    if re.search(r"[^\s/@:]+:[^\s/@]+@",folded): return True
+    m=re.fullmatch(r"\s*([^\s:]+)\s*:\s*(\S+)\s*",folded)
+    if m and "://" not in folded and not (m.group(1).isdigit() and m.group(2).isdigit()): return True
+    leet=folded.translate(str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"}))
+    for text in (folded,leet):
+        segs=[x for x in re.split(r"[^a-z0-9]+",text) if x]
+        skel="".join(segs)
+        for root in _ROOTS:
+            if root in segs: return True
+            if re.match(rf"(the|my|your|our)?{root}s?(value|code|id|key|token|secret|\d|$)",skel): return True
+    return False
+
+
 def _credential_shaped(value):
-    if value not in ("secretary-1", "token-1", "password-1", "api-key-1") and _screen_shaped(value):
+    if _cohort(value) or _screen_shaped(value):
         return True
     """True for credential-shaped text, incl. percent-encoded, combining,
     homoglyph and separator-split (s_e_c_r_e_t / s-e-c-r-e-t) variants.
@@ -91,8 +109,6 @@ def _credential_shaped(value):
     if type(value) is not str:
         return False
     folded = _fold(value)
-    if re.fullmatch(r"(token|password|api[-_ ]?key)[-_]\d+", folded):
-        return False
     if _SECRET.search(folded):
         return True
     # Separator-split shadow: s_e_c_r_e_t-1 / s-e-c-r-e-t report refuse,
@@ -127,6 +143,24 @@ def _clean(value, limit):
         return None
     return cleaned
 
+def _as_utc(value):
+    """Normalize a datetime to aware UTC; naive is read as UTC.
+
+    Mixed aware/naive items therefore share one timeline and can never
+    poison the digest queue. Returns None for a hostile tzinfo whose
+    utcoffset() raises or is inconsistent.
+    """
+    try:
+        offset = value.utcoffset()
+    except BaseException:
+        return None
+    if offset is None:
+        return value.replace(tzinfo=timezone.utc)
+    try:
+        return value.astimezone(timezone.utc)
+    except BaseException:
+        return None
+
 class AlertDigestRouter:
     """Event identity is case-insensitive: 'E1' and 'e1' are the same event
     (case-shadow ids are replay duplicates, stated here and in evidence).
@@ -135,7 +169,9 @@ class AlertDigestRouter:
     deep copies. In-process trusted code can still reach mangled names;
     that is not a security boundary and no unforgeable claim is made.
     Failed validation attempts do not mark an event seen, so a corrected
-    retry is delivered; only accepted events replay-duplicate."""
+    retry is delivered; only accepted events replay-duplicate.
+    Timestamps normalize to aware UTC at intake/flush (naive read as
+    UTC), so mixed-awareness items share one timeline."""
 
     __slots__ = ("_max_age", "__seen", "__digest_queue", "__alerts",
                  "__digests", "__skips")
@@ -177,6 +213,9 @@ class AlertDigestRouter:
     def process(self, item, *, now):
         if type(now) is not datetime:
             return self._skip(None, "invalid_now")
+        now = _as_utc(now)
+        if now is None:
+            return self._skip(None, "invalid_now")
         if not isinstance(item, Mapping):
             return self._skip(None, "malformed_item")
         try:
@@ -195,12 +234,18 @@ class AlertDigestRouter:
         link = _clean(item.get("link") or item.get("url") or item.get("source_url"), 2048)
         if link is None:
             return self._skip(event_id, "missing_source_link")
-        parsed = urlparse(link)
         try:
+            parsed = urlparse(link)
             port = parsed.port
+            netloc = parsed.netloc
+            username = parsed.username
+            password = parsed.password
+            scheme = parsed.scheme
         except ValueError:
-            port = -1
-        if port == -1 or any(ch.isspace() for ch in link) or "@" in parsed.netloc or parsed.username or parsed.password or parsed.scheme != "https" or not parsed.netloc or _credential_shaped(link):
+            # Malformed link (e.g. invalid IPv6): typed skip, no echo,
+            # event not marked seen so a corrected retry can route.
+            return self._skip(event_id, "invalid_source_link")
+        if any(ch.isspace() for ch in link) or "@" in netloc or username or password or scheme != "https" or not netloc or _credential_shaped(link):
             return self._skip(event_id, "invalid_source_link")
         title = _clean(item.get("title"), 512) if item.get("title") is not None else None
         if title is not None and _credential_shaped(title):
@@ -210,15 +255,13 @@ class AlertDigestRouter:
         observed = item.get("observed_at") or item.get("timestamp")
         if type(observed) is not datetime:
             return self._skip(event_id, "missing_observed_at")
-        try:
-            if (observed.tzinfo is None) != (now.tzinfo is None):
-                return self._skip(event_id, "timezone_mismatch")
-            if observed > now:
-                return self._skip(event_id, "future_observation")
-            if now - observed > self.max_age:
-                return self._skip(event_id, "stale")
-        except BaseException:
+        observed = _as_utc(observed)
+        if observed is None:
             return self._skip(event_id, "timezone_mismatch")
+        if observed > now:
+            return self._skip(event_id, "future_observation")
+        if now - observed > self.max_age:
+            return self._skip(event_id, "stale")
         material = item.get("material")
         priority = item.get("priority")
         _pc = _clean(priority, 64) if type(priority) is str else None
@@ -240,8 +283,8 @@ class AlertDigestRouter:
     def flush_digest(self, *, now):
         if type(now) is not datetime or not self.__digest_queue:
             return None
-        if any((now.tzinfo is None) != (item["observed_at"].tzinfo is None)
-               for item in self.__digest_queue):
+        now = _as_utc(now)
+        if now is None:
             return None
         try:
             if any(now < item["observed_at"] for item in self.__digest_queue):
