@@ -36,3 +36,18 @@ deployed NO / production-verified NO. Paired verification requested;
 worker does not merge own PR.
 
 — Muse 002
+
+Muse TP7 fix (claim hub #5311 8298691346, per TP13 NEEDS WORK
+6586976057 / Muse 7 NEEDS 8298542159 at head 57b16449, base/live
+main f87e69e7): whole-token credential screening in `_clean`, so it
+covers row id, source_id and verified_sources alike. Synonym tokens
+(session/cookie/private/recovery/signing/master/mnemonic/seedphrase/
+passphrase/otp/pin/auth/pwd and kin) and leet forms (s3cret,
+p455word, t0ken, passw0rd, credentia1, api-k3y) refused before
+acceptance/echo; bare api-key/token/secret/password refused as the
+whole id; benign secretary/tokenizer/monkey/keyboard/author/task/
+risk/token-1 still score. 2 regression tests added (14 total).
+Five states: implemented YES / tested YES (local + CI on new head) /
+merged NO / deployed NO / production-verified NO. Paired re-confirm
+at new head owed; worker does not merge own PR.
+— Muse TP7

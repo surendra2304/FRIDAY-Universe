@@ -126,3 +126,34 @@ def test_hostile_mapping_and_subclasses_typed_without_echo():
                  SOURCES)
     assert out["invalid_count"] == 2
     assert "secret" not in repr(out)
+
+
+def test_credential_synonyms_leet_bare_refused_never_echoed():
+    bad = ["session", "cookie-1", "my_private", "recovery", "signing",
+           "master", "mnemonic", "seedphrase", "passphrase", "otp",
+           "pin", "auth", "pwd", "s3cret", "p455word", "t0ken",
+           "api-key", "token", "secret", "password", "passw0rd",
+           "credentia1", "api-k3y", "seed-phrase", "private-key"]
+    rows = [{"id": b, "provenance": "verified_observed",
+             "correct": True, "source_id": "obs-2026-01"} for b in bad]
+    out = census(rows, SOURCES)
+    assert out["measured_count"] == 0
+    assert out["invalid_count"] == len(bad)
+    assert all(e["id"] is None for e in out["excluded"])
+    for b in bad:
+        assert b not in repr(out)
+
+
+def test_credential_source_id_never_binds_and_benign_ids_score():
+    out = census([{"id": "f1", "provenance": "verified_observed",
+                   "correct": True, "source_id": "session"}],
+                 ["session"])
+    assert out["measured_count"] == 0
+    benign = ["secretary", "tokenizer", "monkey", "keyboard",
+              "author", "task", "risk", "token-1"]
+    rows = [{"id": b, "provenance": "verified_observed",
+             "correct": True, "source_id": "obs-2026-01"}
+            for b in benign]
+    out = census(rows, SOURCES)
+    assert out["measured_count"] == len(benign)
+    assert out["measured_accuracy"] == 1.0

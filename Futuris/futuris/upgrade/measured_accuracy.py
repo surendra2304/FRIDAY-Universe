@@ -38,6 +38,46 @@ _CREDENTIAL = re.compile(
     r"|[A-Za-z0-9+/=_-]{40,})"
 )
 
+# Whole-token credential synonyms: refused as a token anywhere in an
+# id/source_id, so "session-1" and "my_cookie" never bind or echo,
+# while benign lookalikes (secretary, tokenizer, monkey, keyboard,
+# author, task, risk) pass because matching is per-token, not substring.
+_MARKER_TOKENS = frozenset({
+    "session", "cookie", "private", "recovery", "signing", "master",
+    "mnemonic", "seedphrase", "passphrase", "otp", "pin", "auth",
+    "pwd", "credential", "credentials", "passcode", "passkey",
+    "keypair", "privatekey", "refreshtoken", "seed", "passwd",
+})
+# Bare markers refused only as the whole id, so benign "token-1" works.
+_BARE_MARKERS = frozenset({"apikey", "token", "secret", "password"})
+_MARKER_PAIRS = frozenset({
+    ("api", "key"), ("private", "key"), ("seed", "phrase"),
+    ("pass", "phrase"), ("master", "key"), ("refresh", "token"),
+})
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a",
+                       "5": "s", "7": "t", "@": "a", "$": "s"})
+_LEET_ALT = str.maketrans({"1": "l"})
+
+
+def _credential_shaped(text: str) -> bool:
+    if _CREDENTIAL.search(text):
+        return True
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text)
+    tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9@$]+", spaced)]
+    variants = []
+    for token in tokens:
+        variants.append({token, token.translate(_LEET),
+                         token.translate(_LEET).translate(_LEET_ALT),
+                         token.translate(_LEET_ALT)})
+    if any(v & _MARKER_TOKENS for v in variants):
+        return True
+    compact = "".join(tokens).translate(_LEET)
+    if compact in _BARE_MARKERS or compact in _MARKER_TOKENS:
+        return True
+    plain = [t.translate(_LEET) for t in tokens]
+    return any(pair in _MARKER_PAIRS
+               for pair in zip(plain, plain[1:]))
+
 
 def _clean(value: Any, limit: int = _MAX_ID) -> str | None:
     """Canonical exact text or None; never invokes caller code."""
@@ -50,7 +90,7 @@ def _clean(value: Any, limit: int = _MAX_ID) -> str | None:
         return None
     if all(unicodedata.combining(ch) for ch in text):
         return None
-    if _CREDENTIAL.search(text):
+    if _credential_shaped(text):
         return None
     return text
 
