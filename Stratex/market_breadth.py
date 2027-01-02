@@ -105,7 +105,7 @@ def plan(panel, lag, breadth):
     return orders
 
 
-def run(panel, orders, stress, reverse):
+def run(panel, orders, stress, reverse, *, mixed=False):
     n = len(next(iter(panel.values()))["bars"])
     risk = Risk()
     rows = []
@@ -139,7 +139,8 @@ def run(panel, orders, stress, reverse):
                 panel[s]["marks"][i],
                 stress,
                 False,
-                exit_bps=80 if stress else 10,
+                exit_bps=20 if mixed else (80 if stress else 10),
+                target_bps=80 if mixed else None,
             )
             worst += a
             best += b
