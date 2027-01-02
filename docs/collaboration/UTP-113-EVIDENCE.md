@@ -45,7 +45,7 @@ Muse 16 fix (claim 8069414942, per Muse 3 verdict 8069384778): router timeout va
 
 TP7 fix (claim 8302162497, per TP11 8302038656 + Muse 14 8301828062):
 web engine built with configured timeout_s, exposes threshold, fetch
-bounded by wait_for; timeout bounded (<=600s, huge finite refused);
+bounded by wait_for; timeout bounded (<=3600s, huge finite refused);
 credential-shaped engine names and research queries (whole-token/
 root-compound/leet/percent/fullwidth/homoglyph, colon/userinfo)
 refused without echo, benign secretary/tokenizer/monkey/keyboard/

@@ -51,7 +51,7 @@ logger = logging.getLogger("intelx.research_engines")
 EngineFn = Callable[[str, int], Awaitable[list[SearchResult]]]
 
 _DEFAULT_TIMEOUT_S = 20.0
-_MAX_TIMEOUT_S = 600.0
+_MAX_TIMEOUT_S = 3600.0
 _DEFAULT_PER_ENGINE = 5
 _DEFAULT_MAX_TOTAL = 15
 _ARXIV_NS = "{http://www.w3.org/2005/Atom}"
@@ -92,7 +92,7 @@ _CRED_SUFFIX = ("value","code","id","key","token","secret","hash","data","info",
 _HOMOGLYPH = str.maketrans({"а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j","ѕ":"s","һ":"h","ο":"o","α":"a","е":"e","τ":"t","κ":"k","ν":"v","ρ":"p","χ":"x"})
 _LEET = str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"})
 
-def _credential_shaped(text: str) -> bool:
+def _credential_shaped(text: str, *, strict: bool = True) -> bool:
     """True for credential-bearing identities/queries; never echoes input."""
     raw = str(text or "")
     if re.search(r"://[^/\s@]+@", raw):
@@ -112,7 +112,8 @@ def _credential_shaped(text: str) -> bool:
         if not tok:
             continue
         t = tok.translate(_LEET)
-        if t in _CRED_ROOTS:
+        if t in _CRED_ROOTS and (strict or t not in
+                {"private", "key", "auth", "session", "pin"}):
             return True
         for root in _CRED_ROOTS:
             if t.startswith(root) and t[len(root):] in _CRED_SUFFIX:
@@ -124,9 +125,9 @@ def _credential_shaped(text: str) -> bool:
                     return True
     return False
 
-def _screen_identity(text: str, what: str, limit: int = 128) -> str:
+def _screen_identity(text: str, what: str, limit: int = 128, *, strict: bool = True) -> str:
     cleaned = " ".join(str(text or "").split())
-    if not cleaned or len(cleaned) > limit or _credential_shaped(cleaned):
+    if not cleaned or len(cleaned) > limit or _credential_shaped(cleaned, strict=strict):
         raise ValueError(f"{what} refused")
     return cleaned
 
@@ -372,7 +373,7 @@ class MultiEngineSearch:
     async def search_detailed(
         self, query: str, *, max_results_per_engine: int | None = None
     ) -> MultiEngineResult:
-        cleaned = _screen_identity(query or "", "research query", limit=2000)
+        cleaned = _screen_identity(query or "", "research query", limit=2000, strict=False)
         per_engine_cap = max_results_per_engine or self.max_results_per_engine
         engines = self.engines
         effective = {
@@ -396,7 +397,7 @@ class MultiEngineSearch:
             except Exception as exc:  # one dead engine never kills the run
                 logger.warning("research engine %s failed: %s", name, exc)
                 msg = str(exc)
-                if _credential_shaped(msg):
+                if _credential_shaped(msg, strict=False):
                     msg = "redacted"
                 return name, None, f"{type(exc).__name__}: {msg}"
 

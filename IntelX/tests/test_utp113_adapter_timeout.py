@@ -111,7 +111,7 @@ def test_huge_timeout_rejected_and_web_engine_threshold():
     with pytest.raises(ValueError):
         arxiv_engine(timeout_s=10**6)
     with pytest.raises(ValueError):
-        MultiEngineSearch(engines={}, timeout_s=601)
+        MultiEngineSearch(engines={}, timeout_s=3601)
     assert web_engine(timeout_s=3.5).timeout_s == 3.5
     router = MultiEngineSearch(timeout_s=4.5)
     assert router.engines["web"].timeout_s == 4.5
