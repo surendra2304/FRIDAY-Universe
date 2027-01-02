@@ -3467,3 +3467,43 @@ def test_forward_reserve_synthetic_followup_requires_all_clocks_symbols_and_tran
     assert study.outcome(raw,sample)["aggregate"] is None
     del sample["records"][s]
     with pytest.raises(ValueError):study.outcome(raw,sample)
+
+
+def test_exit_price_cost_signs_partial_fills_and_optimistic_accounting():
+    from exit_price_audit import summarize
+    import pytest
+
+    entries=[dict(symbol=s, side=d, end=2000, net=-200000000, open=False,owner="demo")
+             for s,d in [("A",-1),("B",1),("C",1)]]
+    events=[["A",0,1,1995,5,"10","2","20.2",".01",2],
+            ["B",1,-1,1980,20,"10","1","10.1",".01",1]]
+    r=summarize(entries,events)
+    assert r["target"]["over_20"]==1 and r["stop"]["over_20"]==0
+    assert r["matched"]==2 and r["unmatched"]==1
+    assert r["optimistic_net"]==pytest.approx(-5.78)
+    assert r["gap"]==pytest.approx(.1)
+    for bad in [events*2, [events[0][:2]+[-1]+events[0][3:]], [events[0][:4]+[6]+events[0][5:]]]:
+        with pytest.raises(ValueError):summarize(entries,bad)
+
+
+def test_exit_price_wallet_crosscheck_rejects_new_receipts_after_exit():
+    import pytest
+    from exit_price_audit import changes
+    old=dict(t=100,end=101,heartbeat=99,paused=True,breaker=False,alerts=[],count=1,
+             opening=1000,wallet=1000,floating=0,positions=[["AUSDT","BOTH",-1,10,10]],
+             stops=[["AUSDT","BOTH","BUY",12,"MARK_PRICE",True,"NEW","STOP_MARKET"]])
+    new=dict(old,t=120,end=121,heartbeat=119,count=0,positions=[],stops=[],wallet="1001.89")
+    orders=[["AUSDT","BOTH","BUY",8,"MARK_PRICE",True,"NEW","TAKE_PROFIT_MARKET"]]
+    events=[["AUSDT",0,1,109999,1,8,1,"8.11",".01",1]]
+    fills=[["AUSDT",110000,1,"8.11","1.89",".01","BUY"]]
+    prior=dict(income=dict(REALIZED_PNL=0,TRANSFER=1000,COMMISSION=0,FUNDING_FEE=0),trades=1,receipts=2)
+    final=dict(income=dict(REALIZED_PNL="1.89",TRANSFER=1000,COMMISSION="-.01",FUNDING_FEE=".01"),trades=2,receipts=5)
+    def check(ts):
+        return changes(old,new,orders,events,fills,[[ts,"AUSDT",".01"]],prior,final)
+    assert check(105000)["wallet_change"] == 1.89
+    with pytest.raises(ValueError):check(110001)
+    orders[0][3]=7
+    with pytest.raises(ValueError):check(105000)
+    orders[0][3]=8
+    final["receipts"]+=1
+    with pytest.raises(ValueError):check(105000)
