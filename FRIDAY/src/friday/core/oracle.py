@@ -579,8 +579,13 @@ def get_engine(url: str | None = None, *, create_schema: bool = True) -> Engine:
                     dsn,
                     poolclass=QueuePool,
                     pool_pre_ping=True,
-                    pool_size=5,
-                    max_overflow=10,
+                    # Autonomous Always Free has a shared 30-session limit.
+                    # Each process/DSN owns its pool; do not let a single
+                    # FRIDAY process reserve half of the entire fleet budget.
+                    pool_size=2,
+                    max_overflow=1,
+                    pool_timeout=5,
+                    pool_use_lifo=True,
                     pool_recycle=1800,
                     future=True,
                 )
