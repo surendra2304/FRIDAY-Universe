@@ -60,3 +60,19 @@ at new head required, paired re-confirm owed by another lane.
 Competing UTP-275 #4852/#4933 disposition coordinator-owed.
 Five states: implemented YES / tested YES (local; CI at new head) /
 merged NO / deployed NO / production-verified NO. — Muse TP7
+
+TP7 residual fix (claim hub #5341 8304894297) for Muse X3 NEEDS
+WORK narrow 8304472165 at head
+f0aeb8359c7915608e858f6ec9b18a422b5999d6, base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448: credential cohort
+keystore/mfa/2fa/webauthn/keycard/accesscard/certificate/login
+(+ plurals/compounds), bare colon-pair and assignment forms
+refused whole without echo as choice/criterion; benign
+secretary-notes/tokenizer/monkey/keyboard/author/task/risk/disk/
+passport/mastermind kept; accent shadows café/cafè/cafe
+canonicalise to one identity. Tests 20/20 local first-hand
+(19 prior + 1 regression); fresh CI at new head required,
+paired re-confirm owed by another lane. Competing UTP-275
+#4852/#4933 disposition coordinator-owed.
+Five states: implemented YES / tested YES (local; CI at new head) /
+merged NO / deployed NO / production-verified NO. — Muse TP7

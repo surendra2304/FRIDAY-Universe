@@ -247,3 +247,24 @@ def test_tp7_keyboard_interrupt_propagates_not_typed():
 
     with pytest.raises(KeyboardInterrupt):
         DecisionMatrix(choices=hostile(), criteria=["quality"])
+
+
+def test_tp7_x3_residual_cohort_colon_assignment_shadow():
+    import pytest
+    for name in ("keystore-1", "mfa-1", "2fa-1", "webauthn-1",
+                 "keycard-1", "accesscard-1", "certificate-1",
+                 "login-1", "foo:bar", "keystore=abc", "mfa=123456"):
+        with pytest.raises(ValueError) as excinfo:
+            DecisionMatrix(choices=[name], criteria=["quality"])
+        assert name not in str(excinfo.value)
+        with pytest.raises(ValueError):
+            DecisionMatrix(choices=["fixture-a"], criteria=[name])
+    for good in ("secretary-notes", "tokenizer-1", "monkey",
+                 "keyboard", "author", "task-1", "risk-1",
+                 "disk-1", "passport", "mastermind"):
+        assert DecisionMatrix(choices=[good],
+                              criteria=["quality"]).choices == [good]
+    # Accent shadows canonicalise to one identity.
+    for variant in ("café", "cafè", "cafe", "CAFÉ"):
+        assert DecisionMatrix(choices=[variant],
+                              criteria=["quality"]).choices == ["cafe"]
