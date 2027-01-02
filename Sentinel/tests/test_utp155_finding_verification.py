@@ -127,3 +127,8 @@ def test_muse11_credential_id_not_echoed():
     for bad in ("akia123", "aiza123", "sk-ab1"):
         out = assess_finding({**COMPLETE, "id": bad})
         assert out["verified"] is False and out["id"] is None
+
+
+def test_m16_unsupported_never_verified():
+    result = assess_finding({"id": "f9", "eligible": True})
+    assert result["verified"] is False and result["status"] == "unverified"
