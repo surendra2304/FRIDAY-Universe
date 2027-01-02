@@ -105,7 +105,7 @@ def plan(panel, lag, breadth):
     return orders
 
 
-def run(panel, orders, stress, reverse, *, mixed=False):
+def run(panel, orders, stress, reverse, *, mixed=False, begin=START):
     n = len(next(iter(panel.values()))["bars"])
     risk = Risk()
     rows = []
@@ -114,7 +114,7 @@ def run(panel, orders, stress, reverse, *, mixed=False):
     year = None
     annual = {}
     for i in range(n):
-        instant = datetime.fromtimestamp((START + i * BAR) / 1000, timezone.utc)
+        instant = datetime.fromtimestamp((begin + i * BAR) / 1000, timezone.utc)
         if instant.year != year:
             year, base = instant.year, risk.previous
         if i in orders:
