@@ -3586,3 +3586,30 @@ def test_paired_venue_never_nets_collateral_across_exchanges():
     data[:,2,1]=300
     summary,_=simulate({"X":data},{1:("X",-2.)},True,False)
     assert summary["halt"]=="margin"
+
+
+def test_breadth_closed_windows_and_true_range_include_overnight_gaps():
+    import numpy as np
+    from market_breadth import measure
+    import pytest
+
+    a=np.ones((200,3))*100
+    a[172,0]=110
+    a[172,1:]=[111,109]
+    mom,week,rng=measure(a,174)
+    assert mom==pytest.approx(.1) and week==pytest.approx(.1) and rng==pytest.approx(11/14)
+    a[173:]=2000
+    assert measure(a,174)==(mom,week,rng)
+
+
+def test_breadth_counts_all_names_and_rejects_single_market_moves():
+    from market_breadth import pick
+
+    cross={"A":(.12,.01,1,100),"B":(-.04,-.01,1,100),"C":(.11,.01,1,100)}
+    assert pick(cross,{},True)==("A",1,1)
+    assert pick(cross,{"A":999},True)==("C",1,1)
+    cross["C"]=(-.03,.01,1,100)
+    assert pick(cross,{},True)==("B",-1,1)
+    cross["B"]=(0,0,1,100)
+    assert pick(cross,{},True) is None
+    assert pick(cross,{},False)==("A",1,1)
