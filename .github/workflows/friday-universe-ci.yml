@@ -562,6 +562,7 @@ jobs:
         run: |
           python3 -m venv .venv-memora-ci
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-memora-ci/bin/python -m pytest tests/test_utp067_lesson_promotion.py -q
           # UTP-262: graph-ranking scope controls run unfiltered so
           # testmon selection cannot skip them.
           .venv-memora-ci/bin/python -m pytest -q tests/test_utp262_graph_ranking_scope.py
