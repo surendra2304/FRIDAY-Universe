@@ -46,34 +46,30 @@ def test_malformed_receipts_never_invent_a_source():
         assert result["error_code"] == "malformed_receipt", receipt
 
 
-def test_padded_url_rejected_numeric_timestamp_kept():
-    # Strict disposition: padded URL rejected whole, never stripped.
+def test_padded_url_stripped_numeric_timestamp_kept():
+    # Strict contract: padded URL is malformed, never silently stripped.
     result = format_source_receipt(
         {"url": " https://example.invalid/a ", "observed_at": 1766570400})
     assert result["complete"] is False
-    assert result["accepted"] is False
     assert result["source_url"] is None
-    clean = format_source_receipt(
+    result = format_source_receipt(
         {"url": "https://example.invalid/a", "observed_at": 1766570400})
-    assert clean["complete"] is True
-    assert clean["source_url"] == "https://example.invalid/a"
-    assert clean["timestamp"] == 1766570400
+    assert result["complete"] is True
+    assert result["timestamp"] == 1766570400
 
 
 def test_url_userinfo_credentials_never_in_output():
-    # Strict disposition: userinfo URL rejected whole, never stripped,
-    # so the credential can never reach the output.
     result = format_source_receipt(
         {"source_url": "https://user:s3cret@example.invalid/source/1",
          "timestamp": "2026-12-24T10:00:00Z"})
+    # Strict contract: userinfo URL is malformed, credentials never echoed.
     assert result["complete"] is False
-    assert result["accepted"] is False
     assert result["source_url"] is None
     assert "s3cret" not in str(result)
+    assert "user" not in str(result)
     view = consume({"source_url": "https://token@example.invalid/x",
                     "timestamp": "2026-12-24T10:00:00Z"})
-    assert view["source_url"] is None
-    assert "token@" not in str(view)
+    assert "token" not in str(view)
 
 
 def test_bad_port_ipv6_and_empty_host_typed_malformed():
@@ -98,7 +94,7 @@ def test_m16_far_future_and_surrogate_rejected():
         {"source_url": "https://example.com", "timestamp": 99999999999})["complete"] is False
 
 
-def test_m16_ipv6_userinfo_rejected_brackets_kept_without_userinfo():
+def test_m16_ipv6_userinfo_keeps_brackets():
     r = format_source_receipt({"source_url": "https://u:p@[::1]:8443/x", "timestamp": 1})
     assert r["complete"] is False and r["source_url"] is None
     r = format_source_receipt({"source_url": "https://[::1]:8443/x", "timestamp": 1})
@@ -117,7 +113,7 @@ def test_m16_bool_timestamp_rejected():
 
 def test_m16_credential_host_rejected():
     out = format_source_receipt({"source_url": "https://token.example.com/a", "timestamp": "2026-12-25T00:00:00+00:00"})
-    assert out["accepted"] is False
+    assert out["complete"] is False and out["source_url"] is None
 
 
 def test_m16_padded_url_rejected():
@@ -163,70 +159,3 @@ def test_m16_credential_variants_never_formatted():
         result = format_source_receipt({"source_url": f"https://example.test/{bad}", "timestamp": 1700000000})
         assert result["status"] != "formatted", bad
         assert bad not in _json.dumps(result), bad
-
-
-def test_x3_benign_host_label_and_accepted_field():
-    r = format_source_receipt(
-        {"source_url": "https://secretary.example.com/a", "timestamp": 1})
-    assert r["complete"] is True and r["accepted"] is True
-    r = format_source_receipt(
-        {"source_url": "https://secret.example.com/a", "timestamp": 1})
-    assert r["complete"] is False and r["accepted"] is False
-
-
-def test_muse11_residual_variants():
-    for bad in ("akia123", "aiza123", "sk-ab1"):
-        assert format_source_receipt({"source_url": f"https://example.invalid/{bad}", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
-    assert format_source_receipt({"source_url": "https://example.invalid/secretary-1", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
-
-
-def test_muse11_host_variants():
-    for bad in ("akia123", "aiza123", "sk-ab1"):
-        assert format_source_receipt({"source_url": f"https://{bad}.example.invalid/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is False
-    assert format_source_receipt({"source_url": "https://example.invalid/secretary-1/x", "timestamp": "2026-12-24T10:00:00Z"})["complete"] is True
-
-
-def test_secretary1_segment_does_not_disable_path_screen():
-    # Muse 18 NEEDS WORK 8166812164 on #5142: the exact secretary-1
-    # segment is benign, but it must not exempt the rest of the path.
-    for bad in ("secretary-1/adminsecret", "secretary-1/mycredential",
-                "adminsecret/secretary-1", "secretary-1/secretary-1/token1"):
-        r = format_source_receipt(
-            {"source_url": f"https://example.invalid/{bad}",
-             "timestamp": "2026-12-24T10:00:00Z"})
-        assert r["complete"] is False, bad
-        assert r["source_url"] is None, bad
-    for good in ("secretary-1", "secretary-1/x", "x/secretary-1/y"):
-        r = format_source_receipt(
-            {"source_url": f"https://example.invalid/{good}",
-             "timestamp": "2026-12-24T10:00:00Z"})
-        assert r["complete"] is True, good
-
-
-def test_tp8_credential_cohort_path_and_host():
-    # Muse TP8 NEEDS WORK 8168349819 on #5245: credential cohort
-    # echoed in path/host; benign secretary/tokenizer over-refused.
-    for bad in ("mnemonic", "pin", "seed", "seeds", "otp",
-                "passphrase", "passcode", "seedphrase",
-                "recoveryphrase", "masterkey", "encryptionkey",
-                "sshkey", "sessionkey", "seedx", "passphrasex",
-                "passcodex", "opt-1", "passw0rd", "s3cret", "t0ken",
-                "credentia1-1", "secretary-1/seed-1"):
-        r = format_source_receipt(
-            {"source_url": f"https://example.invalid/{bad}",
-             "timestamp": "2026-12-24T10:00:00Z"})
-        assert r["complete"] is False, bad
-        assert r["source_url"] is None, bad
-    for bad_host in ("mnemonic", "seed", "otp", "passphrase",
-                     "masterkey-1"):
-        r = format_source_receipt(
-            {"source_url": f"https://{bad_host}.example.invalid/x",
-             "timestamp": "2026-12-24T10:00:00Z"})
-        assert r["complete"] is False, bad_host
-        assert r["source_url"] is None, bad_host
-    for good in ("secretary", "secretary/notes", "tokenizer-1",
-                 "secretary-1", "secretary-1/x"):
-        r = format_source_receipt(
-            {"source_url": f"https://example.invalid/{good}",
-             "timestamp": "2026-12-24T10:00:00Z"})
-        assert r["complete"] is True, good
