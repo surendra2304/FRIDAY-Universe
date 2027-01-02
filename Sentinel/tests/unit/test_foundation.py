@@ -122,3 +122,17 @@ async def test_scope_policy_engine_allowlist(tmp_path):
     dec3 = await engine.evaluate_action(action3, task)
     assert dec3.allowed is False
     assert "out of authorized scope" in dec3.reason
+
+
+def test_oracledb_pin_in_requirements():
+    """Dependabot bump regression: requirements pin must stay bumped."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    requirements = [
+        line.strip()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("oracledb==")
+    ]
+
+    assert requirements == ["oracledb==26.2.0"]
