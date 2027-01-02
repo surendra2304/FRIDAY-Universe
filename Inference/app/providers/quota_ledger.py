@@ -59,13 +59,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import unicodedata
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -312,6 +313,13 @@ def pacific_date(ts: float) -> str:
     return datetime.fromtimestamp(ts, tz=PACIFIC).date().isoformat()
 
 
+def _finite_ts(value) -> bool:
+    try:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
 def next_reset_ts(ts: float) -> float:
     """Epoch of the next Pacific midnight strictly after ``ts``."""
     local = datetime.fromtimestamp(ts, tz=PACIFIC)
@@ -348,6 +356,7 @@ class QuotaLedger:
         ledger_dir: Path | None = None,
         daily_limits: dict[str, int] | None = None,
         warn_fraction: float | None = None,
+        now: float | None = None,
     ) -> None:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
         # UTP-034: declared daily caps are configurable per provider so a
@@ -384,7 +393,9 @@ class QuotaLedger:
         self._events_recorded = 0
         self._events_replayed = 0
         self._persist_failures = 0
-        self._load_today()
+        if now is not None and not _finite_ts(now):
+            raise ValueError("now must be a finite number")
+        self._load_today(time.time() if now is None else float(now))
 
     # ------------------------------------------------------------------
     # persistence
@@ -392,13 +403,21 @@ class QuotaLedger:
     def _path_for(self, date_iso: str) -> Path:
         return self._dir / f"quota_ledger-{date_iso}.jsonl"
 
-    def _load_today(self) -> None:
-        """Replay today's JSONL events (post-restart continuity)."""
-        path = self._path_for(pacific_date(time.time()))
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return
+    def _load_today(self, now: float) -> None:
+        """Replay yesterday + today JSONL events (post-restart continuity).
+
+        UTP-156: a restart just after Pacific midnight must preserve
+        rolling-window attempts from before midnight.
+        """
+        lines: list[str] = []
+        today = date.fromisoformat(pacific_date(now))
+        for day in dict.fromkeys((today - timedelta(days=1), today)):
+            try:
+                lines.extend(
+                    self._path_for(day.isoformat())
+                    .read_text(encoding="utf-8").splitlines())
+            except OSError:
+                continue
         for line in lines:
             line = line.strip()
             if not line:
