@@ -663,9 +663,32 @@ class SeenStore:
                 logger.warning("[Watch] Seen-store unreadable; starting fresh: %s", path)
 
     def section(self, watch_id: str) -> dict[str, Any]:
-        return self.data["watches"].setdefault(
-            watch_id, {"seen": {}, "title_fps": {}, "alerts_by_day": {}}
+        section = self.data["watches"].setdefault(
+            watch_id,
+            {
+                "seen": {},
+                "title_fps": {},
+                "alerts_by_day": {},
+                # UTP-026: envelopes persisted with the seen-record and
+                # cursor BEFORE outbox delivery, so an interrupt between
+                # persist and delivery resumes with exactly one delivery.
+                "pending_envelopes": [],
+                # UTP-026: durable intake cursor. last_successful_fetch_at
+                # (fetch freshness) and newest_observation_at (observation
+                # freshness) are tracked separately; an unavailable source
+                # advances last_poll_at only, never last_successful_fetch_at.
+                "cursor": {},
+            },
         )
+        # Corrupt persisted shapes degrade to empty, never iterate junk.
+        if not isinstance(section.get("pending_envelopes"), list):
+            section["pending_envelopes"] = []
+        section["pending_envelopes"] = [
+            e for e in section["pending_envelopes"] if isinstance(e, dict)
+        ]
+        if not isinstance(section.get("cursor"), dict):
+            section["cursor"] = {}
+        return section
 
     def mark(
         self,
@@ -682,6 +705,7 @@ class SeenStore:
             "title": item.title,
             "url": item.url,
             "first_seen": datetime.now(UTC).isoformat(),
+            "published_at": item.published_at.isoformat() if item.published_at else None,
             "fired_at": fired_at.isoformat() if fired_at else None,
         }
         tfp = title_fingerprint(item.title)
@@ -859,6 +883,11 @@ class PollResult:
     feed_errors: int = 0
     # TASK-INT-015: how many of this poll's alerts were instant-class.
     alerted_instant: int = 0
+    # UTP-026: source freshness, explicit so an unavailable source never
+    # reads as fresh zero findings.
+    source_state: str = "ok"
+    last_successful_fetch_at: str | None = None
+    newest_observation_at: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -873,6 +902,9 @@ class PollResult:
             "feed_published": self.feed_published,
             "feed_errors": self.feed_errors,
             "alerted_instant": self.alerted_instant,
+            "source_state": self.source_state,
+            "last_successful_fetch_at": self.last_successful_fetch_at,
+            "newest_observation_at": self.newest_observation_at,
         }
 
 
@@ -1083,6 +1115,34 @@ class WatchService:
         self.feed_publisher = feed_publisher
         self.feed_enabled = feed_enabled
 
+    def _flush_pending_envelopes(self, watch_id: str) -> list[dict[str, Any]]:
+        """Deliver persisted pending envelopes to the outbox exactly once."""
+        section = self.store.section(watch_id)
+        pending = section.get("pending_envelopes") or []
+        if not pending:
+            return []
+        existing = {
+            e.get("dedupe_key")
+            for e in read_outbox_envelopes(self.outbox.path)["envelopes"]
+        }
+        existing_instant = {
+            e.get("dedupe_key")
+            for e in read_outbox_envelopes(self.instant_outbox.path)["envelopes"]
+        }
+        flushed: list[dict[str, Any]] = []
+        for envelope in pending:
+            if envelope.get("dedupe_key") not in existing:
+                self.outbox.append(envelope)
+            if (
+                envelope.get("alert_class") == "instant"
+                and envelope.get("dedupe_key") not in existing_instant
+            ):
+                self.instant_outbox.append(envelope)
+            flushed.append(envelope)
+        section["pending_envelopes"] = []
+        self.store.save()
+        return flushed
+
     async def poll_once(
         self, watch: WatchDefinition, *, now: datetime | None = None
     ) -> PollResult:
@@ -1090,14 +1150,17 @@ class WatchService:
         result = PollResult(watch_id=watch.id)
         section = self.store.section(watch.id)
         first_run = not section["seen"]
+        self._flush_pending_envelopes(watch.id)
 
         items: list[FeedItem] = []
+        fetch_successes = 0
         for source in watch.sources:
             try:
                 status, payload = await self.fetcher.fetch(source.url)
                 if status != 200 or not payload:
                     result.errors.append(f"{source.publisher}: HTTP {status}")
                     continue
+                fetch_successes += 1
                 items.extend(parse_feed(payload, source))
             except Exception as err:  # a dead feed must not kill the watch
                 result.errors.append(f"{source.publisher}: {err!r}")
@@ -1143,6 +1206,7 @@ class WatchService:
         )
         budget_left = watch.max_alerts_per_day - self.store.alerts_today(watch.id, now)
         allowance = max(0, min(watch.max_alerts_per_poll, budget_left))
+        feed_envelopes: list[dict[str, Any]] = []
         for idx, (item, score, reasons) in enumerate(candidates):
             if idx < allowance:
                 # TASK-INT-015: classify against the watch's instant bar.
@@ -1155,13 +1219,12 @@ class WatchService:
                 envelope = build_envelope(
                     watch, item, score, reasons, now, alert_class=alert_class
                 )
-                self.outbox.append(envelope)
                 if alert_class == "instant":
-                    self.instant_outbox.append(envelope)
                     result.alerted_instant += 1
                 self.store.mark(watch.id, item, "alerted", fired_at=now)
+                section["pending_envelopes"].append(envelope)
                 result.alerted.append(envelope)
-                await self._publish_to_feed(watch, envelope, result)
+                feed_envelopes.append(envelope)
             else:
                 self.store.mark(watch.id, item, "suppressed_budget")
                 result.suppressed_budget.append(
@@ -1179,7 +1242,30 @@ class WatchService:
             section["next_due_at"] = (
                 now + timedelta(seconds=watch.poll_interval_seconds)
             ).isoformat()
+        cursor = section["cursor"]
+        cursor["last_poll_at"] = now.isoformat()
+        if fetch_successes:
+            cursor["last_successful_fetch_at"] = now.isoformat()
+            observed = [
+                item.published_at for item in items if item.published_at is not None
+            ]
+            if observed:
+                newest = max(observed).isoformat()
+                if newest > (cursor.get("newest_observation_at") or ""):
+                    cursor["newest_observation_at"] = newest
+            result.source_state = "ok" if not result.errors else "degraded"
+        else:
+            result.source_state = (
+                "stale" if cursor.get("last_successful_fetch_at") else "unavailable"
+            )
+        cursor["last_error"] = "; ".join(result.errors)
+        cursor["source_state"] = result.source_state
+        result.last_successful_fetch_at = cursor.get("last_successful_fetch_at")
+        result.newest_observation_at = cursor.get("newest_observation_at")
         self.store.save()
+        self._flush_pending_envelopes(watch.id)
+        for envelope in feed_envelopes:
+            await self._publish_to_feed(watch, envelope, result)
         logger.info(
             "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d",
             watch.id,
