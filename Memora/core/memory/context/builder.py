@@ -20,7 +20,7 @@ from storage.relational.models import (
 from core.identity.service import IdentityService
 from core.policy.engine import PolicyEngine
 from storage.relational.access_scope import visible_memory_predicate
-from core.memory.search_service import SearchService, SearchResultItem
+from core.memory.search_service import SearchService, SearchResultItem, _passes_retrieval_filters
 from core.memory.context.reranker import ContextReranker
 from core.memory.context.budgeter import ContextBudgeter
 from core.metrics.collector import metrics_collector
@@ -188,6 +188,7 @@ class ContextBuilderService:
         meaningful_q = q_tokens - stopwords
 
         predictive_hits = 0
+        prefetch_now = datetime.now(timezone.utc)
         for exp in exp_candidates:
             if exp.id in existing_result_ids:
                 continue
@@ -197,6 +198,16 @@ class ContextBuilderService:
 
             # If task keywords overlap with experience or high-confidence operational guideline
             if overlap or exp.importance >= 0.95:
+                # Prefetch is an additional retrieval path, not a bypass for
+                # a hybrid-rejected expired, out-of-window or tampered record.
+                # Reuse the temporal/provenance gate before reranking. Policy
+                # remains the same fail-closed filter below, avoiding duplicate
+                # access decisions/audit effects for a single candidate.
+                if not _passes_retrieval_filters(
+                    exp, db, actor=None, trust_level=None, include_expired=False,
+                    purpose=purpose, now_utc=prefetch_now,
+                ):
+                    continue
                 search_results.append(
                     SearchResultItem(
                         record=exp,
