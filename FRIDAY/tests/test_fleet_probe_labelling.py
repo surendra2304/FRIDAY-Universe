@@ -382,3 +382,42 @@ def test_stratex_contract_ok_body_is_online_with_capabilities_ok():
     status = _run(_go())
     assert status.status == "ONLINE"
     assert "capabilities ok" in status.details
+
+
+def test_empty_contract_capabilities_cannot_claim_online():
+    status, note = _classify_health_response(
+        _response(200, {"status": "ok", "capabilities": {}})
+    )
+    assert status == "REACHABLE"
+    assert "capability unknown" in note
+
+
+def test_nonstring_capability_states_fall_back_without_crashing():
+    for state in ([], {}, None, True, 1):
+        status, note = _classify_health_response(
+            _response(200, {"status": "ok", "capabilities": {"engine": {"state": state}}})
+        )
+        assert status == "REACHABLE"
+        assert "capability unknown" in note
+
+
+def test_empty_contract_does_not_hide_explicit_failure():
+    status, note = _classify_health_response(
+        _response(503, {"status": "degraded", "capabilities": {}})
+    )
+    assert status == "DEGRADED"
+    assert "degraded" in note
+
+
+def test_vyralx_empty_or_malformed_capability_report_is_reachable():
+    async def _go(body):
+        async def handler(request):
+            return httpx.Response(200, json=body, request=request)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await _fleet().probe_vyralx(client)
+
+    for capabilities in ({}, {"worker": {"state": []}}, {"worker": {"state": {}}}):
+        status = _run(_go({"status": "ok", "capabilities": capabilities}))
+        assert status.status == "REACHABLE"
+        assert "capability unknown" in status.details
