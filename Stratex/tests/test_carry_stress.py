@@ -3540,3 +3540,49 @@ def test_inside_and_dual_momentum_cannot_see_future_candles():
     assert x["inside"][0]==x["aligned"][0]==1
     d.loc[599:,["close","open","high","low"]]*=5
     assert all(signals(d)[name][0]==x[name][0] for name in x)
+
+
+def test_paired_venue_forecast_omits_embargo_and_constrains_premium():
+    import numpy as np
+    from perpetual_transfer import forecast
+    import pytest
+
+    a=np.zeros((2,100))
+    a[0,:84]=.0001
+    a[1,84:]=1.
+    assert forecast(a,85,1.2,1)==pytest.approx((.0198,-1))
+    assert forecast(a[::-1],85,1,1.2)==pytest.approx((.0198,1))
+    assert forecast(a,85,.8,1)==pytest.approx((.0138,-1))
+    a[0,42:84]=-.00001
+    assert forecast(a,85,1,1) is None
+    with pytest.raises(ValueError):forecast(a,84,1,1)
+
+
+def test_paired_venue_cash_counts_outgoing_settlement_and_stresses_only_debits():
+    from perpetual_transfer import simulate
+    import numpy as np
+    import pytest
+
+    data=np.ones((2,171,5))*10
+    data[:,:,4]=0
+    data[:,1,4]=100
+    data[0,2:170,4]=.003
+    data[1,2:170,4]=.001
+    offered={1:("X",-2.)}
+    a,rows=simulate({"X":data},offered,True,False)
+    assert a["count"]==1 and a["halt"] is None
+    assert rows[0]["end"]==169
+    assert a["net"]==pytest.approx(2*168*(.003-.00125)-2*40*.0015)
+    b,_=simulate({"X":data},offered,False,True)
+    assert b["net"]==pytest.approx(2*168*(.001-.003)-2*40*.001)
+
+
+def test_paired_venue_never_nets_collateral_across_exchanges():
+    import numpy as np
+    from perpetual_transfer import simulate
+
+    data=np.ones((2,171,5))*10
+    data[:,:,4]=0
+    data[:,2,1]=300
+    summary,_=simulate({"X":data},{1:("X",-2.)},True,False)
+    assert summary["halt"]=="margin"
