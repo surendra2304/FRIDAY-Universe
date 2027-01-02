@@ -3507,3 +3507,36 @@ def test_exit_price_wallet_crosscheck_rejects_new_receipts_after_exit():
     orders[0][3]=8
     final["receipts"]+=1
     with pytest.raises(ValueError):check(105000)
+
+
+def test_trigger_cost_repricing_preserves_receipts_and_gross_price_when_cost_changes():
+    from momentum_transfer import pricing
+    from types import SimpleNamespace as Bar
+    import pytest
+
+    b = Bar(open=100, high=120, low=90, close=105, funding=.03)
+    m = Bar(open=100, high=111, low=97, close=105)
+    panel={"X":dict(marks=[m]*357)}
+    def run(n):
+        p=dict(qty=2,entry=100,dist=5,funding=0,sym="X")
+        return pricing(panel,n)(p,1,b,True,1)
+    x,y=run(20),run(80)
+    assert x[2]["gross"]==y[2]["gross"]==20
+    assert x[2]["net"]-y[2]["net"]==pytest.approx(2*110*.006)
+    assert y[2]["net"]==pytest.approx(20-.12-.4-1.76)
+    assert y[0]<x[0] and y[1]<x[1]
+
+
+def test_inside_and_dual_momentum_cannot_see_future_candles():
+    from momentum_transfer import signals
+    import pandas as pd
+    import numpy as np
+
+    c=100+np.sin(np.arange(934)/10)
+    d=pd.DataFrame(dict(close=c,open=c,high=c+1,low=c-1))
+    d.loc[597,["high","low"]]=[c[597]+.5,c[597]-.5]
+    d.loc[598,["high","close"]]=[112,110]
+    x=signals(d)
+    assert x["inside"][0]==x["aligned"][0]==1
+    d.loc[599:,["close","open","high","low"]]*=5
+    assert all(signals(d)[name][0]==x[name][0] for name in x)
