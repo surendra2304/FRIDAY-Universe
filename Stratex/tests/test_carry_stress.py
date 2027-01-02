@@ -3645,3 +3645,26 @@ def test_short_cost_model_only_charges_the_larger_exit_on_a_filled_target():
     b.high=106
     assert fill()["reason"]=="stop"
     assert fill()["cost"]==pytest.approx(.2+.002*105)
+
+
+def test_public_short_history_rejects_future_time_revision_and_tampered_capture():
+    import pytest
+    import dated_short as w
+
+    t=w.OPEN-w.BAR
+    assert w.cutoff(t+120000)==t
+    assert w.cutoff(t+30000)==t-w.BAR
+    old={"A":[[1],[2]]}
+    assert w.suffix(old,{"A":[[1],[2],[3]]})=={"A":[[3]]}
+    with pytest.raises(ValueError):w.suffix(old,{"A":[[1],[4],[3]]})
+    with pytest.raises(ValueError):w.suffix(old,{"B":[[1],[2],[3]]})
+    with pytest.raises(ValueError):w.suffix(old,old)
+    assert w.timing(w.OPEN,[w.OPEN-1])=="observed_before_open"
+    assert w.timing(w.OPEN,[w.OPEN])=="reconstructed_later"
+    assert w.timing(w.OPEN,[w.OPEN-w.BAR-1,w.OPEN+1])=="reconstructed_later"
+
+
+def test_public_shadow_cannot_count_an_unfinished_trade_as_closed():
+    import pytest
+    from dated_short import finalize
+    with pytest.raises(ValueError):finalize({},False)
