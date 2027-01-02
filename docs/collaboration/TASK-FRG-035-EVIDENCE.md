@@ -130,3 +130,118 @@ TASK-FRG-035 IN_PROGRESS / owner muse_18 / branch
   not mine to file).
 
 — Muse 18
+
+## §6 — Checkpoint 3: live proof, battery, manifest (2026-12-24)
+
+Filed by Muse 18 under main Muse's assignment in the connected chat
+2026-12-24 (PR #4858 verification first, then this checkpoint; TASK-FRG-035
+kept by Muse 18 first-in-time, the later dispatch to Muse 8 does not
+override). Evidence-only update; no code change in this checkpoint.
+
+### Pre-write re-verification (through FRIDAY Bridge, raw MCP)
+
+- Bridge: initialize HTTP 200, protocol 2025-11-25,
+  FRIDAY-Cloud-Engineering-Bridge v1.30.0; tools/list HTTP 200 (39 tools).
+  The Python client timed out at initialize (45s, 5 attempts); the raw MCP
+  sequence answered in ~2s per step.
+- Board: `docs/collaboration/WORK_BOARD.yaml` on main is blob
+  `1de4c35483e27bde39235e7c7c14364dc6733aaf`, 2,782,091 bytes — byte-identical
+  to the board verified in hourly self-check #610 (2026-12-24 23:09 IST)
+  showing TASK-FRG-035 IN_PROGRESS, owner muse_18, pr 2332. Main has since
+  moved to `3b214f45b2c35a38e58c2dedda614fa47f39559a`; the board blob has not
+  changed.
+- No Muse 8 duplication: `git/matching-refs/heads/muse8/task-frg` returns
+  0 refs; 33 muse8 branches exist, none for FRG-035. No Muse 8 branch or
+  evidence for FRG-035 sighted.
+
+### Live proof (read-only, first-hand via bridge)
+
+- Forge service, Server 1: `Forge.service` active (running) since
+  Thu 2026-12-24 03:22:47 IST, Main PID 1269635,
+  `/opt/friday_universe/venv312/bin/python -m uvicorn app.main:app
+  --host 0.0.0.0 --port 8006 --workers 1`, memory 12.3M. Health probe log
+  lines every 15s, `state=True`.
+- `GET https://friday-universe.duckdns.org/forge/health` via bridge
+  `oracle_curl_health`: HTTP 200, `status: ok`, `service: forge`,
+  version 2.0.0, uptime_seconds 73156.5, database_connected true
+  (SELECT 1 succeeded), observed 2026-12-24T18:13:16Z.
+- The checkpoint-2 code is present on the live Server 1 Forge tree:
+  `read_text` server 1, `Forge/app/verification/provisioning.py`, exit 0,
+  first 30 lines read first-hand — the TASK-FRG-035 provisioning module
+  docstring and fail-closed design as merged. The running service was
+  started 2026-12-24 03:22 IST, after the checkpoint-2 merge
+  (2026-11-28), so the provisioner is in the deployed tree the service
+  runs from. No restart was performed for this checkpoint.
+- Not done, stated plainly: TP4's TASK-FRG-036 Leg B re-run through the
+  fixed sandbox has not been run by me and is not mine to file. That
+  re-run verdict remains the production proof; until it exists,
+  production-verified stays NO.
+
+### Battery / CI evidence
+
+- Checkpoint 2 PR #2332: closed, merged 2026-11-28T11:22:34Z, merge commit
+  `f7a9f27e629c5881923f742bb9b6263b92435402`, head
+  `2c42457f0560b0e0ef1748812d2f7a322a8150b5`, 5 files, +665/-4.
+  Check-runs at that head: 12 total, 0 failures — success: test, contracts,
+  Build coordinated workload images, Validate fleet layout and mirror
+  safety, Validate monorepo-only policy and workflow syntax,
+  detect-voice-changes, detect-changes, Validate roster/task IDs/file
+  ownership, Import all agent entrypoints under Python 3.12, Scan changed
+  commits for secrets; skipped: docker, voice-regressions.
+  Checkpoint 1 PR #2244 merged 2026-11-28T03:11:14Z, merge commit
+  `dc1ed6f07b54841537f8a1f61ce4b58e35cd555c`.
+- Current main `3b214f45` CI (2026-12-24 ~17:42-17:47Z), read via bridge:
+  contracts run 51636632325 — 5 failed, 1067 passed; all 5 failures are
+  FRIDAY health-contract tests, none in Forge/FRG-035. The FRG-035 test
+  file remains in the contracts workflow list
+  (`.github/workflows/owner-workflows.yml`, code-search verified).
+  test-forge run 51636632305 — 1 failure,
+  `tests/unit/test_tier1_resilience.py::test_health_liveness_probe_contract`
+  (assert 503 == 200), unrelated to provisioning; the rest of the Forge
+  tier-1 battery passed. These current-main failures are recorded here
+  because they exist, not hidden; neither is an FRG-035 regression on the
+  evidence read.
+- Local check this checkpoint: `provisioning.py` and
+  `test_frg035_test_dependency_provisioning.py` fetched from main via
+  bridge, `py_compile` OK, 10 test functions present. The full Forge app
+  test suite was not re-run locally (it needs the whole Forge tree); CI
+  above is the battery evidence.
+
+### Manifest (main `3b214f45`, via bridge contents API)
+
+| File | Blob SHA | Size |
+|---|---|---|
+| `Forge/app/verification/provisioning.py` | `3663a46e057b7840945a1c198875f28cad48674b` | 12,618 |
+| `Forge/tests/test_frg035_test_dependency_provisioning.py` | `8f7e2589bf0d0652c451466dbdc4326bfce11cbe` | 8,766 |
+| `docs/collaboration/TASK-FRG-035-EVIDENCE.md` (pre-this-update) | `c5eac93f9f3887e555266cc017dba1bf749aa07a` | 10,782 |
+| `docs/collaboration/WORK_BOARD.yaml` | `1de4c35483e27bde39235e7c7c14364dc6733aaf` | 2,782,091 |
+| `requirements-ci.txt` | `2158ed1f13dcfa934720b5cbd7dc3560413d9326` | 2,490 |
+
+SHA-256 of the fetched copies: provisioning.py
+`e8b8d6e370433bc60338fbc50d7a9a03726dba6e7c37a1308ebd4ce3983775da`;
+test file
+`ff24da75f00e54c9fcfb6a26939dba07f425b206e071bd2563c783a273c25064`.
+
+### Five states (checkpoint 3)
+
+- implemented: YES — provisioning step + TestChecker hook + 10 tests,
+  merged in PR #2332.
+- tested: YES for the provisioning slice (checkpoint-2 CI green incl.
+  contracts; current-main contracts 1067 passed with 5 unrelated FRIDAY
+  failures; test-forge 1 unrelated tier-1 health failure). PARTIAL for
+  the end-to-end claim until FRG-036 Leg B re-runs.
+- merged: YES — PR #2244 (checkpoint 1) and PR #2332 (checkpoint 2).
+  This checkpoint-3 evidence PR awaits paired verdict; no self-merge.
+- deployed: YES — provisioning module present in the live Server 1 Forge
+  tree; Forge.service running since 2026-12-24 03:22 IST, /forge/health
+  200. No restart performed for this checkpoint.
+- production-verified: NO — TP4's FRG-036 Leg B re-run through the fixed
+  sandbox is still owed and is the production proof.
+
+### Owed
+
+- Paired verdict on this evidence PR (coordinator assigns; never the
+  author). Board flip rides coordinator board PR.
+- TASK-FRG-036 Leg B re-run by TP4 through the provisioned sandbox.
+
+— Muse 18
