@@ -6,13 +6,15 @@ import logging
 import sys
 from pathlib import Path
 
-from google_auth_oauthlib.flow import InstalledAppFlow
+try:
+    from google_auth_oauthlib.flow import InstalledAppFlow
+except ImportError:  # fail closed cleanly without the dependency
+    InstalledAppFlow = None
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-sys.stdout.reconfigure(encoding="utf-8")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("vyralx.oauth")
 
@@ -24,6 +26,10 @@ SCOPES = [
 
 
 def run_auth(secrets_file: str = "data/credentials/client_secrets.json"):
+    if InstalledAppFlow is None:
+        log.error("HELD: google_auth_oauthlib is not installed; "
+                  "authorization not attempted, no token written.")
+        return 2
     secrets_path = Path(secrets_file)
     if not secrets_path.exists():
         log.error("Secrets file not found: %s", secrets_path)
@@ -46,11 +52,10 @@ def run_auth(secrets_file: str = "data/credentials/client_secrets.json"):
         f.write(credentials.to_json())
 
     log.info("SUCCESS! Saved new OAuth tokens to %s!", token_file)
-    log.info("Now launching approved shorts publication...")
-    from scripts.publish_approved_videos import publish_all
-    publish_all()
+    log.info("Authorization complete only. No media uploaded or metadata changed; "
+             "use the normal exact-digest owner-reviewed publishing workflow.")
 
 
 if __name__ == "__main__":
     secrets = sys.argv[1] if len(sys.argv) > 1 else "data/credentials/client_secrets.json"
-    run_auth(secrets)
+    raise SystemExit(run_auth(secrets) or 0)
