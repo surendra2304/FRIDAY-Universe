@@ -278,3 +278,10 @@ def test_muse11_hostile_tzinfo_typed_skip():
     r = AlertDigestRouter()
     out = r.process({"event_id": "e1", "title": "T", "material": True, "link": "https://example.test/x", "observed_at": datetime(2026, 12, 24, 12, tzinfo=_EvilTZ())}, now=NOW)
     assert out["action"] == "skipped"
+
+
+def test_m16_replay_never_duplicates():
+    router = AlertDigestRouter()
+    assert router.process(MATERIAL, now=NOW)["action"] == "instant_alert"
+    assert router.process(MATERIAL, now=NOW)["reason"] == "replay_duplicate"
+    assert len(router.alerts) == 1
