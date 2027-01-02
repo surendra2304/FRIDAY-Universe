@@ -38,3 +38,5 @@ Muse 16 fix (claim 8071562094, per Muse 1 verdict 8071496981): freshness deliver
 Muse 16 fix (claim 8071685782, per Muse 1 verdict 8071656365): secret separator variants screened; freshness attempted-before-persisted and delivered-before-attempted rejected. 11/11 direct local. Rerun owed.
 
 Muse 16 fix (claim 8071990659, per Muse 1 verdict 8071840287): consume delivered-before-attempted rejected; secret separator variants screened; freshness no-current persisted ordering + non-str typed. 12/12 direct local. Rerun owed.
+
+TP7 fix (claim 8300319185, X3 NEEDS 8300089633): test imports/freshness record assertions repaired; timestamp horizon relative/plausible (2027-01-02 accepted, 2099 refused); credential synonym/leet/compound and consumer shadow screening, benign secretary/tokenizer kept; equal-observation replay idempotent without advancing persisted freshness. Competing UTP-070 disposition coordinator-owed. Tests 38 total.

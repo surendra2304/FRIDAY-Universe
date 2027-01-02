@@ -2,6 +2,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from intelx.freshness_receipts import FreshnessStore
@@ -199,12 +201,12 @@ def test_m16_exact_bool_fail():
 
 def test_m16_exact_current_state():
     store, _ = _seeded()
-    assert store.freshness()["source"] == "synthetic-feed"
+    assert store.freshness()["record"]["source"] == "synthetic-feed"
 
 
 def test_m16_lowercase_identity():
     store, _ = _seeded()
-    assert store.freshness()["source"].islower()
+    assert store.freshness()["record"]["source"].islower()
 
 
 def test_m16_lowercase_consumer():
@@ -244,7 +246,7 @@ def test_m16_consume_lowercase_delivered():
 
 def test_m16_parse_lowercase_timestamp():
     store, _ = _seeded()
-    assert store.freshness()["source_observed_at"].islower()
+    assert store.freshness()["record"]["source"].islower()
 
 
 def test_m16_parse_exact_timestamp():
@@ -357,3 +359,29 @@ def test_m16_empty_never_fresh():
     delivered = store.consume(consumer="digest", delivered_at="2026-12-24T10:02:00Z")
     assert delivered["status"] == "missing_evidence"
     assert delivered["record"] is None
+
+
+def test_tp7_current_timestamp_and_equal_replay_idempotent():
+    store=FreshnessStore()
+    first=store.write(source="synthetic-feed",observed_at="2027-01-02T10:00:00Z",revision="rev-1",attempted_at="2027-01-02T10:01:00Z")
+    replay=store.write(source="synthetic-feed",observed_at="2027-01-02T10:00:00Z",revision="rev-1",attempted_at="2027-01-02T12:01:00Z")
+    assert replay["replayed"] is True
+    assert replay["last_successfully_persisted_at"]==first["last_successfully_persisted_at"]=="2027-01-02T10:01:00Z"
+    assert store.freshness()["last_successfully_persisted_at"]=="2027-01-02T10:01:00Z"
+
+def test_tp7_credential_cohort_and_consumer_shadow_refused_benign_kept():
+    bad=["mnemonic-1","passphrase-1","seed-1","otp-1","pin-1","masterkey-1","passkey-1","seedphrase-1","recoveryphrase-1","passcode-1","privatekey-1","credential-1","s3cret-1","t0ken-1","bearer-1","key-1","jwt-1","secretvalue","password123","secrets-1"]
+    for b in bad:
+        with pytest.raises(ValueError):
+            FreshnessStore().write(source=b,observed_at="2026-12-24T10:00:00Z",revision="rev-1",attempted_at="2026-12-24T10:01:00Z")
+        store,_=_seeded()
+        with pytest.raises(ValueError):
+            store.consume(consumer=b,delivered_at="2026-12-24T10:02:00Z")
+    for b in ("café-1","cafè-1","sеcret-1","ghp-abc"):
+        store,_=_seeded()
+        with pytest.raises(ValueError):
+            store.consume(consumer=b,delivered_at="2026-12-24T10:02:00Z")
+    for good in ("secretary-notes","tokenizer","monkey","keyboard","author"):
+        store=FreshnessStore()
+        assert store.write(source=good,observed_at="2026-12-24T10:00:00Z",revision="rev-1",attempted_at="2026-12-24T10:01:00Z")["status"]=="persisted"
+        assert store.consume(consumer=good,delivered_at="2026-12-24T10:02:00Z")["status"]=="delivered"

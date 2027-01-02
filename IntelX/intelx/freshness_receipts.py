@@ -17,15 +17,36 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
+_CREDENTIAL_TOKENS=frozenset("secret token password passwd pwd credential credentials mnemonic passphrase passcode seed seedphrase recoveryphrase privatekey masterkey passkey accesskey authkey signingkey apikey otp pin auth session cookie private recovery signing master keypair refreshtoken key bearer jwt".split())
+_LEET=str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"})
 def _credential_shaped(value: str) -> bool:
     import urllib.parse
-    skeleton = re.sub(r"[^a-z0-9]+", "", urllib.parse.unquote(value).lower())
-    if any(marker in skeleton for marker in ("sklive", "sktest", "ghp", "gho", "ghu", "ghs", "ghr", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj")):
+    if not value.isascii() or unicodedata.normalize("NFKC", value) != value:
         return True
-    if skeleton in ("token", "key", "auth", "pwd"):
+    lowered=urllib.parse.unquote(value).lower()
+    if "sk_live_" in lowered or "sk_test_" in lowered or "eyj" in lowered or ("://" in lowered and "@" in lowered) or re.search(r"[^\s/:@]+:[^\s/@]+@", value):
+        return True
+    skeleton=re.sub(r"[^a-z0-9]+","",lowered)
+    if any(m in skeleton for m in ("sklive","sktest","githubpat","accesstoken","authtoken")):
+        return True
+    tokens=re.findall(r"[a-z0-9@$]+", lowered)
+    if any(t.startswith(("ghp","gho","ghu","ghs","ghr","xoxb","xoxa","xoxp","xoxr","xoxs")) for t in tokens):
+        return True
+    decoded=[t.translate(_LEET) for t in tokens]
+    roots=_CREDENTIAL_TOKENS
+    for raw,d in zip(tokens,decoded):
+        core=d.rstrip("0123456789")
+        if raw.rstrip("0123456789") in roots or d in roots or core in roots or (core.endswith("s") and core[:-1] in roots):
+            return True
+        if any(core==pre+root for pre in ("my","your","the") for root in roots):
+            return True
+        if any(core.startswith(root) and core[len(root):] in ("value","values","key","keys","code","phrase","token","secret","password") for root in roots):
+            return True
+    pairs={"".join(decoded[i:i+2]) for i in range(len(decoded)-1)}
+    if pairs & {"apikey","privatekey","masterkey","accesskey","authkey","signingkey","seedphrase","recoveryphrase","refreshtoken"}:
         return True
     if not any(unicodedata.category(ch).startswith(("L", "N")) for ch in value):
         return True
@@ -51,7 +72,7 @@ class FreshnessStore:
             raise ValueError("timestamp must be ISO")
         if parsed.tzinfo is None:
             raise ValueError("timestamp must be timezone-aware")
-        if parsed > datetime(2027,1,1,tzinfo=timezone.utc) or parsed < datetime(2020,1,1,tzinfo=timezone.utc):
+        if parsed > max(datetime.now(timezone.utc)+timedelta(days=1), datetime(2028,1,1,tzinfo=timezone.utc)) or parsed < datetime(2020,1,1,tzinfo=timezone.utc):
             raise ValueError("timestamp implausibly in future")
         return parsed
 
@@ -69,8 +90,6 @@ class FreshnessStore:
                 v.encode("utf-8")
             except UnicodeEncodeError:
                 raise ValueError("fields must not contain lone surrogates")
-        if any(re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) for v in (source, revision)):
-            raise ValueError("fields invalid")
         if any(_credential_shaped(v) for v in (source, revision)):
             raise ValueError("fields invalid")
         if any(v != v.strip() for v in (source,observed_at,revision,attempted_at)):
@@ -90,6 +109,11 @@ class FreshnessStore:
         if self._current is not None and observed_dt == self._parse_ts(self._current["source_observed_at"]) and (
                 source != self._current["source"] or revision != self._current["authoring_revision"]):
             raise ValueError("equal observation conflict")
+        if fail is False and self._current is not None and observed_dt == self._parse_ts(self._current["source_observed_at"]) and source == self._current["source"] and revision == self._current["authoring_revision"]:
+            return {"status": "persisted", **self._current,
+                    "last_attempted_processing_at": self._last_attempted_at,
+                    "last_successfully_persisted_at": self._last_persisted_at,
+                    "last_delivered_at": self._last_delivered_at, "replayed": True}
         self._last_attempted_at = attempted_at
         if fail is True:
             return {
@@ -124,7 +148,7 @@ class FreshnessStore:
             consumer.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("consumer invalid") from None
-        if re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", consumer), re.I) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
+        if _credential_shaped(consumer) or any(unicodedata.category(ch).startswith("C") for ch in consumer):
             raise ValueError("consumer invalid")
         if consumer != consumer.strip() or consumer != consumer.lower() or delivered_at != delivered_at.strip():
             raise ValueError("consume fields must be exact")
@@ -166,7 +190,7 @@ class FreshnessStore:
             if type(self._current) is not dict or set(self._current) != {"source","source_observed_at","authoring_revision"} or self._last_persisted_at is None:
                 raise ValueError("state invalid")
             for v in (self._current["source"], self._current["authoring_revision"]):
-                if type(v) is not str or v != v.strip() or v != v.lower() or not v or len(v) > 256 or ":" in v or re.search(r"(sk_live_|eyj|secret|token|password|api[ _./\\-]?key|s[ ._/\\-]e[ ._/\\-]c[ ._/\\-]r[ ._/\\-]e[ ._/\\-]t|a[ ._/\\-]p[ ._/\\-]i[ ._/\\-]k[ ._/\\-]e[ ._/\\-]y|pass[ ._/\\-]word|tok[ ._/\\-]en)", unicodedata.normalize("NFKC", v), re.I) or any(unicodedata.category(ch).startswith("C") for ch in v):
+                if type(v) is not str or v != v.strip() or v != v.lower() or not v or len(v) > 256 or ":" in v or _credential_shaped(v) or any(unicodedata.category(ch).startswith("C") for ch in v):
                     raise ValueError("state invalid")
             observed_dt = self._parse_ts(self._current["source_observed_at"])
             persisted_dt = self._parse_ts(self._last_persisted_at)
