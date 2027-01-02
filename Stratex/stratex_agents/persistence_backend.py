@@ -28,6 +28,29 @@ _ORA_CODE = re.compile(r"\b(ORA-\d{5})\b")
 _WALLET_PASSWORD = re.compile(r"(wallet_password=)[^&]*", re.IGNORECASE)
 
 
+
+def _logon_host_slots() -> int:
+    try:
+        return max(1, int(os.getenv("FRIDAY_ORACLE_LOGON_HOST_SLOTS", "2")))
+    except (TypeError, ValueError):
+        return 2
+
+
+def aligned_pool_kwargs(pool_size: int, max_overflow: int) -> dict[str, int]:
+    """Clamp total pool demand to the host Oracle logon-gate capacity."""
+    capacity = max(1, _logon_host_slots())
+    try:
+        size = int(pool_size)
+    except (TypeError, ValueError):
+        size = 1
+    try:
+        overflow = int(max_overflow)
+    except (TypeError, ValueError):
+        overflow = 0
+    size = max(1, min(capacity, size))
+    overflow = max(0, min(capacity - size, overflow))
+    return {"pool_size": size, "max_overflow": overflow}
+
 def detect_dialect(value: str) -> str:
     """Return ``"oracle"`` for an Oracle DSN, otherwise ``"sqlite"`` (a path)."""
     lowered = (value or "").strip().lower()
@@ -166,8 +189,7 @@ class OracleDatabase:
         self._engine = create_engine(
             self.dsn,
             pool_pre_ping=True,
-            pool_size=2,
-            max_overflow=3,
+            **aligned_pool_kwargs(2, 3),
             pool_recycle=1800,
         )
         logger.info(

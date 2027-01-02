@@ -1447,10 +1447,11 @@ def _db_probe_engine(probe_url):
         return cached["engine"]
     from sqlalchemy import create_engine
 
+    from stratex_agents.persistence_backend import aligned_pool_kwargs
+
     engine = create_engine(
         probe_url,
-        pool_size=5,
-        max_overflow=5,
+        **aligned_pool_kwargs(5, 5),
         pool_recycle=300,
         pool_timeout=5,
         pool_pre_ping=True,
