@@ -74,3 +74,63 @@ def test_m16_failed_never_fresh():
         raise TransientWriteError("disk busy")
     result = store.write("item-9", {}, writer=fail, clock=lambda: 9.0)
     assert result["current"] is False and store.count() == 0
+
+
+def test_failed_rewrite_marks_prior_stale_and_clock_before_write():
+    store = LocalWriteStore(max_retries=2)
+    ok = store.write("item-1", {"v": 1}, writer=lambda i, p: None,
+                     clock=lambda: 100.0)
+    assert ok["current"] is True
+    def fail(item_id, payload):
+        raise TransientWriteError("secretvalue hunter2")
+    bad = store.write("ITEM_1", {"v": 2}, writer=fail, clock=lambda: 200.0)
+    assert bad["error_type"] == "persistent_write_failure"
+    assert "hunter2" not in str(bad) and "secretvalue" not in str(bad)
+    got = store.get("item.1")
+    assert got["current"] is False and got["delivered"] is False
+    assert store.count() == 1
+    calls = []
+    invalid = store.write("item-2", {}, writer=lambda i, p: calls.append(i),
+                          clock=lambda: -5.0)
+    assert invalid["error_type"] == "invalid_clock" and calls == []
+    assert store.get("item-2") is None
+
+
+def test_credential_cohort_shadow_bounds_hostile():
+    store = LocalWriteStore()
+    for bad_id in ("token-1", "mysession-1", "admin:hunter2",
+                   "https://user:pass@example.com", "s3cr3t-1",
+                   "secretvalue", "totp-1", "x" * 200, "́"):
+        out = store.write(bad_id, {}, writer=lambda i, p: None,
+                          clock=lambda: 1.0)
+        assert out["status"] == "failed" and out["item_id"] is None, bad_id
+    for bad_payload in ({"api_key": "x"}, {"v": "password123"},
+                        {"v": "admin:hunter2"}, "x" * 5000):
+        out = store.write("ok-1", bad_payload, writer=lambda i, p: None,
+                          clock=lambda: 1.0)
+        assert out["error_type"] == "invalid_payload", bad_payload
+    assert store.count() == 0
+    for benign in ("secretary-notes", "tokenizer", "monkey", "keyboard",
+                   "author-1", "task-1"):
+        out = store.write(benign, {"note": "secretary"}, 
+                          writer=lambda i, p: None, clock=lambda: 1.0)
+        assert out["status"] == "written", benign
+    # shadows canonicalise to one record
+    store.write("Café-1", {"v": 1}, writer=lambda i, p: None,
+                clock=lambda: 2.0)
+    before = store.count()
+    store.write("cafe_1", {"v": 2}, writer=lambda i, p: None,
+                clock=lambda: 3.0)
+    assert store.count() == before
+    assert store.get("CAFE.1")["payload"] == {"v": 2}
+    try:
+        LocalWriteStore(max_retries=10 ** 400); assert False
+    except ValueError:
+        pass
+    class Hostile:
+        def __deepcopy__(self, memo):
+            raise RuntimeError("secretvalue")
+    out = store.write("ok-2", Hostile(), writer=lambda i, p: None,
+                      clock=lambda: 1.0)
+    assert out["error_type"] == "invalid_payload"
+    assert "secretvalue" not in str(out)

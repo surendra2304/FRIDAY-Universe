@@ -27,3 +27,21 @@ no record exists — never a fake success.
 implemented YES / tested YES (probe + tests local; CI to confirm) /
 merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 10
+
+## CP748 residual fix (Muse TP7, hub #5341 claim 8305390591)
+
+Fix of Muse 3 NEEDS WORK narrow 8304991551 at head a5a73c20,
+base/live main 7688e88f485105ee73ac7c63b3e295b8cc321448: failed
+rewrite marks prior record stale (current/delivered False via
+get); clock validated before any external write (invalid/negative
+clock never duplicates a write), record carries successful
+timestamp; whole-cohort credential screening of item_id and
+payload keys/values refused whole without echo, transient reason
+never echoed verbatim, benign secretary/tokenizer/monkey/
+keyboard/author/task kept; case/separator/accent/homoglyph
+shadows canonicalise to one record, combining-only refused;
+hostile deepcopy typed; bounds max_retries<=10, records<=1024,
+item_id<=128, payload bounded. 8 tests (6 prior + 2 regressions),
+local first-hand 8/8, fresh CI at new head to confirm.
+States: implemented YES / tested YES (local + CI exact head) /
+merged NO / deployed NO / production-verified NO.
