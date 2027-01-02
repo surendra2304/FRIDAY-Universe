@@ -60,7 +60,14 @@ from sentinel.config.validator import enforce_startup_configuration
 from sentinel.core.auth.capabilities import CapabilityError, CapabilityIssuer
 from sentinel.core.events.bus import event_bus
 from sentinel.core.gateway.models import RiskLevel as GatewayRiskLevel
-from sentinel.core.health.readiness import FailClosedHealth
+from sentinel.core.health.readiness import (
+    ASSURANCE_NOTE,
+    SECURITY_ASSURANCE_NOT_CLAIMED,
+    FailClosedHealth,
+    dependency_report,
+    finding_counts,
+    finding_evidence_class,
+)
 from sentinel.core.incident.incident_manager import Incident, IncidentManager
 from sentinel.core.incident.quarantine_manager import QuarantineManager
 from sentinel.core.models import (
@@ -443,6 +450,9 @@ async def root_status(request: Request) -> Any:
     return {
         "status": "ok",
         "evidence_class": "process_liveness",
+        "liveness": "alive",
+        "readiness": "not_checked_here",
+        "security_assurance": SECURITY_ASSURANCE_NOT_CLAIMED,
         "service": "SENTINEL",
         "version": "1.0.0",
         "environment": settings.environment.value,
@@ -552,6 +562,9 @@ async def health_check():
         "status": "ok" if (audit_ok and durable) else "degraded",
         "service": "sentinel",
         "evidence_class": "capability_report",
+        "liveness": "alive",
+        "security_assurance": SECURITY_ASSURANCE_NOT_CLAIMED,
+        "assurance_note": ASSURANCE_NOTE,
         "observed_at": datetime.now(UTC).isoformat(),
         "security_engine": "active",
         "version": "1.0.0",
@@ -638,12 +651,28 @@ async def readiness_check() -> dict[str, Any]:
     if is_production and db_backend != "oracle" and ready:
         ready = False
     status_code = 200 if ready else 503
+    reasons = {
+        name: f"required dependency '{name}' is unavailable"
+        for name, ok in checks.items()
+        if not ok
+    }
+    if is_production and db_backend != "oracle":
+        reasons["database_backend"] = (
+            f"production requires the durable oracle backend, got '{db_backend}'"
+        )
     payload = {
         "status": "READY" if ready else "DEGRADED",
         "ready": ready,
         "evidence_class": "local_readiness_checks",
+        # UTP-066: answering proves liveness only; readiness is the
+        # dependency verdict below, and neither is security assurance.
+        "liveness": "alive",
+        "readiness": "ready" if ready else "degraded",
+        "security_assurance": SECURITY_ASSURANCE_NOT_CLAIMED,
+        "assurance_note": ASSURANCE_NOTE,
         "observed_at": datetime.now(UTC).isoformat(),
         "checks": checks,
+        "dependency_reasons": dependency_report(checks, reasons=reasons),
         "modules_active": sum(1 for v in modules.values() if v),
         "event_bus": type(event_bus).__name__ if event_bus is not None else "unavailable",
         "database": "connected" if (checks.get("database_wal") and checks.get("audit_integrity")) else "unavailable",
@@ -663,8 +692,16 @@ async def status_check() -> dict[str, Any]:
     cache_stats = crypto_gatekeeper.cache_stats()
     mesh_client: ResilientMeshClient | None = getattr(app.state, "mesh_client", None)
     breaker_metrics = mesh_client.get_breaker_metrics() if mesh_client else []
+    audit_valid = audit_logger.verify_integrity()
     return {
-        "status": "operational",
+        # UTP-066: telemetry answering is liveness, not readiness or
+        # assurance; a degraded audit chain is not "operational".
+        "status": "operational" if audit_valid else "degraded",
+        "evidence_class": "operational_telemetry",
+        "liveness": "alive",
+        "readiness": "not_checked_here",
+        "security_assurance": SECURITY_ASSURANCE_NOT_CLAIMED,
+        "assurance_note": ASSURANCE_NOTE,
         "service": "sentinel",
         "version": "2.0.0",
         "environment": settings.environment.value,
@@ -677,7 +714,7 @@ async def status_check() -> dict[str, Any]:
             "cryptographic_gatekeeper": "active",
             "verification_cache": cache_stats,
             "mesh_circuit_breakers": breaker_metrics,
-            "audit_engine": "valid" if audit_logger.verify_integrity() else "degraded",
+            "audit_engine": "valid" if audit_valid else "degraded",
         },
     }
 
@@ -1345,7 +1382,14 @@ async def stream_friday_task_events(task_id: str, request: Request) -> EventSour
 @app.get(f"{settings.api_prefix}/friday/posture", response_model=FridaySecurityPostureResponse, tags=["FRIDAY Integration"])
 async def get_friday_security_posture() -> FridaySecurityPostureResponse:
     """Security posture endpoint returning overall score, domain breakdowns, and severity counts."""
-    all_findings = await finding_engine.list_findings_async()
+    recorded_findings = await finding_engine.list_findings_async()
+    # UTP-066: simulated findings stay simulated — excluded from the
+    # posture score, severity counts and most-critical selection, and
+    # reported only in their own count (zero verified contribution).
+    counts = finding_counts(recorded_findings)
+    all_findings = [
+        f for f in recorded_findings if finding_evidence_class(f) != "simulated"
+    ]
 
     crit = sum(1 for f in all_findings if f.severity == SeverityLevel.CRITICAL)
     high = sum(1 for f in all_findings if f.severity == SeverityLevel.HIGH)
@@ -1414,13 +1458,22 @@ async def get_friday_security_posture() -> FridaySecurityPostureResponse:
         trend="stable" if crit == 0 else "degrading",
         posture_basis="recorded_findings" if all_findings else "no_findings_recorded",
         targets_scanned=len(last_scans),
+        verified_finding_count=counts["verified"],
+        simulated_finding_count=counts["simulated"],
+        recorded_unverified_finding_count=counts["recorded_unverified"],
+        security_assurance=SECURITY_ASSURANCE_NOT_CLAIMED,
     )
 
 
 @app.get(f"{settings.api_prefix}/friday/assets", response_model=FridayAssetInventoryResponse, tags=["FRIDAY Integration"])
 async def get_friday_asset_inventory() -> FridayAssetInventoryResponse:
     """Asset inventory endpoint returning all known targets with security status."""
-    all_findings = await finding_engine.list_findings_async()
+    # UTP-066: simulated findings do not make an asset vulnerable.
+    all_findings = [
+        f
+        for f in await finding_engine.list_findings_async()
+        if finding_evidence_class(f) != "simulated"
+    ]
     asset_map: dict[str, dict[str, Any]] = {}
 
     for f in all_findings:
