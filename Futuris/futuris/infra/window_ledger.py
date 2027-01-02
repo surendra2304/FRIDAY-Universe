@@ -54,6 +54,73 @@ _CREDENTIAL_RE = re.compile(
     r"akia[0-9a-z]{16}|bearer\s|(?:api[_-]?key|secret|password|passwd|"
     r"credential|private[_-]?key)\s*[=:])"
 )
+_CRED_ROOTS = {
+    "session", "cookie", "private", "recovery", "signing", "master",
+    "mnemonic", "seedphrase", "passphrase", "passcode", "otp", "pin",
+    "seed", "passkey", "auth", "key", "token", "apikey", "password",
+    "passwd", "secret", "credential", "credentials", "bearer", "jwt",
+    "authcode", "accesscode", "logincode", "masterkey", "vaultkey",
+    "pincode", "otpcode",
+}
+_CRED_SUFFIXES = ("value", "code", "id", "key", "token", "secret", "phrase")
+_CRED_PREFIXES = ("the", "my", "your", "our")
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s",
+                       "7": "t", "@": "a", "$": "s"})
+_HOMOGLYPH = str.maketrans({
+    "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p",
+    "\u0441": "c", "\u0445": "x", "\u0443": "y", "\u0456": "i",
+    "\u0458": "j", "\u04bb": "h", "\u03b1": "a", "\u03bf": "o",
+    "\u03c1": "p", "\u03c4": "t", "\u03bd": "v", "\u03ba": "k",
+})
+
+
+def _screen_fold(text: str) -> str:
+    folded = text
+    for _ in range(3):
+        decoded = re.sub(r"%([0-9a-fA-F]{2})",
+                         lambda m: chr(int(m.group(1), 16)), folded)
+        if decoded == folded:
+            break
+        folded = decoded
+    folded = unicodedata.normalize("NFKC", folded).casefold()
+    folded = folded.translate(_HOMOGLYPH)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    return folded
+
+
+def _token_credential(token: str) -> bool:
+    for form in {token, token.translate(_LEET)}:
+        base = form.rstrip("0123456789")
+        if base in _CRED_ROOTS or base.rstrip("s") in _CRED_ROOTS:
+            return True
+        for root in _CRED_ROOTS:
+            if form.startswith(root) and form[len(root):] in _CRED_SUFFIXES:
+                return True
+            if any(form == pre + root for pre in _CRED_PREFIXES):
+                return True
+            if form.startswith(root) and form[len(root):] in _CRED_ROOTS:
+                return True
+    return False
+
+
+def _credential_shaped(canon: str) -> bool:
+    if _CREDENTIAL_RE.search(canon):
+        return True
+    folded = _screen_fold(canon)
+    if "@" in folded:
+        return True
+    if ":" in folded:
+        head, _, tail = folded.partition(":")
+        if tail and not tail.replace("-", "").isdigit() and (
+                _token_credential(head.strip("-_./ "))
+                or head.strip("-_./ ") in ("admin", "user", "root", "login")):
+            return True
+    tokens = [t for t in re.split(r"[^a-z0-9]+", folded) if t]
+    if any(_token_credential(t) for t in tokens):
+        return True
+    joined = "".join(tokens)
+    return _token_credential(joined)
 
 
 class WindowLedgerUnavailableError(RuntimeError):
@@ -78,10 +145,15 @@ def _canonical_id(window_id: Any) -> str:
         canon.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError("window_id is not valid text") from None
-    if _CREDENTIAL_RE.search(canon):
+    if _credential_shaped(canon):
         # Credential-shaped ids are refused whole and never echoed;
-        # benign labels such as token-1 stay usable.
+        # benign labels such as secretary-1/task-1 stay usable.
         raise ValueError("window_id is credential-shaped")
+    # Shadow separators canonicalise to one record: w/1, w-1, w_1, w.1,
+    # w:1 and "w 1" are the same window, never distinct coverage.
+    canon = re.sub(r"[/\-_.:\s]+", "-", canon).strip("-")
+    if not canon:
+        raise ValueError("window_id must be non-empty and bounded")
     return canon
 
 

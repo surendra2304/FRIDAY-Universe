@@ -143,7 +143,7 @@ def test_window_id_bounds_and_shape(tmp_path):
     for bad in ("\ud800x", "x" * 1_000_000, "sk-12345678abcd", "  ", None, 7):
         with pytest.raises(ValueError):
             led.expect(bad, 0, 60)
-    assert led.expect("token-1", 0, 60)["window_id"] == "token-1"
+    assert led.expect("secretary-1", 0, 60)["window_id"] == "secretary-1"
     assert led.get("\ud800x") is None
 
 
@@ -181,3 +181,32 @@ def test_hostile_subclasses_refused(tmp_path):
     with pytest.raises(ValueError):
         led.complete("w1", output_count=True,
                      run_started_at=1, run_finished_at=2)
+
+
+def test_credential_window_ids_refused_without_echo(tmp_path):
+    led = mod.WindowLedger(tmp_path / "ledger.json")
+    cohort = ("session", "cookie", "private", "recovery", "signing",
+              "master", "mnemonic", "seedphrase", "passphrase", "otp",
+              "pin", "seed", "passkey", "auth", "key", "token", "api-key",
+              "password", "secret-1", "s3ss10n-1", "secrets-1",
+              "secretvalue", "thesecret", "admin:hunter2", "user:pass@host")
+    for bad in cohort:
+        with pytest.raises(ValueError) as exc:
+            led.expect(bad, 0, 60)
+        assert bad not in str(exc.value)
+        assert led.get(bad) is None
+    assert led.coverage()["windows_total"] == 0
+    for i, good in enumerate(("secretary-1", "tokenizer-1", "monkey-1",
+                              "keyboard-1", "author-1", "task-1")):
+        assert led.expect(good, i * 60, i * 60 + 60)["window_id"] == good
+
+
+def test_shadow_separator_window_ids_one_record(tmp_path):
+    led = mod.WindowLedger(tmp_path / "ledger.json")
+    assert led.expect("w/1", 0, 60)["window_id"] == "w-1"
+    for shadow in ("w-1", "w_1", "w.1", "w:1", "w 1"):
+        assert led.expect(shadow, 0, 60)["window_id"] == "w-1"
+        assert led.get(shadow)["window_id"] == "w-1"
+    assert led.coverage()["windows_total"] == 1
+    led.sweep(now=61)
+    assert led.coverage()["missed_window_ids"] == ["w-1"]

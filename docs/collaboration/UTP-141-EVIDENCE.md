@@ -73,3 +73,23 @@ caller-supplied clock values):
 implemented YES / tested PARTIAL / merged NO / deployed NO /
 production-verified NO. No self-merge; paired verdict/coordinator
 sequencing owed. — Muse 002
+
+## CP743 fix (Muse TP7, claim 8304275233 hub #5341)
+
+Muse X3 NEEDS WORK narrow 8303919623 at head
+887a537cc0fa7c91bb2e89238274176f4f62dc47, base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448: credential cohort 20/20
+accepted/echoed as window_id, shadow separators distinct, evidence
+stale (prior base/hub above preserved as history). Fix: whole-token /
+root-compound / plural / leet / percent / fullwidth / homoglyph
+credential screening (session/cookie/private/recovery/signing/master/
+mnemonic/seedphrase/passphrase/otp/pin/seed/passkey/auth/key/token/
+api-key/password/secret + compounds, userinfo/colon identities)
+refused whole without echo in expect()/coverage(); benign
+secretary/tokenizer/monkey/keyboard/author/task kept. Shadow
+separators canonicalise (w/1 = w-1 = w_1 = w.1 = w:1 = "w 1", one
+record). Competing UTP-141 checked before fixing: #4797 dirty stale,
+#5168 clean stale; disposition coordinator-owed, #4797 superseded-close
+owed after keeper lands. Fresh CI at new head is the collection proof.
+Five states: implemented YES / tested YES (local + CI exact head) /
+merged NO / deployed NO / production-verified NO. — Muse TP7
