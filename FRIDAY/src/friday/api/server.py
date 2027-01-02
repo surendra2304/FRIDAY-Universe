@@ -1089,13 +1089,24 @@ async def _require_control_access_ws(websocket: WebSocket) -> None:
     if not _control_secret_is_usable(expected):
         raise HTTPException(status_code=503, detail="Remote control is disabled until a non-example FRIDAY_API_KEY is configured.")
 
+    if _voice_owner_verified(websocket):
+        return
+
+    raise HTTPException(status_code=401, detail="A valid FRIDAY control API key is required.")
+
+
+def _voice_owner_verified(websocket: WebSocket) -> bool:
+    # Loopback access alone does not establish owner identity.
+    expected = _control_secret()
+    if not _control_secret_is_usable(expected):
+        return False
     # Check for API key in headers
     provided = websocket.headers.get("x-friday-api-key", "")
     authorization = websocket.headers.get("authorization", "")
     if not provided and authorization.lower().startswith("bearer "):
         provided = authorization[7:].strip()
     if provided and hmac.compare_digest(provided, expected):
-        return
+        return True
 
     # Check for session token: header, cookie, or query parameter (critical for WebSocket)
     session_token = websocket.headers.get("x-friday-control-token", "")
@@ -1111,9 +1122,10 @@ async def _require_control_access_ws(websocket: WebSocket) -> None:
             session_token = query_params.get("token", "")
 
     if session_token and _control_token_valid(session_token, expected):
-        return
+        return True
 
-    raise HTTPException(status_code=401, detail="A valid FRIDAY control API key is required.")
+    return False
+
 
 
 def _websocket_origin_allowed(websocket: WebSocket) -> bool:
@@ -5432,8 +5444,9 @@ async def voice_endpoint(websocket: WebSocket) -> None:
     await websocket.accept()
     logger.info("WebSocket connected from Holographic UI")
     try:
-        while True:
-            data = await websocket.receive_json()
+        from friday.voice.intelx_reminder import voice_events
+
+        async for data in voice_events(websocket, lambda: _voice_owner_verified(websocket)):
             event_type = data.get("type")
 
             if event_type in ("voice_command", "command"):
