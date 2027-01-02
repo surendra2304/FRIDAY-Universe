@@ -540,16 +540,20 @@ class OutcomeRepository:
         return await self.get_for_forecast(forecast_id)
 
     async def list_resolved_with_forecasts(
-        self, target_prefix: str | None = None, limit: int = 5000
+        self, target_prefix: str | None = None, limit: int = 5000, *, target: str | None = None
     ) -> list[tuple[Forecast, Outcome]]:
-        """Pair resolved outcomes with the forecasts they resolved, oldest first."""
+        """Pair resolved outcomes, optionally for a literal target or legacy prefix."""
+        if target is not None and target_prefix is not None:
+            raise ValueError("choose target or target_prefix, not both")
         stmt = (
             select(OutcomeModel, ForecastModel)
             .join(ForecastModel, OutcomeModel.forecast_id == ForecastModel.forecast_id)
             .order_by(OutcomeModel.resolved_at.asc())
             .limit(limit)
         )
-        if target_prefix:
+        if target is not None:
+            stmt = stmt.where(ForecastModel.target == target)
+        elif target_prefix:
             stmt = stmt.where(ForecastModel.target.like(f"{target_prefix}%"))
         rows = (await self.session.execute(stmt)).all()
         forecast_repo = ForecastRepository(self.session)

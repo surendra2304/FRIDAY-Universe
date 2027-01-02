@@ -1,5 +1,6 @@
 """Evaluation reports, walk-forward backtests, and calibration curve router."""
 
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +12,18 @@ from futuris.core.enums import EvidenceClass
 from futuris.evaluation.calibration import CalibrationAnalyzer, ReliabilityCurve
 from futuris.infra.auth import AllowAnonymousRead
 from futuris.storage.repositories import EvaluationRepository, OutcomeRepository
+
+def _finite_probability(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        try:
+            return math.isfinite(float(v)) and 0 <= v <= 1
+        except OverflowError:
+            return False
+    except OverflowError:
+        return False
+
 
 router = APIRouter(prefix="/v1/evaluation", tags=["Evaluation & Calibration"])
 
@@ -32,7 +45,7 @@ class CalibrationResponse(BaseModel):
 @router.get("/calibration", response_model=CalibrationResponse, summary="Get Calibration Curves")
 async def get_calibration(
     user: AllowAnonymousRead,
-    target: str = Query("service:checkout:capacity_exceedance_24h"),
+    target: str = Query("service:checkout:capacity_exceedance_24h", min_length=1, max_length=255),
     outcome_repo: OutcomeRepository = Depends(get_outcome_repo),
 ) -> CalibrationResponse:
     """Empirical calibration for one target, from persisted (probability, outcome) pairs.
@@ -42,14 +55,20 @@ async def get_calibration(
     illustrative points.
     """
     _ = user
-    pairs = await outcome_repo.list_resolved_with_forecasts(target_prefix=target, limit=5000)
+    if not isinstance(target, str) or target != target.strip() or not target:
+        raise HTTPException(status_code=422, detail="target must be non-blank without padding")
+    pairs = await outcome_repo.list_resolved_with_forecasts(target=target, limit=5000)
     probs: list[float] = []
     actuals: list[bool] = []
     for forecast, outcome in pairs:
-        if forecast.probability is None or outcome.event_occurred is None:
+        probability = forecast.probability
+        if (forecast.target != target or isinstance(probability, bool)
+                or not isinstance(probability, (int, float))
+                or not _finite_probability(probability)
+                or type(outcome.event_occurred) is not bool):
             continue
-        probs.append(forecast.probability)
-        actuals.append(bool(outcome.event_occurred))
+        probs.append(probability)
+        actuals.append(outcome.event_occurred)
 
     if not probs:
         return CalibrationResponse(
