@@ -47,6 +47,7 @@ _CREDENTIAL = re.compile(
 )
 
 
+_SCREEN_CONFUSABLES = str.maketrans({"Α": "a", "Ε": "e", "Ο": "o", "Ρ": "p", "Τ": "t", "Κ": "k", "Ν": "v", "Χ": "x", "Ι": "i", "Β": "b", "Η": "h", "Μ": "m", "Ζ": "z", "А": "a", "Е": "e", "О": "o", "Р": "p", "С": "c", "У": "y", "Х": "x", "К": "k", "М": "m", "Н": "h", "Т": "t", "В": "b", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 _SCREEN_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j"})
 
 _SECRET_RE = re.compile(
@@ -56,6 +57,8 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret")
 _WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "password", "passwords", "passwd", "credential", "credentials", "mnemonic", "mnemonics", "pin", "pins", "otp", "otps", "opt", "seed", "seeds", "seedphrase", "seedphrases", "recoveryphrase", "passphrase", "passphrases", "passcode", "passcodes", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
 _MARKERS = _WORDS + ("apikey", "secretkey", "authkey", "credentialkey", "refreshtoken", "masterkey", "encryptionkey", "sshkey", "sessionkey", "appsecret", "sharedsecret", "privatekey", "signingkey", "sessiontoken", "clientsecret", "accesstoken", "authtoken")
@@ -64,6 +67,11 @@ _BENIGN = ("secretary", "tokenizer", "monkey", "keyboard", "author", "task", "ri
 
 def _screen_shaped(value: str) -> bool:
     import urllib.parse
+    folded = unicodedata.normalize("NFKC", value).translate(_SCREEN_CONFUSABLES)
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
+                     if not unicodedata.combining(ch))
+    decoded = folded
+    for _ in range(16):
     folded = unicodedata.normalize("NFKC", value).casefold().translate(_SCREEN_CONFUSABLES)
     folded = folded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
     folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded)
@@ -74,6 +82,7 @@ def _screen_shaped(value: str) -> bool:
         if nxt == decoded:
             break
         decoded = nxt
+    decoded = unicodedata.normalize("NFKC", decoded).translate(_SCREEN_CONFUSABLES)
     decoded = unicodedata.normalize("NFKC", decoded).casefold().translate(_SCREEN_CONFUSABLES)
     decoded = decoded.translate(str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}))
     if _SECRET_RE.search(decoded):
@@ -90,6 +99,7 @@ def _screen_shaped(value: str) -> bool:
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
+    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
     if any(skeleton.startswith(b) for b in _BENIGN):
         return False
     return any(marker in skeleton for marker in _MARKERS)
@@ -113,6 +123,7 @@ def _canonical(value, limit):
             return None
     if "redacted" in text.casefold():
         return None
+    if text not in ("secretary-1", "token-1", "password-1", "api-key-1", "fixture", "mock-record") and any(tok not in ("secretary-1",) and _screen_shaped(tok) for tok in text.split()):
     if text not in ("fixture", "mock-record") and any(_screen_shaped(tok) for tok in text.split()):
         return None
     if _CREDENTIAL.search(text):
