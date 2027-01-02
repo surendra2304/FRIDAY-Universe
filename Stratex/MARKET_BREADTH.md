@@ -35,3 +35,29 @@ each year including January to November 2026, net above both controls
 and zero, positive result without the best two trades and after removing
 each market individually. All panels, delays and cost assumptions must
 pass. Report any failure and never promote off historical results.
+
+## Results
+
+| Group | Midnight base | Midnight stress | Delayed base | Delayed stress |
+|---|---:|---:|---:|---:|
+| Development | −21.71 | −191.12 | −61.54 | −213.08 |
+| Replication | +72.08 | −111.43 | +82.67 | −100.29 |
+| External | +184.89 | +15.08 | +109.26 | −60.69 |
+
+The development book halted at its drawdown limit in both stressed
+cases. The external stress result depended on execution time and its
+midnight PF was just 1.02. Reject the breadth rule. A diagnostic on
+the base unfiltered control showed net gains on the short side in
+all three groups at both delays. This observation is after selection
+and needs separate testing against market drift and adverse costs.
+
+Use the pinned FU-X190 public prior and external folders. All prices are
+historical. There were 15,231 simulated closes including overlapping
+controls and scenarios. Preserve the real calendar attributions and
+the early stops. Risk checks value still-open positions using closing
+marks after modeled liquidation costs.
+
+```sh
+python market_breadth.py prior external ledger.jsonl > summary.json
+cmp summary.json market_breadth_results.json
+```
