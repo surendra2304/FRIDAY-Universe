@@ -9,6 +9,8 @@ default.
 
 from __future__ import annotations
 
+from dataclasses import replace as _dc_replace
+
 import pytest
 
 from app.inference_runtime.config import RuntimeConfig
@@ -174,7 +176,7 @@ async def test_m16_default_max_tokens_validated_and_model_cleaned():
     for bad in (True, 512.5, float("nan"), float("inf"), "512", None, 10**400):
         transport = _Transport()
         gateway = _gateway(transport)
-        gateway.config.default_max_tokens = bad
+        gateway.config = _dc_replace(gateway.config, default_max_tokens=bad)
         with pytest.raises(ValueError):
             await gateway.complete(_request(max_tokens=None, template_id=None,
                                             template_slots=None))
@@ -223,3 +225,73 @@ async def test_m16_cached_hit_retains_model_identity():
     assert hit.cached is True
     assert hit.model == "serving-model"
     assert len(transport.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_credential_model_identities_refused_without_echo():
+    bad = ["secret-model", "token-1", "api-key-1", "password123",
+           "sk-live-abc", "ghp_abc", "mnemonic-1", "otp-1",
+           "session-1", "cookie-1", "private-key-1", "auth-1",
+           "bearer-1", "s3cr3t-1", "t0ken-1", "secretvalue",
+           "thesecret", "secrets-1", "admin:hunter2",
+           "https://user:pass123@host/x", "%73ecret-1",
+           "ｓecret-1"]
+    for model in bad:
+        transport = _Transport()
+        gateway = _gateway(transport)
+        with pytest.raises(ValueError) as exc:
+            await gateway.complete(_request(model=model))
+        assert model not in str(exc.value)
+        assert transport.calls == []
+
+
+@pytest.mark.asyncio
+async def test_benign_model_near_misses_complete():
+    for model in ("secretary-model", "tokenizer-model", "monkey-model",
+                  "keyboard-model", "author-model", "task-model",
+                  "passport-model"):
+        transport = _Transport()
+        gateway = _gateway(transport)
+        gateway.register(
+            ProviderEndpoint(provider="stub-provider", model=model,
+                             capabilities=frozenset({Capability.CHAT})),
+            transport)
+        result = await gateway.complete(_request(model=model))
+        assert result.model == model
+
+
+def test_empty_payload_exact_key_never_hits():
+    cache = SafeResponseCache(CachePolicy())
+    fp = SafeResponseCache.context_fingerprint({}, None)
+    stored = cache.store(namespace="ns", payload={},
+                         value={"text": "A"},
+                         context_class=ContextClass.PUBLIC,
+                         context_fingerprint=fp)
+    assert stored == "bypass:empty_payload"
+    hit = cache.lookup(namespace="ns", payload={},
+                       context_class=ContextClass.PUBLIC,
+                       context_fingerprint=fp)
+    assert not hit.hit
+
+
+def test_template_identity_typed_and_shadows_miss():
+    cache = SafeResponseCache(CachePolicy())
+    cache.register_template(TemplateSpec(
+        template_id="t", invariant_slots=frozenset({"request_id"})))
+    fp = SafeResponseCache.context_fingerprint({}, None)
+    payload = {"model": "model-a", "max_tokens": 37}
+    cache.store(namespace="ns", payload=payload,
+                value={"text": "A", "provider": "p", "model": "model-a"},
+                context_class=ContextClass.PUBLIC, context_fingerprint=fp,
+                template_id="t",
+                template_slots={"symbol": "X", "request_id": "1"})
+    for changed in ({"model": "Model-A", "max_tokens": 37},
+                    {"model": "model-a", "max_tokens": True},
+                    {"model": "model-a", "max_tokens": 37.0},
+                    {"model": 37, "max_tokens": 37},
+                    {"model": "model-a", "max_tokens": "37"}):
+        hit = cache.lookup(namespace="ns", payload=changed,
+                           context_class=ContextClass.PUBLIC,
+                           context_fingerprint=fp, template_id="t",
+                           template_slots={"symbol": "X", "request_id": "2"})
+        assert not hit.hit, changed

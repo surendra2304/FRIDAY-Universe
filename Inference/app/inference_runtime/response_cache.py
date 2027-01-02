@@ -82,6 +82,7 @@ import math
 import re
 import threading
 import time
+import unicodedata
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from enum import Enum
@@ -337,12 +338,21 @@ class SafeResponseCache:
         # cached answer's identity, never template-invariant. A template
         # hit must not silently serve an output produced for a different
         # model or a different bounded limit.
-        identity = {
-            "model": (payload or {}).get("model"),
-            "max_tokens": (payload or {}).get("max_tokens"),
-        }
-        if not identity["model"] or identity["max_tokens"] is None:
-            return None  # empty-payload template identity never hits
+        # Typed identity: model must be bounded text, max_tokens an
+        # exact positive int (bool/float/str never template-hit).
+        # Shadow disposition: identity is hashed after NFKC + strip
+        # only; case/accent shadows (Serving-Model, café-model vs
+        # cafe-model) remain distinct identities and miss, never hit.
+        raw_model = (payload or {}).get("model")
+        raw_budget = (payload or {}).get("max_tokens")
+        if type(raw_model) is not str or type(raw_budget) is not int \
+                or not 0 < raw_budget <= 1000000:
+            return None  # empty/untyped template identity never hits
+        model = unicodedata.normalize("NFKC", raw_model).strip()
+        if not model or len(model) > 512 or any(
+                unicodedata.category(ch).startswith("C") for ch in model):
+            return None
+        identity = {"model": model, "max_tokens": raw_budget}
         ctx_part = "-" if context_class is ContextClass.PUBLIC else context_fingerprint
         return "|".join(
             (
@@ -374,6 +384,8 @@ class SafeResponseCache:
     ) -> CacheLookup:
         """Exact match first, then (for non-stochastic, non-personalised
         requests) the registered-template match."""
+        if not payload:
+            return self._bypass("empty_payload")
         if context_class is ContextClass.PERSONALISED and not self.policy.allow_personalised_storage:
             return self._bypass("personalised_storage_disabled")
         exact_key = self._exact_key(
@@ -425,6 +437,9 @@ class SafeResponseCache:
     ) -> str:
         """Store a completed response. Returns the exact key, or a bypass
         reason string starting with ``"bypass:"`` when nothing was stored."""
+        if not payload:
+            self._count_bypass("empty_payload")
+            return "bypass:empty_payload"
         if context_class is ContextClass.PERSONALISED and not self.policy.allow_personalised_storage:
             self._count_bypass("personalised_storage_disabled")
             return "bypass:personalised_storage_disabled"

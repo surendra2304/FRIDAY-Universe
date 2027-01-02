@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 import time
 import unicodedata
 from dataclasses import replace
@@ -23,6 +24,78 @@ from .retry import with_retries
 from .router import CapabilityRouter
 from .structured import validate_json
 from .telemetry import TraceRecorder
+
+
+# UTP-076: credential-shaped model/provider identities must never
+# complete, cache, or echo. Whole-token / root-compound screening with
+# leet, percent, fullwidth and homoglyph folding; benign near-misses
+# (secretary, tokenizer, monkey, keyboard, author, task, passport)
+# keep passing because roots must match a whole token or a declared
+# compound form, never an arbitrary substring.
+_CRED_ROOTS = frozenset({
+    "secret", "token", "password", "passwd", "passphrase", "passcode",
+    "credential", "apikey", "mnemonic", "otp", "session", "cookie",
+    "auth", "bearer", "key", "jwt", "privatekey", "accesskey", "masterkey",
+    "vaultkey", "authcode", "pincode", "otpcode",
+})
+_CRED_SUFFIXES = ("value", "code", "id", "key", "token", "secret",
+                  "password", "credential", "auth", "session")
+_CRED_PREFIXES = ("the", "my", "your", "our")
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a",
+                       "5": "s", "7": "t", "@": "a", "$": "s"})
+_CONFUSABLE = str.maketrans({
+    "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p",
+    "\u0441": "c", "\u0445": "x", "\u0443": "y", "\u0456": "i",
+    "\u0458": "j", "\u0455": "s", "\u04bb": "h", "\u03bf": "o",
+    "\u03b1": "a", "\u03b5": "e", "\u03b9": "i", "\u03ba": "k",
+    "\u03bd": "v", "\u03c1": "p", "\u03c4": "t", "\u03c7": "x",
+})
+
+
+def _cred_skeleton(value: str) -> str:
+    text = value
+    for _ in range(3):  # repeated percent-decoding, bounded
+        decoded = re.sub(r"%([0-9a-fA-F]{2})",
+                         lambda m: chr(int(m.group(1), 16)), text)
+        if decoded == text:
+            break
+        text = decoded
+    text = unicodedata.normalize("NFKC", text).casefold()
+    text = text.translate(_CONFUSABLE)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return text
+
+
+def _is_credential_identity(value: str) -> bool:
+    plain = _cred_skeleton(value)
+    skeleton = plain.translate(_LEET)
+    if ":" in skeleton or "://" in skeleton:
+        return True  # colon / userinfo identity, never echoed
+    tokens = [t for t in re.split(r"[^a-z0-9]+", skeleton) if t]
+    tokens += [t for t in re.split(r"[^a-z0-9]+", plain) if t]
+    joined = "".join(tokens)
+    if joined.startswith(("sklive", "sktest", "ghp", "githubpat")):
+        return True
+    if tokens[:2] in (["api", "key"], ["private", "key"],
+                      ["access", "key"], ["sk", "live"], ["sk", "test"]):
+        return True
+    for token in tokens:
+        if token in _CRED_ROOTS or token.rstrip("s") in _CRED_ROOTS \
+                and token.endswith("s"):
+            return True
+        for root in _CRED_ROOTS:
+            if token.startswith(_CRED_PREFIXES) and \
+                    token[len(next(p for p in _CRED_PREFIXES
+                                   if token.startswith(p))):] == root:
+                return True
+            rest = token[len(root):] if token.startswith(root) else ""
+            if rest and (rest in _CRED_SUFFIXES or rest.isdigit()
+                         or rest.rstrip("0123456789") in _CRED_SUFFIXES):
+                return True
+            if token.endswith(root) and token[:-len(root)] in _CRED_ROOTS:
+                return True
+    return False
 
 
 class ProviderTransport(Protocol):
@@ -134,6 +207,8 @@ class HardenedGateway:
             cleaned_model.encode("utf-8")
         except UnicodeEncodeError:
             raise ValueError("model invalid") from None
+        if _is_credential_identity(cleaned_model):
+            raise ValueError("model invalid")
         request = replace(request, model=cleaned_model)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")
@@ -173,13 +248,16 @@ class HardenedGateway:
                     # provenance and records cached status; an entry
                     # without provenance is evicted, never relabelled
                     # with the requested model.
-                    def _clean_identity(value):
+                    def _clean_identity(value, *, screen=True):
                         if type(value) is not str:
                             return None
-                        cleaned = value.strip()
+                        cleaned = unicodedata.normalize(
+                            "NFKC", value).strip()
                         if not cleaned or len(cleaned) > 512 or any(
                                 unicodedata.category(ch).startswith("C")
                                 for ch in cleaned):
+                            return None
+                        if screen and _is_credential_identity(cleaned):
                             return None
                         return cleaned
                     provider = _clean_identity(cached_fields.get("provider"))
@@ -204,7 +282,7 @@ class HardenedGateway:
                             or not math.isfinite(cost) or cost < 0):
                         raise ValueError("cached cost invalid")
                     finish = cached_fields.get("finish_reason")
-                    if finish is not None and _clean_identity(finish) is None:
+                    if finish is not None and _clean_identity(finish, screen=False) is None:
                         raise ValueError("cached finish_reason invalid")
                     cached_fields["provider"] = provider
                     cached_fields["model"] = model
@@ -275,6 +353,10 @@ class HardenedGateway:
                 raise
 
         result = await self.dedupe.run(dedupe_key, execute_and_account)
+        if type(result.provider) is not str or type(result.model) is not str \
+                or _is_credential_identity(result.provider) \
+                or _is_credential_identity(result.model):
+            raise ValueError("provider identity invalid")
 
         if cache_plan:
             self.response_cache.store(
