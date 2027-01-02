@@ -134,3 +134,23 @@ def test_credential_cohort_shadow_bounds_hostile():
                       clock=lambda: 1.0)
     assert out["error_type"] == "invalid_payload"
     assert "secretvalue" not in str(out)
+
+
+def test_joined_credential_forms_refused_benign_kept():
+    store = LocalWriteStore()
+    for bad in ("xotp", "otpabc", "xpin", "pinabc", "xseed",
+                "seedabc", "xmfa", "certificate-1", "login-1",
+                "xcertificate", "mylogin-1"):
+        out = store.write(bad, {}, writer=lambda i, p: None,
+                          clock=lambda: 1.0)
+        assert out["status"] == "failed" and out["item_id"] is None, bad
+        assert bad not in str(out), bad
+        out = store.write("ok-joined", {"v": bad},
+                          writer=lambda i, p: None, clock=lambda: 1.0)
+        assert out["error_type"] == "invalid_payload", bad
+    assert store.count() == 0
+    for benign in ("shipping", "opinion", "pineapple", "seedling",
+                   "mastermind", "passport", "risk-1"):
+        out = store.write(benign, {"note": benign},
+                          writer=lambda i, p: None, clock=lambda: 1.0)
+        assert out["status"] == "written", benign

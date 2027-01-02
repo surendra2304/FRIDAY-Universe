@@ -13,7 +13,7 @@ def check(name, ok, detail=""):
 
 
 store = LocalWriteStore(max_retries=3)
-times = iter([200.0])
+times = iter([100.0, 200.0])  # pre-write validation, then success
 calls = []
 
 

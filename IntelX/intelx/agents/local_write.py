@@ -40,7 +40,7 @@ MAX_PAYLOAD_DEPTH = 20
 
 
 _CONFUSABLES = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "α": "a", "ε": "e", "ο": "o", "ρ": "p", "τ": "t", "κ": "k", "ν": "v", "χ": "x", "ι": "i", "ѕ": "s", "і": "i", "ј": "j", "ꜱ": "s", "ᴇ": "e", "ᴄ": "c", "ʀ": "r", "ᴛ": "t", "ᴀ": "a", "ᴏ": "o", "ᴋ": "k", "ᴘ": "p", "ʏ": "y", "ᴜ": "u", "ʜ": "h", "ᴠ": "v", "ᴡ": "w"})
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "totp", "mnemonic", "pin", "seed", "session", "sessions", "cookie", "cookies", "jwt", "vault", "vaults", "keystore", "keystores", "mfa", "private", "recovery", "signing", "master", "passkey", "passkeys", "bearer")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "totp", "mnemonic", "pin", "seed", "session", "sessions", "cookie", "cookies", "jwt", "vault", "vaults", "keystore", "keystores", "mfa", "private", "recovery", "signing", "master", "passkey", "passkeys", "bearer", "certificate", "certificates", "login", "logins")
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password", "passwd", "accesstoken", "authtoken", "bearer", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza")
 
 
@@ -83,14 +83,16 @@ def _credential_shaped(value):
     scrubbed = skeleton
     for benign in ("secretary", "tokenizer", "monkey", "donkey", "turkey",
                    "hockey", "keyboard", "author", "mastermind",
-                   "passport", "task", "risk"):
+                   "passport", "task", "risk", "shipping", "opinion",
+                   "pineapple", "seedling", "seedlings"):
         scrubbed = scrubbed.replace(benign, "")
     if any(m in scrubbed for m in (
             "session", "cookie", "private", "recovery", "signing",
             "master", "mnemonic", "seedphrase", "passkey", "jwt",
             "vault", "keystore", "auth", "token", "secret",
             "credential", "totp", "password", "passwd",
-            "passphrase", "passcode", "key")):
+            "passphrase", "passcode", "key", "certificate",
+            "login", "otp", "pin", "seed", "mfa")):
         return True
     return False
 
