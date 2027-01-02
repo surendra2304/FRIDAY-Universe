@@ -49,3 +49,30 @@ def test_python_multipart_floor_matches_between_pyproject_and_requirements():
 
     assert pyproject_multipart == ["python-multipart>=0.0.36"]
     assert requirements == pyproject_multipart
+
+
+def test_utp017_evidence_discloses_partial_search_visibility():
+    """UTP-017 regression: partial live evidence must not be overstated.
+
+    The permission-boundary matrix passed, but hybrid-search visibility
+    of the freshly promoted record failed 3 checks. The evidence doc
+    must keep that disclosure explicit until search visibility is
+    resolved or the coordinator accepts partial evidence.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    evidence = (root / "docs" / "collaboration" / "UTP-017-EVIDENCE.md").read_text(
+        encoding="utf-8"
+    )
+    probe = (root / "docs" / "collaboration" / "UTP-017-PROBE.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "34/37 checks PASS" in evidence
+    assert "3 search-visibility checks FAIL" in evidence
+    assert "search visibility of a freshly promoted" in evidence
+    assert "not proven" in evidence
+    assert "PRIVATE" in evidence and "SHARED" in evidence and "UNIVERSAL" in evidence
+    assert "MEMORY_SCOPE_PROMOTED" in evidence
+    assert "UTP-017" in probe
