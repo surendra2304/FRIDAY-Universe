@@ -78,6 +78,29 @@ def host_slots() -> int:
     return _env_int("FRIDAY_ORACLE_LOGON_HOST_SLOTS", 2)
 
 
+def aligned_pool_kwargs(pool_size: int, max_overflow: int) -> dict[str, int]:
+    """Clamp total pool demand to the host logon-gate capacity.
+
+    A pool larger than the gate can only queue fresh logons behind the
+    per-agent/host slots during listener-refusal storms, multiplying
+    DPY-6000 retries. Total capacity (pool + overflow) therefore never
+    exceeds ``host_slots()``; invalid/non-positive sizes fall back to a
+    single connection with no overflow.
+    """
+    capacity = max(1, host_slots())
+    try:
+        size = int(pool_size)
+    except (TypeError, ValueError):
+        size = 1
+    try:
+        overflow = int(max_overflow)
+    except (TypeError, ValueError):
+        overflow = 0
+    size = max(1, min(capacity, size))
+    overflow = max(0, min(capacity - size, overflow))
+    return {"pool_size": size, "max_overflow": overflow}
+
+
 def gate_dir() -> Path:
     path = Path(os.getenv("FRIDAY_ORACLE_LOGON_GATE_DIR", DEFAULT_GATE_DIR))
     path.mkdir(parents=True, exist_ok=True)

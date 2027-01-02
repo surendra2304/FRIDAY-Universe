@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import (
 
 from futuris import oracle_dialect_compat as _oracle_dialect_compat  # noqa: F401  (TASK-REL-007: installs the Oracle JSON dialect shim before any engine exists; without it every generic JSON() column read raises AttributeError '_json_deserializer' and /v1/friday/forecast 500s)
 from futuris.infra.config import settings
-from futuris.storage.oracle_logon_gate import connect_oracle_async
+from futuris.storage.oracle_logon_gate import aligned_pool_kwargs, connect_oracle_async
 from futuris.infra.logging import get_logger
 
 logger = get_logger("futuris.storage.db")
@@ -192,8 +192,13 @@ engine_kwargs: dict[str, object] = {
     # holds a session across its pipeline run), recycle stale connections and
     # fail fast with a ping when a connection sat idle too long. Pool checkout
     # timeouts are mapped to 503 by the API error layer.
-    "pool_size": _bounded_env_int("FUTURIS_DB_POOL_SIZE", 5, 1, 20),
-    "max_overflow": _bounded_env_int("FUTURIS_DB_MAX_OVERFLOW", 5, 0, 20),
+    # Aligned to the Oracle logon gate: total pool demand never exceeds
+    # host logon capacity, so listener-refusal storms cannot multiply
+    # queued fresh logons beyond the gate.
+    **aligned_pool_kwargs(
+        _bounded_env_int("FUTURIS_DB_POOL_SIZE", 5, 1, 20),
+        _bounded_env_int("FUTURIS_DB_MAX_OVERFLOW", 5, 0, 20),
+    ),
     "pool_timeout": 15,
     "pool_recycle": _bounded_env_int("FUTURIS_DB_POOL_RECYCLE", 300, 30, 3600),
     "pool_pre_ping": True,
