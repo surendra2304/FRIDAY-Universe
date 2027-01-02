@@ -33,13 +33,13 @@ def symbols():
     return names
 
 
-def mismatch(s, rows):
+def mismatch(s, rows, *, start=BEGIN, stop=END):
     if not rows or any(
         x["symbol"] != s or type(x["fundingTime"]) != int or not math.isfinite(float(x["fundingRate"]))
         for x in rows
     ):
         raise ValueError("invalid receipts")
-    ticks = range(BEGIN, END, 2 * BAR)
+    ticks = range(start, stop, 2 * BAR)
     for i in range(max(len(rows), len(ticks))):
         actual = rows[i]["fundingTime"] if i < len(rows) else None
         expected = ticks[i] if i < len(ticks) else None
@@ -48,8 +48,8 @@ def mismatch(s, rows):
     return None
 
 
-def prices(rows):
-    ticks = range(BEGIN, END, BAR)
+def prices(rows, *, start=BEGIN, stop=END):
+    ticks = range(start, stop, BAR)
     if len(rows) != len(ticks) or any(
         len(r) != 12 or r[0] != t or r[6] != t + BAR - 1 for t, r in zip(ticks, rows)
     ):
@@ -66,7 +66,7 @@ def prices(rows):
     return pd.DataFrame(dict(open_time=ticks, open=o, high=h, low=l, close=c))
 
 
-def collect(job):
+def collect(job, *, start=BEGIN, stop=END):
     root, s, k = job
     name = f"{s}-{k}.json.gz"
     dest = root / name
@@ -74,8 +74,8 @@ def collect(job):
         data = []
         # Bound each request to 960 four-hour candles or 720 eight-hour settlements.
         span = BAR * (1440 if k == "rates" else 960)
-        for t in range(BEGIN, END, span):
-            end = min(t + span, END)
+        for t in range(start, stop, span):
+            end = min(t + span, stop)
             params = dict(symbol=s, startTime=t, endTime=end - 1, limit=1000)
             if k != "rates":
                 params["interval"] = "4h"
@@ -96,9 +96,9 @@ def collect(job):
             data.extend(batch)
             time.sleep(0.10)
         if k == "rates":
-            mismatch(s, data)
+            mismatch(s, data, start=start, stop=stop)
         else:
-            prices(data)
+            prices(data, start=start, stop=stop)
         with dest.open("xb") as f:
             f.write(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0))
     raw = gzip.decompress(dest.read_bytes())
