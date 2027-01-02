@@ -33,3 +33,24 @@ under 5%, worst day under 3%, no halt and a larger net than both
 controls in every case. Compare against flat cash as well. The first
 year has a shorter scoring window. Historical results alone do not
 authorize entry.
+
+## Results
+
+None of the 30 panel, execution and cost combinations passed. All ten
+severe-cost cases lost. At midnight under intermediate costs the rule
+avoided 539.21 of losses and missed 641.38 of winners on development.
+The result was −111.68 compared with −9.51 without the rule. On transfer
+the corresponding shadow difference was favorable but the filtered
+account still lost 60.47. The ungated transfer account hit its risk limit,
+so the shadow difference does not measure the change in account equity.
+An independent decimal calculation verified all 4,258 admissions and
+rejections. The five histories produced 4,962 shadow observations and
+23,707 overlapping simulation rows. The gate is rejected.
+
+Run with the public archives described in PREVIOUS_CYCLE.md and
+SHORT_SELECTION.md using the following command.
+
+    python settled_direction.py previous prior external data ledger.gz > report.json
+
+Compare with settled_results.json. Each JSON line inside the gzip file
+contains either the shadow observations and decisions or a scored account.
