@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, List, Optional
 
 import anyio
-import httpx
+from github_adapter import complete_response, result_metadata
 
 WORKSPACE_DIR = Path("/opt/friday_universe")
 SERVER_1_IP = "10.0.0.121"
@@ -133,16 +133,19 @@ def _valid_workflow(name: str) -> bool:
     return re.fullmatch(r"[A-Za-z0-9_.\-]+", name or "") is not None
 
 
-def register_extra_tools(mcp, github_token: str) -> None:
-    """Register the extra tools on the FastMCP instance created in server.py."""
+def register_extra_tools(mcp, github_adapter) -> None:
+    """Register tools using the exact same persistent GitHub adapter as server.py."""
 
-    def gh_headers():
-        return {
-            "Authorization": "Bearer " + github_token,
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "friday-bridge",
-        }
+    def _outcome_text(outcome):
+        response = complete_response(outcome)
+        if response is None:
+            return "HTTP " + str(409 if outcome.source == "journal" else outcome.status) + "\n" + json.dumps(result_metadata(outcome))
+        try:
+            rendered=json.dumps(github_adapter.sanitize_value(response.raw_json()),ensure_ascii=False)
+        except (ValueError,TypeError):
+            clean=github_adapter.sanitize_text(response.text)
+            rendered=("[redacted; not exact response]\n"+clean) if clean!=response.text else clean
+        return _clip("HTTP " + str(outcome.status) + "\n" + rendered)
 
     # ------------------------------------------------------------------
     # Shell and file access on the Oracle servers
@@ -187,31 +190,14 @@ def register_extra_tools(mcp, github_token: str) -> None:
     # ------------------------------------------------------------------
 
     def _github_api_impl(method: str, path: str, body_json: str = "") -> str:
-        """Call the GitHub REST API on any repo the bridge token can reach. `path` starts with
-        '/', for example '/repos/surendra2304/FRIDAY/actions/runs'. `body_json` is an optional
-        JSON string for POST/PUT/PATCH. Returns the HTTP status and body."""
-        method = method.upper().strip()
-        if method not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
-            return "method must be GET, POST, PUT, PATCH or DELETE"
-        if not path.startswith("/"):
-            path = "/" + path
+        """Use the shared gate; no redirect or arbitrary mutation fallback."""
         payload = None
         if body_json.strip():
             try:
                 payload = json.loads(body_json)
-            except Exception as exc:
-                return "body_json is not valid JSON: " + str(exc)
-        try:
-            with httpx.Client(timeout=45, follow_redirects=True) as client:
-                resp = client.request(
-                    method,
-                    "https://api.github.com" + path,
-                    headers=gh_headers(),
-                    json=payload,
-                )
-        except Exception as exc:
-            return "Request failed: " + str(exc)
-        return _clip(_mask("HTTP " + str(resp.status_code) + "\n" + resp.text))
+            except (ValueError, TypeError):
+                return 'HTTP 400\n{"source":"bridge","reason":"invalid_json_payload"}'
+        return _outcome_text(github_adapter.request(method, path, payload))
 
     @mcp.tool()
     async def github_api(method: str, path: str, body_json: str = "") -> str:
@@ -222,42 +208,34 @@ def register_extra_tools(mcp, github_token: str) -> None:
         return await anyio.to_thread.run_sync(_github_api_impl, method, path, body_json)
 
     def _github_list_runs_impl(repo: str, workflow: str = "", status: str = "", limit: int = 10) -> Any:
-        """List recent GitHub Actions runs (compact) for any repo, e.g. repo='surendra2304/FRIDAY'.
-        `workflow` optionally limits to one workflow file name such as 'oracle-capacity-sniper.yml'.
-        `status` optionally filters (for example completed, in_progress, failure, cancelled)."""
         if not _valid_repo(repo):
             return {"error": "repo must look like owner/name"}
         if workflow and not _valid_workflow(workflow):
             return {"error": "invalid workflow name"}
-        base = "https://api.github.com/repos/" + repo + "/actions"
-        url = base + "/workflows/" + workflow + "/runs" if workflow else base + "/runs"
+        base = "/repos/" + repo + "/actions"
+        path = base + "/workflows/" + workflow + "/runs" if workflow else base + "/runs"
         params = {"per_page": max(1, min(int(limit), 50))}
         if status:
             params["status"] = status
+        outcome = github_adapter.request("GET", path, params=params)
+        response = complete_response(outcome)
+        if response is None:
+            return {"error": outcome.reason, **result_metadata(outcome)}
         try:
-            with httpx.Client(timeout=30) as client:
-                resp = client.get(url, headers=gh_headers(), params=params)
-        except Exception as exc:
-            return {"error": str(exc)}
-        if resp.status_code != 200:
-            return {"error": "HTTP " + str(resp.status_code), "body": _mask(resp.text[:500])}
-        data = resp.json()
-        runs = []
-        for item in data.get("workflow_runs", []):
-            runs.append({
-                "id": item.get("id"),
-                "name": item.get("name"),
-                "run_number": item.get("run_number"),
-                "event": item.get("event"),
-                "status": item.get("status"),
-                "conclusion": item.get("conclusion"),
-                "branch": item.get("head_branch"),
-                "sha": (item.get("head_sha") or "")[:7],
-                "title": item.get("display_title"),
-                "created_at": item.get("created_at"),
-                "url": item.get("html_url"),
-            })
-        return {"total_count": data.get("total_count"), "runs": runs}
+            data = response.raw_json()
+            runs = []
+            for item in data.get("workflow_runs", []):
+                runs.append({
+                    "id": item.get("id"), "name": item.get("name"),
+                    "run_number": item.get("run_number"), "event": item.get("event"),
+                    "status": item.get("status"), "conclusion": item.get("conclusion"),
+                    "branch": item.get("head_branch"), "sha": (item.get("head_sha") or "")[:7],
+                    "title": item.get("display_title"), "created_at": item.get("created_at"),
+                    "url": item.get("html_url"),
+                })
+            return github_adapter.sanitize_value({"total_count": data.get("total_count"), "runs": runs})
+        except (ValueError, TypeError, AttributeError):
+            return {"error": "invalid_github_response"}
 
     @mcp.tool()
     async def github_list_runs(repo: str, workflow: str = "", status: str = "", limit: int = 10) -> Any:
@@ -266,40 +244,41 @@ def register_extra_tools(mcp, github_token: str) -> None:
         return await anyio.to_thread.run_sync(_github_list_runs_impl, repo, workflow, status, limit)
 
     def _github_run_logs_impl(repo: str, run_id: int, tail_lines: int = 150, job_filter: str = "") -> str:
-        """Fetch the last `tail_lines` lines of each job log for a GitHub Actions run in any repo.
-        `job_filter` optionally keeps only jobs whose name contains that text."""
         if not _valid_repo(repo):
             return "repo must look like owner/name"
         tail = max(10, min(int(tail_lines), 1000))
-        chunks = []
+        outcome = github_adapter.request("GET", "/repos/" + repo + "/actions/runs/" + str(int(run_id)) + "/jobs", params={"per_page": 50})
+        response = complete_response(outcome)
+        if response is None:
+            return _outcome_text(outcome)
         try:
-            with httpx.Client(timeout=60, follow_redirects=True) as client:
-                jobs_resp = client.get(
-                    "https://api.github.com/repos/" + repo + "/actions/runs/" + str(int(run_id)) + "/jobs",
-                    headers=gh_headers(),
-                    params={"per_page": 50},
-                )
-                if jobs_resp.status_code != 200:
-                    return "HTTP " + str(jobs_resp.status_code) + ": " + _mask(jobs_resp.text[:500])
-                for job in jobs_resp.json().get("jobs", []):
-                    name = job.get("name", "")
-                    if job_filter and job_filter.lower() not in name.lower():
-                        continue
-                    log_resp = client.get(
-                        "https://api.github.com/repos/" + repo + "/actions/jobs/" + str(job.get("id")) + "/logs",
-                        headers=gh_headers(),
-                    )
-                    if log_resp.status_code != 200:
-                        body = "(no log available: HTTP " + str(log_resp.status_code) + ")"
-                    else:
-                        body = "\n".join(log_resp.text.splitlines()[-tail:])
-                    header = "=== job: " + name + " | status: " + str(job.get("status")) + " | conclusion: " + str(job.get("conclusion")) + " ==="
-                    chunks.append(header + "\n" + body)
-        except Exception as exc:
-            return "Request failed: " + str(exc)
+            jobs = response.raw_json().get("jobs", [])
+            if not isinstance(jobs, list):
+                return "Invalid GitHub jobs response."
+        except (ValueError, TypeError, AttributeError):
+            return "Invalid GitHub jobs response."
+        chunks = []
+        for job in jobs[:50]:
+            if not isinstance(job, dict):
+                continue
+            name = str(job.get("name", ""))
+            if job_filter and job_filter.lower() not in name.lower():
+                continue
+            if type(job.get("id")) is not int or job["id"] < 1:
+                continue
+            log_outcome = github_adapter.job_log(repo, job["id"])
+            log_response = complete_response(log_outcome)
+            if log_response is None:
+                chunks.append(_outcome_text(log_outcome))
+                if log_outcome.source != "github" or log_outcome.status in (401, 403, 429) or log_outcome.status >= 500:
+                    break
+                continue
+            body = "\n".join(log_response.text.splitlines()[-tail:])
+            header = "=== job: " + name + " | status: " + str(job.get("status")) + " | conclusion: " + str(job.get("conclusion")) + " ==="
+            chunks.append(header + "\n" + body)
         if not chunks:
             return "No matching jobs."
-        return _clip(_mask("\n\n".join(chunks)))
+        return _clip(github_adapter.sanitize_text("\n\n".join(chunks)))
 
     @mcp.tool()
     async def github_run_logs(repo: str, run_id: int, tail_lines: int = 150, job_filter: str = "") -> str:
@@ -309,25 +288,26 @@ def register_extra_tools(mcp, github_token: str) -> None:
         return await anyio.to_thread.run_sync(_github_run_logs_impl, repo, run_id, tail_lines, job_filter)
 
     def _github_read_file_impl(repo: str, path: str, ref: str = "") -> str:
-        """Read a file (or list a directory) in any GitHub repo the token can reach."""
         if not _valid_repo(repo):
             return "repo must look like owner/name"
-        url = "https://api.github.com/repos/" + repo + "/contents/" + path.lstrip("/")
-        params = {"ref": ref} if ref else None
+        from urllib.parse import quote
+        api_path = "/repos/" + repo + "/contents"
+        if path.lstrip("/"):
+            api_path += "/" + quote(path.lstrip("/"), safe="/-._~")
+        outcome = github_adapter.request("GET", api_path, params={"ref": ref} if ref else None)
+        response = complete_response(outcome)
+        if response is None:
+            return _outcome_text(outcome)
         try:
-            with httpx.Client(timeout=30) as client:
-                resp = client.get(url, headers=gh_headers(), params=params)
-        except Exception as exc:
-            return "Request failed: " + str(exc)
-        if resp.status_code != 200:
-            return "HTTP " + str(resp.status_code) + ": " + _mask(resp.text[:500])
-        data = resp.json()
-        if isinstance(data, list):
-            return "Directory:\n" + "\n".join(str(i.get("type")) + ": " + str(i.get("path")) for i in data)
-        if data.get("encoding") != "base64":
-            return "File has no inline content (too large or unsupported encoding)."
-        text = base64.b64decode(data.get("content", "")).decode("utf-8", errors="replace")
-        return _clip(_mask(text))
+            data = response.raw_json()
+            if isinstance(data, list):
+                return github_adapter.sanitize_text("Directory:\n" + "\n".join(str(i.get("type")) + ": " + str(i.get("path")) for i in data))
+            text,status,sha=github_adapter.source_content(data)
+            if status!="exact_verified":
+                return json.dumps({"source":"bridge","reason":status,"original_git_blob_sha":sha,"content_exact":False})
+            return _clip(text)
+        except (ValueError, TypeError, AttributeError):
+            return "Invalid GitHub file response."
 
     @mcp.tool()
     async def github_read_file(repo: str, path: str, ref: str = "") -> str:
@@ -335,35 +315,13 @@ def register_extra_tools(mcp, github_token: str) -> None:
         Runs in a worker thread so it never blocks other bridge calls."""
         return await anyio.to_thread.run_sync(_github_read_file_impl, repo, path, ref)
 
-    def _github_write_file_impl(repo: str, path: str, content: str, message: str, branch: str = "") -> str:
-        """Create or update one file in any GitHub repo the token can write to. Commits directly to
-        `branch` (the default branch when empty). Prefer editing the monorepo, whose mirror workflow
-        copies agent folders into the standalone repos."""
-        if not _valid_repo(repo):
-            return "repo must look like owner/name"
-        url = "https://api.github.com/repos/" + repo + "/contents/" + path.lstrip("/")
-        body = {
-            "message": message,
-            "content": base64.b64encode(content.encode("utf-8")).decode("ascii"),
-        }
-        if branch:
-            body["branch"] = branch
-        try:
-            with httpx.Client(timeout=45) as client:
-                current = client.get(url, headers=gh_headers(), params={"ref": branch} if branch else None)
-                if current.status_code == 200:
-                    existing = current.json()
-                    if isinstance(existing, dict) and existing.get("sha"):
-                        body["sha"] = existing["sha"]
-                resp = client.put(url, headers=gh_headers(), json=body)
-        except Exception as exc:
-            return "Request failed: " + str(exc)
-        return "HTTP " + str(resp.status_code) + "\n" + _mask(resp.text[:800])
+    def _github_write_file_impl(repo: str, path: str, content: str, message: str, branch: str = "", expected_sha: str = "") -> str:
+        """Guarded existing-file update only: explicit isolated branch and exact preimage."""
+        return _outcome_text(github_adapter.write_file(repo, path, content, message, branch, expected_sha))
 
     @mcp.tool()
-    async def github_write_file(repo: str, path: str, content: str, message: str, branch: str = "") -> str:
-        """Create or update one file in any GitHub repo the token can write to. Commits directly to
-        `branch` (the default branch when empty). Prefer editing the monorepo, whose mirror workflow
-        copies agent folders into the standalone repos. Runs in a worker thread so it
-        never blocks other bridge calls."""
-        return await anyio.to_thread.run_sync(_github_write_file_impl, repo, path, content, message, branch)
+    async def github_write_file(repo: str, path: str, content: str, message: str, branch: str = "", expected_sha: str = "") -> str:
+        """Update an existing file on an explicit isolated branch. The exact SHA from
+        the approved reviewed preimage is required; default branch and creation are
+        not accepted here. Use the approved Git Data API workflow for new content."""
+        return await anyio.to_thread.run_sync(_github_write_file_impl, repo, path, content, message, branch, expected_sha)
