@@ -43,10 +43,12 @@
 # stop-cap MEASURED (MAX_STOP_PCT 0.15, re-measured for v4.5),
 # 6 owner sign-off SUPERSEDED by the owner order 2026-12-13 09:42
 # IST: implement every validated strategy, stop leaving them as
-# code only. decl_0044 keeps running untouched alongside.
+# code only. Since TASK-STR-USDT-001 (2026-12-15) decl_0044 keeps
+# its existing positions in the sleeve's 5 symbols but opens nothing
+# new in them — the symbols are reserved for the sleeve book.
 #
 # Risk (FWD-006 package, same as v4.3): 0.1% per-trade risk on
-# venue equity, 2% aggregate heat cap, 3% daily breaker, 5% MTM
+# venue TRADING equity (USDT-only for Binance demo — TASK-STR-USDT-001), 2% aggregate heat cap, 3% daily breaker, 5% MTM
 # drawdown kill, max entry delay 1 bar, leverage pinned 3x.
 # Close-exit semantics only: exits trigger when a CLOSE crosses
 # the trailing stop; intrabar wicks do NOT exit. Registry

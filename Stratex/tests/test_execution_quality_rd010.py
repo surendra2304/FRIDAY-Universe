@@ -198,6 +198,12 @@ class _GateEngine:
     def get_risk_summary(self):
         return {"total_equity": 10000.0}
 
+    def get_venue_trading_equity(self, venue):
+        # TASK-STR-USDT-001: the daemon sizes on TRADING equity; this
+        # fake has no faucet assets, so trading equity == the
+        # 10000.0 its risk summary reports.
+        return 10000.0
+
     def get_free_margin(self, venue):
         return 100000.0
 
@@ -221,6 +227,9 @@ def _gate_daemon(engine, friction):
     d.min_stop_pct = 0.005
     d.max_stop_pct = 0.030
     d.risk_per_trade = 0.005
+    d.max_heat_pct = 0.02  # FWD-006 package (the heat cap reads this;
+    # without it _execute_signal fails closed before placing an order,
+    # so the accepts-path test could never pass)
     d.max_position_pct = 0.10
     d.adx_threshold = 0.0
     d.fee_rate_roundtrip = 0.0008
@@ -254,7 +263,7 @@ def test_gate_rejects_marginal_trade_at_judged_friction(_no_pause):
     engine = _GateEngine()
     daemon = _gate_daemon(engine, friction=0.0016)
     assert daemon._execute_signal(
-        "binance_futures", "BTCUSDT", dict(_SIGNAL), "4h"
+        "binance_futures", "ADAUSDT", dict(_SIGNAL), "4h"
     ) is False
     assert engine.orders == []
 
@@ -263,7 +272,7 @@ def test_gate_accepts_same_trade_at_legacy_fees_only_rate(_no_pause):
     engine = _GateEngine()
     daemon = _gate_daemon(engine, friction=None)  # getattr fallback path
     assert daemon._execute_signal(
-        "binance_futures", "BTCUSDT", dict(_SIGNAL), "4h"
+        "binance_futures", "ADAUSDT", dict(_SIGNAL), "4h"
     ) is True
     assert len(engine.orders) == 1
 

@@ -114,6 +114,12 @@ class _FakeEngine:
     def get_venue_equity(self, venue):
         return 100000.0
 
+    def get_venue_trading_equity(self, venue):
+        # TASK-STR-USDT-001: the daemon sizes on TRADING
+        # equity; this fake has no faucet assets, so trading
+        # equity == venue equity.
+        return 100000.0
+
     def get_candles(self, venue, symbol, tf, limit):
         return list(self._candles.get(symbol, []))
 
