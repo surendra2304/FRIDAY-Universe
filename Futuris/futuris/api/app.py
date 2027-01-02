@@ -758,50 +758,66 @@ async def health_check() -> JSONResponse:
 @app.head("/ready", include_in_schema=False)
 @app.get("/ready", tags=["Health"])
 async def readiness_check() -> JSONResponse:
-    """Readiness probe: validates active database round-trip connectivity and schema readiness."""
-    from sqlalchemy import text
+    """Bounded, dialect-independent readiness from the live schema round-trip.
 
-    from futuris.storage.db import engine, verify_schema
+    A schema inspection necessarily uses a database connection; a second,
+    unbounded SELECT 1; is neither needed nor portable to Oracle DBAPI.
+    The same single-flight probe as /health prevents readiness polling
+    from multiplying checkouts or cancelling the driver during a timeout.
+    """
+    from futuris.storage.db import engine, verify_schema_bounded
 
+    backend = str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured"
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1;"))
-        storage = await verify_schema()
-        if storage.get("ready"):
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "status": "ready",
-                    "service": "futuris",
-                    "database": "connected",
-                    "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                    "version": __version__,
-                    "observed_at": datetime.now(UTC).isoformat(),
-                },
-            )
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "not_ready",
-                "service": "futuris",
-                "database": "schema_incomplete",
-                "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                "missing": storage.get("missing", []),
-                "observed_at": datetime.now(UTC).isoformat(),
-            },
-        )
+        storage = await verify_schema_bounded()
     except Exception as exc:
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "not_ready",
-                "service": "futuris",
-                "database": "disconnected",
-                "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
-                "error": type(exc).__name__,
-                "observed_at": datetime.now(UTC).isoformat(),
-            },
-        )
+        # No DSN, host name, SQL text or raw exception leaves this route.
+        storage = {"ready": False, "error": type(exc).__name__}
+    if not isinstance(storage, dict):
+        storage = {"ready": False, "error": "InvalidStorageReport"}
+    expected, present = storage.get("expected"), storage.get("present")
+    missing = storage.get("missing")
+    pending, error = storage.get("pending"), storage.get("error")
+    counts_valid = (
+        type(expected) is int and expected > 0
+        and type(present) is int and 0 <= present <= expected
+        and isinstance(missing, list) and len(missing) == expected - present
+        and all(isinstance(name, str) for name in missing)
+    )
+    ready = (
+        storage.get("ready") is True and pending is not True and not error
+        and counts_valid and present == expected and not missing
+    )
+    payload = {
+        "status": "ready" if ready else "not_ready",
+        "service": "futuris",
+        "database_backend": backend,
+        "version": __version__,
+        "observed_at": datetime.now(UTC).isoformat(),
+        "evidence_class": "bounded_live_schema_inspection",
+    }
+    if ready:
+        payload["database"] = "connected"
+    elif pending is True:
+        payload["database"] = "check_pending"
+        payload["storage_status"] = "unknown"
+        payload["pending"] = True
+    elif error:
+        payload["database"] = "disconnected"
+        # verify_schema returns a stable exception type, not a raw message.
+        if isinstance(error, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", error):
+            payload["error"] = error
+        else:
+            payload["error"] = "StorageUnavailable"
+    elif counts_valid and missing and storage.get("ready") is False:
+        payload["database"] = "schema_incomplete"
+        payload["missing"] = missing
+    else:
+        # A malformed or self-contradictory positive report is not proof of
+        # connectivity or schema completeness.
+        payload["database"] = "check_unverified"
+        payload["storage_status"] = "unknown"
+    return JSONResponse(status_code=200 if ready else 503, content=payload)
 
 
 @app.get("/status", tags=["Observability"])
