@@ -449,6 +449,139 @@ async def get_lead_workflow_records(
     }
 
 
+# Call outcomes (UTP-031): one tenant-scoped outcome per completion event.
+# A retry after a disconnect carries the same event_id and must not create a
+# second outcome; a missing tenant identity prevents the write instead of
+# filing it under a shared default tenant; partial input is recorded as
+# incomplete with the missing fields named, never filled with guesses.
+_MISSING_TENANT_IDS = {"", "default", "tenant_default", "system"}
+
+
+def _explicit_tenant_id(auth: dict[str, Any]) -> str:
+    tenant_id = str(auth.get("tenant_id") or "").strip()
+    if tenant_id.casefold() in _MISSING_TENANT_IDS:
+        raise HTTPException(
+            status_code=403,
+            detail="An explicit tenant identity is required to record or read a call outcome.",
+        )
+    return tenant_id
+
+
+def _call_outcome_view(record: AuditRecordModel, lead_id: str) -> dict[str, Any]:
+    changes = record.changes or {}
+    return {
+        "id": record.id,
+        "event_id": changes.get("event_id"),
+        "lead_id": lead_id,
+        "tenant_id": record.tenant_id,
+        "disposition": changes.get("disposition"),
+        "occurred_at": changes.get("occurred_at"),
+        "follow_up_state": changes.get("follow_up_state"),
+        "complete": bool(changes.get("complete")),
+        "missing_fields": list(changes.get("missing_fields") or []),
+        "recorded_at": record.timestamp.isoformat() if record.timestamp else None,
+    }
+
+
+async def _load_call_outcomes(db, lead_id: str, tenant_id: str) -> list[AuditRecordModel]:
+    stmt = (
+        select(AuditRecordModel)
+        .where(
+            AuditRecordModel.tenant_id == tenant_id,
+            AuditRecordModel.target_resource == f"lead:{lead_id}",
+            AuditRecordModel.action == "call_outcome",
+        )
+        .order_by(desc(AuditRecordModel.timestamp))
+    )
+    return (await db.execute(stmt)).scalars().all()
+
+
+@router.post("/leads/{lead_id}/call-outcome")
+async def record_call_outcome(
+    lead_id: str,
+    payload: dict[str, Any] | None = None,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    payload = payload or {}
+    tenant_id = _explicit_tenant_id(auth)
+    lead = await _load_lead(db, lead_id, tenant_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    event_id = str(payload.get("event_id") or payload.get("call_id") or payload.get("idempotency_key") or "").strip()
+    if not event_id:
+        raise HTTPException(status_code=422, detail="event_id is required to record a call outcome exactly once.")
+
+    for existing in await _load_call_outcomes(db, lead_id, tenant_id):
+        if (existing.changes or {}).get("event_id") == event_id:
+            return {
+                "lead_id": lead_id,
+                "duplicate": True,
+                "outcome": _call_outcome_view(existing, lead_id),
+                "trace_id": get_current_trace_id(),
+            }
+
+    disposition = str(payload.get("disposition") or "").strip() or None
+    follow_up_state = str(payload.get("follow_up_state") or payload.get("follow_up") or "").strip() or None
+    occurred_raw = payload.get("occurred_at") or payload.get("call_time") or payload.get("time")
+    occurred_at = None
+    if occurred_raw:
+        try:
+            parsed = datetime.fromisoformat(str(occurred_raw).replace("Z", "+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None or parsed > _utcnow():
+                occurred_at = None
+            else:
+                occurred_at = parsed.isoformat()
+        except ValueError:
+            occurred_at = None
+    values = {"disposition": disposition, "occurred_at": occurred_at, "follow_up_state": follow_up_state}
+    missing_fields = [field for field, value in values.items() if value is None]
+    timestamp = _utcnow()
+    audit = await _record_lead_audit(
+        db,
+        tenant_id,
+        auth.get("sub") or auth.get("email") or "unknown",
+        "call_outcome",
+        lead_id,
+        {
+            "event_id": event_id,
+            **values,
+            "complete": not missing_fields,
+            "missing_fields": missing_fields,
+            "result": "recorded" if not missing_fields else "incomplete",
+            "sent": False,
+            "delivery": "none",
+        },
+        timestamp,
+    )
+    return {
+        "lead_id": lead_id,
+        "duplicate": False,
+        "outcome": _call_outcome_view(audit, lead_id),
+        "trace_id": get_current_trace_id(),
+    }
+
+
+@router.get("/leads/{lead_id}/call-outcomes")
+async def list_call_outcomes(
+    lead_id: str,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    tenant_id = _explicit_tenant_id(auth)
+    lead = await _load_lead(db, lead_id, tenant_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    records = await _load_call_outcomes(db, lead_id, tenant_id)
+    return {
+        "lead_id": lead_id,
+        "count": len(records),
+        "outcomes": [_call_outcome_view(record, lead_id) for record in records],
+        "trace_id": get_current_trace_id(),
+    }
+
+
 # 4. Analytics - Requires VIEWER role
 EVENT_BACKED_METRICS = {"events", "event_count", "page_views", "page_view", "conversions", "signups"}
 
