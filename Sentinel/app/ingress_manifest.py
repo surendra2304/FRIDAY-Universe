@@ -1,0 +1,64 @@
+"""UTP-235: compare declared private ingress with a local manifest.
+
+Offline declarative comparison only: no sockets, no probing, no
+firewall/host/router change, no recommendation applied. Labels stay
+distinct: unexpected public declarations, obsolete entries, and
+missing facts are reported separately; a missing manifest is never
+reported secure, and matching declarations are not an external test.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable, Mapping
+
+
+def compare_ingress(
+    *,
+    authorized_routes: Iterable[str],
+    declared: Iterable[Mapping[str, Any]] | None,
+    retired_routes: Iterable[str] = (),
+    manifest_present: bool = True,
+) -> dict[str, Any]:
+    authorized = set(authorized_routes)
+    retired = set(retired_routes)
+    if not manifest_present or declared is None:
+        return {
+            "status": "missing_evidence",
+            "secure": False,
+            "external_test": False,
+            "unexpected_public": [],
+            "obsolete_entries": [],
+            "missing_facts": ["configuration_manifest"],
+            "matching": [],
+            "changes_applied": 0,
+        }
+    unexpected_public, obsolete, missing_facts, matching = [], [], [], []
+    for entry in declared:
+        route = entry.get("route")
+        exposure = entry.get("exposure")
+        if not route or exposure not in ("private", "public"):
+            missing_facts.append(str(route or "unnamed_route"))
+            continue
+        if route in retired:
+            obsolete.append(route)
+        elif exposure == "public" and route not in authorized:
+            unexpected_public.append(route)
+        elif route in authorized and exposure == "private":
+            matching.append(route)
+        elif route not in authorized:
+            unexpected_public.append(route)
+        else:
+            matching.append(route)
+    missing_facts.extend(sorted(authorized - {e.get("route") for e in declared}))
+    status = "deviations_found" if (unexpected_public or obsolete
+                                     or missing_facts) else "matching"
+    return {
+        "status": status,
+        "secure": False,  # declaration match is not an external test
+        "external_test": False,
+        "unexpected_public": sorted(set(unexpected_public)),
+        "obsolete_entries": sorted(set(obsolete)),
+        "missing_facts": sorted(set(missing_facts)),
+        "matching": sorted(set(matching)),
+        "changes_applied": 0,
+    }
