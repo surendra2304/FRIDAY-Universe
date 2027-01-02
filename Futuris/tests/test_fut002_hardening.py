@@ -398,8 +398,8 @@ async def test_friday_calibration_is_computed_from_real_pairs():
     assert summary["brier_score"] == pytest.approx(0.025)
     # Coverage from the real ranges: 3 of 4 observed values fell inside.
     assert summary["coverage_90_pct"] == pytest.approx(0.75)
-    # Older half ECE 0.10, recent half ECE 0.20 -> calibration is degrading.
-    assert report.trend == "degrading"
+    # Mean forecast probability, not bin midpoint: each half has ECE 0.15.
+    assert report.trend == "stable"
 
 
 @pytest.mark.asyncio
@@ -599,3 +599,125 @@ def test_fan_chart_is_labelled_synthetic_simulation():
     # not measured market data, and the response must say so.
     assert resp.evidence_class == EvidenceClass.SYNTHETIC
     assert resp.evidence_source is not None and "seed" in resp.evidence_source
+
+
+# Analyzer-only calibration contract. No database, provider or forecast call.
+@pytest.mark.parametrize("probabilities,outcomes", [
+    ([2.0], [1]), ([-0.1], [0]), ([float("nan")], [1]),
+    ([float("inf")], [0]), ([True], [1]), (["0.4"], [0]),
+    ([0.4], [2]), ([0.4], ["false"]), ([0.4], [float("nan")]),
+    ([0.4, 0.5], [1]), ([], [1]), ([[0.4]], [1]),
+])
+def test_calibration_analyzer_rejects_invalid_paired_evidence(probabilities, outcomes):
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer()
+    for compute in (analyzer.compute_reliability_curve, analyzer.compute_calibration_curve,
+                    analyzer.compute_expected_calibration_error, analyzer.compute_brier_score):
+        with pytest.raises(ValueError):
+            compute(probabilities, outcomes)
+    metrics = analyzer.update_calibration_metrics(probabilities, outcomes)
+    assert metrics["calibration_status"] == "uncalibrated"
+    assert metrics["n_resolved_outcomes"] == 0
+    assert not {"ece", "brier_score", "is_calibrated", "sample_count"} & metrics.keys()
+
+
+def test_calibration_analyzer_ece_uses_mean_forecast_probability():
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer(num_bins=2)
+    # First bin p=(0.1,0.2), observations=(0,0): error .15.
+    # Second bin p=(0.8,0.9), observations=(1,1): error .15.
+    probs, actual = [0.1, 0.2, 0.8, 0.9], [0, 0, 1, 1]
+    curve = analyzer.compute_reliability_curve(probs, actual)
+    assert curve.bin_counts == [2, 2] and curve.bin_centers == [0.25, 0.75]
+    assert curve.observed_frequencies == [0.0, 1.0]
+    assert curve.expected_calibration_error == pytest.approx(0.15)
+    assert analyzer.compute_brier_score(probs, actual) == pytest.approx(
+        np.mean((np.array(probs) - np.array(actual)) ** 2)
+    )
+    # A perfect boundary forecast should have zero ECE, not the bin midpoint distance.
+    assert analyzer.compute_expected_calibration_error([0.0, 1.0], [0, 1]) == 0.0
+
+
+def test_calibration_analyzer_exact_ece_against_independent_bin_oracle():
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    rng = np.random.default_rng(812)
+    for bins in (1, 2, 7, 10):
+        for number in (1, 7, 21, 100):
+            probs = rng.random(number)
+            actuals = rng.integers(0, 2, number)
+            expected = 0.0
+            for i in range(bins):
+                pairs = [(float(p), int(y)) for p, y in zip(probs, actuals)
+                         if i / bins <= p < (i + 1) / bins or (i == bins - 1 and p == 1.0)]
+                if pairs:
+                    expected += abs(sum(y - p for p, y in pairs)) / number
+            assert CalibrationAnalyzer(num_bins=bins).compute_expected_calibration_error(
+                probs, actuals
+            ) == pytest.approx(expected, abs=1e-12)
+
+
+def test_calibration_analyzer_decision_uses_unrounded_ece():
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer()
+    below = analyzer.update_calibration_metrics([0.14999], [False])
+    above = analyzer.update_calibration_metrics([0.15001], [False])
+    assert below["ece"] == above["ece"] == 0.15
+    assert below["is_calibrated"] is True and above["is_calibrated"] is False
+
+
+def test_calibration_analyzer_empty_pairs_and_unchanged_other_methods():
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer()
+    assert analyzer.update_calibration_metrics([], [])["calibration_status"] == "uncalibrated"
+    assert analyzer.compute_reliability_curve([], []).bin_counts == []
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2) == pytest.approx(0.5)
+    assert analyzer.apply_conformal_interval_scaling(0, 1, 0.5, []) == (0, 1)
+    assert analyzer.apply_conformal_interval_scaling(0, 1, 0.5, [-0.2, 0.2]) == pytest.approx((0.3, 0.7))
+
+
+# Owner-approved analyzer-only review residual: validate actual effective strength.
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), -float("inf"), "20", None, True, False,
+    -1, complex(1, 0), 10**500, [], {},
+])
+def test_calibration_shrinkage_rejects_invalid_constructor_strength(bad):
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        CalibrationAnalyzer(shrinkage_k=bad)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), -float("inf"), "20", True, False,
+    -1, complex(1, 0), 10**500, [], {},
+])
+def test_calibration_shrinkage_rejects_invalid_effective_strength(bad):
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer()
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, k=bad)
+    analyzer.shrinkage_k = bad
+    with pytest.raises(ValueError, match="finite nonnegative real"):
+        analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2)
+
+
+def test_calibration_shrinkage_valid_numeric_controls():
+    import numpy as np
+    from futuris.evaluation.calibration import CalibrationAnalyzer
+
+    analyzer = CalibrationAnalyzer(shrinkage_k=np.float64(20))
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2) == pytest.approx(0.5)
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, np.int64(20)) == pytest.approx(0.5)
+    assert analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, 0) == pytest.approx(0.8)
+    assert CalibrationAnalyzer(shrinkage_k=0).apply_hierarchical_shrinkage(0, 0.8, 0.2) == pytest.approx(0.2)
+    for invalid in (np.bool_(True), np.float64("nan"), np.float64("inf")):
+        with pytest.raises(ValueError, match="finite nonnegative real"):
+            CalibrationAnalyzer(shrinkage_k=invalid)
+        with pytest.raises(ValueError, match="finite nonnegative real"):
+            analyzer.apply_hierarchical_shrinkage(20, 0.8, 0.2, invalid)

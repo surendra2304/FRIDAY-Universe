@@ -1,6 +1,7 @@
 """Calibration analysis: binned reliability, hierarchical shrinkage, and conformal intervals."""
 
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -24,8 +25,48 @@ class CalibrationAnalyzer:
     """Evaluates probability calibration and applies small-sample hierarchical shrinkage."""
 
     def __init__(self, shrinkage_k: float = 20.0, num_bins: int = 10) -> None:
-        self.shrinkage_k = shrinkage_k
+        if type(num_bins) is not int or num_bins < 1:
+            raise ValueError("num_bins must be a positive integer")
+        self.shrinkage_k = self._validated_shrinkage_k(shrinkage_k)
         self.num_bins = num_bins
+
+    @staticmethod
+    def _validated_shrinkage_k(value: Real) -> float:
+        """Only finite nonnegative real strengths can weight forecast evidence."""
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+            raise ValueError("shrinkage strength must be a finite nonnegative real")
+        try:
+            strength = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("shrinkage strength must be a finite nonnegative real") from None
+        if not np.isfinite(strength) or strength < 0:
+            raise ValueError("shrinkage strength must be a finite nonnegative real")
+        return strength
+
+    @staticmethod
+    def _validated_pairs(predicted_probs, actual_outcomes) -> tuple[np.ndarray, np.ndarray]:
+        """Validate the original paired data before any coercion or binning."""
+        try:
+            probs = list(predicted_probs)
+            outcomes = list(actual_outcomes)
+        except TypeError:
+            raise ValueError("calibration inputs must be paired sequences") from None
+        if len(probs) != len(outcomes):
+            raise ValueError("calibration prediction/outcome lengths differ")
+        try:
+            for probability in probs:
+                if (isinstance(probability, (bool, np.bool_))
+                        or not isinstance(probability, Real)
+                        or not np.isfinite(float(probability))
+                        or not 0 <= probability <= 1):
+                    raise ValueError("calibration probability must be finite in [0, 1]")
+            for outcome in outcomes:
+                if (not isinstance(outcome, (Real, np.bool_))
+                        or outcome not in (0, 1)):
+                    raise ValueError("calibration outcome must be binary")
+        except (TypeError, OverflowError):
+            raise ValueError("calibration inputs must contain finite numeric pairs") from None
+        return np.asarray(probs, dtype=float), np.asarray(outcomes, dtype=float)
 
     def compute_reliability_curve(
         self,
@@ -33,8 +74,7 @@ class CalibrationAnalyzer:
         actual_outcomes: list[bool],
     ) -> ReliabilityCurve:
         """Compute binned empirical reliability curve."""
-        y_prob = np.asarray(predicted_probs, dtype=float)
-        y_true = np.asarray(actual_outcomes, dtype=float)
+        y_prob, y_true = self._validated_pairs(predicted_probs, actual_outcomes)
 
         if len(y_prob) == 0:
             return ReliabilityCurve([], [], [])
@@ -43,6 +83,7 @@ class CalibrationAnalyzer:
         centers: list[float] = []
         observed_freqs: list[float] = []
         counts: list[int] = []
+        weighted_errors: list[float] = []
 
         for i in range(self.num_bins):
             bin_lower, bin_upper = bins[i], bins[i + 1]
@@ -58,21 +99,19 @@ class CalibrationAnalyzer:
             centers.append(center)
             observed_freqs.append(round(obs_freq, 4))
             counts.append(count)
+            if count > 0:
+                # ECE compares the empirical outcome frequency with the
+                # mean forecast probability within this bin, not its midpoint.
+                weighted_errors.append(count * abs(obs_freq - float(np.mean(y_prob[mask]))))
 
         total_samples = sum(counts)
-        if total_samples > 0:
-            ece = sum(
-                (c / total_samples) * abs(f - center)
-                for c, f, center in zip(counts, observed_freqs, centers, strict=False)
-            )
-        else:
-            ece = 0.0
+        ece = sum(weighted_errors) / total_samples if total_samples else 0.0
 
         return ReliabilityCurve(
             bin_centers=centers,
             observed_frequencies=observed_freqs,
             bin_counts=counts,
-            calibration_error=round(float(ece), 4),
+            calibration_error=float(ece),
         )
 
     def compute_calibration_curve(
@@ -80,7 +119,7 @@ class CalibrationAnalyzer:
         predicted_probs: list[float],
         actual_outcomes: list[bool] | list[int],
     ) -> list[tuple[float, float, int]]:
-        curve = self.compute_reliability_curve(predicted_probs, [bool(a) for a in actual_outcomes])
+        curve = self.compute_reliability_curve(predicted_probs, actual_outcomes)
         return list(
             zip(curve.bin_centers, curve.observed_frequencies, curve.bin_counts, strict=False)
         )
@@ -90,8 +129,7 @@ class CalibrationAnalyzer:
         predicted_probs: list[float],
         actual_outcomes: list[bool] | list[int],
     ) -> float:
-        y_prob = np.asarray(predicted_probs, dtype=float)
-        y_true = np.asarray(actual_outcomes, dtype=float)
+        y_prob, y_true = self._validated_pairs(predicted_probs, actual_outcomes)
         if len(y_prob) == 0:
             return 0.0
         return float(np.mean((y_prob - y_true) ** 2))
@@ -101,7 +139,7 @@ class CalibrationAnalyzer:
         predicted_probs: list[float],
         actual_outcomes: list[bool] | list[int],
     ) -> float:
-        curve = self.compute_reliability_curve(predicted_probs, [bool(a) for a in actual_outcomes])
+        curve = self.compute_reliability_curve(predicted_probs, actual_outcomes)
         return curve.expected_calibration_error
 
     def update_calibration_metrics(
@@ -110,27 +148,32 @@ class CalibrationAnalyzer:
         actual_outcomes: list[bool] | list[int],
     ) -> dict[str, Any]:
         """Compute full suite of calibration metrics from paired predictions and outcomes."""
-        bool_outcomes = [bool(a) for a in actual_outcomes]
-        if not predicted_probs or not actual_outcomes:
-            # No paired samples: there is nothing measured to report. Returning
-            # zeros with is_calibrated=True would claim a calibration result
-            # that was never computed.
+        try:
+            probs, outcomes = self._validated_pairs(predicted_probs, actual_outcomes)
+        except ValueError:
+            return {
+                "n_resolved_outcomes": 0,
+                "calibration_status": "uncalibrated",
+                "detail": "invalid paired predictions or binary outcomes",
+            }
+        if len(probs) == 0:
+            # No paired samples: there is nothing measured to report.
             return {
                 "n_resolved_outcomes": 0,
                 "calibration_status": "uncalibrated",
                 "detail": "no paired predictions and outcomes were supplied",
             }
-        ece = self.compute_expected_calibration_error(predicted_probs, bool_outcomes)
-        brier = self.compute_brier_score(predicted_probs, bool_outcomes)
-        curve = self.compute_reliability_curve(predicted_probs, bool_outcomes)
+        curve = self.compute_reliability_curve(probs, outcomes)
+        ece = curve.expected_calibration_error
+        brier = self.compute_brier_score(probs, outcomes)
         return {
             "ece": round(ece, 4),
             "ece_score": round(ece, 4),
             "brier_score": round(brier, 4),
             "is_calibrated": ece < 0.15,
-            "n_resolved_outcomes": len(predicted_probs),
+            "n_resolved_outcomes": len(probs),
             "calibration_status": "measured",
-            "sample_count": len(predicted_probs),
+            "sample_count": len(probs),
             "reliability_curve": {
                 "bin_centers": curve.bin_centers,
                 "observed_frequencies": curve.observed_frequencies,
@@ -149,7 +192,7 @@ class CalibrationAnalyzer:
 
         Formula: target_estimate = (n_target * target_rate + k * pooled_rate) / (n_target + k)
         """
-        shrink_k = k if k is not None else self.shrinkage_k
+        shrink_k = self._validated_shrinkage_k(k if k is not None else self.shrinkage_k)
         if n_target + shrink_k == 0:
             return pooled_observed_rate
 
