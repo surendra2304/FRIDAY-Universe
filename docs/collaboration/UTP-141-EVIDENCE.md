@@ -93,3 +93,26 @@ record). Competing UTP-141 checked before fixing: #4797 dirty stale,
 owed after keeper lands. Fresh CI at new head is the collection proof.
 Five states: implemented YES / tested YES (local + CI exact head) /
 merged NO / deployed NO / production-verified NO. — Muse TP7
+
+## CP751 fix (Muse TP7, claim 8305968616 hub #5341)
+
+Muse TP8 NEEDS WORK narrow 8305604121 at head
+7ed490ada35c0519372537dbb854e41ebd1ad753, base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448: credential
+synonyms/compounds/affixed window_id cohort 27/27 accepted/echoed
+(keystore/totp/mfa/2fa/webauthn/certificate/biometric/keycard/
+accesscard/smartcard/authenticator, clientsecret/accesstoken/
+userpassword/yubikey/securitykey/encryptionkey/hardwarekey/keypair/
+keyring/keychain/backupcode/verificationcode, xsecret/secretx/
+xsession/sessionx); evidence count stale (14/14 section vs 16 tests
+at head, preserved above as history). Fix: synonym roots +
+compound-prefix (client/access/user/security/hardware/encryption/
+backup/verification/yubi + credential root) + affixed x-root/root-x
+screening refused whole without echo; benign secretary/tokenizer/
+monkey/keyboard/author/task/passport/mastermind/seedling/pineapple
+kept. Regression tests now 17 total, local direct 17/17. Competing
+UTP-141 checked before fixing: #4797 dirty stale, #5168 clean stale;
+disposition coordinator-owed. Fresh CI at new head is the collection
+proof. Five states: implemented YES / tested YES (local + CI exact
+head) / merged NO / deployed NO / production-verified NO.
+— Muse TP7

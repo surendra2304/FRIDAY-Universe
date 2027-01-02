@@ -210,3 +210,25 @@ def test_shadow_separator_window_ids_one_record(tmp_path):
     assert led.coverage()["windows_total"] == 1
     led.sweep(now=61)
     assert led.coverage()["missed_window_ids"] == ["w-1"]
+
+
+def test_credential_synonym_compound_affixed_ids_refused(tmp_path):
+    led = mod.WindowLedger(tmp_path / "ledger.json")
+    cohort = ("keystore", "totp", "mfa", "2fa", "webauthn", "certificate",
+              "biometric", "keycard", "accesscard", "smartcard",
+              "authenticator", "clientsecret", "accesstoken",
+              "userpassword", "yubikey", "securitykey", "encryptionkey",
+              "hardwarekey", "keypair", "keyring", "keychain",
+              "backupcode", "verificationcode", "xsecret", "secretx",
+              "xsession", "sessionx", "keystore-1", "certificate-1")
+    for bad in cohort:
+        with pytest.raises(ValueError) as exc:
+            led.expect(bad, 0, 60)
+        assert bad not in str(exc.value)
+        assert led.get(bad) is None
+    assert led.coverage()["windows_total"] == 0
+    for i, good in enumerate(("secretary-1", "tokenizer-1", "monkey-1",
+                              "keyboard-1", "author-1", "task-1",
+                              "passport-1", "mastermind-1", "seedling-1",
+                              "pineapple-1")):
+        assert led.expect(good, i * 60, i * 60 + 60)["window_id"] == good

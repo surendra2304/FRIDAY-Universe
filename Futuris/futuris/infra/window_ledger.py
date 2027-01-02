@@ -60,9 +60,17 @@ _CRED_ROOTS = {
     "seed", "passkey", "auth", "key", "token", "apikey", "password",
     "passwd", "secret", "credential", "credentials", "bearer", "jwt",
     "authcode", "accesscode", "logincode", "masterkey", "vaultkey",
-    "pincode", "otpcode",
+    "pincode", "otpcode", "keystore", "totp", "mfa", "2fa", "webauthn",
+    "certificate", "cert", "biometric", "keycard", "accesscard",
+    "smartcard", "authenticator", "vault", "login", "username", "hmac",
+    "salt", "nonce", "sso", "cipher", "kerberos", "saml", "gpg",
+    "accesskey", "code",
 }
-_CRED_SUFFIXES = ("value", "code", "id", "key", "token", "secret", "phrase")
+_CRED_SUFFIXES = ("value", "code", "id", "key", "token", "secret", "phrase",
+                  "pair", "ring", "chain")
+_CRED_COMPOUND_PREFIXES = ("client", "access", "user", "security",
+                           "hardware", "encryption", "backup",
+                           "verification", "yubi")
 _CRED_PREFIXES = ("the", "my", "your", "our")
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s",
                        "7": "t", "@": "a", "$": "s"})
@@ -100,6 +108,14 @@ def _token_credential(token: str) -> bool:
             if any(form == pre + root for pre in _CRED_PREFIXES):
                 return True
             if form.startswith(root) and form[len(root):] in _CRED_ROOTS:
+                return True
+            # Affixed forms: xsecret / secretx / xsession / sessionx.
+            if form in ("x" + root, root + "x"):
+                return True
+            # Compound forms: clientsecret / accesstoken / yubikey /
+            # backupcode (allowlisted prefix + credential root).
+            if any(form == pre + root
+                   for pre in _CRED_COMPOUND_PREFIXES):
                 return True
     return False
 
