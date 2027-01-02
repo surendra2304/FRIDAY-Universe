@@ -40,6 +40,17 @@ from app.memory.oracle_logon_gate import create_oracle_async_creator
 
 logger = get_logger("memory.db")
 
+def forge_pool_kwargs() -> dict[str, Any]:
+    """Bounded Oracle pool: small enough to avoid logon-gate contention,
+    recycled below ADB idle-connection kills. Env-tunable for ops."""
+    return {
+        "pool_pre_ping": True,
+        "pool_size": int(os.getenv("FORGE_DB_POOL_SIZE", "5")),
+        "max_overflow": int(os.getenv("FORGE_DB_MAX_OVERFLOW", "5")),
+        "pool_recycle": int(os.getenv("FORGE_DB_POOL_RECYCLE", "300")),
+    }
+
+
 
 def _bounded_env_number(
     name: str, default: float, low: float, high: float
