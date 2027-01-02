@@ -108,3 +108,72 @@ def test_m16_acknowledged_write_survives_reload(tmp_path):
     item = _write(IngestionService(store), "client-01")
     reloaded = MemoryStore(path=path)
     assert reloaded.get(item.id).text == item.text
+
+
+def _item(memory_id, text, agent="client-01"):
+    from memora_upgrade.models import MemoryItem
+    return MemoryItem(
+        id=memory_id, tenant_id="utp069-tenant", owner_agent_id=agent,
+        kind=MemoryKind.SEMANTIC, text=text,
+        scope=MemoryScope(tenant_id="utp069-tenant", agent_id=agent),
+        confidence=0.9, importance=0.5,
+    )
+
+
+def test_replace_removes_stale_dedup_key(tmp_path):
+    path = str(tmp_path / "store.json")
+    store = MemoryStore(path=path)
+    store.put(_item("a", "first marker"))
+    store.put(_item("a", "second marker"), allow_replace=True)
+    # Old dedup key must be free again pre-reload, matching post-reload.
+    store.put(_item("b", "first marker"))
+    assert store.stats().memories == 2
+    assert MemoryStore(path=path).stats().memories == 2
+    # allow_replace under a new id replaces the dedup owner.
+    store.put(_item("c", "second marker"), allow_replace=True)
+    assert store.get("a") is None and store.get("c") is not None
+    assert MemoryStore(path=path).stats().memories == 2
+
+
+def test_strict_load_duplicate_dedup_and_event_ids(tmp_path):
+    import json
+    path = str(tmp_path / "store.json")
+    store = MemoryStore(path=path)
+    store.put(_item("a", "first marker"))
+    from memora_upgrade.models import MemoryEvent
+    store.append_event(MemoryEvent.create("t", "utp069-tenant", "client-01", "a", {}))
+    state = json.loads((tmp_path / "store.json").read_text())
+    dup_dedup = json.loads(json.dumps(state))
+    row = dict(dup_dedup["memories"][0]); row["id"] = "b"
+    dup_dedup["memories"].append(row)
+    (tmp_path / "store.json").write_text(json.dumps(dup_dedup))
+    with pytest.raises(StorageUnavailableError):
+        MemoryStore(path=path)
+    dup_event = json.loads(json.dumps(state))
+    dup_event["events"].append(dict(dup_event["events"][0]))
+    (tmp_path / "store.json").write_text(json.dumps(dup_event))
+    with pytest.raises(StorageUnavailableError):
+        MemoryStore(path=path)
+
+
+def test_cross_instance_concurrent_writes_no_loss(tmp_path):
+    import threading
+    path = str(tmp_path / "store.json")
+    stores = [MemoryStore(path=path), MemoryStore(path=path)]
+    errors = []
+
+    def write(store, prefix):
+        try:
+            for i in range(15):
+                store.put(_item(f"{prefix}-{i}", f"{prefix} marker {i}", agent=prefix))
+        except Exception as exc:  # noqa: BLE001 - collected and asserted
+            errors.append(exc)
+
+    threads = [threading.Thread(target=write, args=(s, f"client-{n}"))
+               for n, s in enumerate(stores)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert MemoryStore(path=path).stats().memories == 30

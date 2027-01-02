@@ -2,7 +2,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import copy
 import math
+import os
 import threading
+from contextlib import contextmanager
 
 from datetime import datetime
 
@@ -179,7 +181,39 @@ class MemoryStore:
         self._lock = threading.RLock()
         self._file = AtomicJsonFile(path) if path else None
         if self._file is not None:
-            self._load()
+            with self._file_lock():
+                self._load()
+
+    @contextmanager
+    def _file_lock(self):
+        # Cross-instance/process lock: reload+persist must be atomic, or two
+        # instances can both reload then persist and the second overwrite
+        # loses the first acknowledged write.
+        if self._file is None:
+            yield
+            return
+        try:
+            import fcntl
+        except ImportError:  # non-POSIX fallback: in-process lock only
+            yield
+            return
+        lock_path = os.path.abspath(self._file.path) + ".lock"
+        try:
+            os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+            fh = open(lock_path, "a+")
+        except OSError:
+            # Directory unwritable (storage outage): let _load/_persist
+            # surface the typed failure instead of masking it here.
+            yield
+            return
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            finally:
+                fh.close()
 
     def _load(self) -> None:
         try:
@@ -208,11 +242,24 @@ class MemoryStore:
                 item = _item_from_dict(raw)
                 if item.id in memories:
                     raise ValueError("duplicate memory id in store")
+                key = item.dedup_key()
+                if key in dedup:
+                    raise ValueError("duplicate dedup key in store")
                 memories[item.id] = item
-                dedup[item.dedup_key()] = item.id
+                dedup[key] = item.id
+            events = []
+            seen_event_ids = set()
+            for raw in state["events"]:
+                if type(raw) is not dict:
+                    raise ValueError("event row invalid")
+                event = _event_from_dict(raw)
+                if event.event_id in seen_event_ids:
+                    raise ValueError("duplicate event id in store")
+                seen_event_ids.add(event.event_id)
+                events.append(event)
             self._memories = memories
             self._dedup = dedup
-            self._events = [_event_from_dict(raw) for raw in state["events"]]
+            self._events = events
         except Exception as exc:
             raise StorageUnavailableError(
                 f"memory store reload failed: {exc}"
@@ -242,7 +289,7 @@ class MemoryStore:
             return copy.deepcopy(item) if item else None
 
     def put(self, memory: MemoryItem, *, allow_replace: bool = False) -> MemoryItem:
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload_from_disk()
             for value in (memory.confidence, memory.importance, memory.provenance.authority):
                 if type(value) not in (int, float) or not math.isfinite(value):
@@ -258,14 +305,22 @@ class MemoryStore:
             if current and not allow_replace:
                 raise ValueError("memory already exists")
             new_memories = dict(self._memories)
+            if existing_id and existing_id != memory.id:
+                # allow_replace replaces the dedup owner, not just the key,
+                # so persisted state never holds duplicate dedup keys.
+                new_memories.pop(existing_id, None)
             new_memories[memory.id] = copy.deepcopy(memory)
+            # Rebuild dedup from the new state: replacing a memory under a
+            # new dedup key must not leave the stale key pointing at it
+            # (pre-reload semantics must match post-reload semantics).
+            new_dedup = {item.dedup_key(): item.id for item in new_memories.values()}
             self._persist(new_memories, self._events)
             self._memories = new_memories
-            self._dedup[memory.dedup_key()] = memory.id
+            self._dedup = new_dedup
             return copy.deepcopy(memory)
 
     def transition(self, memory_id: str, lifecycle: Lifecycle, superseded_by_id: str | None = None) -> MemoryItem:
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload_from_disk()
             current = self._memories[memory_id]
             allowed = {
@@ -299,7 +354,7 @@ class MemoryStore:
             return [copy.deepcopy(x) for x in self._memories.values() if x.tenant_id == tenant_id]
 
     def append_event(self, event: MemoryEvent) -> None:
-        with self._lock:
+        with self._lock, self._file_lock():
             self._reload_from_disk()
             if any(x.event_id == event.event_id for x in self._events):
                 return

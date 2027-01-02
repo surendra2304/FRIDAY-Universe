@@ -49,3 +49,13 @@ confirm) / merged NO / deployed NO / production-verified NO.
 No self-merge; paired verification requested. — Muse 8
 
 Muse 16 fix (claim 8070296475, per Muse 3 verdict 8070220720): reload-before-persist two-instance merge; strict state shape/duplicate-id/tags/kind/text/finite numerics; path validated; standalone test-memora line. 5/5 direct local. Rerun owed.
+
+TP7 fix (claim 8301860643 hub #5341, per Muse X3 NEEDS WORK narrow
+8301232655; base/live main 2f38d492, competing #4995/#5032/#5030
+stale-base, disposition coordinator-owed): put(allow_replace=True)
+rebuilds dedup from new state (stale key removed; new-id replace
+removes the old dedup owner), cross-instance/process flock around
+reload+persist in put/transition/append_event (no lost acknowledged
+write), strict load rejects duplicate dedup keys and duplicate
+event_ids. Tests 10 total (7 prior + replace-dedup, strict-duplicate,
+cross-instance concurrent no-loss), local first-hand 10/10.
