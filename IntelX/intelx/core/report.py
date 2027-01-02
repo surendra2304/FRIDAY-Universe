@@ -6,6 +6,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
+from intelx.core.citation_integrity import finding_material_words_supported
 from intelx.core.owner_briefing import (
     assess_stored_briefing,
     render_change_conditions,
@@ -133,6 +134,9 @@ def filter_and_ground_findings(
 
     for f in findings:
         claim_ids = f.get("claim_ids") or f.get("claim_ids_json") or []
+        finding_text = f.get("statement") or f.get("conclusion") or ""
+        finding_text = (_clean_prose(CITATION_PATTERN.sub("", finding_text))
+                        if isinstance(finding_text, str) else "")
         valid_supporting_claims = []
         integrity_reason: str | None = None
         saw_inference_only = bool(claim_ids)
@@ -152,6 +156,14 @@ def filter_and_ground_findings(
                 claim_id = str(_get_val(claim, "id", resolved_id) or resolved_id)
                 integrity = integrity_by_claim.get(claim_id)
                 if integrity is not None and integrity.grounding_ok:
+                    # A mechanically valid claim is not a license to attach
+                    # another entity/predicate or unrelated finding to it.
+                    # This is only a conservative lexical evidence gate.
+                    if not finding_material_words_supported(finding_text, claim):
+                        saw_inference_only = False
+                        if integrity_reason is None:
+                            integrity_reason = "Citation integrity check failed: finding introduces words absent from the verified claim or quote"
+                        continue
                     valid_supporting_claims.append(claim)
                 elif integrity is not None:
                     if not (integrity.is_inference and integrity.exists and integrity.span_verified):
