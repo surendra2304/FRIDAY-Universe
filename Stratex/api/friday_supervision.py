@@ -17,6 +17,7 @@ Provides:
 
 import datetime
 import json
+import math
 import os
 import re
 import threading
@@ -186,6 +187,107 @@ def _latest_fill_exit_time() -> str | None:
     )
 
 
+def _portfolio_status_evidence(heartbeat: Any, now: datetime.datetime) -> dict[str, Any]:
+    """Describe the persisted publication separately from attested money data."""
+    unavailable = {"status": "UNAVAILABLE", "observed_at": None, "source": "daemon_heartbeat",
+                   "currency_basis": None, "demo_attested": False, "reconciliation_status": "UNKNOWN",
+                   "measurement_alerts": None, "raw_observation": None, "metrics": None}
+    if not isinstance(heartbeat, dict) or heartbeat.get("status") != "RUNNING":
+        return unavailable
+
+    def stamp(value):
+        try:
+            dt = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return dt if dt.tzinfo is not None and dt.utcoffset() is not None else None
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return None
+
+    def finite(value, *, nonnegative=False):
+        try:
+            return type(value) in (int, float) and math.isfinite(value) and (not nonnegative or value >= 0)
+        except OverflowError:
+            return False
+
+    published = stamp(heartbeat.get("timestamp"))
+    if published is None:
+        return unavailable
+    age = (now - published).total_seconds()
+    if not 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS:
+        return {**unavailable, "status": "STALE" if age > 0 else "INVALID_TIMESTAMP",
+                "observed_at": published.isoformat()}
+    raw = {}
+    for key in ("total_balance", "total_equity", "unrealized_pnl", "realized_pnl"):
+        value = heartbeat.get(key)
+        raw[key] = value if finite(value, nonnegative=key in ("total_balance", "total_equity")) else None
+    count = heartbeat.get("open_positions")
+    raw["open_positions"] = count if type(count) is int and count >= 0 else None
+    alerts = heartbeat.get("measurement_alerts")
+    valid_alerts = isinstance(alerts, list) and all(isinstance(x, str) for x in alerts)
+    reconciliation = ("DISCREPANCY" if valid_alerts and "fill_ledger_reconciliation_discrepancy" in alerts
+                      else "RESET" if valid_alerts and "fill_ledger_reconciliation_reset" in alerts
+                      else "UNKNOWN")
+    evidence = {**unavailable, "status": "FRESH_PUBLICATION_SCOPE_UNVERIFIED",
+                "observed_at": published.isoformat(), "raw_observation": raw,
+                "measurement_alerts": alerts if valid_alerts else None,
+                "reconciliation_status": reconciliation}
+    risk = heartbeat.get("demo_risk_observation")
+    if not isinstance(risk, dict) or not valid_alerts:
+        return evidence
+    observed = stamp(risk.get("observed_at"))
+    venues, attested, hb_venues = risk.get("venues"), risk.get("demo_venues"), heartbeat.get("venues")
+    def valid_venues(value):
+        return (isinstance(value, list) and bool(value) and
+                all(isinstance(v, str) and bool(v.strip()) for v in value) and len(set(value)) == len(value))
+    if (risk.get("demo_attested") is not True or risk.get("live_trading_enabled") is not False
+            or risk.get("live_money_permanently_blocked") is not True or risk.get("trading_mode") != "DEMO"
+            or risk.get("currency_basis") != "USDT"
+            or not all(valid_venues(v) for v in (venues, attested, hb_venues))
+            or set(venues) != set(attested) or set(venues) != set(hb_venues)
+            or observed is None or observed > published
+            or not 0 <= (now - observed).total_seconds() <= MAX_TELEMETRY_STALENESS_SECONDS):
+        return evidence
+    # Attestation covers the exact values, not a separate aggregate merely called demo.
+    aliases = {"total_balance": "balance", "total_equity": "equity", "unrealized_pnl": "unrealized_pnl",
+               "realized_pnl": "realized_pnl", "open_positions": "open_positions_count"}
+    for key, field in aliases.items():
+        val = risk.get(field)
+        if (raw[key] is None or val != raw[key]
+                or (type(val) is not int if key == "open_positions" else not finite(val))):
+            return {**evidence, "status": "ATTESTED_METRICS_UNVERIFIED"}
+    # An empty alert list is not positive reconciliation evidence. Publisher
+    # does not attest reconciliation completion; retain UNKNOWN unless alerts demand stronger warning.
+    return {**evidence, "status": "ATTESTED_DEMO" if reconciliation == "UNKNOWN" else "ATTESTED_DEMO_RECONCILIATION_FAILED",
+            "currency_basis": "USDT", "demo_attested": True, "observed_at": observed.isoformat(),
+            "metrics": raw if reconciliation == "UNKNOWN" else None}
+
+
+def _refresh_portfolio_freshness(summary: dict[str, Any]) -> dict[str, Any]:
+    """Cached compute time is not observation time; expire money fields when served."""
+    evidence = summary.get("portfolio_evidence")
+    if not isinstance(evidence, dict):
+        return summary
+    stamp = evidence.get("observed_at")
+    try:
+        at = datetime.datetime.fromisoformat(stamp)
+        age = (datetime.datetime.now(datetime.timezone.utc) - at).total_seconds()
+    except (TypeError, ValueError, OverflowError):
+        age = None
+    if age is not None and 0 <= age <= MAX_TELEMETRY_STALENESS_SECONDS:
+        return summary
+    result = dict(summary)
+    result["portfolio_evidence"] = {**evidence, "status": "STALE" if age is not None and age > 0 else "UNAVAILABLE",
+        "raw_observation": None, "metrics": None, "demo_attested": False, "currency_basis": None}
+    result["telemetry_freshness"] = {"status": result["portfolio_evidence"]["status"], "observed_at": stamp,
+        "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS}
+    result["portfolio"] = {**summary["portfolio"], "equity": None, "cash": None, "open_positions_count": None}
+    result["market_conditions"] = {**summary.get("market_conditions", {}), "trading_mode": None, "active_positions": None}
+    for field in ("balance", "cash_balance", "unrealized_pnl", "realized_pnl", "open_positions_count", "position_count"):
+        result[field] = None
+    for field in ("positions", "open_positions", "current_positions"):
+        result[field] = []
+    return result
+
+
 def _real_trading_data(engine=None) -> dict[str, Any]:
     """The live trading book, composed from the multi-venue daemon's state.
 
@@ -218,6 +320,7 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
     trading_mode = "multi_venue_demo"
     book = daemon_book.live_book()
     heartbeat = book["heartbeat"]
+    evidence = _portfolio_status_evidence(heartbeat, datetime.datetime.now(datetime.timezone.utc))
     scorecard = book["scorecard"]
     positions_as_of = scorecard["generated_at"] if scorecard else None
 
@@ -266,6 +369,7 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
             "engine_data_status": "daemon_unavailable",
             "positions_source": "unavailable",
             "positions_as_of": positions_as_of,
+            "portfolio_evidence": evidence,
         }
 
     def _as_int(value: Any) -> int:
@@ -304,6 +408,7 @@ def _real_trading_data(engine=None) -> dict[str, Any]:
         "engine_data_status": "ok",
         "positions_source": "unavailable" if book["rows_withheld"] else "forward_scorecard",
         "positions_as_of": positions_as_of,
+        "portfolio_evidence": evidence,
     }
 
 
@@ -375,6 +480,8 @@ def _run_market_analysis(payload: Any = None) -> dict[str, Any]:
     sells = sum(1 for s in signals if str(s.get("action", "")).upper() == "SELL")
 
     trading_data = _real_trading_data(engine)
+    evidence = trading_data.get("portfolio_evidence") or _portfolio_status_evidence(None, datetime.datetime.now(datetime.timezone.utc))
+    metrics = (evidence.get("metrics") if evidence.get("reconciliation_status") == "UNKNOWN" else None) or {}
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 
     market_conditions = {
@@ -385,7 +492,7 @@ def _run_market_analysis(payload: Any = None) -> dict[str, Any]:
         "sell_signals": sells,
         "hold_signals": max(0, len(symbols) - len(signals)),
         "max_positions": trading_data.get("max_positions"),
-        "active_positions": trading_data.get("position_count", 0),
+        "active_positions": metrics.get("open_positions"),
         "at_capacity": trading_data.get("market_conditions", {}).get("at_capacity", False),
         "errors": errors[:10],
     }
@@ -401,10 +508,11 @@ def _run_market_analysis(payload: Any = None) -> dict[str, Any]:
         "buy_signals": buys,
         "sell_signals": sells,
         "market_conditions": market_conditions,
-        "positions": trading_data.get("positions", []),
-        "position_count": trading_data.get("position_count", 0),
-        "balance": trading_data.get("balance", 0.0),
-        "unrealized_pnl": trading_data.get("unrealized_pnl", 0.0),
+        "positions": trading_data.get("positions", []) if metrics else [],
+        "position_count": metrics.get("open_positions"),
+        "balance": metrics.get("total_balance"),
+        "unrealized_pnl": metrics.get("unrealized_pnl"),
+        "portfolio_evidence": trading_data.get("portfolio_evidence"),
         "last_trade_time": trading_data.get("last_trade_time"),
         "errors": errors[:10],
     }
@@ -735,7 +843,7 @@ def _get_engine_status_summary() -> dict[str, Any]:
     if cache is not None:
         age = now - _STATUS_SUMMARY_TS
         if age < _STATUS_SUMMARY_TTL_S:
-            return cache
+            return _refresh_portfolio_freshness(cache)
         if age < _STATUS_SUMMARY_MAX_STALE_S:
             with _STATUS_SUMMARY_LOCK:
                 start = not _STATUS_SUMMARY_REFRESHING
@@ -752,12 +860,12 @@ def _get_engine_status_summary() -> dict[str, Any]:
                     with _STATUS_SUMMARY_LOCK:
                         _STATUS_SUMMARY_REFRESHING = False
                     logger.debug(f"[FRIDAY_SUPERVISION] status refresh could not start: {exc}")
-            return cache
+            return _refresh_portfolio_freshness(cache)
     data = _compute_engine_status_summary()
     with _STATUS_SUMMARY_LOCK:
         _STATUS_SUMMARY_CACHE = data
         _STATUS_SUMMARY_TS = time.time()
-    return data
+    return _refresh_portfolio_freshness(data)
 
 
 def _compute_engine_status_summary() -> dict[str, Any]:
@@ -777,14 +885,17 @@ def _compute_engine_status_summary() -> dict[str, Any]:
 
     trading = _real_trading_data(engine)
 
-    # Preserve legacy portfolio fields but sourced from real engine data.
-    equity = trading.get("balance", 0.0)
-    try:
-        equity = float(equity) + float(trading.get("unrealized_pnl", 0.0))
-    except (TypeError, ValueError):
-        equity = trading.get("balance", 0.0)
-    cash = trading.get("balance", 0.0)
-    open_positions = trading.get("position_count", 0)
+    evidence = trading.get("portfolio_evidence") or _portfolio_status_evidence(None, datetime.datetime.now(datetime.timezone.utc))
+    # Scope attestation is separate from reconciliation and historic ledger data.
+    metrics = evidence.get("metrics") if evidence.get("reconciliation_status") == "UNKNOWN" else None
+    metrics = metrics or {}
+    equity = metrics.get("total_equity")
+    cash = metrics.get("total_balance")
+    open_positions = metrics.get("open_positions")
+    conditions = dict(trading.get("market_conditions", {}))
+    conditions.pop("venue", None)
+    conditions["trading_mode"] = "DEMO" if evidence.get("demo_attested") else None
+    conditions["active_positions"] = open_positions
 
     return {
         "engine": "Stratex",
@@ -797,31 +908,34 @@ def _compute_engine_status_summary() -> dict[str, Any]:
         "kill_switch_active": _is_kill_switch_locked(),
         "exchange_connected": mode in ["TESTNET", "FUTURES"] and getattr(config, "TESTNET_ENABLED", False),
         "telemetry_freshness": {
-            "status": "FRESH",
+            "status": evidence["status"], "observed_at": evidence["observed_at"],
             "max_staleness_seconds": MAX_TELEMETRY_STALENESS_SECONDS
         },
+        "portfolio_evidence": evidence,
         "portfolio": {
-            "equity": round(float(equity), 2),
-            "cash": round(float(cash), 2),
+            "equity": equity, "cash": cash,
             "open_positions_count": open_positions,
-            "drawdown_pct": 0.0,
-            "reconciliation_status": "RECONCILED"
+            "drawdown_pct": None,
+            "reconciliation_status": evidence["reconciliation_status"]
         },
-        # Real trading data (cTrader demo)
-        "positions": trading.get("positions", []),
-        "open_positions": trading.get("positions", []),
-        "current_positions": trading.get("positions", []),
-        "position_count": trading.get("position_count", 0),
-        "open_positions_count": trading.get("position_count", 0),
-        "balance": trading.get("balance", 0.0),
-        "cash_balance": trading.get("balance", 0.0),
-        "unrealized_pnl": trading.get("unrealized_pnl", 0.0),
+        "positions": trading.get("positions", []) if metrics else [],
+        "open_positions": trading.get("positions", []) if metrics else [],
+        "current_positions": trading.get("positions", []) if metrics else [],
+        "position_count": open_positions,
+        "open_positions_count": open_positions,
+        "balance": cash,
+        "cash_balance": cash,
+        "unrealized_pnl": metrics.get("unrealized_pnl"),
+        "realized_pnl": metrics.get("realized_pnl"),
         "last_trade_time": trading.get("last_trade_time"),
         "max_positions": trading.get("max_positions"),
-        "market_conditions": trading.get("market_conditions", {}),
+        "market_conditions": conditions,
         "last_market_analysis": _LAST_MARKET_ANALYSIS,
         "active_strategies": list(getattr(config, "ACTIVE_STRATEGIES", {}).keys()),
-        "ledger_scorecard": _ledger_scorecard_block(),
+        "ledger_scorecard": None,
+        "ledger_evidence_status": "UNVERIFIED_SCOPE_OR_RECONCILIATION",
+        # Preserve historical ledger diagnostics without silently certifying them as current demo P&L.
+        "historical_ledger_diagnostic": _ledger_scorecard_block(),
         "pending_advisories_count": len(pending)
     }
 
@@ -1104,7 +1218,7 @@ def execute_friday_task():
         }), 403
 
     # Idempotency Check
-    if idempotency_key:
+    if idempotency_key and action not in {"status", "health", "supervision_status"}:
         is_dup, cached = get_idempotency_store().check_and_record(idempotency_key, request_type=f"TASK_{action.upper()}")
         if is_dup and cached and cached.get("response"):
             return jsonify(cached["response"]), 200
