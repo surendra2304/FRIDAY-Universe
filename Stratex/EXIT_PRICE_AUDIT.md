@@ -20,3 +20,19 @@ afterward. Require unchanged retained quantities, a single full close per
 departed symbol, a matching previous target or stop, matching completed
 venue order, and exact wallet, commission and funding movements. Account
 records, symbols traded and cash values stay private. No order changes.
+
+The private recheck matched both new closes to earlier protective orders
+and venue fills. The closing gap plus commission exceeded the 20 bp test
+assumption in part of the sample. The optimistic adjustment left the
+overall closed strategy result negative. This is evidence to test harsher
+costs and evaluate entry rules separately. It does not establish a future
+spread or a cash limit.
+
+Use summarize with reconciled records and compact execution rows in this
+order — symbol, stop indicator, signed closing direction (buy is +1),
+trigger milliseconds, time to final fill in milliseconds, trigger price,
+absolute size, sum of fill price times size, closing commission, and fill
+count. The caller must first match actual exchange order identifiers.
+The separate changes check is restricted to a paused interval with
+unchanged surviving positions and one fill per newly closed position.
+The tests use only synthetic inputs.
