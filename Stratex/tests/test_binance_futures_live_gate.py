@@ -154,3 +154,125 @@ def test_order_path_rechecks_trading_mode(adapter_cls, monkeypatch):
         adapter.place_order("BTCUSDT", "BUY", "MARKET", 0.01)
     with pytest.raises(PermissionError, match="permanently blocked"):
         adapter.cancel_order("BTCUSDT", "1")
+
+
+@pytest.mark.parametrize("mode", [
+    "rounded", "rounded_bad_quote", "rounded_bad_average", "rounded_missing",
+    "recovered", "long", "existing", "timeout", "wrong_qty", "changed_entry",
+    "later_position", "disappeared", "unknown_orders", "conflict", "retry_rejected",
+    "readback_missing", "target_only", "crossed", "repeat_4509",
+])
+def test_demo_bracket_recovery_does_not_repeat_entry(adapter_cls, monkeypatch, mode):
+    from types import SimpleNamespace
+    from urllib.parse import urlsplit, parse_qs
+    import trading_pause
+
+    monkeypatch.setenv("BINANCE_ENV", "demo")
+    adapter = adapter_cls("test", "fixture")
+    monkeypatch.setattr(adapter, "_ensure_leverage", lambda s: True)
+    monkeypatch.setattr(adapter, "_format_price", lambda s,p: str(p))
+    monkeypatch.setattr(adapter, "_format_quantity", lambda s,q: str(q))
+    pauses, submits, orders = [], [], []
+    monkeypatch.setattr(trading_pause, "set_trading_paused", lambda paused, actor: pauses.append(paused))
+    side = "BUY" if mode == "long" else "SELL"
+    stop, target = (95, 110) if side == "BUY" else (105, 90)
+
+    def request(method, url, **kwargs):
+        path = urlsplit(url).path
+        params = {k:v[0] for k,v in parse_qs(urlsplit(url).query).items()}
+        assert urlsplit(url).hostname == "demo-fapi.binance.com"
+
+        def reply(data, status=200):
+            return SimpleNamespace(status_code=status, json=lambda: data, text=str(data))
+
+        if path == "/fapi/v1/order":
+            assert method == "POST"
+            submits.append("ENTRY")
+            if mode.startswith("rounded"):
+                fill = dict(status="FILLED", orderId=1, symbol="XYZUSDT", side=side,
+                            avgPrice="100.1233" if mode == "rounded_bad_average" else "100.1234",
+                            executedQty="2", updateTime=10000)
+                if mode != "rounded_missing":
+                    fill["cumQuote"] = "200.24683" if mode == "rounded_bad_quote" else "200.24682"
+                return reply(fill)
+            return reply(dict(status="FILLED", orderId=1, symbol="XYZUSDT", side=side,
+                              avgPrice="100", executedQty="2", updateTime=10000))
+        if path == "/fapi/v2/positionRisk":
+            assert method == "GET"
+            pos = dict(positionAmt="2" if side == "BUY" else "-2", symbol="XYZUSDT",
+                       positionSide="BOTH", entryPrice="100", markPrice="100", updateTime=10000)
+            if mode.startswith("rounded"):
+                pos["entryPrice"] = "100.12341000000"
+            if mode == "wrong_qty":
+                pos["positionAmt"] = "-3"
+            if mode == "changed_entry":
+                pos["entryPrice"] = "99"
+            if mode == "later_position":
+                pos["updateTime"] = 30000
+            if mode == "crossed":
+                pos["markPrice"] = "106"
+            return reply([] if mode == "disappeared" else [pos])
+        if path == "/fapi/v1/openAlgoOrders":
+            assert method == "GET"
+            return reply(None if mode == "unknown_orders" else list(orders))
+        assert path == "/fapi/v1/algoOrder" and method == "POST"
+        kind = params["type"]
+        submits.append(kind)
+        assert params["side"] == ("SELL" if side == "BUY" else "BUY")
+        assert params["closePosition"] == "true"
+        leg = dict(params, orderType=kind, algoStatus="NEW", positionSide="BOTH", algoId=77)
+        if kind == "TAKE_PROFIT_MARKET":
+            if mode == "target_only":
+                return reply({"code": -1000}, 400)
+            orders.append(leg)
+            return reply(leg)
+        if mode == "timeout":
+            raise TimeoutError()
+        if submits.count(kind) == 1 or mode == "repeat_4509":
+            if mode == "existing":
+                orders.append(leg)
+            if mode == "conflict":
+                orders.append(dict(leg, triggerPrice="107"))
+            return reply({"code": -4509}, 400)
+        if mode == "retry_rejected":
+            return reply({"code": -1000}, 400)
+        if mode != "readback_missing":
+            orders.append(leg)
+        return reply(leg)
+
+    monkeypatch.setattr(adapter.session, "request", request)
+    result = adapter.place_order("XYZUSDT", side, "MARKET", 2,
+                                 stop_loss=stop, take_profit=target)
+    assert result.status == "FILLED"
+    assert submits.count("ENTRY") == 1
+    recovered = mode in ("rounded", "recovered", "long", "existing", "target_only")
+    retry = mode in ("rounded", "recovered", "long", "retry_rejected", "readback_missing", "target_only", "repeat_4509")
+    assert submits.count("STOP_MARKET") == (2 if retry else 1)
+    assert result.stop_confirmed is recovered
+    assert result.target_confirmed is (recovered and mode != "target_only")
+    assert submits.count("TAKE_PROFIT_MARKET") == int(recovered)
+    assert pauses == ([] if recovered else [True])
+
+
+def test_unconfirmed_levels_never_disguise_a_filled_demo_order(monkeypatch):
+    from types import SimpleNamespace
+    from autonomy.multi_venue_engine import MultiVenueEngine
+    from measurement import fill_ledger
+
+    tags = []
+    monkeypatch.setattr(fill_ledger, "append_position_tag", tags.append)
+    fill = SimpleNamespace(status="FILLED", executed_qty=2, avg_price=100,
+                           order_id="1", stop_confirmed=False, target_confirmed=False)
+    engine = MultiVenueEngine.__new__(MultiVenueEngine)
+    engine.venues = {"binance_futures": SimpleNamespace(place_order=lambda **kw: fill)}
+    engine.can_open_position = lambda venue: (True, "")
+    engine.telegram_bot = None
+    engine.order_history = []
+    engine.positions, engine.position_strategy = {}, {}
+    engine.position_opened_at, engine.position_timeframe = {}, {}
+    result = engine.place_order("binance_futures", "XYZUSDT", "SELL", "MARKET", 2,
+                                stop_loss=105, take_profit=90, strategy_name="paper")
+    assert result is fill and tags[0]["order_id"] == "1"
+    pos = engine.positions["binance_futures:XYZUSDT"]
+    assert pos.quantity == 2 and pos.stop_loss == pos.take_profit == 0
+    assert engine.order_history[0]["stop_loss"] is None

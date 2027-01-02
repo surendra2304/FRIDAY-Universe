@@ -809,6 +809,12 @@ class MultiVenueEngine:
             )
 
             if result and result.status in ("FILLED", "PARTIALLY_FILLED", "PENDING"):
+                # Record the fill even when protection failed. A rejected
+                # request is not evidence of a broker-side stop or target.
+                if getattr(result, "stop_confirmed", None) is False:
+                    stop_loss = None
+                if getattr(result, "target_confirmed", None) is False:
+                    take_profit = None
                 entry_price = result.avg_price or price or 0.0
                 self.order_history.append({
                     "timestamp": time.time(),

@@ -64,6 +64,9 @@ class UnifiedOrderResult:
     fee_paid: float = 0.0
     exchange: str = ""
     timestamp: float = field(default_factory=time.time)
+    # None for unrequested legs and venues without separate confirmations.
+    stop_confirmed: bool | None = None
+    target_confirmed: bool | None = None
 
 
 @dataclass

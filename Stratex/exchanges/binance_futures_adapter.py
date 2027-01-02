@@ -16,6 +16,7 @@ import os
 import time
 import hmac
 import hashlib
+from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode, quote
 
@@ -373,6 +374,12 @@ class BinanceFuturesAdapter(BaseExchange):
             )
             if resp.status_code >= 400:
                 logger.warning(f"[BINANCE_FUTURES] {method} {endpoint} failed: {resp.status_code} {resp.text}")
+                # Preserve only the explicit demo "position not visible"
+                # rejection. Timeouts and other failures are never retried.
+                if (self.environment == "demo" and endpoint == "/fapi/v1/algoOrder"
+                        and method == "POST" and resp.status_code == 400
+                        and resp.json().get("code") == -4509):
+                    return {"code": -4509}
                 return None
             return resp.json()
         except Exception as e:
@@ -676,14 +683,14 @@ class BinanceFuturesAdapter(BaseExchange):
         if not data or data.get("status") in ("REJECTED", "EXPIRED"):
             raise RuntimeError(f"[BINANCE_FUTURES] Order failed: {data}")
 
-        # Place SL/TP as OCO or separate orders
+        stop_confirmed = target_confirmed = None
         if stop_loss or take_profit:
-            self._place_sl_tp(
+            stop_confirmed, target_confirmed = self._place_sl_tp(
                 symbol,
                 binance_side,
                 abs(float(data.get("executedQty") or quantity)),
                 stop_loss,
-                take_profit,
+                take_profit, entry=data,
             )
 
         # Binance demo returns avgPrice="0.00" on MARKET orders even with
@@ -728,7 +735,72 @@ class BinanceFuturesAdapter(BaseExchange):
             avg_price=fill_price,
             fee_paid=round(fill_qty * fill_price * 0.0004, 6),
             exchange="binance_futures",
+            stop_confirmed=stop_confirmed,
+            target_confirmed=target_confirmed,
         )
+
+    def _same_demo_fill(self, params, entry):
+        """Permit a single retry only against the original, fully filled exposure."""
+        if (self.environment != "demo" or self.base_url != "https://demo-fapi.binance.com"
+                or not entry or entry.get("status") != "FILLED" or not entry.get("orderId")):
+            return False
+        symbol = params["symbol"]
+        short = params["side"] == "BUY"
+        if entry.get("symbol") != symbol or entry.get("side") != ("SELL" if short else "BUY"):
+            return False
+        rows = self._get("/fapi/v2/positionRisk", signed=True, params={"symbol": symbol})
+        if not isinstance(rows, list):
+            return False
+        matches = [p for p in rows if p["symbol"] == symbol
+                   and p["positionSide"] == params.get("positionSide", "BOTH")]
+        if len(matches) != 1:
+            return False
+        pos = matches[0]
+        qty = Decimal(str(entry["executedQty"]))
+        price = Decimal(str(entry["avgPrice"]))
+        trigger = Decimal(params["triggerPrice"])
+        mark = Decimal(pos["markPrice"])
+        if not all(v.is_finite() and v > 0 for v in (qty, price, trigger, mark)):
+            return False
+        position_price = Decimal(pos["entryPrice"])
+        if position_price != price:
+            # A multi-fill order may truncate avgPrice. Require the independent
+            # quote total to reconstruct both prices, never a percentage tolerance.
+            if not entry.get("cumQuote") or price.as_tuple().exponent > -4:
+                return False
+            quote = Decimal(str(entry["cumQuote"]))
+            if not quote.is_finite() or quote <= 0:
+                return False
+            weighted = quote / qty
+            if (weighted.quantize(price, rounding=ROUND_DOWN) != price
+                    or weighted.quantize(Decimal("1e-11")) != position_price):
+                return False
+        above = short == (params["type"] == "STOP_MARKET")
+        return (Decimal(pos["positionAmt"]) == (-qty if short else qty)
+                and abs(int(pos["updateTime"]) - int(entry["updateTime"])) <= 100
+                and (trigger > mark if above else trigger < mark))
+
+    def _leg_state(self, params):
+        """Distinguish an exact open leg, confirmed absence and ambiguous reads."""
+        rows = self._get("/fapi/v1/openAlgoOrders", signed=True, params={"symbol": params["symbol"]})
+        if isinstance(rows, dict):
+            rows = rows.get("orders")
+        if not isinstance(rows, list):
+            return "unknown"
+        relevant = [o for o in rows if o["orderType"] == params["type"]]
+        if not relevant:
+            return "absent"
+        if len(relevant) == 1:
+            order = relevant[0]
+            if (order.get("algoId") and order.get("algoStatus") == "NEW"
+                    and order.get("symbol") == params["symbol"]
+                    and order.get("positionSide") == params.get("positionSide", "BOTH")
+                    and order.get("side") == params["side"]
+                    and str(order.get("closePosition")).lower() == "true"
+                    and order.get("workingType") == "MARK_PRICE"
+                    and Decimal(order["triggerPrice"]) == Decimal(params["triggerPrice"])):
+                return "confirmed"
+        return "unknown"
 
     def _place_sl_tp(
         self,
@@ -737,7 +809,8 @@ class BinanceFuturesAdapter(BaseExchange):
         quantity: float,
         stop_loss: Optional[float],
         take_profit: Optional[float],
-    ) -> None:
+        *, entry: Optional[Dict] = None,
+    ) -> tuple[bool | None, bool | None]:
         """Attach SL/TP via the Algo Order service.
 
         Since 2025-12-09 USDⓈ-M Futures rejects STOP_MARKET / TAKE_PROFIT_MARKET
@@ -748,7 +821,7 @@ class BinanceFuturesAdapter(BaseExchange):
         close_side = "SELL" if side == "BUY" else "BUY"
         position_side = "LONG" if side == "BUY" else "SHORT"
 
-        def submit(order_type: str, trigger: float) -> Optional[Dict]:
+        def submit(order_type: str, trigger: float) -> bool:
             params = {
                 "algoType": "CONDITIONAL",
                 "symbol": u_sym,
@@ -761,23 +834,40 @@ class BinanceFuturesAdapter(BaseExchange):
             if self._hedge_mode:
                 params["positionSide"] = position_side
 
+            self._enforce_no_live_trading()
             res = self._post("/fapi/v1/algoOrder", signed=True, params=params)
-            if res is None:
-                logger.error(
-                    f"[BINANCE_FUTURES] {order_type} rejected for {symbol} @ {trigger} — "
-                    f"position is UNPROTECTED"
-                )
-            else:
-                logger.info(
-                    f"[BINANCE_FUTURES] {order_type} {symbol} @ {trigger} "
-                    f"(algoId={res.get('algoId') or res.get('clientAlgoId')})"
-                )
-            return res
+            if self.environment != "demo":
+                return bool(res and res.get("algoId"))
+            state = self._leg_state(params)
+            if state == "confirmed":
+                return True
+            if (state == "absent" and res == {"code": -4509}
+                    and self._same_demo_fill(params, entry)):
+                self._enforce_no_live_trading()
+                self._post("/fapi/v1/algoOrder", signed=True, params=params)
+                return self._leg_state(params) == "confirmed"
+            return False
 
-        if stop_loss:
-            submit("STOP_MARKET", stop_loss)
-        if take_profit:
-            submit("TAKE_PROFIT_MARKET", take_profit)
+        def confirm(kind, trigger):
+            try:
+                if submit(kind, trigger):
+                    return True
+            except Exception as exc:
+                # Do not lose the accepted entry or log signed request data.
+                logger.warning(f"[BINANCE_FUTURES] {kind} check failed ({type(exc).__name__})")
+            logger.error(f"[BINANCE_FUTURES] {kind} unconfirmed for {symbol}")
+            return False
+
+        stop_ok = confirm("STOP_MARKET", stop_loss) if stop_loss else None
+        if stop_ok is False and self.environment == "demo":
+            try:
+                from trading_pause import set_trading_paused
+                set_trading_paused(True, actor="unconfirmed_demo_stop")
+            except Exception as exc:
+                logger.error(f"[BINANCE_FUTURES] Entry pause failed ({type(exc).__name__})")
+            return False, False if take_profit else None
+        target_ok = confirm("TAKE_PROFIT_MARKET", take_profit) if take_profit else None
+        return stop_ok, target_ok
 
     def place_protective_orders(
         self, symbol: str, side: str, quantity: float,
@@ -790,9 +880,10 @@ class BinanceFuturesAdapter(BaseExchange):
         brackets existed). Thin wrapper over _place_sl_tp, which
         places closePosition conditional algo orders — one pair covers
         the whole position, so quantity is informational only. A
-        rejected leg is logged by _place_sl_tp as UNPROTECTED.
+        rejected leg is logged and reported to the caller.
         """
-        self._place_sl_tp(symbol, side, quantity, stop_loss, take_profit)
+        if False in self._place_sl_tp(symbol, side, quantity, stop_loss, take_profit):
+            raise RuntimeError("Protective orders unconfirmed")
 
     def get_open_algo_orders(self, symbol: str) -> List[Dict]:
         """List open conditional (algo) orders for a symbol."""
