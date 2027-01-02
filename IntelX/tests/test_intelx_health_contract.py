@@ -403,3 +403,22 @@ async def test_readyz_fields_unchanged_in_mock_mode(client: AsyncClient):
     assert data["model_provider"] == "mock"
     assert data["model_provider_check"] == "local_mock"
     assert data["storage"] == "ok"
+
+
+def test_pypdf_floor_matches_between_pyproject_and_requirements():
+    """Dependabot bump regression: both declarations must move together."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject_pypdf = [item for item in project["dependencies"]
+                       if item.lower().startswith("pypdf>=")]
+    requirements = [
+        line.strip()
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("pypdf>=")
+    ]
+
+    assert pyproject_pypdf == ["pypdf>=7.4.1"]
+    assert requirements == pyproject_pypdf
