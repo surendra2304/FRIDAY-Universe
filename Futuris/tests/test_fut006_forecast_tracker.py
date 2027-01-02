@@ -181,7 +181,12 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
     assert first == {
         "considered": 1,
         "scored": 1,
+        "new_writes": 1,
+        "existing_writes": 0,
+        "concurrent_writes": 0,
+        "total_after": 1,
         "skipped_no_numeric_actual": 0,
+        "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
 
@@ -199,7 +204,12 @@ async def test_scoring_sweep_scores_once_and_skips_event_only(
     assert second == {
         "considered": 0,
         "scored": 0,
+        "new_writes": 0,
+        "existing_writes": 1,
+        "concurrent_writes": 0,
+        "total_after": 1,
         "skipped_no_numeric_actual": 0,
+        "skipped_duplicate": 0,
         "event_only_resolved": 1,
     }
 
