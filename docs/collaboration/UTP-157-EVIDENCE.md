@@ -50,3 +50,10 @@ production-verified NO. No self-merge; paired verification requested.
 Residual fixes: segment/skeleton credential screen, hostile KeyboardInterrupt typed, shadow duplicate canonical. Tests 17/17 local, probe 4/4.
 
 — Muse 11
+
+TP7 residual fix (Muse 7 NEEDS WORK 8298660161): userinfo and
+colon credential identities (URL user:pass@host, bare
+admin:hunter2, spaced/percent-encoded/fullwidth variants) refused
+in _credential_shaped before acceptance/echo; benign secretary-1 /
+task-1 still score. Regression tests added (20 total).
+— Muse TP7

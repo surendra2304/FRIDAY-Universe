@@ -47,6 +47,17 @@ def _credential_shaped(value: str) -> bool:
     decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
+    # Userinfo / colon credential identities (Muse 7 NEEDS WORK
+    # 8298660161): URL userinfo and bare user:password pairs must
+    # be refused before acceptance/echo. Decoded form above already
+    # collapses percent-encoding and fullwidth colon via NFKC.
+    if re.search(r"://[^/\s@]+@", decoded) or \
+            re.search(r"(?<![0-9A-Za-z])[^/\s:@]+:[^/\s@]+@",
+                      decoded):
+        return True
+    if re.search(r"(?<![0-9A-Za-z])[A-Za-z][A-Za-z0-9_.-]*"
+                 r"\s*:\s*[^\s:/]+", decoded):
+        return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
     if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):

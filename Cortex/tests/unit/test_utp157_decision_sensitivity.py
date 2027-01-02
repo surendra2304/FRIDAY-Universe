@@ -296,3 +296,32 @@ def test_m16_plural_compact_credential_identities_refused():
         except ValueError:
             continue
         raise AssertionError(name)
+
+
+def test_userinfo_colon_credential_identity_refused_unechoed():
+    bad = [
+        "https://user:pass123@host/x",
+        "admin:hunter2",
+        "admin : hunter2",
+        "user%3Apass123",
+        "https%3A%2F%2Fuser%3Apass123%40host%2Fx",
+        "admin\uff1ahunter2",
+    ]
+    for name in bad:
+        for options, weights in [
+                ({name: {"c1": 7.0}, "b": {"c1": 3.0}}, {"c1": 2.0}),
+                ({"a": {name: 7.0}, "b": {name: 3.0}}, {name: 2.0})]:
+            try:
+                measure_sensitivity(options, weights)
+            except ValueError as exc:
+                assert "pass123" not in str(exc)
+                assert "hunter2" not in str(exc)
+            else:
+                raise AssertionError(f"accepted {name!r}")
+
+
+def test_benign_lookalikes_still_score_after_colon_screen():
+    result = measure_sensitivity(
+        {"secretary-1": {"c1": 7.0}, "task-1": {"c1": 3.0}},
+        {"c1": 2.0})
+    assert result["original_winner"] == "secretary-1"
