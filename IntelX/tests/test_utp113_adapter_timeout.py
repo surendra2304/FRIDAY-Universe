@@ -104,3 +104,32 @@ def test_m16_junk_engine_timeout_typed():
 def test_m16_invalid_timeout_never_accepted():
     with pytest.raises(ValueError):
         arxiv_engine(timeout_s=0)
+
+
+def test_huge_timeout_rejected_and_web_engine_threshold():
+    from intelx.agents.research_engines import web_engine
+    with pytest.raises(ValueError):
+        arxiv_engine(timeout_s=10**6)
+    with pytest.raises(ValueError):
+        MultiEngineSearch(engines={}, timeout_s=601)
+    assert web_engine(timeout_s=3.5).timeout_s == 3.5
+    router = MultiEngineSearch(timeout_s=4.5)
+    assert router.engines["web"].timeout_s == 4.5
+
+
+@pytest.mark.asyncio
+async def test_credential_engine_and_query_refused_without_echo():
+    async def fn(query, cap):
+        return [SearchResult(url="https://example.test/a", title="A", snippet="s")]
+
+    for bad in ("secretvalue", "admin:hunter2", "https://user:pass@host", "s3cr3t", "token-1"):
+        with pytest.raises(ValueError) as ei:
+            MultiEngineSearch(engines={bad: fn}, timeout_s=5.0)
+        assert bad not in str(ei.value)
+    router = MultiEngineSearch(engines={"secretary": fn, "tokenizer": fn}, timeout_s=5.0)
+    for badq in ("secretvalue", "admin:hunter2 quantum", "https://user:pass@host/x"):
+        with pytest.raises(ValueError) as ei:
+            await router.search_detailed(badq)
+        assert "hunter2" not in str(ei.value) and "secretvalue" not in str(ei.value)
+    result = await router.search_detailed("secretary tokenizer monkey keyboard author")
+    assert result.per_engine == {"secretary": 1, "tokenizer": 0} or result.results

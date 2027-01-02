@@ -32,6 +32,7 @@ call inside the existing loop, not a service.
 
 from __future__ import annotations
 import math
+import unicodedata
 
 import asyncio
 import logging
@@ -50,6 +51,7 @@ logger = logging.getLogger("intelx.research_engines")
 EngineFn = Callable[[str, int], Awaitable[list[SearchResult]]]
 
 _DEFAULT_TIMEOUT_S = 20.0
+_MAX_TIMEOUT_S = 600.0
 _DEFAULT_PER_ENGINE = 5
 _DEFAULT_MAX_TOTAL = 15
 _ARXIV_NS = "{http://www.w3.org/2005/Atom}"
@@ -80,10 +82,53 @@ def _validate_timeout(timeout_s: float) -> float:
         value = float(timeout_s)
     except OverflowError:
         raise ValueError("timeout_s must be finite positive")
-    if not math.isfinite(value) or value <= 0:
+    if not math.isfinite(value) or value <= 0 or value > _MAX_TIMEOUT_S:
         raise ValueError("timeout_s must be finite positive")
     return value
 
+
+_CRED_ROOTS = {"secret","secrets","token","tokens","password","passwords","passwd","credential","credentials","apikey","auth","otp","pin","session","bearer","jwt","key","private","vault","passphrase","passcode"}
+_CRED_SUFFIX = ("value","code","id","key","token","secret","hash","data","info","string")
+_HOMOGLYPH = str.maketrans({"а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j","ѕ":"s","һ":"h","ο":"o","α":"a","е":"e","τ":"t","κ":"k","ν":"v","ρ":"p","χ":"x"})
+_LEET = str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"})
+
+def _credential_shaped(text: str) -> bool:
+    """True for credential-bearing identities/queries; never echoes input."""
+    raw = str(text or "")
+    if re.search(r"://[^/\s@]+@", raw):
+        return True
+    folded = raw
+    for _ in range(3):
+        dec = urllib.parse.unquote(folded)
+        if dec == folded:
+            break
+        folded = dec
+    folded = unicodedata.normalize("NFKC", folded).translate(_HOMOGLYPH).lower()
+    if re.search(r"\b(?:admin|root|user|username|login)\s*:\s*\S+", folded):
+        return True
+    if re.search(r"\S+:\S+@", folded):
+        return True
+    for tok in re.split(r"[^a-z0-9@$]+", folded):
+        if not tok:
+            continue
+        t = tok.translate(_LEET)
+        if t in _CRED_ROOTS:
+            return True
+        for root in _CRED_ROOTS:
+            if t.startswith(root) and t[len(root):] in _CRED_SUFFIX:
+                return True
+            if t.endswith(root) and t[:-len(root)] in ("the","my","your","our","api","access","master","login","auth"):
+                return True
+            for pre in ("the","my","your","our"):
+                if t == pre + root:
+                    return True
+    return False
+
+def _screen_identity(text: str, what: str, limit: int = 128) -> str:
+    cleaned = " ".join(str(text or "").split())
+    if not cleaned or len(cleaned) > limit or _credential_shaped(cleaned):
+        raise ValueError(f"{what} refused")
+    return cleaned
 
 def _clean(text: str | None, limit: int = 500) -> str:
     return re.sub(r"\s+", " ", (text or "")).strip()[:limit]
@@ -222,15 +267,18 @@ def semantic_scholar_engine(transport: httpx.AsyncBaseTransport | None = None, *
     return search
 
 
-def web_engine(connector=None) -> EngineFn:
+def web_engine(connector=None, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> EngineFn:
     """IntelX's existing web search router as one engine among several."""
+    timeout_s = _validate_timeout(timeout_s)
 
     async def search(query: str, max_results: int) -> list[SearchResult]:
         from intelx.connectors.search import WebSearchConnector
 
         target = connector or WebSearchConnector()
-        return list(await target.fetch(query, max_results=max_results))
+        return list(await asyncio.wait_for(
+            target.fetch(query, max_results=max_results), timeout_s))
 
+    search.timeout_s = timeout_s  # type: ignore[attr-defined]
     return search
 
 
@@ -282,7 +330,10 @@ class MultiEngineSearch:
     ) -> None:
         if max_results_per_engine < 1 or max_total < 1:
             raise ValueError("engine result caps must be positive")
-        self._engines = engines
+        self._engines = (
+            {_screen_identity(name, "engine name"): fn
+             for name, fn in engines.items()} if engines else engines)
+        engines = self._engines
         self._timeout_s = _validate_timeout(timeout_s)
         # Snapshot per-engine thresholds at construction: later
         # mutation of fn.timeout_s cannot rewrite the receipt.
@@ -310,7 +361,7 @@ class MultiEngineSearch:
                 "arxiv": arxiv_engine(timeout_s=self.timeout_s),
                 "pubmed": pubmed_engine(timeout_s=self.timeout_s),
                 "semantic_scholar": semantic_scholar_engine(timeout_s=self.timeout_s),
-                "web": web_engine(),
+                "web": web_engine(timeout_s=self.timeout_s),
             }
             self._engine_timeouts = {
                 name: _validate_timeout(fn.timeout_s)
@@ -321,9 +372,7 @@ class MultiEngineSearch:
     async def search_detailed(
         self, query: str, *, max_results_per_engine: int | None = None
     ) -> MultiEngineResult:
-        cleaned = " ".join((query or "").split())
-        if not cleaned:
-            raise ValueError("research query must not be empty")
+        cleaned = _screen_identity(query or "", "research query", limit=2000)
         per_engine_cap = max_results_per_engine or self.max_results_per_engine
         engines = self.engines
         effective = {
@@ -346,7 +395,10 @@ class MultiEngineSearch:
                 return name, None, f"typed_timeout:{name}:{effective[name]}s"
             except Exception as exc:  # one dead engine never kills the run
                 logger.warning("research engine %s failed: %s", name, exc)
-                return name, None, f"{type(exc).__name__}: {exc}"
+                msg = str(exc)
+                if _credential_shaped(msg):
+                    msg = "redacted"
+                return name, None, f"{type(exc).__name__}: {msg}"
 
         gathered = await asyncio.gather(*(run_one(name, fn) for name, fn in engines.items()))
         seen: set[str] = set()

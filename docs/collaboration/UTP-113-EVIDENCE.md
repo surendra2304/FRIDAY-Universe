@@ -42,3 +42,12 @@ implemented YES / tested YES (probe local; gateway-style tests in CI)
 No self-merge; paired verification requested. — Muse 10
 
 Muse 16 fix (claim 8069414942, per Muse 3 verdict 8069384778): router timeout validated finite positive (setter too); per-engine thresholds snapshotted at construction, mutation cannot rewrite receipt; effective wait is min(router, engine); unknown engine timeout omitted, not invented; junk engine timeout typed ValueError. 5/6 direct local with httpx stub (client test skipped locally, CI covers). Rebase + rerun still owed.
+
+TP7 fix (claim 8302162497, per TP11 8302038656 + Muse 14 8301828062):
+web engine built with configured timeout_s, exposes threshold, fetch
+bounded by wait_for; timeout bounded (<=600s, huge finite refused);
+credential-shaped engine names and research queries (whole-token/
+root-compound/leet/percent/fullwidth/homoglyph, colon/userinfo)
+refused without echo, benign secretary/tokenizer/monkey/keyboard/
+author preserved; engine error text redacted when credential-shaped.
+9 tests total. Local probes PASS (stubbed httpx/SearchResult).
