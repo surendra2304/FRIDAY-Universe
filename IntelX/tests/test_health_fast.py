@@ -56,7 +56,7 @@ async def test_health_runs_probes_together_and_caches_success(monkeypatch, tmp_p
     second_elapsed = time.monotonic() - started
     assert second.status_code == 200
     assert calls["provider"] == 1 and calls["research"] == 1
-    assert calls["db"] == 2
+    assert calls["db"] == 1  # healthy DB probe is ok-cached briefly
     assert second_elapsed < 0.2
     print(f"health_parallel first={first_elapsed:.3f}s cached_second={second_elapsed:.3f}s")
 
