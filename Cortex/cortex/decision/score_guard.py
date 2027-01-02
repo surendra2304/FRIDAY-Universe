@@ -34,8 +34,11 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
-           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed")
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds",
+           "sessionid", "sessionkey", "cookievalue", "privatevalue", "recoverycode", "recoverykey", "signingvalue", "masterkey", "vaultkey", "passkey", "secretvalue", "tokenvalue", "passwordvalue", "apikeyvalue", "keyvalue", "authvalue", "otpcode", "pincode", "thesecret", "mysecret")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed",
+          "session", "sessions", "cookie", "cookies", "private", "recovery", "signing", "master", "vault", "bearer", "jwt", "passkey", "passkeys")
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
 
 
 def _credential_shaped(value: str) -> bool:
@@ -52,11 +55,27 @@ def _credential_shaped(value: str) -> bool:
     decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
+    # Credential-bearing userinfo / bare user:pass identities are
+    # refused whole (a digits-only right side, e.g. a time, is not).
+    if re.search(r"[^\s/:@]+:[^\s/@]+@", decoded):
+        return True
+    colon = re.search(r"([a-z0-9._%+-]+)\s*:\s*([^\s:]+)", decoded.casefold())
+    if colon and not colon.group(2).isdigit() and (
+            colon.group(1) in ("admin", "user", "root", "login", "account")
+            or any(ch.isdigit() for ch in colon.group(2))
+            or colon.group(1).translate(_LEET) in _WORDS):
+        return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    leet_segments = [seg.translate(_LEET) for seg in segments]
+    if any(seg in _WORDS for seg in leet_segments):
+        return True
     if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
         return True
     skeleton = "".join(segments)
+    leet_skeleton = skeleton.translate(_LEET)
+    if any(marker in leet_skeleton for marker in _STRONG):
+        return True
     if any(marker in skeleton for marker in _STRONG):
         return True
     if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
@@ -64,22 +83,25 @@ def _credential_shaped(value: str) -> bool:
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
-    if any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS):
+    if any(re.match(rf"{word}(\d|$)", skel) for word in _WORDS
+           for skel in (skeleton, leet_skeleton)):
         return True
     if "=" in decoded:
         left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
-        if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
+        if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode|session|cookie|private|recovery|signing|master|vault|bearer|jwt)s?$", left.translate(_LEET)):
             return True
-    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
+    if any(re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase|session|cookie|private|recovery|signing|master|vault|bearer|jwt|passkey)[a-z]", skel)
+           and not skel.startswith(("tokenizer", "secretary", "author", "mastermind", "privateer", "cookbook"))
+           for skel in (skeleton, leet_skeleton)):
         return True
     benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
               "secretary", "tokenizer", "author", "task", "risk")
-    if not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk)\d*", skeleton) and re.search(
-            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps|mnemonic|mnemonics|pin|pins|recoveryphrase|seed)\d*$",
-            skeleton):
+    if any(not re.fullmatch(r"(monkey|donkey|turkey|hockey|keyboard|secretary|tokenizer|author|task|risk|passport|mastermind|privateer|cookbook)\d*", skel) and re.search(
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps|mnemonic|mnemonics|pin|pins|recoveryphrase|seed|session|sessions|cookie|cookies|private|recovery|signing|master|vault|bearer|jwt|passkey|passkeys)\d*$",
+            skel) for skel in (skeleton, leet_skeleton)):
         return True
     if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
-            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth")):
+            word in leet_skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth", "session", "cookie", "private", "recovery", "signing", "master")):
         return True
     return False
 
@@ -148,7 +170,7 @@ class DecisionMatrix:
                         f"{name} must not exceed {_MAX_ITEMS} entries")
         except ValueError:
             raise
-        except BaseException:
+        except Exception:
             raise ValueError(
                 f"{name} must be a collection of non-blank strings") from None
         result = []

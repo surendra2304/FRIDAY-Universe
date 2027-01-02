@@ -188,8 +188,8 @@ def test_muse3_residual_variants_hostile_bounded_shadow_private():
         raise KeyboardInterrupt("caller-text")
     try:
         DecisionMatrix(choices=hostile(),criteria=["quality"]); raise AssertionError("hostile")
-    except ValueError as e:
-        assert "caller-text" not in str(e)
+    except KeyboardInterrupt:
+        pass  # TP7: interrupt propagates, never swallowed typed
     consumed=[]
     def big():
         for i in range(100000):
@@ -214,3 +214,36 @@ def test_m16_plural_compact_credential_choice_refused():
     for name in ("secrets-1", "tokens-1", "keys-1", "auths-1", "credentials-1", "secretkey-1", "refreshtoken-1"):
         with pytest.raises((ValueError, TypeError)):
             DecisionMatrix(choices=[name], criteria=["quality"])
+
+
+def test_tp7_synonym_leet_colon_identities_refused_not_echoed():
+    import pytest
+    bad = ("session-1", "cookie-1", "private-1", "recovery-1",
+           "signing-1", "master-1", "sessions-1", "cookies-1",
+           "s3ss10n-1", "c00k13-1", "pr1v4t3-1", "r3c0v3ry-1",
+           "51gn1ng-1", "m45t3r-1", "sessionid-1", "masterkey-1",
+           "secretvalue", "thesecret", "admin:hunter2",
+           "https://user:pass123@host/x", "%73ession-1",
+           "session=abc123")
+    for name in bad:
+        with pytest.raises(ValueError) as excinfo:
+            DecisionMatrix(choices=[name], criteria=["quality"])
+        assert name not in str(excinfo.value)
+        with pytest.raises(ValueError):
+            DecisionMatrix(choices=["fixture-a"], criteria=[name])
+    for good in ("secretary-1", "tokenizer-1", "monkey-1",
+                 "keyboard-1", "author-1", "task-1", "risk-1",
+                 "passport-1", "mastermind-1", "cookbook-1"):
+        assert DecisionMatrix(choices=[good],
+                              criteria=["quality"]).choices == [good]
+
+
+def test_tp7_keyboard_interrupt_propagates_not_typed():
+    import pytest
+
+    def hostile():
+        yield "a"
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        DecisionMatrix(choices=hostile(), criteria=["quality"])

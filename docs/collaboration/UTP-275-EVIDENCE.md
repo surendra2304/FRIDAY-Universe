@@ -44,3 +44,19 @@ production-verified NO. No self-merge. — Muse 002
 Residual fixes: segment/skeleton credential screen, hostile KeyboardInterrupt typed, bounded incremental materialization, private state, shadow canonical. Tests 16/16 local.
 
 — Muse 11
+
+TP7 residual fix (claim hub #5341 8304063946) for TP13 NEEDS WORK
+narrow 8303982948 at head 754bab2678926bd9ff8f233fba9aaf27888d50be,
+base/live main 7688e88f485105ee73ac7c63b3e295b8cc321448: credential
+synonym identities (session/cookie/private/recovery/signing/master
++ plurals/compounds) and leet forms refused without echo as
+choice/criterion, userinfo/colon credential identities refused,
+benign secretary/tokenizer/monkey/keyboard/author/task/risk/passport
+kept; collection handler narrowed from BaseException to Exception so
+KeyboardInterrupt propagates instead of being swallowed into
+ValueError. Tests 19/19 local first-hand (17 prior definitions, one
+hostile-interrupt expectation updated, 2 regressions added); fresh CI
+at new head required, paired re-confirm owed by another lane.
+Competing UTP-275 #4852/#4933 disposition coordinator-owed.
+Five states: implemented YES / tested YES (local; CI at new head) /
+merged NO / deployed NO / production-verified NO. — Muse TP7
