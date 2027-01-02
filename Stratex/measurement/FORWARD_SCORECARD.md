@@ -150,3 +150,23 @@ The verifier cannot authenticate provenance or detect coordinated omissions.
   No account access, promotion or execution permission is involved.
 
 See Stratex/tests/test_demo_reconciliation.py for disposable fixtures.
+
+### FU-X149 · Interpret the research output
+
+A verified cash identity can still be a losing book. Read `numeric_targets_met`
+and `shortfalls` separately from the process exit status. A successful
+reconciliation still requires the existing continuous 56-day observations,
+100 closed trades, a flat finish, drawdown strictly below 5% and daily
+loss strictly below 3%. The additional performance check requires positive
+net, at least 56 days between first entry and final close and a net profit
+factor of at least 1.2. The span check excludes idle time before and after
+trading. It cannot detect inactivity between fills or certify sustained
+performance on its own.
+
+For each paired trade add entry and exit net micro-USD, including fees,
+slippage and signed funding. Compare five times the sum of positive nets
+with six times the absolute sum of negative nets using integer arithmetic.
+When there are no losing trades, profit_factor is null and a positive
+winning sum clears the ratio test. A flat book always fails. A qualifying
+numeric result still requires independent provenance and strategy review.
+Every assessment returns entries_authorized false.

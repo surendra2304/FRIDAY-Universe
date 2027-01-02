@@ -1,3 +1,4 @@
+import copy
 import json
 import subprocess
 import sys
@@ -138,3 +139,399 @@ def test_midnight_loss_cannot_reset_before_check():
     ] + [[ts + DAY, u, e] for ts, u, e in marks[2:-2880]]
     with pytest.raises(ValueError, match="daily breaker"):
         assess(book, local, venue)
+
+
+def _settlement_inputs():
+    def fill(i, side, qty, pnl):
+        return dict(symbol="BTCUSDT", id=i, orderId=100+i, side=side, qty=str(qty),
+                    realizedPnl=str(pnl), commissionAsset="USDT", commission=".01",
+                    time=i*1000+200, positionSide="BOTH")
+    def inc(i, kind, val, trade=""):
+        return dict(symbol="BTCUSDT",asset="USDT",incomeType=kind, time=i*1000,
+                    income=str(val),tranId=100+i,tradeId=str(trade))
+    grant=dict(inc(1,"TRANSFER",5000),tranId=0,symbol="")
+    trades=[fill(2,"BUY",2,0),fill(4,"SELL",1,3),fill(5,"SELL",1,-1),fill(6,"SELL",2,0)]
+    income=[grant,inc(3,"FUNDING_FEE",-.04),inc(4,"REALIZED_PNL",3,4),
+            inc(5,"REALIZED_PNL",-1,5),inc(7,"FUNDING_FEE",.02)]
+    income.extend(inc(t["id"],"COMMISSION",-.01,t["id"]) for t in trades)
+    tags=[dict(symbol="BTCUSDT",order_id=100+i,strategy=k,ts=i+.3,venue="binance_futures",
+               venue_env="https://demo-fapi.binance.com",side="LONG" if i==2 else "SHORT")
+          for i,k in [(2,"alpha"),(6,"beta")]]
+    return dict(income=income,trades=trades,tags=tags,wallet="5001.94",start=1000,
+                positions=[dict(symbol="BTCUSDT",positionAmt="-2",positionSide="BOTH")])
+
+
+def test_settlement_joins_partial_fills_and_funding_without_closing_open_inventory():
+    from measurement.demo_settled_book import reconcile
+    data=_settlement_inputs()
+    result=reconcile(**data)
+    assert result["closed"]["alpha"]["net"] == "1.93"
+    assert result["closed"]["alpha"]["count"] == 1
+    assert result["open"]["beta"]["net"] == "0.01"
+    assert result["residual"] == "0.00"
+    assert result["entries_authorized"] is False
+    data["tags"]=[]
+    assert reconcile(**data)["closed"]["unattributed"]["count"] == 1
+
+
+def test_settlement_rejects_ambiguous_or_unverified_cash():
+    import pytest
+    from measurement.demo_settled_book import reconcile
+    for case in range(11):
+        x=_settlement_inputs()
+        if case==0: x["income"].append(x["income"][1])
+        if case==1: x["wallet"]="5001.93"
+        if case==2: x["positions"]=[]
+        if case==3: x["trades"][0]["qty"]="nan"
+        if case==4: x["trades"][1]["realizedPnl"]="2"
+        if case==5: x["trades"].pop()
+        if case==6: x["income"][2]["tradeId"]="9"
+        if case==7: x["income"][1]["time"]=2000
+        if case==8: x["trades"][0]["commissionAsset"]="BNB"
+        if case==9: x["trades"][0]["qty"]=".5"
+        if case==10: x["income"][0]["tranId"]=1
+        with pytest.raises(ValueError):
+            reconcile(**x)
+
+
+def test_settlement_reader_refuses_live_saturated_or_moving_book():
+    from measurement.demo_settled_book import collect, reconcile
+    x=_settlement_inputs()
+    class Reader:
+        base_url="https://demo-fapi.binance.com"
+        def account(self):
+            return {"assets":[{"asset":"USDT","walletBalance":next(self.balances)}]}
+        def income(self,start):
+            return x["income"]
+        def signed_get(self,path,params):
+            assert path=="/fapi/v1/userTrades"
+            assert params==dict(symbol="BTCUSDT",fromId=2,limit=1000)
+            return x["trades"]*self.n
+        def open_positions(self):
+            return x["positions"]
+    r=Reader()
+    r.n=1
+    r.balances=iter([x["wallet"]]*2)
+    assert collect(r,x["tags"],1000)==reconcile(**x)
+    r.balances=iter([x["wallet"],"4999"])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.n=250
+    r.balances=iter([x["wallet"]])
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+    r.base_url="https://fapi.binance.com"
+    with pytest.raises(ValueError):
+        collect(r,x["tags"],1000)
+
+
+def test_preentry_replay_waits_for_known_closes_and_keeps_sibling_entries():
+    from measurement.preentry_study import simulate
+    def episode(t,u,p,name="A"):
+        return dict(start=t*1000,end=u*1000 if u else None,net=str(p),owner=name)
+    rows=[episode(1,10,-27),episode(3,110,4),episode(70,115,-2),episode(71,180,7),
+          episode(71,140,9,"B"),episode(80,None,-3),episode(90,None,3,"C")]
+    result=simulate(rows,"budget")
+    assert result["closed"]==4 and result["closed_net"]=="-16"
+    assert result["open"]==1 and result["blocked"]==2
+    assert simulate(list(reversed(rows)),"budget")==result
+    assert simulate(rows,"control")["closed_net"]=="-9"
+    assert simulate(rows,"control")["blocked"]==0
+    assert simulate(rows,"streak")["blocked"]==0
+
+
+def test_preentry_replay_ignores_proofs_and_rejects_unknown_owners():
+    from measurement.preentry_study import simulate
+    rows=[dict(start=1,end=2,net="-1",owner="V43_GATE2_PROOF")]
+    assert simulate(rows,"control")["closed"]==0
+    with pytest.raises(ValueError):
+        simulate([dict(rows[0],owner="unattributed")],"control")
+    with pytest.raises(ValueError):
+        simulate(rows,"unregistered")
+
+
+def test_settlement_episode_times_come_from_trade_records():
+    from measurement.demo_settled_book import reconcile
+    out=reconcile(**_settlement_inputs(),include_episodes=True)
+    assert out["episodes"]==[
+        dict(start=2200,end=5200,owner="alpha",net="1.93"),
+        dict(start=6200,end=None,owner="beta",net="0.01")]
+
+
+def test_preentry_cluster_gate_bounds_concurrency_without_future_closes():
+    from measurement.preentry_study import simulate
+    def trade(t,u):
+        return dict(start=t*1000,end=u*1000 if u else None,net="-1",owner="A")
+    rows=[trade(1,10),trade(2,20),trade(70,90),trade(71,None),trade(100,200)]
+    r=simulate(rows,"one_active")
+    assert (r["closed"],r["blocked"],r["open"]) == (1,3,1)
+    assert simulate(rows,"one_daily")["blocked"] == 4
+    # With simultaneous openings there is no basis to select a winner.
+    clash=[trade(100,130),trade(100,120)]
+    assert simulate(clash,"one_active")["blocked"] == 2
+    assert simulate(clash,"control")["closed"] == 2
+
+
+def _booked_close():
+    return dict(
+        venue="binance_futures",
+        symbol="BTCUSDT",
+        side="LONG",
+        strategy="alpha",
+        entry_order_id="102",
+        order_id="105",
+        entry_time=2.3,
+        exit_time=5.3,
+        gross_pnl=2,
+        fees=0.03,
+        net_pnl=1.97,
+        qty="2",
+    )
+
+
+def test_book_bridge_splits_stale_rows_open_costs_and_closed_funding():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    rows = [
+        row,
+        dict(row, entry_time=0.9),
+        dict(row, exit_time=0.9),
+        dict(row, venue="spot"),
+        dict(row, record_type="VOID"),
+    ]
+    report = reconcile(**_settlement_inputs(), booked_rows=rows)
+    b = report["bridge"]
+    assert b["rows"] == {"stale": 1, "matched": 1}
+    assert b["closed_funding"] == "-0.04"
+    assert b["open_cash"] == "0.01"
+    assert b["stale_net"] == "1.97"
+    assert b["local_net"] == "3.94"
+    assert b["settled_net"] == "1.94"
+    assert b["unlinked_closed"] == 0
+    assert report["entries_authorized"] is False
+    assert "102" not in str(b)
+    assert "bridge" not in reconcile(**_settlement_inputs())
+
+
+def test_book_bridge_diagnoses_unbooked_exits_without_creating_fills():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    for change, reason in [
+        (dict(order_id="", gross_pnl=0, fees=0.01, net_pnl=-0.01), "entry_only"),
+        (dict(entry_order_id=""), "exit_only"),
+        (dict(order_id="999"), "identity_conflict"),
+        (dict(order_id="", entry_order_id=""), "no_link"),
+        (dict(entry_order_id="106", order_id=""), "still_open"),
+        (dict(side="SHORT"), "metadata_conflict"),
+        (dict(qty="1"), "metadata_conflict"),
+        (dict(strategy="beta"), "metadata_conflict"),
+        (dict(gross_pnl=0, net_pnl=-0.03), "cash_mismatch"),
+        (dict(net_pnl=2), "cash_mismatch"),
+    ]:
+        b = reconcile(**_settlement_inputs(), booked_rows=[dict(row, **change)])["bridge"]
+        assert b["rows"] == {reason: 1}
+        assert b["unlinked_closed"] == int(reason in ("identity_conflict", "no_link", "still_open"))
+        assert b["settled_net"] == "1.94"
+    b = reconcile(**_settlement_inputs(), booked_rows=[row, row])["bridge"]
+    assert b["rows"] == {"duplicate": 2}
+    assert b["unlinked_closed"] == 1
+    assert b["unlinked_net"] == "1.93"
+    for change in [dict(fees="NaN"), dict(exit_time=1.5), dict(entry_time=0)]:
+        with pytest.raises(ValueError):
+            reconcile(**_settlement_inputs(), booked_rows=[dict(row, **change)])
+
+
+def test_bridge_rejects_split_references_and_reports_costs_by_evidence_level():
+    from measurement.demo_settled_book import reconcile
+
+    row = _booked_close()
+    claim = dict(row, order_id="", gross_pnl=0, net_pnl=-0.01, fees=0.01, exit_time=3.0)
+    result = reconcile(**_settlement_inputs(), booked_rows=[claim])["bridge"]
+    assert result["cash_correction_by_link"] == {"entry_only": "1.98"}
+    assert result["linked_issues"] == {"early_exit": 1, "cash": 1}
+    clash = dict(row, entry_order_id="106")
+    for rows in ([clash, row], [row, clash]):
+        b = reconcile(**_settlement_inputs(), booked_rows=rows)["bridge"]
+        assert b["rows"] == {"duplicate": 1, "identity_conflict": 1}
+        assert b["unlinked_closed"] == 1
+    data = _settlement_inputs()
+    data["trades"][1]["orderId"] = 0
+    with pytest.raises(ValueError, match="order identity"):
+        reconcile(**data, booked_rows=[row])
+
+
+def test_demo_profit_proof_rejects_padded_book_and_includes_both_fills():
+    book, local, venue = fixture()
+    out = assess(book, local, venue)
+    assert out["numeric_targets_met"] is False
+    assert out["entries_authorized"] is False
+    assert out["shortfalls"] == ["short_execution_span"]
+    assert out["profit_factor"] is None and out["losing_micro_usd"] == 0
+    assert out["winning_micro_usd"] == 600 and out["execution_span_seconds"] == 199 * 30
+    assert 0 < out["max_drawdown_pct"] < 0.01
+    assert 0 < out["max_daily_loss_pct"] < 0.01
+
+
+def test_forward_exact_profit_factor_one_micro_below_and_at_boundary():
+    from measurement.demo_reconciliation import performance
+
+    day = 86400
+    huge = 10**16
+    # Both ratios round to the same float. The gate must use exact money.
+    nets = [6 * huge] + [-5 * huge] + [0] * 98
+    assert performance(nets, 56 * day)["numeric_targets_met"]
+    nets[0] -= 1
+    assert performance(nets, 56 * day)["shortfalls"] == ["profit_factor_below_1_2"]
+    assert "insufficient_closes" in performance(nets[:-1], 56 * day)["shortfalls"]
+    assert "short_execution_span" in performance([1] * 100, 56 * day - 1)["shortfalls"]
+    for net in ([0] * 100, [-1] * 100, [1, -1] * 50):
+        r = performance(net, 56 * day)
+        assert "nonpositive_net" in r["shortfalls"] and not r["numeric_targets_met"]
+
+
+def test_profitable_demo_criteria_need_a_real_last_fill():
+    book, local, venue = fixture()
+    for source in (local, venue):
+        source["end"] += 30
+        for fill in source["fills"]:
+            if fill["execution_id"] == "200":
+                fill["ts"] = source["end"]
+    marks = venue["marks"]
+    for mark in marks[200:]:
+        mark[2] -= 8
+    marks.append([venue["end"], 0, 1000600])
+    out = assess(book, local, venue)
+    assert out["numeric_targets_met"] and out["shortfalls"] == []
+    assert out["research_only"] and not out["entries_authorized"]
+
+
+def test_reconciled_losing_strategy_never_passes_performance():
+    book, local, venue = fixture()
+    for source in (local, venue):
+        for row in source["fills"]:
+            if row["event"] == "close":
+                row.update(gross_pnl=0, net_pnl=-2)
+    for i, mark in enumerate(venue["marks"]):
+        mark[2] = 1_000_000 - min(i, 200) * 2
+    result = assess(book, local, venue)
+    assert result["net_micro_usd"] == -400
+    assert result["losing_micro_usd"] == 400 and result["profit_factor"] == 0
+    assert not result["numeric_targets_met"] and "nonpositive_net" in result["shortfalls"]
+
+
+def test_demo_budget_cross_checks_mark_and_entry_and_never_authorizes_orders():
+    from stop_budget_audit import audit
+    row = dict(t=10000., end=10002., heartbeat=9990., count=2, opening=5000,
+               wallet=4950, floating=10, paused=True, breaker=False, alerts=["ledger"],
+               positions=[["BTCUSDT","BOTH","2","100","90"],["ETHUSDT","BOTH","-1","80","70"]],
+               stops=[["BTCUSDT","BOTH","SELL","60","MARK_PRICE",True,"NEW","STOP_MARKET"],
+                      ["ETHUSDT","BOTH","BUY","120","MARK_PRICE","true","NEW","STOP_MARKET"]])
+    result = audit(row)
+    assert result["equity"] == 4960 and result["downside"] == 120
+    assert result["trigger_equity"] == 4840 and result["trigger_daily_loss_pct"] == 3.2
+    assert result["stress_equity"] < 4840 and result["headroom"] == 0
+    assert result["orders"] == 0
+    assert set(result["flags"]) >= {"paused","measurement_alert","aggregate_limit","daily_limit"}
+    for bad in (dict(row, count=3), dict(row, stops=row["stops"][:1]),
+                dict(row, stops=row["stops"]*2), dict(row, heartbeat=0),
+                dict(row, floating=float("nan")),dict(row, opening=0),dict(row,t=99999)):
+        with pytest.raises(ValueError):
+            audit(bad)
+    for i,bad in [(2,"BUY"),(3,"101"),(4,"CONTRACT_PRICE"),(5,False),(6,"CANCELED")]:
+        changed = copy.deepcopy(row)
+        changed["stops"][0][i] = bad
+        with pytest.raises(ValueError):
+            audit(changed)
+
+
+def test_budget_exposes_drift_and_distinguishes_loss_from_outstanding_risk():
+    from stop_budget_audit import audit
+    row = dict(t=10000., end=10002., heartbeat=9990., count=1, opening=5000,
+               wallet=4900, floating=0, paused=False, breaker=False, alerts=[],
+               positions=[["BTCUSDT","BOTH","1","100","100"]],
+               stops=[["BTCUSDT","BOTH","SELL","60","MARK_PRICE",True,"NEW","STOP_MARKET"]])
+    result = audit(row)
+    assert result["flags"] == []
+    assert result["headroom"] == pytest.approx(9.84)
+    assert audit(dict(row, wallet=4890))["flags"] == ["daily_limit"]
+    assert audit(dict(row, wallet=4890))["headroom"] == 0
+    assert audit(dict(row, floating=1))["flags"] == ["mark_mismatch"]
+    assert audit(dict(row, breaker=True))["headroom"] == 0
+    with pytest.raises(ValueError):
+        audit(dict(row, t=86399., end=86401., heartbeat=86398.))
+
+
+def test_drawdown_history_preserves_breach_after_recovery_and_rejects_reset():
+    from stop_budget_audit import wallet_path, observed_drawdown
+
+    grant = dict(time=1000, asset="USDT", incomeType="TRANSFER", tranId=0, income=5000)
+    cost = dict(grant, time=2000, incomeType="COMMISSION", tranId=1, income=-250)
+    gain = dict(grant, time=5000, incomeType="REALIZED_PNL", tranId=2, income=400)
+
+    def snapshot(t, wallet):
+        return dict(
+            t=t,
+            end=t + 1,
+            heartbeat=t,
+            count=0,
+            opening=5000,
+            wallet=wallet,
+            floating=0,
+            paused=True,
+            breaker=False,
+            alerts=[],
+            positions=[],
+            stops=[],
+        )
+
+    rows = [snapshot(3, 4750), snapshot(6, 5150)]
+    ranges = [(r["t"], r["end"]) for r in rows]
+    receipts = [grant, cost, gain]
+    proof = wallet_path(receipts, 1000, ranges)
+    out = observed_drawdown(rows, proof)
+    assert out["max_observed_drawdown_pct"] == 5 and out["first_drawdown_breach"] == 4
+    assert out["current_drawdown_pct"] == 0 and out["daily_breach_seen"]
+    assert not out["coverage_certified"] and not out["entries_authorized"]
+    for more in [dict(grant, time=2800, tranId=3), cost, dict(cost, time=3500, tranId=4)]:
+        with pytest.raises(ValueError):
+            wallet_path(receipts + [more], 1000, ranges)
+    for bad in [
+        rows[::-1],
+        rows[:1],
+        [dict(rows[0], wallet=4749), rows[1]],
+        [dict(rows[0], opening=4900), rows[1]],
+        [dict(rows[0], floating=5), rows[1]],
+    ]:
+        with pytest.raises(ValueError):
+            observed_drawdown(bad, proof)
+
+
+def test_drawdown_uses_marked_high_and_never_certifies_sparse_observations():
+    from stop_budget_audit import wallet_path, observed_drawdown
+
+    grant = dict(time=1000, asset="USDT", incomeType="TRANSFER", tranId=0, income=5000)
+
+    def snap(t, mark):
+        return dict(
+            t=t,
+            end=t + 1,
+            heartbeat=t,
+            count=1,
+            opening=5000,
+            wallet=5000,
+            floating=mark - 1000,
+            paused=True,
+            breaker=False,
+            alerts=["ledger"],
+            positions=[["BTCUSDT", "BOTH", 1, mark, 1000]],
+            stops=[["BTCUSDT", "BOTH", "SELL", 500, "MARK_PRICE", True, "NEW", "STOP_MARKET"]],
+        )
+
+    rows = [snap(1000, 1300), snap(10000, 1000)]
+    proof = wallet_path([grant], 1000, [(1000, 1001), (10000, 10001)])
+    result = observed_drawdown(rows, proof)
+    assert result["max_observed_drawdown_pct"] == pytest.approx(300 / 5300 * 100)
+    assert not result["daily_breach_seen"] and result["first_drawdown_breach"] == 10001
+    assert result["longest_gap_seconds"] == 9000
