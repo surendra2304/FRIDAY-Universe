@@ -195,3 +195,30 @@ def test_tp7_benign_lookalikes_and_bounds():
     except ValueError:
         pass
     assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"text":"x"*10001}])[0]["status"]=="not_promoted"
+
+
+def test_tp14_credential_compound_plural_bearer_key_forms_refused():
+    bad=["key-1","bearer-1","jwt-1","secretvalue","tokenvalue","password123","mysecret-1","secrets-1","tokens-1","passwords-1"]
+    for b in bad:
+        try:
+            LessonPromotionScheduler().sweep([{**ELIGIBLE,"lesson_id":b}])
+            raise AssertionError(b)
+        except ValueError:
+            pass
+        for field in ("source_ids","allowed_readers"):
+            r=LessonPromotionScheduler().sweep([{**ELIGIBLE,field:[b]}])[0]
+            assert r["status"]=="not_promoted" and b not in str(r)
+        r=LessonPromotionScheduler().sweep([{**ELIGIBLE,"intended_scope":b}])[0]
+        assert r["status"]=="not_promoted" and b not in str(r)
+        r=LessonPromotionScheduler().sweep([{**ELIGIBLE,"text":f"lesson {b} notes"}])[0]
+        assert r["status"]=="not_promoted" and b not in str(r)
+    for good in ("secretary-1","tokenizer-1","monkey-1","keyboard-1","author-1","task-1"):
+        assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"lesson_id":good}])[0]["status"]=="promoted"
+
+def test_tp14_case_shadow_lesson_id_refused():
+    sched=LessonPromotionScheduler()
+    assert sched.sweep([ELIGIBLE])[0]["status"]=="promoted"
+    shadow=sched.sweep([{**ELIGIBLE,"lesson_id":"Lesson-1","allowed_readers":["agent-c"]}])[0]
+    assert shadow["status"]=="not_promoted" and shadow["reason"]=="case_shadow_lesson_id"
+    assert sched.allowed_readers("Lesson-1")==()
+    assert sched.snapshot()["promotion_count"]==1
