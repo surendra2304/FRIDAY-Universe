@@ -175,3 +175,10 @@
 - **[FU-X191](redesign/expansion.md#FU-X191)** · Avoid admitting hedges when recent prices signal a discount exit.
 - **[FU-X192](redesign/expansion.md#FU-X192)** · Transfer hedge rules to the remaining eleven symbols.
 - **[FU-X193](redesign/expansion.md#FU-X193)** · Verify capped funding projections with a frozen public demo basket.
+- **[FU-X194](redesign/expansion.md#FU-X194)** · Measure actual exit gaps against the finished demo triggers.
+- **[FU-X195](redesign/expansion.md#FU-X195)** · Test directional momentum transfer after delayed entry.
+- **[FU-X196](redesign/expansion.md#FU-X196)** · Compare perpetual funding on two venues with separate collateral.
+- **[FU-X197](redesign/expansion.md#FU-X197)** · Compare contrarian and aligned market breadth against the unfiltered strategy.
+- **[FU-X198](redesign/expansion.md#FU-X198)** · Separate profitable short exposure from market selection.
+- **[FU-X199](redesign/expansion.md#FU-X199)** · Observe a fixed short schedule prospectively across 36 markets.
+- **[FU-X200](redesign/expansion.md#FU-X200)** · Challenge short selection and a Bitcoin risk veto over an earlier cycle.

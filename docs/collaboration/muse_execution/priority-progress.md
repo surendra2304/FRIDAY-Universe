@@ -769,3 +769,32 @@ The FU-X193 prospective opening evidence uses only public test order books and f
 [Stratex CI](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53191120884/job/164716673918) passed at ce514943c through FU-X192. The corresponding local run passed 1,154 tests and the local integrated branch at 975629fee through FU-X193 passed 1,158. The overall workflow failed the unrelated FRIDAY year assertion again. No candidate has approval. No production change, account write or entry release.
 
 The resumed public-only observer captured the January 1 20:00 UTC boundary at 20:02:04 UTC. Offline replay verified the noon, 16:00 and 20:00 prefixes against the previous observations. Three of six checkpoints are present. No matured control is recorded. The next expected collection is January 2 at 00:02 UTC.
+
+### FU-X194 — Measure actual exit gaps against the finished demo triggers
+PR #5342. Receipt reconciliation passed. Two trailing exits lack trigger linkage. Even the optimistic adjustment failed to remove the loss. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X195 — Test directional momentum transfer after delayed entry
+PR #5343. None of 72 scenarios passed. A separate replay reproduced 14,548 simulated rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X196 — Compare perpetual funding on two venues with separate collateral
+PR #5344. All eight cases lost. Offline reproduction matched 568 simulation rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X197 — Compare contrarian and aligned market breadth against the unfiltered strategy
+PR #5345. Stress reached the drawdown limit in development. The outside panel reversed sign at the second delay. Reproduced 15,231 rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X198 — Separate profitable short exposure from market selection
+PR #5346. Four of 24 individual cases passed. All rotations beat selection on the six-market transfer group. Reproduced 61,911 rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X199 — Observe a fixed short schedule prospectively across 36 markets
+PR #5347. The first 36-market prefix was archived before the January 2 08:00 UTC open. Later observation and closure evidence pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X200 — Challenge short selection and a Bitcoin risk veto over an earlier cycle
+PR #5348. Neither variant qualified. An offline rerun reproduced the summary and 40,452 overlapping rows. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### January 2 evidence through FU-X200
+
+The new historical studies together reproduced 132,710 simulated rows with overlapping clocks, costs and controls. These rows cannot be combined as independent trades. The selected short panel reversed sign in the earlier period. A Bitcoin trend veto reduced exposure but did not restore profitability. No promotion or deployment. No account writes.
+
+[Stratex CI through FU-X199](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/53265355097/job/164953646879) passed at ef5b4fb19. The workflow failed in FRIDAY on a test expecting 2026. The combined local Stratex run through FU-X200 at 011f34b67 passed 1,175 tests. Independent review is outstanding.
+
+The six-boundary directional comparison has five prefixes. The January 2 04:00 UTC prefix was recovered at 06:57 UTC and is late. The last comparison is due at 08:17 UTC. The eight-week short observation uses a separate calendar and is not a demo trade.
