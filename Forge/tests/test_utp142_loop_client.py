@@ -203,7 +203,7 @@ def test_muse3_credential_shadow_rename_result_residual():
            "vault-1", "keystore-1", "mfa-1", "totp-1", "2fa-1",
            "mysession-1", "xsessiony-1", "admin:hunter2",
            "https://user:pass123@host/x", "s3cret-1", "\u0301\u0302"]
-    for name in bad:
+    for i, name in enumerate(bad):
         result = c.run(name, lambda: 1)
         assert result["status"] == "failed", name
         assert result["job_id"] is None, name
@@ -237,3 +237,30 @@ def test_muse3_credential_shadow_rename_result_residual():
         assert result["error"] == "result_value_refused", i
         assert "secret-1" not in str(c.jobs)
         assert "token-1" not in str(c.jobs)
+
+
+def test_tp14_joined_credential_forms_refused():
+    c = LoopClient("a")
+    bad = ["xotp", "otpabc", "xpin", "pinabc", "xseed", "seedabc",
+           "xmfa", "certificate-1", "login-1"]
+    for i, name in enumerate(bad):
+        result = c.run(name, lambda: 1)
+        assert result["status"] == "failed", name
+        assert result["job_id"] is None, name
+        assert name not in str(result), name
+        assert name not in str(c.jobs), name
+        try:
+            LoopClient(name)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(name)
+        # Result values refused/redacted whole, never retained.
+        result = c.run(f"r{i}", lambda v=name: v)
+        assert result["status"] == "failed", name
+        assert result["error"] == "result_value_refused", name
+        assert name not in str(c.jobs), name
+    for good in ("shipping-1", "opinion-1", "pineapple-1",
+                 "seedling-1", "secretary-1", "tokenizer-1",
+                 "monkey-1", "keyboard-1", "author-1", "task-1"):
+        assert LoopClient(good).run(good, lambda: 1)["status"] == "completed"

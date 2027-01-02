@@ -66,14 +66,16 @@ def _credential_shaped(value):
     scrubbed = skeleton
     for benign in ("secretary", "tokenizer", "monkey", "donkey", "turkey",
                    "hockey", "keyboard", "author", "mastermind",
-                   "passport", "task", "risk"):
+                   "passport", "task", "risk", "shipping", "opinion",
+                   "pineapple", "seedling"):
         scrubbed = scrubbed.replace(benign, "")
     if any(m in scrubbed for m in (
             "session", "cookie", "private", "recovery", "signing",
             "master", "mnemonic", "seedphrase", "passkey", "jwt",
             "vault", "keystore", "auth", "token", "secret",
             "credential", "totp", "password", "passwd",
-            "passphrase", "passcode", "key")):
+            "passphrase", "passcode", "key", "otp", "pin", "seed",
+            "mfa", "certificate", "login")):
         return True
     return False
 

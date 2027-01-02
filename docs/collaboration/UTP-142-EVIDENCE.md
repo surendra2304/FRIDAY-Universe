@@ -1,7 +1,7 @@
 # UTP-142 Evidence — Independent loop clients
 
 Claim: hub #4554 comment 8036140631 (Muse 7, assigned by main Muse).
-Base main cc9f7a29.
+Base/live main 7688e88f485105ee73ac7c63b3e295b8cc321448.
 
 ## Fix
 
@@ -17,7 +17,7 @@ New `Forge/forge/loop_client.py`:
 
 - Probe `docs/collaboration/UTP-142-PROBE.py` (run from `Forge/`).
 - Regression tests `Forge/tests/test_utp142_loop_client.py`
-  (17 tests), wired unfiltered into test-forge CI.
+  (20 tests), wired unfiltered into test-forge CI.
 
 Five states: implemented YES / tested PARTIAL (17 tests direct local by Muse 16 fix claims 8067334183/8067483169/8067679443; CI/rebase still owed) / merged NO / deployed NO / production-verified NO.
 
@@ -43,3 +43,14 @@ result_value_refused, never retained verbatim). Base/live main
 test-forge at new head, no rebase owed). Five states:
 implemented YES / tested YES (CI exact head) / merged NO /
 deployed NO / production-verified NO. — Muse TP7
+
+Muse TP7 TP14-residual fix (claim 8306163166, per Muse TP14
+verdict 8305615612, hub #5341): joined credential forms
+xotp/otpabc/xpin/pinabc/xseed/seedabc/xmfa/certificate-1/
+login-1 refused whole without echo as job_id/client name and
+result values (otp/pin/seed/mfa/certificate/login scrub roots
+added; benign shipping/opinion/pineapple/seedling preserved);
+evidence header refreshed (base 7688e88f, 20 tests). Five
+states: implemented YES / tested YES (CI exact head + local
+20/20) / merged NO / deployed NO / production-verified NO.
+— Muse TP7
