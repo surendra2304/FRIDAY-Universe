@@ -403,3 +403,16 @@ async def test_readyz_fields_unchanged_in_mock_mode(client: AsyncClient):
     assert data["model_provider"] == "mock"
     assert data["model_provider_check"] == "local_mock"
     assert data["storage"] == "ok"
+
+
+def test_anthropic_range_in_pyproject_llm_dependencies():
+    """Dependabot bump regression: llm anthropic range must stay >=2.22.0,<3.0."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    llm_anthropic = [item for item in project["optional-dependencies"]["llm"]
+                     if item.lower().startswith("anthropic>=")]
+
+    assert llm_anthropic == ["anthropic>=2.22.0,<3.0"]
