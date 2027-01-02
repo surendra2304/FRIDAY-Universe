@@ -3738,3 +3738,49 @@ def test_prior_calendar_has_no_leap_day_in_three_years_and_uses_exact_clock():
     assert len(rows)==3285
     assert not mismatch("BTCUSDT",rows,start=EARLY,stop=BEGIN)
     assert mismatch("BTCUSDT",rows[:-1],start=EARLY,stop=BEGIN)["index"]==3284
+
+
+def test_settled_gate_embargo_direction_and_stale_or_incomplete_samples():
+    from settled_direction import gate
+    import pytest
+
+    items=[dict(start=1100+i,end=1140+i,qty=-1,net=1.)for i in range(30)]
+    assert gate(items,1200,-1)["allow"]
+    assert gate(items,1200,1)["count"]==0
+    assert not gate(items[:-1],1200,-1)["allow"]
+    assert not gate(items,2300,-1)["allow"]
+    items[0].update(start=1170,end=1198)
+    assert gate(items,1200,-1)["count"]==30
+    items[0]["end"]=1199
+    assert gate(items,1200,-1)["count"]==29
+    items[0]["end"]=1198
+    items[1]["net"]=float("nan")
+    with pytest.raises(ValueError):gate(items,1200,-1)
+
+
+def test_settled_gate_removes_best_and_uses_last_thirty_in_settlement_order():
+    from settled_direction import gate
+
+    sample=[dict(start=i+1060,end=1100+i,qty=1,net=-1.)for i in range(31)]
+    sample[0]["net"]=1e6
+    sample[1]["net"]=50
+    a=gate(sample[::-1],1200,1)
+    assert a["count"]==30 and a["net"]==21 and not a["allow"]
+    sample[2]["net"]=50
+    assert gate(sample,1200,1)["allow"]
+    sample[1]["net"]=sample[2]["net"]=16
+    assert not gate(sample,1200,1)["allow"]
+
+
+def test_settled_shadow_matches_portfolio_cash_and_has_no_unsettled_exit():
+    from settled_direction import shadow
+    from market_breadth import run
+    from collections import namedtuple
+
+    bar=namedtuple("bar","open high low close funding")
+    b=bar(100,101,99,100,.1)
+    panel={"X":dict(bars=[b]*110,marks=[b]*110)}
+    slots={0:dict(sym="X",qty=-1,entry=100,dist=3),45:dict(sym="X",qty=1,entry=100,dist=3)}
+    rows=shadow(panel,slots)
+    assert rows==run(panel,slots,True,False,mixed=True)[1]
+    assert [x["end"]for x in rows]==[42,87]
