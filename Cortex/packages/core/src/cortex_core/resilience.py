@@ -438,6 +438,16 @@ class SelfHealingSupervisor:
         self._attempts: dict[str, int] = {}
         self._repair_fns: dict[str, Callable[[], Awaitable[bool]]] = {}
         self.escalations: list[dict[str, Any]] = []
+        # Counter reconciliation (TASK-P22-142 follow-up): cumulative
+        # per-process-epoch counters, never derived from the capped
+        # retained lists below. ``escalations`` keeps only the last 20
+        # fires and the notifier's ``deliveries`` only the last 50
+        # attempts, so list lengths undercount once either cap binds.
+        # Every fire either reaches the notifier (an attempt) or is
+        # streak-suppressed here, so per epoch:
+        #   fires == attempts + streak_suppressed
+        self._escalation_fires: int = 0
+        self._streak_suppressed: int = 0
         # TASK-CTX-004: consecutive cycles each subsystem has spent in
         # ``run.unconfigured`` — the "no health signal" streak. A restart
         # builds a new supervisor, so streaks reset with the process (and a
@@ -478,6 +488,46 @@ class SelfHealingSupervisor:
         """A repair returns True when it *verified* the subsystem works again."""
         self._repair_fns[subsystem] = repair
 
+    def _record_fire(self, escalation: dict[str, Any]) -> None:
+        """Count one escalation fire and retain it in the capped list.
+
+        Assigns a per-epoch ``fire_id`` (1-based, monotonic within the
+        process) so a retained record can be matched to its delivery
+        record even after older fires fall out of the 20-entry list.
+        """
+        self._escalation_fires += 1
+        escalation.setdefault("fire_id", self._escalation_fires)
+        self.escalations.append(escalation)
+        self.escalations = self.escalations[-20:]
+
+    def escalation_counters(self) -> dict[str, Any]:
+        """Cumulative escalation counters for this process epoch.
+
+        ``fires == attempts + streak_suppressed`` holds by construction:
+        ``_escalate``/``_deliver_ratio_alert`` count a fire, then either
+        streak-suppress it (counted here, never reaching the notifier)
+        or hand it to the notifier (counted as an attempt there, whether
+        delivered, duplicate-suppressed, or failed). Retained-list sizes
+        are reported separately with their caps; they are windows, not
+        totals, and must not be cited as epoch counts.
+        """
+        notifier_status = self.notifier.status() if hasattr(self.notifier, "status") else {}
+        attempts = notifier_status.get("attempts")
+        if attempts is None:
+            attempts = len(getattr(self.notifier, "deliveries", []))
+        return {
+            "fires": self._escalation_fires,
+            "attempts": attempts,
+            "streak_suppressed": self._streak_suppressed,
+            "delivered": notifier_status.get("delivered"),
+            "suppressed_duplicates": notifier_status.get("suppressed_duplicates"),
+            "reconciles": self._escalation_fires == attempts + self._streak_suppressed,
+            "escalations_retained": len(self.escalations),
+            "escalations_retained_cap": 20,
+            "attempts_retained": notifier_status.get("attempts_retained"),
+            "attempts_retained_cap": notifier_status.get("attempts_retained_cap", 50),
+        }
+
     async def _notify(self, escalation: dict[str, Any], run: HealingRun) -> dict[str, Any]:
         """Hand the escalation to the operator channel; never let delivery break healing."""
         try:
@@ -516,16 +566,17 @@ class SelfHealingSupervisor:
         configured must not consume the streak — the escalation is retried
         on a later cycle, so enabling the channel mid-outage still pages.
         """
-        self.escalations.append(escalation)
-        self.escalations = self.escalations[-20:]
+        self._record_fire(escalation)
         subsystem = str(escalation.get("subsystem", ""))
         if subsystem in self._escalated_streaks:
+            self._streak_suppressed += 1
             run.escalations_delivered.append(
                 {
                     "subsystem": escalation.get("subsystem"),
                     "reason": escalation.get("reason"),
                     "at": escalation.get("at"),
                     "channel": self.notifier.channel,
+                    "fire_id": escalation.get("fire_id"),
                     "delivered": False,
                     "detail": "suppressed: already escalated for this failure streak",
                 }
@@ -579,8 +630,7 @@ class SelfHealingSupervisor:
         (``_notify``) plus the COR-013 fix-up — only a landed delivery marks
         the streak.
         """
-        self.escalations.append(escalation)
-        self.escalations = self.escalations[-20:]
+        self._record_fire(escalation)
         return await self._notify(escalation, run)
 
     async def _evaluate_ratio_check(self, run: HealingRun) -> None:
@@ -889,7 +939,11 @@ class SelfHealingLoop:
             "last_repairs": [
                 r.as_dict() if hasattr(r, "as_dict") else r for r in (self.last_run.repairs if self.last_run else [])
             ],
-            "escalation_channel": self.supervisor.notifier.status(),
+            "escalation_channel": {
+                **self.supervisor.notifier.status(),
+                "streak_suppressed": self.supervisor.escalation_counters()["streak_suppressed"],
+            },
+            "escalation_counters": self.supervisor.escalation_counters(),
             # TASK-CTX-004: the standing escalation-ratio check — per-subsystem
             # unconfigured streaks, signal rates, delivery gap, last alert.
             "ratio_check": self.supervisor.ratio_check_status(),
@@ -1097,6 +1151,11 @@ class EscalationNotifier:
         self.dedupe_window_seconds = dedupe_window_seconds
         self.deliveries: list[dict[str, Any]] = []
         self.suppressed = 0
+        # Cumulative per-epoch totals. ``deliveries`` is capped at the
+        # last 50 records, so its length is a retained window, not the
+        # attempt total; status() reports these counters instead.
+        self._attempts_total = 0
+        self._delivered_total = 0
         self._last_sent: dict[tuple[str, str], float] = {}
 
     @property
@@ -1111,20 +1170,22 @@ class EscalationNotifier:
 
     async def deliver(self, escalation: dict[str, Any]) -> dict[str, Any]:
         key = (str(escalation.get("subsystem", "")), str(escalation.get("reason", "")))
+        self._attempts_total += 1
         record = {
             "subsystem": escalation.get("subsystem"),
             "reason": escalation.get("reason"),
             "at": _utcnow().isoformat(),
             "channel": self.channel,
+            "fire_id": escalation.get("fire_id"),
         }
         if self.webhook_url is None:
             record.update({"delivered": False, "detail": "no escalation channel configured"})
-            self.deliveries.append(record)
+            self._retain(record)
             return record
         if self._recently_sent(key):
             self.suppressed += 1
             record.update({"delivered": False, "detail": "duplicate suppressed within dedupe window"})
-            self.deliveries.append(record)
+            self._retain(record)
             return record
 
         payload: dict[str, Any] = escalation
@@ -1160,17 +1221,25 @@ class EscalationNotifier:
                 # Transport errors can embed the URL; the record must not.
                 detail = detail.replace(self.webhook_url, self.channel)
             record.update({"delivered": False, "detail": detail})
-        self.deliveries.append(record)
-        self.deliveries = self.deliveries[-50:]
+        self._retain(record)
         return record
 
+    def _retain(self, record: dict[str, Any]) -> None:
+        if record.get("delivered"):
+            self._delivered_total += 1
+        self.deliveries.append(record)
+        self.deliveries = self.deliveries[-50:]
+
     def status(self) -> dict[str, Any]:
-        delivered = [d for d in self.deliveries if d.get("delivered")]
         return {
             "channel": self.channel,
             "channel_configured": self.webhook_url is not None,
-            "attempts": len(self.deliveries),
-            "delivered": len(delivered),
+            # Cumulative epoch totals, not retained-list lengths: the
+            # 50-record cap must not undercount attempts/delivered.
+            "attempts": self._attempts_total,
+            "delivered": self._delivered_total,
             "suppressed_duplicates": self.suppressed,
+            "attempts_retained": len(self.deliveries),
+            "attempts_retained_cap": 50,
             "last_attempt": self.deliveries[-1] if self.deliveries else None,
         }
