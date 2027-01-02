@@ -21,6 +21,7 @@ Every significance claim must include:
 """
 import math
 import time
+from numbers import Real
 
 import numpy as np
 
@@ -162,6 +163,31 @@ def compute_max_drawdown(equity_curve: list[float]) -> float:
     return max_dd
 
 
+def _observed_max_drawdown(equity_curve: list[float]) -> float | None:
+    """Return unknown unless we have at least two finite numeric equity observations.
+
+    The first observation must provide a positive drawdown denominator. Later
+    zero or negative equity is retained as real adverse evidence, not discarded.
+    """
+    try:
+        if len(equity_curve) < 2:
+            return None
+        values = []
+        for value in equity_curve:
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                return None
+            value = float(value)
+            if not math.isfinite(value):
+                return None
+            values.append(value)
+        if values[0] <= 0:
+            return None
+        result = compute_max_drawdown(values)
+        return result if math.isfinite(result) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def can_classify(
     config,
     elapsed_days: float = 30.0,
@@ -262,7 +288,7 @@ def evaluate_against_acceptance_criteria(
     # ── Full evaluation ───────────────────────────────────────────────────
     stats_result = compute_trade_stats(trade_returns)
     significance = t_test_positive_expectancy(trade_returns)
-    max_dd = compute_max_drawdown(equity_curve)
+    max_dd = _observed_max_drawdown(equity_curve)
 
     criteria = {}
 
@@ -299,11 +325,19 @@ def evaluate_against_acceptance_criteria(
         }
 
     # 4. Max drawdown
-    criteria["max_drawdown"] = {
-        "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
-        "actual": f"{max_dd * 100:.2f}%",
-        "verdict": "PASS" if max_dd <= config.max_acceptable_drawdown_pct else "FAIL",
-    }
+    if max_dd is None:
+        criteria["max_drawdown"] = {
+            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
+            "actual": None,
+            "verdict": "INCONCLUSIVE",
+            "reason": "INSUFFICIENT_OR_INVALID_EQUITY_EVIDENCE",
+        }
+    else:
+        criteria["max_drawdown"] = {
+            "required": f"<= {config.max_acceptable_drawdown_pct * 100:.1f}%",
+            "actual": f"{max_dd * 100:.2f}%",
+            "verdict": "PASS" if max_dd <= config.max_acceptable_drawdown_pct else "FAIL",
+        }
 
     # 5. Statistical significance
     criteria["statistical_significance"] = {
@@ -347,7 +381,7 @@ def evaluate_against_acceptance_criteria(
         "criteria": criteria,
         "statistics": stats_result,
         "significance_test": significance,
-        "max_drawdown": round(max_dd, 6),
+        "max_drawdown": round(max_dd, 6) if max_dd is not None else None,
         "classification_rule": (
             "Final classification requires >= "
             f"{config.min_required_trades} closed trades."
