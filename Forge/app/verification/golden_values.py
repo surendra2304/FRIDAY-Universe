@@ -592,6 +592,97 @@ def classify_pairs(
     return GoldenReport(outcomes=outcomes)
 
 
+def verify_against_reference(
+    pairs: list[GoldenPair],
+    reference_values: dict[str, Any] | None,
+    *,
+    reference_revision: str | None = None,
+) -> dict[str, Any]:
+    """UTP-043: check generated expected values against an independent
+    reference, never against the implementation's own output.
+
+    ``reference_values`` maps a call source (as extracted, e.g.
+    ``"add(2, 3)"``) to a reviewed expected value established
+    independently of the implementation under test, identified by
+    ``reference_revision``. Per pair: ``accepted`` when the generated
+    expectation equals the reference, ``flagged`` when it differs, and
+    ``unresolved`` when the reference has no entry for the call. With
+    no reference at all the whole verdict is ``unresolved`` — the
+    implementation's output is never substituted as ground truth, and
+    nothing here rewrites expectations, so a mutated implementation
+    still fails against the reference-backed tests.
+    """
+    if pairs is None or isinstance(pairs, (str, bytes, dict)):
+        pairs = []
+    else:
+        try:
+            pairs = list(pairs)
+        except TypeError:
+            pairs = []
+    revision_ok = type(reference_revision) is str and bool(reference_revision.strip()) and reference_revision == reference_revision.strip() and len(reference_revision) <= 512
+    reference = reference_values if type(reference_values) is dict else {}
+    reference = {k: v for k, v in reference.items() if type(k) is str and k.strip() and len(k) <= 512}
+    available = bool(reference) and revision_ok and bool(pairs)
+    seen_calls = set()
+    duplicate_calls = set()
+    for pair in pairs:
+        call = getattr(pair, "call_source", None)
+        if type(call) is not str or not call.strip() or len(call) > 512:
+            call = None
+        if call in seen_calls:
+            duplicate_calls.add(call)
+        seen_calls.add(call)
+    def _strict_equal(left, right):
+        if type(left) is not type(right):
+            if isinstance(left, bool) or isinstance(right, bool):
+                return False
+            if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+                return False
+            return False
+        return left == right
+    outcomes: list[dict[str, Any]] = []
+    for pair in pairs:
+        if not available or pair.call_source in duplicate_calls or pair.call_source not in reference:
+            status = "unresolved"
+            reference_value = reference.get(pair.call_source) if available else None
+        elif _strict_equal(pair.expected, reference[pair.call_source]):
+            status = "accepted"
+            reference_value = reference[pair.call_source]
+        else:
+            status = "flagged"
+            reference_value = reference[pair.call_source]
+        outcomes.append(
+            {
+                "call": pair.call_source,
+                "file": pair.file,
+                "test_name": pair.test_name,
+                "expected": pair.expected,
+                "reference_value": reference_value,
+                "status": status,
+            }
+        )
+    if not available:
+        overall = "unresolved"
+    elif any(o["status"] == "flagged" for o in outcomes):
+        overall = "flagged"
+    elif any(o["status"] == "unresolved" for o in outcomes):
+        overall = "unresolved"
+    else:
+        overall = "accepted"
+    return {
+        "status": overall,
+        "reference_available": available,
+        "reference_revision": reference_revision.strip() if available else None,
+        "outcomes": outcomes,
+        "counts": {
+            "pairs": len(outcomes),
+            "accepted": sum(1 for o in outcomes if o["status"] == "accepted"),
+            "flagged": sum(1 for o in outcomes if o["status"] == "flagged"),
+            "unresolved": sum(1 for o in outcomes if o["status"] == "unresolved"),
+        },
+    }
+
+
 def correction_records(report: GoldenReport) -> list[dict[str, Any]]:
     """Machine-readable correction records for TEST-defect mismatches.
 
