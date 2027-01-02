@@ -126,3 +126,97 @@ def test_flat_from_startup_does_not_clear():
     eng._observe_venue_book_flat()
     assert eng._rearm_signal_latch_after_reconcile() == 0
     assert len(eng._last_signal_bar) == 3
+
+
+def test_legacy_position_timeout_does_not_clear_latch_or_last_observation():
+    from exchanges.exchange_implementations import BybitExchangeAdapter
+
+    class UnavailablePositions:
+        def fetch_positions(self):
+            raise TimeoutError("owned connection failure fixture")
+
+    # No adapter constructor, network, account, or daemon is involved.
+    legacy = object.__new__(BybitExchangeAdapter)
+    legacy._ccxt_client = UnavailablePositions()
+    legacy.api_key = "fixture-only"
+    assert legacy.get_positions() == []  # Legacy contract: error and empty look alike.
+    key = ("owned_fixture", "bybit", "fixture-symbol", "4h", BAR)
+    eng = _engine({"bybit": legacy}, latch={key: True})
+    eng._venue_book_nonempty["bybit"] = True
+
+    eng._observe_venue_book_flat()
+    assert eng._rearm_signal_latch_after_reconcile() == 0
+    assert eng._last_signal_bar == {key: True}
+    assert eng._venue_book_nonempty == {"bybit": True}
+
+
+def test_invalid_tri_state_response_is_not_confirmed_empty():
+    key = ("owned_fixture", VENUE, "fixture-symbol", "4h", BAR)
+    eng = _engine({VENUE: FakeAdapter({})}, latch={key: True})
+    eng._venue_book_nonempty[VENUE] = True
+
+    eng._observe_venue_book_flat()
+    assert eng._rearm_signal_latch_after_reconcile() == 0
+    assert eng._last_signal_bar == {key: True}
+    assert eng._venue_book_nonempty == {VENUE: True}
+
+
+def _binance_with_owned_position_payload(payload):
+    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+
+    adapter = object.__new__(BinanceFuturesAdapter)
+    adapter._has_credentials = lambda: True
+    adapter._get = lambda endpoint, **_: payload
+    return adapter
+
+
+def test_binance_malformed_snapshot_retains_latch():
+    for payload in (
+        {"error": "upstream unavailable"},
+        [{}],
+        [{"symbol": "BTCUSDT", "positionAmt": "NaN"}],
+        [{"symbol": "BTCUSDT", "positionAmt": None}],
+        [{"symbol": "BTCUSDT", "positionAmt": False}],
+        [{"symbol": "BTCUSDT", "positionAmt": "2", "markPrice": "malformed"}],
+        [{"symbol": "BTCUSDT", "positionAmt": "0"}, "incomplete row"],
+    ):
+        adapter = _binance_with_owned_position_payload(payload)
+        key = ("owned_fixture", VENUE, "fixture-symbol", "4h", BAR)
+        eng = _engine({VENUE: adapter}, latch={key: True})
+        eng._venue_book_nonempty[VENUE] = True
+
+        eng._observe_venue_book_flat()
+        assert eng._rearm_signal_latch_after_reconcile() == 0, payload
+        assert eng._last_signal_bar == {key: True}
+        assert eng._venue_book_nonempty == {VENUE: True}
+        assert adapter.get_positions_or_none() is None
+
+
+def test_binance_confirmed_flat_snapshot_can_still_clear_latch():
+    for payload in ([], [{"symbol": "BTCUSDT", "positionAmt": "0.000"}]):
+        adapter = _binance_with_owned_position_payload(payload)
+        key = ("owned_fixture", VENUE, "fixture-symbol", "4h", BAR)
+        eng = _engine({VENUE: adapter}, latch={key: True})
+        eng._venue_book_nonempty[VENUE] = True
+
+        eng._observe_venue_book_flat()
+        assert eng._rearm_signal_latch_after_reconcile() == 1
+        assert eng._last_signal_bar == {}
+        assert eng._venue_book_nonempty == {VENUE: False}
+
+
+def test_binance_well_formed_nonempty_snapshot_does_not_clear_latch():
+    payload = [{
+        "symbol": "BTCUSDT", "positionAmt": "1.25",
+        "entryPrice": "100", "markPrice": "101", "unRealizedProfit": "1",
+    }]
+    adapter = _binance_with_owned_position_payload(payload)
+    key = ("owned_fixture", VENUE, "fixture-symbol", "4h", BAR)
+    eng = _engine({VENUE: adapter}, latch={key: True})
+
+    book = adapter.get_positions_or_none()
+    assert book is not None and len(book) == 1 and book[0].quantity == 1.25
+    eng._observe_venue_book_flat()
+    assert eng._rearm_signal_latch_after_reconcile() == 0
+    assert eng._last_signal_bar == {key: True}
+    assert eng._venue_book_nonempty == {VENUE: True}
