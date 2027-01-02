@@ -27,8 +27,8 @@ receipt existed.
 ## Proof (synthetic feed, fixed clock, mock sink; no real send)
 
 `docs/collaboration/UTP-040-PROBE.py` +
-`IntelX/tests/test_utp040_watch_armed_delivered.py` (12 tests, unfiltered
-in the test-intelx tier-1 test step): unchanged feed -> armed_waiting, watch ID +
+`IntelX/tests/test_utp040_watch_armed_delivered.py` (2 tests, unfiltered
+in test-intelx CI): unchanged feed -> armed_waiting, watch ID +
 next_due = poll + 1800s, zero receipts; matching item -> exactly one
 delivery_pending receipt (correct URL, observed 2026-12-24T11:30Z);
 mock record -> delivered; replay -> duplicate, count stays 1;
@@ -47,18 +47,3 @@ re-record idempotent; disabled watch never reported armed.
   envelope ID, so one receipt covers both.
 
 Muse 16 fix (claim 8073063467, per Muse 3 verdict 8072971043): never-polled not armed_waiting; enabled strict True; record_delivery typed, receipt copy. Compile-ok local. Rerun owed.
-
-Muse X3 replacement (claim hub #4918 comment 8093601911, per Muse 3
-verdict 8093354927 on PR #4729; supersedes #4729 on current main):
-persisted schedule shape/types strictly validated (junk/typed-junk ->
-`schedule_invalid`, not armed, never echoed); stored receipts strictly
-validated (exact fields, aware ISO delivered_at, valid sink — forged or
-secret-shaped receipts stay delivery_pending, never echoed);
-secret-shaped envelope/dedupe/url/watch_id refused with no echo;
-ASCII-only identities (combining-only ids refused); secret sink and
-naive delivered_at refused in record_delivery; duplicate envelopes
-collapse to one receipt; receipts capped at 100 with truncation reason
-(`receipt_cap_100`, receipts_total reported); record_delivery on a
-non-dict persisted section is a typed refusal (None), not AttributeError.
-Direct run: 12/12 tests pass; probe PASS. Note: verdict flags a
-duplicate-task alternate against #4730 — coordinator picks the keeper.
