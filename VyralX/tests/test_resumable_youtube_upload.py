@@ -477,6 +477,11 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
         # Case B: The render file changed -> enters 'uncertain' state
         video.write_bytes(b"B" * 5000)
+        # Resume processing only after the scheduler has reclaimed the same approved attempt.
+        with SessionLocal() as db:
+            reclaimed = db.get(PublishJob, job_id)
+            reclaimed.status = "uploading"
+            db.commit()
 
         process_publish_job(job_id)
 

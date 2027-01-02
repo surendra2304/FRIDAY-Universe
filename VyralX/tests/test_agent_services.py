@@ -194,6 +194,11 @@ def test_worker_does_not_claim_unapproved_publish_job():
             queued.status = "queued"
             db.commit()
         with SessionLocal() as db:
+            assert claim_publish_job(db) is None  # queue flag is not approval
+            queued = db.get(PublishJob, job_id)
+            queued.approved_at = datetime.now(timezone.utc)
+            db.commit()
+        with SessionLocal() as db:
             assert claim_publish_job(db) == job_id
         with SessionLocal() as db:
             claimed = db.get(PublishJob, job_id)
@@ -1180,6 +1185,7 @@ def test_worker_recovers_interrupted_upload_to_resumable_without_bumping_attempt
                 title="Resumable recovery",
                 status="uploading",
                 attempts=4,
+                approved_at=datetime.now(timezone.utc),
             )
             db.add(job)
             db.commit()
