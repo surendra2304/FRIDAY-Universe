@@ -178,6 +178,45 @@ def _runtime_check() -> dict:
 
 @health_router.get("/health", status_code=status.HTTP_200_OK)
 
+
+def _health_env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if value == value and abs(value) != float("inf") else default
+
+
+_HEALTH_DB_TIMEOUT_SECONDS = max(0.1, _health_env_seconds("INFERENCE_HEALTH_DB_TIMEOUT_SECONDS", 2.0))
+_HEALTH_DB_CACHE_SECONDS = max(0.0, _health_env_seconds("INFERENCE_HEALTH_DB_CACHE_SECONDS", 5.0))
+_health_db_ok_at: float = float("-inf")
+
+
+async def _probe_database() -> bool:
+    from app.core.orchestrator import orchestrator
+
+    memory_connect = getattr(orchestrator.memory, "connect", None)
+    if not callable(memory_connect):
+        raise RuntimeError("no connection health probe")
+    async with memory_connect() as db:
+        cursor = await db.execute("SELECT 1;")
+        await cursor.fetchone()
+    return True
+
+
+async def _bounded_db_probe() -> bool:
+    """Bounded DB probe; ok cached briefly, failures never cached."""
+    global _health_db_ok_at
+    if _HEALTH_DB_CACHE_SECONDS > 0 and (time.monotonic() - _health_db_ok_at) < _HEALTH_DB_CACHE_SECONDS:
+        return True
+    try:
+        healthy = await asyncio.wait_for(_probe_database(), timeout=_HEALTH_DB_TIMEOUT_SECONDS)
+    except Exception:
+        return False
+    if healthy:
+        _health_db_ok_at = time.monotonic()
+    return bool(healthy)
+
 @health_router.head("/health", status_code=status.HTTP_200_OK)
 
 async def basic_health():
@@ -228,56 +267,8 @@ async def service_ready(response: Response):
 
     journal_mode = "not_applicable"
 
-    try:
-
-        from app.core.orchestrator import orchestrator
-
-        # BaseMemory is adapter-neutral; a low-level connect() context is an optional
-
-        # capability implemented by each backend. Check it explicitly so the
-
-        # readiness probe remains valid for adapters with different interfaces.
-
-        memory_connect = getattr(orchestrator.memory, "connect", None)
-
-        if not callable(memory_connect):
-
-            raise RuntimeError("Configured memory backend does not expose a connection health probe")
-
-        async with memory_connect() as db:
-
-            cursor = await db.execute("SELECT 1;")
-
-            await cursor.fetchone()
-
-            # ``PRAGMA journal_mode`` only exists on SQLite. Oracle reports the
-            # backend-neutral value instead of a fabricated WAL mode.
-
-            if getattr(orchestrator.memory, "backend_name", "") == "sqlite":
-
-                try:
-
-                    cur2 = await db.execute("PRAGMA journal_mode;")
-
-                    row = await cur2.fetchone()
-
-                    if row:
-
-                        journal_mode = str(row[0]).lower()
-
-                except Exception:
-
-                    journal_mode = "unknown"
-
-            db_ok = True
-
-            db_detail = "connected"
-
-    except Exception as exc:
-
-        db_detail = f"connection_failed: {str(exc)}"
-
-
+    db_ok = await _bounded_db_probe()
+    db_detail = "connected" if db_ok else "connection_failed"
 
     from app.providers.gateway import model_gateway
 
