@@ -170,6 +170,13 @@ jobs:
           for output in shared any_code friday forge memora inference futuris intelx stratex vyralx; do
             echo "$output=true" >> "$GITHUB_OUTPUT"
           done
+      - name: Upload contracts JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contracts-junit
+          path: contracts-junit.xml
+          if-no-files-found: ignore
       - name: Report job duration
         if: always()
         run: |
@@ -214,7 +221,7 @@ jobs:
       - name: Exercise four workflow and authority contracts (no external calls)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.friday == 'true'
         run: |
-          python -m pytest -q \
+          python -m pytest -q --junitxml=contracts-junit.xml \
             tests/test_live_research_task_contract.py \
             tests/test_probe_runner.py \
             tests/test_safe_fleet_deploy.py \
@@ -281,7 +288,7 @@ jobs:
           PYTHONPATH: Forge
         run: |
           python -m pip install -r Forge/requirements-verification.txt
-          python -m pytest -q Forge/tests/unit/test_workspace.py \
+          python -m pytest -q --junitxml=contracts-junit.xml Forge/tests/unit/test_workspace.py \
             Forge/tests/unit/test_response_parser.py \
             Forge/tests/unit/test_parser_and_webstudio_regressions.py \
             Forge/tests/unit/test_generated_test_ingestion.py \
@@ -342,7 +349,7 @@ jobs:
           MEMORA_EMBEDDING_MODE: hashing
         run: |
           python -m pip install -r Memora/requirements.txt
-          python -m pytest -q Memora/tests/test_direct_evidence_ranking.py \
+          python -m pytest -q --junitxml=contracts-junit.xml Memora/tests/test_direct_evidence_ranking.py \
             Memora/tests/test_ig2_mem01_bm25_capture.py \
             Memora/tests/test_hybrid_search.py \
             Memora/tests/test_oracle_vector_tenant_isolation.py \
@@ -358,7 +365,7 @@ jobs:
           PYTHONPATH: Inference
         run: |
           python -m pip install -r Inference/requirements.txt
-          python -m pytest -q Inference/tests/test_forge_goal_and_test_generation.py \
+          python -m pytest -q --junitxml=contracts-junit.xml Inference/tests/test_forge_goal_and_test_generation.py \
             Inference/tests/test_test_generation_reliability_rel026.py \
             Inference/tests/test_unified_manager_cache_scope.py \
             Inference/tests/test_forge_code_review_is_evidence_based.py \
@@ -392,7 +399,7 @@ jobs:
           DATABASE_URL: oracle+oracledb://mock:mock@localhost:1521/FREE
         run: |
           python -m pip install -r Futuris/requirements.txt aiosqlite
-          python -m pytest -q \
+          python -m pytest -q --junitxml=contracts-junit.xml \
             Futuris/tests/test_futuris_health_contract.py \
             Futuris/tests/test_production_synthetic_connector_fail_closed.py \
             Futuris/tests/api/test_health.py \
@@ -414,7 +421,7 @@ jobs:
           PYTHONPATH: IntelX
         run: |
           python -m pip install -r IntelX/requirements.txt aiosqlite
-          python -m pytest -q \
+          python -m pytest -q --junitxml=contracts-junit.xml \
             IntelX/tests/test_intelx_health_contract.py \
             IntelX/tests/test_health.py \
             IntelX/tests/test_ready_alias.py \
@@ -430,7 +437,7 @@ jobs:
           PYTHONPATH: IntelX
         run: |
           python -m pip install -r IntelX/requirements.txt
-          python -m pytest -q \
+          python -m pytest -q --junitxml=contracts-junit.xml \
             IntelX/tests/test_int005_verification_pass.py \
             IntelX/tests/test_ig2_int05_ai_radar.py \
             IntelX/tests/test_ig_intelx_wiring_feeds.py \
@@ -439,7 +446,7 @@ jobs:
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.stratex == 'true'
         run: |
           python -m pip install 'pandas>=2.2,<4' requests flask flask-cors python-binance
-          python -m pytest -q \
+          python -m pytest -q --junitxml=contracts-junit.xml \
             Stratex/tests/test_forward_mysql_persistence.py \
             Stratex/tests/test_opportunity_decision_funnel.py \
             Stratex/tests/test_fwd018_bollinger_variants.py \
@@ -499,7 +506,7 @@ jobs:
           PYTHONPATH: VyralX
         run: |
           python -m pip install 'edge-tts>=6.1,<8.0' 'yt-dlp>=2025.1'
-          python -m pytest -q VyralX/tests/test_review_required_project.py \
+          python -m pytest -q --junitxml=contracts-junit.xml VyralX/tests/test_review_required_project.py \
             VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py \
             VyralX/tests/test_agent_services.py VyralX/tests/test_app.py VyralX/tests/test_cached_probe.py \
             VyralX/tests/test_deep_coverage_expansion.py \
@@ -539,6 +546,13 @@ jobs:
         run: >-
           python -m compileall -q IntelX/intelx/api/router.py
           IntelX/intelx/api/live_research_task.py FRIDAY/src/friday/voice
+      - name: Upload contracts JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contracts-junit
+          path: contracts-junit.xml
+          if-no-files-found: ignore
       - name: Report job duration
         if: always()
         run: |
