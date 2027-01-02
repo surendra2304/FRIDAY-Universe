@@ -343,7 +343,10 @@ async def test_lookup_reports_populated_store():
     assert response["result"]["findings_count"] >= 1
     assert "lookup" in response["summary"]
     assert not response.get("degradations")
-    # The stored finding is labelled inference, never verified: the
-    # projected finding's confidence is deliberately below the gate.
-    assert response["result"]["provenance_chain"]
+    # The canonical record exists, but inference is not verified source
+    # proof. Preserve the store census while withholding verified provenance.
+    assert response["result"]["provenance_chain"] == []
+    assert response["result"]["lookup"]["verified_exact_claim_findings"] == 0
+    assert response["result"]["lookup"]["unverified_findings"] >= 1
+    assert "[Inference]" in response["result"]["text_response"]
     assert response["receipt"]["verification_evidence"]["store_census"] == census

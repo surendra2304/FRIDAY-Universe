@@ -1,12 +1,14 @@
 """Main API router combining all endpoint groups."""
 
 import logging
+import math
 from datetime import timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from intelx.api.v1 import v1_router
+from intelx.api.latest_research import router as latest_research_router
 from routers.universal_crawler import router as universal_crawler_router
 from routers.predictive_threat_analyzer import router as predictive_threat_router
 from routers.dynamic_osint_collector import router as osint_collector_router
@@ -94,6 +96,7 @@ root_api_router.include_router(health_root_router)
 
 # Versioned API routes (/api/v1/...)
 root_api_router.include_router(v1_router)
+root_api_router.include_router(latest_research_router)
 
 # StrateX Direct Route (/v1/intelligence/research)
 root_api_router.include_router(stratex_root_router, prefix="/v1")
@@ -123,6 +126,19 @@ async def watch_outbox(lane: str = "main", api_key: ApiKey = Depends(get_friday_
     return {"lane": "instant" if lane == "instant" else "main", **snapshot}
 
 
+_LEGACY_EXTRA_REF_LIMIT = 100
+
+
+def _legacy_reference_ids(raw_ids) -> list[str]:
+    """Select a bounded exact-ID prefix; malformed references are not coerced."""
+    if not isinstance(raw_ids, (list, tuple)):
+        return []
+    return list(dict.fromkeys(
+        cid for cid in raw_ids[:_LEGACY_EXTRA_REF_LIMIT]
+        if isinstance(cid, str) and bool(cid.strip())
+    ))
+
+
 @root_api_router.post("/v1/task/execute", tags=["Universal Task Protocol"])
 async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(get_friday_api_key)):
     """Universal Task Protocol endpoint for IntelX."""
@@ -132,6 +148,9 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
 
     from intelx.agents.citations import export_spoken_citations, export_text_citations
     from intelx.core.enums import RunOutcome, RunStatus
+    from intelx.core.citation_integrity import check_claims
+    from intelx.api.latest_research import _public_reference
+    from intelx.core.report import filter_and_ground_findings
     from intelx.db.models import Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
     from intelx.db.session import get_sessionmaker
 
@@ -322,17 +341,20 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 .limit(5)
             )
             findings = list((await session.execute(findings_stmt)).scalars().all())
-            needed_claim_ids = {
-                str(claim_id) for finding in findings for claim_id in (finding.claim_ids_json or [])
-            }
+            # Bounded across findings, in their existing newest-first order.
+            # A truncated or malformed reference list cannot certify a finding.
             known_claim_ids = {claim.id for claim in claims}
-            missing_claim_ids = needed_claim_ids - known_claim_ids
+            missing_claim_ids = list(dict.fromkeys(
+                cid for finding in findings
+                for cid in _legacy_reference_ids(finding.claim_ids_json)
+                if cid not in known_claim_ids
+            ))[:_LEGACY_EXTRA_REF_LIMIT]
             if missing_claim_ids:
                 extra_stmt = select(Claim).where(
                     Claim.id.in_(missing_claim_ids), Claim.run_id.in_(run_ids)
-                )
+                ).limit(len(missing_claim_ids))
                 claims.extend((await session.execute(extra_stmt)).scalars().all())
-            source_ids = {claim.source_id for claim in claims}
+            source_ids = {claim.source_id for claim in claims if claim.source_id}
             sources = (
                 list(
                     (
@@ -348,67 +370,110 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 if source_ids
                 else []
             )
+            # At most the 50 initial claims plus 100 bounded missing refs.
+            # Load only their exact document/chunk IDs for mechanical proof;
+            # no model call, retrieval, task dispatch, or mutation.
+            document_ids = {claim.document_id for claim in claims if claim.document_id}
+            chunk_ids = {claim.chunk_id for claim in claims if claim.chunk_id}
+            documents = list((await session.execute(
+                select(Document).where(Document.id.in_(document_ids)).limit(len(document_ids))
+            )).scalars().all()) if document_ids else []
+            chunks = list((await session.execute(
+                select(Chunk).where(Chunk.id.in_(chunk_ids)).limit(len(chunk_ids))
+            )).scalars().all()) if chunk_ids else []
         else:
             claims = []
             findings = []
             sources = []
+            documents = []
+            chunks = []
 
-        # Construct per-finding source citations from the exact supporting claims.
+        documents_by_id = {document.id: document for document in documents}
+        chunks_by_id = {chunk.id: chunk for chunk in chunks}
+        # Revalidate only exact evidence within each matched run. Confidence is
+        # a recorded score, not proof that source text or provenance is valid.
         claims_by_id = {claim.id: claim for claim in claims}
         sources_by_id = {source.id: source for source in sources}
+        integrity_by_claim = check_claims(
+            claims, sources_by_id, documents_by_id, chunks_by_id
+        )
         findings_items = []
-        for finding in findings:
-            claim_ids = [str(claim_id) for claim_id in (finding.claim_ids_json or [])]
-            citations = []
-            for claim_id in claim_ids:
-                claim = claims_by_id.get(claim_id)
-                source = sources_by_id.get(claim.source_id) if claim else None
-                if source:
-                    citations.append(
-                        {
-                            "source_id": source.id,
-                            "source_title": source.title or "Source Document",
-                            "source_url": source.location,
-                        }
-                    )
-            findings_items.append(
-                {
-                    "statement": finding.conclusion,
-                    "confidence": finding.confidence,
-                    "confidence_score": finding.confidence,
-                    "status": "verified" if finding.confidence >= 0.70 else "inference",
-                    "claim_ids": claim_ids,
-                    "citations": citations,
-                }
+        def _legacy_source_admissible(source):
+            return bool(
+                source is not None and not source.injection_risk
+                and str(getattr(source.trust_tier, "value", source.trust_tier)).upper() != "BLOCKED"
+                and _public_reference(source.location)
             )
 
+        def project_item(statement, confidence, raw_ids, run_id, threshold,
+                         *, recorded_caveat=False):
+            claim_ids = _legacy_reference_ids(raw_ids)
+            references_complete = (
+                isinstance(raw_ids, (list, tuple))
+                and len(raw_ids) <= _LEGACY_EXTRA_REF_LIMIT
+                and all(isinstance(cid, str) and bool(cid.strip()) for cid in raw_ids)
+            )
+            support_claims = {
+                cid: claims_by_id[cid] for cid in claim_ids
+                if cid in claims_by_id and claims_by_id[cid].run_id == run_id
+                and integrity_by_claim.get(cid) is not None
+                and integrity_by_claim[cid].grounding_ok
+                and _legacy_source_admissible(sources_by_id.get(claims_by_id[cid].source_id))
+            }
+            grounded, _ = filter_and_ground_findings(
+                [{"statement": statement, "claim_ids": claim_ids}],
+                support_claims, integrity_by_claim
+            )
+            verified = bool(
+                references_complete and claim_ids and len(support_claims) == len(claim_ids) and grounded
+                and not recorded_caveat and type(confidence) in (int, float)
+                and math.isfinite(confidence) and threshold <= confidence <= 1.0
+                and any(
+                    " ".join(statement.split()).casefold()
+                    == " ".join(claim.text.split()).casefold()
+                    for claim in support_claims.values()
+                )
+            )
+            # Exact quote-supported claim repetition is mechanically checkable;
+            # composed or paraphrased stored synthesis remains explicitly unverified.
+            citations = []
+            for cid in support_claims:
+                source = sources_by_id.get(support_claims[cid].source_id)
+                if source:
+                    citations.append({
+                        "source_id": source.id,
+                        "source_title": source.title or "Source Document",
+                        "source_url": source.location,
+                    })
+            recorded_confidence = (confidence if type(confidence) in (int, float)
+                                   and math.isfinite(confidence) and 0.0 <= confidence <= 1.0
+                                   else "unverified")
+            return {
+                "statement": statement,
+                "confidence": recorded_confidence,
+                "confidence_score": recorded_confidence,
+                "status": "verified" if verified else "unverified",
+                "claim_ids": list(support_claims),
+                "citations": citations,
+            }
+        for finding in findings:
+            findings_items.append(project_item(
+                finding.conclusion, finding.confidence, finding.claim_ids_json,
+                finding.run_id, 0.70,
+                recorded_caveat=bool(finding.unverified_json or finding.contradictions_json),
+            ))
         if not findings_items and claims:
             for claim in claims[:5]:
-                source = sources_by_id.get(claim.source_id)
-                citations = (
-                    [
-                        {
-                            "source_id": source.id,
-                            "source_title": source.title or "Source Document",
-                            "source_url": source.location,
-                        }
-                    ]
-                    if source
-                    else []
-                )
-                findings_items.append(
-                    {
-                        "statement": claim.text,
-                        "confidence": claim.confidence,
-                        "confidence_score": claim.confidence,
-                        "status": "verified" if claim.confidence >= 0.75 else "inference",
-                        "claim_ids": [claim.id],
-                        "citations": citations,
-                    }
-                )
+                findings_items.append(project_item(
+                    claim.text, claim.confidence, [claim.id], claim.run_id, 0.75
+                ))
 
+        # Only claims that survived the exact same-run proof gate can appear
+        # in the curated provenance receipt; unresolved raw rows are not proof.
+        shown_claim_ids = {cid for item in findings_items for cid in item["claim_ids"]}
+        shown_claims = [cl for cl in claims if cl.id in shown_claim_ids]
         provenance_chain = []
-        for cl in claims[:10]:
+        for cl in shown_claims[:10]:
             matching_s = next((s for s in sources if s.id == cl.source_id), None)
             provenance_chain.append(
                 {
@@ -425,6 +490,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 }
             )
 
+        shown_source_ids = {cl.source_id for cl in shown_claims}
+        shown_sources = [source for source in sources if source.id in shown_source_ids]
         sources_data = [
             {
                 "id": s.id,
@@ -433,11 +500,11 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "publisher": s.publisher,
                 "trust_tier": str(s.trust_tier),
             }
-            for s in sources[:5]
+            for s in shown_sources[:5]
         ]
 
-        spoken_summary = export_spoken_citations(findings_items, sources)
-        text_response = export_text_citations(findings_items, sources)
+        spoken_summary = export_spoken_citations(findings_items, shown_sources)
+        text_response = export_text_citations(findings_items, shown_sources)
 
         # TASK-INT-011: this action is a read-only lookup over the
         # canonical store, not fresh research. Report the store's actual
@@ -487,6 +554,13 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "fresh_research": False,
                 "matched_run_ids": completed_run_ids,
                 "store_census": store_census,
+                "verification_scope": "mechanical_exact_claim_only_not_semantic_entailment",
+                "verified_exact_claim_findings": sum(item["status"] == "verified" for item in findings_items),
+                "unverified_findings": sum(item["status"] != "verified" for item in findings_items),
+                "reference_limit_per_finding": _LEGACY_EXTRA_REF_LIMIT,
+                "additional_reference_limit": _LEGACY_EXTRA_REF_LIMIT,
+                "source_projection_truncated": len(shown_sources) > len(sources_data),
+                "provenance_projection_truncated": len(shown_claims) > len(provenance_chain),
             },
         },
         "summary": summary,

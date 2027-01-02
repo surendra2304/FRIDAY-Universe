@@ -6,6 +6,7 @@ behaviour: findings without a mechanically verified claim must be labelled
 as inference, never presented as fact.
 """
 
+import unittest
 from datetime import datetime, timezone
 
 import pytest
@@ -265,3 +266,185 @@ def test_label_unbacked_findings():
     assert "- No verifiable key findings established" in labelled
     assert "- A bullet outside the findings section without citations" in labelled
     assert labelled.count("[Inference]") == 2
+
+
+def corpus():
+    quote = "The project launched a public beta."
+    claim = {"id": "claim", "source_id": "source", "document_id": "document",
+             "chunk_id": "chunk", "text": quote, "quote": quote,
+             "span_start": 0, "span_end": len(quote),
+             "origin": "EXTRACTED", "status": "ACTIVE"}
+    source = {"id": "source", "retrieved_at": "2026-01-01T00:00:00Z"}
+    document = {"id": "document", "source_id": "source", "text": quote}
+    chunk = {"id": "chunk", "document_id": "document", "start_char": 0,
+             "end_char": len(quote), "text": quote}
+    return claim, source, document, chunk
+
+
+class ExplicitClaimProvenanceTests(unittest.TestCase):
+    def test_missing_unknown_origin_never_grounds(self):
+        for origin in (None, "", "UNKNOWN", "GENERATED", 123, False):
+            with self.subTest(origin=origin):
+                claim, source, document, chunk = corpus()
+                claim["origin"] = origin
+                result = check_claim(claim, source, document, chunk)
+                self.assertFalse(result.grounding_ok)
+                self.assertFalse(result.is_inference)
+                self.assertIn("claim origin is missing or unrecognized", result.failures)
+        claim, source, document, chunk = corpus()
+        del claim["origin"]
+        self.assertFalse(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_missing_unknown_status_never_grounds(self):
+        for status in (None, "", "UNKNOWN", "REJECTED", False):
+            with self.subTest(status=status):
+                claim, source, document, chunk = corpus()
+                claim["status"] = status
+                result = check_claim(claim, source, document, chunk)
+                self.assertFalse(result.grounding_ok)
+                self.assertFalse(result.status_ok)
+        claim, source, document, chunk = corpus()
+        del claim["status"]
+        self.assertFalse(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_known_extraction_active_and_verified_remain_grounded(self):
+        for status in ("ACTIVE", "VERIFIED", "active"):
+            with self.subTest(status=status):
+                claim, source, document, chunk = corpus()
+                claim["status"] = status
+                self.assertTrue(check_claim(claim, source, document, chunk).grounding_ok)
+
+    def test_inferred_claim_remains_inference_only(self):
+        claim, source, document, chunk = corpus()
+        claim["origin"] = "INFERRED"
+        result = check_claim(claim, source, document, chunk)
+        self.assertTrue(result.is_inference)
+        self.assertFalse(result.grounding_ok)
+        support = audit_finding({"claim_ids": ["claim"]}, {"claim": claim}, {"claim": result})
+        self.assertEqual(support.verdict, "inference_only")
+
+    def test_invalid_origin_does_not_promote_finding(self):
+        claim, source, document, chunk = corpus()
+        claim["origin"] = "UNKNOWN"
+        integrity = check_claims([claim], {"source": source}, {"document": document}, {"chunk": chunk})
+        support = audit_finding({"claim_ids": ["claim"]}, {"claim": claim}, integrity)
+        self.assertNotEqual(support.verdict, "grounded")
+        self.assertIn("claim origin is missing or unrecognized", support.reasons)
+
+
+def _negation_corpus(quote, statement=None):
+    claim, source, document, chunk = corpus()
+    claim.update(text=quote if statement is None else statement, quote=quote,
+                 span_end=len(quote))
+    document["text"] = quote
+    chunk.update(text=quote, end_char=len(quote))
+    return claim, source, document, chunk
+
+
+def test_claim_cannot_reverse_explicit_negation_in_retrieved_quote():
+    pairs = [
+        ("The project did not launch a public beta.",
+         "The project did launch a public beta."),
+        ("The project launched a public beta.",
+         "The project never launched a public beta."),
+        ("The project didn't launch a public beta.",
+         "The project launched a public beta."),
+        ("The project didn’t launch a public beta.",
+         "The project launched a public beta."),
+    ]
+    for quote, statement in pairs:
+        result = check_claim(*_negation_corpus(quote, statement))
+        assert result.span_verified and result.retrieved
+        assert not result.grounding_ok
+        assert "changes explicit negation" in " ".join(result.failures)
+
+
+def test_explicit_negation_consistent_claim_remains_grounded():
+    quote = "The project did not launch a public beta."
+    assert check_claim(*_negation_corpus(quote)).grounding_ok
+    assert check_claim(*_negation_corpus(
+        "The project not only launched a public beta but also published documentation.",
+        "The project launched a public beta."
+    )).grounding_ok
+
+
+def test_finding_cannot_reverse_verified_claim_negation():
+    for quote, statement in (
+        ("The project did not launch a public beta.", "The project launched a public beta."),
+        ("The project launched a public beta.", "The project did not launch a public beta."),
+    ):
+        claim, source, document, chunk = _negation_corpus(quote)
+        claims_by_id, sources, documents, chunks = corpus_maps(claim, source, document, chunk)
+        integrity = check_claims([claim], sources, documents, chunks)
+        assert integrity[claim["id"]].grounding_ok
+        grounded, unverified = filter_and_ground_findings(
+            [{"statement": statement, "claim_ids": [claim["id"]]}],
+            claims_by_id, integrity_by_claim=integrity,
+        )
+        assert not grounded and len(unverified) == 1
+        assert "changes explicit negation" in unverified[0]["unverified_reason"]
+        grounded, unverified = filter_and_ground_findings(
+            [{"statement": quote, "claim_ids": [claim["id"]]}],
+            claims_by_id, integrity_by_claim=integrity,
+        )
+        assert len(grounded) == 1 and not unverified
+
+# --- Finding text must be supported by the verified citation itself ---
+
+@pytest.mark.parametrize("statement,expected", [
+    ("Acme revenue was 250 million dollars.", True),
+    ("Acme Corp reported revenue of 250 million dollars in 2024", True),
+    ("Globex revenue was 250 million dollars.", False),
+    ("Acme profit was 250 million dollars.", False),
+    ("Acme revenue and profit were 250 million dollars.", False),
+    ("Acme revenue was 250 million dollars and acquired a rival.", False),
+    ("Acme AI revenue was 250 million dollars.", False),
+    ("Acme revenue was 250 million dollars లాభం.", False),
+    ("Acme revenues were 250 million dollars.", True),
+    ("", False),
+])
+def test_finding_cannot_launder_new_material_words_through_valid_citation(statement, expected):
+    claim, source, document, chunk = make_corpus()
+    by_claim, by_source, by_doc, by_chunk = corpus_maps(claim, source, document, chunk)
+    integrity = check_claims([claim], by_source, by_doc, by_chunk)
+    assert integrity[claim["id"]].grounding_ok
+    findings = [{"statement":statement, "claim_ids":[claim["id"]]}]
+    grounded, unverified = filter_and_ground_findings(findings, by_claim, integrity_by_claim=integrity)
+    assert bool(grounded) is expected
+    assert bool(unverified) is (not expected)
+    if not expected and statement:
+        from intelx.core.report import render_report_markdown
+        report = render_report_markdown(
+            objective="Synthetic report", executive_answer="Fixture only.",
+            grounded_findings=grounded, unverified_findings=unverified,
+            claims=[claim], sources=[source], execution_mode="MOCK",
+        )
+        assert statement not in report.split("## Key Findings", 1)[1].split("## Evidence Map",1)[0]
+        assert f"[Inference] {statement}" in report
+
+
+def test_mixed_verified_and_unverified_claims_cannot_ground_unrelated_finding():
+    claim, source, document, chunk = make_corpus()
+    bad = {**claim, "id":"clm-2", "text":"Acme profit was 250 million dollars.",
+        "quote":"fabricated quote"}
+    by_claim = {claim["id"]:claim,bad["id"]:bad}
+    integrity = check_claims([claim,bad], {source["id"]:source},
+        {document["id"]:document}, {chunk["id"]:chunk})
+    assert integrity[claim["id"]].grounding_ok and not integrity[bad["id"]].grounding_ok
+    findings = [
+        {"statement":"Acme profit was 250 million dollars.", "claim_ids":[claim["id"],bad["id"]]},
+        {"statement":"Acme revenue was 250 million dollars.", "claim_ids":[bad["id"],claim["id"]]},
+    ]
+    grounded, unverified = filter_and_ground_findings(findings, by_claim, integrity_by_claim=integrity)
+    assert [f["statement"] for f in grounded] == [findings[1]["statement"]]
+    assert [f["statement"] for f in unverified] == [findings[0]["statement"]]
+
+
+def test_retrieval_timestamp_keeps_current_main_age_boundary():
+    from datetime import datetime, timedelta, timezone
+    from intelx.core.citation_integrity import _valid_retrieval_timestamp
+    now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+    assert _valid_retrieval_timestamp(now - timedelta(days=3660), now)
+    assert not _valid_retrieval_timestamp(now - timedelta(days=3661), now)
+    assert not _valid_retrieval_timestamp(now + timedelta(seconds=1), now)
+    assert not _valid_retrieval_timestamp(now, now.replace(tzinfo=None))
