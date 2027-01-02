@@ -41,7 +41,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed", "session", "sessions", "cookie", "cookies", "jwt", "vault", "vaults", "keystore", "keystores", "mfa", "private", "recovery", "signing", "master", "passkey", "passkeys")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed", "session", "sessions", "cookie", "cookies", "jwt", "vault", "vaults", "keystore", "keystores", "mfa", "private", "recovery", "signing", "master", "passkey", "passkeys", "accesskey", "accesskeys", "hmac", "salt", "salts", "nonce", "nonces", "sso", "cert", "certs", "certificate", "certificates", "login", "logins", "username", "usernames", "pass", "cipher", "ciphers", "encryption", "kerberos", "saml", "gpg")
 
 
 def _credential_shaped(value: str) -> bool:
@@ -84,7 +84,7 @@ def _credential_shaped(value: str) -> bool:
         left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
         if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
             return True
-    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase|session|cookie|jwt|vault|keystore|mfa|private|recovery|signing|master|passkey)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
+    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase|session|cookie|jwt|vault|keystore|mfa|private|recovery|signing|master|passkey)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author", "mastermind", "passport")):
         return True
     benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
               "secretary", "tokenizer", "author", "task", "risk")
@@ -111,7 +111,9 @@ def _credential_shaped(value: str) -> bool:
             "master", "mnemonic", "seedphrase", "passkey", "jwt",
             "vault", "keystore", "auth", "token", "secret",
             "credential", "totp", "password", "passwd",
-            "passphrase", "passcode")):
+            "passphrase", "passcode", "accesskey", "hmac",
+            "nonce", "certificate", "login", "username",
+            "cipher", "encryption", "kerberos", "saml")):
         return True
     return False
 

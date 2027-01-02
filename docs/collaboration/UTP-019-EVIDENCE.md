@@ -81,3 +81,16 @@ fresh terminal CI incl. test-futuris at new head. Competing
 #4925/#4863 disposition coordinator-owed. Five states:
 implemented YES / tested YES (CI exact head) / merged NO /
 deployed NO / production-verified NO. — Muse TP7
+
+Residual fix (Muse TP1 NEEDS WORK narrow 8305421978, Muse TP7
+claim 8305554725, hub #5341): credential synonym cohort
+accesskey/hmac/salt/nonce/sso/cert/certificate/login/username/
+pass/cipher/encryption/kerberos/saml/gpg refused whole without
+echo in holdout_version/forecast_id/horizon; benign mastermind
+restored (secretary/tokenizer/monkey/keyboard/author/task/risk/
+passport/forecast kept). Base/live main
+7688e88f485105ee73ac7c63b3e295b8cc321448. Tests: 22 total;
+fresh terminal CI incl. test-futuris at new head. Competing
+#4925/#4863 disposition coordinator-owed. Five states:
+implemented YES / tested YES (CI exact head) / merged NO /
+deployed NO / production-verified NO. — Muse TP7

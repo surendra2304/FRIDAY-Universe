@@ -353,3 +353,29 @@ def test_tp13_affixed_shadow_hostile_residual():
             pass
         else:
             raise AssertionError("KeyboardInterrupt must propagate")
+
+
+def test_tp1_synonym_cohort_and_mastermind_residual():
+    import json as _json
+    base = RECORDS[0]
+    bad = ("accesskey-1", "hmac-1", "salt-1", "nonce-1", "sso-1",
+           "cert-1", "certificate-1", "login-1", "username-1",
+           "pass-1", "cipher-1", "encryption-1", "kerberos-1",
+           "saml-1", "gpg-1")
+    for name in bad:
+        out = score_holdout([dict(base, forecast_id=name)])
+        assert out["invalid_count"] == 1 and out["sample_count"] == 0, name
+        assert name not in _json.dumps(out), name
+        out = score_holdout([base], holdout_version=name)
+        assert out["status"] == "invalid_holdout_version", name
+        assert out["holdout_version"] is None, name
+        assert name not in _json.dumps(out), name
+        out = score_holdout([dict(base, horizon=name)])
+        assert out["invalid_count"] == 1, name
+        assert name not in _json.dumps(out), name
+    for good in ("mastermind-1", "secretary-1", "tokenizer-1",
+                 "monkey-1", "keyboard-1", "author-1", "task-1",
+                 "risk-1", "passport-1", "forecast-1"):
+        out = score_holdout([dict(base, forecast_id=good)],
+                            holdout_version=good)
+        assert out["status"] == "measured", good
