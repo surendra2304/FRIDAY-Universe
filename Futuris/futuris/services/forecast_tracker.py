@@ -49,6 +49,7 @@ Honesty rules (the FUT-002/003/004 standard):
 from __future__ import annotations
 
 import fnmatch
+import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -59,7 +60,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from futuris.core.enums import EvidenceClass
+from futuris.core.enums import EvidenceClass, ResolutionMethod
 from futuris.core.schemas import Forecast, Outcome
 from futuris.evaluation.metrics import interval_coverage, interval_width, mae, rmse
 from futuris.storage.models import ForecastScoreModel
@@ -118,7 +119,12 @@ def derive_nominal_level(forecast: Forecast) -> tuple[float, str]:
     level is always labelled as assumed -- never silently treated as
     recorded fact.
     """
-    dist = forecast.predictive_distribution or {}
+    return derive_nominal_level_from_distribution(forecast.predictive_distribution)
+
+
+def derive_nominal_level_from_distribution(distribution: dict[str, Any] | None) -> tuple[float, str]:
+    """Shared producer/read definition; no scoring, I/O or model invocation."""
+    dist = distribution or {}
     for lower_key, upper_key, level in _PERCENTILE_PAIRS:
         if lower_key in dist and upper_key in dist:
             return level, f"predictive_distribution:{lower_key}/{upper_key}"
@@ -282,6 +288,7 @@ def build_probability_score_report(
     """
     start = _ensure_utc(sample_start)
     end = _ensure_utc(sample_end)
+    report_at = _ensure_utc(now or datetime.now(UTC))
     excluded = {
         "outside_timeframe": 0,
         "not_live_evidence": 0,
@@ -289,12 +296,31 @@ def build_probability_score_report(
         "rule_target_mismatch": 0,
         "missing_probability": 0,
         "missing_binary_outcome": 0,
+        "identity_mismatch": 0,
+        "duplicate_identity": 0,
+        "unverified_resolution": 0,
+        "invalid_probability": 0,
+        "invalid_binary_outcome": 0,
+        "future_resolution": 0,
     }
+    # Treat repetitions as ambiguous rather than choosing the favourable
+    # snapshot or allowing duplicates to meet the minimum sample threshold.
+    forecast_counts = Counter(f.forecast_id for f, _ in pairs)
+    outcome_counts = Counter(o.outcome_id for _, o in pairs)
     probs: list[float] = []
     actuals: list[bool] = []
 
     for forecast, outcome in pairs:
+        if forecast.forecast_id != outcome.forecast_id:
+            excluded["identity_mismatch"] += 1
+            continue
+        if forecast_counts[forecast.forecast_id] != 1 or outcome_counts[outcome.outcome_id] != 1:
+            excluded["duplicate_identity"] += 1
+            continue
         resolved_at = _ensure_utc(outcome.resolved_at)
+        if resolved_at > report_at:
+            excluded["future_resolution"] += 1
+            continue
         if resolved_at < start or resolved_at >= end:
             excluded["outside_timeframe"] += 1
             continue
@@ -303,13 +329,33 @@ def build_probability_score_report(
             continue
         as_of = _ensure_utc(forecast.as_of)
         expires_at = _ensure_utc(forecast.expires_at)
-        if resolved_at < expires_at or as_of >= expires_at:
+        if (
+            resolved_at < expires_at or as_of >= expires_at
+            or forecast.horizon != expires_at - as_of
+        ):
             excluded["not_fresh"] += 1
+            continue
+        if (
+            outcome.resolution_method not in {ResolutionMethod.AUTOMATIC, ResolutionMethod.HUMAN}
+            or bool(outcome.ambiguity_note and outcome.ambiguity_note.strip())
+            or not isinstance(outcome.resolution_rule_version, str)
+            or not outcome.resolution_rule_version.strip()
+        ):
+            excluded["unverified_resolution"] += 1
             continue
         if not _resolution_rule_matches_target(
             outcome.resolution_rule_version, forecast.target
         ):
             excluded["rule_target_mismatch"] += 1
+            continue
+        # Only these current registered automatic rules produce binary outcomes.
+        # Numeric-only rules or unknown versions cannot attest an event merely
+        # because a stored row carries a boolean field. Human resolutions
+        # retain their explicit recorded non-empty rule identifiers.
+        if outcome.resolution_method == ResolutionMethod.AUTOMATIC and outcome.resolution_rule_version not in {
+            "rule:capacity_exceedance:v1.0", "rule:fleet_forecast_demand:v1.1",
+        }:
+            excluded["unverified_resolution"] += 1
             continue
         if forecast.probability is None:
             excluded["missing_probability"] += 1
@@ -317,8 +363,18 @@ def build_probability_score_report(
         if outcome.event_occurred is None:
             excluded["missing_binary_outcome"] += 1
             continue
+        if (
+            type(forecast.probability) not in {int, float}
+            or not math.isfinite(forecast.probability)
+            or not 0.0 <= forecast.probability <= 1.0
+        ):
+            excluded["invalid_probability"] += 1
+            continue
+        if type(outcome.event_occurred) is not bool:
+            excluded["invalid_binary_outcome"] += 1
+            continue
         probs.append(float(forecast.probability))
-        actuals.append(bool(outcome.event_occurred))
+        actuals.append(outcome.event_occurred)
 
     n = len(probs)
     sample = {
@@ -329,9 +385,10 @@ def build_probability_score_report(
         "inclusion_rules": [
             "outcome.resolved_at inside the predeclared UTC window",
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
-            "forecast matured: expires_at <= outcome.resolved_at",
-            "recorded resolution rule applies to the forecast target",
-            "forecast.probability is present and outcome.event_occurred is present",
+            "one uniquely identified forecast/outcome pair; linked IDs must match",
+            "forecast matured: as_of + horizon == expires_at <= outcome.resolved_at <= report time",
+            "outcome is non-ambiguous and records a resolution rule applicable to the forecast target",
+            "forecast.probability is finite in [0,1] and outcome.event_occurred is boolean",
         ],
         "minimum_samples": min_samples,
         "total_resolved_pairs_considered": len(pairs),
@@ -358,7 +415,7 @@ def build_probability_score_report(
         "decision_authority": False,
         "prediction_is_not_authorization": True,
         "evidence_class": "derived",
-        "generated_at_utc": _ensure_utc(now or datetime.now(UTC)).isoformat(),
+        "generated_at_utc": report_at.isoformat(),
     }
     if n == 0:
         base["status"] = "insufficient_data"

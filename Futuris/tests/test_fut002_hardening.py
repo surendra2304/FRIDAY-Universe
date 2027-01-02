@@ -599,3 +599,28 @@ def test_fan_chart_is_labelled_synthetic_simulation():
     # not measured market data, and the response must say so.
     assert resp.evidence_class == EvidenceClass.SYNTHETIC
     assert resp.evidence_source is not None and "seed" in resp.evidence_source
+
+
+@pytest.mark.asyncio
+async def test_calibration_uses_exact_target_not_sql_like(fut002_db):
+    from futuris.api.routers.evaluation import get_calibration
+    from futuris.storage.repositories import ForecastRepository, OutcomeRepository
+    forecasts = ForecastRepository(fut002_db)
+    outcomes = OutcomeRepository(fut002_db)
+    target = "service:alpha_x"
+    for idx, key in enumerate([target + ":other", "service:alphazx", target, target]):
+        forecast, outcome = _pair(key, 0.4, True, 100.0, AS_OF + timedelta(hours=25, minutes=idx))
+        await forecasts.create(forecast)
+        await outcomes.record_outcome(outcome)
+    await fut002_db.commit()
+    result = await get_calibration(user=None, target=target, outcome_repo=outcomes)
+    assert result.sample_count == 2
+    assert sum(result.bin_counts) == 2
+    for missing in ("service:alpha", "service:%", ""):
+        result = await get_calibration(user=None, target=missing, outcome_repo=outcomes)
+        assert result.sample_count == 0
+        assert result.data_freshness == "insufficient_data"
+    exact = await outcomes.list_resolved_with_forecasts(target=target, limit=1)
+    assert len(exact) == 1 and exact[0][0].target == target
+    legacy = await outcomes.list_resolved_with_forecasts(target_prefix="service:", limit=2)
+    assert [f.target for f, _ in legacy] == [target + ":other", "service:alphazx"]

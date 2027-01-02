@@ -395,10 +395,10 @@ async def list_forecasts(
     sequential query on the same connection.
     """
     _ = user
-    # Filter semantics preserved from the original route: an explicit status
-    # wins over target; with neither, the listing shows active forecasts.
+    # Explicit target and status filters are conjunctive. Without either,
+    # preserve the default active-only listing; target-only includes history.
     effective_status = status if status is not None else (None if target else ForecastStatus.ACTIVE)
-    effective_target = target if status is None else None
+    effective_target = target
 
     items, total_count = await forecast_repo.list_filtered_page(
         target=effective_target,

@@ -1,5 +1,6 @@
 """Evaluation reports, walk-forward backtests, and calibration curve router."""
 
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -32,7 +33,7 @@ class CalibrationResponse(BaseModel):
 @router.get("/calibration", response_model=CalibrationResponse, summary="Get Calibration Curves")
 async def get_calibration(
     user: AllowAnonymousRead,
-    target: str = Query("service:checkout:capacity_exceedance_24h"),
+    target: str = Query("service:checkout:capacity_exceedance_24h", min_length=1, max_length=255),
     outcome_repo: OutcomeRepository = Depends(get_outcome_repo),
 ) -> CalibrationResponse:
     """Empirical calibration for one target, from persisted (probability, outcome) pairs.
@@ -42,14 +43,18 @@ async def get_calibration(
     illustrative points.
     """
     _ = user
-    pairs = await outcome_repo.list_resolved_with_forecasts(target_prefix=target, limit=5000)
+    pairs = await outcome_repo.list_resolved_with_forecasts(target=target, limit=5000)
     probs: list[float] = []
     actuals: list[bool] = []
     for forecast, outcome in pairs:
-        if forecast.probability is None or outcome.event_occurred is None:
+        probability = forecast.probability
+        if (forecast.target != target or isinstance(probability, bool)
+                or not isinstance(probability, (int, float))
+                or not math.isfinite(probability) or not 0 <= probability <= 1
+                or type(outcome.event_occurred) is not bool):
             continue
-        probs.append(forecast.probability)
-        actuals.append(bool(outcome.event_occurred))
+        probs.append(probability)
+        actuals.append(outcome.event_occurred)
 
     if not probs:
         return CalibrationResponse(

@@ -190,6 +190,12 @@ def test_exclusions_are_counted_and_no_outcomes_are_invented() -> None:
         "rule_target_mismatch": 1,
         "missing_probability": 1,
         "missing_binary_outcome": 1,
+        "identity_mismatch": 0,
+        "duplicate_identity": 0,
+        "unverified_resolution": 0,
+        "invalid_probability": 0,
+        "invalid_binary_outcome": 0,
+        "future_resolution": 0,
     }
 
 
@@ -235,3 +241,106 @@ async def test_score_route_exposes_report() -> None:
     assert body["skill_claim_allowed"] is False
     assert body["decision_authority"] is False
     assert "too small to claim skill" in body["sample_note"]
+
+
+@pytest.mark.parametrize("kind,reason", [
+    ("wrong_forecast_id", "identity_mismatch"),
+    ("ambiguous", "unverified_resolution"),
+    ("ambiguity_note", "unverified_resolution"),
+    ("blank_rule", "unverified_resolution"),
+    ("unknown_auto_rule", "unverified_resolution"),
+    ("numeric_only_rule", "unverified_resolution"),
+    ("wrong_rule_version", "unverified_resolution"),
+    ("future_resolution", "future_resolution"),
+    ("horizon_disagrees", "not_fresh"),
+    ("nan_probability", "invalid_probability"),
+    ("infinite_probability", "invalid_probability"),
+    ("out_of_bounds_probability", "invalid_probability"),
+    ("boolean_probability", "invalid_probability"),
+    ("invalid_binary_outcome", "invalid_binary_outcome"),
+])
+def test_invalid_probability_pair_cannot_become_measured_evidence(kind, reason):
+    forecast, outcome = _pair(0.8, True)
+    report_at = RESOLVED + timedelta(hours=1)
+    if kind == "wrong_forecast_id":
+        outcome = outcome.model_copy(update={"forecast_id": uuid4()})
+    elif kind == "ambiguous":
+        outcome = outcome.model_copy(update={"resolution_method": ResolutionMethod.AMBIGUOUS})
+    elif kind == "ambiguity_note":
+        outcome = outcome.model_copy(update={"ambiguity_note": "conflicting measurements"})
+    elif kind == "blank_rule":
+        outcome = outcome.model_copy(update={"resolution_rule_version": " "})
+    elif kind == "unknown_auto_rule":
+        outcome = outcome.model_copy(update={"resolution_rule_version": "rule:unknown:v1"})
+    elif kind == "numeric_only_rule":
+        outcome = outcome.model_copy(update={"resolution_rule_version": "rule:target_value:v1.0"})
+    elif kind == "wrong_rule_version":
+        outcome = outcome.model_copy(update={"resolution_rule_version": "rule:fleet_forecast_demand:v999"})
+    elif kind == "future_resolution":
+        outcome = outcome.model_copy(update={"resolved_at": report_at + timedelta(seconds=1)})
+    elif kind == "horizon_disagrees":
+        forecast = forecast.model_copy(update={"horizon": timedelta(hours=1)})
+    elif kind == "nan_probability":
+        forecast = forecast.model_copy(update={"probability": float("nan")})
+    elif kind == "infinite_probability":
+        forecast = forecast.model_copy(update={"probability": float("inf")})
+    elif kind == "out_of_bounds_probability":
+        forecast = forecast.model_copy(update={"probability": 1.1})
+    elif kind == "boolean_probability":
+        forecast = forecast.model_copy(update={"probability": True})
+    elif kind == "invalid_binary_outcome":
+        outcome = outcome.model_copy(update={"event_occurred": "false"})
+    report = build_probability_score_report([(forecast, outcome)], now=report_at)
+    assert report["resolved_count"] == 0
+    assert report["sample"]["excluded"][reason] == 1
+    assert sum(report["sample"]["excluded"].values()) == 1
+    assert report["brier_score"] is None
+    assert not report["skill_claim_allowed"]
+
+
+@pytest.mark.parametrize("kind", ["identical", "conflicting_actual", "same_outcome_id"])
+def test_duplicate_pairs_never_inflate_sample_threshold(kind):
+    left = _pair(0.9, True)
+    right = _pair(0.1, False)
+    if kind == "identical":
+        pairs = [left, right] * 20
+    elif kind == "conflicting_actual":
+        f, o = left
+        pairs = [left, (f, o.model_copy(update={"outcome_id": uuid4(), "event_occurred": False}))]
+    else:
+        f, o = right
+        pairs = [left, (f, o.model_copy(update={"outcome_id": left[1].outcome_id}))]
+    # Independent clean observations remain eligible; duplicates never get
+    # selected by order or by favourable score.
+    pairs += [_pair(0.8, True), _pair(0.2, False)]
+    report = build_probability_score_report(pairs, now=RESOLVED + timedelta(hours=1))
+    assert report["resolved_count"] == 2
+    assert report["sample"]["excluded"]["duplicate_identity"] == len(pairs) - 2
+    assert report["brier_score"] == pytest.approx(0.04)
+    assert not report["skill_claim_allowed"]
+
+
+@pytest.mark.asyncio
+async def test_score_route_cannot_claim_skill_from_repeated_or_unlinked_pairs():
+    left, right = _pair(0.99, True), _pair(0.01, False)
+    f, o = _pair(0.99, True)
+    unlinked = (f, o.model_copy(update={"forecast_id": uuid4()}))
+    class _Repo:
+        async def list_resolved_with_forecasts(self, limit=5000):
+            return [left, right] * 20 + [unlinked, _pair(0.8, True), _pair(0.2, False)]
+
+    app.dependency_overrides[get_outcome_repo] = lambda: _Repo()
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+            response = await client.get("/v1/forecasts/score")
+    finally:
+        app.dependency_overrides.pop(get_outcome_repo, None)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["resolved_count"] == 2
+    assert report["sample"]["excluded"]["duplicate_identity"] == 40
+    assert report["sample"]["excluded"]["identity_mismatch"] == 1
+    assert report["brier_score"] == pytest.approx(0.04)
+    assert report["status"] == "insufficient_data"
+    assert not report["skill_claim_allowed"]
+    assert not report["decision_authority"]
