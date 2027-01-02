@@ -372,6 +372,8 @@ class MultiEngineSearch:
     async def search_detailed(
         self, query: str, *, max_results_per_engine: int | None = None
     ) -> MultiEngineResult:
+        if not " ".join((query or "").split()):
+            raise ValueError("research query must not be empty")
         cleaned = _screen_identity(query or "", "research query", limit=2000, strict=False)
         per_engine_cap = max_results_per_engine or self.max_results_per_engine
         engines = self.engines
