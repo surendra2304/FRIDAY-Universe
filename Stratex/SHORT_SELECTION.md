@@ -28,3 +28,35 @@ drawdown below 5%, daily loss below 3%, positive profit after separately
 dropping two winners or one market, and net above at least 90% of
 controls. Disqualify if any required control halted. Require all panels
 and execution paths. No promotion or account access.
+
+## Results
+
+Net simulated USDT at the first execution hour. Each row represents one
+panel. The mixed column uses the higher fee on targets only. The last
+column counts how many cyclic controls the candidate beat in that case.
+
+| Panel | Short closes | Base | Mixed | Severe | Controls beaten |
+|---|---:|---:|---:|---:|---:|
+| Development | 258 | +104.52 | +62.08 | −8.07 | 5 of 9 |
+| Replication | 270 | +179.36 | +135.68 | +66.57 | 7 of 7 |
+| External | 315 | +168.80 | +129.80 | +58.40 | 5 of 11 |
+| Transfer | 310 | +73.80 | +38.17 | −35.48 | 0 of 5 |
+
+The profitable short side did not consistently beat shorting different
+markets on the same dates. In the separate six-market panel every rotation
+beat the candidate under both clocks and all three cost assumptions. The
+replication panel passed base and mixed comparisons at both clocks. Its
+mixed profit factors were 1.35 and 1.27. Severe execution reduced them to
+1.15 and 1.09. Only four of 24 candidate cases passed individually.
+Reject for deployment. The observed advantage of taking short exposure
+is particularly vulnerable to prolonged broad market rallies.
+
+Use the FU-X190 prior and external archives and the FU-X192 data directory.
+short_slots.json pins the six original short entry schedules before
+evaluating any alternative. The 216 simulation paths contain 61,911
+overlapping rows. No scenario contributes a forward close.
+
+```sh
+python short_selection.py prior external data rows.jsonl > summary.json
+cmp summary.json short_results.json
+```
