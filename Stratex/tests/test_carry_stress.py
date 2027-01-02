@@ -3613,3 +3613,35 @@ def test_breadth_counts_all_names_and_rejects_single_market_moves():
     cross["B"]=(0,0,1,100)
     assert pick(cross,{},True) is None
     assert pick(cross,{},False)==("A",1,1)
+
+
+def test_short_relabeling_keeps_entry_clock_and_uses_alternative_market_range():
+    import numpy as np
+    from short_selection import remap
+    from decimal import Decimal
+    from types import SimpleNamespace as Bar
+
+    spec=dict(step=Decimal(".1"),low=Decimal(".1"),high=Decimal("100"),floor=Decimal(5))
+    panel={s:dict(spec=spec,a=np.array([[100,100+i,100-i]]*200),bars=[Bar(open=100)]*200)
+           for i,s in enumerate("ABC",1)}
+    choices={174:dict(sym="A",entry=100,qty=-1,dist=3),180:dict(sym="C",entry=100,qty=-.4,dist=9)}
+    rotated=remap(panel,choices,0,1)
+    assert set(rotated)=={174,180}
+    assert rotated[174]["sym"]=="B" and rotated[174]["dist"]==6
+    assert rotated[180]["sym"]=="A" and rotated[180]["dist"]==3
+    assert all(x["qty"]<0 for x in rotated.values())
+
+
+def test_short_cost_model_only_charges_the_larger_exit_on_a_filled_target():
+    from mark_trigger import step
+    from types import SimpleNamespace as Bar
+    import pytest
+
+    pos=dict(qty=-1,entry=100,dist=5,funding=0)
+    b=Bar(open=100,low=89,high=102,close=92,funding=0)
+    def fill():
+        return step(pos,0,b,b,True,False,exit_bps=20,target_bps=80)[2]
+    assert fill()["cost"]==pytest.approx(.2+.008*90)
+    b.high=106
+    assert fill()["reason"]=="stop"
+    assert fill()["cost"]==pytest.approx(.2+.002*105)
