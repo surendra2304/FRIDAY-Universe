@@ -3467,3 +3467,247 @@ def test_forward_reserve_synthetic_followup_requires_all_clocks_symbols_and_tran
     assert study.outcome(raw,sample)["aggregate"] is None
     del sample["records"][s]
     with pytest.raises(ValueError):study.outcome(raw,sample)
+
+
+def test_exit_price_cost_signs_partial_fills_and_optimistic_accounting():
+    from exit_price_audit import summarize
+    import pytest
+
+    entries=[dict(symbol=s, side=d, end=2000, net=-200000000, open=False,owner="demo")
+             for s,d in [("A",-1),("B",1),("C",1)]]
+    events=[["A",0,1,1995,5,"10","2","20.2",".01",2],
+            ["B",1,-1,1980,20,"10","1","10.1",".01",1]]
+    r=summarize(entries,events)
+    assert r["target"]["over_20"]==1 and r["stop"]["over_20"]==0
+    assert r["matched"]==2 and r["unmatched"]==1
+    assert r["optimistic_net"]==pytest.approx(-5.78)
+    assert r["gap"]==pytest.approx(.1)
+    for bad in [events*2, [events[0][:2]+[-1]+events[0][3:]], [events[0][:4]+[6]+events[0][5:]]]:
+        with pytest.raises(ValueError):summarize(entries,bad)
+
+
+def test_exit_price_wallet_crosscheck_rejects_new_receipts_after_exit():
+    import pytest
+    from exit_price_audit import changes
+    old=dict(t=100,end=101,heartbeat=99,paused=True,breaker=False,alerts=[],count=1,
+             opening=1000,wallet=1000,floating=0,positions=[["AUSDT","BOTH",-1,10,10]],
+             stops=[["AUSDT","BOTH","BUY",12,"MARK_PRICE",True,"NEW","STOP_MARKET"]])
+    new=dict(old,t=120,end=121,heartbeat=119,count=0,positions=[],stops=[],wallet="1001.89")
+    orders=[["AUSDT","BOTH","BUY",8,"MARK_PRICE",True,"NEW","TAKE_PROFIT_MARKET"]]
+    events=[["AUSDT",0,1,109999,1,8,1,"8.11",".01",1]]
+    fills=[["AUSDT",110000,1,"8.11","1.89",".01","BUY"]]
+    prior=dict(income=dict(REALIZED_PNL=0,TRANSFER=1000,COMMISSION=0,FUNDING_FEE=0),trades=1,receipts=2)
+    final=dict(income=dict(REALIZED_PNL="1.89",TRANSFER=1000,COMMISSION="-.01",FUNDING_FEE=".01"),trades=2,receipts=5)
+    def check(ts):
+        return changes(old,new,orders,events,fills,[[ts,"AUSDT",".01"]],prior,final)
+    assert check(105000)["wallet_change"] == 1.89
+    with pytest.raises(ValueError):check(110001)
+    orders[0][3]=7
+    with pytest.raises(ValueError):check(105000)
+    orders[0][3]=8
+    final["receipts"]+=1
+    with pytest.raises(ValueError):check(105000)
+
+
+def test_trigger_cost_repricing_preserves_receipts_and_gross_price_when_cost_changes():
+    from momentum_transfer import pricing
+    from types import SimpleNamespace as Bar
+    import pytest
+
+    b = Bar(open=100, high=120, low=90, close=105, funding=.03)
+    m = Bar(open=100, high=111, low=97, close=105)
+    panel={"X":dict(marks=[m]*357)}
+    def run(n):
+        p=dict(qty=2,entry=100,dist=5,funding=0,sym="X")
+        return pricing(panel,n)(p,1,b,True,1)
+    x,y=run(20),run(80)
+    assert x[2]["gross"]==y[2]["gross"]==20
+    assert x[2]["net"]-y[2]["net"]==pytest.approx(2*110*.006)
+    assert y[2]["net"]==pytest.approx(20-.12-.4-1.76)
+    assert y[0]<x[0] and y[1]<x[1]
+
+
+def test_inside_and_dual_momentum_cannot_see_future_candles():
+    from momentum_transfer import signals
+    import pandas as pd
+    import numpy as np
+
+    c=100+np.sin(np.arange(934)/10)
+    d=pd.DataFrame(dict(close=c,open=c,high=c+1,low=c-1))
+    d.loc[597,["high","low"]]=[c[597]+.5,c[597]-.5]
+    d.loc[598,["high","close"]]=[112,110]
+    x=signals(d)
+    assert x["inside"][0]==x["aligned"][0]==1
+    d.loc[599:,["close","open","high","low"]]*=5
+    assert all(signals(d)[name][0]==x[name][0] for name in x)
+
+
+def test_paired_venue_forecast_omits_embargo_and_constrains_premium():
+    import numpy as np
+    from perpetual_transfer import forecast
+    import pytest
+
+    a=np.zeros((2,100))
+    a[0,:84]=.0001
+    a[1,84:]=1.
+    assert forecast(a,85,1.2,1)==pytest.approx((.0198,-1))
+    assert forecast(a[::-1],85,1,1.2)==pytest.approx((.0198,1))
+    assert forecast(a,85,.8,1)==pytest.approx((.0138,-1))
+    a[0,42:84]=-.00001
+    assert forecast(a,85,1,1) is None
+    with pytest.raises(ValueError):forecast(a,84,1,1)
+
+
+def test_paired_venue_cash_counts_outgoing_settlement_and_stresses_only_debits():
+    from perpetual_transfer import simulate
+    import numpy as np
+    import pytest
+
+    data=np.ones((2,171,5))*10
+    data[:,:,4]=0
+    data[:,1,4]=100
+    data[0,2:170,4]=.003
+    data[1,2:170,4]=.001
+    offered={1:("X",-2.)}
+    a,rows=simulate({"X":data},offered,True,False)
+    assert a["count"]==1 and a["halt"] is None
+    assert rows[0]["end"]==169
+    assert a["net"]==pytest.approx(2*168*(.003-.00125)-2*40*.0015)
+    b,_=simulate({"X":data},offered,False,True)
+    assert b["net"]==pytest.approx(2*168*(.001-.003)-2*40*.001)
+
+
+def test_paired_venue_never_nets_collateral_across_exchanges():
+    import numpy as np
+    from perpetual_transfer import simulate
+
+    data=np.ones((2,171,5))*10
+    data[:,:,4]=0
+    data[:,2,1]=300
+    summary,_=simulate({"X":data},{1:("X",-2.)},True,False)
+    assert summary["halt"]=="margin"
+
+
+def test_breadth_closed_windows_and_true_range_include_overnight_gaps():
+    import numpy as np
+    from market_breadth import measure
+    import pytest
+
+    a=np.ones((200,3))*100
+    a[172,0]=110
+    a[172,1:]=[111,109]
+    mom,week,rng=measure(a,174)
+    assert mom==pytest.approx(.1) and week==pytest.approx(.1) and rng==pytest.approx(11/14)
+    a[173:]=2000
+    assert measure(a,174)==(mom,week,rng)
+
+
+def test_breadth_counts_all_names_and_rejects_single_market_moves():
+    from market_breadth import pick
+
+    cross={"A":(.12,.01,1,100),"B":(-.04,-.01,1,100),"C":(.11,.01,1,100)}
+    assert pick(cross,{},True)==("A",1,1)
+    assert pick(cross,{"A":999},True)==("C",1,1)
+    cross["C"]=(-.03,.01,1,100)
+    assert pick(cross,{},True)==("B",-1,1)
+    cross["B"]=(0,0,1,100)
+    assert pick(cross,{},True) is None
+    assert pick(cross,{},False)==("A",1,1)
+
+
+def test_short_relabeling_keeps_entry_clock_and_uses_alternative_market_range():
+    import numpy as np
+    from short_selection import remap
+    from decimal import Decimal
+    from types import SimpleNamespace as Bar
+
+    spec=dict(step=Decimal(".1"),low=Decimal(".1"),high=Decimal("100"),floor=Decimal(5))
+    panel={s:dict(spec=spec,a=np.array([[100,100+i,100-i]]*200),bars=[Bar(open=100)]*200)
+           for i,s in enumerate("ABC",1)}
+    choices={174:dict(sym="A",entry=100,qty=-1,dist=3),180:dict(sym="C",entry=100,qty=-.4,dist=9)}
+    rotated=remap(panel,choices,0,1)
+    assert set(rotated)=={174,180}
+    assert rotated[174]["sym"]=="B" and rotated[174]["dist"]==6
+    assert rotated[180]["sym"]=="A" and rotated[180]["dist"]==3
+    assert all(x["qty"]<0 for x in rotated.values())
+
+
+def test_short_cost_model_only_charges_the_larger_exit_on_a_filled_target():
+    from mark_trigger import step
+    from types import SimpleNamespace as Bar
+    import pytest
+
+    pos=dict(qty=-1,entry=100,dist=5,funding=0)
+    b=Bar(open=100,low=89,high=102,close=92,funding=0)
+    def fill():
+        return step(pos,0,b,b,True,False,exit_bps=20,target_bps=80)[2]
+    assert fill()["cost"]==pytest.approx(.2+.008*90)
+    b.high=106
+    assert fill()["reason"]=="stop"
+    assert fill()["cost"]==pytest.approx(.2+.002*105)
+
+
+def test_public_short_history_rejects_future_time_revision_and_tampered_capture():
+    import pytest
+    import dated_short as w
+
+    t=w.OPEN-w.BAR
+    assert w.cutoff(t+120000)==t
+    assert w.cutoff(t+30000)==t-w.BAR
+    old={"A":[[1],[2]]}
+    assert w.suffix(old,{"A":[[1],[2],[3]]})=={"A":[[3]]}
+    with pytest.raises(ValueError):w.suffix(old,{"A":[[1],[4],[3]]})
+    with pytest.raises(ValueError):w.suffix(old,{"B":[[1],[2],[3]]})
+    with pytest.raises(ValueError):w.suffix(old,old)
+    assert w.timing(w.OPEN,[w.OPEN-1])=="observed_before_open"
+    assert w.timing(w.OPEN,[w.OPEN])=="reconstructed_later"
+    assert w.timing(w.OPEN,[w.OPEN-w.BAR-1,w.OPEN+1])=="reconstructed_later"
+
+
+def test_public_shadow_cannot_count_an_unfinished_trade_as_closed():
+    import pytest
+    from dated_short import finalize
+    with pytest.raises(ValueError):finalize({},False)
+
+
+def test_dated_short_replays_sealed_decisions_and_rejects_resealed_anchor(tmp_path):
+    import gzip
+    import json
+    import pytest
+    import dated_short as w
+
+    root=w.HERE/"research/jan02_forward"
+    report=w.report(root)
+    assert report["through"]==w.OPEN-w.BAR and report["final"] is None
+    assert all(len(rows)==1 and rows[0]["status"]=="pending_price" for rows in report["decisions"].values())
+    assert w.next_boundary(w.OPEN-w.BAR)==w.OPEN+w.BAR
+    assert w.next_boundary(w.OPEN+w.BAR)==w.OPEN+5*w.BAR
+    p=next(root.glob('short-*.json.gz'))
+    a=json.loads(gzip.decompress(p.read_bytes()))
+    a.pop("sha")
+    a["received"]-=1
+    a["sha"]=w.digest(a)
+    (tmp_path/p.name).write_bytes(gzip.compress(json.dumps(a).encode()))
+    with pytest.raises(ValueError):w.history(tmp_path)
+
+
+def test_dated_short_full_synthetic_replay_has_no_early_exits_or_orders():
+    import dated_short as w
+    from types import SimpleNamespace as Bar
+    import numpy as np
+    from decimal import Decimal
+
+    n=(w.FINISH-w.BEGIN)//w.BAR
+    base=np.linspace(100.,70.,n)
+    bars=[Bar(open=x,high=x+1,low=x-1,close=x,funding=0.)for x in base]
+    spec=dict(step=Decimal(".01"),low=Decimal(".01"),high=Decimal("50"),floor=Decimal(5))
+    panel={k:dict(bars=bars,marks=bars,a=np.column_stack((base,base+1,base-1)),spec=spec)
+           for k in "ABCDEF"}
+    signals,orders=w.decide(panel,[w.OPEN-1])
+    assert len(signals)==56 and signals[-1]["evidence"]=="reconstructed_later"
+    assert len(orders)>0 and max(orders)+42<n
+    result=w.finalize({"test":(panel,orders)},True)["test"]
+    assert not result["missing_controls"]
+    for k in ("mixed","severe"):
+        rows=result[k]["paper"]["trades"]
+        assert len(rows)==len(orders) and all(r["end"]-r["start"]==42 for r in rows)

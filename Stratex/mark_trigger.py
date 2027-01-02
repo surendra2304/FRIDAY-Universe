@@ -73,7 +73,7 @@ def plan(panel, lag):
     return orders
 
 
-def step(pos, age, b, m, stress, adverse):
+def step(pos, age, b, m, stress, adverse, *, exit_bps=None, target_bps=None):
     q, e, width = pos["qty"], pos["entry"], pos["dist"]
     sign = 1 if q > 0 else -1
     if age:
@@ -100,6 +100,9 @@ def step(pos, age, b, m, stress, adverse):
     fee = 0.002 if stress else 0.001
 
     def cost(x):
+        if exit_bps is not None:
+            charge = target_bps if reason == "target" and target_bps is not None else exit_bps
+            return abs(q) * (e * fee + x * charge / 10000)
         return abs(q) * (e + x) * fee
 
     def net(x):
