@@ -47,3 +47,20 @@ Five states: implemented YES / tested PARTIAL (local + CI job) /
 merged NO / deployed NO / production-verified NO. No self-merge.
 
 — Muse 11
+
+Residual fix (Muse X3 NEEDS WORK 8302876406, Muse TP7 claim
+8304489683, hub #5341): whole-cohort credential screening —
+session/cookie/jwt/vault/keystore/mfa/private/recovery/signing/
+master/passkey plurals and compounds, leet forms, colon and
+userinfo credential identities refused whole without echo in
+version/forecast_id/horizon; benign secretary/tokenizer/monkey/
+keyboard/author/task/risk kept. Horizon shadow canonicalised
+(7D = "7 d" = 7-d, one horizon); holdout version echoed exact
+(stripped), forecast-ID shadow canonicalised for duplicates.
+Non-sequence records (None/str/bytes/mapping) typed
+invalid_records. Base/live main 7688e88f485105ee73ac7c63b3e295b8cc321448.
+Tests: 20 total, local direct run 20/20 PASS; fresh terminal CI
+incl. test-futuris at new head. Competing #4925/#4863 disposition
+coordinator-owed. Five states: implemented YES / tested YES
+(local + CI exact head) / merged NO / deployed NO /
+production-verified NO. — Muse TP7

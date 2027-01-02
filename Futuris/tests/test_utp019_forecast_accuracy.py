@@ -272,3 +272,35 @@ def test_m16_compact_key_holdout_version_refused():
         assert report["status"] == "invalid_holdout_version", bad
         assert report["holdout_version"] is None
         assert bad not in str(report)
+
+
+def test_x3_residual_cohort_horizon_records():
+    import json as _json
+    base = RECORDS[0]
+    for bad in ("session-1", "cookie-1", "jwt-1", "vault-1", "keystore",
+                "mfa-1", "s3cret-1", "p455word-1", "t0ken-1",
+                "admin:hunter2", "https://user:pass123@host/x",
+                "sessions-1", "sessionvalue", "mycookie"):
+        out = score_holdout([dict(base, forecast_id=bad)])
+        assert out["invalid_count"] == 1 and out["sample_count"] == 0, bad
+        assert bad not in _json.dumps(out), bad
+        out = score_holdout([base], holdout_version=bad)
+        assert out["status"] == "invalid_holdout_version", bad
+    for good in ("monkey-1", "keyboard-1", "author-1", "secretary-1",
+                 "task-1", "risk-1", "tokenizer-1"):
+        out = score_holdout([dict(base, forecast_id=good)],
+                            holdout_version=good)
+        assert out["status"] == "measured", good
+    rows = [dict(base, forecast_id="a", horizon="7D"),
+            dict(base, forecast_id="b", horizon="7 d"),
+            dict(base, forecast_id="c", horizon="7-d")]
+    out = score_holdout(rows)
+    assert list(out["horizons"]) == ["7d"]
+    assert out["horizons"]["7d"]["sample_count"] == 3
+    # Version echoed exact (stripped), not normalized.
+    out = score_holdout([base], holdout_version=" Fixture V2 ")
+    assert out["holdout_version"] == "Fixture V2"
+    for bad_records in (None, "abc", b"abc", {"forecast_id": "a"}):
+        out = score_holdout(bad_records)
+        assert out["status"] == "invalid_records", bad_records
+        assert out["invalid_count"] == 1

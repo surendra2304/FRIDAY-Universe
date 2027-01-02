@@ -40,7 +40,7 @@ _SECRET_RE = re.compile(
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
            "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "seedphrase", "otp", "mnemonic", "pin", "recoveryphrase", "seed", "session", "sessions", "cookie", "cookies", "jwt", "vault", "vaults", "keystore", "keystores", "mfa", "private", "recovery", "signing", "master", "passkey", "passkeys")
 
 
 def _credential_shaped(value: str) -> bool:
@@ -57,6 +57,14 @@ def _credential_shaped(value: str) -> bool:
     decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
+    # userinfo / colon credential identities, never echoed; digit:digit
+    # (time-like) stays benign.
+    if re.search(r"[^\s/@:]+:[^\s/@]+@", decoded):
+        return True
+    if re.search(r"(?<![0-9])[a-z0-9._%+-]+:(?![0-9](?:[^0-9]|$))[^\s:]+", decoded.casefold()):
+        return True
+    # leet-fold for screening only (s3cret, p455word, t0ken)
+    decoded = decoded.translate(str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "@": "a", "$": "s"}))
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
     if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
@@ -75,16 +83,16 @@ def _credential_shaped(value: str) -> bool:
         left = "".join(seg for seg in re.split(r"[^a-z0-9]+", decoded.split("=", 1)[0].casefold()) if seg)
         if re.search(r"(secret|token|key|auth|password|passwd|credential|pwd|passphrase|passcode)s?$", left):
             return True
-    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
+    if re.match(r"(credential|token|secret|password|passwd|auth|apikey|seedphrase|otp|mnemonic|pin|recoveryphrase|session|cookie|jwt|vault|keystore|mfa|private|recovery|signing|master|passkey)[a-z]", skeleton) and not skeleton.startswith(("tokenizer", "secretary", "author")):
         return True
     benign = ("monkey", "donkey", "turkey", "hockey", "keyboard",
               "secretary", "tokenizer", "author", "task", "risk")
     if not skeleton.startswith(benign) and re.search(
-            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps|mnemonic|mnemonics|pin|pins|recoveryphrase|seed)\d*$",
+            r"(secret|secrets|token|tokens|key|keys|auth|auths|password|passwd|credential|credentials|pwd|pwds|passphrase|passphrases|passcode|passcodes|seedphrase|seedphrases|otp|otps|mnemonic|mnemonics|pin|pins|recoveryphrase|seed|session|sessions|cookie|cookies|jwt|vault|vaults|keystore|keystores|mfa|private|recovery|signing|master|passkey|passkeys)\d*$",
             skeleton):
         return True
     if ("=" in decoded or sum(1 for seg in segments if len(seg) == 1) >= 4) and any(
-            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth")):
+            word in skeleton for word in ("secret", "token", "password", "credential", "apikey", "auth", "session", "cookie", "jwt", "vault", "keystore", "mfa")):
         return True
     return False
 
@@ -107,7 +115,7 @@ def _clean_identity(value: Any, max_length: int) -> str | None:
         return None
     if _credential_shaped(cleaned):
         return None
-    return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKC", cleaned).casefold())
+    return cleaned
 
 
 def _probability(value: Any) -> float | None:
@@ -146,8 +154,9 @@ def score_holdout(records: Iterable[Any], *,
     if version is None:
         return _report("invalid_holdout_version", None)
 
-    if records is None or type(records) in (str, bytes):
-        iterator = iter(())
+    if records is None or type(records) in (str, bytes) \
+            or isinstance(records, Mapping):
+        return _report("invalid_records", version, invalid_count=1)
     else:
         try:
             iterator = iter(records)
@@ -197,7 +206,9 @@ def score_holdout(records: Iterable[Any], *,
             invalid += 1
             continue
         forecast_id = _clean_identity(raw_id, MAX_ID_LENGTH)
-        horizon = _clean_identity(raw_horizon, MAX_HORIZON_LENGTH)
+        _horizon = _clean_identity(raw_horizon, MAX_HORIZON_LENGTH)
+        horizon = (re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKC", _horizon).translate(_CONFUSABLES).casefold())
+                   if _horizon is not None else None) or None
         probability = _probability(raw_probability)
         reference = _probability(raw_reference)
         if forecast_id is None or horizon is None \
@@ -208,7 +219,7 @@ def score_holdout(records: Iterable[Any], *,
             continue
 
         signature = (horizon, probability, reference, outcome)
-        shadow_id = unicodedata.normalize("NFC", unicodedata.normalize("NFKC", forecast_id).casefold())
+        shadow_id = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKC", forecast_id).translate(_CONFUSABLES).casefold()).strip("-")
         prior = seen.get(shadow_id)
         if prior is not None:
             if prior == signature:
