@@ -62,7 +62,7 @@ def test_m16_observed_at_aware_and_not_future():
 def test_surrogate_and_unbounded_id_never_verified_or_echoed():
     import json
     for bad in ("f\ud800", "x" * 1_000_000, "f\x01\x02", "́",
-                "tok" + "en=abc123456789"):
+                "token=<redacted>"):
         out = assess_finding({**COMPLETE, "id": bad})
         assert out["verified"] is False and out["id"] is None
         json.dumps(out, ensure_ascii=False).encode("utf-8")
@@ -70,7 +70,7 @@ def test_surrogate_and_unbounded_id_never_verified_or_echoed():
 
 def test_surrogate_or_secret_evidence_unverified():
     for bad in ("e\ud800evidence", "***REDACTED***",
-                "api" + "_key=abc" + "123456789"):
+                "api_key=<redacted>"):
         out = assess_finding({**COMPLETE, "evidence": bad})
         assert out["verified"] is False
         assert bad not in str(out)
@@ -101,6 +101,9 @@ def test_hostile_subclasses_typed_unverified_without_echo():
 
 
 def test_benign_token_words_still_verify():
+    out = assess_finding({**COMPLETE, "id": "token-1",
+                           "evidence": "tokenizer-record-1"})
+    assert out["status"] == "fixture_verified" and out["id"] == "token-1"
     out = assess_finding({**COMPLETE, "id": "secretary-1",
                            "evidence": "tokenizer-record-1"})
     assert out["status"] == "fixture_verified" and out["id"] == "secretary-1"
