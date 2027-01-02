@@ -225,3 +225,26 @@ def approve_directives(monkeypatch):
 
     monkeypatch.setattr(wf.WindowsFridayController, "handle_directive", patched)
     yield approver
+
+
+@pytest.fixture(autouse=True)
+def _clear_health_db_ok_cache():
+    """Isolate the ok-only health DB probe cache between tests.
+
+    PR #5282 caches a connected probe for a few seconds process-wide;
+    without clearing, a cached ok from an earlier test masks a later
+    test's mocked database failure (200 instead of 503).
+    """
+    try:
+        from friday.api import server as _server
+
+        _server._health_db_ok = None
+    except Exception:
+        pass
+    yield
+    try:
+        from friday.api import server as _server
+
+        _server._health_db_ok = None
+    except Exception:
+        pass
