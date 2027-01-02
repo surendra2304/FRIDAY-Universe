@@ -8,7 +8,7 @@ Coordinates the complete autonomous lifecycle:
 5. Audio Mixing: Ducked ambient sound (20%) + Voice (100%) + EBU R128 loudnorm (-14 LUFS).
 6. FFmpeg Vertical Composition: 1080x1920 @ 60fps with visual enhancements.
 7. SEO Optimization: Viral title, hook description, debate question, tags.
-8. Quota-Aware Publishing: Direct YouTube OAuth upload or graceful staging if daily limit is reached.
+8. Local Review Staging: Hold the rendered file for exact owner-approved publishing.
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ import logging
 import re
 import subprocess
 import sys
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,9 +29,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.config import get_settings
 from app.services.visual_script_generator import analyze_video_frames
-from app.services.youtube import upload_video
 
 sys.stdout.reconfigure(encoding="utf-8")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [VyralX-Pipeline] %(message)s")
@@ -339,87 +336,15 @@ def render_video_job(job: VideoJob, output_dir: Path) -> Path:
 
 
 def publish_or_stage(job: VideoJob, video_path: Path) -> dict[str, Any]:
-    """Uploads video to YouTube as a draft (private) for review."""
-    clean_title = job.title_concept.strip()
-    if not clean_title.endswith("#shorts") and "#Shorts" not in clean_title and "#shorts" not in clean_title:
-        clean_title = f"{clean_title} #Shorts"
-
-    desc = (
-        f"{job.script}\n\n"
-        f"💬 QUESTION OF THE DAY: {job.debate_question}\n"
-        f"Drop your answer below! 👇\n\n"
-        f"🔔 SUBSCRIBE to @VyralXAgent for daily unhinged comedy & viral moments!\n\n"
-        f"#Shorts #Viral #Trending #Entertainment #Comedy #Satisfying #Explore #Reels"
-    )
-
-    settings = get_settings()
-    target_privacy = getattr(job, "privacy_status", None) or getattr(settings, "youtube_default_privacy", "private") or "private"
-
-    log.info("Initiating upload for '%s' to DRAFTS (privacy: %s)...", clean_title, target_privacy)
-    try:
-        yt_id = upload_video(
-            file_path=str(video_path),
-            title=clean_title,
-            description=desc,
-            tags=job.tags or ["shorts", "viral", "trending", "comedy", "satisfying"],
-            privacy_status=target_privacy,
-            category_id=job.category_id,
-        )
-        watch_url = f"https://youtube.com/shorts/{yt_id}"
-        log.info("DRAFT SAVED TO YOUTUBE! Watch URL: %s (Privacy: %s, Native video frame thumbnail)", watch_url, target_privacy)
-
-        # Update published manifest
-        manifest_path = Path("data/published_shorts_manifest.json")
-        try:
-            m_data = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
-        except Exception:
-            m_data = []
-        m_data.append({
-            "video_id": job.video_id,
-            "yt_id": yt_id,
-            "title": clean_title,
-            "watch_url": watch_url,
-            "privacy": target_privacy,
-            "published_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "status": "draft" if target_privacy == "private" else "published"
-        })
-        manifest_path.write_text(json.dumps(m_data, indent=2), encoding="utf-8")
-
-        return {
-            "video_id": job.video_id,
-            "status": "draft" if target_privacy == "private" else "published",
-            "youtube_id": yt_id,
-            "watch_url": watch_url,
-            "title": clean_title,
-            "file": str(video_path),
-            "privacy": target_privacy,
-        }
-    except Exception as e:
-        err_str = str(e)
-        if "uploadLimitExceeded" in err_str or "exceeded the number of videos" in err_str:
-            log.warning("Daily upload limit reached on channel. Staging video locally for scheduled release.")
-            return {
-                "video_id": job.video_id,
-                "status": "staged_quota_limited",
-                "reason": "uploadLimitExceeded",
-                "file": str(video_path)
-            }
-        elif "youtubeSignupRequired" in err_str:
-            log.warning("Channel setup required on active account. Staging video locally.")
-            return {
-                "video_id": job.video_id,
-                "status": "staged_signup_required",
-                "reason": "youtubeSignupRequired",
-                "file": str(video_path)
-            }
-        else:
-            log.exception("Upload failed: %s", e)
-            return {
-                "video_id": job.video_id,
-                "status": "failed",
-                "error": err_str,
-                "file": str(video_path)
-            }
+    """Stage the local render for exact owner review; never publish directly."""
+    # This legacy pipeline has no durable approved publish job or exact review
+    # digest. Even a private upload transmits media externally.
+    return {
+        "video_id": job.video_id,
+        "status": "held_owner_review_required",
+        "reason": "exact_owner_review_required",
+        "file": str(video_path),
+    }
 
 
 def run_pipeline(jobs: list[VideoJob]) -> list[dict[str, Any]]:

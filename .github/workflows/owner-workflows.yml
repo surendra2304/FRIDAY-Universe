@@ -500,6 +500,7 @@ jobs:
         run: |
           python -m pip install 'edge-tts>=6.1,<8.0' 'yt-dlp>=2025.1'
           python -m pytest -q VyralX/tests/test_review_required_project.py \
+            VyralX/tests/test_autonomous_publication_hold.py \
             VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py \
             VyralX/tests/test_agent_services.py VyralX/tests/test_app.py VyralX/tests/test_cached_probe.py \
             VyralX/tests/test_deep_coverage_expansion.py \
