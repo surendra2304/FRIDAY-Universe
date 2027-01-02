@@ -3070,3 +3070,148 @@ expansion,redesign/expansion.md#FU-X52,FU-X52,Protect numbers in bilingual memor
 expansion,redesign/expansion.md#FU-X53,FU-X53,Size paper entries for total stop costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X54,FU-X54,Replay quiet-day breakout after futures costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X55,FU-X55,Count public audience observations once per upload,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X56,FU-X56,Bind review to downloaded video and preserve unknown audience counters,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X57,FU-X57,Correct contradictory voice confirmations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X58,FU-X58,Recover claimed reminders on disconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguous demo reset events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X63,FU-X63,Treat missing safety state as unavailable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X64,FU-X64,Restore health contracts and veto conflicting execution flags,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X65,FU-X65,Preserve Telugu signs and number components,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X66,FU-X66,Preserve the last complete learning state on write failure,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X67,FU-X67,Distinguish unknown unrealized PnL from zero,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X68,FU-X68,Reconcile USDT sizing and snapshot inputs across the pending branches,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X69,FU-X69,Attribute opening and closing fees once in demo close accounting,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X70,FU-X70,Rank returning YouTube sources by measured growth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X71,FU-X71,Support English and mixed Telugu IntelX reminders,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X73,FU-X73,Schedule review-only discovery and expose stalled cycles,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X74,FU-X74,Keep backup transport active during long encryption,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X75,FU-X75,Support explicit voice reminder consent after reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X76,FU-X76,Distinguish missing exit references from booking-time fallback,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X77,FU-X77,Expire idle reminder consent after owner verification loss,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X78,FU-X78,Attribute demo wallet net differences,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X79,FU-X79,Verify aged entry orders without expanding recent close coverage,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X80,FU-X80,Rank regional topics without double-counting global views,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X81,FU-X81,Preserve Telugu and mixed reminder times across reconnects,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X82,FU-X82,Reject or retain a failed range reversal in historical research,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X83,FU-X83,Cut a silent motorcycle stunt for private review,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X84,FU-X84,Preserve validated thumbnail bytes and image format,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X85,FU-X85,Bind custom cover bytes to owner review,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X86,FU-X86,Verify the review dashboard in isolated Chromium,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X87,FU-X87,Evaluate UTC daily breakouts against a 30-day channel,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X88,FU-X88,Estimate the effect of a fixed funding reserve,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X89,FU-X89,Preserve reminder confirmation across reader cancellation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X90,FU-X90,Keep voice transcripts truthful through reconnection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X91,FU-X91,Prevent the microphone reactivating after a muted reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X92,FU-X92,Keep the daily briefing schedule discoverable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X93,FU-X93,Measure regional YouTube chart momentum across review runs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X94,FU-X94,Detect offsetting demo close differences,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X95,FU-X95,Compare protective stops adjusted for settled funding,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X96,FU-X96,Challenge the frozen rule against separate earlier history,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X97,FU-X97,Prevent canceled voice sessions from interfering with redial,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X98,FU-X98,Reject incomplete exposure when sizing a demo entry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X99,FU-X99,Count only the latest verifiable public reach,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X100,FU-X100,Protect filled demo entries after a rejected exit,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X101,FU-X101,End microphone capture after cancelled permission or failed reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X102,FU-X102,"Distinguish process, configuration and dependency evidence",new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X103,FU-X103,Stress both four-hour Heikin-Ashi signals and a frozen direction control,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X104,FU-X104,Enforce shared demo stop exposure across ordinary Binance entries,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X105,FU-X105,Require complete order-pair evidence for demo protective exits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X106,FU-X106,Stress matched carry with segregated futures collateral,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X107,FU-X107,Compare lagged funding decisions against continuous carry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X108,FU-X108,Measure execution sensitivity through December 20,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X109,FU-X109,Estimate round trips from paired public depth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X110,FU-X110,Observe fixed public hedge quantities prospectively,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X111,FU-X111,Separate demo reset carryovers from evidenced strategy closes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X112,FU-X112,Prevent stale daemon exits from reversing Binance demo positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X113,FU-X113,Stress relative strength against the reversed portfolio and cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X114,FU-X114,Require shared stop coverage for secondary demo allocations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X115,FU-X115,Compare five families with regime-specific monthly selection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X116,FU-X116,Replicate selected families and freeze prospective signal observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X117,FU-X117,Test delayed confirmation and reduce unnecessary turnover,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X118,FU-X118,Check cost savings against observed demo order constraints,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X119,FU-X119,Prevent demo allowlists and stale signals from reopening quarantined strategies,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X120,FU-X120,Stress weekly balanced baskets and monthly cryptocurrency hedges,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X121,FU-X121,Challenge daily and monthly trend signals against cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X122,FU-X122,Validate hedged funding with constrained collateral and rotating start dates,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X123,FU-X123,Reconcile hedged trades independently and weaken funding receipts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X124,FU-X124,Test futures shock exhaustion and continuation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X125,FU-X125,Test dated futures hedges without a spot assumption,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X126,FU-X126,Expand matched funding comparisons across disjoint alternative groups,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X127,FU-X127,Audit the daily paper union and members on earlier and later markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X128,FU-X128,Test breakout performance under priority and start-date changes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X129,FU-X129,Test market breadth gates against a December replay,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X130,FU-X130,Test paired futures responses to aggressive order flow,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X131,FU-X131,Test hourly premium dislocations against latency and costs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X132,FU-X132,Reprice prospective matched demo hedges offline,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X133,FU-X133,Measure changes in hourly participation and trade size,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X134,FU-X134,Check stability of daily futures price ratios,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X135,FU-X135,Measure execution costs for sequential demo hedge legs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X136,FU-X136,Reconcile outstanding demo stop exposure against daily budget,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X137,FU-X137,Test fully funded spot against equal quarterly shorts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X138,FU-X138,Refine wide paired price bounds without changing entry decisions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X139,FU-X139,Evaluate five-minute liquidity for paired positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X140,FU-X140,Evaluate a paced one-bar schedule for matching both legs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X141,FU-X141,Reconcile scheduled paired fills and measure unhedged delay,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X142,FU-X142,Rebuild settled episodes from a flat demo grant,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X143,FU-X143,Compare entry controls using already settled outcomes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X144,FU-X144,Test size and account positioning divergence,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X145,FU-X145,Reconcile Dec 28 public diagnostics with actual exit quotes and funding,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X146,FU-X146,Separate the Dec 29 opposite-direction control from market drift,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X147,FU-X147,Reconcile local closes to exchange episodes by order role,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X148,FU-X148,Test short-term funding pressure with price confirmation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X149,FU-X149,Separate successful demo reconciliation from numeric performance,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X150,FU-X150,Preserve observed drawdown after recovery,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X151,FU-X151,Challenge four excluded signal sources with consensus and reversal,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X152,FU-X152,Test first-week listing returns with synchronized portfolio limits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X153,FU-X153,Separate direction count from individual market selection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X154,FU-X154,Reconcile independent accounting and risk reviews with current main,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X155,FU-X155,Bound the risk of simultaneous spot and perpetual hedges,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X156,FU-X156,Validate flagged carry intervals with minute-level archives,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X157,FU-X157,Separate the mark trigger gap from demo signal losses,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X158,FU-X158,Measure entry direction at identical holding times,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X159,FU-X159,Replicate holding time and reversal effects on separate historical markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X160,FU-X160,Stress lower carry exposure and four-week consistency,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X161,FU-X161,Reconcile hedge turnover and the cost of premature exits,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X162,FU-X162,Measure a prospective funding control with full public demo book depth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X163,FU-X163,Bind every public direction control to its own entry digest,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X164,FU-X164,Transfer lower-turnover carry to markets selected by settlement timing,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X165,FU-X165,Test cost recovery over the prior month before entering a hedge,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X166,FU-X166,Measure earlier funding-sensitive exits against reconciled cash and inventory,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X167,FU-X167,Compare three funding debits with an equal payment clock,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X168,FU-X168,Freeze a demo funding projection and compare it with later receipts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X169,FU-X169,Check payment-based exits on twelve separate historical markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X170,FU-X170,Test cross-market funding differences against opposite trades and cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X171,FU-X171,Test shared risk across diversified funding pairs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X172,FU-X172,Test both Ichimoku crossovers on two panels with identical control entries,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X173,FU-X173,Check whether historical reference signals match the public demo feed,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X174,FU-X174,Measure whether rejecting reference disagreement improves demo signals,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X175,FU-X175,Test two opposite-side crossover rules using matched reduced risk,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X176,FU-X176,Challenge crossover reversal on earlier dates and freeze a prospective paper test,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X177,FU-X177,Reprice the third directional observation and freeze the January 1 control,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X178,FU-X178,Verify the in-progress crossover observation using closed candles,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X179,FU-X179,Test spike rejection and downside resilience with matched opposite positions,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X180,FU-X180,Reconcile funding and spread changes in the two paired observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X181,FU-X181,Check demo mark extremes during an account access gap,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X182,FU-X182,Test weekly BTC hedges against five laggards and matched controls,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X183,FU-X183,Measure weekly forecasts trained exclusively on mature observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X184,FU-X184,Test whether reducing larger legs can recover imbalanced baskets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X185,FU-X185,Collect six bounded demo checkpoints and one matured directional result,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X186,FU-X186,Allocate settled entries to the two signal feeds and account for the funding gap,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X187,FU-X187,Compare simultaneous entries on reconciled episodes,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X188,FU-X188,Compare crowded trend reversals on matched demo market events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X189,FU-X189,Distinguish mark triggers from traded prices and test quiet-range breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X190,FU-X190,Test a funding debit reserve across one capital budget,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X191,FU-X191,Avoid admitting hedges when recent prices signal a discount exit,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X192,FU-X192,Transfer hedge rules to the remaining eleven symbols,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X193,FU-X193,Verify capped funding projections with a frozen public demo basket,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X194,FU-X194,Measure actual exit gaps against the finished demo triggers,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X195,FU-X195,Test directional momentum transfer after delayed entry,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X196,FU-X196,Compare perpetual funding on two venues with separate collateral,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X197,FU-X197,Compare contrarian and aligned market breadth against the unfiltered strategy,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X198,FU-X198,Separate profitable short exposure from market selection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X199,FU-X199,Observe a fixed short schedule prospectively across 36 markets,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X200,FU-X200,Challenge short selection and a Bitcoin risk veto over an earlier cycle,new scoped integration task,claimed,,,verify independently

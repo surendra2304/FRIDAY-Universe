@@ -37,3 +37,148 @@
 - **[FU-X53](redesign/expansion.md#FU-X53)** · Cost-aware stop sizing addresses a simulated $64.28 loss on a $50 budget.
 - **[FU-X54](redesign/expansion.md#FU-X54)** · Check whether the economics of a volatility breakout are stable across years and markets.
 - **[FU-X55](redesign/expansion.md#FU-X55)** · Eliminate polling frequency and private drafts as sources of bias in topic selection.
+- **[FU-X56](redesign/expansion.md#FU-X56)** · Bind review to downloaded video and preserve unknown audience counters.
+- **[FU-X57](redesign/expansion.md#FU-X57)** · Correct contradictory voice confirmations.
+- **[FU-X58](redesign/expansion.md#FU-X58)** · Recover claimed reminders on disconnect.
+- **[FU-X59](redesign/expansion.md#FU-X59)** · Reject stale baselines and ambiguous demo reset events.
+- **[FU-X60](redesign/expansion.md#FU-X60)** · Verify approval provenance for thumbnail comparisons.
+- **[FU-X61](redesign/expansion.md#FU-X61)** · Reject over-budget strategies and replay compression breakouts.
+- **[FU-X62](redesign/expansion.md#FU-X62)** · Recover abandoned reminder reservations after a worker crash.
+- **[FU-X63](redesign/expansion.md#FU-X63)** · Treat missing safety state as unavailable.
+- **[FU-X64](redesign/expansion.md#FU-X64)** · Restore health contracts and veto conflicting execution flags.
+- **[FU-X65](redesign/expansion.md#FU-X65)** · Preserve Telugu signs and number components.
+- **[FU-X66](redesign/expansion.md#FU-X66)** · Preserve the last complete learning state on write failure.
+- **[FU-X67](redesign/expansion.md#FU-X67)** · Distinguish unknown unrealized PnL from zero.
+- **[FU-X68](redesign/expansion.md#FU-X68)** · Reconcile USDT sizing and snapshot inputs across the pending branches.
+- **[FU-X69](redesign/expansion.md#FU-X69)** · Attribute opening and closing fees once in demo close accounting.
+- **[FU-X70](redesign/expansion.md#FU-X70)** · Rank returning YouTube sources by measured growth.
+- **[FU-X71](redesign/expansion.md#FU-X71)** · Support English and mixed Telugu IntelX reminders.
+- **[FU-X72](redesign/expansion.md#FU-X72)** · Bound entry margin by usable USDT.
+- **[FU-X73](redesign/expansion.md#FU-X73)** · Schedule review-only discovery and expose stalled cycles.
+- **[FU-X74](redesign/expansion.md#FU-X74)** · Keep backup transport active during long encryption.
+- **[FU-X75](redesign/expansion.md#FU-X75)** · Support explicit voice reminder consent after reconnect.
+- **[FU-X76](redesign/expansion.md#FU-X76)** · Distinguish missing exit references from booking-time fallback.
+- **[FU-X77](redesign/expansion.md#FU-X77)** · Expire idle reminder consent after owner verification loss.
+- **[FU-X78](redesign/expansion.md#FU-X78)** · Attribute demo wallet net differences.
+- **[FU-X79](redesign/expansion.md#FU-X79)** · Verify aged entry orders without expanding recent close coverage.
+- **[FU-X80](redesign/expansion.md#FU-X80)** · Rank regional topics without double-counting global views.
+- **[FU-X81](redesign/expansion.md#FU-X81)** · Preserve Telugu and mixed reminder times across reconnects.
+- **[FU-X82](redesign/expansion.md#FU-X82)** · Reject or retain a failed range reversal in historical research.
+- **[FU-X83](redesign/expansion.md#FU-X83)** · Cut a silent motorcycle stunt for private review.
+- **[FU-X84](redesign/expansion.md#FU-X84)** · Preserve validated thumbnail bytes and image format.
+- **[FU-X85](redesign/expansion.md#FU-X85)** · Bind custom cover bytes to owner review.
+- **[FU-X86](redesign/expansion.md#FU-X86)** · Verify the review dashboard in isolated Chromium.
+- **[FU-X87](redesign/expansion.md#FU-X87)** · Evaluate UTC daily breakouts against a 30-day channel.
+- **[FU-X88](redesign/expansion.md#FU-X88)** · Estimate the effect of a fixed funding reserve.
+- **[FU-X89](redesign/expansion.md#FU-X89)** · Preserve reminder confirmation across reader cancellation.
+- **[FU-X90](redesign/expansion.md#FU-X90)** · Keep voice transcripts truthful through reconnection.
+- **[FU-X91](redesign/expansion.md#FU-X91)** · Prevent the microphone reactivating after a muted reconnect.
+- **[FU-X92](redesign/expansion.md#FU-X92)** · Keep the daily briefing schedule discoverable.
+- **[FU-X93](redesign/expansion.md#FU-X93)** · Measure regional YouTube chart momentum across review runs.
+- **[FU-X94](redesign/expansion.md#FU-X94)** · Detect offsetting demo close differences.
+- **[FU-X95](redesign/expansion.md#FU-X95)** · Compare protective stops adjusted for settled funding.
+- **[FU-X96](redesign/expansion.md#FU-X96)** · Challenge the frozen rule against separate earlier history.
+- **[FU-X97](redesign/expansion.md#FU-X97)** · Prevent canceled voice sessions from interfering with redial.
+- **[FU-X98](redesign/expansion.md#FU-X98)** · Reject incomplete exposure when sizing a demo entry.
+- **[FU-X99](redesign/expansion.md#FU-X99)** · Count only the latest verifiable public reach.
+- **[FU-X100](redesign/expansion.md#FU-X100)** · Protect filled demo entries after a rejected exit.
+- **[FU-X101](redesign/expansion.md#FU-X101)** · End microphone capture after cancelled permission or failed reconnect.
+- **[FU-X102](redesign/expansion.md#FU-X102)** · Distinguish process, configuration and dependency evidence.
+- **[FU-X103](redesign/expansion.md#FU-X103)** · Stress both four-hour Heikin-Ashi signals and a frozen direction control.
+- **[FU-X104](redesign/expansion.md#FU-X104)** · Enforce shared demo stop exposure across ordinary Binance entries.
+- **[FU-X105](redesign/expansion.md#FU-X105)** · Require complete order-pair evidence for demo protective exits.
+- **[FU-X106](redesign/expansion.md#FU-X106)** · Stress matched carry with segregated futures collateral.
+- **[FU-X107](redesign/expansion.md#FU-X107)** · Compare lagged funding decisions against continuous carry.
+- **[FU-X108](redesign/expansion.md#FU-X108)** · Measure execution sensitivity through December 20.
+- **[FU-X109](redesign/expansion.md#FU-X109)** · Estimate round trips from paired public depth.
+- **[FU-X110](redesign/expansion.md#FU-X110)** · Observe fixed public hedge quantities prospectively.
+- **[FU-X111](redesign/expansion.md#FU-X111)** · Separate demo reset carryovers from evidenced strategy closes.
+- **[FU-X112](redesign/expansion.md#FU-X112)** · Prevent stale daemon exits from reversing Binance demo positions.
+- **[FU-X113](redesign/expansion.md#FU-X113)** · Stress relative strength against the reversed portfolio and cash.
+- **[FU-X114](redesign/expansion.md#FU-X114)** · Require shared stop coverage for secondary demo allocations.
+- **[FU-X115](redesign/expansion.md#FU-X115)** · Compare five families with regime-specific monthly selection.
+- **[FU-X116](redesign/expansion.md#FU-X116)** · Replicate selected families and freeze prospective signal observations.
+- **[FU-X117](redesign/expansion.md#FU-X117)** · Test delayed confirmation and reduce unnecessary turnover.
+- **[FU-X118](redesign/expansion.md#FU-X118)** · Check cost savings against observed demo order constraints.
+- **[FU-X119](redesign/expansion.md#FU-X119)** · Prevent demo allowlists and stale signals from reopening quarantined strategies.
+- **[FU-X120](redesign/expansion.md#FU-X120)** · Stress weekly balanced baskets and monthly cryptocurrency hedges.
+- **[FU-X121](redesign/expansion.md#FU-X121)** · Challenge daily and monthly trend signals against cash.
+- **[FU-X122](redesign/expansion.md#FU-X122)** · Validate hedged funding with constrained collateral and rotating start dates.
+- **[FU-X123](redesign/expansion.md#FU-X123)** · Reconcile hedged trades independently and weaken funding receipts.
+- **[FU-X124](redesign/expansion.md#FU-X124)** · Test futures shock exhaustion and continuation.
+- **[FU-X125](redesign/expansion.md#FU-X125)** · Test dated futures hedges without a spot assumption.
+- **[FU-X126](redesign/expansion.md#FU-X126)** · Expand matched funding comparisons across disjoint alternative groups.
+- **[FU-X127](redesign/expansion.md#FU-X127)** · Audit the daily paper union and members on earlier and later markets.
+- **[FU-X128](redesign/expansion.md#FU-X128)** · Test breakout performance under priority and start-date changes.
+- **[FU-X129](redesign/expansion.md#FU-X129)** · Test market breadth gates against a December replay.
+- **[FU-X130](redesign/expansion.md#FU-X130)** · Test paired futures responses to aggressive order flow.
+- **[FU-X131](redesign/expansion.md#FU-X131)** · Test hourly premium dislocations against latency and costs.
+- **[FU-X132](redesign/expansion.md#FU-X132)** · Reprice prospective matched demo hedges offline.
+- **[FU-X133](redesign/expansion.md#FU-X133)** · Measure changes in hourly participation and trade size.
+- **[FU-X134](redesign/expansion.md#FU-X134)** · Check stability of daily futures price ratios.
+- **[FU-X135](redesign/expansion.md#FU-X135)** · Measure execution costs for sequential demo hedge legs.
+- **[FU-X136](redesign/expansion.md#FU-X136)** · Reconcile outstanding demo stop exposure against daily budget.
+- **[FU-X137](redesign/expansion.md#FU-X137)** · Test fully funded spot against equal quarterly shorts.
+- **[FU-X138](redesign/expansion.md#FU-X138)** · Refine wide paired price bounds without changing entry decisions.
+- **[FU-X139](redesign/expansion.md#FU-X139)** · Evaluate five-minute liquidity for paired positions.
+- **[FU-X140](redesign/expansion.md#FU-X140)** · Evaluate a paced one-bar schedule for matching both legs.
+- **[FU-X141](redesign/expansion.md#FU-X141)** · Reconcile scheduled paired fills and measure unhedged delay.
+- **[FU-X142](redesign/expansion.md#FU-X142)** · Rebuild settled episodes from a flat demo grant.
+- **[FU-X143](redesign/expansion.md#FU-X143)** · Compare entry controls using already settled outcomes.
+- **[FU-X144](redesign/expansion.md#FU-X144)** · Test size and account positioning divergence.
+- **[FU-X145](redesign/expansion.md#FU-X145)** · Reconcile Dec 28 public diagnostics with actual exit quotes and funding.
+- **[FU-X146](redesign/expansion.md#FU-X146)** · Separate the Dec 29 opposite-direction control from market drift.
+- **[FU-X147](redesign/expansion.md#FU-X147)** · Reconcile local closes to exchange episodes by order role.
+- **[FU-X148](redesign/expansion.md#FU-X148)** · Test short-term funding pressure with price confirmation.
+- **[FU-X149](redesign/expansion.md#FU-X149)** · Separate successful demo reconciliation from numeric performance.
+- **[FU-X150](redesign/expansion.md#FU-X150)** · Preserve observed drawdown after recovery.
+- **[FU-X151](redesign/expansion.md#FU-X151)** · Challenge four excluded signal sources with consensus and reversal.
+- **[FU-X152](redesign/expansion.md#FU-X152)** · Test first-week listing returns with synchronized portfolio limits.
+- **[FU-X153](redesign/expansion.md#FU-X153)** · Separate direction count from individual market selection.
+- **[FU-X154](redesign/expansion.md#FU-X154)** · Reconcile independent accounting and risk reviews with current main.
+- **[FU-X155](redesign/expansion.md#FU-X155)** · Bound the risk of simultaneous spot and perpetual hedges.
+- **[FU-X156](redesign/expansion.md#FU-X156)** · Validate flagged carry intervals with minute-level archives.
+- **[FU-X157](redesign/expansion.md#FU-X157)** · Separate the mark trigger gap from demo signal losses.
+- **[FU-X158](redesign/expansion.md#FU-X158)** · Measure entry direction at identical holding times.
+- **[FU-X159](redesign/expansion.md#FU-X159)** · Replicate holding time and reversal effects on separate historical markets.
+- **[FU-X160](redesign/expansion.md#FU-X160)** · Stress lower carry exposure and four-week consistency.
+- **[FU-X161](redesign/expansion.md#FU-X161)** · Reconcile hedge turnover and the cost of premature exits.
+- **[FU-X162](redesign/expansion.md#FU-X162)** · Measure a prospective funding control with full public demo book depth.
+- **[FU-X163](redesign/expansion.md#FU-X163)** · Bind every public direction control to its own entry digest.
+- **[FU-X164](redesign/expansion.md#FU-X164)** · Transfer lower-turnover carry to markets selected by settlement timing.
+- **[FU-X165](redesign/expansion.md#FU-X165)** · Test cost recovery over the prior month before entering a hedge.
+- **[FU-X166](redesign/expansion.md#FU-X166)** · Measure earlier funding-sensitive exits against reconciled cash and inventory.
+- **[FU-X167](redesign/expansion.md#FU-X167)** · Compare three funding debits with an equal payment clock.
+- **[FU-X168](redesign/expansion.md#FU-X168)** · Freeze a demo funding projection and compare it with later receipts.
+- **[FU-X169](redesign/expansion.md#FU-X169)** · Check payment-based exits on twelve separate historical markets.
+- **[FU-X170](redesign/expansion.md#FU-X170)** · Test cross-market funding differences against opposite trades and cash.
+- **[FU-X171](redesign/expansion.md#FU-X171)** · Test shared risk across diversified funding pairs.
+- **[FU-X172](redesign/expansion.md#FU-X172)** · Test both Ichimoku crossovers on two panels with identical control entries.
+- **[FU-X173](redesign/expansion.md#FU-X173)** · Check whether historical reference signals match the public demo feed.
+- **[FU-X174](redesign/expansion.md#FU-X174)** · Measure whether rejecting reference disagreement improves demo signals.
+- **[FU-X175](redesign/expansion.md#FU-X175)** · Test two opposite-side crossover rules using matched reduced risk.
+- **[FU-X176](redesign/expansion.md#FU-X176)** · Challenge crossover reversal on earlier dates and freeze a prospective paper test.
+- **[FU-X177](redesign/expansion.md#FU-X177)** · Reprice the third directional observation and freeze the January 1 control.
+- **[FU-X178](redesign/expansion.md#FU-X178)** · Verify the in-progress crossover observation using closed candles.
+- **[FU-X179](redesign/expansion.md#FU-X179)** · Test spike rejection and downside resilience with matched opposite positions.
+- **[FU-X180](redesign/expansion.md#FU-X180)** · Reconcile funding and spread changes in the two paired observations.
+- **[FU-X181](redesign/expansion.md#FU-X181)** · Check demo mark extremes during an account access gap.
+- **[FU-X182](redesign/expansion.md#FU-X182)** · Test weekly BTC hedges against five laggards and matched controls.
+- **[FU-X183](redesign/expansion.md#FU-X183)** · Measure weekly forecasts trained exclusively on mature observations.
+- **[FU-X184](redesign/expansion.md#FU-X184)** · Test whether reducing larger legs can recover imbalanced baskets.
+- **[FU-X185](redesign/expansion.md#FU-X185)** · Collect six bounded demo checkpoints and one matured directional result.
+- **[FU-X186](redesign/expansion.md#FU-X186)** · Allocate settled entries to the two signal feeds and account for the funding gap.
+- **[FU-X187](redesign/expansion.md#FU-X187)** · Compare simultaneous entries on reconciled episodes.
+- **[FU-X188](redesign/expansion.md#FU-X188)** · Compare crowded trend reversals on matched demo market events.
+- **[FU-X189](redesign/expansion.md#FU-X189)** · Distinguish mark triggers from traded prices and test quiet-range breakouts.
+- **[FU-X190](redesign/expansion.md#FU-X190)** · Test a funding debit reserve across one capital budget.
+- **[FU-X191](redesign/expansion.md#FU-X191)** · Avoid admitting hedges when recent prices signal a discount exit.
+- **[FU-X192](redesign/expansion.md#FU-X192)** · Transfer hedge rules to the remaining eleven symbols.
+- **[FU-X193](redesign/expansion.md#FU-X193)** · Verify capped funding projections with a frozen public demo basket.
+- **[FU-X194](redesign/expansion.md#FU-X194)** · Measure actual exit gaps against the finished demo triggers.
+- **[FU-X195](redesign/expansion.md#FU-X195)** · Test directional momentum transfer after delayed entry.
+- **[FU-X196](redesign/expansion.md#FU-X196)** · Compare perpetual funding on two venues with separate collateral.
+- **[FU-X197](redesign/expansion.md#FU-X197)** · Compare contrarian and aligned market breadth against the unfiltered strategy.
+- **[FU-X198](redesign/expansion.md#FU-X198)** · Separate profitable short exposure from market selection.
+- **[FU-X199](redesign/expansion.md#FU-X199)** · Observe a fixed short schedule prospectively across 36 markets.
+- **[FU-X200](redesign/expansion.md#FU-X200)** · Challenge short selection and a Bitcoin risk veto over an earlier cycle.
