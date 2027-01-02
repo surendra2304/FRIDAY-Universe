@@ -3,7 +3,20 @@ from __future__ import annotations
 import copy, re, unicodedata
 from dataclasses import dataclass, field
 
-_SECRET = re.compile(r"(secret|token|password|api[_-]?key)", re.I)
+_CREDENTIAL_TOKENS=frozenset("secret token password passwd pwd credential credentials mnemonic passphrase passcode seed seedphrase recoveryphrase privatekey masterkey passkey accesskey authkey signingkey apikey otp pin auth session cookie private recovery signing master keypair refreshtoken".split())
+_LEET=str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s"})
+def _credential_shaped(value):
+    lowered=value.lower()
+    if "sk_live_" in lowered or "eyj" in lowered or ("://" in lowered and "@" in lowered):
+        return True
+    if re.search(r"[^\s/:@]+:[^\s/@]+@", value):
+        return True
+    tokens=re.findall(r"[a-z0-9@$]+", lowered)
+    decoded=[t.translate(_LEET) for t in tokens]
+    if any(t in _CREDENTIAL_TOKENS or d in _CREDENTIAL_TOKENS for t,d in zip(tokens,decoded)):
+        return True
+    pairs={"".join(decoded[i:i+2]) for i in range(len(decoded)-1)}
+    return bool(pairs & {"apikey","privatekey","masterkey","accesskey","authkey","signingkey","seedphrase","recoveryphrase","refreshtoken"})
 
 @dataclass
 class LessonPromotionScheduler:
@@ -11,7 +24,7 @@ class LessonPromotionScheduler:
     _visibility: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
 
     def sweep(self, candidates):
-        if type(candidates) not in (list, tuple) or len(candidates) > 10000:
+        if type(candidates) not in (list, tuple) or len(candidates) > 100:
             raise ValueError("candidates invalid")
         for candidate in candidates:
             if type(candidate) is not dict or self._clean(candidate.get("lesson_id")) is None:
@@ -27,7 +40,7 @@ class LessonPromotionScheduler:
         if unicodedata.normalize("NFKC", value) != value:
             return None
         cleaned = value
-        if not cleaned or len(cleaned) > 512 or _SECRET.search(cleaned) or any(marker in cleaned.lower() for marker in ("sk_live_", "eyj")) or any(
+        if not cleaned or len(cleaned) > 128 or _credential_shaped(cleaned) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", cleaned) or any(
                 unicodedata.category(ch).startswith("C") for ch in cleaned):
             return None
         try:
@@ -38,7 +51,7 @@ class LessonPromotionScheduler:
 
     @classmethod
     def _clean_list(cls, values):
-        if type(values) not in (list, tuple) or len(values) > 1000:
+        if type(values) not in (list, tuple) or len(values) > 100:
             return None
         result = []
         for item in values:
@@ -61,13 +74,13 @@ class LessonPromotionScheduler:
         scope = self._clean(candidate.get("intended_scope"))
         readers = tuple(self._clean_list(candidate.get("allowed_readers")) or ())
         raw_text = candidate.get("text")
-        text = raw_text if type(raw_text) is str and raw_text.strip() and raw_text == raw_text.strip() and len(raw_text) <= 100000 else None
+        text = raw_text if type(raw_text) is str and raw_text.strip() and raw_text == raw_text.strip() and len(raw_text) <= 10000 else None
         if text is not None:
             try:
                 text.encode("utf-8")
             except UnicodeEncodeError:
                 text = None
-            if text is not None and (unicodedata.normalize("NFKC", text) != text or _SECRET.search(text) or any(marker in text.lower() for marker in ("sk_live_", "eyj")) or any(
+            if text is not None and (unicodedata.normalize("NFKC", text) != text or _credential_shaped(text) or any(
                     unicodedata.category(ch).startswith("C") and ch not in "\n\t"
                     for ch in text)):
                 text = None

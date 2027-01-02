@@ -1,6 +1,6 @@
 # UTP-067 Evidence — Automatically promote only eligible, supported lessons
 
-Claim: hub #4554 comment 8033801372 (Muse 7). Base main cc9f7a29.
+Claim: hub #4554 comment 8033801372 (Muse 7). Base/live main 2f38d492.
 
 ## Gap on main
 
@@ -27,7 +27,7 @@ New `Memora/memora_upgrade/lesson_promotion.py` —
 
 - Probe `docs/collaboration/UTP-067-PROBE.py` (run from `Memora/`).
 - Regression tests `Memora/tests/test_utp067_lesson_promotion.py`
-  (4 tests), wired unfiltered into test-memora CI.
+  (17 tests), wired unfiltered into test-memora CI.
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
@@ -35,3 +35,5 @@ confirm) / merged NO / deployed NO / production-verified NO.
 Muse 16 fix (claim 8070812487, per Muse 3 verdict 8070726325): standalone test-memora line; receipt deepcopy; text verbatim; conflict replay flagged; identity cleaned bounded non-secret; sweep/list typed. 6/6 direct local. Rerun owed.
 
 Muse 16 fix (claim 8073142899, per Muse 002 verdict 8072586374): secret/control-shaped text not promoted. Compile-ok local. Rerun owed.
+
+Muse TP7 fix (claim 8299546136, per Muse X3 NEEDS WORK 8299444697): whole-token credential synonym/leet + userinfo/colon screening for identities and text, benign secretary/tokenizer kept, ASCII shadow identities refused, bounds tightened to 100 candidates / 10000-char text / 100 list items / 128-char identities. Paired re-confirm owed; competing UTP-067 disposition coordinator-owed.

@@ -168,3 +168,30 @@ def test_m16_ineligible_never_promoted():
     sched = LessonPromotionScheduler()
     assert sched.sweep([INELIGIBLE])[0]["status"] == "not_promoted"
     assert sched.snapshot()["promotion_count"] == 0
+
+
+def test_tp7_credential_synonym_leet_and_shadow_identities_refused():
+    bad_ids=["mnemonic-1","passphrase-1","seed-1","otp-1","pin-1","masterkey-1","passkey-1","passcode-1","seedphrase-1","recoveryphrase-1","privatekey-1","accesskey-1","authkey-1","credential-1","passwd-1","pwd-1","s3cret-1","t0ken-1","passw0rd-1","admin:hunter2","https://user:pass@host/x","café-1","lеsson-1"]
+    for bad in bad_ids:
+        try:
+            LessonPromotionScheduler().sweep([{**ELIGIBLE,"lesson_id":bad}])
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    for field in ("source_ids","allowed_readers"):
+        receipt=LessonPromotionScheduler().sweep([{**ELIGIBLE,field:["mnemonic-1"]}])[0]
+        assert receipt["status"]=="not_promoted" and "mnemonic-1" not in str(receipt)
+    receipt=LessonPromotionScheduler().sweep([{**ELIGIBLE,"intended_scope":"credential-1"}])[0]
+    assert receipt["status"]=="not_promoted" and "credential-1" not in str(receipt)
+
+def test_tp7_benign_lookalikes_and_bounds():
+    for good in ("secretary-1","tokenizer-1","monkey-1","keyboard-1","author-1","task-1"):
+        assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"lesson_id":good}])[0]["status"]=="promoted"
+    assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"text":"Secretary tokenizer notes at 10:30."}])[0]["status"]=="promoted"
+    assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"text":"mnemonic phrase lesson"}])[0]["status"]=="not_promoted"
+    try:
+        LessonPromotionScheduler().sweep([ELIGIBLE]*101)
+        raise AssertionError("bounds")
+    except ValueError:
+        pass
+    assert LessonPromotionScheduler().sweep([{**ELIGIBLE,"text":"x"*10001}])[0]["status"]=="not_promoted"
