@@ -174,3 +174,19 @@ def test_muse3_residual_variants_hostile_shadow():
     r=interval_coverage_report([{"lower":1,"upper":2,"observed":Hostile(),"observed_value":Hostile()}])
     assert r["unresolved"]==1 and "caller-text" not in repr(r)
     assert interval_coverage_report(RECORDS,provenance="A_B")["provenance"]=="a-b"
+
+
+def test_userinfo_colon_credential_provenance_refused_unechoed():
+    for bad in ("https://user:pass123@host/x", "admin:hunter2",
+                "admin : hunter2", "admin%3Ahunter2",
+                "https://user%3Apass123@host/x"):
+        r = interval_coverage_report(RECORDS, provenance=bad)
+        assert r["status"] == "invalid_request", bad
+        assert r["provenance"] is None
+        assert "hunter2" not in repr(r) and "pass123" not in repr(r)
+    # Benign labels still measure; colon in a longer label is not a
+    # bare credential identity.
+    assert interval_coverage_report(
+        RECORDS, provenance="secretary-1")["status"] == "measured"
+    assert interval_coverage_report(
+        RECORDS, provenance="run 10:30 batch")["status"] == "measured"

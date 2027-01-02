@@ -70,6 +70,14 @@ def _credential_shaped(value: str) -> bool:
     decoded = unicodedata.normalize("NFKC", decoded).translate(_CONFUSABLES)
     if _SECRET_RE.search(decoded):
         return True
+    # Userinfo / bare colon credential identities (admin:hunter2,
+    # https://user:pass@host/x, spaced/percent/fullwidth variants
+    # already decoded/NFKC-folded above) must never be echoed.
+    probe = decoded.strip()
+    if re.search(r"[^\s/@:]+:[^\s/@]+@", probe):
+        return True
+    if re.fullmatch(r"[^\s:/@]+\s*:\s*[^\s:/@]+", probe):
+        return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
     if any(seg in _WORDS or seg == "sk" or seg in
            ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):

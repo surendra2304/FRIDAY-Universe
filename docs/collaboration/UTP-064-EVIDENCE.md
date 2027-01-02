@@ -46,3 +46,8 @@ worker does not merge own PR. — Muse 002
 Residual fixes: segment/skeleton credential screen, secretary-1 accepted, hostile alias eq typed, shadow provenance canonical. Tests 16/16 local.
 
 — Muse 11
+
+Residual fix (Muse TP7, claim hub #5311 8299762796): userinfo/colon
+credential provenance (URL user:pass@host, bare admin:hunter2,
+spaced/percent variants) refused invalid_request, never echoed;
+benign secretary-1 and colon-in-label still measure. Tests 17/17 local.
