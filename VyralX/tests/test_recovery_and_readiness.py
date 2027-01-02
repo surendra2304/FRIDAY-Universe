@@ -308,3 +308,135 @@ def test_run_once_cycles_through_queues(monkeypatch: pytest.MonkeyPatch):
             if item:
                 db.delete(item)
                 db.commit()
+
+
+def test_channel_watcher_readiness_never_writes(tmp_path, monkeypatch):
+    from app.services import channel_watcher as watcher
+
+    credentials_dir = tmp_path / "credentials"
+    credentials_dir.mkdir()
+    (credentials_dir / "token.json").write_text(json.dumps({"token": "fake-test-token"}))
+    monkeypatch.setattr(watcher, "get_settings", lambda: SimpleNamespace(data_dir=tmp_path))
+    monkeypatch.setattr(watcher, "Credentials", lambda **kw: object())
+    calls = []
+    state = {"response": {"items": [{"id": "UC" + "x" * 22}]}}
+
+    class Channels:
+        def list(self, **kwargs):
+            calls.append(("channels.list", kwargs))
+            return self
+
+        def execute(self):
+            if isinstance(state["response"], Exception):
+                raise state["response"]
+            return state["response"]
+
+    class Youtube:
+        def channels(self):
+            return Channels()
+
+        def videos(self):
+            raise AssertionError("readiness must never access a video write surface")
+
+    def fake_build(*args, **kwargs):
+        calls.append(("build", args))
+        return Youtube()
+
+    monkeypatch.setattr(watcher, "build", fake_build)
+    assert watcher.check_channel_ready() is True
+    assert calls == [
+        ("build", ("youtube", "v3")),
+        ("channels.list", {"part": "id", "mine": True, "maxResults": 1}),
+    ]
+    for response in ({}, {"items": []}, {"items": [{"id": "invalid"}]},
+                     {"items": "invalid"}, RuntimeError("private-provider-error")):
+        state["response"] = response
+        assert watcher.check_channel_ready() is False
+    assert all(name in {"build", "channels.list"} for name, _ in calls)
+    calls.clear()
+    (credentials_dir / "token.json").unlink()
+    assert watcher.check_channel_ready() is False
+    assert calls == []
+
+
+def test_channel_watcher_no_standalone_auto_flush_or_mutation(monkeypatch):
+    from app.services import channel_watcher as watcher
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("standalone retry cannot build provider/upload or mutate queue")
+
+    monkeypatch.setattr(watcher, "build", forbidden)
+    receipt = watcher.flush_pending_uploads()
+    assert receipt == {
+        "status": "held", "reason": "normal_owner_review_required",
+        "upload_attempts": 0, "metadata_write_attempts": 0, "queue_changed": False,
+    }
+    assert not hasattr(watcher, "SessionLocal")
+    assert not hasattr(watcher, "upload_video")
+    # The historical watch method must never invoke the old flush even on
+    # positive authenticated readiness; failed/queued jobs stay untouched.
+    monkeypatch.setattr(watcher, "flush_pending_uploads", forbidden)
+    observations = iter([False, True])
+    sleeps = []
+    monkeypatch.setattr(watcher, "check_channel_ready", lambda: next(observations))
+    monkeypatch.setattr(watcher.time, "sleep", sleeps.append)
+    assert watcher.watch_and_publish_loop(15, max_checks=3) is True
+    assert sleeps == [15]
+    monkeypatch.setattr(watcher, "check_channel_ready", lambda: False)
+    sleeps.clear()
+    assert watcher.watch_and_publish_loop(15, max_checks=2) is False
+    assert sleeps == [15]
+    with pytest.raises(ValueError):
+        watcher.watch_and_publish_loop(0, max_checks=1)
+
+
+def test_channel_watcher_leaves_durable_publish_states_unchanged(monkeypatch):
+    from app.services import channel_watcher as watcher
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("no provider call during automatic retry hold")
+
+    monkeypatch.setattr(watcher, "build", forbidden)
+    ids = []
+    try:
+        with SessionLocal() as db:
+            for status in ("failed", "queued", "pending_approval"):
+                job = PublishJob(
+                    asset_id=1, render_job_id=1, title="Watcher safety fixture",
+                    status=status, privacy_status="public", attempts=2,
+                    error="existing attempt evidence",
+                )
+                db.add(job)
+                db.flush()
+                ids.append(job.id)
+            db.commit()
+        receipt = watcher.flush_pending_uploads()
+        assert receipt["queue_changed"] is False
+        with SessionLocal() as db:
+            for job_id, status in zip(ids, ("failed", "queued", "pending_approval")):
+                job = db.get(PublishJob, job_id)
+                assert job.status == status
+                assert job.attempts == 2
+                assert job.error == "existing attempt evidence"
+                assert not job.youtube_video_id
+    finally:
+        with SessionLocal() as db:
+            for job_id in ids:
+                job = db.get(PublishJob, job_id)
+                if job is not None:
+                    db.delete(job)
+            db.commit()
+
+
+def test_x12_channel_watcher_fails_closed_without_google_dependencies(
+        monkeypatch):
+    # Regression (PR #4956 NEEDS): top-level google.oauth2/
+    # googleapiclient imports tracebacked without dependencies
+    # instead of failing closed cleanly. Names stay monkeypatchable.
+    from app.services import channel_watcher as watcher
+
+    monkeypatch.setattr(watcher, "Credentials", None)
+    monkeypatch.setattr(watcher, "build", None)
+    assert watcher.check_channel_ready() is False
+    assert watcher.flush_pending_uploads()["status"] == "held"
+    assert watcher.watch_and_publish_loop(15, max_checks=1) is False
