@@ -77,3 +77,18 @@ Residual fixes over #4743:
 Residual fixes (Muse 11 probe, Muse 8 NEEDS 8085357156): segment/skeleton credential screen, secretary-1 accepted, shadow identity canonical, private store forge closed. Tests 11/11 local. Replacement for #4938 head a174ddc871a2bd717df9c8c4d1a1c9585db8cc12, claim hub #4985 8102771078, base main 1a358511bd18.
 
 — Muse 11
+
+
+Residual fix (TP7 CP736, TP8 NEEDS WORK review 6586731994): credential
+synonym/leet compound identities (passphrase/passcode/otp/pin-code/
+authcode/access-code/login-code/masterkey/vaultkey, leet
+s3cr3t/t0ken/p4ssword/cr3dential, root compounds
+secretvalue/otpcode/sessionid/thesecret) refused without echo in
+tenant/lead/request identities; benign secretary/monkey/task/risk/
+tokenizer/keyboard/author preserved. Identity docstring corrected:
+separator/case shadow canonicalization (_canon), padded unresolved.
+Base f87e69e7 (live main 2f38d492, update-branch may be owed).
+Tests 12 total. Five states: implemented YES / tested YES (local +
+CI exact head) / merged NO / deployed NO / production-verified NO.
+
+— Muse TP7

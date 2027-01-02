@@ -11,8 +11,9 @@ never a silent duplicate. Unknown names stay unresolved.
 Tenant-scoped: leads in other tenants are never candidates or touched.
 
 Identity semantics (explicit): tenant_id, lead_id and request_id are
-exact, unpadded, bounded strings -- a padded identity is unresolved,
-never canonicalized. Name matching is strip-normalized on both sides
+unpadded, bounded strings, canonicalized for separator/case shadows
+(NFKC, casefold, [-_.]+ -> -) so shadow variants share one identity;
+a padded identity is unresolved. Name matching is strip-normalized on both sides
 (a padded name matches) and case-sensitive (a case-variant name is a
 distinct name and never matches). new_time / follow_up_at must be a
 valid ISO-8601 date or datetime; junk, control characters and
@@ -42,8 +43,14 @@ _SECRET_RE = re.compile(
 )
 _STRONG = ("sklive", "sktest", "githubpat", "apikey", "password",
            "passwd", "accesstoken", "authtoken", "bearer", "xoxb",
-           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds")
-_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive")
+           "xoxa", "xoxp", "xoxr", "xoxs", "eyj", "akia", "aiza", "privatekey", "signingkey", "sessiontoken", "clientsecret", "secretkey", "authkey", "credentialkey", "tokenkey", "secrets", "tokens", "credentials", "auths", "pwds", "passphrase",
+           "passcode", "authcode", "accesscode", "logincode", "masterkey",
+           "vaultkey", "otpcode", "pincode", "sessionid", "secretvalue",
+           "tokenvalue", "passwordvalue", "apikeyvalue", "keyvalue",
+           "authvalue", "thesecret")
+_WORDS = ("secret", "secrets", "token", "tokens", "auth", "auths", "key", "keys", "pwd", "pwds", "credential", "credentials", "password", "passwd", "xoxb", "xoxa", "xoxp", "xoxr", "xoxs", "sensitive", "passphrase", "passcode", "otp", "pin", "mnemonic", "seedphrase", "bearer", "jwt", "session", "cookie")
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+_COMPOUND_SUFFIXES = ("value", "values", "code", "codes", "id", "ids", "key", "keys", "token", "tokens", "secret", "password", "hash", "phrase", "word", "string", "text", "data", "field", "name", "type")
 
 
 def _screen_shaped(value: str) -> bool:
@@ -61,18 +68,34 @@ def _screen_shaped(value: str) -> bool:
     if _SECRET_RE.search(decoded):
         return True
     segments = [seg for seg in re.split(r"[^a-z0-9]+", decoded.casefold()) if seg]
+    leet_segments = [seg.translate(_LEET) for seg in segments]
     if any(seg in _WORDS or seg == "sk" or seg in
-           ("ghp", "gho", "ghu", "ghs", "ghr") for seg in segments):
+           ("ghp", "gho", "ghu", "ghs", "ghr")
+           for seg in segments + leet_segments):
         return True
     skeleton = "".join(segments)
-    if any(marker in skeleton for marker in _STRONG):
+    skeletons = (skeleton, skeleton.translate(_LEET))
+    if any(marker in skel for skel in skeletons for marker in _STRONG):
         return True
+    # Root compounds: secretvalue / otpcode / sessionid / thesecret,
+    # without refusing secretary / tokenizer / monkey / keyboard / author.
+    for skel in skeletons:
+        if skel in ("secretary", "tokenizer", "monkey", "keyboard", "author"):
+            continue
+        for prefix in ("the", "my", "your", "our"):
+            if skel.startswith(prefix) and skel[len(prefix):] in _WORDS:
+                return True
+        for word in _WORDS:
+            if skel.startswith(word) and len(skel) > len(word):
+                remainder = skel[len(word):].rstrip("0123456789")
+                if remainder in _COMPOUND_SUFFIXES or remainder in _WORDS:
+                    return True
     if re.match(r"^(ghp|gho|ghu|ghs|ghr|sk)[a-z0-9]", skeleton) and \
             not skeleton.startswith(("sketch", "skill", "skin")):
         return True
     # secret-1 / s.e.c.r.e.t-1 / token1 style, without refusing
     # benign secretary / monkey / keyboard / author / task-1 / risk-1.
-    return any(re.match(rf"{word}(\d|$)", skeleton) for word in _WORDS)
+    return any(re.match(rf"{word}(\d|$)", skel) for skel in skeletons for word in _WORDS)
 
 
 

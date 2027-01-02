@@ -193,3 +193,26 @@ def test_muse11_residual_variants_shadow_private():
         s._leads={}; raise AssertionError("forge")
     except AttributeError:
         pass
+
+
+def test_credential_synonym_leet_compounds_refused_benign_kept():
+    cohort = ("passphrase", "passcode", "otp", "pin-code", "authcode",
+              "access-code", "login-code", "masterkey", "vaultkey",
+              "s3cr3t", "t0ken", "p4ssword", "cr3dential",
+              "secretvalue", "otpcode", "sessionid", "thesecret")
+    for bad in cohort:
+        s = CrmRescheduleStore()
+        with pytest.raises(ValueError) as exc:
+            s.add_lead("t1", bad, "Alice", "2027-01-01")
+        assert bad not in str(exc.value)
+        with pytest.raises(ValueError):
+            s.add_lead(bad, "lead-1", "Alice", "2027-01-01")
+        r = _store().request_reschedule(
+            tenant_id="tenant-a", name="Asha",
+            new_time="2027-01-02T10:00", request_id=bad)
+        assert r["status"] == "unresolved" and bad not in str(r)
+    for benign in ("secretary-1", "monkey-1", "task-1", "risk-1",
+                   "tokenizer-1", "keyboard-1", "author-1"):
+        s = CrmRescheduleStore()
+        s.add_lead("t1", benign, "Alice", "2027-01-01")
+        assert s.get_lead("t1", benign) is not None
