@@ -759,14 +759,12 @@ async def health_check() -> JSONResponse:
 @app.get("/ready", tags=["Health"])
 async def readiness_check() -> JSONResponse:
     """Readiness probe: validates active database round-trip connectivity and schema readiness."""
-    from sqlalchemy import text
-
-    from futuris.storage.db import engine, verify_schema
+    from futuris.storage.db import engine, verify_schema_bounded
 
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1;"))
-        storage = await verify_schema()
+        # Bounded like /health: a slow/refused ADB must report not_ready
+        # within the health budget, never hang the readiness probe.
+        storage = await verify_schema_bounded()
         if storage.get("ready"):
             return JSONResponse(
                 status_code=200,
@@ -784,7 +782,7 @@ async def readiness_check() -> JSONResponse:
             content={
                 "status": "not_ready",
                 "service": "futuris",
-                "database": "schema_incomplete",
+                "database": "check_pending" if storage.get("pending") else "schema_incomplete",
                 "database_backend": str(engine.dialect.name) if hasattr(engine, "dialect") else "unconfigured",
                 "missing": storage.get("missing", []),
                 "observed_at": datetime.now(UTC).isoformat(),
