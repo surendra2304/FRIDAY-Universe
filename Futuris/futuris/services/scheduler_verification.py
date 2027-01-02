@@ -23,14 +23,69 @@ class WindowReceipt:
     forecast_ids: tuple[str, ...]
 
 
+_SECRET_WORDS = frozenset({
+    "apikey", "bearer", "cookie", "credential", "credentials", "keypair",
+    "master", "masterkey", "mnemonic", "otp", "passcode", "passkey",
+    "passphrase", "password", "pin", "private", "privatekey", "recovery",
+    "recoveryphrase", "refreshtoken", "secret", "seed", "seedphrase",
+    "session", "signing", "sk", "token",
+})
+_LEET = {"0": "o", "1": "il", "3": "e", "4": "a", "5": "s", "7": "t",
+         "@": "a", "$": "s"}
+
+
+def _leet_variants(token: str) -> set[str]:
+    variants = {""}
+    for ch in token:
+        opts = _LEET.get(ch, ch)
+        variants = {v + o for v in variants for o in opts}
+        if len(variants) > 64:
+            break
+    return variants
+
+
+def _secret_shaped(value: str) -> bool:
+    """Whole-token credential screening (synonyms + leet), no substrings.
+
+    Benign lookalikes (secretary, tokenizer, task, risk, monkey,
+    keyboard) pass: only a whole separator-delimited token, its
+    digit-stripped form, or the separator-free compact form matching a
+    credential word (after leet normalisation) is refused, plus known
+    credential prefixes (akia/ghp/xoxb/xoxp/sk-...).
+    """
+    import re as _re
+    low = value.lower()
+    compact = _re.sub(r"[^a-z0-9@$]", "", low)
+    if compact.startswith(("akia", "ghp", "xoxb", "xoxp")):
+        return True
+    if compact.startswith("sk") and len(compact) > 2 and not compact[2].isalpha():
+        return True
+    if compact.startswith("sk") and any(c.isdigit() for c in compact):
+        return True
+    candidates = {compact, compact.rstrip("0123456789")}
+    for token in _re.split(r"[^a-z0-9@$]+", low):
+        if token:
+            candidates.add(token)
+            candidates.add(token.rstrip("0123456789"))
+    for cand in candidates:
+        if not cand:
+            continue
+        stripped = cand.rstrip("0123456789")
+        for form in (cand, stripped):
+            if form in _SECRET_WORDS:
+                return True
+            if any(v in _SECRET_WORDS for v in _leet_variants(form)):
+                return True
+    return False
+
+
 def _valid_id(value) -> str:
     if type(value) is not str or not value.strip() or len(value) > 128:
         raise ValueError("ids must be non-blank strings")
     if value != value.strip() or unicodedata.normalize("NFKC", value) != value:
         raise ValueError("ids must be exact")
     cleaned = value
-    _low = cleaned.lower().replace(" ", "").replace("_", "").replace("-", "")
-    if any(t in _low for t in ("apikey", "password", "secret", "token=", "sk", "ghp", "bearer", "akia", "xoxb", "xoxp")) or "=" in cleaned:
+    if "=" in cleaned or _secret_shaped(cleaned):
         raise ValueError("ids must not be secret-shaped")
     if not any(c.isdigit() for c in cleaned) and len(cleaned) > 16:
         raise ValueError("ids must not be credential-shaped")

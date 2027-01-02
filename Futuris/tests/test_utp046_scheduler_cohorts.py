@@ -90,7 +90,7 @@ def test_m16_evidence_class_allowlist():
             outcomes={}, scored_forecast_ids=set(), evidence_class="api_key=abc")
 
 
-def test_m16_secret_shaped_id_rejected():
+def test_m16_secret_shaped_id_rejected_api_key_form():
     import pytest
     with pytest.raises(ValueError):
         verify_scheduler_and_scoring(
@@ -193,3 +193,35 @@ def test_m16_missing_window_never_covered():
         scored_forecast_ids={"f1", "f2"}, evidence_class="synthetic")
     assert report["scheduled_coverage"]["missing"] == WINDOWS[1:]
     assert report["forecast_quality"]["status"] == "not_claimed"
+
+
+def test_credential_synonym_and_leet_ids_rejected():
+    import pytest
+    cohort = [
+        "mnemonic-1", "pin-1", "seed-1", "otp-1", "passphrase-1",
+        "passcode-1", "seedphrase-1", "recoveryphrase-1", "masterkey-1",
+        "refreshtoken-1", "token-1", "credential-1", "privatekey-1",
+        "keypair-1", "passkey-1", "passw0rd-1", "s3cret-1", "t0ken-1",
+        "credentia1-1", "api-k3y-1", "p4ssword-1", "session-1",
+        "cookie-1", "seed-phrase-1", "private-key-1",
+    ]
+    for bad in cohort:
+        with pytest.raises(ValueError):
+            verify_scheduler_and_scoring(
+                expected_window_ids=[bad], receipts=[],
+                outcomes={}, scored_forecast_ids=set())
+        with pytest.raises(ValueError):
+            verify_scheduler_and_scoring(
+                expected_window_ids=["w1"],
+                receipts=[WindowReceipt("w1", (bad,))],
+                outcomes={}, scored_forecast_ids=set())
+
+
+def test_benign_lookalike_ids_accepted():
+    benign = ["secretary-1", "task-1", "risk-1", "tokenizer-1",
+              "monkey-1", "keyboard-1", "author-1"]
+    report = verify_scheduler_and_scoring(
+        expected_window_ids=benign,
+        receipts=[WindowReceipt(b, ("f1",)) for b in benign],
+        outcomes={"f1": 1.0}, scored_forecast_ids={"f1"})
+    assert report["scheduled_coverage"]["present"] == benign

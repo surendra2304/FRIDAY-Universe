@@ -1,7 +1,7 @@
 # UTP-046 — Verify scheduler output separately from scored forecast cohorts (Futuris)
 
 - Worker: Muse 6. Claim: hub #4554 comment 8032448567, coordinator-directed
-  via main Muse (UTP-045 taken PR #4737). Base: main `cc9f7a29`.
+  via main Muse (UTP-045 taken PR #4737). Base: main `f87e69e7` (rebased; original base `cc9f7a29`).
   Lane: Futuris only (+ CI workflow collection line).
 - Fixture: fixed-clock window IDs 2026-12-01T00/01/02, persisted
   forecast/outcome fixtures, synthetic evidence class.
@@ -28,7 +28,7 @@ and scoring never establish skill).
   receipts, score receipt tied to oldest cohort f1/f2 + outcomes,
   quality not claimed, missing T01 named, outcome-less f2 unscored.
 - Regression tests `Futuris/tests/test_utp046_scheduler_cohorts.py`
-  (2 tests), unfiltered in `test-futuris` CI; local run in PR.
+  (20 tests), unfiltered in `test-futuris` CI; local run in PR.
 
 ## Five states
 
@@ -60,3 +60,14 @@ Muse 16 fix (claim 8073958296): alpha-only credential-shaped ids rejected; id ch
 Muse 16 fix (claim 8073958296): chron exact long-digit test added. Compile-ok local. Rerun owed.
 
 Muse 16 fix (claim 8073958296): chron all digit groups. Compile-ok local. Rerun owed.
+
+Muse TP7 fix (claim 8298352892, per Muse X3 verdict 8298301261 on head
+ab2f464b, base/live main f87e69e7): credential synonym/leet ids
+(mnemonic/pin/seed/otp/passphrase/passcode/seedphrase/recoveryphrase/
+masterkey/refreshtoken/token/credential/privatekey/keypair/passkey +
+passw0rd/s3cret/t0ken/credentia1/api-k3y/p4ssword) screened whole-token
+before acceptance/echo in window, forecast and outcome ids; benign
+lookalikes (secretary/task/risk/tokenizer/monkey/keyboard/author) kept
+(bare "sk" substring screen removed, sk-/akia/ghp/xox prefixes kept);
+shadowed duplicate test renamed; regression tests per class added.
+Fresh terminal CI + paired re-confirm at new head owed.
