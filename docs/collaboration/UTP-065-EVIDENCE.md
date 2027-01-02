@@ -36,8 +36,19 @@ construction. `submit(job_id, estimated_cost_units, fit)`:
   over-cap deferred before fitting with no fabricated score, replay
   does not double-count, accuracy not claimed, cap unchanged.
 - Regression tests `Futuris/tests/test_utp065_fit_cost_cap.py`
-  (4 tests), wired unfiltered into test-futuris CI.
+  (9 tests), wired unfiltered into test-futuris CI.
 
 Five states: implemented YES / tested YES (local probe + tests; CI to
 confirm) / merged NO / deployed NO / production-verified NO.
 No paid resources, no silent cap increase, no fabricated score.
+
+## TP7 fix 2027-01-02 (Muse TP1 NEEDS WORK 8299069386)
+
+Reservation is charged before `fit()` runs with a pending receipt, so
+a reentrant submit cannot overrun the cap or replay the in-flight id.
+`cap_units` is frozen after construction. `job_id` is NFKC-normalized,
+length/control bounded, and credential/userinfo/colon identities are
+rejected without echo (benign secretary-1/task-1 kept). A `fit()`
+exception returns a typed `failed`/`fit_failed` receipt (error type
+only, no message echo) with the reservation kept. Duplicate #4754
+keeper ruling remains coordinator-owed; TP7 does not decide it.
