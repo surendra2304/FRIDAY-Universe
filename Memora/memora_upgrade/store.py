@@ -1,9 +1,252 @@
 from __future__ import annotations
 from dataclasses import dataclass
+import contextlib
 import copy
+import fcntl
+import math
+import os
+import re
 import threading
+import unicodedata
 
-from .models import Lifecycle, MemoryItem, MemoryEvent
+from datetime import datetime
+
+from .models import (
+    Lifecycle,
+    MemoryEvent,
+    MemoryItem,
+    MemoryKind,
+    MemoryScope,
+    Provenance,
+    ScopeKind,
+    TemporalBounds,
+)
+from .persistence import AtomicJsonFile
+
+
+class StorageUnavailableError(RuntimeError):
+    """Typed failure: durable storage could not persist or reload state.
+
+    Raised instead of acknowledging a write that was not persisted, so a
+    caller can never mistake an unstored memory for a durable one.
+    """
+
+_SECRET = re.compile(
+    r"(?i)(?<![a-z])(secret|token|password|passwd|api[_-]?key|bearer|credential|private[_-]?key)(?![a-z])"
+    r"|sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}"
+    r"|AKIA[A-Z0-9]{12,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\."
+    r"|-----BEGIN")
+_MAX_TEXT = 65536
+_MAX_TAGS = 64
+_MAX_TAG = 128
+_MAX_ID = 256
+
+def _clean_id(value):
+    return (type(value) is str and 0 < len(value) <= _MAX_ID
+            and value.strip() == value
+            and any(unicodedata.category(ch)[0] in "LN" for ch in value)
+            and not any(unicodedata.category(ch).startswith("C") for ch in value)
+            and not _SECRET.search(unicodedata.normalize("NFKC", value)))
+
+def _num01(value):
+    if type(value) is int:
+        return 0 <= value <= 1
+    return type(value) is float and math.isfinite(value) and 0.0 <= value <= 1.0
+
+def _json_safe(value, depth=0):
+    if depth > 8:
+        return False
+    if value is None or type(value) in (bool, str):
+        return type(value) is not str or len(value) <= _MAX_TEXT
+    if type(value) is int:
+        return abs(value) <= 10**18
+    if type(value) is float:
+        return math.isfinite(value)
+    if type(value) in (list, tuple):
+        return len(value) <= 1000 and all(_json_safe(v, depth + 1) for v in value)
+    if type(value) is dict:
+        return (len(value) <= 256 and all(type(k) is str and len(k) <= 256
+                and _json_safe(v, depth + 1) for k, v in value.items()))
+    return False
+
+def _validate_item(memory):
+    if not isinstance(memory, MemoryItem):
+        raise StorageUnavailableError("memory item invalid")
+    if not all(_clean_id(v) for v in (memory.id, memory.tenant_id, memory.owner_agent_id)):
+        raise StorageUnavailableError("memory identity invalid")
+    if type(memory.kind) is not MemoryKind or type(memory.lifecycle) is not Lifecycle:
+        raise StorageUnavailableError("memory kind/lifecycle invalid")
+    if type(memory.text) is not str or not memory.text.strip() or len(memory.text) > _MAX_TEXT:
+        raise StorageUnavailableError("memory text invalid")
+    try:
+        memory.text.encode("utf-8")
+    except Exception:
+        raise StorageUnavailableError("memory text invalid") from None
+    if not all(_num01(v) for v in (memory.confidence, memory.importance,
+                                   memory.provenance.authority)):
+        raise StorageUnavailableError("memory numeric field invalid")
+    if type(memory.version) is not int or not 1 <= memory.version <= 10**9:
+        raise StorageUnavailableError("memory version invalid")
+    for field in (memory.tags, memory.entities):
+        if type(field) not in (tuple, list) or len(field) > _MAX_TAGS or any(
+                type(x) is not str or not x.strip() or len(x) > _MAX_TAG for x in field):
+            raise StorageUnavailableError("memory tags/entities invalid")
+    scope = memory.scope
+    if not isinstance(scope, MemoryScope) or not _clean_id(scope.tenant_id) \
+            or type(scope.visibility) is not ScopeKind or any(
+                v is not None and not _clean_id(v) for v in
+                (scope.agent_id, scope.session_id, scope.project_id, scope.team_id)):
+        raise StorageUnavailableError("memory scope invalid")
+    if type(memory.metadata) is not dict or not _json_safe(memory.metadata):
+        raise StorageUnavailableError("memory metadata invalid")
+    prov = memory.provenance
+    if not isinstance(prov, Provenance) or type(prov.source) is not str \
+            or not prov.source.strip() or len(prov.source) > _MAX_ID \
+            or _SECRET.search(prov.source):
+        raise StorageUnavailableError("memory provenance invalid")
+    for v in (memory.source_event_id, memory.parent_memory_id):
+        if v is not None and not _clean_id(v):
+            raise StorageUnavailableError("memory link id invalid")
+
+def _validate_event(event):
+    if not isinstance(event, MemoryEvent):
+        raise StorageUnavailableError("memory event invalid")
+    if not all(_clean_id(v) for v in (event.event_id, event.event_type,
+                                      event.tenant_id, event.actor_agent_id)):
+        raise StorageUnavailableError("memory event identity invalid")
+    if event.memory_id is not None and not _clean_id(event.memory_id):
+        raise StorageUnavailableError("memory event identity invalid")
+    if type(event.timestamp_ns) is not int or not 0 <= event.timestamp_ns <= 10**19:
+        raise StorageUnavailableError("memory event timestamp invalid")
+    if type(event.schema_version) is not int or not 1 <= event.schema_version <= 10**6:
+        raise StorageUnavailableError("memory event schema invalid")
+    if type(event.payload) is not dict or not _json_safe(event.payload):
+        raise StorageUnavailableError("memory event payload invalid")
+
+
+def _dt(value):
+    return value.isoformat() if value is not None else None
+
+
+def _parse_dt(value):
+    return datetime.fromisoformat(value) if value else None
+
+
+def _item_to_dict(item: MemoryItem) -> dict:
+    return {
+        "id": item.id,
+        "tenant_id": item.tenant_id,
+        "owner_agent_id": item.owner_agent_id,
+        "kind": item.kind.value,
+        "text": item.text,
+        "scope": {
+            "tenant_id": item.scope.tenant_id,
+            "agent_id": item.scope.agent_id,
+            "session_id": item.scope.session_id,
+            "project_id": item.scope.project_id,
+            "team_id": item.scope.team_id,
+            "visibility": item.scope.visibility.value,
+        },
+        "confidence": item.confidence,
+        "importance": item.importance,
+        "lifecycle": item.lifecycle.value,
+        "provenance": {
+            "source": item.provenance.source,
+            "source_id": item.provenance.source_id,
+            "observed_at": _dt(item.provenance.observed_at),
+            "author": item.provenance.author,
+            "authority": item.provenance.authority,
+            "evidence_uri": item.provenance.evidence_uri,
+        },
+        "temporal": {
+            "valid_from": _dt(item.temporal.valid_from),
+            "valid_until": _dt(item.temporal.valid_until),
+            "observed_at": _dt(item.temporal.observed_at),
+        },
+        "tags": list(item.tags),
+        "entities": list(item.entities),
+        "source_event_id": item.source_event_id,
+        "parent_memory_id": item.parent_memory_id,
+        "version": item.version,
+        "created_at": _dt(item.created_at),
+        "last_accessed_at": _dt(item.last_accessed_at),
+        "last_verified_at": _dt(item.last_verified_at),
+        "expires_at": _dt(item.expires_at),
+        "metadata": dict(item.metadata),
+    }
+
+
+def _item_from_dict(data: dict) -> MemoryItem:
+    scope = data["scope"]
+    prov = data["provenance"]
+    temporal = data["temporal"]
+    return MemoryItem(
+        id=data["id"],
+        tenant_id=data["tenant_id"],
+        owner_agent_id=data["owner_agent_id"],
+        kind=MemoryKind(data["kind"]),
+        text=data["text"],
+        scope=MemoryScope(
+            tenant_id=scope["tenant_id"],
+            agent_id=scope.get("agent_id"),
+            session_id=scope.get("session_id"),
+            project_id=scope.get("project_id"),
+            team_id=scope.get("team_id"),
+            visibility=ScopeKind(scope.get("visibility", "agent")),
+        ),
+        confidence=data["confidence"],
+        importance=data["importance"],
+        lifecycle=Lifecycle(data["lifecycle"]),
+        provenance=Provenance(
+            source=prov["source"],
+            source_id=prov.get("source_id"),
+            observed_at=_parse_dt(prov.get("observed_at")),
+            author=prov.get("author"),
+            authority=prov.get("authority", 0.5),
+            evidence_uri=prov.get("evidence_uri"),
+        ),
+        temporal=TemporalBounds(
+            valid_from=_parse_dt(temporal.get("valid_from")),
+            valid_until=_parse_dt(temporal.get("valid_until")),
+            observed_at=_parse_dt(temporal.get("observed_at")),
+        ),
+        tags=tuple(data.get("tags", ())),
+        entities=tuple(data.get("entities", ())),
+        source_event_id=data.get("source_event_id"),
+        parent_memory_id=data.get("parent_memory_id"),
+        version=data.get("version", 1),
+        created_at=_parse_dt(data.get("created_at")),
+        last_accessed_at=_parse_dt(data.get("last_accessed_at")),
+        last_verified_at=_parse_dt(data.get("last_verified_at")),
+        expires_at=_parse_dt(data.get("expires_at")),
+        metadata=dict(data.get("metadata", {})),
+    )
+
+
+def _event_to_dict(event: MemoryEvent) -> dict:
+    return {
+        "event_id": event.event_id,
+        "event_type": event.event_type,
+        "tenant_id": event.tenant_id,
+        "actor_agent_id": event.actor_agent_id,
+        "memory_id": event.memory_id,
+        "timestamp_ns": event.timestamp_ns,
+        "payload": dict(event.payload),
+        "schema_version": event.schema_version,
+    }
+
+
+def _event_from_dict(data: dict) -> MemoryEvent:
+    return MemoryEvent(
+        event_id=data["event_id"],
+        event_type=data["event_type"],
+        tenant_id=data["tenant_id"],
+        actor_agent_id=data["actor_agent_id"],
+        memory_id=data.get("memory_id"),
+        timestamp_ns=data["timestamp_ns"],
+        payload=dict(data.get("payload", {})),
+        schema_version=data.get("schema_version", 1),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,34 +257,140 @@ class StoreStats:
 
 
 class MemoryStore:
-    """Thread-safe reference store representing the source-of-truth contract."""
+    """Thread-safe reference store representing the source-of-truth contract.
 
-    def __init__(self):
+    With ``path`` set the store is durable: existing state is reloaded on
+    construction, and every acknowledged mutation is persisted (atomic
+    JSON replace + fsync) before it is committed in memory. If storage
+    is unavailable the mutation raises :class:`StorageUnavailableError`
+    and nothing is acknowledged or retained. Without ``path`` the store
+    is purely in-memory, as before.
+    """
+
+    def __init__(self, path: str | None = None):
+        if path is not None and (type(path) is not str or not path.strip()):
+            raise StorageUnavailableError("memory store path invalid")
         self._memories: dict[str, MemoryItem] = {}
         self._dedup: dict[str, str] = {}
         self._events: list[MemoryEvent] = []
         self._lock = threading.RLock()
+        self._file = AtomicJsonFile(path) if path else None
+        if self._file is not None:
+            self._load()
+
+    def _load(self) -> None:
+        try:
+            state = self._file.read(default={"memories": [], "events": []})
+            if type(state) is not dict or type(state.get("memories")) is not list or type(state.get("events")) is not list:
+                raise ValueError("shape")
+            if len(state["memories"]) > 100000 or len(state["events"]) > 100000:
+                raise ValueError("bounds")
+            memories = {}; dedup = {}
+            for raw in state["memories"]:
+                if type(raw) is not dict:
+                    raise ValueError("row")
+                for field in ("tags", "entities"):
+                    value = raw.get(field, [])
+                    if type(value) is not list or any(type(x) is not str for x in value):
+                        raise ValueError("list field")
+                if type(raw.get("metadata", {})) is not dict or any(
+                        type(raw.get(f)) is not dict
+                        for f in ("scope", "provenance", "temporal")):
+                    raise ValueError("nested field")
+                item = _item_from_dict(raw)
+                _validate_item(item)
+                if item.id in memories or item.dedup_key() in dedup:
+                    raise ValueError("duplicate")
+                memories[item.id] = item
+                dedup[item.dedup_key()] = item.id
+            events = []
+            seen_events = set()
+            for raw in state["events"]:
+                if type(raw) is not dict or type(raw.get("payload", {})) is not dict:
+                    raise ValueError("event row")
+                event = _event_from_dict(raw)
+                _validate_event(event)
+                if event.event_id in seen_events:
+                    raise ValueError("duplicate event")
+                seen_events.add(event.event_id)
+                events.append(event)
+        except StorageUnavailableError:
+            raise
+        except Exception:
+            raise StorageUnavailableError("memory store reload failed") from None
+        # Commit only after the whole state validated: a failed reload
+        # never partially replaces in-memory state.
+        self._memories = memories
+        self._dedup = dedup
+        self._events = events
+
+    def _reload_from_disk(self) -> None:
+        if self._file is not None:
+            self._load()
+
+    @contextlib.contextmanager
+    def _file_lock(self):
+        """Inter-process lock so concurrent instances cannot lose acked writes."""
+        if self._file is None:
+            yield
+            return
+        lock_path = self._file.path + ".lock"
+        directory = os.path.dirname(os.path.abspath(lock_path))
+        try:
+            os.makedirs(directory, exist_ok=True)
+            fh = open(lock_path, "a+")
+        except Exception:
+            raise StorageUnavailableError("memory store unavailable") from None
+        with fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+    def _persist(self, memories, events) -> None:
+        if self._file is None:
+            return
+        state = {
+            "memories": [_item_to_dict(item) for item in memories.values()],
+            "events": [_event_to_dict(event) for event in events],
+        }
+        try:
+            self._file.write(state)
+        except Exception:
+            raise StorageUnavailableError("memory store persist failed") from None
 
     def get(self, memory_id: str) -> MemoryItem | None:
-        with self._lock:
-            item = self._memories.get(memory_id)
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
+            item = self._memories.get(memory_id) if type(memory_id) is str else None
             return copy.deepcopy(item) if item else None
 
     def put(self, memory: MemoryItem, *, allow_replace: bool = False) -> MemoryItem:
-        with self._lock:
+        _validate_item(memory)
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
             existing_id = self._dedup.get(memory.dedup_key())
             if existing_id and existing_id != memory.id and not allow_replace:
-                raise ValueError(f"duplicate memory content: {existing_id}")
+                raise ValueError("duplicate memory content")
             current = self._memories.get(memory.id)
             if current and not allow_replace:
                 raise ValueError("memory already exists")
-            self._memories[memory.id] = copy.deepcopy(memory)
+            new_memories = dict(self._memories)
+            new_memories[memory.id] = copy.deepcopy(memory)
+            self._persist(new_memories, self._events)
+            self._memories = new_memories
             self._dedup[memory.dedup_key()] = memory.id
             return copy.deepcopy(memory)
 
     def transition(self, memory_id: str, lifecycle: Lifecycle, superseded_by_id: str | None = None) -> MemoryItem:
-        with self._lock:
-            current = self._memories[memory_id]
+        if type(lifecycle) is not Lifecycle or not _clean_id(memory_id) or (superseded_by_id is not None and not _clean_id(superseded_by_id)):
+            raise StorageUnavailableError("memory transition invalid")
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
+            current = self._memories.get(memory_id)
+            if current is None:
+                raise ValueError("memory not found")
             allowed = {
                 Lifecycle.CANDIDATE: {Lifecycle.ACTIVE, Lifecycle.DELETED, Lifecycle.SUPERSEDED},
                 Lifecycle.ACTIVE: {Lifecycle.VERIFIED, Lifecycle.SUPERSEDED, Lifecycle.ARCHIVED, Lifecycle.DELETED},
@@ -62,25 +411,35 @@ class MemoryStore:
                 lifecycle=lifecycle,
                 metadata=metadata,
             )
-            self._memories[memory_id] = updated
+            new_memories = dict(self._memories)
+            new_memories[memory_id] = updated
+            self._persist(new_memories, self._events)
+            self._memories = new_memories
             return copy.deepcopy(updated)
 
     def list_tenant(self, tenant_id: str) -> list[MemoryItem]:
-        with self._lock:
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
             return [copy.deepcopy(x) for x in self._memories.values() if x.tenant_id == tenant_id]
 
     def append_event(self, event: MemoryEvent) -> None:
-        with self._lock:
+        _validate_event(event)
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
             if any(x.event_id == event.event_id for x in self._events):
                 return
-            self._events.append(event)
+            new_events = [*self._events, event]
+            self._persist(self._memories, new_events)
+            self._events = new_events
 
     def events(self) -> list[MemoryEvent]:
-        with self._lock:
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
             return list(self._events)
 
     def stats(self) -> StoreStats:
-        with self._lock:
+        with self._lock, self._file_lock():
+            self._reload_from_disk()
             return StoreStats(
                 memories=len(self._memories),
                 events=len(self._events),
