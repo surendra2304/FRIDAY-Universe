@@ -3711,3 +3711,30 @@ def test_dated_short_full_synthetic_replay_has_no_early_exits_or_orders():
     for k in ("mixed","severe"):
         rows=result[k]["paper"]["trades"]
         assert len(rows)==len(orders) and all(r["end"]-r["start"]==42 for r in rows)
+
+
+def test_previous_cycle_regime_excludes_execution_day_and_keeps_reserved_clock():
+    import numpy as np
+    from previous_cycle import bearish, filtered
+    import pytest
+
+    p=np.full(600,100.)
+    p[544]=98
+    p[545:]=1000
+    assert bearish(p,546)
+    with pytest.raises(ValueError):bearish(p,535)
+    assert not bearish(np.full(600,100.),546)
+    old={529:dict(qty=-1),547:dict(qty=-1),553:dict(qty=-1),559:dict(qty=1)}
+    assert set(filtered(old,p,1,False))=={547,553}
+    assert set(filtered(old,p,1,True))=={547}
+
+
+def test_prior_calendar_has_no_leap_day_in_three_years_and_uses_exact_clock():
+    from holdout_source import mismatch,BEGIN,BAR
+    from previous_source import EARLY
+
+    times=list(range(EARLY,BEGIN,2*BAR))
+    rows=[dict(symbol="BTCUSDT",fundingRate="0",fundingTime=t)for t in times]
+    assert len(rows)==3285
+    assert not mismatch("BTCUSDT",rows,start=EARLY,stop=BEGIN)
+    assert mismatch("BTCUSDT",rows[:-1],start=EARLY,stop=BEGIN)["index"]==3284
